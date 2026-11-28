@@ -1,7 +1,7 @@
 ---
 id: '0084/H'
 title: "Ship the asking-thread fill-in to main early"
-status: To Do
+status: Done
 labels: ["kind:task", "tier:S"]
 dependencies: []
 order: 36
@@ -36,6 +36,6 @@ Expected size: about 80 lines in 4 files, tests included.
 
 ## Completion
 
-- [ ] A PR into `main` from this branch carries the thread fill-in and the warning, and nothing from `braids/`
-- [ ] Tests: `braid ask` and `braid handover` with `T3CODE_THREAD_ID` set record that thread; with neither, the request opens with the warning; a timed wait gives no warning
-- [ ] The gate command from BRAID.md passes
+- [x] A PR into `main` from this branch carries the thread fill-in and the warning, and nothing from `braids/`
+- [x] Tests: `braid ask` and `braid handover` with `T3CODE_THREAD_ID` set record that thread; with neither, the request opens with the warning; a timed wait gives no warning
+- [x] The gate command from BRAID.md passes
