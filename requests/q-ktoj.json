@@ -1,0 +1,25 @@
+{
+  "code": "q-ktoj",
+  "item": "0084/H",
+  "kind": "decision",
+  "text": "Merge PR #399 into main now (the fix so your answers reach the asking agent), or wait for 0084's final PR?",
+  "context": "**What:** PR #399 into main (braid 0084, step H), head 1349079, one small fix: `braid ask` and `braid handover` now record the asking agent's thread by themselves (from T3's T3CODE_THREAD_ID) when the agent forgets `--thread`, and warn loudly when there is no thread at all.\n\n**Why it matters:** answers you gave never reached the agent that asked. On everix, orange-lantern-3id7 and sleepy-camel-bspv (0018/D, answered 17:30Z) and gentle-carrot-b61k (0018/F, 2026-11-26) were opened by the coordinator without `--thread`, so the board had nobody to wake and recorded nothing; the coordinator found an answer two days late. Any coordinator can still make that slip today.\n\n**Why early, instead of waiting for 0084's final PR:** the rest of 0084 (several questions per card, Acknowledge/Dismiss, the phone tab, answer delivery marks with Retry) still has a strand and docs to go, so its final PR is some hours off. This fix is small (about 65 lines), separable, and stops new lost answers now on every project. Same pattern as #384 and #388.\n\n**Checked:** CI green on both platforms; independent review not blocking; the PM's live check passed (an agent's ask without --thread recorded its thread; a terminal ask warned).\n\n**If you wait:** it lands with the final PR instead; until then coordinators must remember `--thread`.",
+  "options": [
+    "Merge #399 now",
+    "Wait for the final PR"
+  ],
+  "words": "wooden tiger",
+  "by": "coordinator",
+  "thread": "mcp:launch:fb5fcd743ad7d6c3cb1795e068f1d43a36e1e52e42fd421781fe11b7d4603838",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T20:06:04.656Z",
+      "by": "coordinator"
+    }
+  ]
+}
