@@ -29,6 +29,12 @@
       "at": "2026-11-28T23:52:24.741Z",
       "by": "user",
       "text": "The user (from the board): Merge #405 at 89916fdb44de016780fc3cf02155a765a597afa3."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-28T23:52:40.914Z",
+      "by": "board",
+      "text": "answer sent to the asking thread"
     }
   ]
 }
