@@ -28,6 +28,7 @@ Expected size: about 120 lines in 9 files.
 - `.agents/skills/braid/SKILL.md`: one line that `braid accept` refuses while a request is with the user or the PM (0084/G; the user, yellow-lantern-xejq): wait for the answer or ask the PM.
 - `.agents/skills/braid-pm/SKILL.md`: one line that the PM is woken with the user's answer to a request it forwarded (0084/G).
 - `.agents/skills/braid/SKILL.md` (and `braid-pm` where it hands over): every `braid handover` it shows takes `--context-file -` with the recap's context, as `braid ask` does (0084/G added `braid handover --context|--context-file`; a handover without context reached the user as a bare title, fuzzy-monkey-vqnk).
+- `.agents/skills/braid/SKILL.md` "Talking to the user" and `.agents/skills/braid-pm/SKILL.md`: one line that a request's text and context are pushed to the public record branch, so they hold no local paths, user names, host or Tailscale names or addresses (those go in the chat message only) (the user, 2026-11-28, sleepy-mango-ltec).
 - Docs for Acknowledge and Dismiss (0084/C): `docs/board.md`, `docs/cli.md` (`braid answer --ack|--dismiss`), `docs/braids-format.md`.
 - `report.md`: each doc and skill file checked, as updated or unchanged.
 
