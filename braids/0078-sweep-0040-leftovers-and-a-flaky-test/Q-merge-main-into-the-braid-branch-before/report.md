@@ -16,6 +16,8 @@ Conflicts, each resolved with both sides kept:
 
 Merged cleanly by git but broken together: main's `src/board/t3-mcp.ts`, `readFresh`'s input type in `src/board/t3.ts` and `test/board-t3-mcp.test.ts` still used `agentsDirs`, which 0078/F replaced with the single `agentsDir`. They use `agentsDir` now.
 
+Git also kept both copies of the paragraph "The page keeps itself live" in `docs/board.md` (the braid's and main's #395) without a conflict; one is removed (review finding).
+
 ## Decisions record
 
 - `docs/decisions.md`: main's new rows D121, D122, D123 and D-t3-stop (ids kept), its D108 note, and its D101 change.
@@ -28,10 +30,11 @@ Merged cleanly by git but broken together: main's `src/board/t3-mcp.ts`, `readFr
 - Gate `npm run verify`: passed, 953 tests, 952 passed, 1 skipped, 0 failed (tests 1054 s).
 - A first gate run was cut off by my own 590 s command limit, which killed `requests.test.ts` and `start-clean.test.ts` (writers exited 143). Both passed in the full run.
 - The quick gate doesn't run the Pester suites; CI's full gate does.
+- After the `docs/board.md` fix (two lines removed) only the docs gate ran again: passed.
 
 ## Docs
 
-No docs change beyond the merge and the two decision rows above.
+No docs change beyond the merge, the two decision rows and the doubled `docs/board.md` paragraph above.
 
 ## Open
 
