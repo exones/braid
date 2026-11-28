@@ -38,8 +38,16 @@ Expected size: about 100 to 200 lines in 4 to 6 files.
 
 ## Completion
 
-- [ ] `braid board service stop` and `start` exist, tested
-- [ ] The update sequence stops the task, runs npm ci (stopping on failure), build and install, then starts it, and never starts it on a failed install; tested with fake steps
-- [ ] docs/board.md "Updating" and docs/getting-started.md describe the sequence
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] `braid board service stop` and `start` exist, tested
+- [x] The update sequence stops the task, runs npm ci (stopping on failure), build and install, then starts it, and never starts it on a failed install; tested with fake steps
+- [x] docs/board.md "Updating" and docs/getting-started.md describe the sequence
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+- `braid board service stop|start [--if-installed]` (src/commands/service.ts). `/end` alone isn't enough: the task's 5-minute repetition would start the board again in the middle of an install, so `stop` disables the task (`/change /disable`), ends its run and waits for the port; `start` enables it and runs it. `restart` also enables it first, so it recovers a stopped one.
+- Update sequence in scripts/Install-Skills.ps1 (it already does ci, build, pack, install): stop, ci, build, pack, install, checks, skills, start. An installed `braid` that can't stop (missing, broken, or older than `stop`) is retried with the freshly built `dist/cli.js` before the global install. A failure leaves the task disabled and prints how to recover.
+- Success prints the board address without its token (install output lands in agent logs); `braid board --url` prints the tokened one.
+- Tests: service tests with the fake schtasks; Pester with the stub npm and braid. One throwaway scheduled task with its own name checks that `/change /disable|enable` needs no password or administrator; never the `braid board` task.
+- Docs: cli.md, the help line, board.md "Updating", getting-started.md, D95.
