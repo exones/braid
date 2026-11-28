@@ -32,7 +32,14 @@ Expected size: about 50 to 150 lines in up to 8 docs.
 
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are up to date with everything 0078 changed
-- [ ] report.md lists each doc from BRAID.md `docs` as updated or unchanged
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] Docs from BRAID.md `docs` are up to date with everything 0078 changed
+- [x] report.md lists each doc from BRAID.md `docs` as updated or unchanged
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+1. Check each doc from BRAID.md `docs` against the strand reports and the braid's diff against main.
+2. decisions.md: drop the two sentences quoting history-only wording (D101, D121), fix D91's `braid wait` sentence, add D0078.2 to D0078.6, with dated lines in the history.
+3. README docs table, roadmap status, braids-format lock wait.
+4. Docs gate and link check, then `npm run verify` once.

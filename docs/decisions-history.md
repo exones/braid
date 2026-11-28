@@ -47,6 +47,13 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-11-28, 0078/I (the docs strand): recorded D0078.2 to D0078.6 from the braid's earlier strands. D91 no longer says `braid wait` keeps its flags (its former wording is above), and D101 and D121 no longer end by quoting wording that is now only in this file.
+- 2026-11-28, user and worker (0078/O, added by the PM for the user's bug; recorded in 0078/I): adopted D0078.5, the board page keeps itself live. Documented in [the board](board.md#refresh).
+- 2026-11-28, user (0078/N, "A" through the PM): D46 and D53 changed: a working coordinator holds off its strands' stall too, and a strand behind an unfinished sibling is parked, not stalled. Documented in [the board](board.md#how-an-items-lane-is-chosen).
+- 2026-11-28, worker (0078/G, under the `free` preset; recorded in 0078/I): adopted D0078.6, a merges push that only shrank is quiet.
+- 2026-11-28, worker (0078/L, added at the PM's request; J on 2026-11-25 and K on 2026-11-26; recorded in 0078/I): adopted D0078.3, a live writer keeps its lock and a moving queue is not given up on. Documented in [the braids/ format](braids-format.md#the-inbox).
+- 2026-11-26, worker (0078/C, under the `free` preset; recorded in 0078/I): adopted D0078.2, `braid wait --once` and the end at the first failed check. Documented in [the CLI](cli.md#commands).
+- 2026-11-26, plan approved by the PM (0078/A, B, under the `free` preset; recorded in 0078/I): adopted D0078.4, the release guard runs in the full gate only and the PowerShell harnesses are Pester suites. Documented in [development](development.md#the-gates).
 - 2026-11-28, coordinator brief and worker (0078/R, idea 2026-11-28-9dir, added by the PM): D95 changed: `braid board service stop` and `start`; the install script stops the board before it builds and installs and starts it only after success. Documented in [the board](board.md#run-the-board-at-login) and [the CLI](cli.md).
 - 2026-11-28, coordinator brief and worker (0080/E, on the user's "A. Go for it" of 2026-11-25): adopted D-t3-stop, a hold and a limit pause stop running threads and their children. Documented in [the board](board.md#stop-before-the-words).
 - 2026-11-28, coordinator brief and worker (0080/F, on the user's priority that day and 0083): adopted D122, the signed-in T3 read over MCP and its events. Documented in [the board](board.md#the-read-over-mcp).
