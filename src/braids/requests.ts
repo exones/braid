@@ -753,12 +753,12 @@ export function undelivered(r: Pick<Request, "events">): string | null {
  */
 export const awaited = (r: Pick<Request, "by" | "forwarded" | "to" | "kind">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined || ((r.to === undefined || r.to === "user") && r.kind !== "review");
 
-/** The open requests of an item that are `awaited`. */
-export const awaitedOn = (root: string, id: string): Request[] => loadRequests(root).filter((r) => r.id === id && awaited(r));
+/** The open requests of an item that `holds` is true for: by default the ones `awaited` by their record alone. */
+export const awaitedOn = (root: string, id: string, holds: (r: Request) => boolean = awaited): Request[] => loadRequests(root).filter((r) => r.id === id && holds(r));
 
 /** An awaited request as `accept` and `start` name it: its handle, kind and who holds it. */
-export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded">): string =>
-  `${handleOf(r)} (${r.kind}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : "the coordinator asked it"})`;
+export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded" | "to">): string =>
+  `${handleOf(r)} (${r.kind}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : r.to === "pm" ? "escalated from the PM" : "the coordinator asked it"})`;
 
 /** Whether the record has an undelivered wake that can be sent again: anything but a request with no asking thread. */
 export const retryable = (r: Pick<Request, "events">): boolean => READERS.some((reader) => {

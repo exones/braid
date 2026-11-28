@@ -8,7 +8,7 @@ The three failing requests of the other project (orange-lantern-3id7, sleepy-cam
 
 ## What changed
 
-- `braid accept` refuses, changing nothing and naming each (handle, kind, who holds it), while a request on the item that the user can see is open: the coordinator asked the user, or the PM forwarded or asked it (the PM's rule, fresh-bridge-bw1q B). It closes only questions to the PM never forwarded, waits and the coordinator's own handover. A forwarded handover still blocks, as one the user saw.
+- `braid accept` refuses, changing nothing and naming each (handle, kind, who holds it), while a request on the item that the user can see is open: the coordinator asked the user, or the PM forwarded or asked it (the PM's rule, fresh-bridge-bw1q B). It also refuses on a question to the PM that escalated (`routeOf`: timeout or gone, not while the braid is paused), read at the accept and again when closing; `start` keeps it. It closes only questions still with the PM, waits and the coordinator's own handover, an escalated handover included. A forwarded handover still blocks, as one the user saw.
 - `braid start`: I chose to keep such requests open and name them rather than refuse, since a start blocks no merge.
 - The board has Retry on `answer not delivered` (action `retry`).
 - A request's context shows on the card, the forwarded line, the programme's view and the Requests tab; the Questions panel already showed it. The forward's note stands beside it.
@@ -60,7 +60,7 @@ While tracing the bug, before the coordinator's reply, I read this machine's `~/
 
 ## Open
 
-- A question to the PM that escalated to you (PM silent or gone) shows on your board but, never forwarded, is closed by an accept, as the PM's rule says.
+- A handover to the PM that escalated to you is still met by the accept: accepting is what it asks for, and holding it would stop a PM-run braid after an hour.
 - A handover the PM forwarded to you also blocks `braid accept`: after the board's Merge button, which records no answer, the coordinator has to record your reply with `braid answer` first. The refusal says how.
 - An answer a `--no-pause` board never sends stays "to send" and isn't shown as undelivered.
 - #399 (0084/H) carries its own copy of the thread fill-in: merging `main` into the braid will conflict in `src/commands/requests.ts`, `docs/cli.md` and `src/cli.ts`.

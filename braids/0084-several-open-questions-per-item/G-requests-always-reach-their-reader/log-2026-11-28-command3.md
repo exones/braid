@@ -19,3 +19,7 @@ UI looked at on braid board --demo at 1900 and 390 px (G-*.png in ~/.braid/artif
 ## 2026-11-28 21:58Z
 
 Review of 742c236e: both blocking points fixed (fixed reasons only on the record; the PM's own question reaches a strand braid's coordinator by title or start record, else 'no coordinator thread'). PM's rule fresh-bridge-bw1q B: accept and start keep the coordinator's own question to the user. Gate: npm run verify exit 0, 902 tests, 901 pass, 1 skipped; the run before failed once on a Windows EPERM rename in test/reviews.test.ts (untouched; 26/26 alone).
+
+## 2026-11-28 22:16Z
+
+Coordinator's call under the PM's rule: accept and start also hold a question to the PM that escalated (userSees in src/board/pm.ts; routeOf, paused aside); an escalated handover is still met. Gate: npm run verify exit 0, 904 tests, 903 pass, 1 skipped.

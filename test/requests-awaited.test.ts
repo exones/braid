@@ -14,7 +14,7 @@ const Board: any = await load("../../dist/commands/board.js");
 const { startCommand }: any = await load("../../dist/commands/start.js");
 const { rowOf }: any = await load("../../dist/board/record.js");
 const { needOfForward }: any = await load("../../dist/board/model.js");
-const { forwardedLine }: any = await load("../../dist/board/pm.js");
+const { forwardedLine, userSees }: any = await load("../../dist/board/pm.js");
 
 const ASKER = "coord-thread-1111";
 const PM = "pm-thread-2222";
@@ -23,6 +23,8 @@ const t3Read: any = { status: { state: "ok" }, threads: new Map() };
 function setup() {
   const w = world();
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
+  // The PM's thread is listed and idle: a question to it is the PM's until 20 minutes pass.
+  w.setThreads([{ threadId: PM, status: "completed" }]);
   const warned: string[] = [];
   const opts = { ...w.opts, env: {}, warn: (line: string) => void warned.push(line) };
   const ask = (...args: string[]): string => {
@@ -170,4 +172,36 @@ test("braid handover stores its context for the board, from text or a file; with
   assert.equal(f.warned.length, 1, "no warning with a context");
   await assert.rejects(hand("--context", "a", "--context-file", file), /braid handover: give --context or --context-file, not both/);
   await assert.rejects(hand("--context", "x".repeat(4001)), /braid handover: the context has 4001 characters/);
+});
+test("a question to the PM that escalated to the user, by time or a gone PM thread, holds accept and start; a handover and a paused braid's don't", async () => {
+  const f = setup();
+  const head = f.w.headOf("braid/0001/A-first");
+  const old = { ...f.opts, now: () => new Date(Date.now() - 30 * 60_000) };
+  const late = ((out: string) => `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,}) /.exec(out)?.[1] ?? assert.fail(out)}`)(Cmd.askCommand(f.w.root, ["0001/A", "Which colour?", "--to", "pm", "--thread", ASKER], old));
+  const fresh = f.ask("0001/A", "Which locale?", "--to", "pm");
+  const merge = () => acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts);
+  await assert.rejects(merge(), (error: Error) => {
+    assert.ok(error.message.includes(`${f.name(late)} (question, with the user: escalated from the PM)`), error.message);
+    assert.ok(!error.message.includes(f.name(fresh)), error.message);
+    return true;
+  });
+  // The PM's thread gone: the fresh one is the user's now too.
+  f.w.setThreads([{ threadId: PM, status: "failed" }]);
+  await assert.rejects(merge(), (error: Error) => error.message.includes(f.name(fresh)));
+  assert.equal(f.w.merges.length, 0);
+  git(f.w.root, "push", "-q", "origin", ":refs/heads/braid/0001/A-first");
+  const none = () => ({ status: 0, stdout: "[]", stderr: "" });
+  const out = await startCommand(f.w.root, ["0001/A", "--no-worktree", "--force"], { gh: none, t3: f.w.opts.t3 }, { BRAID_WORKTREES_DIR: join(scratch, "escalated-trees") });
+  assert.ok(out.includes(f.name(late)) && out.includes(f.name(fresh)), out);
+  assert.deepEqual([late, fresh].map((c) => f.record(c).state), ["open", "open"]);
+});
+
+test("userSees: an escalated handover and a paused braid's question stay closable", () => {
+  const now = new Date();
+  const asked = { code: "q-abcd", id: "0001/A", kind: "question", to: "pm", pm: PM, at: new Date(now.getTime() - 3 * 3600_000).toISOString() };
+  const read: any = { status: { state: "ok" }, states: new Map([[PM, "completed"]]) };
+  assert.equal(userSees(asked, now, read, false), true);
+  assert.equal(userSees({ ...asked, kind: "review" }, now, read, false), false);
+  assert.equal(userSees(asked, now, read, true), false, "a pause keeps it with the PM");
+  assert.equal(userSees({ ...asked, at: now.toISOString() }, now, read, false), false);
 });

@@ -1,6 +1,6 @@
 // Requests addressed to the programme manager (PM): whom a request is for right now, derived at each read
 // from the request, the clock, the PM's thread in T3 and the braid's pause. Pure; the board writes nothing.
-import { age, type Request } from "../braids/requests.js";
+import { age, awaited, type Request } from "../braids/requests.js";
 import type { PlanRead } from "./plans.js";
 import type { T3 } from "./t3.js";
 
@@ -71,6 +71,14 @@ export function routeOf(req: Request, now: Date, t3: T3, paused: boolean): Route
     return { to: "user", via: "timeout", since: req.at, words: ESCALATED_WORDS };
   }
   return pmGone(t3, req.pm) === true ? { to: "user", via: "gone", since: req.at, words: ESCALATED_WORDS } : { to: "pm" };
+}
+
+/**
+ * Whether the user sees `r` now, so `accept` and `start` may not close it: one that is `awaited`, or a question to the PM
+ * that escalated (`routeOf`). A handover to the PM that escalated is not held: accepting is what it asks for.
+ */
+export function userSees(r: Request, now: Date, t3: T3, paused: boolean): boolean {
+  return awaited(r) || (r.to === "pm" && r.kind !== "review" && routeOf(r, now, t3, paused).to === "user");
 }
 
 /** Why an escalated request reached the user, for the end of its line. */
