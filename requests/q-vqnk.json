@@ -29,6 +29,12 @@
       "at": "2026-11-28T20:05:22.908Z",
       "by": "user",
       "text": "context missing from the question, not enough info to answer. why early?"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-28T20:05:30.351Z",
+      "by": "board",
+      "text": "answer sent to the asking thread"
     }
   ]
 }
