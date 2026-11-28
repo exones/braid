@@ -239,7 +239,7 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   const asked = newRecord({ id: "0002/A", kind: "decision", text: "Keep search queries in the log for a week?", context: "The index keeps **no history** today. A week of queries would help tuning, and holds what people typed.", at: at(11), thread: null, code: "q-f001", to: "pm", pm: "demo-pm-1" });
   const forwarded: Request = { ...asked, to: "user", forwarded: at(9), note, events: [...asked.events, { event: "forwarded", at: at(9), by: "pm", text: note }] };
   const answered = newRecord({ id: "0004/A", kind: "question", text: "Show the tax line on the invoice page?", at: at(90), thread: "demo-coordinator", code: "q-f002" });
-  const unsent: Request = { ...answered, state: "answered", events: [...answered.events, { event: "answered", at: at(80), by: "user", text: "Yes, under the subtotal." }, { event: "reminded", at: at(79), by: "board", text: "answer not delivered to the asking thread", reason: "the wake failed (t3 is not running)" }] };
+  const unsent: Request = { ...answered, state: "answered", events: [...answered.events, { event: "answered", at: at(80), by: "user", text: "Yes, under the subtotal." }, { event: "reminded", at: at(79), by: "board", text: "answer not delivered to the asking thread", reason: "send failed" }] };
   return { ...sig, requests: new Map([...sig.requests, [forwarded.id, forwarded]]), open: [...(sig.open ?? []), forwarded], closed: [unsent, ...(sig.closed ?? [])] };
 }
 

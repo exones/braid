@@ -548,12 +548,24 @@ export interface Ending {
 export interface Tell {
   /** The thread recording it, when known: that thread needs no wake. */
   readonly recorder: string | null;
-  /** The thread besides the asker's that follows the request (the PM that forwarded it), or null. */
-  readonly follower: (r: Request) => string | null;
+  /** The thread besides the asker's that follows the request (the PM that forwarded it); null when one should but none is found yet; undefined when nobody does. */
+  readonly follower: (r: Request) => string | null | undefined;
 }
 
-/** Why an answer to a request that names no asking thread can't be delivered. */
-export const NO_THREAD = "no asking thread";
+/**
+ * Why an answer's wake wasn't delivered. The record holds one of these and nothing else: it is pushed with the project,
+ * which may be public, and an error's own words can name paths, users and hosts (they go to the board's log only).
+ */
+export const REASONS = {
+  noThread: "no asking thread",
+  noCoordinator: "no coordinator thread",
+  archived: "thread archived",
+  held: "braid held",
+  failed: "send failed",
+  timedOut: "send timed out",
+  tooLate: "too late",
+} as const;
+export type Reason = (typeof REASONS)[keyof typeof REASONS];
 
 /** Whom an answer reaches by a wake: the asking thread, and the `follower` of the request. */
 export type Reader = "asker" | "follower";
@@ -723,8 +735,8 @@ function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
   }
   const follower = tell.follower(r);
   const mark = (reader: Reader, thread: string | null): RequestEvent => (thread !== null && thread === tell.recorder ? boardMark(e.at, MARKS[reader].sent, "recorded in that thread") : boardMark(e.at, MARKS[reader].due));
-  const asker = r.thread === null ? [boardMark(e.at, MARKS.asker.failed, NO_THREAD)] : e.woken === true ? [] : [mark("asker", r.thread)];
-  return [...asker, ...(follower === null || follower === r.thread ? [] : [mark("follower", follower)])];
+  const asker = r.thread === null ? [boardMark(e.at, MARKS.asker.failed, REASONS.noThread)] : e.woken === true ? [] : [mark("asker", r.thread)];
+  return [...asker, ...(follower === undefined || (follower !== null && follower === r.thread) ? [] : [mark("follower", follower)])];
 }
 
 /** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
@@ -734,20 +746,24 @@ export function undelivered(r: Pick<Request, "events">): string | null {
   return asker ?? (follower === undefined ? null : `to the PM or coordinator thread: ${follower}`);
 }
 
-/** A request `start` and `accept` may not close, as someone still has to answer it: the PM forwarded it to the user, or the PM asked it. */
-export const awaited = (r: Pick<Request, "by" | "forwarded">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined;
+/**
+ * A request `start` and `accept` may not close, as the user can see it and it must not vanish under them: the PM asked or
+ * forwarded it, or the coordinator asked the user. They close only a coordinator's question the PM was never forwarded
+ * from, its waits and its own handover; a stale one of the others is withdrawn with a reason (`braid withdraw`).
+ */
+export const awaited = (r: Pick<Request, "by" | "forwarded" | "to" | "kind">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined || ((r.to === undefined || r.to === "user") && r.kind !== "review");
 
 /** The open requests of an item that are `awaited`. */
 export const awaitedOn = (root: string, id: string): Request[] => loadRequests(root).filter((r) => r.id === id && awaited(r));
 
 /** An awaited request as `accept` and `start` name it: its handle, kind and who holds it. */
 export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded">): string =>
-  `${handleOf(r)} (${r.kind}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : "the PM forwarded it"})`;
+  `${handleOf(r)} (${r.kind}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : "the coordinator asked it"})`;
 
 /** Whether the record has an undelivered wake that can be sent again: anything but a request with no asking thread. */
 export const retryable = (r: Pick<Request, "events">): boolean => READERS.some((reader) => {
   const failed = owed(r, reader)?.failed;
-  return failed !== undefined && failed !== null && failed.reason !== NO_THREAD;
+  return failed !== undefined && failed !== null && failed.reason !== REASONS.noThread;
 });
 
 type Marked = { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null;
@@ -768,13 +784,14 @@ export async function markAnswerWokenAsync(root: string, code: string, at: strin
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-/** Records why a wake didn't go. The same cause as the last one (the reason up to its detail in brackets) is not written again, so its time stays the first. */
-export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: string): Promise<Marked> {
+/** Records why a wake didn't go. The same cause as the last one is not written again, so its time stays the first. */
+export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: Reason): Promise<Marked> {
   const job = markJob(code, boardMark(at, MARKS[reader].failed, reason), reader);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-const cause = (reason: string | undefined): string | undefined => reason?.split(" (")[0];
+/** A failed send and a timed-out one are one cause: the first stays, and with it the time its day of retries counts from. */
+export const cause = (reason: string | undefined): string | undefined => (reason === REASONS.timedOut ? REASONS.failed : reason);
 
 function markJob(code: string, event: RequestEvent, reader: Reader): { change: Change; outcome: (r: WriteResult) => Marked } {
   let found: Request | null = null;

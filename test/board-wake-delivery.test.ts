@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { brief, load, world } from "./support/done-fixtures.ts";
+import { brief, git, load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Cmd: any = await load("../../dist/commands/requests.js");
@@ -128,9 +128,9 @@ test("a failed send is recorded once with its reason, tried again for a day by a
   f.failNext(3);
   const out = await f.press({ handle: code, text: "Yes" });
   assert.equal(out.woken, false);
-  assert.match(out.wake, /the wake failed \(t3 is not running \(try 2\)\); the board tries again/);
+  assert.match(out.wake, /^send failed; the board tries again at each refresh$/);
   await f.run(later(3600_000));
-  assert.deepEqual(f.reasons(code), ["the wake failed (t3 is not running (try 2))"], "the same cause is written once");
+  assert.deepEqual(f.reasons(code), ["send failed"], "the same cause is written once");
   f.failNext(0);
   await f.run(later(2 * DAY));
   assert.deepEqual([f.sent.length, f.reasons(code).length], [0, 1], "past the retry window: not tried, and still on the record");
@@ -147,14 +147,14 @@ test("a paused braid's answer is recorded as held back and sent once it resumes;
   const held = f.ask("0001/A");
   f.answer([held, "Yes."]);
   await f.run(new Date(), good(["0001"]));
-  assert.match(f.reasons(held).join(), /^braid 0001 is paused or held/);
+  assert.deepEqual(f.reasons(held), ["braid held"]);
   await f.run(later(3 * DAY));
   assert.deepEqual(f.threads(), [ASKER]);
   const gone = f.ask("0002");
   f.answer([gone, "No."]);
   await f.run(new Date(), good([], [[ASKER, "archived"]]));
   await f.run();
-  assert.deepEqual([f.sent.length, f.reasons(gone)], [1, ["the thread is archived"]]);
+  assert.deepEqual([f.sent.length, f.reasons(gone)], [1, ["thread archived"]]);
   await f.run(later(3 * DAY), good([], [[ASKER, "completed"]]));
   assert.equal(f.sent.length, 2);
 });
@@ -206,5 +206,50 @@ test("an older braid's answer first seen too late is recorded as not delivered",
   Rec.endRequest(f.w.root, old, { state: "answered", who: "pm", text: "B.", reason: "the goal" });
   await f.run(later(2 * DAY));
   await f.run(later(3 * DAY));
-  assert.deepEqual([f.sent.length, f.reasons(old)], [0, ["the board first saw the answer more than a day after it"]]);
+  assert.deepEqual([f.sent.length, f.reasons(old)], [0, ["too late"]]);
+});
+
+test("a timed-out send, and one that fails with paths in its words, record only a fixed reason; the words go to the board's log", async () => {
+  const f = setup();
+  const home = "C:\\Users\\someone\\.t3\\bin\\t3.cmd";
+  const killed = Object.assign(new Error(`Command failed: cmd.exe /d /s /c "${home} thread send coord-thread-1111 Wake"`), { killed: true, signal: "SIGTERM" });
+  const results = [{ status: null, stdout: "", stderr: "", error: killed }, { status: 1, stdout: "", stderr: `no t3 at ${home} on host build-box` }];
+  const logged: string[] = [];
+  const write = process.stderr.write.bind(process.stderr);
+  for (const result of results) {
+    const code = f.ask("0002");
+    process.stderr.write = ((line: string) => (logged.push(String(line)), true)) as typeof process.stderr.write;
+    try {
+      await Board.answerAction(() => new Map(), f.w.root, () => Promise.resolve(result))({ handle: code, text: "Yes" });
+    } finally {
+      process.stderr.write = write;
+    }
+    assert.deepEqual(f.reasons(code), [result.error === undefined ? "send failed" : "send timed out"]);
+    assert.doesNotMatch(JSON.stringify(f.record(code)), /someone|build-box|t3\.cmd/);
+  }
+  assert.match(logged.join(), /someone/, "the words are in the board's own log");
+  await f.run(new Date(), good());
+  assert.doesNotMatch(git(f.w.root, "log", "-p", "braid-requests"), /someone|build-box/);
+});
+
+test("the PM's own question about a braid with strands reaches its coordinator: by thread title, else by who started a strand, else recorded", async () => {
+  const f = setup();
+  const started = (id: string, thread: string, at: string) => Life.recordEvent(f.w.root, id, { kind: "started", at, thread, branch: `braid/${id}` });
+  const none = f.ask("0001", "--by", "pm");
+  await f.press({ handle: none, text: "Yes" });
+  await f.run();
+  await f.run();
+  assert.deepEqual([f.threads(), f.reasons(none)], [[ASKER], ["no coordinator thread"]]);
+  // A braid with strands has no start of its own: only its strands are started.
+  started("0001/A", "braid-coordinator-3333", new Date().toISOString());
+  await f.run(later(3600_000));
+  assert.deepEqual(f.threads(), [ASKER, "braid-coordinator-3333"], "found within a day");
+  const byRecord = f.ask("0001", "--by", "pm");
+  f.answer([byRecord, "Yes"]);
+  await f.run();
+  assert.deepEqual(f.threads().slice(2), [ASKER, "braid-coordinator-3333"]);
+  const byTitle = f.ask("0001", "--by", "pm");
+  f.answer([byTitle, "Yes"]);
+  await f.run(new Date(), { ...good(), t3: { states: new Map(), coordinators: new Map(), idleCoordinators: new Map([["0001", { id: "titled-coordinator-4444" }]]) } });
+  assert.deepEqual(f.threads().slice(4), [ASKER, "titled-coordinator-4444"]);
 });

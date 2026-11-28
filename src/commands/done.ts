@@ -352,7 +352,7 @@ function presetAllows(root: string, w: World, t: Target): void {
 }
 
 
-/** Accepts an item; an accepted item has no request of the coordinator's own left open (one someone still has to answer refuses the accept). */
+/** Accepts an item, closing what the user never saw (`awaited` says which); a request the user can see refuses the accept. */
 export async function acceptCommand(root: string, args: readonly string[], opts: DoneOptions = {}): Promise<string> {
   const out = await acceptItem(root, args, opts);
   const id = /^(\d{1,4})(?:\/([A-Z]))?$/;
@@ -406,7 +406,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   fetchBranch(root, REQUESTS);
   const held = awaitedOn(root, item);
   if (held.length > 0) {
-    throw new UsageError(`${item} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer), or ask the PM to withdraw it (braid withdraw <name> --why <reason>); the user's Dismiss closes it too; nothing changed`);
+    throw new UsageError(`${item} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer). A stale one is withdrawn with a reason, braid withdraw <name> --why <reason> (the PM's is the PM's to withdraw), so the user sees why; the user's Dismiss closes it too; nothing changed`);
   }
 
   const run = opts.gh ?? runGh;

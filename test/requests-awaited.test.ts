@@ -30,11 +30,11 @@ function setup() {
     return `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,}) /.exec(out)?.[1] ?? assert.fail(out)}`;
   };
   const record = (code: string): any => Rec.loadRecord(w.root).requests.find((r: any) => r.code === code);
-  /** On 0001/A: a forwarded decision, the PM's own question and the coordinator's own one. */
+  /** On 0001/A: a forwarded decision, the PM's own question and the coordinator's one to the PM, never forwarded. */
   const three = () => {
     const forwarded = ask("0001/A", "Merge with the open port?", "--kind", "decision", "--key", "outward", "--to", "pm", "--context", "The board listens on the tailnet.");
     Cmd.forwardCommand(w.root, [forwarded, "--note", "your call"]);
-    return { forwarded, pms: ask("0001/A", "Keep the name?", "--by", "pm"), own: ask("0001/A", "Which colour?") };
+    return { forwarded, pms: ask("0001/A", "Keep the name?", "--by", "pm"), own: ask("0001/A", "Which colour?", "--to", "pm") };
   };
   return { w, opts, ask, record, three, warned, name: (code: string): string => Rec.handleOf(record(code)) };
 }
@@ -64,7 +64,30 @@ test("accept --merge refuses while a forwarded or PM-asked request is open, name
   assert.deepEqual([f.record(own).state, Rec.closing(f.record(own)).text], ["withdrawn", "the item is accepted"]);
 });
 
-test("braid start keeps a forwarded and a PM-asked request open and names them; the coordinator's own is answered", async () => {
+test("accept and start keep the coordinator's own question to the user and name it; they close its waits, handover and unforwarded questions to the PM", async () => {
+  const f = setup();
+  const mine = f.ask("0001/A", "Which locale?");
+  const look = f.ask("0001/A", "Look at the page", "--kind", "look", "--to", "user");
+  const toPm = f.ask("0001/A", "Which colour?", "--to", "pm");
+  const wait = f.ask("0001/A", "Wait for 0002", "--to", "0002");
+  await Cmd.handoverCommand(f.w.root, ["0001/A", "--head", f.w.headOf("braid/0001/A-first"), "--thread", ASKER], f.opts);
+  const review = Rec.loadRequests(f.w.root).find((r: any) => r.kind === "review").code;
+  const head = f.w.headOf("braid/0001/A-first");
+  await assert.rejects(acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts), (error: Error) => {
+    assert.ok(error.message.includes(`${f.name(mine)} (question, with the user: the coordinator asked it)`), error.message);
+    assert.ok(error.message.includes(f.name(look)) && !error.message.includes(f.name(toPm)) && !error.message.includes(f.name(review)), error.message);
+    return true;
+  });
+  assert.equal(f.w.merges.length, 0);
+  for (const code of [mine, look]) {
+    Cmd.withdrawCommand(f.w.root, [code, "--why", "no longer needed"]);
+  }
+  await acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts);
+  assert.deepEqual([toPm, wait, review].map((c) => f.record(c).state), ["withdrawn", "withdrawn", "met"]);
+  assert.deepEqual([Rec.closing(f.record(mine)).text, Rec.closing(f.record(look)).text], ["no longer needed", "no longer needed"]);
+});
+
+test("braid start keeps a forwarded and a PM-asked request open and names them; the coordinator's own to the PM is answered", async () => {
   const f = setup();
   const { forwarded, pms, own } = f.three();
   git(f.w.root, "push", "-q", "origin", ":refs/heads/braid/0001/A-first");
@@ -88,10 +111,10 @@ test("an answer whose wake failed reads 'answer not delivered'; Retry sends it, 
   };
   await Board.answerAction(() => new Map(), f.w.root, t3)({ handle: code, text: "Yes" });
   const row = () => rowOf(f.record(code), new Date(), t3Read);
-  assert.deepEqual([row().undelivered, row().retry], ["the wake failed (t3 is not running)", true]);
+  assert.deepEqual([row().undelivered, row().retry], ["send failed", true]);
   const retry = Board.retryAction(() => new Map(), f.w.root, t3, () => new Date(Date.now() + 5 * 24 * 3600_000));
   const still = await retry({ handle: f.name(code) });
-  assert.deepEqual([still.woken, still.wake], [false, "the wake failed (t3 is not running)"]);
+  assert.deepEqual([still.woken, still.wake], [false, "send failed"]);
   down = false;
   const done = await retry({ handle: code });
   assert.deepEqual([done.woken, done.wake, sent], [true, null, [ASKER]]);

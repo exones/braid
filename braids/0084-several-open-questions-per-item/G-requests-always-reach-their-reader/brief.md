@@ -47,6 +47,8 @@ Expected size: about 320 lines in 7 files, tests included.
 - `braid ask` warns on a decision or a stop case without context.
 - Added 2026-11-28 (the PM found the cause): `braid ask` and `handover` take `T3CODE_THREAD_ID` or warn; a request with no asking thread is recorded and shown as not delivered. The delivery part comes first, on its own.
 - Added 2026-11-28 by the coordinator: `braid handover` takes `--context`/`--context-file` as `braid ask` does, and warns without it.
+- Added 2026-11-28 by the PM (fresh-bridge-bw1q, B): accept and start also keep the coordinator's own question to the user; only what the user never saw is closed. This amends the first box below.
+- Review at 742c236e: fixed reasons only on the record; the PM's own question reaches the coordinator of a braid with strands.
 
 ## Completion
 

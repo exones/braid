@@ -25,11 +25,12 @@ import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import { loadPauses } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, NO_THREAD, outcomeOf, owed, programmeOf, READERS, type Ending, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import type { PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
-import type { T3Result, T3Runner } from "./t3.js";
+import type { T3, T3Result, T3Runner } from "./t3.js";
+import { timedOut } from "./timeout.js";
 
 /**
  * Whether braid `number`, as `origin/<main>` has it, is Done: its PR merged after its strands, or an older stored Done
@@ -139,19 +140,32 @@ export function steps(...all: readonly Waker[]): Waker {
   };
 }
 
+/** The coordinator threads of a T3 read, which names them by their title. */
+export type Coordinators = Pick<T3, "coordinators" | "idleCoordinators">;
+
 /**
  * The thread besides the asker's that follows `r`: the PM's for a request it forwarded; for the PM's own request about an
- * item, the coordinator thread that started the item (or its braid), when the lifecycle names one. Null otherwise.
+ * item, the braid's coordinator, found as the board finds it (the thread T3 titles so, running or idle), else the one the
+ * lifecycle records as starting the item, the braid or, newest first, one of its strands. Null: such a request, and no
+ * coordinator found. Undefined: nobody follows it.
  */
-export function followerOf(r: Pick<Request, "id" | "by" | "pm" | "forwarded">, lifecycle: ReadonlyMap<string, Lifecycle>): string | null {
+export function followerOf(r: Pick<Request, "id" | "by" | "pm" | "forwarded">, lifecycle: ReadonlyMap<string, Lifecycle>, t3?: Coordinators): string | null | undefined {
   if (r.forwarded !== undefined) {
-    return r.pm ?? null;
+    return r.pm;
   }
   if (askerOf(r) !== "pm" || programmeOf(r.id) !== null) {
-    return null;
+    return undefined;
   }
-  const startedBy = (id: string): string | null => lifecycle.get(id)?.events.findLast((e) => e.kind === "started")?.thread ?? null;
-  return startedBy(r.id) ?? startedBy(r.id.slice(0, 4));
+  const braid = r.id.slice(0, 4);
+  const titled = t3?.coordinators?.get(braid) ?? t3?.idleCoordinators?.get(braid);
+  if (titled !== undefined) {
+    return titled.id;
+  }
+  const startedBy = (match: (id: string) => boolean): string | null =>
+    [...lifecycle]
+      .flatMap(([id, life]) => (match(id) ? life.events.flatMap((e) => (e.kind === "started" && e.thread !== null ? [{ at: e.at, thread: e.thread }] : [])) : []))
+      .sort((a, b) => b.at.localeCompare(a.at))[0]?.thread ?? null;
+  return startedBy((id) => id === r.id) ?? startedBy((id) => id === braid) ?? startedBy((id) => id.startsWith(`${braid}/`));
 }
 
 /** What the follower of a request is told, one line. */
@@ -164,28 +178,32 @@ export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "ev
   return `${handleOf(r)} ${said} (${asker})`;
 }
 
-const ARCHIVED = "the thread is archived";
-const FAILED = "the wake failed";
-const TOO_LATE = "the board first saw the answer more than a day after it";
-const PAUSED = "is paused or held";
-const pausedWhy = (r: Pick<Request, "id">): string => `${askingBraid(r) === null ? "the programme" : `braid ${askingBraid(r) ?? ""}`} ${PAUSED}; the board wakes the thread when it resumes`;
 
 /** A late answer of an older braid is recorded as not delivered only from this time on, so a first run doesn't mark the whole history. */
 export const LATE_MARKS_FROM = "2026-11-28T00:00:00.000Z";
 
 /**
- * Whether the board tries an owed wake again by itself, `state` being what T3 says of the thread: not yet tried, held back
- * by a pause, a send that first failed within the last day, or an archived thread T3 now shows otherwise.
+ * Whether the board tries an owed wake again by itself, `thread` and `state` being what is known of its reader now: not
+ * yet tried, held back by a pause, a send that first failed within the last day, a coordinator found within a day of
+ * none, or an archived thread T3 now shows otherwise.
  */
-function retries(failed: { readonly at: string; readonly reason: string } | null, at: Date, state: string | undefined): boolean {
-  if (failed === null || failed.reason.includes(PAUSED)) {
+function retries(failed: { readonly at: string; readonly reason: string } | null, at: Date, thread: string | null, state: string | undefined): boolean {
+  if (failed === null || failed.reason === REASONS.held) {
     return true;
   }
-  if (failed.reason === ARCHIVED) {
+  if (failed.reason === REASONS.archived) {
     return state !== undefined && state !== "archived";
   }
-  return failed.reason.startsWith(FAILED) && at.getTime() - Date.parse(failed.at) < ANSWER_WAKE_MS;
+  const lately = at.getTime() - Date.parse(failed.at) < ANSWER_WAKE_MS;
+  return lately && (cause(failed.reason) === REASONS.failed || (failed.reason === REASONS.noCoordinator && thread !== null));
 }
+
+/** What the page is told of a wake that didn't go: the recorded reason, and what the board does about it. */
+const said = (why: string | null): string | null =>
+  why === REASONS.held ? `${why}; the board wakes the thread when it resumes` : cause(why ?? undefined) === REASONS.failed ? `${why ?? ""}; the board tries again at each refresh` : why;
+
+/** The board's own log for what the record never holds. */
+const toLog = (line: string): void => void process.stderr.write(`braid board: ${line}\n`);
 
 /** Wakes being sent now, and ones delivered whose mark isn't written yet, by project root, code and reader. */
 const sending = new Set<string>();
@@ -205,7 +223,7 @@ export interface Told {
  * Sends one reader the wake of an answered or dismissed request and records how it went: the "sent" mark after a delivered
  * send, else the reason ("answer not delivered"). `blocked`: why it isn't to be sent now (archived, paused).
  */
-async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: Date, blocked: string | null, warn: (line: string, once?: string) => void = () => {}): Promise<Told> {
+async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: Date, blocked: Reason | null, warn: (line: string, once?: string) => void = toLog, coordinators?: Coordinators): Promise<Told> {
   const key = keyOf(root, r.code, reader);
   if (sending.has(key)) {
     return { woken: false, why: "the wake is being sent" };
@@ -229,8 +247,13 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
       await mark();
       return { woken: true, why: null };
     }
-    const thread = reader === "asker" ? now.thread : followerOf(now, await loadLifecycleAsync(root));
-    let why = thread === null ? NO_THREAD : blocked;
+    const thread = reader === "asker" ? now.thread : (followerOf(now, await loadLifecycleAsync(root), coordinators) ?? null);
+    // A follower found only now to be the asking thread has the answer from the asker's wake.
+    if (reader === "follower" && thread !== null && thread === now.thread) {
+      await mark();
+      return { woken: true, why: null };
+    }
+    let why: Reason | null = thread === null ? (reader === "asker" ? REASONS.noThread : REASONS.noCoordinator) : blocked;
     if (why === null && thread !== null) {
       const e = closing(now);
       const message = reader === "follower" ? followerMessage(now) : answerWakeMessage(now, e ?? { event: "answered", by: "user" });
@@ -240,15 +263,19 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
         await mark();
         return { woken: true, why: null };
       }
-      why = `${FAILED} (${(out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed"})`;
-      warn(`the wake of ${r.code} (${r.id}) failed (${why.slice(FAILED.length + 2, -1)}); retrying at each refresh`, `wake ${r.code}`);
+      why = timedOut(out.error) ? REASONS.timedOut : REASONS.failed;
+      warn(`the wake of ${r.code} (${r.id}) failed (${(out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed"}); retrying at each refresh`, `wake ${r.code}`);
     }
-    try {
-      await markAnswerFailedAsync(root, r.code, at.toISOString(), reader, why ?? NO_THREAD);
-    } catch (error) {
-      warn(`${r.code} (${r.id}) couldn't be recorded as not delivered (${error instanceof Error ? error.message : String(error)})`, `record ${r.code}`);
+    const reason = why ?? REASONS.noThread;
+    // The cause already on the record isn't written again: the write would fetch under the record's lock at every refresh.
+    if (cause(owed(now, reader)?.failed?.reason) !== cause(reason)) {
+      try {
+        await markAnswerFailedAsync(root, r.code, at.toISOString(), reader, reason);
+      } catch (error) {
+        warn(`${r.code} (${r.id}) couldn't be recorded as not delivered (${error instanceof Error ? error.message : String(error)})`, `record ${r.code}`);
+      }
     }
-    return { woken: false, why };
+    return { woken: false, why: reason };
   } finally {
     sending.delete(key);
   }
@@ -258,32 +285,33 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
  * Wakes the threads a request answered on the board's page is owed to, at once. What it returns is the asking thread's;
  * nothing owed to it (an acknowledgement): woken false, no why.
  */
-export async function wakePageAnswer(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived = () => false): Promise<Told> {
-  const told = (await tellOwed(t3, root, r, at, archived)).get("asker");
-  if (told === undefined) {
-    return { woken: false, why: null };
-  }
-  return told.why?.startsWith(FAILED) === true ? { woken: false, why: `${told.why}; the board tries again at each refresh` } : told;
+export async function wakePageAnswer(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived = () => false, coordinators?: Coordinators): Promise<Told> {
+  const told = (await tellOwed(t3, root, r, at, archived, coordinators)).get("asker");
+  return told === undefined ? { woken: false, why: null } : { woken: told.woken, why: said(told.why) };
 }
 
 /** The page's Retry: sends every wake the record still owes for `r`, past the retry window too; not woken: the first reason why. */
-export async function retryWakes(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived = () => false): Promise<Told> {
-  const all = [...(await tellOwed(t3, root, r, at, archived)).values()];
+export async function retryWakes(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived = () => false, coordinators?: Coordinators): Promise<Told> {
+  const all = [...(await tellOwed(t3, root, r, at, archived, coordinators)).values()];
   return all.find((t) => !t.woken) ?? { woken: true, why: null };
 }
 
 type Archived = (thread: string) => Promise<boolean> | boolean;
 
 /** Sends each wake `r` owes now, by reader; a held or paused asking braid's and an archived thread's are recorded, not sent. */
-async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived): Promise<Map<Reader, Told>> {
+async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived, coordinators: Coordinators | undefined): Promise<Map<Reader, Told>> {
   const out = new Map<Reader, Told>();
   for (const reader of READERS) {
     if (owed(r, reader) === null) {
       continue;
     }
-    const thread = reader === "asker" ? r.thread : followerOf(r, await loadLifecycleAsync(root));
-    const blocked = pausedNow(root, r) ? pausedWhy(r) : thread !== null && (await archived(thread)) ? ARCHIVED : null;
-    out.set(reader, await tell(t3, root, r, reader, at, blocked));
+    const thread = reader === "asker" ? r.thread : (followerOf(r, await loadLifecycleAsync(root), coordinators) ?? null);
+    // Before the board has read T3, a coordinator known only by its title can't be found yet: left to the running wake.
+    if (reader === "follower" && thread === null && coordinators === undefined) {
+      continue;
+    }
+    const blocked = pausedNow(root, r) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
+    out.set(reader, await tell(t3, root, r, reader, at, blocked, toLog, coordinators));
   }
   return out;
 }
@@ -353,17 +381,17 @@ export function waker(t3: T3Runner): Waker {
         }
         if (elsewhere !== null && !(Date.parse(elsewhere.at) >= since)) {
           if (Date.parse(elsewhere.at) >= Date.parse(LATE_MARKS_FROM)) {
-            await markAnswerFailedAsync(root, r.code, at.toISOString(), reader, r.thread === null ? NO_THREAD : TOO_LATE).catch(() => undefined);
+            await markAnswerFailedAsync(root, r.code, at.toISOString(), reader, r.thread === null ? REASONS.noThread : REASONS.tooLate).catch(() => undefined);
           }
           continue;
         }
-        const thread = reader === "asker" ? r.thread : followerOf(r, (lifecycle ??= await loadLifecycleAsync(root)));
+        const thread = reader === "asker" ? r.thread : (followerOf(r, (lifecycle ??= await loadLifecycleAsync(root)), good.t3) ?? null);
         const state = thread === null ? undefined : good.t3.states?.get(thread);
-        if (due !== null && !retries(due.failed, at, state)) {
+        if (due !== null && !retries(due.failed, at, thread, state)) {
           continue;
         }
-        const blocked = !live(r) ? pausedWhy(r) : state === "archived" ? ARCHIVED : null;
-        await tell(t3, root, r, reader, at, blocked, warn);
+        const blocked = !live(r) ? REASONS.held : state === "archived" ? REASONS.archived : null;
+        await tell(t3, root, r, reader, at, blocked, warn, good.t3);
       }
     }
   };

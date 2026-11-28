@@ -209,7 +209,8 @@ test("a review request stays when GitHub can't be read; a question never self-cl
 
 test("braid start closes the request of the item it starts, and only that one", async () => {
   const w = world();
-  askCommand(w.root, ["0001/A", "Start it?", "--kind", "decision"], { now: w.clock });
+  // A wait: starting answers it (a question to the user stays open: requests-awaited.test.ts).
+  askCommand(w.root, ["0001/A", "Start it later", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], { now: w.clock });
   askCommand(w.root, ["0001", "Other braid question", "--kind", "question"], { now: w.clock });
   const env = { BRAID_WORKTREES_DIR: join(dirname(w.root), "trees") };
   git(w.root, "branch", "-D", "braid/0001/A-first");
@@ -225,7 +226,7 @@ test("braid start closes the request of the item it starts, and only that one", 
 
 test("braid accept closes the request when the item is accepted; a refused accept leaves it", async () => {
   const w = world();
-  askCommand(w.root, ["0001/A", "Merge?", "--kind", "decision"], { now: w.clock });
+  askCommand(w.root, ["0001/A", "Look again later", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], { now: w.clock });
   const t3 = async () => ({ status: 1, stdout: "", stderr: "no t3" });
   // No PR for the item: refused.
   await assert.rejects(acceptCommand(w.root, ["0001/A", "--thread", THREAD], { gh: () => ok([]), t3 }) as Promise<string>, /has no PR/);

@@ -241,11 +241,13 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   }
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, ...(context === undefined ? {} : { context }), ...route });
+  // The fix a warning names keeps where this handover went.
+  const toFlag = route.to === undefined ? "" : ` --to ${route.to}`;
   if (context === undefined) {
-    loud(opts, `${noContext(opened.handle, id)} Say what is being merged and why: braid handover ${id} --head ${head} --context-file <file> again (it replaces this one).`);
+    loud(opts, `${noContext(opened.handle, id)} Say what is being merged and why: braid handover ${id} --head ${head}${toFlag} --context-file <file> again (it replaces this one).`);
   }
   if (thread === null) {
-    warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head} --thread <your thread id> again (it replaces this one).`);
+    warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --thread <your thread id> again (it replaces this one).`);
   }
   const recap = await recapCommand(root, [id], { gh: run });
   return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${warned(opened.warning)}\n${recap}`;

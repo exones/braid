@@ -17,7 +17,7 @@ import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from ".
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
-import { retryWakes, steps, wakePageAnswer, waker } from "../board/wake.js";
+import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { nudger } from "../board/nudge.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
@@ -535,7 +535,7 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
  * Retry (0084/G): sends again every wake of an answered request the record has as not delivered, { handle }, and records
  * how it went. A request with nothing to send again (delivered, or no asking thread) is refused.
  */
-export function retryAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date()): Action {
+export function retryAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
   return async (body) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     if (typeof b["handle"] !== "string" || b["handle"].trim() === "") {
@@ -545,7 +545,7 @@ export function retryAction(states: () => ReadonlyMap<string, string> | undefine
     if (!retryable(r)) {
       throw new UsageError(`Retry: ${handleOf(r)} (${r.id}) has no wake to send again; nothing changed`);
     }
-    const wake = await retryWakes(t3, root, r, now(), archivedBy(states, root, t3));
+    const wake = await retryWakes(t3, root, r, now(), archivedBy(states, root, t3), read());
     return { ok: true, handle: handleOf(r), id: r.id, woken: wake.woken, wake: wake.why, warning: null };
   };
 }
@@ -565,7 +565,7 @@ const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root:
  * Whether the asking thread is archived comes from the states of the board's last T3 read (`states`), else, for a thread
  * that read doesn't name, from one `thread show` of it: a whole read on the request path can take a minute (0077/J).
  */
-export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date()): Action {
+export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
   return async (body) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
     const close = b["close"] === "ack" || b["close"] === "dismiss" ? b["close"] : null;
@@ -574,7 +574,7 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
     }
     const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close });
     const r = done.request;
-    const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3));
+    const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
   };
 }
@@ -606,7 +606,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3), retry: retryAction(() => lastT3?.states, root, t3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, t3, undefined, () => lastT3) };
   return src;
 }
 

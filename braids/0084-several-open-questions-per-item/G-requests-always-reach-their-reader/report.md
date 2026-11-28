@@ -8,7 +8,7 @@ The three failing requests of the other project (orange-lantern-3id7, sleepy-cam
 
 ## What changed
 
-- `braid accept` refuses, changing nothing and naming each (handle, kind, who holds it), while a request on the item that the PM forwarded or asked is open. The coordinator's own close as before.
+- `braid accept` refuses, changing nothing and naming each (handle, kind, who holds it), while a request on the item that the user can see is open: the coordinator asked the user, or the PM forwarded or asked it (the PM's rule, fresh-bridge-bw1q B). It closes only questions to the PM never forwarded, waits and the coordinator's own handover. A forwarded handover still blocks, as one the user saw.
 - `braid start`: I chose to keep such requests open and name them rather than refuse, since a start blocks no merge.
 - The board has Retry on `answer not delivered` (action `retry`).
 - A request's context shows on the card, the forwarded line, the programme's view and the Requests tab; the Questions panel already showed it. The forward's note stands beside it.
@@ -26,15 +26,29 @@ The three failing requests of the other project (orange-lantern-3id7, sleepy-cam
 | Path | Before | Now |
 | --- | --- | --- |
 | Request with no asking thread | silent | recorded `no asking thread`; shown on the board |
+| The PM's own question about a braid with strands: its coordinator (review of 742c236e) | silent: only a start of the item or braid was looked at | found by thread title, else by who started the item, braid or newest strand; else recorded `no coordinator thread`, retried when one appears within a day |
 | `braid answer` with no board running | woken only if a board ran within a day | the next board run sends it, however late |
 | Board restart after a page answer's send failed or was held back | the list was in the board's memory: lost | read from the record by any later board |
 | Asking braid held or paused | silent while paused | recorded; sent once it resumes |
 | Asking thread archived | silent | recorded; sent if T3 shows the thread back |
-| `t3 thread send` fails | warning on the board's standard error only | recorded with the first error; retried for a day from it, then left recorded |
+| `t3 thread send` fails | warning on the board's standard error only | recorded `send failed` or `send timed out`; retried for a day from the first, then left recorded |
 | User's answer to a request asked straight to them, recorded outside the asking thread | never woken | woken, unless recorded in the asking thread |
 | Answer recorded by a braid older than this one, first seen more than a day late | silent | recorded as not delivered (answers from 2026-11-28 on) |
 
 Still without a wake or a mark: a board run with `--no-pause` or `--demo`, or none at all (the answer stays `to send`); an older braid's answer to a request asked straight to the user (it can't be told from one typed in the asking thread); a wait closed by hand (`met`, not an answer); an answer recorded on another machine until this one fetches `braid-requests`. A board killed between a send and its mark may send twice, as before.
+
+## What the record holds of a failure
+
+Only `no asking thread`, `no coordinator thread`, `thread archived`, `braid held`, `send failed`, `send timed out` or `too late` (a type in `src/braids/requests.ts`). `t3`'s own words, which can name the home folder, users and hosts, go to the board's standard error: the record is pushed with the project, and this repository is public. Before this fix the branch wrote them to the record; it was never in `main`, and the board that runs here is `main`'s.
+
+## Review of 742c236e: suggestions
+
+Taken: a held or repeated failure no longer writes (and fetches) at every refresh; the `handover` warnings keep `--to`; the three doc points. The coordinator's own question to the user: settled by the PM's rule above.
+
+Not taken:
+- Two board processes (an answer or Retry on a non-acting board while the acting one refreshes) can send twice, and the acting board picks up a page answer as soon as it is "to send". This is more than before: page answers weren't on the record then.
+- The second `handover` warning on `main` (#399) still drops `--to pm`; the fix here reaches `main` with the braid.
+- Merging `main` into the braid: conflicts in `README.md`, `docs/decisions.md`, `web/src/App.tsx`, `docs/cli.md`, `src/cli.ts`, `src/commands/requests.ts`, and `main`'s D122 and D123 (0080) collide with this braid's.
 
 ## Reads outside the brief's permission
 
@@ -46,6 +60,7 @@ While tracing the bug, before the coordinator's reply, I read this machine's `~/
 
 ## Open
 
+- A question to the PM that escalated to you (PM silent or gone) shows on your board but, never forwarded, is closed by an accept, as the PM's rule says.
 - A handover the PM forwarded to you also blocks `braid accept`: after the board's Merge button, which records no answer, the coordinator has to record your reply with `braid answer` first. The refusal says how.
 - An answer a `--no-pause` board never sends stays "to send" and isn't shown as undelivered.
 - #399 (0084/H) carries its own copy of the thread fill-in: merging `main` into the braid will conflict in `src/commands/requests.ts`, `docs/cli.md` and `src/cli.ts`.

@@ -15,3 +15,7 @@ Rest of G done: accept refuses and start keeps awaited requests, Retry, context 
 ## 2026-11-28 20:43Z
 
 UI looked at on braid board --demo at 1900 and 390 px (G-*.png in ~/.braid/artifacts/agento/0084/): nothing broken. Added braid handover --context/--context-file with the no-context warning. Gate: npm run verify exit 0, 899 tests, 898 pass, 1 skipped (a first background run hit its 15-minute limit).
+
+## 2026-11-28 21:58Z
+
+Review of 742c236e: both blocking points fixed (fixed reasons only on the record; the PM's own question reaches a strand braid's coordinator by title or start record, else 'no coordinator thread'). PM's rule fresh-bridge-bw1q B: accept and start keep the coordinator's own question to the user. Gate: npm run verify exit 0, 902 tests, 901 pass, 1 skipped; the run before failed once on a Windows EPERM rename in test/reviews.test.ts (untouched; 26/26 alone).
