@@ -37,11 +37,19 @@ Expected size: a large move (most of 121 KB) plus about 100 new lines, in 3 to 8
 
 - Changing what any decision says, beyond gj9u's tense fix.
 
+## Plan
+
+1. `docs/decisions.md`: head with the `D<braid>.<n>` numbering; the table of rules that hold; working defaults, scope changes and distribution as they are.
+2. `docs/decisions-history.md`: rows that no longer hold (D66, D87, the D12-D27 note), the former rows of every decision whose current text changes, verbatim, and the decision log.
+3. Rewrite only the rows that carry a supersession chain or say something a later decision replaced; D101 and D108 stay untouched (main has since edited them). gj9u: D47, D57, D68. D96: new codes hold a letter.
+4. Add D0078.1, the base-reading rule 0078/D left for this item.
+5. A one-off script does the move and fails on any edit that doesn't match; docs gate and link check, then the full gate once.
+
 ## Completion
 
-- [ ] docs/decisions.md lists only the rules that hold today, each with its id; superseded ones and the dated log are in the history file
-- [ ] D47, D57 and D68 no longer describe auto mode as current
-- [ ] The id scheme for new decisions is written at the head of docs/decisions.md
-- [ ] Every link to a decision anchor resolves (the gate's link check passes; report how many links were checked)
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] docs/decisions.md lists only the rules that hold today, each with its id; superseded ones and the dated log are in the history file
+- [x] D47, D57 and D68 no longer describe auto mode as current
+- [x] The id scheme for new decisions is written at the head of docs/decisions.md
+- [x] Every link to a decision anchor resolves (the gate's link check passes; report how many links were checked)
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
