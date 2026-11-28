@@ -11,3 +11,7 @@ Early part done: delivery marks, retries, forwarder wake, host thread and warnin
 ## 2026-11-28 19:39Z
 
 Rest of G done: accept refuses and start keeps awaited requests, Retry, context on the board, --context warning, D125. Gate: npm run verify exit 0, 898 tests, 897 pass, 1 skipped.
+
+## 2026-11-28 20:43Z
+
+UI looked at on braid board --demo at 1900 and 390 px (G-*.png in ~/.braid/artifacts/agento/0084/): nothing broken. Added braid handover --context/--context-file with the no-context warning. Gate: npm run verify exit 0, 899 tests, 898 pass, 1 skipped (a first background run hit its 15-minute limit).

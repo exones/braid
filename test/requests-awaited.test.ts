@@ -127,3 +127,24 @@ test("a decision or a stop case asked without context opens and warns; with cont
   assert.ok(f.warned[1]?.includes(f.name(keyed)) && f.warned[1].includes("--context-file"), f.warned.join());
   assert.equal(f.record(keyed).state, "open");
 });
+
+test("braid handover stores its context for the board, from text or a file; without one it opens and warns", async () => {
+  const f = setup();
+  const head = f.w.headOf("braid/0001/A-first");
+  const hand = (...flags: string[]) => Cmd.handoverCommand(f.w.root, ["0001/A", "--head", head, "--thread", ASKER, ...flags], f.opts);
+  const review = (): any => Rec.loadRequests(f.w.root).find((r: any) => r.kind === "review");
+  await hand();
+  assert.equal(f.warned.length, 1);
+  assert.ok(f.warned.join().startsWith(`WARNING: ${Rec.handleOf(review())} (0001/A) has no context`), f.warned.join());
+  assert.ok(f.warned.join().includes(`braid handover 0001/A --head ${head} --context-file`), f.warned.join());
+  await hand("--context", "Adds the first form. **No data changes.**");
+  assert.equal(review().context, "Adds the first form. **No data changes.**");
+  assert.equal(rowOf(review(), new Date(), t3Read).context, review().context);
+  const file = join(f.w.root, "..", "context.md");
+  writeFileSync(file, "From a file.\r\nTwo lines.\n");
+  await hand("--context-file", file);
+  assert.equal(review().context, "From a file.\nTwo lines.");
+  assert.equal(f.warned.length, 1, "no warning with a context");
+  await assert.rejects(hand("--context", "a", "--context-file", file), /braid handover: give --context or --context-file, not both/);
+  await assert.rejects(hand("--context", "x".repeat(4001)), /braid handover: the context has 4001 characters/);
+});

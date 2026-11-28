@@ -46,6 +46,7 @@ Expected size: about 320 lines in 7 files, tests included.
 - Board: Decided and the Requests tab say "answer not delivered" with the reason and Retry (action `retry`); the card, the forwarded view and the Requests tab show the context.
 - `braid ask` warns on a decision or a stop case without context.
 - Added 2026-11-28 (the PM found the cause): `braid ask` and `handover` take `T3CODE_THREAD_ID` or warn; a request with no asking thread is recorded and shown as not delivered. The delivery part comes first, on its own.
+- Added 2026-11-28 by the coordinator: `braid handover` takes `--context`/`--context-file` as `braid ask` does, and warns without it.
 
 ## Completion
 

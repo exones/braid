@@ -13,6 +13,7 @@ The three failing requests of the other project (orange-lantern-3id7, sleepy-cam
 - The board has Retry on `answer not delivered` (action `retry`).
 - A request's context shows on the card, the forwarded line, the programme's view and the Requests tab; the Questions panel already showed it. The forward's note stands beside it.
 - `braid ask` warns on a decision or a stop case without context (a timed wait aside).
+- `braid handover` takes `--context`/`--context-file` as `braid ask` does, stores it on the review request and warns without it (added 2026-11-28: a handover reached the user as a bare title).
 
 - `braid ask` and `braid handover` take the host's `T3CODE_THREAD_ID` when `--thread` isn't given (it matched this worker's own thread id; no variable of Codex or another host was checked, none is guessed). With neither, they warn on standard error; a timed wait is exempt.
 - An answer or dismissal writes, in the same write, which threads are still to hear it, as `reminded` events (no new field or state). A request with no asking thread is recorded at once as not delivered, `no asking thread`, Acknowledge too.
@@ -41,7 +42,7 @@ While tracing the bug, before the coordinator's reply, I read this machine's `~/
 
 ## Validation
 
-`npm run verify` (the log entry has the result). Tests: `test/board-wake-delivery.test.ts` (delivery, the forwarder, no asking thread) and `test/requests-awaited.test.ts` (accept, start, Retry, context, the warning); older tests that read a request's last event now read the answer event. The board's new box and button were type-checked and built, not looked at in a running board: no screenshots.
+`npm run verify` (the log entry has the result). Tests: `test/board-wake-delivery.test.ts` (delivery, the forwarder, no asking thread) and `test/requests-awaited.test.ts` (accept, start, Retry, context, the warning); older tests that read a request's last event now read the answer event. The new box, line and button were looked at on `braid board --demo` (new sample requests in `src/board/demo.ts`) at 1900 px and 390 px, with no page errors and no horizontal scroll; screenshots are `~/.braid/artifacts/agento/0084/G-*.png`. A demo board's Retry changes nothing, so the line disappearing after a delivered retry wasn't seen there.
 
 ## Open
 
@@ -50,6 +51,6 @@ While tracing the bug, before the coordinator's reply, I read this machine's `~/
 - #399 (0084/H) carries its own copy of the thread fill-in: merging `main` into the braid will conflict in `src/commands/requests.ts`, `docs/cli.md` and `src/cli.ts`.
 - A page answer's send and the running wake guard each other only within one board process, as before.
 
-For later items: the `braid` skills could tell a coordinator to pass `--thread` on every `braid ask` (a proposal, not made here).
+For later items: the `braid` skills could tell a coordinator to pass `--thread` on every `braid ask`, and `--context-file` on every `braid handover` (proposals, not made here).
 
 Needs the user: none

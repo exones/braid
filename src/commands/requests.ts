@@ -49,11 +49,15 @@ function hostThread(opts: RequestOptions): string | null {
   return id === undefined || id === "" || threadShort(id) === null ? null : id;
 }
 
+/** A request that opened with something missing says so loudly on standard error. */
+const loud = (opts: RequestOptions, line: string): void => (opts.warn ?? ((text: string) => void process.stderr.write(text)))(`WARNING: ${line}\n`);
+
+/** Why a missing context matters, as the warnings of `ask` and `handover` say it. */
+const noContext = (handle: string, id: string): string => `${handle} (${id}) has no context: whoever has to answer it, also after braid forward, sees only its one line.`;
+
 /** A request without an asking thread opens all the same (a person may ask from a terminal), said loudly on standard error. */
 function warnNoThread(opts: RequestOptions, handle: string, id: string, again: string): void {
-  (opts.warn ?? ((line: string) => void process.stderr.write(line)))(
-    `WARNING: ${handle} (${id}) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, ${again}\n`,
-  );
+  loud(opts, `${handle} (${id}) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, ${again}`);
 }
 
 /** The braid's exception line names its PM: `PM-run (thread <id>)`. */
@@ -199,14 +203,15 @@ export async function recordChild(root: string, id: string, thread: string, role
 }
 
 export async function handoverCommand(root: string, args: readonly string[], opts: RequestOptions = {}): Promise<string> {
-  const { positionals, values } = parse("braid handover", args, { head: { type: "string" }, thread: { type: "string" }, to: { type: "string" } });
+  const { positionals, values } = parse("braid handover", args, { head: { type: "string" }, thread: { type: "string" }, to: { type: "string" }, context: { type: "string" }, "context-file": { type: "string" } });
   const head = str(values, "head");
   if (positionals.length !== 1 || head === undefined) {
-    throw new UsageError("usage: braid handover <id> --head <sha> [--thread <id>] [--to user|pm]");
+    throw new UsageError("usage: braid handover <id> --head <sha> [--context <text>|--context-file <file>|-] [--thread <id>] [--to user|pm]");
   }
   if (!/^[0-9a-fA-F]{7,40}$/.test(head)) {
     throw new UsageError(`--head needs a commit sha (7 to 40 hex digits); got: ${head}`);
   }
+  const context = contextFlag(values, "braid handover");
   const thread = threadOf(values) ?? hostThread(opts);
   const id = itemId(root, positionals[0], "braid handover");
   const route = addressee(root, values, id);
@@ -235,7 +240,10 @@ export async function handoverCommand(root: string, args: readonly string[], opt
     fail(checks.why);
   }
   const at = (opts.now ?? (() => new Date()))();
-  const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, ...route });
+  const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, ...(context === undefined ? {} : { context }), ...route });
+  if (context === undefined) {
+    loud(opts, `${noContext(opened.handle, id)} Say what is being merged and why: braid handover ${id} --head ${head} --context-file <file> again (it replaces this one).`);
+  }
   if (thread === null) {
     warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head} --thread <your thread id> again (it replaces this one).`);
   }
@@ -260,15 +268,15 @@ function askerFlag(values: Parameters<typeof str>[0], programme: boolean): Asker
   return programme ? "pm" : (by ?? "coordinator");
 }
 
-/** `--context <text>` or `--context-file <path|->`: the request's context, Markdown kept as written, at most `CONTEXT_MAX` characters; undefined without either. */
-function contextFlag(values: Parameters<typeof str>[0]): string | undefined {
+/** `--context <text>` or `--context-file <path|->` of `braid ask` and `handover`: the request's context, Markdown kept as written, at most `CONTEXT_MAX` characters; undefined without either. */
+function contextFlag(values: Parameters<typeof str>[0], command = "braid ask"): string | undefined {
   const text = str(values, "context");
   const file = str(values, "context-file");
   if (text !== undefined && file !== undefined) {
-    throw new UsageError("braid ask: give --context or --context-file, not both");
+    throw new UsageError(`${command}: give --context or --context-file, not both`);
   }
   if (file === "-" && str(values, "file") === "-") {
-    throw new UsageError("braid ask: --file - and --context-file - both read standard input; give one of them a file");
+    throw new UsageError(`${command}: --file - and --context-file - both read standard input; give one of them a file`);
   }
   let raw = text;
   if (file === "-") {
@@ -288,7 +296,7 @@ function contextFlag(values: Parameters<typeof str>[0]): string | undefined {
     return undefined;
   }
   if (context.length > CONTEXT_MAX) {
-    throw new UsageError(`braid ask: the context has ${context.length} characters, more than ${CONTEXT_MAX}; shorten it; nothing opened`);
+    throw new UsageError(`${command}: the context has ${context.length} characters, more than ${CONTEXT_MAX}; shorten it; nothing opened`);
   }
   return context;
 }
@@ -348,9 +356,7 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen });
   if (context === undefined && !self && (kind === "decision" || key !== undefined)) {
-    (opts.warn ?? ((line: string) => void process.stderr.write(line)))(
-      `WARNING: ${opened.handle} (${id}) has no context: whoever has to answer it, also after braid forward, sees only its one line. Say what it is about: braid withdraw ${opened.handle} --why "no context", then braid ask ${id} … --context-file <file>.\n`,
-    );
+    loud(opts, `${noContext(opened.handle, id)} Say what it is about: braid withdraw ${opened.handle} --why "no context", then braid ask ${id} … --context-file <file>.`);
   }
   if (asking === null && !self) {
     warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
