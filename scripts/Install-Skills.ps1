@@ -20,14 +20,18 @@
 # `braid board service start --if-installed` once the CLI and the skills are
 # installed; both print nothing without a task or off Windows. An installed braid
 # that cannot stop it (missing, broken, or older than `stop`) leaves that to the
-# freshly built one, before `npm install -g`. After any failure the task is not
-# started, so never on a half-built install, and the error says how to recover.
-# No other board or process is touched.
+# freshly built one, before `npm install -g`. A ref older than `stop` and
+# `start` installs as before and the task is restarted; a task the installed
+# braid had disabled is enabled first. After a failure the task is not started,
+# so never on a half-built install, and the error says whether the board still
+# runs or the task is disabled, with the schtasks commands that start it with any
+# braid. No other task, board or process is touched.
 # Without -Ref it runs `git fetch origin main` and installs origin/main, never
 # the local main, which can be stale. -Ref origin/<branch> fetches that branch
 # first and a failed fetch stops the install; any other ref (a local branch, a
 # tag, a commit) is installed as it is.
-# -SkipCli leaves the CLI alone. -NpmCommand and -BraidCommand are test seams.
+# -SkipCli leaves the CLI alone. -NpmCommand, -BraidCommand and -SchtasksCommand
+# are test seams.
 #Requires -Version 7.6
 [CmdletBinding()]
 param(
@@ -37,7 +41,8 @@ param(
   [switch]$Force,
   [switch]$SkipCli,
   [string]$NpmCommand = 'npm',
-  [string]$BraidCommand = 'braid'
+  [string]$BraidCommand = 'braid',
+  [string]$SchtasksCommand = $(if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32/schtasks.exe' } else { 'schtasks' })
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,19 +51,31 @@ Set-StrictMode -Version Latest
 
 $StampName = '.braid-install.json'
 
-# How far the CLI update got, for the recovery line: '' (the board was not asked
-# to stop), 'old' (the installed braid is untouched), 'installing', 'new'.
-$script:Stage = ''
+# For the recovery line: how far the CLI update got ('old': the installed braid is
+# untouched, 'installing', 'new'), and the board task: '' (nothing to say: not
+# asked to stop, no task, or not Windows), 'running' (never stopped), 'disabled',
+# 'unstarted' (the start at the end failed).
+$script:Stage = 'old'
+$script:Board = ''
+# Typed by hand, these start the task whichever braid is installed.
+$StartByHand = 'schtasks /change /tn "braid board" /enable, then schtasks /run /tn "braid board"'
 
 function Fail {
   param([Parameter(Mandatory = $true)][string]$Message)
   [Console]::Error.WriteLine("install-skills: $Message")
-  $recovery = switch ($script:Stage) {
-    'old' { 'the installed braid is untouched: run this script again, or run braid board service start to start the old board' }
-    'installing' { 'the installed braid may be half-installed: fix the cause and run this script again; start the board only once braid --version works' }
-    'new' { 'the new braid CLI is installed: run this script again, or run braid board service start' }
+  if ($script:Board) {
+    $cli = switch ($script:Stage) {
+      'old' { 'the installed braid is untouched' }
+      'installing' { 'the installed braid may be half-installed (start the board only once braid --version works)' }
+      'new' { 'the new braid CLI is installed' }
+    }
+    $task = switch ($script:Board) {
+      'running' { 'the board task was not stopped: if you have one, the board is still running. Fix the cause and run this script again' }
+      'disabled' { "the board task is disabled and will not start by itself. Fix the cause and run this script again, or start it with: $StartByHand" }
+      'unstarted' { "see braid board service status; if the task is disabled or not running, start it with: $StartByHand" }
+    }
+    [Console]::Error.WriteLine("install-skills: $cli; $task")
   }
-  if ($recovery) { [Console]::Error.WriteLine("install-skills: a board task, if you have one, was not started; $recovery") }
   exit 1
 }
 
@@ -75,6 +92,27 @@ function Invoke-BoardService {
     return [pscustomobject]@{ Code = $LASTEXITCODE; Lines = $lines }
   } catch {
     return [pscustomobject]@{ Code = 1; Lines = @("$_") }
+  }
+}
+
+# What a stop that reached the task prints, whether it then succeeded or not.
+function Test-Disabled {
+  param([Parameter(Mandatory = $true)]$Result)
+  return ($Result.Lines -join ' ') -match 'braid board service: (stopped the board|the task is disabled)'
+}
+
+# What a braid from before `stop` and `start` answers to them.
+function Test-UnknownAction {
+  param([Parameter(Mandatory = $true)]$Result)
+  return $Result.Code -ne 0 -and ($Result.Lines -join ' ') -match 'usage: braid board service'
+}
+
+# Printed right after a stop, so an interrupted run has said it too.
+function Write-Stopped {
+  param([string[]]$Lines)
+  if ($Lines) { Write-Output ($Lines -join "`n") }
+  if ($script:Board -eq 'disabled') {
+    Write-Output "the board task is disabled until this script starts it again; if the script is interrupted, start it with: $StartByHand"
   }
 }
 
@@ -143,8 +181,9 @@ try {
     }
     $cliVersion = [string](Get-Content -LiteralPath $packageJson -Raw | ConvertFrom-Json).version
     $stop = Invoke-BoardService -Action stop -Command $BraidCommand
-    $script:Stage = 'old'
-    if ($stop.Code -eq 0 -and $stop.Lines.Count -gt 0) { Write-Output ($stop.Lines -join "`n") }
+    if (Test-Disabled $stop) { $script:Board = 'disabled' } elseif ($stop.Code -ne 0) { $script:Board = 'running' }
+    if ($stop.Code -ne 0) { Write-Output "the installed braid could not stop the board task: $($stop.Lines -join ' ')" }
+    Write-Stopped $(if ($stop.Code -eq 0) { $stop.Lines })
     $tarballs = Join-Path $work 'tarball'
     New-Item -ItemType Directory -Path $tarballs | Out-Null
     Push-Location -LiteralPath $source
@@ -160,8 +199,12 @@ try {
     if ($tarball.Count -ne 1) { Fail "npm pack made $($tarball.Count) tarballs, expected 1" }
     if ($stop.Code -ne 0) {
       $stop = Invoke-BoardService -Action stop -Command 'node' -Before (Join-Path $source 'dist/cli.js')
-      if ($stop.Code -ne 0) { Fail "board service stop failed, nothing was installed: $($stop.Lines -join ' ')" }
-      if ($stop.Lines.Count -gt 0) { Write-Output ($stop.Lines -join "`n") }
+      if (Test-Disabled $stop) { $script:Board = 'disabled' } elseif ($stop.Code -eq 0 -and $script:Board -eq 'running') { $script:Board = '' }
+      # A ref older than `stop` installs as before it: the task is restarted at the end.
+      if (-not (Test-UnknownAction $stop)) {
+        if ($stop.Code -ne 0) { Fail "board service stop failed, nothing was installed: $($stop.Lines -join ' ')" }
+        Write-Stopped $stop.Lines
+      }
     }
     $script:Stage = 'installing'
     $output = & $NpmCommand install -g $tarball[0].FullName 2>&1
@@ -245,7 +288,18 @@ try {
 
   if ($null -ne $cliVersion) {
     $start = Invoke-BoardService -Action start -Command $BraidCommand
-    if ($start.Code -ne 0) { Fail "the CLI and the skills are installed, but the board task did not start: $($start.Lines -join ' ')" }
+    if (Test-UnknownAction $start) {
+      # The installed ref is older than `start`, and its `restart` does not enable a disabled task.
+      if ($script:Board -eq 'disabled') {
+        $output = & $SchtasksCommand /change /tn 'braid board' /enable 2>&1
+        if ($LASTEXITCODE -ne 0) { Fail "the CLI and the skills are installed, but schtasks could not enable the board task: $output" }
+      }
+      $start = Invoke-BoardService -Action restart -Command $BraidCommand
+    }
+    if ($start.Code -ne 0) {
+      $script:Board = 'unstarted'
+      Fail "the CLI and the skills are installed, but the board task did not start: $($start.Lines -join ' ')"
+    }
     if ($start.Lines.Count -gt 0) { Write-Output ($start.Lines -join "`n") }
   }
 } catch {

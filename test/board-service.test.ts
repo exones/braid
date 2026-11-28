@@ -165,12 +165,12 @@ test("restart ends the task, waits for the port, runs it and names the version n
   const out = await svc.serviceCommand(["restart", "--if-installed"], deps(fake));
   assert.equal(out.code, 0, out.stderr);
   assert.equal(out.stdout, "braid board service: restarted the board on port 8765 (braid 0.2.0); braid board --url prints its address\n");
-  assert.deepEqual(fake.verbs(), ["/query", "/end", "/change", "/run"], "enabled, so it also recovers a stopped task");
+  assert.deepEqual(fake.calls.map((c) => c.args.join(" ")).filter((c) => !c.startsWith("/query")), ["/change /tn braid board /enable", "/end /tn braid board", "/run /tn braid board"], "enabled first, so it also recovers a stopped task");
   const held = fakeSchtasks({ installed: svc.taskXml(spec) });
   const refused = await svc.serviceCommand(["restart"], deps(held, { free: false }));
   assert.equal(refused.code, 1);
   assert.match(refused.stderr, /port 8765 is still held after the task stopped/);
-  assert.deepEqual(held.verbs(), ["/query", "/end"], "never run onto a held port");
+  assert.deepEqual(held.verbs(), ["/query", "/change", "/end"], "never run onto a held port");
 });
 
 test("stop disables the task before ending its run; a held port or a refused change fails", async () => {

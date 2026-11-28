@@ -436,11 +436,15 @@ export async function serviceCommand(args: readonly string[], deps: ServiceDeps 
   }
 
   if (sub === "restart") {
+    const failed = enableTask(ctx);
+    if (failed !== null) {
+      return failed;
+    }
     const free = await stopTask(ctx, task.port);
     if (!free) {
       return { code: 1, stdout: "", stderr: `braid board service: port ${task.port} is still held after the task stopped (a board started by hand?); stop it, then braid board service restart\n` };
     }
-    return enableTask(ctx) ?? startTask(ctx, task.port, "restarted the board");
+    return startTask(ctx, task.port, "restarted the board");
   }
 
   // status
