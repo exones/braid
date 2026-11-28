@@ -26,6 +26,12 @@
       "at": "2026-11-28T20:06:53.190Z",
       "by": "pm",
       "text": "PM recommends A: small fix, stops lost answers now; full context in the request"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-28T20:08:48.551Z",
+      "by": "user",
+      "text": "A. Merge #399 now"
     }
   ]
 }
