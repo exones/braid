@@ -258,13 +258,22 @@ Describe 'Install-Skills.ps1' {
       # The stub npm logs its arguments and the working folder; pack writes a tarball.
       @'
 Add-Content -LiteralPath $env:STUB_LOG -Value ("npm " + ($args -join ' ') + " @ " + (Split-Path -Leaf (Get-Location)))
-if ($env:STUB_FAIL -eq ($args -join ' ')) { exit 3 }
+if ($env:STUB_FAIL -eq ($args -join ' ') -or ($env:STUB_FAIL -eq 'install -g' -and $args[0] -eq 'install')) { Write-Output 'npm said why'; exit 3 }
+# build makes the cli.js the installer falls back to when the installed braid cannot stop the board.
+if ($args[0] -eq 'run') {
+  New-Item -ItemType Directory -Force -Path dist | Out-Null
+  Set-Content -LiteralPath dist/cli.js -Value 'require("node:fs").appendFileSync(process.env.STUB_LOG, "built " + process.argv.slice(2).join(" ") + "\n"); process.exit(Number(process.env.STUB_BUILT_CODE));'
+}
 if ($args[0] -eq 'pack') { Set-Content -LiteralPath (Join-Path $args[2] 'exones-braid-0.9.0.tgz') -Value 'tgz' }
 exit 0
 '@ | Set-Content -LiteralPath $script:StubNpm
       @'
 Add-Content -LiteralPath $env:STUB_LOG -Value ("braid " + ($args -join ' '))
-if ($args[0] -eq 'board') { if ($env:STUB_RESTART_PRINTS) { Write-Output $env:STUB_RESTART_PRINTS }; exit ([int]$env:STUB_RESTART_CODE) }
+if ($args[0] -eq 'board') {
+  if ($args[2] -eq 'stop') { exit ([int]$env:STUB_STOP_CODE) }
+  if ($env:STUB_START_PRINTS) { Write-Output $env:STUB_START_PRINTS }
+  exit ([int]$env:STUB_START_CODE)
+}
 if ($args[0] -eq 'wait') { if ($env:STUB_SHIM -and (Select-String -Quiet -Pattern 'volta run' -LiteralPath $env:STUB_SHIM)) { exit 126 }; exit ([int]$env:STUB_WAIT_CODE) }
 Write-Output $env:STUB_BRAID_PRINTS
 exit 0
@@ -274,42 +283,78 @@ exit 0
       $env:STUB_FAIL = ''
       $env:STUB_WAIT_CODE = '2'
       $env:STUB_SHIM = ''
-      $env:STUB_RESTART_PRINTS = ''
-      $env:STUB_RESTART_CODE = '0'
+      $env:STUB_STOP_CODE = '0'
+      $env:STUB_BUILT_CODE = '0'
+      $env:STUB_START_PRINTS = ''
+      $env:STUB_START_CODE = '0'
       Write-RepoFile 'package.json' "{ `"name`": `"@exones/braid`", `"version`": `"0.9.0`" }`n"
       Invoke-RepoGit @('add', '-A')
       Invoke-RepoGit @('commit', '-q', '-m', 'package')
     }
     AfterEach {
-      foreach ($name in @('STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_RESTART_PRINTS', 'STUB_RESTART_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+      foreach ($name in @('STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     }
 
     It 'builds, packs and globally installs the ref, checks the version and stamps it' {
       $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
       $result.Code | Should -Be 0 -Because $result.Text
       $log = @(Get-Content -LiteralPath $script:StubLog)
-      $log.Count | Should -Be 7
-      $log[0] | Should -Match '^npm ci @ source$'
-      $log[1] | Should -Match '^npm run build @ source$'
-      $log[2] | Should -Match '^npm pack --pack-destination .+ @ source$'
-      $log[3] | Should -Match '^npm install -g .+exones-braid-0\.9\.0\.tgz @ '
-      $log[4] | Should -Be 'braid --version'
-      $log[5] | Should -Be 'braid wait 9999'
-      $log[6] | Should -Be 'braid board service restart --if-installed'
+      $log.Count | Should -Be 8
+      $log[0] | Should -Be 'braid board service stop --if-installed'
+      $log[1] | Should -Match '^npm ci @ source$'
+      $log[2] | Should -Match '^npm run build @ source$'
+      $log[3] | Should -Match '^npm pack --pack-destination .+ @ source$'
+      $log[4] | Should -Match '^npm install -g .+exones-braid-0\.9\.0\.tgz @ '
+      $log[5] | Should -Be 'braid --version'
+      $log[6] | Should -Be 'braid wait 9999'
+      $log[7] | Should -Be 'braid board service start --if-installed'
       (Get-Installed $script:TargetA 'braid/.braid-install.json' | ConvertFrom-Json).cliVersion | Should -Be '0.9.0'
     }
 
-    It 'restarts an installed board task after the install and prints its line; a failed restart fails' {
-      $env:STUB_RESTART_PRINTS = 'braid board service: restarted the board on port 8765 (braid 0.9.0); braid board --url prints its address'
+    It 'starts the board task after the install and prints its line; a failed start fails and says how to recover' {
+      $env:STUB_START_PRINTS = 'braid board service: started the board on port 8765 (braid 0.9.0) at http://127.0.0.1:8765/'
       $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
       $result.Code | Should -Be 0 -Because $result.Text
-      $result.Text | Should -Match 'restarted the board on port 8765 \(braid 0\.9\.0\)'
+      $result.Text | Should -Match 'started the board on port 8765 \(braid 0\.9\.0\) at http://127\.0\.0\.1:8765/'
       Get-Installed $script:TargetA 'braid-demo/SKILL.md' | Should -Not -BeNullOrEmpty
-      $env:STUB_RESTART_PRINTS = 'braid board service: port 8765 is still held'
-      $env:STUB_RESTART_CODE = '1'
+      $env:STUB_START_PRINTS = 'braid board service: port 8765 is held'
+      $env:STUB_START_CODE = '1'
       $failed = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
       $failed.Code | Should -Not -Be 0
-      $failed.Text | Should -Match 'the board task did not restart: braid board service: port 8765 is still held'
+      $failed.Text | Should -Match 'the board task did not start: braid board service: port 8765 is held'
+      $failed.Text | Should -Match 'the new braid CLI is installed'
+    }
+
+    It 'never starts the board when npm <Step> fails, and says how to recover' -ForEach @(
+      @{ Step = 'ci'; Says = 'npm ci exited 3: npm said why'; Recovery = 'the installed braid is untouched' }
+      @{ Step = 'run build'; Says = 'npm run build exited 3'; Recovery = 'the installed braid is untouched' }
+      @{ Step = 'install -g'; Says = 'npm install -g exited 3'; Recovery = 'may be half-installed' }
+    ) {
+      $env:STUB_FAIL = $Step
+      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match $Says
+      $result.Text | Should -Match "was not started; .*$Recovery"
+      $log = @(Get-Content -LiteralPath $script:StubLog)
+      $log[0] | Should -Be 'braid board service stop --if-installed'
+      @($log | Where-Object { $_ -match 'service start' }).Count | Should -Be 0
+      Test-Path -LiteralPath $script:TargetA | Should -BeFalse
+    }
+
+    It 'stops the board with the built braid before the global install when the installed one cannot' {
+      $env:STUB_STOP_CODE = '1'
+      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result.Code | Should -Be 0 -Because $result.Text
+      $log = @(Get-Content -LiteralPath $script:StubLog)
+      $log[4] | Should -Be 'built board service stop --if-installed'
+      $log[5] | Should -Match '^npm install -g '
+
+      Remove-Item -LiteralPath $script:StubLog
+      $env:STUB_BUILT_CODE = '1'
+      $failed = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $failed.Code | Should -Not -Be 0
+      $failed.Text | Should -Match 'board service stop failed, nothing was installed'
+      @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -match 'install -g|service start' }).Count | Should -Be 0
     }
 
     It 'fails and installs no skills when braid --version does not match' {

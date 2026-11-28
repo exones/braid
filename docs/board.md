@@ -499,7 +499,7 @@ A missing or unreadable file means the defaults.
 
 ### First sign-in and checking it
 
-After an update that brings the sign-in, install it first (`pwsh -NoProfile -File .\scripts\Install-Skills.ps1`, which also restarts the [board service](#run-the-board-at-login)). T3 must be running.
+After an update that brings the sign-in, install it first (`pwsh -NoProfile -File .\scripts\Install-Skills.ps1`, which also stops and starts the [board service](#run-the-board-at-login)). T3 must be running.
 
 1. **Sign in:** `braid t3 login` in a terminal, and approve "braid board" at **Full access** in the page that opens.
 2. **Check:** `braid t3 status` says `signed in at <address> · Full access · until <date>`, and within a minute the board's [T3 button](#the-t3-button) turns green. No board restart is needed.
@@ -598,7 +598,9 @@ The board needs what it needs from a terminal: `braid`, `node`, `git`, `gh` (log
 ```powershell
 braid board service install --port 8765               # add --host tailscale to also serve it to your phone
 braid board service status                            # the task, the port, the address, the versions, the log
-braid board service restart                           # stop and start it, e.g. after an update
+braid board service stop                              # disable the task and end its board, until start
+braid board service start                             # enable the task and run it
+braid board service restart                           # stop and start it
 braid board service remove                            # stop it and remove the task
 ```
 
@@ -606,7 +608,17 @@ braid board service remove                            # stop it and remove the t
 
 `status` prints the task's state and last result (a result of 0 says only that the run ended: the task's process is `conhost`, which exits 0 however the board ended, so the address and the log say whether it runs and why it stopped; while the task runs, its last result is the previous run's and is shown as `previous run:`, such as `ended by a logoff or a stop` after you logged off), the port, the folder, the address with its token when the board answers ([The address file](#the-address-file); a file left by a killed run is reported as no board answering), the braid version the running board started from next to this braid's own (a board still on older code after an install says so; `restart` starts the installed one; a board that listens but doesn't answer within 10 s is shown as busy, in place of the version, and `install` and `restart` report it as busy too), which [acting leases](#one-acting-board) it holds and which another board holds (`Watching: the board on port <p> (pid <n>) acts for …`), and the log: `~/.braid/board-<port>.log`, the board's output, replaced at each start, with the token hidden. It exits 1 when there is no board there, answering or busy. A board you started by hand on the same port keeps the task's board from listening: `install` then keeps the task installed but doesn't start it, says the port is held, and exits 1; stop that board, then `braid board service restart` (or wait: the task tries again every 5 minutes, and its log says why it couldn't listen). For Start, Merge and Open thread, open the address `braid board --url` prints, or the Tailscale address on the phone.
 
-**Updating.** `scripts/Install-Skills.ps1` ([getting started](getting-started.md)) ends with `braid board service restart --if-installed`, run by the braid it just installed: with a task installed it restarts the board on the same port, on the new code, with a fresh address file, and prints one line (`braid board service: restarted the board on port 8765 (braid <version>); ...`); with none it prints nothing. A restart keeps a running [limits pause](#the-board-pauses-and-resumes): its record is in `.braid/pauses.json` and the new board picks it up.
+**Updating.** Run `scripts/Install-Skills.ps1` ([getting started](getting-started.md)). A running board holds files of the install it runs from, so with a task installed the script does, in this order:
+
+1. `braid board service stop --if-installed`: the task is disabled, so its 5-minute repetition can't bring the board back midway, and its board is ended.
+2. `npm ci`, `npm run build` and `npm pack` of the ref, then `npm install -g`, the version and exit-code checks and the skills. The first failing step stops the script, which prints the step and its output.
+3. `braid board service start --if-installed`, by the braid it just installed: the same port, the new code, a fresh address file. It prints `braid board service: started the board on port 8765 (braid <version>) at http://127.0.0.1:8765/; ...`; `braid board --url` prints the address with its token.
+
+With no task both print nothing. An installed braid that can't do step 1 (missing, broken, or from before `stop`) leaves it to the freshly built one, just before `npm install -g`. After a failure the board is not started, so it never runs a half-built install, and the script says how to recover: fix the cause and run it again, or, when it says the installed braid is untouched or the new one is installed, `braid board service start`. The script touches only the `braid board` task: a board you started by hand, or any other process, keeps running (if it holds the task's port, the update stops and says so).
+
+Without the script, stop the board first, for example when `npm install -g .` made the global braid a link to your checkout, so that `npm ci` there fails with `EPERM` while the board runs: `braid board service stop`, then `npm ci`, `npm run build`, and `braid board service start` only once they succeeded.
+
+An update keeps a running [limits pause](#the-board-pauses-and-resumes): its record is in `.braid/pauses.json` and the new board picks it up.
 
 **After a reboot.** The task needs your logon: the board, and T3 (every Start and Merge goes through the T3 desktop app, which runs only in your session), start when you sign in. To have them back after a reboot with no hands on the PC, turn on automatic sign-in for your account (Sysinternals Autologon, which keeps the password encrypted, or `netplwiz`), and lock the screen at sign-in if others can reach the PC. For the phone before anyone signs in, Tailscale on Windows needs unattended mode, or it disconnects until a login: `tailscale set --unattended=true`.
 

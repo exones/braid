@@ -13,10 +13,16 @@
 # pack) and installs the tarball globally (npm install -g), then checks that
 # `braid --version` prints that version and that `braid wait 9999` exits 2 (a
 # Volta shim loses exit codes; its launcher is then replaced, see docs); the
-# version goes into the stamp. Once the CLI and the skills are installed it runs
-# `braid board service restart --if-installed`, so a board task installed with
-# `braid board service install` runs the new code (the new braid decides whether
-# there is a task; it prints nothing when there is none or off Windows).
+# version goes into the stamp.
+# A board task installed with `braid board service install` holds files of the
+# install it runs, so the update runs `braid board service stop --if-installed`
+# first (it disables the task, so it cannot come back midway) and
+# `braid board service start --if-installed` once the CLI and the skills are
+# installed; both print nothing without a task or off Windows. An installed braid
+# that cannot stop it (missing, broken, or older than `stop`) leaves that to the
+# freshly built one, before `npm install -g`. After any failure the task is not
+# started, so never on a half-built install, and the error says how to recover.
+# No other board or process is touched.
 # Without -Ref it runs `git fetch origin main` and installs origin/main, never
 # the local main, which can be stale. -Ref origin/<branch> fetches that branch
 # first and a failed fetch stops the install; any other ref (a local branch, a
@@ -40,10 +46,36 @@ Set-StrictMode -Version Latest
 
 $StampName = '.braid-install.json'
 
+# How far the CLI update got, for the recovery line: '' (the board was not asked
+# to stop), 'old' (the installed braid is untouched), 'installing', 'new'.
+$script:Stage = ''
+
 function Fail {
   param([Parameter(Mandatory = $true)][string]$Message)
   [Console]::Error.WriteLine("install-skills: $Message")
+  $recovery = switch ($script:Stage) {
+    'old' { 'the installed braid is untouched: run this script again, or run braid board service start to start the old board' }
+    'installing' { 'the installed braid may be half-installed: fix the cause and run this script again; start the board only once braid --version works' }
+    'new' { 'the new braid CLI is installed: run this script again, or run braid board service start' }
+  }
+  if ($recovery) { [Console]::Error.WriteLine("install-skills: a board task, if you have one, was not started; $recovery") }
   exit 1
+}
+
+# `board service <action> --if-installed`: the exit code and the lines printed. A
+# braid that cannot run at all counts as a failure, not as an exception.
+function Invoke-BoardService {
+  param(
+    [Parameter(Mandatory = $true)][string]$Action,
+    [Parameter(Mandatory = $true)][string]$Command,
+    [string[]]$Before = @()
+  )
+  try {
+    $lines = @(@(& $Command @Before board service $Action --if-installed 2>&1) | ForEach-Object { "$_" })
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Lines = $lines }
+  } catch {
+    return [pscustomobject]@{ Code = 1; Lines = @("$_") }
+  }
 }
 
 function Invoke-Git {
@@ -110,6 +142,9 @@ try {
       Fail "no package.json at $Ref ($commit); the braid CLI cannot be built (-SkipCli skips it)"
     }
     $cliVersion = [string](Get-Content -LiteralPath $packageJson -Raw | ConvertFrom-Json).version
+    $stop = Invoke-BoardService -Action stop -Command $BraidCommand
+    $script:Stage = 'old'
+    if ($stop.Code -eq 0 -and $stop.Lines.Count -gt 0) { Write-Output ($stop.Lines -join "`n") }
     $tarballs = Join-Path $work 'tarball'
     New-Item -ItemType Directory -Path $tarballs | Out-Null
     Push-Location -LiteralPath $source
@@ -123,6 +158,12 @@ try {
     }
     $tarball = @(Get-ChildItem -LiteralPath $tarballs -Filter '*.tgz')
     if ($tarball.Count -ne 1) { Fail "npm pack made $($tarball.Count) tarballs, expected 1" }
+    if ($stop.Code -ne 0) {
+      $stop = Invoke-BoardService -Action stop -Command 'node' -Before (Join-Path $source 'dist/cli.js')
+      if ($stop.Code -ne 0) { Fail "board service stop failed, nothing was installed: $($stop.Lines -join ' ')" }
+      if ($stop.Lines.Count -gt 0) { Write-Output ($stop.Lines -join "`n") }
+    }
+    $script:Stage = 'installing'
     $output = & $NpmCommand install -g $tarball[0].FullName 2>&1
     if ($LASTEXITCODE -ne 0) { Fail "npm install -g exited ${LASTEXITCODE}: $output" }
     $printed = (@(& $BraidCommand --version 2>&1) | ForEach-Object { "$_" }) -join "`n"
@@ -156,6 +197,7 @@ try {
         Fail "braid wait 9999 exited $code after install, expected 2: the installed braid loses its exit codes (a Volta shim returns 126); put a launcher that runs node on the installed dist/cli.js first on PATH"
       }
     }
+    $script:Stage = 'new'
     Write-Output "installed braid CLI $cliVersion from $($commit.Substring(0, 7)) ($Ref)"
   }
 
@@ -202,10 +244,12 @@ try {
   }
 
   if ($null -ne $cliVersion) {
-    $restart = @(@(& $BraidCommand board service restart --if-installed 2>&1) | ForEach-Object { "$_" })
-    if ($LASTEXITCODE -ne 0) { Fail "the CLI and the skills are installed, but the board task did not restart: $($restart -join ' ')" }
-    if ($restart.Count -gt 0) { Write-Output ($restart -join "`n") }
+    $start = Invoke-BoardService -Action start -Command $BraidCommand
+    if ($start.Code -ne 0) { Fail "the CLI and the skills are installed, but the board task did not start: $($start.Lines -join ' ')" }
+    if ($start.Lines.Count -gt 0) { Write-Output ($start.Lines -join "`n") }
   }
+} catch {
+  Fail "$_"
 } finally {
   Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
