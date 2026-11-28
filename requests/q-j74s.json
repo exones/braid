@@ -29,6 +29,12 @@
       "by": "pm",
       "text": "The user (via the PM's sleepy-mango-ltec): \"No force push required, just clean this up and a new commit. This is non-sensitive information\". The PM cleaned the five records in a normal commit (56151f4c on braid-requests); paths stay out from now on; the one-line rule goes into the skills in 0084/D.",
       "reason": "the user's answer on sleepy-mango-ltec covers it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-28T22:34:05.144Z",
+      "by": "board",
+      "text": "answer sent to the asking thread"
     }
   ]
 }
