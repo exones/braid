@@ -1,0 +1,27 @@
+{
+  "code": "q-j74s",
+  "item": "0084",
+  "kind": "decision",
+  "text": "Local paths and the Tailscale host name are on the public braid-requests branch: leave, scrub, or add a skill rule?",
+  "context": "Five request records on the public braid-requests branch carry local details: two of mine (q-05gq: screenshot paths with the OS user name; q-uztx: this machine's Tailscale MagicDNS name and a port) and three of the PM's (q-6b7a, q-7xjp: the MagicDNS name; q-4x27: a worktree path). Removing them needs a history rewrite and a force push of that shared branch. A (recommended): leave them, keep local paths, addresses and host names out of request text from now on. B: rewrite braid-requests to scrub the five, with a force push, while boards and agents pause. C: also add a one-line rule to the braid and braid-pm skills in 0084/D.",
+  "options": [
+    "Leave as is, keep them out from now on",
+    "Scrub braid-requests history (force push)",
+    "Also add the one-line rule to the skills in 0084/D"
+  ],
+  "words": "busy piano",
+  "key": "security",
+  "by": "coordinator",
+  "thread": "mcp:launch:fb5fcd743ad7d6c3cb1795e068f1d43a36e1e52e42fd421781fe11b7d4603838",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T22:23:27.504Z",
+      "by": "coordinator"
+    }
+  ]
+}
