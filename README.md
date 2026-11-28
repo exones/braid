@@ -141,6 +141,7 @@ The full list is in [the CLI reference](docs/cli.md).
 | [Workflow](.agents/skills/braid/references/workflow.md) | Items, tiers, branches, merges and checks. |
 | [Skills](.agents/skills/braid/SKILL.md) | How agents plan ([braid](.agents/skills/braid/SKILL.md)), run a goal as several braids for you ([pm](.agents/skills/braid-pm/SKILL.md)), do ([worker](.agents/skills/braid-worker/SKILL.md)) and review ([reviewer](.agents/skills/braid-reviewer/SKILL.md)) items, research one question with checked evidence ([researcher](.agents/skills/braid-researcher/SKILL.md)), and note your ideas for later ([idea](.agents/skills/braid-idea/SKILL.md)). |
 | [Decisions](docs/decisions.md) | Current requirements and their reasons. |
+| [Decision history](docs/decisions-history.md) | Superseded decisions, former wording and the dated log. |
 | [Roadmap](docs/roadmap.md) | What comes next. |
 | [npm distribution](docs/npm-distribution.md) | The release path and the steps before publication. |
 | [Development](docs/development.md) | Building, testing, the gates and CI. |

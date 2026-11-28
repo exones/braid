@@ -5,7 +5,7 @@
 // change. T3's events (hints, never state) mark what to read again and refresh a project within seconds. Signed out, refused
 // or unanswered, a read is the CLI's, as before. Nothing here runs on the request path: the feed calls it.
 import { loadReviews } from "../braids/reviews.js";
-import { agentsDirs } from "../braids/worktree-folders.js";
+import { agentsDir } from "../braids/worktree-folders.js";
 import { normPath } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { eventsReader, type EventsReader, type T3Event } from "../t3mcp/events.js";
@@ -336,7 +336,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
           },
           ask: (records) => records,
           seen: () => {},
-          agents: agentsDirs(root),
+          agents: agentsDir(root),
           reviews,
           now: new Date(now()),
         });
