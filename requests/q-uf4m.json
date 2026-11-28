@@ -1,0 +1,22 @@
+{
+  "code": "q-uf4m",
+  "item": "0078",
+  "kind": "review",
+  "text": "review PR #405 at 89916fd",
+  "words": "hungry cactus",
+  "by": "coordinator",
+  "thread": "mcp:launch:57ba0cc37e8d36f1a72f80274635cb85ca0fb08c5d38d85561592c22663e8317",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:405",
+  "pr": 405,
+  "head": "89916fdb44de016780fc3cf02155a765a597afa3",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T23:20:47.216Z",
+      "by": "coordinator"
+    }
+  ]
+}
