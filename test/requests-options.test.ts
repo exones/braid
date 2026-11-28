@@ -95,7 +95,7 @@ test("braid answer <handle> <letter> records the stored option's text, in any ca
   const w = world();
   const code = codeOf(Cmd.askCommand(w.root, ["0002", "Which rounding rule?", "--option", "Half-up", "--option", "Banker's"], w.opts));
   assert.match(Cmd.answerCommand(w.root, w.root, [code, "b"]), /answered by the user: B\. Banker's\n$/);
-  assert.equal(record(w.root, code).events.at(-1).text, "B. Banker's");
+  assert.equal(record(w.root, code).events.find((e: { event: string }) => e.event === "answered").text, "B. Banker's");
   // A letter with no stored option, and the same letter from --file, on other requests.
   const two = codeOf(Cmd.askCommand(w.root, ["0001", "Go on?", "--option", "Yes", "--option", "No"], w.opts));
   assert.match(Cmd.answerCommand(w.root, w.root, [two, "--file", fileOf(w.root, "A\n")]), /answered by the user: A\. Yes\n$/);

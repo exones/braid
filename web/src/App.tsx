@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Dialog, Tabs, Tooltip } from "radix-ui";
 import { ROLES } from "../../src/braids/roles.ts";
-import { Md } from "./Md.tsx";
+import { ContextBox, Md } from "./Md.tsx";
 import { TAG_COLOURS } from "./palette.ts";
 import { copyText, type CopyEnv } from "../../src/board/copy.ts";
 import { LimitChips, LimitsPanel, LimitsStrip } from "./Limits.tsx";
@@ -14,7 +14,7 @@ import type { ProgrammeResume } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, closedOf } from "./Questions.tsx";
-import { CardActions, RefreshContext, SendNotices } from "./Close.tsx";
+import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { OUTCOME_LABEL, outcomeText, splitQuestions } from "../../src/board/question-list.ts";
@@ -228,6 +228,7 @@ function PmLine({ pm }: { pm: PmHandling }) {
   return (
     <div className="mt-1.5 rounded-md border-l-[3px] border-teal-700 bg-teal-50 px-1.5 py-1 text-[12.5px] leading-snug text-teal-900">
       🧭 {pm.text}
+      <ContextBox text={pm.context} note={pm.note} />
       <small className="mt-px block text-[11px] text-slate-500">
         {pm.forwarded === true ? `the PM asked you ${pm.age} ago · it pushes from the PM's thread` : `to the PM ${pm.age} ago · no push; it comes to you if the PM doesn't answer`}
       </small>
@@ -249,6 +250,7 @@ function NeedLine({ need, braid = false, className = "", footer }: { need: Need;
     <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${toneOf(need)} ${className}`}>
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       {need.text}
+      <ContextBox text={need.context} />
       {need.code !== undefined && <AskingLink link={need.asking ?? null} />}
       {need.code !== undefined && <CardActions project={project} handle={need.handle ?? need.code} look={need.kind === "look"}>{footer}</CardActions>}
       {parts.length > 0 && <small className="mt-px block text-[11px] text-slate-500">{parts.join(" · ")}</small>}
@@ -1451,6 +1453,7 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
         <div role="note" className="my-3.5 max-w-[75ch] rounded-lg border-l-[3px] border-teal-700 bg-teal-50 px-3.5 py-2.5 text-teal-900">
           <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.pm.forwarded === true ? "Asked of you through the PM" : "For the PM"} · {item.pm.age} ago</b>
           {item.pm.text}
+          <ContextBox text={item.pm.context} note={item.pm.note} />
           <div className="mt-1.5 text-[11px] text-slate-500">{item.pm.forwarded === true ? "The PM forwarded it: it comes to you from the PM's thread. Your own answer still wins." : "It comes to you if the PM doesn't answer in time or forwards it. Your own answer still wins."}</div>
         </div>
       )}
@@ -1512,6 +1515,7 @@ const when = (at: string): string => new Date(at).toLocaleString([], { dateStyle
 
 /** One request: code, state (who answered), kind, the text, the answer or the reason, and the times. */
 function RequestCard({ row }: { row: RequestRow }) {
+  const project = useContext(ProjectContext);
   const end = row.closed;
   const state = REQUEST_STATE[row.state];
   // A wait (to a braid, or timed) is nobody's decision.
@@ -1531,6 +1535,7 @@ function RequestCard({ row }: { row: RequestRow }) {
       <div className={`mt-1 ${row.mark === null ? "" : `rounded-md border-l-[3px] px-1.5 py-1 ${NEED_TONE.wait}`}`}>
         {row.mark === null ? row.text : `${row.mark.words} ${row.text}${row.mark.why}`}
       </div>
+      <ContextBox text={row.context} />
       {row.outcome !== null && <div className={`mt-1.5 rounded border-l-[3px] bg-slate-50 px-2 py-1 text-[13px] ${row.outcome === "acknowledged" ? "border-green-600" : "border-slate-400 text-slate-700"}`}>{outcomeText(row.outcome, row.handle)}</div>}
       {row.outcome === null && end?.text != null && (
         <div className={`mt-1.5 rounded border-l-[3px] bg-slate-50 px-2 py-1 text-[13px] ${row.state === "answered" ? "border-green-600" : "border-slate-400 text-slate-700"}`}>
@@ -1543,6 +1548,7 @@ function RequestCard({ row }: { row: RequestRow }) {
           <b>{row.state === "answered" && end.by === "pm" ? "PM's reason:" : "Reason:"}</b> {end.reason}
         </div>
       )}
+      <Undelivered project={project} handle={row.handle} why={row.undelivered} retry={row.retry} />
       <div className="mt-1 text-[11.5px] text-slate-500">
         {row.item} · asked {when(row.at)}
         {row.state === "open" ? ` (${row.age} ago)` : ""} · {doneWhenText(row.doneWhen)}
@@ -2110,6 +2116,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       <b>{lead}</b> {head}
       {need.code !== undefined && <AskingLink link={need.asking ?? null} />}
+      <ContextBox text={need.context} />
       {options.length > 0 && (
         <ul className="mt-0.5 list-none pl-1">
           {options.map((o) => (

@@ -72,6 +72,11 @@ export function closeRequest(project: string, handle: string, close: "ack" | "di
   return postAction<Answered>("answer", { project, handle, close });
 }
 
+/** Sends again the wakes of an answered request the record has as not delivered. */
+export function retryWake(project: string, handle: string): Promise<Answered> {
+  return postAction<Answered>("retry", { project, handle });
+}
+
 /** A reload request: `n` changes on every one; `fresh` skips the server's short-lived reads. */
 export interface Tick {
   readonly n: number;

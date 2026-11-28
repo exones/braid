@@ -39,14 +39,25 @@ Expected size: about 320 lines in 7 files, tests included.
 
 - Changing who can answer or forward, or the escalation timers.
 
+## Plan
+
+- Accept and start: `closeRequest` takes a `keep` test; a request forwarded by the PM or asked by the PM is kept. Accept refuses on one before it reads GitHub or changes anything; start keeps and names them.
+- Delivery on the record, events only (`reminded` by `board`): an answer recorded by `braid answer` or the board's page writes, in the same write, "answer to send to …" per thread that must hear it (the asker; the forwarder), or the "sent" mark when it was recorded in that thread (`--thread`, else `T3CODE_THREAD_ID`). A wake that can't go writes "answer not delivered to …" with the reason. The board sends owed wakes whatever their age; answers without the "to send" event (an older braid) keep the old rule.
+- Board: Decided and the Requests tab say "answer not delivered" with the reason and Retry (action `retry`); the card, the forwarded view and the Requests tab show the context.
+- `braid ask` warns on a decision or a stop case without context.
+- Added 2026-11-28 (the PM found the cause): `braid ask` and `handover` take `T3CODE_THREAD_ID` or warn; a request with no asking thread is recorded and shown as not delivered. The delivery part comes first, on its own.
+- Added 2026-11-28 by the coordinator: `braid handover` takes `--context`/`--context-file` as `braid ask` does, and warns without it.
+- Added 2026-11-28 by the PM (fresh-bridge-bw1q, B): accept and start also keep the coordinator's own question to the user; only what the user never saw is closed. This amends the first box below.
+- Review at 742c236e: fixed reasons only on the record; the PM's own question reaches the coordinator of a braid with strands.
+
 ## Completion
 
-- [ ] `braid accept` (with or without `--merge`) refuses while a forwarded or PM-owned request is open, names each (name, kind, who holds it) and changes nothing; the coordinator's own unforwarded ones close as today; `braid start` doesn't close such a request (tests)
-- [ ] report.md names every answer path that could skip the wake and how each now ends
-- [ ] An answer recorded while no board runs is woken by the next board run (test)
-- [ ] An undelivered answer shows "answer not delivered" on the board with a Retry that sends the wake and records it (tests)
-- [ ] An answer, Acknowledge or Dismiss on a forwarded request wakes the forwarding thread once with the answer line, and the asker as before (test)
-- [ ] A forwarded request shows its stored context on the board; `braid ask` of a decision or a stop case without context warns (tests)
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] `braid accept` (with or without `--merge`) refuses while a forwarded or PM-owned request is open, names each (name, kind, who holds it) and changes nothing; the coordinator's own unforwarded ones close as today; `braid start` doesn't close such a request (tests)
+- [x] report.md names every answer path that could skip the wake and how each now ends
+- [x] An answer recorded while no board runs is woken by the next board run (test)
+- [x] An undelivered answer shows "answer not delivered" on the board with a Retry that sends the wake and records it (tests)
+- [x] An answer, Acknowledge or Dismiss on a forwarded request wakes the forwarding thread once with the answer line, and the asker as before (test)
+- [x] A forwarded request shows its stored context on the board; `braid ask` of a decision or a stop case without context warns (tests)
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open

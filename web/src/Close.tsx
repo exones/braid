@@ -1,8 +1,9 @@
 // Acknowledge and Dismiss (docs/board.md, "Acknowledge and Dismiss"; the 0084/C mockups): one click closes a request
 // without an answer, with words on the button and no confirmation. Acknowledge is for a look or an FYI only. Also what
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { goneLine, mayPress, sendKey, type Closed, type Send } from "../../src/board/sends.ts";
+import { retryWake } from "./api.ts";
 import { dropSend, submit, useSends } from "./sends.ts";
 
 /** Reads the board again after an action; the app provides it. */
@@ -118,6 +119,40 @@ export function CardActions({ project, handle, look, children }: { project: stri
       {!done && look && <CloseButton close="ack" handle={handle} disabled={disabled} sending={sending("ack")} onClose={() => press("ack")} />}
       {!done && <CloseButton close="dismiss" handle={handle} disabled={disabled} sending={sending("dismiss")} onClose={() => press("dismiss")} />}
       <SendLine send={send} at={at} />
+    </div>
+  );
+}
+
+/** "answer not delivered" on a decided request, with Retry when its wake can be sent again; what Retry did shows beside it. */
+export function Undelivered({ project, handle, why, retry }: { project: string; handle: string; why: string | null; retry: boolean }) {
+  const refresh = useContext(RefreshContext);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  if (why === null) {
+    return null;
+  }
+  const press = async () => {
+    setBusy(true);
+    setSaid(null);
+    try {
+      const reply = await retryWake(project, handle);
+      setSaid(reply.woken === false ? `Not sent: ${reply.wake ?? "unknown"}` : "Sent");
+    } catch (e) {
+      setSaid(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  };
+  return (
+    <div className="mt-1 break-words text-xs font-semibold text-red-800" onClick={(e) => e.stopPropagation()}>
+      ⚠ answer not delivered: {why}
+      {retry && (
+        <button type="button" disabled={busy} aria-label={`Retry the wake of ${handle}`} onClick={() => void press()} className="ml-1.5 cursor-pointer rounded-md border border-slate-300 bg-white px-2 py-0.5 text-slate-700 hover:border-blue-600 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11 max-md:px-3.5">
+          {busy ? <Sending /> : "↻ Retry"}
+        </button>
+      )}
+      {said !== null && <span role="status" className="ml-1.5 font-normal text-slate-700">{said}</span>}
     </div>
   );
 }

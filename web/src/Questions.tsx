@@ -7,7 +7,7 @@ import { OUTCOME_LABEL, RANK_LABEL, nextAfter, outcomeText, splitQuestions, type
 import { CLOSED_PAGE } from "../../src/board/record.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { ANSWER_MAX } from "./api.ts";
-import { CloseButton, SendLine, Sending, useRequestSend } from "./Close.tsx";
+import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./Close.tsx";
 import { submit } from "./sends.ts";
 import { openedAfter, sendKey, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
@@ -265,6 +265,7 @@ function DecidedRow({ d }: { d: TaggedDecided }) {
       <div className="my-0.5 break-words text-[13.5px] font-semibold">{d.text}</div>
       <div className={`mt-1 break-words rounded border-l-[3px] bg-slate-50 px-2 py-0.5 ${dismissed ? "border-slate-400 text-slate-700" : "border-green-600"}`}>{d.outcome === null ? <><b>Answer:</b> {d.answer}</> : outcomeText(d.outcome, d.handle)}</div>
       {d.reason !== null && <div className="mt-1 break-words rounded border-l-[3px] border-slate-400 bg-slate-50 px-2 py-0.5 text-slate-700"><b>{d.by === "pm" ? "PM's reason:" : "Reason:"}</b> {d.reason}</div>}
+      <Undelivered project={d.project} handle={d.handle} why={d.undelivered} retry={d.retry} />
       <div className="mt-1"><Who q={d} /></div>
     </div>
   );

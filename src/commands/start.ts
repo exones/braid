@@ -6,7 +6,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { BranchRef } from "../braids/branches.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
-import { closeRequest, type Ending } from "../braids/requests.js";
+import { fetchBranch } from "../braids/gitbranch.js";
+import { loadPauses } from "../braids/pauses.js";
+import { awaitedOn, closeRequest, heldLine, REQUESTS, type Ending, type Request } from "../braids/requests.js";
+import { userSees } from "../board/pm.js";
+import type { T3 } from "../board/t3.js";
 import { normPath, repoNameOf, workFolder, worktreesDir } from "../braids/worktrees.js";
 import { agentsDirs } from "../braids/worktree-folders.js";
 import { UsageError } from "./braids.js";
@@ -19,6 +23,16 @@ const STARTED: Ending = { state: "answered", who: "coordinator", text: "started"
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
 
 export { worktreesDir };
+
+/** Closes what starting answers; a request someone still has to answer stays open and is named. */
+function closeStarted(root: string, id: string, t3: T3): string {
+  const paused = loadPauses(root).pauses.some((p) => p.braid === id.slice(0, 4));
+  const seen = (r: Request): boolean => userSees(r, new Date(), t3, paused);
+  fetchBranch(root, REQUESTS);
+  const closed = closeRequest(root, id, undefined, STARTED, seen);
+  const held = awaitedOn(root, id, seen);
+  return `${warned(closed.warning)}${held.length === 0 ? "" : `kept open for the user: ${held.map(heldLine).join(", ")}\n`}`;
+}
 
 const REMOTE = "origin";
 
@@ -123,7 +137,7 @@ ${b.warnings}`;
     throw new UsageError(`${id} already has the branch ${own1.branch}; nothing was created`);
   }
   if (own1 !== undefined) {
-    const out = startOnExisting(root, id, own1, folder);
+    const out = startOnExisting(root, id, own1, folder, w.t3);
     return `${out}${started(root, id, thread, own1.local ? own1.branch : own1.branch.slice(own1.branch.indexOf("/") + 1))}`;
   }
 
@@ -147,8 +161,8 @@ ${b.warnings}`;
 
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
   must(root, ["worktree", "add", "--track", "-b", t.branch, folder, `${REMOTE}/${t.branch}`], `${t.branch} is pushed but the worktree failed`);
-  const closed = closeRequest(root, id, undefined, STARTED);
-  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${warned(closed.warning)}${started(root, id, thread, t.branch)}`;
+  const closed = closeStarted(root, id, w.t3);
+  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}${started(root, id, thread, t.branch)}`;
 }
 
 /** The base an item's branch is cut from: a strand starts from its braid's branch tip, a story from main. */
@@ -203,8 +217,8 @@ export function startBranch(root: string, w: World, t: { branch: string; why: st
   }
   const commit = must(root, ["rev-parse", "--verify", `${base}^{commit}`], `can't read ${base}`);
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
-  const closed = closeRequest(root, id, undefined, STARTED);
-  return { branch: t.branch, commit, base: baseName, note: "", warnings: `${warned(closed.warning)}${started(root, id, thread, t.branch)}` };
+  const closed = closeStarted(root, id, w.t3);
+  return { branch: t.branch, commit, base: baseName, note: "", warnings: `${closed}${started(root, id, thread, t.branch)}` };
 }
 
 /** The `started` event on the record branch (the item reads In Progress from it); a push that failed is a warning line. */
@@ -213,7 +227,7 @@ function started(root: string, id: string, thread: string | null, branch: string
 }
 
 /** A planned story: its worktree on the branch that already exists, tracking `origin/` when only the remote has it. */
-function startOnExisting(root: string, id: string, ref: BranchRef, folder: string): string {
+function startOnExisting(root: string, id: string, ref: BranchRef, folder: string, t3: T3): string {
   const name = ref.local ? ref.branch : ref.branch.slice(ref.branch.indexOf("/") + 1);
   if (existsSync(folder)) {
     throw new UsageError(`${folder} already exists; nothing was created`);
@@ -227,9 +241,9 @@ function startOnExisting(root: string, id: string, ref: BranchRef, folder: strin
   } else {
     must(root, ["worktree", "add", "--track", "-b", name, folder, ref.branch], `can't make the worktree on ${ref.branch}`);
   }
-  const closed = closeRequest(root, id, undefined, STARTED);
+  const closed = closeStarted(root, id, t3);
   const commit = must(folder, ["rev-parse", "HEAD"], "can't read the new worktree");
-  return `branch ${name} (existing)\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${warned(closed.warning)}`;
+  return `branch ${name} (existing)\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}`;
 }
 
 /** The worktrees git knows: folder, checked-out branch (without `refs/heads/`) and HEAD. */
