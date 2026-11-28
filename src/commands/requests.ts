@@ -347,6 +347,11 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts)) : (thread ?? hostThread(opts));
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen });
+  if (context === undefined && !self && (kind === "decision" || key !== undefined)) {
+    (opts.warn ?? ((line: string) => void process.stderr.write(line)))(
+      `WARNING: ${opened.handle} (${id}) has no context: whoever has to answer it, also after braid forward, sees only its one line. Say what it is about: braid withdraw ${opened.handle} --why "no context", then braid ask ${id} … --context-file <file>.\n`,
+    );
+  }
   if (asking === null && !self) {
     warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
   }
@@ -683,6 +688,23 @@ export type BoardReply = { readonly text: string } | { readonly close: "ack" | "
 /** The longest answer the board's page sends (0082/D): one line. */
 export const BOARD_ANSWER_MAX = 500;
 
+/** The code a name or code of the page means; a name nothing matches is refused. */
+async function boardCode(root: string, handle: string, command: string): Promise<string> {
+  const name = handle.trim();
+  const code = strictCode(name);
+  if (code !== null) {
+    return code;
+  }
+  await fetchBranchAsync(root, REQUESTS);
+  return matched((await loadRecordAsync(root)).requests, name, command) ?? fail(`${command}: no request ${handle} in this project; nothing changed`);
+}
+
+/** The request of this project's record the page's Retry names. */
+export async function boardRequest(root: string, handle: string): Promise<Request> {
+  const code = await boardCode(root, handle, "Retry");
+  return (await loadRecordAsync(root)).requests.find((x) => x.code === code) ?? fail(`Retry: no request ${handle} in this project; nothing changed`);
+}
+
 /**
  * The board's `answer` action (0082/D): the user's answer from the board's page, recorded as `braid answer <handle> <text>`
  * records it (`by: user`, a lone letter as its option). `handle` names a request of this project's record (its name or code);
@@ -694,12 +716,7 @@ export async function boardAnswer(root: string, handle: string, reply: BoardRepl
   if (answer !== null && (answer === "" || /[\r\n]/.test(answer) || answer.length > BOARD_ANSWER_MAX)) {
     throw new UsageError(`Answer: one line of text or an option letter, at most ${BOARD_ANSWER_MAX} characters`);
   }
-  const name = handle.trim();
-  let code = strictCode(name);
-  if (code === null) {
-    await fetchBranchAsync(root, REQUESTS);
-    code = matched((await loadRecordAsync(root)).requests, name, "Answer") ?? fail(`Answer: no request ${handle} in this project; nothing changed`);
-  }
+  const code = await boardCode(root, handle, "Answer");
   const r = (await loadRecordAsync(root)).requests.find((x) => x.code === code);
   if (r !== undefined && r.state === "open" && isWait(r)) {
     throw new UsageError(`Answer: ${handleOf(r)} (${r.id}) is a wait, which asks no one: it ends when its condition holds; nothing changed`);

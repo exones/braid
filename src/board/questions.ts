@@ -1,7 +1,7 @@
 // What the Questions panel lists for one project (docs/board.md, "The Questions panel"): every open request that reaches the
 // user, routed as the cards route it (one the PM is still handling isn't listed), with its rank and who asks; and Decided, the
 // answered requests of braids and programmes. Pure: it reads the signals, the cards, GitHub and T3, and writes nothing.
-import { actOf, age, askerOf, closing, handleOf, isWait, outcomeOf, programmeOf, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
+import { actOf, age, askerOf, closing, handleOf, isWait, outcomeOf, programmeOf, retryable, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
 import type { Github } from "./github.js";
 import { linkOfThread, mergeOf, type BraidCard, type MergeInfo, type Signals } from "./model.js";
 import { routeOf, viaNote } from "./pm.js";
@@ -59,6 +59,8 @@ export interface Decided {
   readonly at: string;
   /** Why the answer wasn't delivered to a thread that waits for it; null when it was or is still to be tried. */
   readonly undelivered: string | null;
+  /** Whether Retry can send that wake again. */
+  readonly retry: boolean;
 }
 
 /** The braid of an item id (`0004/B` is braid `0004`), among the cards. */
@@ -183,6 +185,7 @@ export function decidedOf(cards: readonly BraidCard[], programmes: readonly Prog
         reason: end.reason ?? null,
         at: end.at,
         undelivered: undelivered(r),
+        retry: retryable(r),
       }];
     })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))

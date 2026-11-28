@@ -49,12 +49,12 @@ Expected size: about 320 lines in 7 files, tests included.
 
 ## Completion
 
-- [ ] `braid accept` (with or without `--merge`) refuses while a forwarded or PM-owned request is open, names each (name, kind, who holds it) and changes nothing; the coordinator's own unforwarded ones close as today; `braid start` doesn't close such a request (tests)
-- [ ] report.md names every answer path that could skip the wake and how each now ends
+- [x] `braid accept` (with or without `--merge`) refuses while a forwarded or PM-owned request is open, names each (name, kind, who holds it) and changes nothing; the coordinator's own unforwarded ones close as today; `braid start` doesn't close such a request (tests)
+- [x] report.md names every answer path that could skip the wake and how each now ends
 - [x] An answer recorded while no board runs is woken by the next board run (test)
-- [ ] An undelivered answer shows "answer not delivered" on the board with a Retry that sends the wake and records it (tests)
+- [x] An undelivered answer shows "answer not delivered" on the board with a Retry that sends the wake and records it (tests)
 - [x] An answer, Acknowledge or Dismiss on a forwarded request wakes the forwarding thread once with the answer line, and the asker as before (test)
-- [ ] A forwarded request shows its stored context on the board; `braid ask` of a decision or a stop case without context warns (tests)
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] A forwarded request shows its stored context on the board; `braid ask` of a decision or a stop case without context warns (tests)
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open

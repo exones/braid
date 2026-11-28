@@ -92,6 +92,9 @@ export interface PmLine {
   readonly kind: Request["kind"];
   /** True for a forwarded request the user is asked, through the PM: the PM isn't handling it. */
   readonly forwarded?: boolean;
+  /** A forwarded request's context and the PM's note with the forward, when it has them. */
+  readonly context?: string;
+  readonly note?: string;
 }
 
 export function pmLine(req: Request, now: Date): PmLine {
@@ -102,5 +105,5 @@ export function pmLine(req: Request, now: Date): PmLine {
 
 /** The card's quiet line for a request forwarded to the user, through the PM. */
 export function forwardedLine(req: Request, now: Date): PmLine {
-  return { text: `Waiting on the user, through the PM: ${req.text}`, age: age(req.forwarded ?? req.at, now), since: req.forwarded ?? req.at, kind: req.kind, forwarded: true };
+  return { text: `Waiting on the user, through the PM: ${req.text}`, age: age(req.forwarded ?? req.at, now), since: req.forwarded ?? req.at, kind: req.kind, forwarded: true, ...(req.context === undefined ? {} : { context: req.context }), ...(req.note === undefined ? {} : { note: req.note }) };
 }

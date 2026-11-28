@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import type { BranchRef } from "../braids/branches.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
-import { closeRequest, type Ending } from "../braids/requests.js";
+import { fetchBranch } from "../braids/gitbranch.js";
+import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Ending } from "../braids/requests.js";
 import { normPath, repoNameOf, workFolder, worktreesDir } from "../braids/worktrees.js";
 import { agentsDirs } from "../braids/worktree-folders.js";
 import { UsageError } from "./braids.js";
@@ -19,6 +20,14 @@ const STARTED: Ending = { state: "answered", who: "coordinator", text: "started"
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
 
 export { worktreesDir };
+
+/** Closes what starting answers; a request someone still has to answer stays open and is named. */
+function closeStarted(root: string, id: string): string {
+  fetchBranch(root, REQUESTS);
+  const closed = closeRequest(root, id, undefined, STARTED, awaited);
+  const held = awaitedOn(root, id);
+  return `${warned(closed.warning)}${held.length === 0 ? "" : `kept open for the user: ${held.map(heldLine).join(", ")}\n`}`;
+}
 
 const REMOTE = "origin";
 
@@ -147,8 +156,8 @@ ${b.warnings}`;
 
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
   must(root, ["worktree", "add", "--track", "-b", t.branch, folder, `${REMOTE}/${t.branch}`], `${t.branch} is pushed but the worktree failed`);
-  const closed = closeRequest(root, id, undefined, STARTED);
-  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${warned(closed.warning)}${started(root, id, thread, t.branch)}`;
+  const closed = closeStarted(root, id);
+  return `branch ${t.branch}\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}${started(root, id, thread, t.branch)}`;
 }
 
 /** The base an item's branch is cut from: a strand starts from its braid's branch tip, a story from main. */
@@ -203,8 +212,8 @@ export function startBranch(root: string, w: World, t: { branch: string; why: st
   }
   const commit = must(root, ["rev-parse", "--verify", `${base}^{commit}`], `can't read ${base}`);
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);
-  const closed = closeRequest(root, id, undefined, STARTED);
-  return { branch: t.branch, commit, base: baseName, note: "", warnings: `${warned(closed.warning)}${started(root, id, thread, t.branch)}` };
+  const closed = closeStarted(root, id);
+  return { branch: t.branch, commit, base: baseName, note: "", warnings: `${closed}${started(root, id, thread, t.branch)}` };
 }
 
 /** The `started` event on the record branch (the item reads In Progress from it); a push that failed is a warning line. */
@@ -227,9 +236,9 @@ function startOnExisting(root: string, id: string, ref: BranchRef, folder: strin
   } else {
     must(root, ["worktree", "add", "--track", "-b", name, folder, ref.branch], `can't make the worktree on ${ref.branch}`);
   }
-  const closed = closeRequest(root, id, undefined, STARTED);
+  const closed = closeStarted(root, id);
   const commit = must(folder, ["rev-parse", "HEAD"], "can't read the new worktree");
-  return `branch ${name} (existing)\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${warned(closed.warning)}`;
+  return `branch ${name} (existing)\ncommit ${commit}\nfolder ${isAbsolute(folder) ? folder : resolve(folder)}\n${closed}`;
 }
 
 /** The worktrees git knows: folder, checked-out branch (without `refs/heads/`) and HEAD. */

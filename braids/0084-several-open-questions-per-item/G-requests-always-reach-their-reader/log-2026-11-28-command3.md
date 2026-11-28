@@ -7,3 +7,7 @@ done: finding and test; plan; wip in src/braids/requests.ts (due/sent/failed mar
 ## 2026-11-28 19:02Z checkpoint
 
 Early part done: delivery marks, retries, forwarder wake, host thread and warning, 'no asking thread' on the board, docs (D124). Cause of the three undelivered answers: requests opened without --thread. Gate: npm run verify exit 0, 893 tests, 892 pass, 1 skipped (Windows, about 8 min for the tests). Next, on the coordinator's word: accept/start, Retry, context on cards, --context warning.
+
+## 2026-11-28 19:39Z
+
+Rest of G done: accept refuses and start keeps awaited requests, Retry, context on the board, --context warning, D125. Gate: npm run verify exit 0, 898 tests, 897 pass, 1 skipped.

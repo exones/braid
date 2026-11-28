@@ -258,18 +258,32 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
  * Wakes the threads a request answered on the board's page is owed to, at once. What it returns is the asking thread's;
  * nothing owed to it (an acknowledgement): woken false, no why.
  */
-export async function wakePageAnswer(t3: T3Runner, root: string, r: Request, at: Date, archived: (thread: string) => Promise<boolean> | boolean = () => false): Promise<Told> {
-  let out: Told = { woken: false, why: null };
+export async function wakePageAnswer(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived = () => false): Promise<Told> {
+  const told = (await tellOwed(t3, root, r, at, archived)).get("asker");
+  if (told === undefined) {
+    return { woken: false, why: null };
+  }
+  return told.why?.startsWith(FAILED) === true ? { woken: false, why: `${told.why}; the board tries again at each refresh` } : told;
+}
+
+/** The page's Retry: sends every wake the record still owes for `r`, past the retry window too; not woken: the first reason why. */
+export async function retryWakes(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived = () => false): Promise<Told> {
+  const all = [...(await tellOwed(t3, root, r, at, archived)).values()];
+  return all.find((t) => !t.woken) ?? { woken: true, why: null };
+}
+
+type Archived = (thread: string) => Promise<boolean> | boolean;
+
+/** Sends each wake `r` owes now, by reader; a held or paused asking braid's and an archived thread's are recorded, not sent. */
+async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived): Promise<Map<Reader, Told>> {
+  const out = new Map<Reader, Told>();
   for (const reader of READERS) {
     if (owed(r, reader) === null) {
       continue;
     }
     const thread = reader === "asker" ? r.thread : followerOf(r, await loadLifecycleAsync(root));
     const blocked = pausedNow(root, r) ? pausedWhy(r) : thread !== null && (await archived(thread)) ? ARCHIVED : null;
-    const told = await tell(t3, root, r, reader, at, blocked);
-    if (reader === "asker") {
-      out = told.why?.startsWith(FAILED) === true ? { woken: false, why: `${told.why}; the board tries again at each refresh` } : told;
-    }
+    out.set(reader, await tell(t3, root, r, reader, at, blocked));
   }
   return out;
 }

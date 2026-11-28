@@ -17,7 +17,7 @@ import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from ".
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
-import { steps, wakePageAnswer, waker } from "../board/wake.js";
+import { retryWakes, steps, wakePageAnswer, waker } from "../board/wake.js";
 import { nudger } from "../board/nudge.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
@@ -32,9 +32,9 @@ import { problemLine, readinessAsync, type Problem } from "../braids/readiness.j
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
 import { fetchBranchAsync } from "../braids/gitbranch.js";
-import { askerOf, closing, handleOf, REQUESTS } from "../braids/requests.js";
+import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/requests.js";
 import { openItemRequests } from "../board/record.js";
-import { boardAnswer } from "./requests.js";
+import { boardAnswer, boardRequest } from "./requests.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
@@ -532,6 +532,29 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
 }
 
 /**
+ * Retry (0084/G): sends again every wake of an answered request the record has as not delivered, { handle }, and records
+ * how it went. A request with nothing to send again (delivered, or no asking thread) is refused.
+ */
+export function retryAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date()): Action {
+  return async (body) => {
+    const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    if (typeof b["handle"] !== "string" || b["handle"].trim() === "") {
+      throw new UsageError("retry needs { handle }: the request's name or code");
+    }
+    const r = await boardRequest(root, b["handle"]);
+    if (!retryable(r)) {
+      throw new UsageError(`Retry: ${handleOf(r)} (${r.id}) has no wake to send again; nothing changed`);
+    }
+    const wake = await retryWakes(t3, root, r, now(), archivedBy(states, root, t3));
+    return { ok: true, handle: handleOf(r), id: r.id, woken: wake.woken, wake: wake.why, warning: null };
+  };
+}
+
+/** Whether a thread is archived: the board's last T3 read says, else, for a thread that read doesn't name, one `thread show` of it. */
+const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner) => async (thread: string): Promise<boolean> =>
+  (states()?.get(thread) ?? (await showThread(t3, root, thread).catch(() => null))?.status) === "archived";
+
+/**
  * Answer (0082/D): the user answers an open request from the board's page, `{ handle, text }` (a request of the project the
  * body names; `text` an option letter or one line), or closes it with `{ handle, close: "ack" | "dismiss" }` (0084/C).
  * Recorded as `braid answer <handle> <text>` (or `--ack`, `--dismiss`) records it, as the user's (`boardAnswer`), then the
@@ -551,8 +574,7 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
     }
     const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close });
     const r = done.request;
-    const archived = async (thread: string): Promise<boolean> => (states()?.get(thread) ?? (await showThread(t3, root, thread).catch(() => null))?.status) === "archived";
-    const wake = await wakePageAnswer(t3, root, r, now(), archived);
+    const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3));
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
   };
 }
@@ -584,7 +606,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3), retry: retryAction(() => lastT3?.states, root, t3) };
   return src;
 }
 

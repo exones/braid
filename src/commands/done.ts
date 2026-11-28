@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { parsePreset, resolvePreset } from "../braids/autonomy.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
-import { closeRequest } from "../braids/requests.js";
+import { fetchBranch } from "../braids/gitbranch.js";
+import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS } from "../braids/requests.js";
 import { loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
 import { UsageError } from "./braids.js";
@@ -351,7 +352,7 @@ function presetAllows(root: string, w: World, t: Target): void {
 }
 
 
-/** Accepts an item; whatever the outcome, an accepted item has no open request left. */
+/** Accepts an item; an accepted item has no request of the coordinator's own left open (one someone still has to answer refuses the accept). */
 export async function acceptCommand(root: string, args: readonly string[], opts: DoneOptions = {}): Promise<string> {
   const out = await acceptItem(root, args, opts);
   const id = /^(\d{1,4})(?:\/([A-Z]))?$/;
@@ -360,7 +361,7 @@ export async function acceptCommand(root: string, args: readonly string[], opts:
     // A review request is met by the accept; anything else still open is withdrawn.
     const closed = closeRequest(root, `${(m[1] ?? "").padStart(4, "0")}${m[2] === undefined ? "" : `/${m[2]}`}`, undefined, (r) =>
       r.kind === "review" ? { state: "met", who: "coordinator", text: "accepted" } : { state: "withdrawn", who: "coordinator", text: "the item is accepted" },
-    );
+    awaited);
     if (closed.warning !== null) {
       return `${out}warning: ${closed.warning}\n`;
     }
@@ -398,6 +399,14 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const accepted = (head: string): Acceptance => ({ id: positionals[0] ?? "", head, review, thread: who });
   if (log !== null && log.text === "") {
     throw new UsageError("braid accept --log: the log text must not be empty");
+  }
+
+  // Before anything is read or changed: a request the user still has to answer is never closed by an accept.
+  const item = `${number}${m[2] === undefined ? "" : `/${m[2]}`}`;
+  fetchBranch(root, REQUESTS);
+  const held = awaitedOn(root, item);
+  if (held.length > 0) {
+    throw new UsageError(`${item} not accepted: ${held.length === 1 ? "a request is" : `${held.length} requests are`} still open for the user: ${held.map(heldLine).join(", ")}. Wait for the answer (record a clear reply with braid answer), or ask the PM to withdraw it (braid withdraw <name> --why <reason>); the user's Dismiss closes it too; nothing changed`);
   }
 
   const run = opts.gh ?? runGh;

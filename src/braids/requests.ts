@@ -590,17 +590,19 @@ const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at:
 
 /**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
- * when there was one. `end` may depend on the request (a review is met, a question withdrawn).
+ * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep` holds
+ * true for stays open (`start` and `accept` keep those that are `awaited`).
  */
-export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending)): { readonly found: boolean; readonly warning: string | null } {
+export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending), keep: (r: Request) => boolean = () => false): { readonly found: boolean; readonly warning: string | null } {
+  const closes = (r: Request): boolean => same(r, id, by) && !keep(r);
   // Nothing to close: no lock, no write (start and accept call this on every item).
-  if (!loadRequests(root).some((r) => same(r, id, by))) {
+  if (!loadRequests(root).some(closes)) {
     return { found: false, warning: null };
   }
   const at = new Date().toISOString();
   const result = writeRecord(root, (view) => {
     const files = new Map<string, string>();
-    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && same(x, id, by))) {
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
       files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
     }
     return { files, message: `docs(requests): ${id} closed` };
@@ -731,6 +733,22 @@ export function undelivered(r: Pick<Request, "events">): string | null {
   const follower = owed(r, "follower")?.failed?.reason;
   return asker ?? (follower === undefined ? null : `to the PM or coordinator thread: ${follower}`);
 }
+
+/** A request `start` and `accept` may not close, as someone still has to answer it: the PM forwarded it to the user, or the PM asked it. */
+export const awaited = (r: Pick<Request, "by" | "forwarded">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined;
+
+/** The open requests of an item that are `awaited`. */
+export const awaitedOn = (root: string, id: string): Request[] => loadRequests(root).filter((r) => r.id === id && awaited(r));
+
+/** An awaited request as `accept` and `start` name it: its handle, kind and who holds it. */
+export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded">): string =>
+  `${handleOf(r)} (${r.kind}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : "the PM forwarded it"})`;
+
+/** Whether the record has an undelivered wake that can be sent again: anything but a request with no asking thread. */
+export const retryable = (r: Pick<Request, "events">): boolean => READERS.some((reader) => {
+  const failed = owed(r, reader)?.failed;
+  return failed !== undefined && failed !== null && failed.reason !== NO_THREAD;
+});
 
 type Marked = { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null;
 

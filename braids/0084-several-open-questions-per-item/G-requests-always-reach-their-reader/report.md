@@ -1,18 +1,24 @@
 # 0084/G report
 
-Status: only the early part (answer delivery) is done; the rest of the strand isn't started.
+The whole strand is done. Part of it shipped to `main` early as 0084/H (#399).
 
 ## Cause of the undelivered answers
 
 The three failing requests of the other project (orange-lantern-3id7, sleepy-camel-bspv, gentle-carrot-b61k; records read by its PM, passed on by the coordinator) name no asking thread: `braid ask` ran without `--thread`, so the board had nobody to wake and recorded nothing. Forwarding is not the cause: `test/board-wake-delivery.test.ts` passed for forwarded requests before any change, here and on `main` at a17855e1.
 
-## What changed (early part)
+## What changed
+
+- `braid accept` refuses, changing nothing and naming each (handle, kind, who holds it), while a request on the item that the PM forwarded or asked is open. The coordinator's own close as before.
+- `braid start`: I chose to keep such requests open and name them rather than refuse, since a start blocks no merge.
+- The board has Retry on `answer not delivered` (action `retry`).
+- A request's context shows on the card, the forwarded line, the programme's view and the Requests tab; the Questions panel already showed it. The forward's note stands beside it.
+- `braid ask` warns on a decision or a stop case without context (a timed wait aside).
 
 - `braid ask` and `braid handover` take the host's `T3CODE_THREAD_ID` when `--thread` isn't given (it matched this worker's own thread id; no variable of Codex or another host was checked, none is guessed). With neither, they warn on standard error; a timed wait is exempt.
 - An answer or dismissal writes, in the same write, which threads are still to hear it, as `reminded` events (no new field or state). A request with no asking thread is recorded at once as not delivered, `no asking thread`, Acknowledge too.
 - The PM that forwarded a request (or, for the PM's own request about an item, the thread that started the item) is woken with one line.
 - Decided and the Requests tab show `answer not delivered: <reason>`.
-- Decision D124; docs updated: `docs/board.md` "Wakes", `docs/cli.md`, `docs/braids-format.md`, the help in `src/cli.ts`.
+- Decisions D124 and D125; docs updated: `docs/board.md` "Wakes", `docs/cli.md`, `docs/braids-format.md`, the help in `src/cli.ts`.
 
 ## Every answer path that could skip the wake, and how it ends now
 
@@ -35,12 +41,13 @@ While tracing the bug, before the coordinator's reply, I read this machine's `~/
 
 ## Validation
 
-`npm run verify` (see the log entry for the result). Tests: `test/board-wake-delivery.test.ts`; older tests that read a request's last event now read the answer event.
+`npm run verify` (the log entry has the result). Tests: `test/board-wake-delivery.test.ts` (delivery, the forwarder, no asking thread) and `test/requests-awaited.test.ts` (accept, start, Retry, context, the warning); older tests that read a request's last event now read the answer event. The board's new box and button were type-checked and built, not looked at in a running board: no screenshots.
 
 ## Open
 
-- Rest of the strand: `braid accept` and `braid start` keeping forwarded and PM-owned requests, the board's Retry, context on the cards, the `--context` warning.
-- Shipping this to `main` alone: `main` lacks 0084/C, and this code uses its Acknowledge and Dismiss.
+- A handover the PM forwarded to you also blocks `braid accept`: after the board's Merge button, which records no answer, the coordinator has to record your reply with `braid answer` first. The refusal says how.
+- An answer a `--no-pause` board never sends stays "to send" and isn't shown as undelivered.
+- #399 (0084/H) carries its own copy of the thread fill-in: merging `main` into the braid will conflict in `src/commands/requests.ts`, `docs/cli.md` and `src/cli.ts`.
 - A page answer's send and the running wake guard each other only within one board process, as before.
 
 For later items: the `braid` skills could tell a coordinator to pass `--thread` on every `braid ask` (a proposal, not made here).
