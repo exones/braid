@@ -29,6 +29,10 @@ export interface RequestOptions {
   readonly gh?: GhRunner;
   /** The clock, for ages; replaced in tests. */
   readonly now?: () => Date;
+  /** The environment, for the T3 thread a command runs in; replaced in tests. */
+  readonly env?: NodeJS.ProcessEnv;
+  /** Where warnings go (standard error); replaced in tests. */
+  readonly warn?: (line: string) => void;
 }
 
 function threadOf(values: Parameters<typeof str>[0]): string | null {
@@ -37,6 +41,19 @@ function threadOf(values: Parameters<typeof str>[0]): string | null {
     throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
   }
   return thread ?? null;
+}
+
+/** The thread this command runs in, as the host gives it to an agent (T3 sets `T3CODE_THREAD_ID`); null outside one. */
+function hostThread(opts: RequestOptions): string | null {
+  const id = (opts.env ?? process.env)["T3CODE_THREAD_ID"];
+  return id === undefined || id === "" || threadShort(id) === null ? null : id;
+}
+
+/** A request without an asking thread opens all the same (a person may ask from a terminal), said loudly on standard error. */
+function warnNoThread(opts: RequestOptions, handle: string, id: string, again: string): void {
+  (opts.warn ?? ((line: string) => void process.stderr.write(line)))(
+    `WARNING: ${handle} (${id}) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, ${again}\n`,
+  );
 }
 
 /** The braid's exception line names its PM: `PM-run (thread <id>)`. */
@@ -190,7 +207,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   if (!/^[0-9a-fA-F]{7,40}$/.test(head)) {
     throw new UsageError(`--head needs a commit sha (7 to 40 hex digits); got: ${head}`);
   }
-  const thread = threadOf(values);
+  const thread = threadOf(values) ?? hostThread(opts);
   const id = itemId(root, positionals[0], "braid handover");
   const route = addressee(root, values, id);
   const run = opts.gh ?? runGh;
@@ -219,6 +236,9 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   }
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, ...route });
+  if (thread === null) {
+    warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head} --thread <your thread id> again (it replaces this one).`);
+  }
   const recap = await recapCommand(root, [id], { gh: run });
   return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${warned(opened.warning)}\n${recap}`;
 }
@@ -323,10 +343,13 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
     throw new UsageError("--to self is a timed wait: give --done-when time:<iso>; nothing opened");
   }
   const route = by === "pm" ? {} : self ? { to: "self" } : addressee(root, values, id);
-  // A PM request is answered in the PM's thread: --thread, else the PM-run line of the braid's brief.
-  const pmThread = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null)) : thread;
+  // The asking thread: --thread, else the host's; a PM request about a braid takes its brief's PM-run line before the host's.
+  const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts)) : (thread ?? hostThread(opts));
   const at = (opts.now ?? (() => new Date()))();
-  const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: pmThread, ...route, doneWhen });
+  const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen });
+  if (asking === null && !self) {
+    warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
+  }
   // "…opened, replacing calm-heron-q2ra": the open wait this wait withdrew (a question withdraws nothing).
   const replacing = opened.replaced.length === 0 ? "" : `, replacing ${opened.replaced.join(", ")}`;
   if (self) {
