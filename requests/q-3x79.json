@@ -1,0 +1,25 @@
+{
+  "code": "q-3x79",
+  "item": "0078/P",
+  "kind": "action",
+  "text": "Merge PR #398 into main at e29a181: request codes never look like braid numbers",
+  "context": "PR #398 (into main) carries 0078/P alone: new request codes always hold a letter, so a bare code never reads as a braid or item number. That bug failed gates at random in every braid (0078/G Windows CI: \"braid eta: 5732 is an item\"). Same diff as PR #397 into the 0078 braid branch (reviewed, not blocking), except one adjacent hunk kept main's requests.json carry-over; port review not blocking (https://github.com/exones/braid/pull/398#issuecomment-7244285018); both verify checks green at e29a1813.",
+  "options": [
+    "Merge it",
+    "Leave it for the final PR"
+  ],
+  "words": "jolly otter",
+  "by": "coordinator",
+  "thread": "mcp:launch:57ba0cc37e8d36f1a72f80274635cb85ca0fb08c5d38d85561592c22663e8317",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T19:20:46.040Z",
+      "by": "coordinator"
+    }
+  ]
+}
