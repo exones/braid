@@ -172,6 +172,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-11-28: PM decided for 0084/G: braid accept also refuses while the coordinator's own direct question to the user is open (extends the user's yellow-lantern-xejq A: nothing the user can see vanishes; stale ones are withdrawn with a reason). 0084/G review (Sonnet 5.5): raw t3 errors no longer written to the public requests branch.
 - 2026-11-28: user to all PMs: "Cursor usage is expired until Dec 3. Until then use Sonnet 5.5 for reviews." Reviewers run on Claude_Everix / claude-sonnet-5-5 (effort high) until 2026-12-03 as an override (BRAID.md unchanged); 0078 resumed (--limit), 0078 and 0084 coordinators and the sfil-v5, dctl-studio and Everix Cloud PMs told; held braids (0085-0088) get it with their Go.
 - 2026-11-28 ~20:50: the board paused 0078 on cursor (Overall limit) until 2026-12-03 09:53; nothing launched on cursor until the resume.
 - 2026-11-28: user: answers to forwarded requests wake only the asker, so the forwarding PM never shows them; sent into 0084's "Requests always reach their reader" step (the forwarding thread gets a one-line copy); sfil-v5 PM told.
