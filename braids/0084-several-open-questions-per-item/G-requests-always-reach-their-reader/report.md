@@ -66,6 +66,10 @@ While tracing the bug, before the coordinator's reply, I read this machine's `~/
 - #399 (0084/H) carries its own copy of the thread fill-in: merging `main` into the braid will conflict in `src/commands/requests.ts`, `docs/cli.md` and `src/cli.ts`.
 - A page answer's send and the running wake guard each other only within one board process, as before.
 
-For later items: the `braid` skills could tell a coordinator to pass `--thread` on every `braid ask`, and `--context-file` on every `braid handover` (proposals, not made here).
+For later items:
+- The `braid` skills could tell a coordinator to pass `--thread` on every `braid ask`, and `--context-file` on every `braid handover` (proposals, not made here).
+- `braid launch --role worker` keeps the requests the user can see open without naming them: `src/commands/launch.ts` never reads the warnings of `startBranch`, which carry `kept open for the user: …` (review of 85f18496).
+- `accept` and `start` read `paused` from `.braid/pauses.json` only, while the board also counts a hold written only in a plan file (`heldPauses`, `src/board/inputs.ts`): for such a braid they hold a question to the PM as escalated that the board still shows with the PM (review of 85f18496, by reading only).
+- A request that is forwarded or escalates during a long `accept --merge` is kept open, but the output doesn't name it (review of 85f18496, by reading only).
 
 Needs the user: none
