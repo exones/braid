@@ -21,7 +21,7 @@ const { startCommand } = (await load("../dist/commands/start.js")) as { startCom
 const { acceptCommand } = (await load("../dist/commands/done.js")) as { acceptCommand: Cmd };
 const { resetGithubMemory } = (await load("../dist/board/github.js")) as { resetGithubMemory: () => void };
 const { loadRequests, loadRecord, legacyFile, openRequest, holding, filterLive, age, locked } = (await load("../dist/braids/requests.js")) as {
-  loadRequests: (root: string) => { id: string; kind: string; text: string; head?: string }[];
+  loadRequests: (root: string) => { id: string; kind: string; text: string; head?: string; thread?: string | null }[];
   loadRecord: (root: string) => { requests: { code: string; id: string; state: string; events: { event: string; at: string; by: string; text?: string }[] }[] };
   legacyFile: (root: string) => string;
   openRequest: (root: string, request: object) => { code: string };
@@ -42,6 +42,8 @@ const git = (cwd: string, ...args: string[]) => {
 const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
 const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
 const THREAD = "mcp:launch:aaaaaaaa11111111";
+// A run inside T3 names its thread; requests in tests name theirs, or none.
+delete process.env.T3CODE_THREAD_ID;
 const NOW = new Date("2026-11-15T12:00:00Z");
 
 interface Pr {
@@ -158,6 +160,35 @@ test("handover opens a review request and prints the recap draft", async () => {
   const [r] = loadRequests(w.root);
   assert.equal(r?.kind, "review");
   assert.equal(r?.head, w.first);
+});
+
+test("ask and handover without --thread take the host's T3CODE_THREAD_ID; --thread wins", async () => {
+  const w = world();
+  const warned: string[] = [];
+  const opts = { gh: w.gh, now: w.clock, env: { T3CODE_THREAD_ID: "host-thread-4444" }, warn: (line: string) => warned.push(line) };
+  askCommand(w.root, ["0001", "From the host?"], opts);
+  askCommand(w.root, ["0001", "The PM's?", "--by", "pm"], opts);
+  askCommand(w.root, ["0001", "Named?", "--thread", THREAD], opts);
+  await handoverCommand(w.root, ["0001/A", "--head", w.first], opts);
+  assert.deepEqual(loadRequests(w.root).map((r) => r.thread).sort(), ["host-thread-4444", "host-thread-4444", "host-thread-4444", THREAD].sort());
+  assert.deepEqual(warned, []);
+});
+
+test("with no thread at all, ask and handover open the request and warn, naming it and the fix; a timed wait doesn't", async () => {
+  const w = world();
+  const warned: string[] = [];
+  const opts = { gh: w.gh, now: w.clock, env: {}, warn: (line: string) => warned.push(line) };
+  askCommand(w.root, ["0001", "Wait", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], opts);
+  assert.deepEqual(warned, []);
+  const asked = askCommand(w.root, ["0001", "Anyone?"], opts) as string;
+  await handoverCommand(w.root, ["0001/A", "--head", w.first], opts);
+  assert.equal(loadRequests(w.root).length, 3, "every request opens");
+  const [first = "", second = ""] = warned;
+  const name = asked.split(" ")[0] ?? "";
+  assert.ok(first.startsWith(`WARNING: ${name} (0001) names no asking thread`), first);
+  assert.ok(first.includes(`braid withdraw ${name} --why`) && first.includes("--thread <your thread id>"), first);
+  assert.ok(second.includes(`braid handover 0001/A --head ${w.first} --thread <your thread id>`), second);
+  assert.equal(warned.length, 2);
 });
 
 test("handover refuses a PR that is not open, not at the head or not green, and changes nothing", async () => {
