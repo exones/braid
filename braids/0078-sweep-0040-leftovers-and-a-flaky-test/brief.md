@@ -50,11 +50,11 @@ Each was checked against `main` at 90c3d68 (2026-11-25); all are still open ther
 
 ## Completion
 
-- [ ] Every entry under "Taken from the inbox" is fixed, or `report.md` says why it was dropped
-- [ ] The quick gate no longer runs the 685-line release guard or the hand-written byte scanner, and the PowerShell harnesses under test/fixtures run as Pester suites
-- [ ] The help-command test runs in a temporary repository, and no test depends on the UTC date changing while it runs
-- [ ] docs/decisions.md holds the current rules, the history lives apart, and new decisions get per-braid ids
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated (0078/I)
+- [x] Every entry under "Taken from the inbox" is fixed, or `report.md` says why it was dropped
+- [x] The quick gate no longer runs the 685-line release guard or the hand-written byte scanner, and the PowerShell harnesses under test/fixtures run as Pester suites
+- [x] The help-command test runs in a temporary repository, and no test depends on the UTC date changing while it runs
+- [x] docs/decisions.md holds the current rules, the history lives apart, and new decisions get per-braid ids
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated (0078/I)
 
 ## Autonomy
 
