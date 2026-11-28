@@ -1,0 +1,25 @@
+{
+  "code": "q-ltec",
+  "item": "0084",
+  "kind": "decision",
+  "text": "Privacy: 5 public requests contain local paths and the Tailscale machine name. Leave, scrub (force push), or leave plus a skill rule?",
+  "context": "Request texts and contexts are pushed to a branch of the public braid repository. Five requests from today (two by 0084's coordinator, three by the PM) contain this machine's Windows user name in file paths and its Tailscale machine name with a board port. The board on that address only answers your own devices, so it is not reachable from outside; the exposure is the names themselves.\nA. Leave them; from now on no paths, host names or addresses in requests (chat only).\nB. Also scrub them: rewrite that branch's history and force-push it (every machine's copy is reset; boards and agents pause meanwhile).\nC. A, plus a one-line rule in the braid and braid-pm skills (in 0084's docs step, your merge).",
+  "options": [
+    "Leave; no paths from now on",
+    "Scrub with a history rewrite and force push",
+    "Leave, plus a rule in the skills"
+  ],
+  "words": "sleepy mango",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T22:23:46.830Z",
+      "by": "pm"
+    }
+  ]
+}
