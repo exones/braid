@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-28T20:06:04.656Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-28T20:06:53.190Z",
+      "by": "pm",
+      "text": "PM recommends A: small fix, stops lost answers now; full context in the request"
     }
   ]
 }
