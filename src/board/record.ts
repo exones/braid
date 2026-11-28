@@ -1,6 +1,6 @@
 // A request as the board shows it: one row per request on an item's Requests tab and on the asking braid's card.
 // Pure: it reads the signals (the open requests and the closed ones) and T3's thread links, and writes nothing.
-import { actOf, age, askerOf, closing, handleOf, isTimedWait, isWait, outcomeOf, programmeOf, type Asker, type Request, type State, type Who } from "../braids/requests.js";
+import { actOf, age, askerOf, closing, handleOf, isTimedWait, isWait, outcomeOf, programmeOf, undelivered, type Asker, type Request, type State, type Who } from "../braids/requests.js";
 import type { Signals } from "./model.js";
 import { linkOfThread } from "./model.js";
 import { clock } from "./pause.js";
@@ -44,6 +44,8 @@ export interface RequestRow {
   readonly history: readonly { readonly event: string; readonly at: string; readonly by: Who; readonly text: string | null; readonly reason: string | null }[];
   /** The user closed it without an answer: acknowledged (a look, seen) or dismissed; null otherwise. */
   readonly outcome: "acknowledged" | "dismissed" | null;
+  /** Why its answer wasn't delivered to a thread that waits for it; null when it was or is still to be tried. */
+  readonly undelivered: string | null;
   /** How it ended; null while open. */
   readonly closed: { readonly at: string; readonly by: Who; /** The answer, or the reason it was withdrawn or met. */ readonly text: string | null; /** The PM's reason, when the PM answered. */ readonly reason: string | null } | null;
 }
@@ -94,6 +96,7 @@ export function rowOf(r: Request, now: Date, t3: T3, blocks: readonly string[] =
     eta: r.eta,
     history: r.state !== "open" ? [] : r.events.filter((e) => e.event === "opened" || e.event === "eta" || e.event === "reminded").map((e) => ({ event: e.event, at: e.at, by: e.by, text: e.text ?? null, reason: e.reason ?? null })),
     outcome: outcomeOf(r),
+    undelivered: undelivered(r),
     closed: end === null ? null : { at: end.at, by: end.by, text: end.text ?? null, reason: end.reason ?? null },
   };
 }

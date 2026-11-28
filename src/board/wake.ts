@@ -17,15 +17,15 @@
 // An answer given by `braid answer` or the board's page records, in the same write, which threads are still to hear it
 // (`owed` in src/braids/requests.ts): the asking thread, and the follower (the PM that forwarded the request). A board
 // sends each such wake once, however long after the answer it first runs. One that can't go is recorded with its reason
-// ("answer not delivered"): a failed send is tried again for a day, a held or paused braid's once it resumes, and a
-// request with no thread or an archived one only by the page's Retry. The rule above for answers recorded elsewhere
-// stays for those an older braid recorded without that mark.
+// ("answer not delivered") and tried again by later refreshes while it can still go: a held or paused braid's once it
+// resumes, a failed send for a day, an archived thread's once T3 shows it back. The rule above for answers recorded
+// elsewhere stays for those an older braid recorded without that mark; one first seen too late is recorded so.
 import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import { loadPauses } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, type Ending, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { answerWoken, askerOf, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, NO_THREAD, outcomeOf, owed, programmeOf, READERS, type Ending, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import type { PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
@@ -164,14 +164,28 @@ export function followerMessage(r: Pick<Request, "code" | "words" | "kind" | "ev
   return `${handleOf(r)} ${said} (${asker})`;
 }
 
-const NO_THREAD = "the request names no thread";
 const ARCHIVED = "the thread is archived";
 const FAILED = "the wake failed";
-const pausedWhy = (r: Pick<Request, "id">): string => `braid ${askingBraid(r) ?? ""} is paused or held; the board wakes the thread when it resumes`;
+const TOO_LATE = "the board first saw the answer more than a day after it";
+const PAUSED = "is paused or held";
+const pausedWhy = (r: Pick<Request, "id">): string => `${askingBraid(r) === null ? "the programme" : `braid ${askingBraid(r) ?? ""}`} ${PAUSED}; the board wakes the thread when it resumes`;
 
-/** Whether the board tries an owed wake again by itself: not yet tried, held back by a pause, or a send that failed within the last day. */
-const retries = (failed: { readonly at: string; readonly reason: string } | null, at: Date): boolean =>
-  failed === null || failed.reason.startsWith("braid ") || (failed.reason.startsWith(FAILED) && at.getTime() - Date.parse(failed.at) < ANSWER_WAKE_MS);
+/** A late answer of an older braid is recorded as not delivered only from this time on, so a first run doesn't mark the whole history. */
+export const LATE_MARKS_FROM = "2026-11-28T00:00:00.000Z";
+
+/**
+ * Whether the board tries an owed wake again by itself, `state` being what T3 says of the thread: not yet tried, held back
+ * by a pause, a send that first failed within the last day, or an archived thread T3 now shows otherwise.
+ */
+function retries(failed: { readonly at: string; readonly reason: string } | null, at: Date, state: string | undefined): boolean {
+  if (failed === null || failed.reason.includes(PAUSED)) {
+    return true;
+  }
+  if (failed.reason === ARCHIVED) {
+    return state !== undefined && state !== "archived";
+  }
+  return failed.reason.startsWith(FAILED) && at.getTime() - Date.parse(failed.at) < ANSWER_WAKE_MS;
+}
 
 /** Wakes being sent now, and ones delivered whose mark isn't written yet, by project root, code and reader. */
 const sending = new Set<string>();
@@ -241,11 +255,11 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
 }
 
 /**
- * Wakes the threads a request answered on the board's page is owed to, at once: the answer action, and Retry, which sends
- * whatever was recorded as not delivered. What it returns is the asker's, else the follower's; nothing owed: woken false, no why.
+ * Wakes the threads a request answered on the board's page is owed to, at once. What it returns is the asking thread's;
+ * nothing owed to it (an acknowledgement): woken false, no why.
  */
 export async function wakePageAnswer(t3: T3Runner, root: string, r: Request, at: Date, archived: (thread: string) => Promise<boolean> | boolean = () => false): Promise<Told> {
-  let out: Told | null = null;
+  let out: Told = { woken: false, why: null };
   for (const reader of READERS) {
     if (owed(r, reader) === null) {
       continue;
@@ -253,9 +267,11 @@ export async function wakePageAnswer(t3: T3Runner, root: string, r: Request, at:
     const thread = reader === "asker" ? r.thread : followerOf(r, await loadLifecycleAsync(root));
     const blocked = pausedNow(root, r) ? pausedWhy(r) : thread !== null && (await archived(thread)) ? ARCHIVED : null;
     const told = await tell(t3, root, r, reader, at, blocked);
-    out ??= told;
+    if (reader === "asker") {
+      out = told.why?.startsWith(FAILED) === true ? { woken: false, why: `${told.why}; the board tries again at each refresh` } : told;
+    }
   }
-  return out ?? { woken: false, why: null };
+  return out;
 }
 
 export function waker(t3: T3Runner): Waker {
@@ -318,11 +334,21 @@ export function waker(t3: T3Runner): Waker {
       for (const reader of READERS) {
         const due = owed(r, reader);
         const elsewhere = due === null && reader === "asker" && !answerWoken(r) ? answerFromElsewhere(r) : null;
-        if (due === null ? elsewhere === null || !(Date.parse(elsewhere.at) >= since) : !retries(due.failed, at)) {
+        if (due === null && elsewhere === null) {
+          continue;
+        }
+        if (elsewhere !== null && !(Date.parse(elsewhere.at) >= since)) {
+          if (Date.parse(elsewhere.at) >= Date.parse(LATE_MARKS_FROM)) {
+            await markAnswerFailedAsync(root, r.code, at.toISOString(), reader, r.thread === null ? NO_THREAD : TOO_LATE).catch(() => undefined);
+          }
           continue;
         }
         const thread = reader === "asker" ? r.thread : followerOf(r, (lifecycle ??= await loadLifecycleAsync(root)));
-        const blocked = !live(r) ? pausedWhy(r) : thread !== null && good.t3.states?.get(thread) === "archived" ? ARCHIVED : null;
+        const state = thread === null ? undefined : good.t3.states?.get(thread);
+        if (due !== null && !retries(due.failed, at, state)) {
+          continue;
+        }
+        const blocked = !live(r) ? pausedWhy(r) : state === "archived" ? ARCHIVED : null;
         await tell(t3, root, r, reader, at, blocked, warn);
       }
     }

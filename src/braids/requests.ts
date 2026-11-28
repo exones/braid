@@ -552,6 +552,9 @@ export interface Tell {
   readonly follower: (r: Request) => string | null;
 }
 
+/** Why an answer to a request that names no asking thread can't be delivered. */
+export const NO_THREAD = "no asking thread";
+
 /** Whom an answer reaches by a wake: the asking thread, and the `follower` of the request. */
 export type Reader = "asker" | "follower";
 export const READERS: readonly Reader[] = ["asker", "follower"];
@@ -587,19 +590,17 @@ const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at:
 
 /**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
- * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep`
- * holds true for stays open (`start` and `accept` keep those that are `awaited`).
+ * when there was one. `end` may depend on the request (a review is met, a question withdrawn).
  */
-export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending), keep: (r: Request) => boolean = () => false): { readonly found: boolean; readonly warning: string | null } {
-  const closes = (r: Request): boolean => same(r, id, by) && !keep(r);
+export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending)): { readonly found: boolean; readonly warning: string | null } {
   // Nothing to close: no lock, no write (start and accept call this on every item).
-  if (!loadRequests(root).some(closes)) {
+  if (!loadRequests(root).some((r) => same(r, id, by))) {
     return { found: false, warning: null };
   }
   const at = new Date().toISOString();
   const result = writeRecord(root, (view) => {
     const files = new Map<string, string>();
-    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && same(x, id, by))) {
       files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
     }
     return { files, message: `docs(requests): ${id} closed` };
@@ -638,7 +639,7 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
       }
       const e = typeof end === "function" ? end(found) : end;
       const closed = withEvent(found, endEvent(e, new Date().toISOString()));
-      const marked = [...(e.woken === true ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
+      const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
       const next = serialise(marked.reduce(withEvent, closed));
       found = parseRecord(pathOf(code), next) as Request;
       return { files: new Map([[pathOf(code), next]]), message: `docs(requests): ${found.id} ${code} ${e.state}` };
@@ -711,7 +712,8 @@ export function owed(r: Pick<Request, "events">, reader: Reader): { readonly at:
 
 /**
  * The marks an answer or a dismissal is recorded with: for each reader that must hear it, "to send", or "sent" when
- * that reader's own thread records it. An acknowledgement tells the asker nothing; the follower hears of it too.
+ * that reader's own thread records it. An acknowledgement tells the asker nothing; the follower hears of it too. A request
+ * with no asking thread is recorded at once as not delivered to it, the acknowledged one too.
  */
 function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
   if (e.state !== "answered" && !(e.state === "withdrawn" && e.who === "user" && e.text === DISMISSED)) {
@@ -719,11 +721,16 @@ function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
   }
   const follower = tell.follower(r);
   const mark = (reader: Reader, thread: string | null): RequestEvent => (thread !== null && thread === tell.recorder ? boardMark(e.at, MARKS[reader].sent, "recorded in that thread") : boardMark(e.at, MARKS[reader].due));
-  return [...(e.woken === true ? [] : [mark("asker", r.thread)]), ...(follower === null || follower === r.thread ? [] : [mark("follower", follower)])];
+  const asker = r.thread === null ? [boardMark(e.at, MARKS.asker.failed, NO_THREAD)] : e.woken === true ? [] : [mark("asker", r.thread)];
+  return [...asker, ...(follower === null || follower === r.thread ? [] : [mark("follower", follower)])];
 }
 
-/** A request the asker's `start` or `accept` may not close: the PM forwarded it to the user, or the PM asked it. */
-export const awaited = (r: Pick<Request, "by" | "forwarded">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined;
+/** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
+export function undelivered(r: Pick<Request, "events">): string | null {
+  const asker = owed(r, "asker")?.failed?.reason;
+  const follower = owed(r, "follower")?.failed?.reason;
+  return asker ?? (follower === undefined ? null : `to the PM or coordinator thread: ${follower}`);
+}
 
 type Marked = { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null;
 
@@ -743,11 +750,13 @@ export async function markAnswerWokenAsync(root: string, code: string, at: strin
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-/** Records why a wake didn't go; the same reason as the last one is not written again. */
+/** Records why a wake didn't go. The same cause as the last one (the reason up to its detail in brackets) is not written again, so its time stays the first. */
 export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: string): Promise<Marked> {
   const job = markJob(code, boardMark(at, MARKS[reader].failed, reason), reader);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
+
+const cause = (reason: string | undefined): string | undefined => reason?.split(" (")[0];
 
 function markJob(code: string, event: RequestEvent, reader: Reader): { change: Change; outcome: (r: WriteResult) => Marked } {
   let found: Request | null = null;
@@ -757,7 +766,7 @@ function markJob(code: string, event: RequestEvent, reader: Reader): { change: C
       const text = view.read(pathOf(code));
       const r = text === null ? null : parseRecord(pathOf(code), text);
       found = r === null || isRecordProblem(r) ? null : r;
-      added = found !== null && (found.state === "answered" || outcomeOf(found) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || marked(found, event.text ?? "")?.reason !== event.reason);
+      added = found !== null && (found.state === "answered" || outcomeOf(found) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
       if (found === null || !added) {
         return { files: new Map(), message: "" };
       }

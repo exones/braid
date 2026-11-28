@@ -58,7 +58,7 @@ test("an option letter records that option as the user's answer and wakes the as
   assert.deepEqual([out.ok, out.id, out.answer, out.woken, out.wake], [true, "0001", "B. Banker's rounding", true, null]);
   const r = recordOf(w.root, code);
   assert.equal(r.state, "answered");
-  assert.deepEqual([r.events.at(-2).event, r.events.at(-2).by, r.events.at(-2).text], ["answered", "user", "B. Banker's rounding"]);
+  assert.deepEqual([Rec.closing(r).event, Rec.closing(r).by, Rec.closing(r).text], ["answered", "user", "B. Banker's rounding"]);
   assert.ok(Rec.answerWoken(r), "the reminded mark is the memory");
   assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the user: B. Banker's rounding. Recap it in one line, then act.` }]);
   await waker(s.t3)({ root: w.root, good: good() }, new Date(NOW.getTime() + 30_000), warn);

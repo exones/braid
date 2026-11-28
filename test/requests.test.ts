@@ -145,7 +145,7 @@ test("answer --log is the answer's text on the record: no braid log, no commit; 
   assert.equal(readdirSync(join(w.root, "braids/0001-alpha")).some((n) => n.startsWith("log-")), false, "no braid log entry");
   assert.equal(git(w.root, "rev-parse", "HEAD"), head, "no commit on the checkout's branch");
   assert.deepEqual(loadRequests(w.root), []);
-  const e = loadRecord(w.root).requests[0]?.events.at(-1);
+  const e = loadRecord(w.root).requests[0]?.events.find((x) => x.event === "answered");
   assert.deepEqual([e?.event, e?.by, e?.text], ["answered", "user", "User approved the plan."]);
 });
 

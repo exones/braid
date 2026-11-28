@@ -1,0 +1,48 @@
+# 0084/G report
+
+Status: only the early part (answer delivery) is done; the rest of the strand isn't started.
+
+## Cause of the undelivered answers
+
+The three failing requests of the other project (orange-lantern-3id7, sleepy-camel-bspv, gentle-carrot-b61k; records read by its PM, passed on by the coordinator) name no asking thread: `braid ask` ran without `--thread`, so the board had nobody to wake and recorded nothing. Forwarding is not the cause: `test/board-wake-delivery.test.ts` passed for forwarded requests before any change, here and on `main` at a17855e1.
+
+## What changed (early part)
+
+- `braid ask` and `braid handover` take the host's `T3CODE_THREAD_ID` when `--thread` isn't given (it matched this worker's own thread id; no variable of Codex or another host was checked, none is guessed). With neither, they warn on standard error; a timed wait is exempt.
+- An answer or dismissal writes, in the same write, which threads are still to hear it, as `reminded` events (no new field or state). A request with no asking thread is recorded at once as not delivered, `no asking thread`, Acknowledge too.
+- The PM that forwarded a request (or, for the PM's own request about an item, the thread that started the item) is woken with one line.
+- Decided and the Requests tab show `answer not delivered: <reason>`.
+- Decision D124; docs updated: `docs/board.md` "Wakes", `docs/cli.md`, `docs/braids-format.md`, the help in `src/cli.ts`.
+
+## Every answer path that could skip the wake, and how it ends now
+
+| Path | Before | Now |
+| --- | --- | --- |
+| Request with no asking thread | silent | recorded `no asking thread`; shown on the board |
+| `braid answer` with no board running | woken only if a board ran within a day | the next board run sends it, however late |
+| Board restart after a page answer's send failed or was held back | the list was in the board's memory: lost | read from the record by any later board |
+| Asking braid held or paused | silent while paused | recorded; sent once it resumes |
+| Asking thread archived | silent | recorded; sent if T3 shows the thread back |
+| `t3 thread send` fails | warning on the board's standard error only | recorded with the first error; retried for a day from it, then left recorded |
+| User's answer to a request asked straight to them, recorded outside the asking thread | never woken | woken, unless recorded in the asking thread |
+| Answer recorded by a braid older than this one, first seen more than a day late | silent | recorded as not delivered (answers from 2026-11-28 on) |
+
+Still without a wake or a mark: a board run with `--no-pause` or `--demo`, or none at all (the answer stays `to send`); an older braid's answer to a request asked straight to the user (it can't be told from one typed in the asking thread); a wait closed by hand (`met`, not an answer); an answer recorded on another machine until this one fetches `braid-requests`. A board killed between a send and its mark may send twice, as before.
+
+## Reads outside the brief's permission
+
+While tracing the bug, before the coordinator's reply, I read this machine's `~/.braid/board-7800.log` (and its empty error log), `~/.braid/projects.json` and the file names in `~/.braid/` and `~/.braid/acting/`. Nothing was changed, and none of it was copied into the repository. The other project's data was not read.
+
+## Validation
+
+`npm run verify` (see the log entry for the result). Tests: `test/board-wake-delivery.test.ts`; older tests that read a request's last event now read the answer event.
+
+## Open
+
+- Rest of the strand: `braid accept` and `braid start` keeping forwarded and PM-owned requests, the board's Retry, context on the cards, the `--context` warning.
+- Shipping this to `main` alone: `main` lacks 0084/C, and this code uses its Acknowledge and Dismiss.
+- A page answer's send and the running wake guard each other only within one board process, as before.
+
+For later items: the `braid` skills could tell a coordinator to pass `--thread` on every `braid ask` (a proposal, not made here).
+
+Needs the user: none

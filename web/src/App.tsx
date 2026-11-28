@@ -1543,6 +1543,7 @@ function RequestCard({ row }: { row: RequestRow }) {
           <b>{row.state === "answered" && end.by === "pm" ? "PM's reason:" : "Reason:"}</b> {end.reason}
         </div>
       )}
+      {row.undelivered !== null && <div className="mt-1.5 text-xs font-semibold text-red-800">⚠ answer not delivered: {row.undelivered}</div>}
       <div className="mt-1 text-[11.5px] text-slate-500">
         {row.item} · asked {when(row.at)}
         {row.state === "open" ? ` (${row.age} ago)` : ""} · {doneWhenText(row.doneWhen)}

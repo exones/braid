@@ -45,14 +45,15 @@ Expected size: about 320 lines in 7 files, tests included.
 - Delivery on the record, events only (`reminded` by `board`): an answer recorded by `braid answer` or the board's page writes, in the same write, "answer to send to …" per thread that must hear it (the asker; the forwarder), or the "sent" mark when it was recorded in that thread (`--thread`, else `T3CODE_THREAD_ID`). A wake that can't go writes "answer not delivered to …" with the reason. The board sends owed wakes whatever their age; answers without the "to send" event (an older braid) keep the old rule.
 - Board: Decided and the Requests tab say "answer not delivered" with the reason and Retry (action `retry`); the card, the forwarded view and the Requests tab show the context.
 - `braid ask` warns on a decision or a stop case without context.
+- Added 2026-11-28 (the PM found the cause): `braid ask` and `handover` take `T3CODE_THREAD_ID` or warn; a request with no asking thread is recorded and shown as not delivered. The delivery part comes first, on its own.
 
 ## Completion
 
 - [ ] `braid accept` (with or without `--merge`) refuses while a forwarded or PM-owned request is open, names each (name, kind, who holds it) and changes nothing; the coordinator's own unforwarded ones close as today; `braid start` doesn't close such a request (tests)
 - [ ] report.md names every answer path that could skip the wake and how each now ends
-- [ ] An answer recorded while no board runs is woken by the next board run (test)
+- [x] An answer recorded while no board runs is woken by the next board run (test)
 - [ ] An undelivered answer shows "answer not delivered" on the board with a Retry that sends the wake and records it (tests)
-- [ ] An answer, Acknowledge or Dismiss on a forwarded request wakes the forwarding thread once with the answer line, and the asker as before (test)
+- [x] An answer, Acknowledge or Dismiss on a forwarded request wakes the forwarding thread once with the answer line, and the asker as before (test)
 - [ ] A forwarded request shows its stored context on the board; `braid ask` of a decision or a stop case without context warns (tests)
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
