@@ -17,6 +17,12 @@
       "event": "opened",
       "at": "2026-11-28T23:20:47.216Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-28T23:42:21.721Z",
+      "by": "pm",
+      "text": "live check passed (wait --once, recap, codes and lock, Waiting-on, page recovery, docs); board service stop/start only read, it gets its first real run in the install after your merge · merge PR #405 at 89916fd"
     }
   ]
 }
