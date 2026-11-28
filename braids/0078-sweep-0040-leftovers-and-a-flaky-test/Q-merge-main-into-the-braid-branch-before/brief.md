@@ -36,8 +36,14 @@ Expected size: conflict resolution only, about 50 to 200 lines in 6 to 8 files.
 
 ## Completion
 
-- [ ] `origin/main` at the time of the merge is merged in, every conflict resolved with both sides kept, each listed in report.md
-- [ ] The decisions split holds: docs/decisions.md current rules only, main's new and edited rows in it, its log lines in docs/decisions-history.md
-- [ ] The focused tests and the docs gate pass
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] `origin/main` at the time of the merge is merged in, every conflict resolved with both sides kept, each listed in report.md
+- [x] The decisions split holds: docs/decisions.md current rules only, main's new and edited rows in it, its log lines in docs/decisions-history.md
+- [x] The focused tests and the docs gate pass
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+1. `git merge origin/main` (86c6dc5, with #398). Resolve each conflict with both sides kept; word-level merge for the paragraph-per-line docs and sources.
+2. docs/decisions.md by row: main's new and edited rows into it, its log lines and the former rows into docs/decisions-history.md.
+3. Fix what the auto-merge broke (build, typecheck), run the focused tests and the docs gate, then the gate once.

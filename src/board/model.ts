@@ -1,12 +1,13 @@
 import { type Github, type PullRequest } from "./github.js";
+import type { Failure } from "./failure.js";
 import type { Problem } from "../braids/readiness.js";
 import { ideaPlanning, NO_T3, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
 import type { Status } from "../braids/brief.js";
 import { braidStatuses, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
 import { NO_INBOX, type InboxData } from "./inbox.js";
-import { actOf, age, handleOf, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
-import { requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
+import { actOf, age, askerOf, handleOf, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
+import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
 import { clock, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type PauseView } from "./pause.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
@@ -66,6 +67,8 @@ export interface Need {
   readonly options?: readonly string[];
   /** The T3 link of the thread that asked (always the asker's, also when the PM forwarded it); null when T3 doesn't list it. Set with `code`. */
   readonly asking?: string | null;
+  /** Why the stalled thread failed: `text` is then its few words, and the card shows its icon and, in a tooltip, `full`. */
+  readonly failure?: Pick<Failure, "kind" | "full">;
   /** A second need shown under this one: a broken wait (past its estimate, or a gone addressee) on a braid that also has a question open; both need the user. */
   readonly also?: Need;
 }
@@ -292,6 +295,8 @@ export interface Signals {
   readonly requests: ReadonlyMap<string, Request>;
   /** The PM's own open requests on an item (`by: pm`), by item id. Absent: none. */
   readonly asks?: ReadonlyMap<string, Request>;
+  /** Every open request on an item, of both askers, oldest first; `requests` and `asks` keep only the newest per item. Absent: those. */
+  readonly open?: readonly Request[];
   /** The open requests addressed to another braid's coordinator, which aren't the user's: the asking braid's card shows them. Absent: none. */
   readonly waits?: readonly Request[];
   /** The closed requests (answered, withdrawn, met), the ones whose PR just merged or closed included; the details panel's Requests tab lists them. Absent: none. */
@@ -304,6 +309,8 @@ export interface Signals {
    * back as `alarms`; one step after it (`ReadSignals.commit`) starts, keeps or drops the clock's times.
    */
   readonly alarm: (id: string, reason: BrokeReason, holds: boolean | null, nudge?: NudgeTarget) => string | null;
+  /** The failures of idle threads by thread id (src/board/failure.ts); a stall names its thread's. Absent: none. */
+  readonly failures?: ReadonlyMap<string, Failure>;
   /** Whether the stall of this alarm id was nudged (and so is shown as the stall after a nudge). Absent: never. */
   readonly nudged?: (id: string) => boolean;
   /** When the item whose brief is in `folder` became Done (ISO; the commit that set `status: Done`), or null when it isn't known. Absent: no dates. */
@@ -428,8 +435,20 @@ function requestLane(r: Request, now: Date, routed: Routed, t3: T3, blocks: read
 }
 
 /** Where an item's open request goes: the one the lane shows (`req`), and the line of one the PM handles or forwarded (`pm`). */
+/**
+ * The coordinator's request an item's card shows, of the several that may be open: the newest the card asks the user
+ * with, else the newest that is the user's through the PM, else the newest. So one still with the PM never hides one that reached you.
+ */
+export function requestOf(key: string, sig: Signals, t3: T3 = NO_T3): Request | undefined {
+  const mine = (sig.open ?? []).filter((r) => r.id === key && askerOf(r) === "coordinator");
+  const paused = pausedBraid(key, sig);
+  const theirs = mine.map((r) => ({ r, routed: routeOf(r, sig.now, t3, paused) })).filter(({ routed }) => routed.to === "user");
+  const direct = theirs.findLast(({ r, routed }) => !throughPm(r, routed, sig.plans));
+  return (direct ?? theirs.at(-1))?.r ?? mine.at(-1) ?? sig.requests.get(key);
+}
+
 function routing(key: string, sig: Signals, t3: T3): { readonly asked: Request | undefined; readonly routed: Routed | undefined; readonly req: Request | undefined; readonly pm: PmLine | null } {
-  const asked = sig.requests.get(key);
+  const asked = requestOf(key, sig, t3);
   const routed = asked === undefined ? undefined : routeOf(asked, sig.now, t3, pausedBraid(key, sig));
   // A forwarded request of a braid a programme runs is the PM asking the user: the programmes panel shows it, the card keeps its lane and says so quietly.
   const away = asked !== undefined && routed !== undefined && throughPm(asked, routed, sig.plans);
@@ -458,6 +477,21 @@ interface Stalls {
 }
 
 /**
+ * Why the thread behind a stall failed: for an item, its newest idle worker's; else (and for the braid's own stall) the braid's
+ * coordinator's, while no coordinator of it runs.
+ */
+function failureFor(key: string, braidLevel: boolean, sig: Signals, t3: T3): Failure | undefined {
+  const worker = braidLevel ? undefined : t3.idle?.get(key)?.[0];
+  const of = worker === undefined ? undefined : sig.failures?.get(worker.id);
+  if (of !== undefined) {
+    return of;
+  }
+  const number = key.slice(0, 4);
+  const coordinator = t3.coordinators?.has(number) === true ? undefined : t3.idleCoordinators?.get(number);
+  return coordinator === undefined ? undefined : sig.failures?.get(coordinator.id);
+}
+
+/**
  * The steps `derive` and `toCard` share. `id` is the stall alarm's id, `holds` whether nobody works and nothing was asked, `words` what the
  * stall says. A paused braid isn't stalled while the pause lasts; once its resume is 25 min overdue it is, at once, naming the pause. A braid
  * (not a strand) also reads a broken wait and the pause's limit.
@@ -468,9 +502,12 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   const paused = sig.pauses?.get(number) ?? null;
   const since = raise(o.id, "stalled", paused === null ? o.holds : false, nudgeOf(number, o.key, t3, sig));
   const overdue = paused !== null && o.holds === true && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
+  // A failed thread's reason replaces the generic stall sentence.
+  const failed = since === null ? undefined : failureFor(o.key, o.id.endsWith(" coordinator"), sig, t3);
+  const said = failed === undefined ? { text: sig.nudged?.(o.id) === true ? AFTER_NUDGE : o.words } : { text: failed.short, failure: { kind: failed.kind, full: failed.full } };
   const stall: Need | null =
     since !== null
-      ? { ...plain, kind: "stalled", text: sig.nudged?.(o.id) === true ? AFTER_NUDGE : o.words, verb: "for", age: age(since, sig.now), since }
+      ? { ...plain, kind: "stalled", ...said, verb: "for", age: age(since, sig.now), since }
       : paused !== null && overdue !== null
         ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(overdue, sig.now), since: overdue }
         : null;
@@ -595,12 +632,12 @@ export function openThread(key: string, agents: readonly T3Thread[], t3: T3, lan
 }
 
 /**
- * The open review request of an item as Merge on request needs it, or null when there is none. The
+ * The open review request of an item as Merge on request needs it, or null when there is none (a card whose request
+ * shown is a question has none; the Questions panel and the merge action name the review itself, `req`). The
  * reason is the first thing that stops the board from asking the coordinator: no coordinator thread on
  * the request, no PR read, or checks that aren't green.
  */
-export function mergeOf(key: string, gh: Github, sig: Signals, t3: T3 = NO_T3): MergeInfo | null {
-  const req = sig.requests.get(key);
+export function mergeOf(key: string, gh: Github, sig: Signals, t3: T3 = NO_T3, req: Request | undefined = requestOf(key, sig, t3)): MergeInfo | null {
   if (req === undefined || req.kind !== "review" || req.pr === undefined) {
     return null;
   }
@@ -710,7 +747,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const alarms: Alarm[] = [];
   const raise = raiseTo(sig, alarms);
   // What each item reads as (record, PRs, stored status): the one input of the lanes below.
-  const reviews = new Set([...sig.requests].filter(([, r]) => r.kind === "review").map(([k]) => k));
+  const reviews = new Set(openItemRequests(sig).filter((r) => r.kind === "review" && askerOf(r) === "coordinator").map((r) => r.id));
   const st = braidStatuses(braid, sig.lifecycle ?? new Map(), gh.prs, reviews);
   const statusOfItem = (id: string, stored: Status) => st.get(id) ?? { status: stored, accepted: null };
   const strands: StrandCard[] = braid.strands.map((s) => {
@@ -882,7 +919,7 @@ export function withUnblocks(braids: readonly Braid[], gh: Github, sig: Signals)
     return sig;
   }
   const facts = braids.map((b) => withStatuses(b, sig.lifecycle ?? new Map(), gh.prs));
-  const open = [...sig.requests.values(), ...(sig.asks?.values() ?? []), ...(sig.waits ?? [])];
+  const open = [...openItemRequests(sig), ...(sig.waits ?? [])];
   return { ...sig, unblocks: (r) => unblocksOf(r, facts, open) };
 }
 
