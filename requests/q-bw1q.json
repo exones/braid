@@ -20,6 +20,13 @@
       "event": "opened",
       "at": "2026-11-28T21:02:47.858Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-28T21:03:26.474Z",
+      "by": "pm",
+      "text": "B. braid accept also refuses while the coordinator's own question to the user (--to user) is open, and names it; a stale one is withdrawn explicitly with --why. Accept closes silently only what the user never saw: questions to the PM never forwarded, waits, own handovers.",
+      "reason": "a request the user can see must never vanish under them (yellow-lantern-xejq, gentle-garden-v0ml)"
     }
   ]
 }
