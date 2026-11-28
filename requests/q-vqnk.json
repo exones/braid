@@ -23,6 +23,12 @@
       "at": "2026-11-28T19:58:14.264Z",
       "by": "pm",
       "text": "live check passed (env thread recorded, loud warning without one, --thread and PM-run win, answer delivered) · merge PR #399 at 1349079"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-28T20:05:22.908Z",
+      "by": "user",
+      "text": "context missing from the question, not enough info to answer. why early?"
     }
   ]
 }
