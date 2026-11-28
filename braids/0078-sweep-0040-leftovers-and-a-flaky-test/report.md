@@ -14,10 +14,12 @@ Taken from the inbox, and what became of each: es8z (E), 6ce8 (E), l7dw's shim a
 
 Validation: every strand PR had green `verify` on Ubuntu and Windows and an independent review with nothing blocking at its merged head; the braid branch is green at e7eaf1a; the final PR's CI is the check for the last merge of main.
 
-Decisions: the user's and the PM's answers are listed by `braid decisions 0078` (the plan approval q-nnx1, the data case jolly-cactus-6rep, the early merges of #384, #395 and #398, the scope additions N, O, R, and reviews on Sonnet 5.5 until 2026-12-03); the coordinator's own are the `Decided:` entries in the braid log.
+Decisions:
+- The user's and the PM's: the plan approved by the PM with `fresh` to P24, per-braid ids `D<braid>.<n>` and w5cd (2) left over (q-nnx1, 2026-11-25; recorded under 0077, the number before the renumber); the hold for usage (2026-11-26) and the go when 0077 finished (2026-11-28); strands J, K and L added at the PM's request (2hkx, skgh), N added by the user's "A" (n6qp), O added for the user's phone bug, R added by the PM (9dir); the data case of F, "remove both" (jolly-cactus-6rep); the user's merges of #384 ("if it's safe to merge you can merge"), #395 (tidy-garden-2qgd) and #398 (jolly-otter-3x79); reviews on Claude Sonnet 5.5 until 2026-12-03 because Cursor's usage is out.
+- The coordinator's own: the `Decided:` entries of the braid and its strands (`braid decisions 0078`), and in the strand logs those it does not list: A (git grep, not remark, for the whitespace check), G (the card was right, lane rule 1's docs were fixed; quiet is ntfy low) and H (a row that holds in part keeps its id, its old text moves to the history; D0078.1).
 
 Open:
-- w5cd (1) is only partly closed: a story's or a final PR's own brief can still set the preset it is judged by (leftover 2026-11-26-1m84).
+- w5cd (1) is only partly closed: a PR can no longer loosen the presets or the `BRAID.md` default it is judged by, because 0078/D reads them from its base; but a story's or a goal's braid brief is not on main before its own PR merges, so that PR still brings its own `autonomy:` field (leftover 2026-11-26-1m84; closing it needs the approved preset recorded outside the PR).
 - Not yet run against the real board: `braid board service stop|start` and the update sequence (R), the page's recovery on a real phone (O), the quiet merges push on a phone (G).
 - Leftovers captured along the way are in the inbox, from 0078 and its reviews; three need the user: the AGENTS.md sentence on harnesses (2026-11-26-dt4j), BRAID.md `docs.internal` and the history file (2026-11-28-jbsh), and shortening the decision rows (2026-11-28-cnhf).
 
