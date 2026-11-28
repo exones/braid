@@ -1,0 +1,22 @@
+{
+  "code": "q-vqnk",
+  "item": "0084/H",
+  "kind": "review",
+  "text": "review PR #399 at 1349079",
+  "words": "fuzzy monkey",
+  "by": "coordinator",
+  "thread": "mcp:launch:fb5fcd743ad7d6c3cb1795e068f1d43a36e1e52e42fd421781fe11b7d4603838",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:399",
+  "pr": 399,
+  "head": "1349079953922843db6780926eeba5f0e680cec9",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T19:47:26.452Z",
+      "by": "coordinator"
+    }
+  ]
+}
