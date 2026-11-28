@@ -53,7 +53,7 @@ const { run, helpText }: any = await load("../../dist/cli.js");
 function undispatched(help: string): string[] {
   const lines = help.split("\n");
   const section = lines.slice(lines.indexOf("Commands:") + 1, lines.indexOf("Options:"));
-  const names = [...new Set(section.flatMap((l) => /^ {2}([a-z-]+)/.exec(l)?.[1] ?? []))];
+  const names = [...new Set(section.flatMap((l) => /^ {2}([a-z][a-z0-9-]*)/.exec(l)?.[1] ?? []))];
   const unknown = /unknown command/;
   // Every command refuses `--nope` before it does anything.
   return names.filter((name) => unknown.test(run([name, "--nope"], repo).stderr) && unknown.test(braid(name, "--nope").stderr));
