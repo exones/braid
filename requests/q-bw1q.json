@@ -1,0 +1,25 @@
+{
+  "code": "q-bw1q",
+  "item": "0084/G",
+  "kind": "decision",
+  "text": "Should braid accept also refuse while the coordinator's own direct question to the user is open?",
+  "context": "0084/G makes braid accept refuse while a request forwarded to the user or held by the PM is open (yellow-lantern-xejq), and still withdraw the coordinator's own requests as stale. That includes a coordinator's own question asked straight to the user (--to user, not forwarded). The original idea (2026-11-28-ik3c) said \"forwarded and user-owned\"; yellow-lantern said \"isn't the coordinator's own\". A (recommended): right as is, because under a PM coordinators ask the PM, so this only hits braids no PM runs, where the coordinator chose to accept. B: accept also refuses while any question to the user is open.",
+  "options": [
+    "Right as is: the coordinator's own direct question closes on accept",
+    "Refuse too, while any question to the user is open"
+  ],
+  "words": "fresh bridge",
+  "by": "coordinator",
+  "thread": "mcp:launch:fb5fcd743ad7d6c3cb1795e068f1d43a36e1e52e42fd421781fe11b7d4603838",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-28T21:02:47.858Z",
+      "by": "coordinator"
+    }
+  ]
+}
