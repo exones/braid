@@ -5,7 +5,7 @@ The board now shows every open question of an item as the approved mockups do, e
 ## What changed
 
 - **Every open request** (`src/board/model.ts`): each item, strand and programme carries `asks`, all open requests that reach the user, the PM's counted with the coordinator's, oldest first. `requestOf` from 0084/F is replaced by `asksOf`; `openItemRequests` stays the source.
-- **Card**: the oldest question, then "+N more" (opens the Requests tab); a folded braid card "+N more in strands"; with Details off the ? icon counts them and its tooltip lists them. A handover with a question is in Needs You, its box and Merge button above (D46 amended by D122).
+- **Card**: the oldest question, then "+N more" (opens the Requests tab); a folded braid card "+N more in strands"; with Details off the ? icon counts them and its tooltip lists them. A handover with a question is in Needs You, its box and Merge button above (D46 amended by D124).
 - **Details, Questions panel, programmes panel**: one "Needs you · n open" box for the coordinator's several; PM requests keep "from the PM"; every `pm/<slug>` and every forwarded request is listed.
 - **Pushes** (`src/notify/message.ts`): one per request (`<id>#<code>`), so a second question no longer replaces the first and closing one clears only its own.
 - **Dismiss and Acknowledge**: `braid answer <name> --dismiss | --ack`; the board's `answer` action takes `{ close: "dismiss" | "ack" }`; buttons with words in the Questions panel and in a card's request box. Dismiss: `withdrawn` by the user, the asker woken once. Ack (looks only): `answered` by the user with the wake's own mark in the same write, so nobody is woken. Both show under Decided. No new state, event or field.
@@ -48,7 +48,7 @@ Fixed whatever the cause: every action is logged (arrived, done, refused or fail
 
 ## Docs
 
-`docs/board.md` (Several open requests on one item, Acknowledge and Dismiss, wakes, the answer action, the phone, notifications), `docs/cli.md`, `docs/braids-format.md`, `docs/decisions.md` (D123), `docs/getting-started.md`, `README.md`, and the CLI help.
+`docs/board.md` (Several open requests on one item, Acknowledge and Dismiss, wakes, the answer action, the phone, notifications), `docs/cli.md`, `docs/braids-format.md`, `docs/decisions.md` (D125), `docs/getting-started.md`, `README.md`, and the CLI help.
 
 ## Anything open
 
