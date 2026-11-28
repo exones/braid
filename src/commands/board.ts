@@ -12,7 +12,7 @@ import { FormatError } from "../braids/frontmatter.js";
 import type { Braid, Item, Tree, WorkingFiles } from "../braids/store.js";
 import { loadTree } from "../braids/store.js";
 import { readWorkingTree } from "../braids/worktree.js";
-import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoSignals, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
+import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
 import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from "../board/combined.js";
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { steerer, type Steerer } from "../board/steerer.js";
@@ -676,7 +676,7 @@ export function demoSources(t3Down = false, notReady = false): Sources {
     github: () => demoGithub(),
     t3: () => Promise.resolve(demoT3(t3Down)),
     limits: (threads, pauses) => demoLimits(threads, pauses),
-    signals: () => demoSignals(),
+    signals: () => demoShown(),
     plans: () => Promise.resolve(demoPlans()),
     tree: () => demoTree(),
     watch: null,
