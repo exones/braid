@@ -17,6 +17,12 @@
       "event": "opened",
       "at": "2026-11-28T19:47:26.452Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-28T19:58:14.264Z",
+      "by": "pm",
+      "text": "live check passed (env thread recorded, loud warning without one, --thread and PM-run win, answer delivered) · merge PR #399 at 1349079"
     }
   ]
 }
