@@ -48,7 +48,7 @@ How the mockups apply it where the verdict didn't say:
 
 ## Docs
 
-`docs/decisions.md` records the approved look (D122, with a note on D46) and has the decision log entry. No product behaviour changed, so the other docs are unaffected until 0084/C.
+`docs/decisions.md` records the approved look (D124, with a note on D46) and has the decision log entry. No product behaviour changed, so the other docs are unaffected until 0084/C.
 
 ## Anything open
 

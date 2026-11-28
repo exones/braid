@@ -19,7 +19,7 @@ The three failing requests of the other project (orange-lantern-3id7, sleepy-cam
 - An answer or dismissal writes, in the same write, which threads are still to hear it, as `reminded` events (no new field or state). A request with no asking thread is recorded at once as not delivered, `no asking thread`, Acknowledge too.
 - The PM that forwarded a request (or, for the PM's own request about an item, the thread that started the item) is woken with one line.
 - Decided and the Requests tab show `answer not delivered: <reason>`.
-- Decisions D124 and D125; docs updated: `docs/board.md` "Wakes", `docs/cli.md`, `docs/braids-format.md`, the help in `src/cli.ts`.
+- Decisions D126 and D127; docs updated: `docs/board.md` "Wakes", `docs/cli.md`, `docs/braids-format.md`, the help in `src/cli.ts`.
 
 ## Every answer path that could skip the wake, and how it ends now
 
@@ -48,7 +48,7 @@ Taken: a held or repeated failure no longer writes (and fetches) at every refres
 Not taken:
 - Two board processes (an answer or Retry on a non-acting board while the acting one refreshes) can send twice, and the acting board picks up a page answer as soon as it is "to send". This is more than before: page answers weren't on the record then.
 - The second `handover` warning on `main` (#399) still drops `--to pm`; the fix here reaches `main` with the braid.
-- Merging `main` into the braid: conflicts in `README.md`, `docs/decisions.md`, `web/src/App.tsx`, `docs/cli.md`, `src/cli.ts`, `src/commands/requests.ts`, and `main`'s D122 and D123 (0080) collide with this braid's.
+- Merging `main` into the braid: conflicts in `README.md`, `docs/decisions.md`, `web/src/App.tsx`, `docs/cli.md`, `src/cli.ts`, `src/commands/requests.ts`, and `main`'s D122 and D123 (0080) collide with this braid's (settled by 0084/I: the braid's decisions are D124 to D127).
 
 ## Reads outside the brief's permission
 

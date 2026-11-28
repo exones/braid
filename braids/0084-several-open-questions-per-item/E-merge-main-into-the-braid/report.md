@@ -10,7 +10,7 @@ id: '0084/E'
 
 ## Conflicts
 
-- **`docs/decisions.md`**: both sides added rows after D120. Both are kept: D121 and D122 (this braid), then D-board-async and D-running-count (0077). `main`'s two have slug IDs, so no number is used twice and none was renumbered.
+- **`docs/decisions.md`**: both sides added rows after D120. Both are kept: D121 and D124 (this braid), then D-board-async and D-running-count (0077). `main`'s two have slug IDs, so no number is used twice and none was renumbered.
 - **`test/requests.test.ts`** (the imports): the line is now `main`'s without `handleOf`, and the `resetT3Memory` import is gone. 0077 removed `resetT3Memory` from `src/board/t3.ts`, and 0084/A removed the file's only use of `handleOf`. The brief expected both to stay; neither has anything left to import or use.
 
 ## 0084/A's rule

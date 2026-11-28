@@ -80,7 +80,7 @@ test("a forwarded question stays on the programme and pushes when a newer one is
   }
 });
 
-test("a question after a review: Needs You, the Merge button kept (D122)", () => {
+test("a question after a review: Needs You, the Merge button kept (D124)", () => {
   const review = req("0001", "review", 20, { pr: 7, head: HEAD });
   const question = req("0001", "question", 5);
   const b = boardOf([review, question]);

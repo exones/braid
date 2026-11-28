@@ -15,7 +15,7 @@ Expected size: a merge commit; about 30 lines of conflict resolution in 2 files.
 
 ## Start here
 
-- `git merge origin/main` on this strand's branch conflicts in `test/requests.test.ts` (the test's imports: this braid's side adds `resetT3Memory` and drops `handleOf` from the type; `main` adds `handleOf` to the destructured list) and in `docs/decisions.md` (both sides added decisions: this braid D121 and D122, and `main` 0077's).
+- `git merge origin/main` on this strand's branch conflicts in `test/requests.test.ts` (the test's imports: this braid's side adds `resetT3Memory` and drops `handleOf` from the type; `main` adds `handleOf` to the destructured list) and in `docs/decisions.md` (both sides added decisions: this braid D121 and D124, and `main` 0077's).
 - `braids/0077-the-board-stays-fast-under-load/` (after the merge): what 0077 changed in `src/braids/requests.ts` (request-record writes) and the board's read paths.
 - `braids/0084-several-open-questions-per-item/A-*/report.md`: what 0084/A changed in `src/braids/requests.ts` and `src/commands/requests.ts`.
 
@@ -44,6 +44,6 @@ Expected size: a merge commit; about 30 lines of conflict resolution in 2 files.
 ## Plan
 
 1. Merge `origin/main` (397b2431) with a merge commit.
-2. `docs/decisions.md`: keep both sides' rows. `main`'s new decisions have slug IDs (D-board-async, D-running-count), so D121 and D122 stay as they are and no reference changes.
+2. `docs/decisions.md`: keep both sides' rows. `main`'s new decisions have slug IDs (D-board-async, D-running-count), so D121 and D124 stay as they are and no reference changes.
 3. `test/requests.test.ts`: keep what the merged tree still has and uses.
 4. Check `openRequest` and `replaces`, run the 0084/A tests, run the gate.
