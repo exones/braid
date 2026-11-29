@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-11-29T16:15:14.495Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T16:17:38.854Z",
+      "by": "pm",
+      "text": "Your wording, polished: PM leans to A (closest to your words) or B (punchier); any wording counts, write your own if none fits."
     }
   ]
 }
