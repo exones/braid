@@ -1,0 +1,26 @@
+{
+  "code": "q-llo6",
+  "item": "0089/B",
+  "kind": "decision",
+  "text": "Approve the website mockups (Ledger, light and dark)",
+  "context": "Draft PR #422: design/site-mockups/page.html and PNG renders of the whole page in Ledger at desktop and phone width, light and dark, key frames of the four animations with the reduced-motion still, and the three-way light/dark switch (system, light, dark; hidden without script). Early preview badge and note by the headline. Copy changed from the approved skeleton: the early-preview lines; the npm line (the npm package is an older CLI, so don't npm install it); the merge copy now reads: A programme manager runs free: it merges after review, green CI and its own live check. Or keep main yours with one line in AGENTS.md, and merge every pull request into it yourself. Under the main animation: do the merges yourself. Approval lets the build (0089/C) start.",
+  "options": [
+    "Approve the mockups",
+    "Change something",
+    "Show me the renders"
+  ],
+  "words": "busy tiger",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T23:23:35.731Z",
+      "by": "coordinator"
+    }
+  ]
+}
