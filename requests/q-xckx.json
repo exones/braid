@@ -1,0 +1,26 @@
+{
+  "code": "q-xckx",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Approve the revised website skeleton, with four animations",
+  "context": "Revised skeleton (https://github.com/exones/braid/blob/braid/0089/A-skeleton-structure-copy-and-storyboards/braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md) with every answer applied: attention-board sub-headline; Everything lives in Git, no database, near the top; a lead card for the programme manager (several work streams at once); holds only as one line under the board pictures; the main living schema (about 15 s, loops) opens How it works and replaces the old question and PM scenes; the goal, worker-reviewer and limit-pause scenes stay; a T3-and-board screen in section 4; every animation loops with a small Pause button (WCAG 2.2.2); GSAP build note, page budget 850 KB. So five animations become four: approval also rewords the Completion boxes of the braid, 0089/A and 0089/C from five to four. Approval starts the mockups (0089/B).",
+  "options": [
+    "Approve, four animations",
+    "Change something",
+    "Show me the skeleton"
+  ],
+  "words": "bright camel",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T18:38:58.783Z",
+      "by": "coordinator"
+    }
+  ]
+}
