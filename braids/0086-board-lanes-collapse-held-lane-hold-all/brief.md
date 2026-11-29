@@ -31,6 +31,7 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
 - 0086/E: Hold (with a reason) and Go on a braid's card and on a programme card; the board tells the coordinator or the PM by code.
 - 0086/F: Hold all, from the board and the CLI (b1yb).
 - 0086/G: finishing a programme: the user closes it, the record says who and when, a Finished group and a Held/Paused group in the programmes panel (s5o8, l3l3); plan row states derived from the lanes (4bwm).
+- 0086/J: quieter nudges and reminders: no idle nudge while a coordinator waits on a PR it watches; growing gaps between reminders.
 - 0086/H: the braid skills: a hold is stronger than queued or woken work; the PM records holds where the board reads them and asks once to close a finished programme.
 - 0086/I: the docs as a whole.
 
@@ -48,6 +49,7 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
 - Idea b1yb: one Hold all that records per project, reaches every working thread and child by code, counts the threads' own "Held", shows who still works, and never lets the board resume or nudge a held braid.
 - Fable's review (4bwm): derive the hold from one place, don't add a third; plan row states could be derived from the lanes.
 - Programme rules (the user): "don't overblow skills, try to see how to make easier, don't create spaghetti states and lean more to reliable calls like with requests". So a hold is one record kind in `.braid/pauses.json`, sent and counted by code with the pause machinery 0074/C built; no new store.
+- Added on Go (the user, 2026-11-28, sent by the PM): a "Long turn" mark in the attention lane for a turn running far longer than usual (0086/A draws it, 0086/D builds it); no idle nudges while a coordinator waits on a PR it watches, and fewer hourly reminders (0086/J).
 - Out to 0080 (P27, held on the user's sign-in mockup verdict q-nxp6) and 0083's T3 read findings: Hold interrupting every running thread found through T3's thread list, Resume retrying until T3 answers, MCP events instead of the 30 s poll, the sign-in expiry warning. P5 works with today's `t3 thread send` (a send to a busy thread queues behind its turn) and leaves a seam for 0080: one function that delivers a hold or go text to a thread, which 0080 can replace by an interrupt.
 - UI items: mockups on the board's own test data first (`src/board/demo.ts`, `braid board --demo`, never port 7800 or the real `~/.braid`); the worker stops for the user's look before building (0086/A; B, D, E, F and G build what it approved).
 - Subagents get no parent context: each brief says what its worker needs.

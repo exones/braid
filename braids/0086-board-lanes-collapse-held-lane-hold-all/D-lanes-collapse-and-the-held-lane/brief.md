@@ -30,7 +30,8 @@ Expected size: about 450 lines in 10 files, tests included.
 - The Held card: the reason (the hold's words, or the provider window for a limit pause), who held it, since when, what it waits for.
 - `routeOf`: a request forwarded to the user on a held or paused braid goes to the user marked held; the Questions panel shows the mark; no push is sent for it while the braid is held or paused, and the push the forward would have sent goes out at the resume as today. A request to the PM that isn't forwarded stays with the PM, as today.
 - `src/board/demo.ts`: demo braids in Held.
-- Tests: the lane of a held braid, a paused braid, a held braid with a PR to merge or a question (as the mockups decide); the counts leave held and paused out; a forwarded request on a held braid is the user's, marked held, and sends no push until the resume.
+- A "Long turn" mark in the attention lane (Needs You), added by the user on 2026-11-28: a thread whose turn has run far longer than usual (a hung command) no longer just counts as working. The card says which thread and for how long, with its link. Propose the limit in your plan (for example 45 minutes for a worker turn, 20 for a coordinator turn, or a multiple of the usual turn length if T3 gives one) as the mockups show it; the coordinator logs it.
+- Tests: a long turn shows the mark and leaves it when the turn ends; the lane of a held braid, a paused braid, a held braid with a PR to merge or a question (as the mockups decide); the counts leave held and paused out; a forwarded request on a held braid is the user's, marked held, and sends no push until the resume.
 
 ## Already decided
 
@@ -46,6 +47,7 @@ Expected size: about 450 lines in 10 files, tests included.
 
 - [ ] A Held lane shows held and paused braids with the reason, who, since and what they wait for; Working and the project row count only braids that work
 - [ ] Every lane collapses and opens like Done, remembered per lane
+- [ ] A turn running far longer than usual shows a "Long turn" mark in Needs You with the thread and how long, with a test
 - [ ] A request forwarded to the user on a held or paused braid shows in the Questions panel marked held, with no push until the resume, with a test
 - [ ] The board matches the approved mockups' frames 1, 2, 3 and 8 (screens in report.md)
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
