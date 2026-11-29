@@ -128,6 +128,10 @@ function severalTip(row: Row, questions: readonly Need[], braid: boolean): strin
   if (braid && need !== null) {
     lines.push(`${need.more > 0 ? `+${need.more} more in strands · ` : ""}${need.who === null ? "braid, no strand involved" : `strand ${need.who}`}`);
   }
+  // A second alarm under the need (a broken wait or pause) is said here too.
+  for (let also = need?.also; also !== undefined; also = also.also) {
+    lines.push(also.text);
+  }
   return lines.join("\n");
 }
 

@@ -531,8 +531,10 @@ interface Stalls {
   readonly stall: Need | null;
   readonly broken: Need | null;
   readonly limit: Need | null;
-  /** The paused braid's resume is 25 min overdue: shown with whatever the item asks (with nothing asked, it is the stall). */
+  /** The paused braid's resume is 25 min overdue. */
   readonly overdue: Need | null;
+  /** The braid itself (not a strand), with no coordinator or agent of it at work: its overdue resume shows whatever is open. */
+  readonly idle: boolean;
 }
 
 /**
@@ -576,6 +578,7 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   return {
     stall,
     overdue: late,
+    idle: braid && t3.coordinators?.has(number) !== true && ![...t3.threads].some(([id, agents]) => id.slice(0, 4) === number && agents.length > 0),
     broken: braid ? waitStall(number, sig, t3, raise) : null,
     limit: limit === null ? null : { ...plain, kind: "limit", text: limit.text, verb: "for", age: age(limit.since, sig.now), since: limit.since },
   };
@@ -591,8 +594,9 @@ function under(need: Need, alarm: Need): Need {
 
 /**
  * What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under
- * it; a pause's alarm (a limit, or an overdue resume while something is asked) replaces all but a need of the user in
- * Needs You, under which it shows.
+ * it; a pause's alarm replaces all but a need of the user in Needs You, under which it shows. The alarm is a limit, or an
+ * overdue resume: of a braid nobody works on, whatever is open (a request with the PM, a wait, pending checks, nothing),
+ * and of any item that asks the user.
  */
 function withStalls(own: Own | null, s: Stalls): Own | null {
   if (s.stall !== null) {
@@ -602,7 +606,7 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
     return waiting(s.broken);
   }
   const shown = s.broken !== null && own?.need != null && own.need.kind !== "stalled" ? { ...own, need: { ...own.need, also: s.broken } } : own;
-  const alarm = s.limit ?? (shown?.need != null ? s.overdue : null);
+  const alarm = s.limit ?? (s.idle || shown?.need != null ? s.overdue : null);
   if (alarm === null) {
     return shown;
   }

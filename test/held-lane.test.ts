@@ -178,3 +178,27 @@ test("a paused braid in Needs You doesn't count as running in its programme, unl
   assert.equal(running(BROKEN[2][1], idle), 0);
   assert.equal(running(BROKEN[2][1], working), 1);
 });
+
+test("an overdue resume stays in Needs You with its alarm whatever is open, for a story and a goal", () => {
+  const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
+  const withPm = (id: string, kind: string) => request(id, kind, { to: "pm", pm: "pm", ...(kind === "review" ? { pr: 7 } : {}) });
+  const wait = (id: string) => ({ ...request(id, "question", { to: "0002" }), kind: "question" });
+  for (const [strands, id] of [[[], "0001"], [["In Progress"], "0001/A"], [["In Progress"], "0001"]] as const) {
+    const open: [string, any[], any, any][] = [
+      ["nothing", [], gh(), {}],
+      ["a question with the PM", [withPm(id, "question")], gh(), {}],
+      ["a handover with the PM", [withPm(id, "review")], gh([[id, pr()]]), {}],
+      ["a wait on another braid", [], gh(), { waits: [wait(id)] }],
+      ["pending checks", [], gh([[id, pr({ checks: "pending" })]]), {}],
+    ];
+    for (const [name, requests, prs, extra] of open) {
+      const card = model.toCard(braid("In Progress", [...strands]), prs, t3(), sig(requests, [overdue], extra));
+      const where = `${name} on ${id} with ${strands.length} strands`;
+      assert.equal(card.lane, "Waiting", where);
+      assert.ok(needTexts(card.need).some((s) => /resume was due/.test(s)), `${where}: ${needTexts(card.need).join(" | ")}`);
+    }
+    // While something of the braid works, the pause isn't dead: Held, no alarm.
+    const busy = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
+    assert.equal(model.toCard(braid("In Progress", [...strands]), gh(), busy, sig([withPm(id, "question")], [overdue])).lane, "Held");
+  }
+});

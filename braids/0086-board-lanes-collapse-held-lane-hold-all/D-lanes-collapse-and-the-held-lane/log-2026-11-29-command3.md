@@ -5,3 +5,7 @@ Decided: pause alarms (overdue resume, weekly or failed limit pause) stay in Nee
 ## 2026-11-29 20:35Z
 
 Review of fd0c10e3: 4 findings fixed. Decided: a resume overdue while something is open counts as a broken pause too, as a weekly or failed one does. Gate passed (1032 pass, 1 skipped).
+
+## 2026-11-29 20:47Z
+
+Decided: a resume 25 min overdue keeps a braid in Needs You with its alarm whatever is open, while nothing of it works, instead of showing it in Held when what is open doesn't ask the user.

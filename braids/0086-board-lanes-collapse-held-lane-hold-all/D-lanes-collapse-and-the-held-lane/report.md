@@ -27,6 +27,11 @@ Review fixes (the review at fd0c10e3, 4 findings):
 3. A paused braid in Needs You doesn't count as running; a failed or partial pause does while something of the braid is busy.
 4. Updated `docs/braids-format.md`, `docs/board.md`, the `braid forward` help and comment, and D59, D80 and D89 (former rows and the log line are in `docs/decisions-history.md`).
 Gate after the fixes (`npm run verify`): passed, 1033 tests, 1032 pass, 1 skipped, 0 failed.
+Second review round (at 262dfbf2, 2 findings):
+1. An overdue resume stays in Needs You with its alarm whatever is open, for a story and a goal alike (a request with the PM, a wait, pending checks, nothing), while nothing of the braid works.
+2. The "N running" rule for held and paused braids is written in `docs/board.md` and D-running-count; D32 names Held. The log's overdue decision now starts with `Decided:`.
+Gate after the second round (`npm run verify`): passed, 1034 tests, 1033 pass, 1 skipped, 0 failed.
+From its suggestions: a card with several questions names the pause alarm in its tooltip, and a Held item with failed checks or an agent's question no longer says "Answer or merge now".
 Also from the suggestions: a Held item's details banner says "Held", not "Needs you"; `braid status` no longer prints "Held (held)"; the dead pause line for Working and To Do cards is gone. A forwarded handover on a held or paused braid has a Merge button: merging asks the held coordinator, which acts after the resume.
 
 Differences from the mockups: Go, Hold and Hold all are 0086/E and F. A held braid that a programme runs shows a forwarded question as the card's quiet PM line (when nothing else asks), as forwards under a programme did before; in the demo the card shows its PR to merge and the question is in the Questions panel.
@@ -42,6 +47,7 @@ Open: nothing.
 
 For later items:
 - 0086/I: `docs/images/board.png`, `board-phone.png` and their alt text in the README still show five lanes; `docs/design/board-screenshots/91-paused-board.png` shows paused braids in Working.
+- 0086/H: Merge on a held or paused braid sends the coordinator its message at once, which wakes an idle one; say what a held or paused coordinator does with it.
 - 0086/G: the programme card's status words still come from the plan.
 - Leftover: an accepted PR into a `braid/` branch reads Working and still holds off the stall, so a coordinator that dies before merging shows nowhere (read in the review, not reproduced).
 - Leftover: under `merge: all`, an accepted PR into `main` still shows in To Review until the coordinator merges it.
