@@ -1,0 +1,26 @@
+{
+  "code": "q-jyke",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Rule-based waiting: try an existing tool or write our own?",
+  "context": "Research on a rule-based waiting tool: the counts from agent transcripts (as before), plus a web search for existing tools.\n\nFrom the transcripts (14 days): waiting now costs about 1.5% of agent calls, mostly workers waiting on the gate. The gain is more reliability than tokens: no background gates (the T3 wake race), no 10-minute ceiling on one call, failures handed back without re-runs.\n\nExisting open-source tools for agents (found by a web search, not yet tried):\n- babysit (Rust): runs a command and waits for a regex, the exit or an idle period, with default timeouts so an agent can't hang.\n- coding-tools `ct-await` (Rust): a required timeout and a required success pattern; a clean exit without the pattern counts as \"not yet\".\n- agent-procs (Rust): a `wait` command for agent-run processes.\n- codexmon (Go): separate wall, idle and tool timeouts; reports healthy, slow or stalled.\n- Several MCP servers wait for a pattern inside the server (DesktopCommander, mcp-background-job).\nAll of them are young projects. Using one means a new runtime dependency (a binary per OS, Windows support to check); writing our own is a small piece of Node code.\n\n- A: a short spike first: try babysit and ct-await on Windows and Linux against our gate, then decide whether to adopt one or write `braid watch` (into P36).\n- B: write our own `braid watch` straight away as part of P36.\n- C: put it in the inbox.\n- D: drop it.\n\nPM recommends A.",
+  "options": [
+    "A: spike existing tools first, then decide",
+    "B: write braid watch in P36",
+    "C: to the inbox",
+    "D: drop it"
+  ],
+  "words": "busy pencil",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T10:58:39.874Z",
+      "by": "pm"
+    }
+  ]
+}
