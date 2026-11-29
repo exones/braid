@@ -1,0 +1,26 @@
+{
+  "code": "q-b8qo",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Phone pushes: what should tapping one open?",
+  "context": "When you tap a braid push in the ntfy app on Android, it opens T3 instead of showing the message in ntfy. That's braid's doing, and it's controllable: braid sends each push with a \"click\" link to the asking T3 thread, and Android follows it on a tap. A push without a click link opens in ntfy itself, where you read the full text. ntfy also supports buttons under a push.\n\n- A: no click link, so a tap opens the message in ntfy. Two buttons under it: \"Board\" (your board's Requests view) and \"Thread\" (the T3 thread).\n- B: no click link and no buttons: a tap opens the message in ntfy; you go to the board yourself.\n- C: the tap opens the board instead of T3.\n- D: keep it as it is.\n\nPM recommends A. Small; it would go into 0086, which already touches pushes (the Long turn push).",
+  "options": [
+    "A: opens in ntfy; Board and Thread buttons",
+    "B: opens in ntfy; no buttons",
+    "C: opens the board",
+    "D: keep opening T3"
+  ],
+  "words": "purple pencil",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:22:44.361Z",
+      "by": "pm"
+    }
+  ]
+}
