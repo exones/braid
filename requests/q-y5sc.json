@@ -1,0 +1,24 @@
+{
+  "code": "q-y5sc",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Website: is this outline right?",
+  "context": "The website outline (one page, early work; mockups come to you first):\n1. Top: braid in one line (\"run several AI coding agents on your repository without losing track\"), the install command, GitHub link and stars.\n2. What it solves: several agents on one repo, each in its own branch and worktree; questions buried in chat threads (one board, answered from your phone); reviews and merges, with you deciding what reaches main; usage limits (pause and resume by themselves); stopping everything at once (holds).\n3. How it works, short animated sequences on made-up data (SVG/CSS, no video): a goal becomes braids; a worker, a reviewer and a PR; a question reaches your phone and you answer on the board; a PM runs several braids; a limit pause and resume.\n4. The board and the phone, as pictures.\n5. What it isn't: no hosted service; your agents, your keys, your machine.\n6. Footer: GitHub, a donation button, MIT licence, an \"early work\" note.\n\n- A: this outline.\n- B: change it (say what in chat).",
+  "options": [
+    "A: this outline",
+    "B: change it (in chat)"
+  ],
+  "words": "brave planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:36:39.305Z",
+      "by": "pm"
+    }
+  ]
+}
