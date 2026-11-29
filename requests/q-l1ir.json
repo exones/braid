@@ -1,0 +1,23 @@
+{
+  "code": "q-l1ir",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #409 (Questions panel 1.5 times wider) into main?",
+  "context": "PR #409 into main, outside any braid, as you asked: on desktop, the open Questions panel goes from about 420 to 620 pixels wide (1.5 times). The collapsed strip and the phone layout are unchanged. The docs and a code comment now say 624 px. Gate and both CI checks green. It doesn't touch the lines 0084 changes, so it shouldn't conflict with it. After the merge, I install it so your board shows it.",
+  "options": [
+    "A: merged"
+  ],
+  "words": "little turtle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T09:34:34.604Z",
+      "by": "pm"
+    }
+  ]
+}
