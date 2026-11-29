@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T16:15:46.461Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T16:17:56.173Z",
+      "by": "pm",
+      "text": "PM recommends A: ~25 lines of inline script only to start each scene when it scrolls into view and to replay it; nothing loaded from elsewhere, and the page works without it."
     }
   ]
 }
