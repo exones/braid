@@ -46,12 +46,12 @@ Expected size: about 350 lines in 10 files, tests included.
 
 ## Completion
 
-- [ ] `limits:` reads `session: 3% left` and the old bare-number form, with the note for the old form, and `braid limits` prints what is left; `--json` keeps its fields and adds the left values
-- [ ] The chips, meters, tooltip and limits panel show what is left as the approved mockups do
-- [ ] Leftovers qap7 and 7ija are fixed, with a test for qap7
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] `limits:` reads `session: 3% left` and the old bare-number form, with the note for the old form, and `braid limits` prints what is left; `--json` keeps its fields and adds the left values
+- [x] The chips, meters, tooltip and limits panel show what is left as the approved mockups do
+- [x] Leftovers qap7 and 7ija are fixed, with a test for qap7
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
 
 ## Plan
 
