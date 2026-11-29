@@ -33,6 +33,8 @@ Expected size: one self-contained HTML file of about 800 lines, plus `report.md`
   7. **The programmes panel**: Needs you, Working, a Held/Paused group (collapsed by default), a Finished group (collapsed by default) shown opened in a second view; a programme whose rows are all done with "Finished? Close it" and a Close button; a closed programme in Finished with who closed it and when.
   8. **The Questions panel**: a request forwarded to the user on a held braid, marked held (and no push: say so in the note), beside ordinary questions.
   9. **Provider chips and the limits panel, as what is left**: chips like "S 85% · W 20%" (no word "left"), the meter starting full and shrinking from right to left to the threshold tick (session 3% left, weekly 5% left in the test data), near, over and paused chips, a tooltip saying "85% left of the session, holds at 3% left, resets 14:10"; the limits panel with the same bars; and the `braid limits` text lines for the same readings, as plain text.
+  10. **Long turn** (added by the user, 2026-11-28): a thread whose turn has run far longer than usual (a hung command) gets a "Long turn" mark in the attention lane (Needs You) instead of just counting as working. The card names which thread and for how long, with its link. report.md asks the limit as an open question (for example 45 min for a worker turn, 20 for a coordinator, or a multiple of the usual turn length).
+- Frames 1, 3, 4 and 8 are drawn on the board as braid 0084 left it (several open requests per item, Dismiss and Acknowledge, the phone Board | Requests switch).
 - `report.md`: what the page shows, the design choices you made, and the open questions for the user as lettered options. Include at least: where a held braid with a PR to merge or a question for the user sits (Held, or Needs You/To Review with the held mark); which lanes are open by default; whether a limit pause shows in Held beside deliberate holds or apart within the lane; the Working group of the programmes panel collapsed by default or not (idea l3l3 asked for collapsed).
 - Commit the page and the report on your strand branch and push. Then end your run with the report, naming the page's path, and stop: no PR yet. The coordinator shows the mockups to the user; each verdict comes back to you as a message, and you revise until the user approves. Only after the approval, on the coordinator's word, open the PR into the braid branch.
 
@@ -50,11 +52,11 @@ Expected size: one self-contained HTML file of about 800 lines, plus `report.md`
 
 ## Completion
 
-- [ ] `mockups.html` in this folder shows frames 1 to 9 above, light and dark, on realistic test data
-- [ ] report.md lists the design choices made and the open questions for the user as lettered options
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] `mockups.html` in this folder shows frames 1 to 10 above, light and dark, on realistic test data
+- [x] report.md lists the design choices made and the open questions for the user as lettered options
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] report.md written: what changed, why, validation, anything open
 
 ## Plan
 
