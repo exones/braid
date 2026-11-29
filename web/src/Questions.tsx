@@ -350,7 +350,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh }: {
         </aside>
       )}
       <div className={`flex-none self-stretch border-l border-slate-200 bg-white max-md:border-l-0 max-md:border-t-2 ${open ? "" : "md:hidden"}`}>
-        <aside aria-label="Questions" className="w-[26rem] p-3 text-[13px] md:sticky md:top-0 md:max-h-screen md:overflow-y-auto max-md:w-full">
+        <aside aria-label="Questions" className="w-[39rem] p-3 text-[13px] md:sticky md:top-0 md:max-h-screen md:overflow-y-auto max-md:w-full">
           <div className="flex items-center gap-2">
             <span aria-hidden>❓</span>
             <b className="text-[15px]">Questions</b>
