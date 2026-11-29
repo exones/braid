@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T13:25:26.655Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:29:27.500Z",
+      "by": "pm",
+      "text": "PM recommends A: one place for held work, with a mark so a waiting PR or question isn't missed."
     }
   ]
 }
