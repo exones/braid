@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-11-29T14:38:24.294Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:40:01.097Z",
+      "by": "user",
+      "text": "B. B: GitHub Sponsors plus Ko-fi"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:40:01.098Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
