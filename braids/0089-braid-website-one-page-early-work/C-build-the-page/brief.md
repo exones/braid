@@ -9,7 +9,7 @@ order: 30
 
 ## Goal
 
-Build the braid website as the user approved it in the mockups (0089/B): one self-contained static page in `site/` with its five animations, the board and phone pictures, the donation buttons as placeholders and `.github/FUNDING.yml`, plus a check in the gate that keeps the page self-contained.
+Build the braid website as the user approved it in the mockups (0089/B): one self-contained static page in `site/` with its four animations, the board and phone pictures, the donation buttons as placeholders and `.github/FUNDING.yml`, plus a check in the gate that keeps the page self-contained.
 
 Expected size: about 900 lines in 6 to 10 files, plus pictures.
 
@@ -38,7 +38,7 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 
 ## Completion
 
-- [ ] `site/index.html` matches the approved mockups: six sections, the approved copy, the five animations on made-up data
+- [ ] `site/index.html` matches the approved mockups: six sections, the approved copy, the four animations on made-up data
 - [ ] With reduced motion each animation is a still sequence of frames; the page reads well at 375 px and desktop width, light and dark (screenshots in the PR)
 - [ ] The page works opened from disk and loads nothing from another host (the GSAP file is local); the Pester suite checks it and runs in the gate
 - [ ] GSAP's licence notice ships next to the vendored file
