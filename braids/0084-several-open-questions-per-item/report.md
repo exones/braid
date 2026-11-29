@@ -8,6 +8,7 @@ What changed, by strand:
 - 0084/K (#410): the user sees "FYI" instead of "Look" (jolly-dolphin-g57o); `--kind fyi` accepted, the stored kind unchanged.
 - 0084/D (#407, merged by the user): docs as a whole and the skill lines (the old replacing rule gone; withdraw then ask; dismissed requests; handover context; accept's rule; the PM sees answers to what it forwarded; no local details in requests).
 - 0084/E, I, J, L (#385, #406, #408, #411): merges of `main` (0077, 0080, 0078, #409), conflicts resolved by workers.
+- 0084/M (#413): the final PR review's doc findings (every fixed delivery reason; the push sequence ID; the action log may quote a closed request's answer) and stale lines fixed.
 
 Validation: every strand passed the gate and CI on Ubuntu and Windows, with an independent review per strand (on Claude Sonnet 5.5 from 2026-11-28, the user's override of the cursor reviewer until 2026-12-03); the last strand's gate: 992 passed, 1 skipped. Live checks: the PM checked #388 and #399 before the user merged them into `main`; the phone test (snowy-garden-uztx) showed the route from the phone works. The final PR gets the PM's live check, including the board at phone width (0084/I and J's reviewers suggested a browser look: the T3 strip, project bar and Board | Requests switch stacked, a stalled card's failure text, the stale marker).
 
