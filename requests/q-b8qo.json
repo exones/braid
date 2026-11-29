@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-29T14:22:44.361Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:26:08.105Z",
+      "by": "user",
+      "text": "A: a tap opens the message in ntfy; two buttons, Board and Thread."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:26:08.107Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
