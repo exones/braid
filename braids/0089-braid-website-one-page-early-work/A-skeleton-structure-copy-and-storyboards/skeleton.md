@@ -1,18 +1,14 @@
-# braid website: skeleton (draft for review)
+# braid website: skeleton (approved)
 
-A proposal for your review, not part of the site. It sets the page's structure, copy and animations before any mockup. Text in quotes or under **Copy** is what a visitor would read; the rest is notes. All names and numbers in the animations are made up.
+Approved by you on 2026-11-29 (bright-camel-xckx), not part of the site. It sets the page's structure, copy and animations before any mockup. Text in quotes or under **Copy** is what a visitor would read; the rest is notes. All names and numbers in the animations are made up.
 
 The page in order: 1 Top, 2 What it solves, 3 How it works (the main animation, then three scenes), 4 Where braid sits, and the board, 5 What it isn't, 6 Footer.
 
-## Logline: pick one
+## Logline
 
-Your words: "like you own an IT development team which doesn't need your constant attention". Your verdict on the first round: keep "your own dev team", make the second half about attention (it needs you only when it really needs you), drop "not your full-time job".
+Your own wording (salty-turtle-hzyk): **"Your own dev team that comes to you only when it really needs you."**
 
-| | Wording | Tone |
-| --- | --- | --- |
-| **N1 (recommended)** | Your own dev team that needs you only when it really needs you. | Your phrase almost word for word; warm and plain. |
-| N2 | Your own dev team. It asks for your attention only when it really needs it. | Calmer, two sentences; names attention outright. |
-| N3 | Like having your own dev team that comes to you only when it really matters. | Softest; keeps the "like" of your first words. |
+Considered before it: "Your own dev team that needs you only when it really needs you.", "Your own dev team. It asks for your attention only when it really needs it." and "Like having your own dev team that comes to you only when it really matters."
 
 ## 1. Top
 
@@ -21,7 +17,7 @@ Your words: "like you own an IT development team which doesn't need your constan
 **Copy**
 
 - Small line above: `braid · early work`
-- Headline: *Your own dev team that needs you only when it really needs you.* (N1)
+- Headline: *Your own dev team that comes to you only when it really needs you.*
 - Sub-headline: "Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you."
 - Under it, for whom: "For developers who already run AI coding agents."
 - Next, a short line with a Git mark: "**Everything lives in Git. No database.** Plans, logs, reports and questions are plain files in your repository." Small print: "The board also keeps a little state, such as pauses, in local files."
@@ -253,8 +249,3 @@ Your choice (tidy-button-zz4w, B): **GSAP, one local file, no build**. The boxes
 | A framework or a build step | Files are edited as they ship. |
 | Video, GIF, Lottie | Frames are drawn, not recorded from the product; text stays sharp and follows light and dark. |
 | Any external host (script or font CDN), analytics, cookies | No visitor numbers; files are copied into `site/`. |
-
-## Questions for you
-
-1. Which logline: N1, N2, N3, or your own wording?
-2. Do the structure, the copy, the main animation, the three scenes and the "T3 Code and braid board" screen stand, and what should change?
