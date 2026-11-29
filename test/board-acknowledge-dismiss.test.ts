@@ -1,4 +1,4 @@
-// 0084/C: Acknowledge (a look or an FYI, seen: nobody woken) and Dismiss (any request, no answer: the asker told once), from
+// 0084/C: Acknowledge (an FYI, seen: nobody woken) and Dismiss (any request, no answer: the asker told once), from
 // `braid answer` and the board's page, both under Decided; and several open questions on one item: the card's count, a push
 // each, a programme's several, a handover beside a question.
 import assert from "node:assert/strict";
@@ -46,7 +46,7 @@ test("braid answer --ack closes a look as the user's, wakes no one; any other ki
   const w = world();
   const look = ask(w, "0001", "FYI: the export runs nightly", "--kind", "look");
   const question = ask(w, "0001", "Which name?");
-  assert.throws(() => Cmd.answerCommand(w.root, w.root, [question, "--ack"], w.opts), /only a look or an FYI is acknowledged; .* is a question.*nothing changed/);
+  assert.throws(() => Cmd.answerCommand(w.root, w.root, [question, "--ack"], w.opts), /only an FYI is acknowledged; .* is a question.*nothing changed/);
   assert.equal(recordOf(w.root, question).state, "open");
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [look, "ok", "--ack"], w.opts), /carries no answer/);
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [look, "--ack", "--dismiss"], w.opts), /not both/);
@@ -85,7 +85,7 @@ test("the board's answer action acknowledges and dismisses: a dismissal wakes at
   const act = Board.answerAction(reads, w.root, s.t3, () => NOW);
   const acked = await act({ handle: nameOf(w.root, look), close: "ack" });
   assert.deepEqual([acked.ok, acked.woken, acked.wake], [true, false, null]);
-  await assert.rejects(act({ handle: question, close: "ack" }), /only a look or an FYI/);
+  await assert.rejects(act({ handle: question, close: "ack" }), /only an FYI/);
   const dismissed = await act({ handle: question, close: "dismiss" });
   assert.deepEqual([dismissed.woken, dismissed.wake], [true, null]);
   await assert.rejects(act({ handle: question, close: "dismiss" }), /already withdrawn by the user/);

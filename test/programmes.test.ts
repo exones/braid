@@ -198,6 +198,12 @@ test("N running counts every live braid: a coordinator working or waiting, or th
   assert.deepEqual([stalled.running, stalled.need?.kind], [1, "stalled"], "a waiting coordinator counts, and doesn't hide the programme's stall");
 });
 
+test("an FYI the PM is handling reads FYI in the programme's list and status line", () => {
+  const { p } = one({ cards: [card("0001", { pm: { text: "The PM is handling: nightly export", age: "5m", since: ago(5), kind: "look" }, lane: "To Do" }), card("0002")] });
+  assert.deepEqual(p.handling, ["0001 FYI (5m)"]);
+  assert.match(p.status, /the PM is handling 0001 FYI \(5m\)$/);
+});
+
 test("a programme with neither its PM nor a braid running reads stalled after ten minutes, once, and clears when one runs", () => {
   const first = one();
   assert.equal(first.p.section, "working", "not yet: the clock starts");

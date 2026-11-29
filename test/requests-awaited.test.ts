@@ -77,7 +77,7 @@ test("accept and start keep the coordinator's own question to the user and name 
   const head = f.w.headOf("braid/0001/A-first");
   await assert.rejects(acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts), (error: Error) => {
     assert.ok(error.message.includes(`${f.name(mine)} (question, with the user: the coordinator asked it)`), error.message);
-    assert.ok(error.message.includes(f.name(look)) && !error.message.includes(f.name(toPm)) && !error.message.includes(f.name(review)), error.message);
+    assert.ok(error.message.includes(`${f.name(look)} (FYI, with the user: the coordinator asked it)`) && !error.message.includes(f.name(toPm)) && !error.message.includes(f.name(review)), error.message);
     return true;
   });
   assert.equal(f.w.merges.length, 0);

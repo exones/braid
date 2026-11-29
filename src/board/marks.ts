@@ -2,6 +2,7 @@
 // a PR to review, the activity icon (an agent, a review or CI running), the tick for Done, and the
 // line saying what is needed. Pure, so tests can check them on the demo data; the page only draws them.
 import { ROLES } from "../braids/roles.js";
+import { FYI } from "./question-list.js";
 import type { Activity, BraidCard, Lane, Need, StrandCard, ThreadRole } from "./model.js";
 
 /** The words the board shows for each lane; the stored statuses and internal lanes keep their names. */
@@ -93,7 +94,7 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
     return { kind: "ask", tooltip: key === null ? "Decision needed" : `Decision needed: ${key}` };
   }
   if (reason === "look") {
-    return { kind: "look", tooltip: "Look: for you to see; nothing waits on it" };
+    return { kind: "look", tooltip: `${FYI}: for you to see; nothing waits on it` };
   }
   if (reason === "action") {
     return { kind: "ask", tooltip: "The PM asks you to do something" };

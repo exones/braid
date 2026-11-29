@@ -13,6 +13,7 @@ const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const model: any = await load("../../dist/board/model.js");
 const marks: any = await load("../../dist/board/marks.js");
+const list: any = await load("../../dist/board/question-list.js");
 const message: any = await load("../../dist/notify/message.js");
 const { readSignals }: any = await load("../../dist/board/signals.js");
 
@@ -108,23 +109,23 @@ test("braid answer <handle> <letter> records the stored option's text, in any ca
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [named, "x", "--file", "-"]), /as text or with --file, not both/);
 });
 
-test("a look request opens, lists and answers; it reads as a look, never as a decision, and pushes at default priority", () => {
+test("a look request opens, lists and answers; it reads FYI, never as a decision, and pushes at default priority", () => {
   const w = world();
   const out = Cmd.askCommand(w.root, ["0002", "FYI: the export now runs nightly", "--kind", "look"], w.opts);
-  assert.match(out, /: look request opened: FYI: the export now runs nightly\n/);
-  assert.match(out, /\nlook\n/, "a look blocks nothing: the act word alone");
+  assert.match(out, /: FYI request opened: FYI: the export now runs nightly\n/);
+  assert.match(out, /\nFYI\n/, "a look blocks nothing: the act word alone");
   const code = codeOf(out);
   assert.equal(record(w.root, code).kind, "look");
-  assert.match(Cmd.requestsCommand(w.root, [], { gh: w.opts.gh }), new RegExp(`${code.slice(2)}  0002  look  \\d+m  look  FYI`));
-  assert.equal(Rec.actOf("look"), "look");
+  assert.match(Cmd.requestsCommand(w.root, [], { gh: w.opts.gh }), new RegExp(`${code.slice(2)}  0002  FYI  \\d+m  FYI  FYI`));
+  assert.equal(Rec.actOf("look"), "FYI");
   const b = model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github));
   const card = b.braids.find((c: any) => c.id === "0002");
   assert.equal(card.lane, "Waiting");
   assert.equal(card.reason, "look");
   assert.equal(card.need.kind, "look");
-  assert.equal(card.need.act, "look");
+  assert.equal(card.need.act, "FYI");
   assert.deepEqual(card.need.blocks, []);
-  assert.equal(marks.reasonIcon("look").kind, "look");
+  assert.deepEqual(marks.reasonIcon("look"), { kind: "look", tooltip: "FYI: for you to see; nothing waits on it" });
   const [push] = message.pushesOf(b);
   assert.deepEqual([push.tags, push.priority], [["eye"], "default"]);
   assert.match(Cmd.answerCommand(w.root, w.root, [code, "seen"]), /answered by the user: seen/);
@@ -133,6 +134,16 @@ test("a look request opens, lists and answers; it reads as a look, never as a de
   Cmd.askCommand(w.root, ["0001", "FYI: billing moved", "--by", "pm", "--kind", "look", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
   const pm = message.pushesOf(model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github))).find((p: any) => p.item.startsWith("0001#") && p.title.endsWith("the PM asks"));
   assert.deepEqual([pm.tags, pm.priority], [["compass"], "default"]);
+});
+
+test("--kind fyi and --kind look open the same stored kind, and the user reads FYI", () => {
+  const w = world();
+  const fyi = codeOf(Cmd.askCommand(w.root, ["0002", "The export runs nightly", "--kind", "fyi"], w.opts));
+  const look = codeOf(Cmd.askCommand(w.root, ["0002", "Billing moved", "--kind", "look"], w.opts));
+  assert.deepEqual([record(w.root, fyi).kind, record(w.root, look).kind], ["look", "look"]);
+  assert.match(Cmd.requestsCommand(w.root, [fyi], { gh: w.opts.gh }), /  0002  FYI  open  FYI\n/);
+  assert.equal(list.RANK_LABEL.look, "FYI");
+  assert.deepEqual([list.kindWord("look"), list.kindWord("question")], ["FYI", "question"]);
 });
 
 test("a need carries the request's context, options and kind for the board", () => {

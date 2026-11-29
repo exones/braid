@@ -1,5 +1,5 @@
 // The Questions panel (docs/board.md, "The Questions panel"), right of the lanes: every open question of the shown projects,
-// ranked by what it blocks, each answered in place; then looks and FYIs, and Decided. Below `md` it is the Requests tab,
+// ranked by what it blocks, each answered in place; then FYIs, and Decided. Below `md` it is the Requests tab,
 // full screen, and the board is the other tab (0084/C).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
@@ -49,13 +49,12 @@ function IconButton({ tip, onClick, children, className = "border-slate-200 bg-w
 
 const Mark = ({ children, tone }: { children: ReactNode; tone: string }) => <span className={`rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${tone}`}>{children}</span>;
 
-/** The handle, the escalation or look mark, and the wait. */
+/** The handle, the escalation mark, and the wait. */
 function Head({ q, children }: { q: TaggedQuestion; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <CodeChip code={q.handle} />
       {q.escalated !== null && <Mark tone="bg-red-600">⚠ escalated</Mark>}
-      {q.rank === "look" && <Mark tone="bg-slate-500">look</Mark>}
       <span className="ml-auto whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
       {children}
     </div>
@@ -94,7 +93,7 @@ function MergeLine({ q }: { q: TaggedQuestion }) {
   );
 }
 
-/** What a row or an opened card does without an answer (0084/C): `ack` (a look or an FYI) or `dismiss`, sent at once. */
+/** What a row or an opened card does without an answer (0084/C): `ack` (an FYI) or `dismiss`, sent at once. */
 type Close = (how: "ack" | "dismiss") => void;
 
 /** The "✎ Answer" button beside Acknowledge and Dismiss. */

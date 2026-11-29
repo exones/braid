@@ -35,10 +35,18 @@ Expected size: about 80 lines in 8 files, tests included.
 
 - Skill text; renaming the stored kind.
 
+## Plan
+
+1. `question-list.ts`: `kindWord` (`look` reads `FYI`), used wherever a kind is shown; the folded group is "FYI".
+2. `actOf("look")` returns `FYI`, so the panel, cards, `braid requests` and pushes follow. The stored kind stays `look`.
+3. `braid ask --kind fyi` maps to `look`; `--kind look` stays. Help and refusals say FYI.
+4. Board mark tooltip, panel row mark, Requests tab badge, `braid status` lane note.
+5. Docs, D128, tests, screenshots on `braid board --demo`.
+
 ## Completion
 
-- [ ] The board, the Questions panel, the Acknowledge card and the phone's Requests view say "FYI" for a `look` request (tests or screens)
-- [ ] `braid ask --kind fyi` and `--kind look` open the same kind (test)
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] The board, the Questions panel, the Acknowledge card and the phone's Requests view say "FYI" for a `look` request (tests or screens)
+- [x] `braid ask --kind fyi` and `--kind look` open the same kind (test)
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
