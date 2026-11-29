@@ -2,7 +2,7 @@
 id: '0086/D'
 title: "Lanes collapse and the Held lane"
 status: To Do
-labels: ["kind:story", "tier:M", "ui"]
+labels: ["kind:story", "tier:M", "ui", "ask:quality"]
 dependencies: ['0086/A', '0086/C']
 order: 40
 ---
