@@ -1,0 +1,25 @@
+{
+  "code": "q-5udf",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Related questions: show them as one group?",
+  "context": "Today related questions (like 0086's nine mockup questions) arrive as separate, stacked requests, unlike the chat, where they come together with their reasons.\n\n- A: a question group. The asker opens related questions with a shared group (`braid ask … --group <name>`), and each stays its own request, so blocking, waking and the record are unchanged. The board shows one card for the group: the title and context once, then each question as a row with its option chips and the recommended option marked, one \"Send all\" button, and \"Answer in chat\" (opens the asker's thread) for answers that need reasons. An answer like \"all A except Q8 B\" in chat also works. The skills say related questions go in one group.\n- B: the same look without a new field. The board folds requests from the same asker on the same item, asked within a few minutes, into one card. No change for agents, but a guess, so unrelated questions could be folded together.\n- C: back to one request per set (Q1–Q9 in its context), answered in chat or with one line (\"A A A B …\"). No code, but no per-question buttons.\n\nPM recommends A, as a small item after 0086 (0086 is reworking the board now, so adding it there would hold up the lanes and holds).",
+  "options": [
+    "A: question groups (--group), one card with per-question chips",
+    "B: the board folds same-asker questions by itself",
+    "C: one request per set, answered in chat"
+  ],
+  "words": "tiny table",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:03:27.702Z",
+      "by": "pm"
+    }
+  ]
+}
