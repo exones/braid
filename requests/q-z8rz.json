@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T13:27:43.498Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:30:17.471Z",
+      "by": "pm",
+      "text": "PM recommends A: no push; a Long turn is a hint to look, not a stop."
     }
   ]
 }
