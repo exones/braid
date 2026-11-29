@@ -1,20 +1,23 @@
-`skeleton.md` is a proposal for the user's review (round 1 of the converge loop): five logline wordings (L1 recommended), the six sections with draft copy, the install command as it is today, five storyboards and the note on building the animations. Nothing of the site is made.
+`skeleton.md` is a proposal for the user's review, second round of the converge loop: three logline wordings (N1 recommended, used as the headline), the six sections with draft copy, the install command as it is today, the storyboards of one main animation and three scenes, the "T3 Code and braid board" screen and the note on building the animations. Nothing of the site is made.
 
 Why: the braid's order is skeleton, then mockups, then the page, each approved before the next.
 
-Where the copy is narrower than the approved outline, so that it stays true:
+The user's verdicts are applied (fresh-window-avlh, early-violin-aacp, hungry-lemon-6g0q): the new logline wordings; no stop-everything card (one line about "hold" under the board pictures); the sub-headline about the attention board; "everything lives in Git, no database" at the top; a lead card for the programme manager; the main animation (about 15 s), which merges the old question and PM scenes; the T3 Code and board screen at the top of section 4; and a build note that separates what depends on the animation technology.
 
-- "Stopping everything at once": a hold covers one braid or everything one programme manager runs; `main` has no button that holds every project. Running agents are stopped only when the board is signed in to T3 Code.
+Where the page differs from the approved outline:
+
+- The outline's five sequences are now four: one main animation and three scenes. The 0089/A Completion box says "five storyboards", so it is unticked; it and the braid's "five animated sequences" box need rewording.
 - Usage limits pause only while `braid board` runs, and only for providers whose usage T3 Code reports.
 - "The user decides what reaches `main`": by default every merge is the user's, and a preset the user chooses can let braid merge more.
 - The phone needs Tailscale, and pushes need ntfy.
+- "No database" carries small print: the board keeps a little state in local files.
 
-Validation: claims checked against `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md` and `docs/cli.md`; `npm run verify` passed on Windows (993 tests: 992 pass, 0 fail, 1 skipped; the tests alone took about 33 min).
+Validation: claims checked against `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md` and `docs/cli.md`; `npm run verify` passed on Windows on this round's text.
 
 Docs: none affected (the skeleton changes no behaviour; the site's docs are 0089/E).
 
-Open: the user's verdicts; the Completion box for them stays unticked. The questions are at the end of `skeleton.md`.
+Open: the user's verdict on this round, so the Completion box for the verdicts stays unticked. The animation technology waits on tidy-button-zz4w, and the mockups wait on it.
 
-Decisions: narrowed the "stop everything" card as above (put to the user too); five wordings rather than three, so there is a short and a punchy one.
-For later items: C needs the user's answer on the inline script before building; the traced logo SVGs in `design/` are 50 to 80 KB each, which matters for the weight budget.
-Needs the user: scope: this is the website skeleton to review before any mockup: the logline wording, whether the page may hold a small inline script beside HTML, CSS and SVG, whether the narrower "stop everything" wording is right, and whether the structure, copy and storyboards stand.
+Decisions: my own: the programme manager as a wide lead card above the four; the T3 screen inside section 4, so the page keeps six sections; in the main animation a braid runs one strand at a time and two braids run at once, as braid does. User: the verdicts above.
+For later items: B waits for the animation technology (tidy-button-zz4w); there are four animations, not five; the traced logo SVGs in `design/` are 50 to 80 KB each, which matters for the weight budget.
+Needs the user: scope: this is the revised website skeleton to review before any mockup: which of N1 to N3 is the logline, whether the revised page stands, and that the five animated sequences of the plan are now four (the Completion boxes need that wording).

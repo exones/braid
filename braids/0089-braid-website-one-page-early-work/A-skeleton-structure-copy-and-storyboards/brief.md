@@ -49,7 +49,7 @@ Expected size: about 300 lines of Markdown in 2 files.
 
 ## Completion
 
-- [x] `skeleton.md` in the item folder has the six sections with draft copy, three to five logline wordings, the install command as it is, five storyboards (frames, what moves, the advantage, the data, the length) and the "How to build the animations" note
+- [ ] `skeleton.md` in the item folder has the six sections with draft copy, three to five logline wordings, the install command as it is, five storyboards (frames, what moves, the advantage, the data, the length) and the "How to build the animations" note
 - [ ] The user's verdicts are in the item's log, and the skeleton matches the last one
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [x] The gate command from BRAID.md passes
