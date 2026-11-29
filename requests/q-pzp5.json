@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T10:55:32.692Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-11-29T10:58:36.342Z",
+      "by": "pm",
+      "text": "a web search found existing tools; replaced by a question that includes them"
     }
   ]
 }
