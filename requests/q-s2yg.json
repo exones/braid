@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-11-29T14:39:14.282Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:40:35.442Z",
+      "by": "user",
+      "text": "tell me about astro and re-request"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:40:35.442Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
