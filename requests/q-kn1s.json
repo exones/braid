@@ -1,0 +1,25 @@
+{
+  "code": "q-kn1s",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Allow a small inline script for the website animations",
+  "context": "The skeleton's animations start when scrolled into view and have a Replay button; that takes about 25 lines of inline script. The hosting answer said HTML, CSS and SVG. Without the script each scene loops in pure CSS from page load. Either way, with reduced motion each scene is a still sequence of frames and the page is whole without the script.",
+  "options": [
+    "Allow about 25 lines",
+    "No script, loop in CSS"
+  ],
+  "words": "brave basket",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T16:15:46.461Z",
+      "by": "coordinator"
+    }
+  ]
+}
