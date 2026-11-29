@@ -2,7 +2,9 @@
 
 Why: the braid's order is skeleton, then mockups, then the page, each approved before the next.
 
-What changed since the last round: the headline is the user's own wording, "Your own dev team that comes to you only when it really needs you."; N1 to N3 are a short note of what was considered; the questions for the user are gone. This item's Change and Completion now say four storyboards, and the logline wordings and the user's pick (the user approved the change). The braid branch (675b818d) is merged in.
+What changed since the last round: the headline is the user's own wording, "Your own dev team that comes to you only when it really needs you."; N1 to N3 are a short note of what was considered; the questions for the user are gone. This item's Change and Completion now say four storyboards (the user approved four animations). The braid branch (675b818d) is merged in.
+
+After the PR review (https://github.com/exones/braid/pull/419#issuecomment-7261233455): bright-camel-xckx is in the log; the logline Completion box and Change line are back to "three to five logline wordings", which the skeleton meets with the user's pick and three considered wordings, each with its tone (rewording that box was not approved, and an earlier version of this report wrongly said it was). The skeleton gained: GSAP core as the only GSAP file; the logo plan within 150 KB; the main animation's still layout, the markup and print; pause and re-entry behaviour; time per frame for each scene; the missing made-up data; the T3 screen marked as simplified; the pause footnote under scene 3; the reviewer that never commits; and `gh` in the install needs.
 
 The user's verdicts, all applied (fresh-window-avlh, early-violin-aacp, hungry-lemon-6g0q, brave-basket-kn1s, tidy-button-zz4w, salty-turtle-hzyk, bright-camel-xckx "A, approve, four animations"): no stop-everything card (one line about "hold" under the board pictures); the sub-headline about the attention board; "everything lives in Git, no database" at the top; a lead card for the programme manager; the main animation (about 15 s), which merges the old question and PM scenes; the T3 Code and board screen at the top of section 4; animations that replay by themselves; GSAP as a vendored local file.
 
@@ -18,12 +20,15 @@ Validation: claims checked against `README.md`, `docs/getting-started.md`, `docs
 
 Docs: none affected (the skeleton changes no behaviour; the site's docs are 0089/E).
 
-Open: nothing in this item.
+Open: the merge wording, which goes to the user first and is unchanged: "By default every merge is yours" (section 2), scene 2's "without you seeing it", "It merges no work into your code unless you say so" (section 5) and the main animation's ending. It is not true as written for a programme manager's braids, which can merge into `main` after the PM's check.
 
-Decisions: the user's: the logline; the skeleton approved with four animations; replay on auto; GSAP, one local file, no build. Mine: the programme manager as a wide lead card above the four; the T3 screen inside section 4, so the page keeps six sections; in the main animation a braid runs one strand at a time and two braids run at once, as braid does; a Pause button on each looping animation (WCAG 2.2.2).
+Decisions: the user's: the logline; the skeleton approved with four animations; replay on auto; GSAP, one local file, no build. Mine: the programme manager as a wide lead card above the four; the T3 screen inside section 4, so the page keeps six sections; in the main animation a braid runs one strand at a time and two braids run at once, as braid does; a Pause button on each looping animation (WCAG 2.2.2); `IntersectionObserver` instead of ScrollTrigger, so one GSAP file ships.
 
 For later items:
-- 0089/B and 0089/C: the page budget is 850 KB uncompressed.
-- 0089/B and 0089/C: the traced logo SVGs in `design/` are 50 to 80 KB each, which matters for that budget (150 KB for logo and favicon).
+- 0089/B and 0089/C: the page budget is 850 KB uncompressed; the scripts are `gsap.min.js` and our `animations.js`, no ScrollTrigger.
+- 0089/B and 0089/C: logo and favicon get 150 KB; the traced SVGs used as separate files come to about 308 KB, so follow the skeleton's one-inline-logo plan.
 - 0089/B and 0089/C: each looping animation needs a Pause button (and step dots), because content that moves by itself for more than five seconds needs one (WCAG 2.2.2).
-- 0089/C: GSAP's licence is its own, not MIT, and its npm package has no licence file, so C ships a notice beside the vendored files; 0089/E documents it.
+- 0089/C: GSAP's licence is its own, not MIT, and its npm package has no licence file, so C ships a notice beside the vendored file; 0089/E documents it.
+- Leftover: `README.md` line 29 says the PM brings the merges into `main` to you, which disagrees with the `braid-pm` skill and `docs/getting-started.md`.
+- Leftover: `README.md` and `docs/getting-started.md` don't list the GitHub CLI (`gh`) as an install need; `docs/board.md` does.
+- Leftover: `braid log` given a multi-line text argument from Git Bash on Windows recorded only the first paragraph and reported success; `--file` records it whole (cause not checked).

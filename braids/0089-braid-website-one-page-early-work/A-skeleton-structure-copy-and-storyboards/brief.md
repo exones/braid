@@ -30,7 +30,7 @@ Expected size: about 300 lines of Markdown in 2 files.
 
 - `skeleton.md` in this item's folder (a draft for review, not part of the published site):
   - the six sections of the outline in order, each with its purpose, its headline and draft body copy (short, plain, for a developer who runs AI agents), and what sits beside it (animation, picture, buttons);
-  - the logline wordings and the user's pick, from the user's logline ("like you own an IT development team which doesn't need your constant attention");
+  - three to five polished wordings of the user's logline ("like you own an IT development team which doesn't need your constant attention"), each with a one-line note on its tone, recommended first;
   - the install command as it really is today (braid isn't on npm yet: a clone and `scripts/Install-Skills.ps1`), and how the page says so;
   - a storyboard per animation (four: the main schema and three scenes): its frames in order, what moves in each, the advantage it makes visible (the before, without braid, against the after, where that helps), its made-up data, and roughly how long it runs and whether it loops;
   - the footer: GitHub, GitHub Sponsors and Ko-fi (placeholders), the MIT licence, the early-work note.
@@ -49,7 +49,7 @@ Expected size: about 300 lines of Markdown in 2 files.
 
 ## Completion
 
-- [x] `skeleton.md` in the item folder has the six sections with draft copy, the logline wordings and the user's pick, the install command as it is, four storyboards (the main schema and three scenes) (frames, what moves, the advantage, the data, the length) and the "How to build the animations" note
+- [x] `skeleton.md` in the item folder has the six sections with draft copy, three to five logline wordings, the install command as it is, four storyboards (the main schema and three scenes: frames, what moves, the advantage, the data, the length) and the "How to build the animations" note
 - [x] The user's verdicts are in the item's log, and the skeleton matches the last one
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [x] The gate command from BRAID.md passes

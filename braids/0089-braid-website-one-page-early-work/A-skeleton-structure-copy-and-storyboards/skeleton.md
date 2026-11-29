@@ -1,14 +1,17 @@
 # braid website: skeleton (approved)
 
-Approved by you on 2026-11-29 (bright-camel-xckx), not part of the site. It sets the page's structure, copy and animations before any mockup. Text in quotes or under **Copy** is what a visitor would read; the rest is notes. All names and numbers in the animations are made up.
+Approved by you on 2026-11-29 (bright-camel-xckx), not part of the site. It sets the page's structure, copy and animations before any mockup. Text in quotes or under **Copy** is what a visitor would read; the rest is notes. All names and numbers in the animations are made up. After the approval, the PR review added build detail, made-up data and two facts (`gh`, the pause footnote). Still to come to you: the merge wording (sections 2, 3 and 5, and the main animation's ending).
 
 The page in order: 1 Top, 2 What it solves, 3 How it works (the main animation, then three scenes), 4 Where braid sits, and the board, 5 What it isn't, 6 Footer.
 
 ## Logline
 
-Your own wording (salty-turtle-hzyk): **"Your own dev team that comes to you only when it really needs you."**
-
-Considered before it: "Your own dev team that needs you only when it really needs you.", "Your own dev team. It asks for your attention only when it really needs it." and "Like having your own dev team that comes to you only when it really matters."
+| Wording | Tone |
+| --- | --- |
+| **Your pick** (your own words, salty-turtle-hzyk): "Your own dev team that comes to you only when it really needs you." | Plain and direct; the team comes to you. |
+| Considered: "Your own dev team that needs you only when it really needs you." | Warm; closest to your second-round request. |
+| Considered: "Your own dev team. It asks for your attention only when it really needs it." | Calmer; names attention outright. |
+| Considered: "Like having your own dev team that comes to you only when it really matters." | Softest; keeps the "like" of your first words. |
 
 ## 1. Top
 
@@ -29,7 +32,7 @@ Considered before it: "Your own dev team that needs you only when it really need
   pwsh -NoProfile -File ./scripts/Install-Skills.ps1
   ```
 
-- Under the command: "Needs Node.js 26 (26.13.0 or newer), PowerShell 7.6+ and Git. Agents run as threads in T3 Code; pull requests are on GitHub."
+- Under the command: "Needs Node.js 26 (26.13.0 or newer), PowerShell 7.6+, Git and the GitHub CLI (`gh`, logged in). Agents run as threads in T3 Code; pull requests are on GitHub."
 - Second note: "Not on npm yet. The `@exones/braid` package there is an older CLI, so don't `npm install` it."
 - After the command: "Then add a `BRAID.md` to your repository and start a thread: `braid: add dark mode`. [Getting started]"
 - Buttons: **View on GitHub** (primary), **See how it works** (jumps to section 3).
@@ -74,20 +77,20 @@ Small print under the cards:
 
 **Order:** the main animation, full width, right under the headline; below it scenes 1 to 3, stacked. The main animation replaces the earlier "a question reaches your phone" and "a programme manager runs several braids" scenes; the other three stay.
 
-Each has a title, a caption, a row of step dots that follow the loop, and a small **Pause** button. All replay by themselves: they loop, resting on the last frame for a short pause before the next run. Scenes 1 to 3 open on the "before", greyed and labelled "Without braid", then switch to "With braid".
+Each has a title, a caption, a row of step dots that follow the loop, and a small **Pause** button. All replay by themselves: they loop, resting on the last frame for a short pause before the next run. Scenes 1 to 3 open on the "before", greyed and labelled "Without braid", then switch to "With braid". The step dots only show where the loop is; they are not clickable.
 
 ### Main animation: the living schema
 
 - **Title / caption:** "Your development organisation, at work." / "You give a goal. It becomes work streams. Only what needs you comes back."
 - **Advantage:** one goal and one board instead of minding each agent and searching chats for questions.
 - **Layout:** a hierarchy drawn top to bottom that stays on screen while it fills: **You** → **Programme manager** → **braids** (the programme's items, each with its coordinator) → **strands** → **workers and reviewers**. The **board** stands beside it, joined to You, with a small phone on it. On a phone it is one column, with the board between You and the PM.
-- **Data:** goal "Get paid by invoice, on time"; braids `0042 Pay by invoice` (strands A, B, C), `0043 Overdue reminders` (A, B), `0044 Accounting export` (after 0042); question `green-otter-4m2p`: "Charge a late fee on overdue invoices?", `A. Not yet (recommended)`, `B. Yes, 2%`; it blocks `0043/B`.
+- **Data:** goal "Get paid by invoice, on time"; braids `0042 Pay by invoice` (strands A, B, C), `0043 Overdue reminders` (A, B), `0044 Accounting export` (after 0042; it shows no strands); strands of 0042: `A Store the invoice choice`, `B Checkout option`, `C Email the invoice`; of 0043: `A Find overdue invoices`, `B Send the reminder`; the small question the PM answers: "Date format in the reminder email?" (answer: the customer's locale); the user's question `green-otter-4m2p`: "Charge a late fee on overdue invoices?", `A. Not yet (recommended)`, `B. Yes, 2%`; it blocks `0043/B`.
 
 | Time | Frame | What moves |
 | --- | --- | --- |
 | 0 to 2 s | You give the goal. | The sentence travels from **You** down to the **PM**. |
 | 2 to 4 s | The PM breaks it into three braids; 0044 waits for 0042. | Three strands fan out from the PM; 0044 stays grey. |
-| 4 to 6 s | The braids break into strands. | Each braid unfolds into its strands, in order. |
+| 4 to 6 s | The braids break into strands. | 0042 and 0043 unfold into their strands, in order; 0044 stays one grey card. |
 | 6 to 9 s | Workers build, reviewers check: two braids at once, one strand at a time in each. | Pulses run down to a worker and across to a reviewer; `0042/A` and `0043/A` tick done. |
 | 9 to 11 s | Questions go up. The PM answers a small one; the late fee is yours. | Two question marks rise through the coordinators; one turns teal at the PM and clears; the other reaches the board, which turns amber: **Needs you**. |
 | 11 to 13 s | You tap **A** on the board. | A tap ripple; "sent". |
@@ -101,13 +104,13 @@ Each has a title, a caption, a row of step dots that follow the loop, and a smal
 - **Advantage:** a plan you can read and approve, kept in files, instead of one long prompt that is lost with the chat.
 - **Data:** goal "Let customers pay by invoice"; braid `0042 Pay by invoice` with strands `A Store the invoice choice`, `B Checkout option`, `C Email the invoice`.
 
-| # | Frame | What moves |
-| --- | --- | --- |
-| 1 | Without braid: one chat, a wall of messages, "where were we?" | Grey bubbles pile up; the first ones scroll out of sight. |
-| 2 | With braid: you type the goal in one line. | The sentence types itself into a thread box. |
-| 3 | The plan: braid 0042 and its three strands, in order. | One thick strand splits into three; three cards slide in. |
-| 4 | A question, "Store the payment choice per customer?", and your **Go**. | The question card appears; the Go button presses. |
-| 5 | The files: a brief for the braid and each strand in `braids/`. | Small file icons drop under the cards. |
+| # | Time | Frame | What moves |
+| --- | --- | --- | --- |
+| 1 | 0 to 2 s | Without braid: one chat, a wall of messages, "where were we?" | Grey bubbles pile up; the first ones scroll out of sight. |
+| 2 | 2 to 3.5 s | With braid: you type the goal in one line. | The sentence types itself into a thread box. |
+| 3 | 3.5 to 6 s | The plan: braid 0042 and its three strands, in order. | One thick strand splits into three; three cards slide in. |
+| 4 | 6 to 8.5 s | A question, "Store the payment choice per customer?", and your **Go**. | The question card appears; the Go button presses. |
+| 5 | 8.5 to 10 s | The files: a brief for the braid and each strand in `braids/`. | Small file icons drop under the cards. |
 
 - **Length:** about 10 s, then a 2 s pause; loops.
 
@@ -117,29 +120,29 @@ Each has a title, a caption, a row of step dots that follow the loop, and a smal
 - **Advantage:** agent code doesn't land unchecked, or without you seeing it.
 - **Data:** strand `0042/B Checkout option`, branch `braid/0042/B-checkout-option`, PR `#128`, finding "No test for a declined invoice".
 
-| # | Frame | What moves |
-| --- | --- | --- |
-| 1 | Without braid: an agent commits straight to `main`; "did anyone test this?" | A red commit dot lands on the `main` line. |
-| 2 | A worker takes a branch of its own. | A violet strand leaves the braid branch; commit rings appear along it. |
-| 3 | The gate passes, PR #128 opens, CI turns green. | Three ticks fill one by one: gate, PR, CI. |
-| 4 | The reviewer finds one thing; the worker fixes it. | A note pins to the PR, a new ring is added, the note turns into a tick. |
-| 5 | The card sits in **To Review** with **Merge**. You press it. | The card slides into the lane; the violet strand loops back. |
+| # | Time | Frame | What moves |
+| --- | --- | --- | --- |
+| 1 | 0 to 2 s | Without braid: an agent commits straight to `main`; "did anyone test this?" | A red commit dot lands on the `main` line. |
+| 2 | 2 to 4.5 s | A worker takes a branch of its own. | A violet strand leaves the braid branch; commit rings appear along it. |
+| 3 | 4.5 to 7 s | The gate passes, PR #128 opens, CI turns green. | Three ticks fill one by one: gate, PR, CI. |
+| 4 | 7 to 9.5 s | The reviewer finds one thing; the worker fixes it. | A note pins to the PR, a new ring is added, the note turns into a tick. |
+| 5 | 9.5 to 12 s | The card sits in **To Review** with **Merge**. You press it. | The card slides into the lane; the violet strand loops back. |
 
 - **Length:** about 12 s, then a 2 s pause; loops.
 
 ### Scene 3: A limit pause and its resume
 
-- **Title / caption:** "A usage limit is a pause, not a mess." / "Near the limit, agents save their work and stop. After the reset they go on."
+- **Title / caption:** "A usage limit is a pause, not a mess." / "Near the limit, agents save their work and stop. After the reset they go on."² Under the caption, in small print: "² While `braid board` runs, for providers whose usage T3 Code reports."
 - **Advantage:** no half-finished edits, and no coming back to find that everything stopped hours ago.
 - **Data:** provider `Claude`, session meter at `92%` (threshold 90%), reset 14:00, resume 14:05; agents: workers on `0042/B` and `0043/A`, one reviewer.
 
-| # | Frame | What moves |
-| --- | --- | --- |
-| 1 | Without braid: the limit hits mid-edit; three agents fail. | The meter fills to 100%; three cards turn red. |
-| 2 | With braid: the meter passes 90%. | The meter fills past the threshold tick and turns red. |
-| 3 | Each agent commits, pushes and answers "Paused". | A ring lands on each strand; "1 of 3 … 3 of 3 answered". |
-| 4 | "Paused: Claude Session 92%, resumes 14:05". You are away. | The cards get a pause mark; a clock runs from 12:50 to 14:05. |
-| 5 | The agents resume without you. | The meter empties; pause marks go; the strands grow again. |
+| # | Time | Frame | What moves |
+| --- | --- | --- | --- |
+| 1 | 0 to 2 s | Without braid: the limit hits mid-edit; three agents fail. | The meter fills to 100%; three cards turn red. |
+| 2 | 2 to 3.5 s | With braid: the meter passes 90%. | The meter fills past the threshold tick and turns red. |
+| 3 | 3.5 to 5.5 s | The workers commit and push; every agent, the reviewer too, answers "Paused". | A ring lands on each worker's strand; "1 of 3 … 3 of 3 answered". |
+| 4 | 5.5 to 8 s | "Paused: Claude Session 92%, resumes 14:05". You are away. | The cards get a pause mark; a clock runs from 12:50 to 14:05. |
+| 5 | 8 to 10 s | The agents resume without you. | The meter empties; pause marks go; the strands grow again. |
 
 - **Length:** about 10 s, then a 2 s pause; loops.
 
@@ -165,8 +168,11 @@ One still, drawn picture (not a screenshot), on made-up data, full width.
 
 **Right panel**, titled **braid board**, "your software development organisation and orchestration layer":
 
-- The programme card with its goal, three lanes (**Needs You**, **Working**, **Done**) with the same items, and one open question.
-- A thin line from one card to its thread on the left.
+- The programme card with its goal, "Get paid by invoice, on time", and under it "0044 Accounting export waits for 0042".
+- Three lanes: **Needs You** with `0043 Overdue reminders`, **Working** with `0042 Pay by invoice`, **Done** with `0041 Customer billing address`.
+- The open question on the 0043 card: `green-otter-4m2p`, "Charge a late fee on overdue invoices?", `A. Not yet (recommended)`, `B. Yes, 2%`.
+- A thin line from the 0042 card to the `0042 coordinator` thread on the left.
+- Small print: "Simplified: the real board also has To Review and To Do lanes."
 
 Under both, a strip: "**Git**: braids, logs, reports and questions · **GitHub**: pull requests and checks".
 
@@ -220,26 +226,34 @@ Your choice (tidy-button-zz4w, B): **GSAP, one local file, no build**. The boxes
 
 | Technique | How | Trade-off |
 | --- | --- | --- |
-| The library, vendored | `gsap.min.js` and `ScrollTrigger.min.js` copied into `site/` (GSAP 3.15.1 today), with its licence notice beside them; nothing loaded from another host. Our own scene code is one more local script. | Updating GSAP is copying new files by hand. |
-| GSAP's licence | Its own "standard no-charge" licence (gsap.com/standard-license), **not MIT**. The licence of braid's own code stays MIT; the docs say the vendored files are not covered by it. | A second licence in the repository. |
+| The scripts | Two files in `site/`: `gsap.min.js` (GSAP core, 3.15.1 today; the only GSAP file, vendored with its licence notice beside it) and `animations.js` (our own scene code). Nothing is loaded from another host. | Updating GSAP is copying a new file by hand. |
+| GSAP's licence | Its own "standard no-charge" licence (gsap.com/standard-license), **not MIT**. The licence of braid's own code stays MIT; the docs say the vendored file is not covered by it. | A second licence in the repository. |
 | One timeline per animation | Each frame is a labelled step on a `gsap.timeline()`, so the main schema's 15 s reads top to bottom and a frame is retimed in one place. | The motion lives in script, not in the stylesheet. |
 | Auto replay | `repeat: -1` with `repeatDelay` (3 s for the main schema, 2 s for a scene). The step dots follow the timeline. | Movement never ends, so each animation needs a Pause button. |
-| Visibility | ScrollTrigger starts a loop when its animation scrolls into view and pauses it when it leaves, so only what is seen runs. A scene starts from its first frame. | A second file to ship. |
+| Visibility | The browser's `IntersectionObserver` starts a loop from its first frame the first time it scrolls into view, pauses it when it leaves and continues it where it stopped on return, so only what is seen runs. No ScrollTrigger. | A few lines of our own. |
+| Pause | **Pause** turns into **Play**. A loop the visitor paused stays paused, through scrolling away and back, until they press Play. | The script keeps the two reasons to be paused apart. |
 | Words stay text | HTML for anything with words: sharp, selectable and readable at phone width; a scene reflows to one column, with its own timeline positions where the layout differs. | Boxes and connecting lines are two layers to keep aligned. |
 
-**Reduced motion** (`prefers-reduced-motion: reduce`): each animation is a still strip of its numbered frames with a line under each, side by side on a desktop and stacked on a phone, with no dots and no Pause button. The strip is what the HTML holds; the script builds the moving version only under `no-preference` (`gsap.matchMedia()`).
+**Reduced motion** (`prefers-reduced-motion: reduce`): only stills, with no dots and no Pause button.
 
-**Without script** the page is whole: the same still strips, all the copy and links. Printing shows them too.
+- Scenes 1 to 3: a strip of the numbered frames with a line under each, side by side on a desktop and stacked on a phone.
+- Main animation: one still of the whole hierarchy and the board, with the question on it, marked 1 to 7 where each row of its table happens, and the seven lines as a numbered list under it. The same on a phone, in one column.
+
+**Markup:** the HTML holds both the stills and each moving stage; a stage is `hidden`. Only under `no-preference` (`gsap.matchMedia()`) does the script show the stage and hide its stills.
+
+**Without script** the page is whole: the stills, all the copy and links. Print styles show the stills and hide the stages, whether or not the script ran.
 
 **Weight budget** for the whole page, uncompressed: at most 850 KB.
 
 | Part | Budget |
 | --- | --- |
-| GSAP core and ScrollTrigger (73 KB and 45 KB; about 46 KB gzipped) | 120 KB |
+| GSAP core (73 KB) | 80 KB |
 | HTML, CSS and our scene code, with the four animations | 150 KB |
-| Logo and favicon (the traced SVGs in `design/` are 50 to 80 KB each) | 150 KB |
+| Logo and favicon (see below) | 150 KB |
 | Two board pictures, compressed | 300 KB |
 | Fonts: Poppins and Cascadia Code, subset, served from `site/` | 100 KB |
+
+**The logo within its budget:** used as separate files, the traced SVGs (horizontal and symbol, colour and reversed, and `favicon.svg`) come to about 308 KB. Instead: the horizontal logo inline once (78 KB); its symbol reused with `<use>` for the large one beside the headline, and the whole of it for the footer; light and dark by CSS variables set to the colours of the `-color` and `-reversed` files; the favicon as `design/icons/png/favicon-32.png` and `apple-touch-icon.png` (about 9 KB). About 90 KB, with no change to the artwork.
 
 **Left out**
 
