@@ -27,6 +27,13 @@
       "by": "pm",
       "text": "A. Approve",
       "reason": "Matches P35 as the user agreed it (0083 follow-ups c, d, e and the CLI cache) with both corrections; prune and tidy are dry-run by default, real applies stay with the PM or the user; C and F change skills, so the final PR is the user merge."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T12:41:41.616Z",
+      "by": "board",
+      "text": "answer not delivered to the asking thread",
+      "reason": "no asking thread"
     }
   ]
 }
