@@ -1,0 +1,26 @@
+{
+  "code": "q-usmy",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Website: which donation platform (with what solo projects use)?",
+  "context": "Your question was what single-person open-source projects usually use.\n- Most common: GitHub Sponsors. It puts a \"Sponsor\" button on the repository itself (from a small FUNDING.yml file), takes monthly or one-time payments, and charges no platform fee on personal sponsorships.\n- Often next to it: Ko-fi or Buy Me a Coffee, for quick one-off tips from people without a GitHub account.\n- Less common for one person: Open Collective, which fits projects with a team and a shared budget; and Patreon, more for creators than for code.\n- FUNDING.yml can list several at once, so the repository page and the site show each.\n\n- A: GitHub Sponsors only.\n- B: GitHub Sponsors plus Ko-fi.\n- C: Ko-fi or Buy Me a Coffee only.\n- D: no button yet.\nPM recommends A, adding Ko-fi later if people ask for one-off tips. Either way, setting up the account is yours.",
+  "options": [
+    "A: GitHub Sponsors only",
+    "B: GitHub Sponsors plus Ko-fi",
+    "C: Ko-fi or Buy Me a Coffee only",
+    "D: no button yet"
+  ],
+  "words": "little wagon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:38:24.294Z",
+      "by": "pm"
+    }
+  ]
+}
