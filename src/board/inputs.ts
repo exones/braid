@@ -77,7 +77,7 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     await requests;
     const read = await timed("signals", () => src.signals(gh));
     // Every hold through the one reader (0086/C): the records' holds, and an older held plan's braids without one, held by the PM.
-    const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: withHolds(plans, read.pauses ?? new Map(), read.now) };
+    const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, read.released) };
     const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };
     await timed("done dates", () => sig.prepare?.(braids));
     return { braids, github: gh, t3: threads, sig, start: src.start() };

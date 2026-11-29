@@ -71,7 +71,7 @@ const braidsOf = () => [{ number: "0070", folder: "braids/0070", brief: { id: "0
 
 function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads>) {
   const pauses = new Map(loadPauses(root).pauses.map((p: { braid: string }) => [p.braid, p]));
-  return { braids: braidsOf(), t3, board: { braids: [], limits: readLimitsView(root, t3, pauses, at, caches), programmes: [] } };
+  return { braids: braidsOf(), t3, sig: {}, board: { braids: [], limits: readLimitsView(root, t3, pauses, at, caches), programmes: [] } };
 }
 
 /** A fake `t3` shared by the boards: every call is recorded; show answers a stopped thread whose last message is `line()`. */

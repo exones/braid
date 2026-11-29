@@ -113,9 +113,16 @@ export function pauseCommand(root: string, args: readonly string[], options: Pau
     throw new UsageError(PAUSE_USAGE);
   }
   // A hold outlives a limit: a braid has one record, so a limit pause would replace the hold and its resume would end it.
-  const held = loadPauses(root).pauses.find((p) => p.braid === braid && reasonOf(p) === "hold");
+  // Every hold through the one reader (0086/C): an older plan's own hold refuses it too.
+  const held = holdsAt(root, readPlansSync(root), now).get(braid);
   if (held !== undefined) {
-    throw new UsageError(`${braid} not paused: it is held (“${held.words ?? ""}”), and a hold outlives a limit pause; its agents are already stopped. braid resume ${braid} lifts the hold.`);
+    const recorded = loadPauses(root).pauses.some((p) => p.braid === braid && reasonOf(p) === "hold");
+    const words = (held.words ?? "") === "" ? "" : ` (“${held.words ?? ""}”)`;
+    throw new UsageError(
+      recorded
+        ? `${braid} not paused: it is held${words}, and a hold outlives a limit pause; its agents are already stopped. braid resume ${braid} lifts the hold.`
+        : `${braid} not paused: the plan of pm/${held.programme ?? ""} holds it${words}, and a hold outlives a limit pause. The PM lifts it (braid resume --programme ${held.programme ?? ""}).`,
+    );
   }
   const r = reading(root, provider, options, now);
   const windowId = str(values, "window") ?? r.pauseWindow;
@@ -275,17 +282,17 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
     if (positionals.length !== 0 || values["limit"] === true) {
       throw new UsageError(RESUME_USAGE);
     }
-    const gone = goProgramme(root, programme);
+    const gone = goProgramme(root, programme, options.now ?? new Date());
     const plan = readPlansSync(root).find((p) => p.slug === programme)?.plan ?? null;
-    const still = plan !== null && planSaysHeld(plan) ? " Its plan still says held, which reads as a hold again until the PM changes the plan (braid check --plan warns)." : "";
-    return gone.length === 0 ? `${programme}: no hold made for it; nothing changed${still}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${still}\n`;
+    const still = plan !== null && planSaysHeld(plan) ? " Its plan still says held: that no longer reads as a hold (a newer hold: would), and the PM should clear it (braid check --plan warns)." : "";
+    return gone.length === 0 ? `${programme}: no hold recorded for it${still === "" ? "; nothing changed" : "; let go of the hold its plan says."}${still}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${still}\n`;
   }
   if (positionals.length !== 1) {
     throw new UsageError(RESUME_USAGE);
   }
   const braid = braidOf(root, positionals[0], RESUME_USAGE);
   const limitOnly = values["limit"] === true;
-  const cleared = limitOnly ? clearPause(root, braid, (p) => reasonOf(p) === "limit") : (goBraid(root, braid) ?? clearPause(root, braid));
+  const cleared = limitOnly ? clearPause(root, braid, (p) => reasonOf(p) === "limit") : (goBraid(root, braid, options.now ?? new Date()) ?? clearPause(root, braid));
   if (cleared === null && limitOnly && loadPauses(root).pauses.some((p) => p.braid === braid)) {
     return `${braid} is held, not paused for a limit; --limit leaves the hold (braid resume ${braid} lifts it)\n`;
   }
@@ -299,5 +306,7 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
 `;
   }
   const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
-  return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}\n`;
+  const plan = holdsAt(root, readPlansSync(root), now).get(braid)?.programme;
+  const still = plan === undefined ? "" : `; the plan of pm/${plan} still holds it (braid resume --programme ${plan} lets go of that)`;
+  return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`;
 }

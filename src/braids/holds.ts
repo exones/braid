@@ -2,9 +2,33 @@
 // record per braid. Everything that must honour a hold (the board's lanes and cards, its limit pause and resume, the nudge, the
 // reminders, the wake, the PM's routing, `braid start` and `braid done`) reads holds through `holdsOf` here. A programme's hold is
 // one record per open braid of it, tagged with the programme. An older plan file that still says `hold:` or `state: held` and has no
-// record tagged with its programme is read the same way, as a fallback, until the PM skill stops writing it (0086/H).
+// record tagged with its programme is read the same way, as a fallback, until the PM skill stops writing it (0086/H). A Go for the
+// programme (`goProgramme`, or the release of its last tagged hold) stamps `programme:<slug>` in `.braid/resumed.json`: from then
+// on the plan's hold reads again only when its `hold:` time is newer, so a stale plan hold never comes back.
 import type { Plan } from "./plan.js";
-import { clearPause, editPauses, loadPauses, reasonOf, setPause, type Holder, type Pause } from "./pauses.js";
+import { clearPause, editPauses, loadPauses, markResumed, reasonOf, resumedAt, setPause, type Holder, type Pause } from "./pauses.js";
+
+/** When a programme's hold was last let go (ms), or 0: the plan fallback reads only a plan hold newer than this. */
+export type Released = (slug: string) => number;
+const none: Released = () => 0;
+const releaseKey = (slug: string): string => `programme:${slug}`;
+
+/** The release times of a project's programmes, from `.braid/resumed.json`. */
+export const releasedIn =
+  (root: string): Released =>
+  (slug) =>
+    resumedAt(root, releaseKey(slug));
+
+/** Records that a programme's hold was let go at `at`, so its plan's older `hold:` / `state: held` no longer reads. */
+export function markReleased(root: string, slug: string, at: Date): void {
+  markResumed(root, [releaseKey(slug)], at);
+}
+
+/** Whether an older plan's own hold still reads: it says held, no record is tagged with it, and it is newer than the last Go. */
+function planHoldReads(slug: string, plan: Plan, released: Released): boolean {
+  const gone = released(slug);
+  return planSaysHeld(plan) && (gone === 0 || (plan.hold !== null && Date.parse(plan.hold.since) > gone));
+}
 
 /** A programme's plan as the holds read it (the board's `PlanRead` fits). */
 export interface PlanSource {
@@ -29,7 +53,7 @@ function planHold(slug: string, plan: Plan, braid: string, now: Date): Pause {
  * The one reader: every hold of a project, by braid. The records' holds first; then, for a plan that says it is held and has no
  * record tagged with its programme, each open braid of it without a hold of its own reads as held by the PM.
  */
-export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], now: Date = new Date()): Map<string, Pause> {
+export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], now: Date = new Date(), released: Released = none): Map<string, Pause> {
   const out = new Map<string, Pause>();
   for (const p of pauses) {
     if (reasonOf(p) === "hold") {
@@ -38,7 +62,7 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
   }
   const recorded = new Set(pauses.flatMap((p) => (p.programme === undefined ? [] : [p.programme])));
   for (const { slug, plan } of plans) {
-    if (plan === null || !planSaysHeld(plan) || recorded.has(slug)) {
+    if (plan === null || recorded.has(slug) || !planHoldReads(slug, plan, released)) {
       continue;
     }
     for (const braid of openBraids(plan)) {
@@ -52,19 +76,19 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
 
 /** `holdsOf` on the records as `.braid/pauses.json` holds them now. */
 export function holdsAt(root: string, plans: readonly PlanSource[], now: Date = new Date()): Map<string, Pause> {
-  return holdsOf(loadPauses(root).pauses, plans, now);
+  return holdsOf(loadPauses(root).pauses, plans, now, releasedIn(root));
 }
 
 /** Whether a braid is paused (any record) or held (an older plan's hold too): what `braid start` and `braid accept` route by. */
 export function pausedOrHeld(root: string, braid: string, plans: readonly PlanSource[]): boolean {
   const records = loadPauses(root).pauses;
-  return records.some((p) => p.braid === braid) || holdsOf(records, plans).has(braid);
+  return records.some((p) => p.braid === braid) || holdsOf(records, plans, new Date(), releasedIn(root)).has(braid);
 }
 
 /** The pause records with every hold over them, by braid: what the board shows. A hold wins over a limit record: it outlives it (D90). */
-export function withHolds(plans: readonly PlanSource[], pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): Map<string, Pause> {
+export function withHolds(plans: readonly PlanSource[], pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), released: Released = none): Map<string, Pause> {
   const out = new Map(pauses);
-  for (const [braid, hold] of holdsOf([...pauses.values()], plans, now)) {
+  for (const [braid, hold] of holdsOf([...pauses.values()], plans, now, released)) {
     out.set(braid, hold);
   }
   return out;
@@ -108,9 +132,17 @@ export function holdBraid(root: string, braid: string, h: HoldInput): { readonly
   return { record, done: setPause(root, record) };
 }
 
-/** Lifts one braid's hold (`braid resume <n>`, the board's card Go); null when it has none (a limit pause is left alone). */
-export function goBraid(root: string, braid: string): Pause | null {
-  return clearPause(root, braid, (p) => reasonOf(p) === "hold");
+/**
+ * Lifts one braid's hold (`braid resume <n>`, the board's card Go); null when it has none (a limit pause is left alone). The release
+ * of a programme's last tagged hold counts as the programme's Go, so its plan's older hold doesn't hold every braid again.
+ */
+export function goBraid(root: string, braid: string, at: Date = new Date()): Pause | null {
+  const gone = clearPause(root, braid, (p) => reasonOf(p) === "hold");
+  const slug = gone?.programme;
+  if (slug !== undefined && !loadPauses(root).pauses.some((p) => p.programme === slug)) {
+    markReleased(root, slug, at);
+  }
+  return gone;
 }
 
 export interface ProgrammeHeld {
@@ -152,10 +184,15 @@ export function holdProgramme(root: string, slug: string, braids: readonly strin
   });
 }
 
-/** Lifts a programme's hold (`braid resume --programme`, the board's programme Go): clears the holds tagged with it, and no other record. */
-export function goProgramme(root: string, slug: string): Pause[] {
-  return editPauses(root, (list) => {
-    const gone = list.filter((p) => reasonOf(p) === "hold" && p.programme === slug);
-    return { next: gone.length === 0 ? null : list.filter((p) => !gone.includes(p)), out: gone };
+/**
+ * Lifts a programme's hold (`braid resume --programme`, the board's programme Go): clears the holds tagged with it, and no other
+ * record, and marks the programme released, so an older plan's `hold:` / `state: held` no longer reads (a newer `hold:` does).
+ */
+export function goProgramme(root: string, slug: string, at: Date = new Date()): Pause[] {
+  const gone = editPauses(root, (list) => {
+    const out = list.filter((p) => reasonOf(p) === "hold" && p.programme === slug);
+    return { next: out.length === 0 ? null : list.filter((p) => !out.includes(p)), out };
   });
+  markReleased(root, slug, at);
+  return gone;
 }

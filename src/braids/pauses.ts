@@ -187,7 +187,6 @@ function valid(v: unknown): v is Pause {
     typeof p.thread === "string" &&
     (PAUSERS as readonly unknown[]).includes(p.by) &&
     isIso(p.at) &&
-    (p.who === undefined || (HOLDERS as readonly unknown[]).includes(p.who)) &&
     (p.waitsFor === undefined || strOrNull(p.waitsFor)) &&
     (p.programme === undefined || (typeof p.programme === "string" && p.programme !== "")) &&
     (p.targets === undefined || (Array.isArray(p.targets) && p.targets.every((t: unknown) => typeof t === "object" && t !== null && typeof (t as PauseTarget).thread === "string" && typeof (t as PauseTarget).item === "string"))) &&
@@ -196,9 +195,10 @@ function valid(v: unknown): v is Pause {
   );
 }
 
-/** A record as stored: an older one's `steering` part becomes `replies` (its counts and its no-answer names). */
+/** A record as stored: an older one's `steering` part becomes `replies` (its counts and its no-answer names); a `who` this version doesn't know is dropped, not the record. */
 function upgrade(p: Pause & { readonly steering?: OldSteering }): Pause {
-  const { steering, ...rest } = p;
+  const { steering, ...all } = p;
+  const rest: Pause = all.who === undefined || (HOLDERS as readonly unknown[]).includes(all.who) ? all : (({ who: _who, ...r }) => r)(all);
   if (steering === undefined || rest.replies !== undefined) {
     return rest;
   }

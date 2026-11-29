@@ -12,8 +12,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { loadPauses, pausesFile, setPause, readPausesFile }: any = await load("../dist/braids/pauses.js");
-const { holdsOf, withHolds, holdProgramme, goProgramme, holdBraid, goBraid }: any = await load("../dist/braids/holds.js");
-const { pauseCommand, resumeCommand }: any = await load("../dist/commands/pauses.js");
+const { holdsOf, holdsAt, withHolds, holdProgramme, goProgramme, holdBraid, goBraid, pausedOrHeld }: any = await load("../dist/braids/holds.js");
+const { pauseCommand, resumeCommand, resumeLimitCommand }: any = await load("../dist/commands/pauses.js");
+const { resumeAction }: any = await load("../dist/commands/board.js");
+const { pausedNow }: any = await load("../dist/board/wake.js");
 const { planOf }: any = await load("../dist/board/plans.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-holds-test-"));
@@ -119,7 +121,7 @@ test("a programme's hold is one record per open braid, tagged; a braid's own hol
 
   assert.match(resumeCommand(root, ["--programme", "p"]), /^p resumed: cleared the holds of 0061; a braid's own hold stays\.\n$/);
   assert.deepEqual([...byBraid(root).keys()], ["0062"], "the braid's own hold survives the programme's go");
-  assert.match(resumeCommand(root, ["--programme", "p"]), /^p: no hold made for it; nothing changed/);
+  assert.match(resumeCommand(root, ["--programme", "p"]), /^p: no hold recorded for it; nothing changed/);
   // A limit record is replaced by the programme's hold: a hold outlives a limit pause.
   setPause(root, { braid: "0061", provider: "claude", window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: NOW.toISOString(), task: null, thread: CO, by: "board", at: NOW.toISOString() });
   const again = holdProgramme(root, "p", ["0061", "0062"], { words: "again", who: "pm", waitsFor: null, thread: PM, at: NOW });
@@ -167,7 +169,87 @@ test("older readers: today's records and the new shape read as holds by the new 
   const read = readPausesFile(pausesFile(root));
   assert.equal(read.note, null, "the new reader leaves none out");
   assert.deepEqual(read.pauses.map((p: any) => p.who ?? null), ["user", "user", null]);
-  // A record with a who the new reader doesn't know is left out, with a note; the old reader would still keep it.
+  // A who this version doesn't know is ignored, not the hold: the record still reads, without it.
   writeFileSync(pausesFile(root), JSON.stringify([{ ...older, who: "robot" }]));
-  assert.match(readPausesFile(pausesFile(root)).note, /1 record not readable/);
+  const robot = readPausesFile(pausesFile(root));
+  assert.deepEqual([robot.note, robot.pauses.length, robot.pauses[0].reason, "who" in robot.pauses[0]], [null, 1, "hold", false]);
+});
+
+const heldText = (since = "2026-11-29T11:00:00Z") => planText([`hold: ${since} wait for the account`]).replace("state: running", "state: held");
+const plansOf = (root: string) => {
+  const r = spawnSync("git", ["show", "pm/p:pm/p.md"], { cwd: root, encoding: "utf8" });
+  return [planOf("p", "pm/p", r.stdout)];
+};
+/** A board's limit record on 0061, with one paused worker to send the resume text to. */
+const limitOn = (braid: string) => ({ braid, reason: "limit", provider: "claude", window: "five_hour", label: "Session", usedPercent: 98, resetsAt: NOW.toISOString(), resumeAt: NOW.toISOString(), task: null, thread: "", by: "board", at: NOW.toISOString(), targets: [{ thread: `work-${braid}`, kind: "worker", item: `${braid}/A` }], replies: { sent: NOW.toISOString(), outcome: "paused", answered: 1, total: 1, got: [`work-${braid}`], failed: [], noAnswer: [], reason: null } });
+function fakeT3() {
+  const calls: string[][] = [];
+  const run = async (_root: string, args: string[]) => {
+    calls.push(args);
+    return { status: 0, stdout: "{}", stderr: "" };
+  };
+  return { run, calls };
+}
+
+test("braid pause --provider refuses a braid only its plan holds, as one a record holds", () => {
+  const root = project(heldText());
+  const until = new Date(NOW.getTime() + 3_600_000).toISOString();
+  assert.throws(() => pauseCommand(root, ["0061", "--provider", "claude", "--until", until, "--thread", CO], { now: NOW }), /0061 not paused: the plan of pm\/p holds it \(“wait for the account”\), and a hold outlives a limit pause\. The PM lifts it/);
+  assert.deepEqual(loadPauses(root).pauses, [], "no limit record");
+  assert.throws(() => pauseCommand(root, ["0063", "--provider", "claude", "--until", until, "--thread", CO], { now: NOW }), /BRAID\.md has no models key/, "a done row isn't held: it gets as far as the reading");
+});
+
+test("the resume paths leave a braid its plan holds: resume --limit (one braid and --all), the board's resume action", async () => {
+  const root = project(heldText());
+  setPause(root, limitOn("0061"));
+  const t3 = fakeT3();
+  assert.equal(await resumeLimitCommand(root, ["0061", "--limit"], { t3: t3.run, now: NOW }), "0061 is held by the plan of pm/p; its limit pause stays until the hold goes\n");
+  assert.match(await resumeLimitCommand(root, ["--limit", "--all"], { t3: t3.run, now: NOW }), /^no board pause to resume/);
+  assert.deepEqual(t3.calls, [], "no resume text to a held braid's agents");
+  assert.equal(stored(root)[0].reason, "limit");
+  assert.equal(stored(root)[0].resuming, undefined);
+  const act = resumeAction(root, () => NOW);
+  await assert.rejects(act({ braid: "0061" }), /0061 is held, not paused for a limit/);
+  await assert.rejects(act({ programme: "p" }, async () => ({ programmes: [{ slug: "p", braids: ["0061", "0062"] }] })), /not paused for a limit/);
+  assert.equal(stored(root)[0].resuming, undefined, "nothing marked for a resume");
+  // A braid resume of the limit record says that the plan still holds it.
+  assert.match(resumeCommand(root, ["0061"], { now: NOW }), /^0061 resumed: cleared .*; the plan of pm\/p still holds it/);
+  // Without the plan's hold the same record resumes.
+  const free = project();
+  setPause(free, limitOn("0061"));
+  assert.match(await resumeLimitCommand(free, ["--limit", "--all"], { t3: t3.run, now: NOW }), /0061 resumed: sent the resume text/);
+  assert.equal(t3.calls.length, 1);
+});
+
+test("the wake's pausedNow, braid start's and braid accept's paused flag read a plan's own hold", async () => {
+  const root = project(heldText());
+  assert.equal(await pausedNow(root, { id: "0061/A" }), true, "held by the plan only");
+  assert.equal(await pausedNow(root, { id: "0063" }), false, "a done row");
+  assert.equal(pausedOrHeld(root, "0061", plansOf(root)), true);
+  assert.equal(pausedOrHeld(root, "0063", plansOf(root)), false);
+  const free = project();
+  assert.equal(await pausedNow(free, { id: "0061/A" }), false);
+});
+
+test("a Go for the programme lets go of a stale plan hold for good; only a newer hold: in the plan reads again", () => {
+  // Released one braid at a time: the last release is the programme's Go.
+  const root = project(heldText());
+  pauseCommand(root, ["--programme", "p", "--hold", "freeze"], { now: NOW });
+  assert.deepEqual([...holdsAt(root, plansOf(root)).keys()].sort(), ["0061", "0062"]);
+  resumeCommand(root, ["0061"], { now: NOW });
+  assert.deepEqual([...holdsAt(root, plansOf(root)).keys()], ["0062"], "one tagged record left: the plan stays off");
+  resumeCommand(root, ["0062"], { now: NOW });
+  assert.deepEqual([...holdsAt(root, plansOf(root)).keys()], [], "the last release doesn't bring the plan's hold back");
+  // braid resume --programme on a plan-only hold lets go of it too.
+  const plan = project(heldText());
+  assert.equal(holdsAt(plan, plansOf(plan)).size, 2);
+  assert.match(resumeCommand(plan, ["--programme", "p"], { now: NOW }), /^p: no hold recorded for it; let go of the hold its plan says\. Its plan still says held/);
+  assert.equal(holdsAt(plan, plansOf(plan)).size, 0);
+  // A hold: written in the plan after the Go is a new hold, and reads.
+  const newer = project(heldText("2026-11-29T13:00:00Z"));
+  goProgramme(newer, "p", NOW);
+  assert.equal(holdsAt(newer, plansOf(newer)).size, 2, "the plan's hold is newer than the Go");
+  const bare = project(planText().replace("state: running", "state: held"));
+  goProgramme(bare, "p", NOW);
+  assert.equal(holdsAt(bare, plansOf(bare)).size, 0, "state: held with no time never comes back after a Go");
 });

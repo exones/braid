@@ -327,6 +327,8 @@ export interface Signals {
   readonly pausesNote?: string | null;
   /** The plans of the project's programmes (`pm/*` branches). Absent: none. */
   readonly plans?: readonly PlanRead[];
+  /** When each programme's hold was last let go (`.braid/resumed.json`, 0086/C): an older plan's own hold reads only if newer. Absent: never. */
+  readonly released?: (slug: string) => number;
   /** Each item's lifecycle events from the record branch (`lifecycle/`), by item id. Absent: none. */
   readonly lifecycle?: ReadonlyMap<string, Lifecycle>;
   /** What answering a request unblocks (`deriveBoard` sets it from the braids and the open requests). Absent: nothing. */
