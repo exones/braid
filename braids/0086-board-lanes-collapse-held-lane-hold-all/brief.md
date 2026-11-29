@@ -60,7 +60,8 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
   - Q5 (thirsty-wagon-98fn), A: chips on one line, `S 85% · W 20%`, with a bar under each number (frame 9a).
   - Q6 (snowy-piano-e4tv), A: the user's Go on a braid the PM holds releases it and tells the PM and the coordinator.
   - Q7 (fresh-table-s3xy), A: Go all releases only the holds that Hold all made; earlier holds and limit pauses stay.
-  - Q8 (thirsty-kettle-17lp, when a turn is a Long turn) and Q9 (snowy-cactus-z8rz, whether a Long turn pushes) are still open; 0086/D gets the answers.
+  - Q9 (snowy-cactus-z8rz), B: one push when a thread is first flagged Long turn.
+  - Q8 (thirsty-kettle-17lp, when a turn is a Long turn) is still open; 0086/D gets the answer.
   - As drawn: Hold appears only on braids that have a thread; a braid moves to Held as soon as Hold is pressed, and its card lists the threads still working; a Long turn only shows a mark (no interrupt, no new buttons).
 - Out to 0080 (P27, held on the user's sign-in mockup verdict q-nxp6) and 0083's T3 read findings: Hold interrupting every running thread found through T3's thread list, Resume retrying until T3 answers, MCP events instead of the 30 s poll, the sign-in expiry warning. P5 works with today's `t3 thread send` (a send to a busy thread queues behind its turn) and leaves a seam for 0080: one function that delivers a hold or go text to a thread, which 0080 can replace by an interrupt.
 - UI items: mockups on the board's own test data first (`src/board/demo.ts`, `braid board --demo`, never port 7800 or the real `~/.braid`); the worker stops for the user's look before building (0086/A; B, D, E, F and G build what it approved).
