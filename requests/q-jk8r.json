@@ -19,6 +19,12 @@
       "event": "opened",
       "at": "2026-11-29T13:23:24.600Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-11-29T13:24:44.623Z",
+      "by": "coordinator",
+      "text": "reopened with context"
     }
   ]
 }
