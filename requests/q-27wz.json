@@ -1,0 +1,27 @@
+{
+  "code": "q-27wz",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Website copy: what it says about merges into main",
+  "context": "The approved skeleton says: It merges no work into your code unless you say so; By default every merge is yours. The 0089/A review found this untrue for programmes: a PM runs its braids on the free preset, and stories and final PRs merge into main after the PM's live check, unless the project's AGENTS.md keeps main the user's (braid's own repository does). A (recommended): braid merges only what you allow, after review, green CI and the PM's live check; one line in AGENTS.md keeps every merge into main yours; the main animation ends with the live check and the merge. B: keep the line, and the page tells you to add that AGENTS.md rule as a setup step. C: drop merges from the main copy.",
+  "options": [
+    "You set what braid may merge",
+    "Keep: every merge is yours",
+    "Leave merges out"
+  ],
+  "words": "spicy pencil",
+  "key": "outward",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T19:24:10.903Z",
+      "by": "coordinator"
+    }
+  ]
+}
