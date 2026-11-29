@@ -26,6 +26,25 @@
       "at": "2026-11-29T13:29:39.545Z",
       "by": "pm",
       "text": "PM recommends A: limit pauses end by themselves, holds need your Go, so keep them apart."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:16:55.216Z",
+      "by": "user",
+      "text": "A. Held, own heading"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:16:55.217Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:16:55.217Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
