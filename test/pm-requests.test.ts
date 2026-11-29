@@ -119,7 +119,7 @@ test("the PM's forward reads as the user's with 'Forwarded by the PM:' and the n
 test("a paused or held braid never escalates a request to the PM", () => {
   for (const pause of [hold(), limit()]) {
     const d = derive("In Progress", gh(), t3("archived"), sig([request("question", 120)], [pause]));
-    assert.equal(d.lane, "In Progress", "neither a timeout nor a gone thread escalates");
+    assert.equal(d.lane, "Held", "neither a timeout nor a gone thread escalates");
     assert.equal(d.need, null);
     assert.equal(d.pm.text, "The PM is handling: a question text");
   }
@@ -241,25 +241,33 @@ test("a push is cleared when its request closes, once, and not when the item has
   assert.equal(sent.length, 3);
 });
 
-test("a forward made during a pause or hold reads with the PM until resume, then escalates", () => {
-  const forwarded = request("question", 2, { to: "user", forwarded: ago(1), note: "your call" });
-  for (const pause of [hold(), limit()]) {
+test("a forward on a held or paused braid is the user's, marked held, and pushes only after the resume", () => {
+  const forwarded = request("question", 2, { to: "user", forwarded: ago(1), note: "your call", code: "q-fwd1" });
+  for (const [pause, as] of [[hold(), "held"], [limit(), "paused"]] as const) {
     const d = derive("In Progress", gh(), t3("running"), sig([forwarded], [pause]));
-    assert.equal(d.lane, "In Progress");
-    assert.equal(d.need, null);
-    assert.equal(d.pm.text, "The PM is handling: a question text");
+    assert.equal(d.lane, "Held");
+    assert.equal(d.need.via, "forwarded");
+    assert.deepEqual(d.need.held, { as, quiet: true });
     assert.deepEqual(message.pushesOf(board(cardOf(d))), []);
   }
-  // After `braid resume` the pause record is gone and the forward reaches the user.
+  // After `braid resume` the pause record is gone and the forward's push goes out.
   const after = derive("In Progress", gh(), t3("running"), sig([forwarded]));
   assert.equal(after.lane, "Waiting");
-  assert.equal(after.need.via, "forwarded");
-  // Merge stays off for a forwarded handover during a pause.
+  assert.equal(after.need.held, undefined);
+  assert.equal(message.pushesOf(board(cardOf(after))).length, 1);
+  // A request still with the PM stays there during a hold; one to the user pushes as ever.
+  const withPm = derive("In Progress", gh(), t3("running"), sig([request("question", 90)], [hold()]));
+  assert.equal(withPm.need, null);
+  assert.equal(withPm.lane, "Held");
+  const direct = derive("In Progress", gh(), t3("running"), sig([request("question", 2, { to: "user" })], [hold()]));
+  assert.deepEqual(direct.need.held, { as: "held", quiet: false });
+  assert.equal(message.pushesOf(board(cardOf(direct))).length, 1);
+  // A forwarded handover keeps its Merge button on the held card.
   const s = sig([{ ...request("review", 3, { pr: 7, to: "user", forwarded: ago(1) }), id: "0001", head: "abc" }], [hold()]);
   const card = model.toCard(braidOf(false), { status: { state: "ok" }, prs: new Map([["0001", { ...PR, head: "abc" }]]) }, t3("running"), s);
-  assert.equal(card.merge, null);
+  assert.equal(card.lane, "Held");
+  assert.equal(card.merge.pr, 7);
 });
-
 // ---- commands ----
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-pm-requests-"));
@@ -346,7 +354,7 @@ test("a hold: no provider or resume time, shown paused with its words, never amb
   // On the board: a held item that nobody works on is not stalled, however long it lasts.
   const clock = signals.brokeClock({ [`${KEY} stalled`]: new Date(later.getTime() - 3_600_000).toISOString() }, later);
   const d = derive("In Progress", gh(), t3(), { now: later, requests: new Map(), pauses: new Map([["0001", p]]), alarm: clock.alarm });
-  assert.equal(d.lane, "In Progress");
+  assert.equal(d.lane, "Held");
   assert.equal(d.pause.text, "Held: “Please freeze work”");
   assert.match(resumeCommand(root, ["0001"], { now: NOW }), /^0001 resumed: cleared Held: “Please freeze work”/);
   assert.deepEqual(loadPauses(root).pauses, []);
@@ -439,9 +447,9 @@ test("0069/A: a story accepted with its PR open and a review forwarded by the PM
   assert.equal(pushes.length, 1);
   assert.match(pushes[0].title, /the PM asks$/);
   assert.equal(pushes[0].priority, "high");
-  // While the PM still checks it, the acceptance shows the merge as To Review but the card says the PM is on it.
+  // While the PM still checks it, it isn't the user's to review: Working, and the card says the PM is on it.
   const handled = derive("In Progress", gh(PR), t3(), sig([request("review", 5, { pr: 7 })]), "abc1234");
-  assert.equal(handled.lane, "In Review");
+  assert.equal(handled.lane, "In Progress");
   // When the PR lookup misses the story's PR, the item isn't Done (no merge seen), so the open request still decides.
   const missed = derive("In Progress", gh(), t3(), sig([forwarded]));
   assert.equal(missed.lane, "In Review");

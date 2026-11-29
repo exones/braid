@@ -292,7 +292,7 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const sig = { now: NOW, requests: new Map(), alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm, plans, pauses };
   const board = model.toBoard("agento", [braid], gh(), t3("idle"), sig);
   const c = board.braids[0];
-  assert.equal(c.lane, "In Progress", "not stalled");
+  assert.equal(c.lane, "Held", "not stalled");
   assert.equal(c.pause.text, "Held: “wait for the account”");
   assert.equal(c.programme, "ios-beta", "the 🧭 tag");
   assert.equal(board.programmes[0].hold.words, "wait for the account");
@@ -301,7 +301,7 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const barePauses = withHolds(bare, new Map(), NOW);
   assert.deepEqual([barePauses.get("0001").reason, barePauses.get("0001").words, barePauses.get("0001").at], ["hold", null, NOW.toISOString()]);
   const shown = model.toBoard("agento", [braid], gh(), t3("idle"), { ...sig, plans: bare, pauses: barePauses, alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm });
-  assert.equal(shown.braids[0].lane, "In Progress", "not stalled");
+  assert.equal(shown.braids[0].lane, "Held", "not stalled");
   assert.notEqual(shown.braids[0].pause, null, "paused");
   assert.equal(shown.programmes[0].status, "On hold: the plan says held");
 });

@@ -10,6 +10,7 @@ export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   Waiting: "Needs You",
   "In Review": "To Review",
   "In Progress": "Working",
+  Held: "Held",
   "To Do": "To Do",
   Done: "Done",
 };
@@ -143,7 +144,7 @@ function ofRow(row: Row, details: boolean, braid: boolean): { reasons: ReasonIco
   if (row.ask !== null && row.reason !== "decision") {
     reasons.push({ kind: "ask", tooltip: askTooltip(row.ask) });
   }
-  let review = row.lane === "In Review" ? reviewTip(row) : null;
+  let review = row.lane === "In Review" || (row.lane === "Held" && row.need?.kind === "review") ? reviewTip(row) : null;
   if (!details && row.need !== null) {
     const questions = questionsIn(row.asks ?? []);
     const several = questions.length > 1;
