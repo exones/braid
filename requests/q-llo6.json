@@ -27,6 +27,25 @@
       "at": "2026-11-29T23:24:40.020Z",
       "by": "pm",
       "text": "PM recommends A: it follows your outline, Ledger in light and dark, the switch and the early-preview note. One copy point to weigh: the page says the npm package is an older CLI and not to install it (true: npm has 0.1.0 from early November). Fine for a preview; the release candidate would publish a current one. Renders in the PM chat."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T23:33:16.623Z",
+      "by": "user",
+      "text": "B: change it. The user: \"very overloaded with diagrams and too crowded hero. So what I would do to demonstrate abilities is to have kind of checkerboard with ... zoomed in elements of UI showing what it does. For example, question, for example lanes which need attention, and the rest are collapsed, you know, things like this.\"\n1. Hero: much calmer. The badge, the headline, one short sub-line and two buttons. Move the preview note, \"Everything lives in Git\", the install commands and requirements further down.\n2. Fewer diagrams. Replace most of the diagram scenes and the T3-and-board schema with a checkerboard: alternating rows of a short text and a zoomed-in crop of the real UI showing one ability. For example:\n   - a question card with its options and the recommended one, answered in one tap;\n   - the lanes with Needs You open and the rest collapsed;\n   - the phone's Requests view and a push;\n   - a usage-limit pause on a card;\n   - the PM's programme card running several braids;\n   - a PR in To Review with its checks.\n   A crop may move a little (a question appearing, a tap), but it stays the real UI, not a diagram.\n3. Whether one main animation stays (for example a much simpler goal → braids → question → answer strip): the worker proposes, the user decides at the next mockups.\n4. The crops come from the board's demo or test data, Ledger-framed, readable on a phone. This likely supersedes gentle-guitar-04qi (board pictures).\n5. The user added: \"It should be user-oriented, not for developers but for you. You arrive, you do something and it shows to you how it would look and which problems it solves.\" So tell it from the visitor's side, as their day with braid: you give a goal; you go do something else; your phone shows one question; you tap an answer; you come back to a reviewed PR. Each checkerboard row is one problem the visitor knows (\"questions get lost in chats\", \"I can't watch five agents\") and how it looks solved, in plain words. Less about internals (worktrees, threads, T3, presets); that goes lower down or to the docs.\n6. Everything else already decided stands: Ledger, light and dark, the switch, early-preview honesty, the merge copy, GSAP, looping with Pause.\nShow the revised mockups to the user again before any build."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T23:33:16.626Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T23:33:16.626Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
