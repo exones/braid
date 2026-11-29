@@ -33,6 +33,7 @@ Expected size: about 450 lines in 12 files, tests included.
 
 ## Already decided
 
+- Where 0086/A's page or report.md differ from the parent brief's "Already decided", the brief wins (review of #416): the report still calls Q8 and Q9 open (they are answered: 60 min for every thread plus declared long runs, one push, built in 0086/J); frame 10 draws 45/20 min and no push; frame 2 and its note show Working and To Do collapsed and Done open (the answer: only Needs You and To Review open); frames 1 to 3 and 5d draw Held left of Working (it goes right of Working); a held braid with a PR to merge is not drawn (it sits in Held with a mark, Q1).
 - The user's answers: 60 minutes for every thread (thirsty-kettle-17lp); one push when a thread is first flagged (snowy-cactus-z8rz, B); declared long runs (2026-11-29); "no idle nudges while a coordinator waits on a PR it watches; fewer hourly reminders" (2026-11-28); purple-pencil-b8qo (A): open pushes in ntfy, with Board and Thread actions and no token.
 - A Long turn only marks and pushes: no interrupt and no new buttons (0086/A).
 - The lane order is Needs You, To Review, Working, Held, To Do, Done.

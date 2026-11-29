@@ -34,6 +34,7 @@ Expected size: about 450 lines in 10 files, tests included.
 
 ## Already decided
 
+- Where 0086/A's page or report.md differ from the parent brief's "Already decided", the brief wins (review of #416): the report still calls Q8 and Q9 open (they are answered: 60 min for every thread plus declared long runs, one push, built in 0086/J); frame 10 draws 45/20 min and no push; frame 2 and its note show Working and To Do collapsed and Done open (the answer: only Needs You and To Review open); frames 1 to 3 and 5d draw Held left of Working (it goes right of Working); a held braid with a PR to merge is not drawn (it sits in Held with a mark, Q1).
 - Held covers deliberate holds and limit pauses alike: both are "not working" for the counts (the user, 2026-11-26).
 - Holds are read through 0086/C's one function, never from the plan file directly.
 - 0077 (The board stays fast under load) changes the board's read path and the programme count; if it has merged into `main` when this strand starts, the coordinator merges `main` into the braid branch first.
