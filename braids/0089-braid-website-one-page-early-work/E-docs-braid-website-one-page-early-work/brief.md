@@ -21,6 +21,7 @@ Expected size: about 60 lines in 4 files.
 ## Change
 
 - `README.md`: make the programme manager's merge line ("then brings the merges into `main` to you", in "Start with a programme") true to the braid-pm skill: under a PM, stories and final PRs merge into `main` after the PM's live check unless the project's `AGENTS.md` keeps `main` the user's (found in the 0089/A review, https://github.com/exones/braid/pull/419#issuecomment-7261233455); and the site's wording on merges, as the user approved it, agrees with it.
+- `README.md` line 54 ("a merge that is yours"): the same check, true to the presets and the PM (0089/A re-check, https://github.com/exones/braid/pull/419#issuecomment-7263178652).
 - `README.md`: a link to the site (`https://exones.github.io/braid/`), worded so it stays true while Pages is still off.
 - `docs/development.md`: `site/` (what it is, how to preview it locally, the self-containment check, the Pages workflow and the user's steps to publish).
 - `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; GSAP vendored locally for the animations; Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
