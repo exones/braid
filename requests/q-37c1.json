@@ -23,6 +23,12 @@
       "at": "2026-11-29T01:06:57.657Z",
       "by": "pm",
       "text": "Merge PR #407 at 934c4f8 into 0084's branch (not main): braid 0084's docs and skill lines. Skill changes: a new question no longer replaces your open one (withdraw --why, then ask again); a dismissed request is re-asked only when still needed; requests hold no local paths, host names or addresses; handover carries --context-file; accept refuses while a request waits on the user or a PM; the PM gets the user's answer to what it forwarded. CI green, two Sonnet reviews (fixed, then not blocking). PM recommends merging."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T08:36:19.225Z",
+      "by": "user",
+      "text": "Merge #407 at 934c4f8 into 0084's branch: the user's explicit go."
     }
   ]
 }
