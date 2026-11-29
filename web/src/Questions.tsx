@@ -49,13 +49,13 @@ function IconButton({ tip, onClick, children, className = "border-slate-200 bg-w
 
 const Mark = ({ children, tone }: { children: ReactNode; tone: string }) => <span className={`rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${tone}`}>{children}</span>;
 
-/** The handle, the escalation or look mark, and the wait. */
+/** The handle, the escalation or FYI mark, and the wait. */
 function Head({ q, children }: { q: TaggedQuestion; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <CodeChip code={q.handle} />
       {q.escalated !== null && <Mark tone="bg-red-600">⚠ escalated</Mark>}
-      {q.rank === "look" && <Mark tone="bg-slate-500">look</Mark>}
+      {q.rank === "look" && <Mark tone="bg-slate-500">FYI</Mark>}
       <span className="ml-auto whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
       {children}
     </div>

@@ -93,7 +93,7 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
     return { kind: "ask", tooltip: key === null ? "Decision needed" : `Decision needed: ${key}` };
   }
   if (reason === "look") {
-    return { kind: "look", tooltip: "Look: for you to see; nothing waits on it" };
+    return { kind: "look", tooltip: "FYI: for you to see; nothing waits on it" };
   }
   if (reason === "action") {
     return { kind: "ask", tooltip: "The PM asks you to do something" };

@@ -3,7 +3,7 @@
 
 /**
  * What a question blocks, in the panel's order: escalated to the user; stops a braid or programme entirely; blocks several
- * items; blocks one; blocks nothing (an open question on a Done item); a look request or an FYI (the folded group).
+ * items; blocks one; blocks nothing (an open question on a Done item); an FYI (kind `look`, the folded group).
  */
 export const RANKS = ["escalated", "stops", "several", "one", "none", "look"] as const;
 export type Rank = (typeof RANKS)[number];
@@ -14,8 +14,11 @@ export const RANK_LABEL: Readonly<Record<Rank, string>> = {
   several: "Blocks several items",
   one: "Blocks one item",
   none: "Blocks nothing",
-  look: "Look and FYI",
+  look: "FYI",
 };
+
+/** The word the user reads for a request's kind: `look`, the stored kind, reads FYI (D128). */
+export const kindWord = (kind: string): string => (kind === "look" ? "FYI" : kind);
 
 export interface Rankable {
   readonly rank: Rank;

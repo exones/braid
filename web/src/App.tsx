@@ -18,7 +18,7 @@ import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { OUTCOME_LABEL, outcomeText, splitQuestions } from "../../src/board/question-list.ts";
+import { kindWord, OUTCOME_LABEL, outcomeText, splitQuestions } from "../../src/board/question-list.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme } from "./api.ts";
 import { isStale } from "../../src/board/live.ts";
 
@@ -1574,7 +1574,7 @@ function RequestCard({ row }: { row: RequestRow }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <CodeChip code={row.handle} />
         <span className={`rounded-full px-2 py-px text-[11px] font-semibold ${state.tone}`}>{label}</span>
-        {!wait && <Badge>{row.kind}</Badge>}
+        {!wait && <Badge>{kindWord(row.kind)}</Badge>}
         {row.state === "open" && !wait && <span className="text-xs"><BlockLine blocks={row.blocks} act={row.act} /></span>}
         {wait && <Badge>{row.act}</Badge>}
         <span className="flex-1" />

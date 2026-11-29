@@ -824,10 +824,10 @@ export function age(at: string, now: Date): string {
 }
 
 /** What the user does about a request. */
-export type Act = "do" | "merge" | "decide" | "look";
+export type Act = "do" | "merge" | "decide" | "FYI";
 
-/** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` something to `look` at (it blocks nothing), every other kind something to `decide`. */
-export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? "look" : "decide");
+/** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` an `FYI` (it blocks nothing), every other kind something to `decide`. */
+export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? "FYI" : "decide");
 
 /** An answer that is a lone letter of one of the request's stored options (`a`, `B.`) as that option, `A. <text>`; any other answer as it is. */
 export function optionAnswer(r: Pick<Request, "options">, text: string): string {
