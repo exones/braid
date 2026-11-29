@@ -1,0 +1,25 @@
+{
+  "code": "q-aacp",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Website: word the stop-everything card as it is on main",
+  "context": "The outline says stopping everything at once (holds). On main a hold covers one braid, or everything one programme manager runs; Hold all for every project is 0086, not merged. The skeleton words the card narrowly. Option B words it for Hold all, true only once 0086 merges before the site goes out.",
+  "options": [
+    "Narrow wording, as on main",
+    "Promise Hold all after 0086"
+  ],
+  "words": "early violin",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T16:16:11.992Z",
+      "by": "coordinator"
+    }
+  ]
+}
