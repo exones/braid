@@ -146,7 +146,7 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
 
 /**
  * The lines under an item: the card's (the request the PM handles, the need, the PM's own request), each with its request's
- * name, then one line for every other open request of the item. The card shows one per asker; the record may hold more.
+ * name, then one line for every other open request of the item. The card's own lines name only some of them; the record may hold more.
  */
 function requestLines(w: World, card: StrandCard | BraidCard): string[] {
   const own = w.requests.filter((r) => r.id === card.id);

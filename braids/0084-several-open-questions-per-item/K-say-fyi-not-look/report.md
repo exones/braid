@@ -1,7 +1,7 @@
 Everything the user reads now calls a `look` request "FYI". The stored kind stays `look`.
 
 **Changed**
-- Board: the eye mark's tooltip, the need box's act word, the Questions panel's folded group ("FYI") and row mark, the Requests tabs, and so the phone's Requests view.
+- Board: the eye mark's tooltip, the need box's act word, the Questions panel's folded group ("FYI"), the Requests tabs, and so the phone's Requests view.
 - CLI: `braid ask --kind fyi` opens the stored kind `look`; `--kind look` still works. The act word is `FYI` (`braid requests`, pushes), and `braid requests`, `braid status`, refusals and `braid --help` say FYI.
 - `src/board/question-list.ts` is the one place with the word: `FYI`, and `kindWord`, which maps a stored kind; `actOf`, the tooltip and the group label use them.
 - `braid accept`, `braid start` and a programme's "The PM is handling" list say FYI too (review of 48d5fc4e).

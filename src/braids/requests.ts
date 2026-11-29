@@ -430,7 +430,8 @@ export interface Tell {
 }
 
 /**
- * Why an answer's wake wasn't delivered. The record holds one of these and nothing else: it is pushed with the project,
+ * Why an answer's wake wasn't delivered. A failure's reason on the record is one of these and nothing else (a `sent` mark
+ * written by the reader's own thread has the fixed `recorded in that thread`): the record is pushed with the project,
  * which may be public, and an error's own words can name paths, users and hosts (they go to the board's log only).
  */
 export const REASONS = {

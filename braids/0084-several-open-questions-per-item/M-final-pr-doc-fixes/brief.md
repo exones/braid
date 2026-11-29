@@ -33,8 +33,12 @@ Expected size: about 15 lines in 4 files.
 
 - Any behaviour change.
 
+## Plan
+
+Wording only, in docs and comments: the two blocking findings, the four suggestions, the two stale lines. Check each against the code first. Then the gate, report and PR.
+
 ## Completion
 
-- [ ] The two blocking doc findings and the stale lines are fixed; the suggestions taken or listed in report.md
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written
+- [x] The two blocking doc findings and the stale lines are fixed; the suggestions taken or listed in report.md
+- [x] The gate command from BRAID.md passes
+- [x] report.md written
