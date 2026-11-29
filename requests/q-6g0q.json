@@ -1,0 +1,26 @@
+{
+  "code": "q-6g0q",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Approve the website skeleton: structure, copy, storyboards",
+  "context": "Skeleton (https://github.com/exones/braid/blob/braid/0089/A-skeleton-structure-copy-and-storyboards/braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md): six sections with draft copy, the install command as it is (clone plus Install-Skills.ps1), five storyboards on made-up data (each opens on without braid, 10 to 12 s, plays once), a build note (CSS keyframes on inline SVG, reduced motion as stills, weight budget). The worker narrowed claims to what braid does: limit pauses need braid board running, the phone needs Tailscale and ntfy, merges are the user's by default. Approval lets the mockups (0089/B) start.",
+  "options": [
+    "Approve as written",
+    "Change something",
+    "Show me the skeleton"
+  ],
+  "words": "hungry lemon",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T16:16:41.599Z",
+      "by": "coordinator"
+    }
+  ]
+}
