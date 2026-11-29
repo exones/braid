@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T13:27:12.294Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:30:05.325Z",
+      "by": "pm",
+      "text": "PM recommends A: Go all undoes only that Hold all, so braids you held one by one stay held."
     }
   ]
 }
