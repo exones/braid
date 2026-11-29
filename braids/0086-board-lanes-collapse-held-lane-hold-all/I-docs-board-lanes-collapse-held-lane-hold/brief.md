@@ -21,6 +21,7 @@ Expected size: about 200 lines in 8 files.
 ## Change
 
 - Bring the docs from `docs` up to date as a whole: overview and README, getting started, roadmap status, the decisions record (new decisions for one hold record, holds sent and counted by code, Held in its own lane, closing a programme, thresholds as what is left and how the old form reads), help text, and the board's screenshots where they changed.
+- Wording after 0086/B (review of #418): "over a threshold" now reads backwards where thresholds are the share left; fix it in README.md, docs/autonomy.md, docs/board.md and the board's start line (src/commands/board.ts).
 - In `report.md`, list each doc checked as updated or unchanged.
 
 ## Already decided

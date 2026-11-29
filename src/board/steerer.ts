@@ -400,7 +400,7 @@ ${h.pause.provider ?? ""}`;
     const archived = (thread: string): boolean => seen.some((s) => s.good.t3.states?.get(thread) === "archived");
     const usageOf = (p: Pause, root: string): string | null => {
       const w = readingAt(root, p.provider ?? "")?.windows.find((x) => x.id === p.window);
-      return w === undefined ? null : `${w.label} ${percent(w.usedPercent)}%`;
+      return w === undefined ? null : `${w.label} ${percent(w.leftPercent)}% left`;
     };
     // One call per reason, so the ask names it; within it one message per thread.
     const whys = [...new Set(go.map((g) => g.why))];
@@ -423,7 +423,7 @@ ${c.pause.provider ?? ""}`;
         const first = e.records[0] as Pause;
         const late = first.resumeAt === null ? 0 : at.getTime() - Date.parse(first.resumeAt);
         const w = readingAt(e.root, first.provider ?? "")?.windows.find((x) => x.id === first.window);
-        push(e.root, "resumed", e.records, at, { due: why === "timer" && late >= MISSED_MS && first.resumeAt !== null ? clock(first.resumeAt, at) : null, usage: w === undefined ? null : `${w.label} at ${percent(w.usedPercent)}%` });
+        push(e.root, "resumed", e.records, at, { due: why === "timer" && late >= MISSED_MS && first.resumeAt !== null ? clock(first.resumeAt, at) : null, usage: w === undefined ? null : `${w.label} at ${percent(w.leftPercent)}% left` });
       }
     }
   };

@@ -11,6 +11,7 @@ import type { StartContext } from "./model.js";
 import type { T3, T3Coordinator, T3Thread } from "./t3.js";
 import { buildView, type LimitsView } from "./limits.js";
 import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading } from "../braids/limits.js";
+import { leftOf } from "../braids/percent.js";
 import { planOf, type PlanRead } from "./plans.js";
 
 const brief = (id: string, title: string, status: string, extra = ""): string =>
@@ -214,7 +215,9 @@ export function demoPauses(now: Date = new Date()): Pause[] {
 export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): LimitsView {
   const window = (id: string, kind: WindowReading["kind"], label: string, used: number, resetMinutes: number): WindowReading => {
     const threshold = DEFAULT_LIMITS[kind];
-    return { id, kind, label, usedPercent: used, threshold, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, over: used >= threshold };
+    const thresholdLeft = DEFAULT_LIMITS[`${kind}Left`];
+    const leftPercent = leftOf(used);
+    return { id, kind, label, usedPercent: used, threshold, leftPercent, thresholdLeft, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, over: leftPercent <= thresholdLeft };
   };
   const checkedAt = new Date(now.getTime() - 20_000).toISOString();
   const claude = [window("five_hour", "session", "Session", 98, 52), window("seven_day", "weekly", "Weekly", 72, 2 * 24 * 60 + 20 * 60), window("seven_day_fable", "weekly", "Weekly · Fable", 8, 2 * 24 * 60 + 20 * 60)];
@@ -222,7 +225,7 @@ export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date
   const reading = (instanceId: string, roles: string[], models: string[], windows: WindowReading[]): ProviderReading => {
     const over = windows.filter((w) => w.over);
     const latest = over.at(0);
-    return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) is at ${latest.usedPercent}%, threshold ${latest.threshold}%`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
+    return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) has ${latest.leftPercent}% left, holds at ${latest.thresholdLeft}% left`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
   };
   const cursor: ProviderReading = { instanceId: "cursor", roles: ["reviewer"], models: ["grok-4.6"], verdict: "unknown", reason: `${NOT_MEASURED} (unsupported)`, checkedAt: null, windows: [], pauseWindow: null, resumeAt: null, blindSince: null };
   return buildView([reading("Claude_Everix", ["coordinator", "worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], claude), reading("codex", ["worker.task"], ["gpt-6-luna"], codex), cursor], DEFAULT_LIMITS, t3, pauses, now);

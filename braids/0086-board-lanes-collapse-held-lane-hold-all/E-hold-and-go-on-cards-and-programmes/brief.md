@@ -49,6 +49,7 @@ Expected size: about 550 lines in 12 files, tests included.
 - A thread never answers `Held:`: it stays listed as still working with its link (test).
 - Go while the holding count runs: the count stops, the record is cleared, go texts go to those already told (test).
 - A braid with a limit pause and a hold: Go clears the hold only; the limit pause stays (test).
+- A hold placed over a running limit pause: today `braid pause --hold` and `--programme` replace the limit record, so after Go the paused agents get no resume text (review of #415). Settle it: keep the limit record under the hold (as the board steerer already does), or send the go texts to the agents the limit pause reached (test).
 
 ## Completion
 

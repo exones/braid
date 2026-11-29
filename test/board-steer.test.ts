@@ -401,7 +401,7 @@ test("at the reset plus the buffer the board re-checks: still over keeps the rec
   assert.equal(t3.resumes().length, 0, "no agent is resumed before the PM runs braid resume --limit");
   const ask = t3.texts().slice(texts);
   assert.deepEqual(ask.map((c) => c.args[2]), ["pm-1"], "one message, to the PM, once");
-  assert.equal(ask[0]?.input, "The window is open again (its resume time came): claude reads Session 3%. Paused braid: 0070. Resume each, in your order: braid resume <number> --limit (it clears the board's record and sends each agent its resume text by code). No reply is needed.");
+  assert.equal(ask[0]?.input, "The window is open again (its resume time came): claude reads Session 97% left. Paused braid: 0070. Resume each, in your order: braid resume <number> --limit (it clears the board's record and sends each agent its resume text by code). No reply is needed.");
   assert.equal(records(root).length, 1, "the record stays until the PM resumes it");
   assert.match(pause.pauseView(records(root)[0], clock.now).note, /^asked the PM to resume at \d\d:\d\d$/);
   // The PM's braid resume --limit: each thread its resume text by code, the PM none, the record cleared.
@@ -443,7 +443,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   assert.equal(t3b.resumes().filter((c) => c.args[2] === WORK).length, 8, "retried at each refresh, past the old give-up of 5");
   const view = pause.pauseView(r, clock.now);
   assert.equal(view.state, "due");
-  assert.equal(view.text, `Paused: claude Session 98%; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
+  assert.equal(view.text, `Paused: claude Session 2% left; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
   assert.match(view.note, /^retried at each refresh · last try \d\d:\d\d · 1 of 2 agents reached$/);
   failSend.clear();
   await b.tick();
@@ -464,7 +464,7 @@ test("a weekly window is pushed once at high priority and reads Needs You until 
   assert.deepEqual([weekly?.title, weekly?.priority], ["claude weekly limit: needs you", "high"]);
   assert.match(weekly?.body ?? "", /move coordinator to another provider in BRAID\.md models/);
   const need = pause.limitNeed(r, NOW);
-  assert.match(need?.text ?? "", /^Weekly limit: claude Weekly 96% until .*Wait for the reset, or move its roles/);
+  assert.match(need?.text ?? "", /^Weekly limit: claude Weekly 4% left until .*Wait for the reset, or move its roles/);
   assert.equal(pause.limitNeed(r, new Date(Date.parse(r.resumeAt) + MIN)), null, "not after the reset");
 });
 
@@ -680,7 +680,7 @@ test("Resume now on a PM-run braid sends the PM one message and nothing else unt
   await b.tick();
   assert.equal(t3.resumes().length, 0, "no agent hears from the board");
   assert.deepEqual(t3.texts().map((c) => c.args[2]), ["pm-1"]);
-  assert.match(t3.texts()[0]?.input ?? "", /^Resume now, from the board \(the user asked\): claude reads Session 98%\. Paused braid: 0070\. Resume each, in your order: braid resume <number> --limit/);
+  assert.match(t3.texts()[0]?.input ?? "", /^Resume now, from the board \(the user asked\): claude reads Session 2% left\. Paused braid: 0070\. Resume each, in your order: braid resume <number> --limit/);
   assert.match(pause.pauseView(records(root)[0], NOW).note, /^asked the PM to resume at \d\d:\d\d$/);
   // Asked again from the programme's card: one more message, still none to the agents.
   const plan = async () => ({ programmes: [{ slug: "reliability", braids: ["0070", "0071"] }] });
@@ -715,7 +715,7 @@ test("a fresh reading under the threshold resumes early, before the resume time;
   await b.tick();
   assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK]);
   assert.deepEqual(records(root), []);
-  assert.deepEqual([b.pushes.at(-1)?.title, b.pushes.at(-1)?.body], ["claude resumed", "Session at 40% after the reset. 0070 goes on."]);
+  assert.deepEqual([b.pushes.at(-1)?.title, b.pushes.at(-1)?.body], ["claude resumed", "Session at 60% left after the reset. 0070 goes on."]);
 });
 
 test("a pause whose window no longer applies resumes at the next refresh, and its old steering banner goes with the record", async () => {
@@ -933,13 +933,13 @@ test("every percent shown is a whole number, also for cursor's unrounded values"
   cache(caches, "codex", 20, NOW);
   cache(caches, "claude", 70.4969465, NOW, 67.560833);
   const p = stateOfProvider(root, caches, NOW, "claude");
-  assert.match(chipTitle(p, NOW), /Session 70% of 90%, Weekly 68% of 90%/);
+  assert.match(chipTitle(p, NOW), /30% left of the session, holds at 10% left[^]*32% left of the week, holds at 10% left/);
   const cli = limitsCommand(root, ["claude"], { caches, now: NOW }).stdout;
-  assert.match(cli, /\b70%/);
+  assert.match(cli, /\b30% left/);
   assert.doesNotMatch(cli, /70\.4969/);
   const record = { braid: "0070", provider: "claude", window: "five_hour", label: "Session", usedPercent: 73.21908396946564, resetsAt: null, resumeAt: iso(30), task: null, thread: "", by: "board", at: iso(0) };
-  assert.equal(pause.usage(record), "claude Session 73%");
-  assert.match(steer.limitPush("extended", [record], NOW)?.body ?? "", /Session 73% at the resume time/);
+  assert.equal(pause.usage(record), "claude Session 27% left");
+  assert.match(steer.limitPush("extended", [record], NOW)?.body ?? "", /Session 27% left at the resume time/);
 });
 
 // ---- 0074/H: a failed pause's Needs You card has Resume now; a Done braid's board record goes with no send.
