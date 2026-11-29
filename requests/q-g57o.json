@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T09:06:11.483Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T09:20:45.394Z",
+      "by": "user",
+      "text": "A. A: FYI on the board and in the docs, inside 0084 (about +1 hour)"
     }
   ]
 }
