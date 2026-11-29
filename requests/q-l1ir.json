@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-11-29T09:34:34.604Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T09:36:06.941Z",
+      "by": "user",
+      "text": "merge please"
     }
   ]
 }
