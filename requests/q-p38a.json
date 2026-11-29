@@ -1,0 +1,25 @@
+{
+  "code": "q-p38a",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Use less: change the models per role?",
+  "context": "Where the usage seems to go, from watching (not measured):\n- Coordinators (Opus, medium) are the biggest consumer. They wake on every event and carry their whole history: 0084's coordinator is past 100 turns, and each wake re-reads more.\n- Mechanical steps (merging main into a braid, a label rename) run on the same worker settings as real work.\n- Workers (Sonnet), steering (Haiku) and reviewers look right-sized.\n\n- A: on the next S or M braid, try its coordinator on Sonnet 5.5 (medium) and compare its slips and usage with an Opus one. Keep Opus for L braids and spikes. A one-line change to BRAID.md, which you merge.\n- B: A, plus a small item so a coordinator starts each strand with a fresh context (it reads the braid's status and log instead of its long history), and mechanical strands run at low effort.\n- C: keep things as they are for now.\n\nPM recommends B: A is the quick saving, the fresh context is likely the bigger one.",
+  "options": [
+    "A: try Sonnet coordinators on S/M braids",
+    "B: A plus fresh-context coordinators and low effort for mechanical steps",
+    "C: keep as is"
+  ],
+  "words": "spicy anchor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T09:28:17.837Z",
+      "by": "pm"
+    }
+  ]
+}
