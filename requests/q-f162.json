@@ -1,0 +1,22 @@
+{
+  "code": "q-f162",
+  "item": "0084",
+  "kind": "review",
+  "text": "review PR #412 at a0061f2",
+  "words": "warm camel",
+  "by": "coordinator",
+  "thread": "mcp:launch:fb5fcd743ad7d6c3cb1795e068f1d43a36e1e52e42fd421781fe11b7d4603838",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:412",
+  "pr": 412,
+  "head": "a0061f2248fa855f9ef3c320584d4dac3a3e8eb5",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T12:09:55.523Z",
+      "by": "coordinator"
+    }
+  ]
+}
