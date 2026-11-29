@@ -164,8 +164,6 @@ test("braid ask --context-file - reads the context from standard input", () => {
   const home = join(scratch, `home-${Math.random().toString(36).slice(2)}`);
   mkdirSync(home);
   const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData"), LOCALAPPDATA: join(home, "Local"), XDG_CONFIG_HOME: join(home, ".config"), GH_TOKEN: "", GH_HOST: "invalid.example" };
-  // No thread, so the CLI asks T3 nothing.
-  delete (env as NodeJS.ProcessEnv)["T3CODE_THREAD_ID"];
   const r = spawnSync(process.execPath, [cli, "ask", "0002", "Which rule?", "--option", "Half-up", "--context-file", "-"], { cwd: w.root, env, encoding: "utf8", input: "From **stdin**\n\nsecond paragraph\n" });
   assert.equal(r.status, 0, r.stderr);
   git(w.root, "fetch", "-q", "origin");

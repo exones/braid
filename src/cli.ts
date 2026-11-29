@@ -327,7 +327,7 @@ async function main(argv: readonly string[]): Promise<void> {
   } catch (error) {
     if (error instanceof ThreadRefusal) {
       process.stderr.write(`error: ${error.message}\n`);
-      process.exitCode = 2;
+      process.exitCode = 1;
       return;
     }
     throw error;

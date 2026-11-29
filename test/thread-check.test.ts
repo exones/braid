@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
-type Found = { known: boolean; suggested?: string | null } | null;
+type Found = { known: boolean; suggested?: string | null } | { why: string };
 type Lookup = (id: string) => Promise<Found>;
 const { checkThread, signedInLookup } = (await load("../dist/commands/thread-check.js")) as {
   checkThread: (command: string, args: string[], env: object, lookup: Lookup) => Promise<string | null>;
@@ -29,7 +29,7 @@ function t3(known: string[], hints = false) {
 }
 
 /** A lookup that gets no answer. */
-const silent: Lookup = async () => null;
+const silent: Lookup = async () => ({ why: "T3 is down" });
 
 test("an id T3 has is accepted with one lookup", async () => {
   for (const id of [FULL, BARE, `mcp:launch:${"a".repeat(64)}`]) {
@@ -63,8 +63,24 @@ test("the host's own id answers without T3: given in full it passes, cut short i
   assert.deepEqual(s.asked, []);
 });
 
+test("the host's own id in another wrong form is refused without T3", async () => {
+  const s = t3([]);
+  const delegated = "thread:delegated-task:command%3Amcp%3Aabc%3Adelegate-task%3Adef";
+  const hash = "a".repeat(64);
+  const cases: [given: string, host: string][] = [
+    [FULL, BARE],
+    [hash, `mcp:launch:${hash}`],
+    [delegated.slice("thread:".length), delegated],
+    [delegated.slice("thread:delegated-task:".length), delegated],
+  ];
+  for (const [given, host] of cases) {
+    await assert.rejects(checkThread("ask", ["--thread", given], { T3CODE_THREAD_ID: host }, s.lookup), (e: Error) => e.message.includes(`did you mean ${host}? `), given);
+  }
+  assert.deepEqual(s.asked, []);
+});
+
 test("without an answer the id passes; only a bare uuid is warned about", async () => {
-  assert.match((await checkThread("ask", ["--thread", BARE], {}, silent)) ?? "", new RegExp(`^warning: --thread ${BARE} couldn't be checked.*${FULL}`));
+  assert.match((await checkThread("ask", ["--thread", BARE], {}, silent)) ?? "", new RegExp(`^warning: --thread ${BARE} couldn't be checked \\(T3 is down\\).*${FULL}`));
   assert.equal(await checkThread("ask", ["--thread", FULL], {}, silent), null);
 });
 
@@ -87,29 +103,30 @@ test("the signed-in lookup reads T3's answer over MCP", async () => {
   assert.deepEqual(await lookup(rpc({ structuredContent: { thread: { threadId: BARE } } })), { known: true });
   const gone = { isError: true, structuredContent: { code: "thread_not_found", message: `Thread ${BARE} is no longer available. Did you mean \`${FULL}\`?` } };
   assert.deepEqual(await lookup(rpc(gone)), { known: false, suggested: FULL });
-  assert.equal(await lookup(rpc({ isError: true, structuredContent: { code: "internal_error", message: "broke" } })), null);
+  assert.match(JSON.stringify(await lookup(rpc({ isError: true, structuredContent: { code: "internal_error", message: "broke" } }))), /not running or unreachable/);
 });
 
-test("signed out, access cli, no store, unreachable or slow: no answer", async () => {
+test("signed out, access cli, no store, refused, unreachable or slow: no answer, saying why", async () => {
   let calls = 0;
   const fetch = async () => {
     calls++;
     throw new Error("refused");
   };
-  const ask = (options: object) => signedInLookup({ settings: auto, fetch, ...options })(BARE);
-  assert.equal(await ask({ store: memoryStore(null) }), null);
-  assert.equal(await ask({ store: memoryStore("none") }), null);
-  assert.equal(await ask({ store: memoryStore({ ...entry, expiresAt: "2000-01-01T00:00:00Z" }) }), null);
-  assert.equal(await ask({ store: memoryStore(entry), settings: () => ({ access: "cli", localOnly: true }) }), null);
+  const why = async (options: object) => ((await signedInLookup({ settings: auto, fetch, ...options })(BARE)) as { why: string }).why;
+  assert.match(await why({ store: memoryStore(null) }), /braid t3 login/);
+  assert.match(await why({ store: memoryStore("none") }), /secret store/);
+  assert.match(await why({ store: memoryStore({ ...entry, expiresAt: "2000-01-01T00:00:00Z" }) }), /braid t3 login/);
+  assert.match(await why({ store: memoryStore(entry), settings: () => ({ access: "cli", localOnly: true }) }), /braid t3 set --access auto/);
   assert.equal(calls, 0);
-  assert.equal(await ask({ store: memoryStore(entry) }), null);
-  assert.equal(await ask({ store: { read: () => new Promise(() => {}) }, timeoutMs: 20 }), null);
+  assert.match(await why({ store: memoryStore(entry), fetch: async () => new Response("", { status: 401 }) }), /refused the sign-in/);
+  assert.match(await why({ store: memoryStore(entry) }), /unreachable/);
+  assert.match(await why({ store: { read: () => new Promise(() => {}) }, timeoutMs: 20 }), /within 0\.02 s/);
 });
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-thread-check-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
-test("the CLI exits 2 on a wrong id, before the command runs", () => {
+test("the CLI exits 1 on a wrong id, before the command runs", () => {
   // A home of its own with `access: cli`, so neither the secret store nor T3 is asked.
   const home = join(scratch, "home");
   mkdirSync(join(home, ".braid"), { recursive: true });
@@ -117,6 +134,6 @@ test("the CLI exits 2 on a wrong id, before the command runs", () => {
   const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
   const env = { ...process.env, HOME: home, USERPROFILE: home, T3CODE_THREAD_ID: FULL };
   const r = spawnSync(process.execPath, [cli, "ask", "0001", "x", "--thread", BARE], { cwd: scratch, env, encoding: "utf8" });
-  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.status, 1, r.stderr);
   assert.equal(r.stderr, `error: --thread ${BARE}: T3 has no such thread; did you mean ${FULL}? Pass the full id; nothing changed\n`);
 });
