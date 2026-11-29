@@ -1,0 +1,26 @@
+{
+  "code": "q-6ozi",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Website: hosting and tech (with Astro explained)?",
+  "context": "You asked about Astro.\n- Astro is a static site builder: you write pages in .astro files (HTML with a small script block at the top), or in Markdown, and it builds plain HTML and CSS. By default it ships no JavaScript to the browser; a piece that needs it (an animation, a toggle) gets its own small script, and React, Vue or Svelte components can be used there if wanted (\"islands\").\n- It fits GitHub Pages: an official GitHub Action builds and publishes on each merge.\n- Why it may suit braid: Starlight, Astro's docs theme, could later publish the repository's docs/*.md as a searchable docs site next to the landing page, with no rewrite.\n- The cost: a build step and npm packages for the site (kept in their own folder, apart from the CLI's dependencies), and one more tool to keep updated.\n- Plain HTML is simpler today; Astro pays off once there are several pages or docs.\n\n- A: GitHub Pages, a plain static page now (moving to Astro later is easy).\n- B: GitHub Pages, Astro from the start (ready for the docs).\n- C: Vercel with Next.js.\n- D: decide later.\nPM recommends B, since you are heading for a release and outsiders will need the docs online.",
+  "options": [
+    "A: GitHub Pages, plain static page",
+    "B: GitHub Pages, Astro",
+    "C: Vercel with Next.js",
+    "D: decide later"
+  ],
+  "words": "mighty monkey",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:40:50.004Z",
+      "by": "pm"
+    }
+  ]
+}
