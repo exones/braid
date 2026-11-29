@@ -50,6 +50,18 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
 - Fable's review (4bwm): derive the hold from one place, don't add a third; plan row states could be derived from the lanes.
 - Programme rules (the user): "don't overblow skills, try to see how to make easier, don't create spaghetti states and lean more to reliable calls like with requests". So a hold is one record kind in `.braid/pauses.json`, sent and counted by code with the pause machinery 0074/C built; no new store.
 - Added on Go (the user, 2026-11-28, sent by the PM): a "Long turn" mark in the attention lane for a turn running far longer than usual (0086/A draws it, 0086/D builds it); no idle nudges while a coordinator waits on a PR it watches, and fewer hourly reminders (0086/J).
+- The user approved 0086/A's mockups (noisy-window-y3af, 2026-11-29: "approved, with corrections for the build (no new mockups)"). These answers bind B to G:
+  - Lane order: Needs You, To Review, Working, Held, To Do, Done (Held right of Working).
+  - To Review holds only what waits on the user's own review: not an item the PM is still checking, and not one that will never reach the user. Those show elsewhere, for example in Working with a "PM checking" mark.
+  - Q1 (muddy-candle-09u1), A: a held braid with a PR to merge or a question for the user sits in Held with a mark, and its question stays in the Questions panel.
+  - Q2 (proud-bridge-4ni7), the user's own answer: only Needs You and To Review start open; Working, Held, To Do and Done start collapsed ("the user mostly wants to see where they are needed").
+  - Q3 (cheerful-pillow-iq75), A: braids paused for a provider limit sit in Held under their own heading, "Paused for a limit".
+  - Q4 (green-river-lknf), A: the programmes panel's Working group starts collapsed, like Held/Paused and Finished.
+  - Q5 (thirsty-wagon-98fn), A: chips on one line, `S 85% · W 20%`, with a bar under each number (frame 9a).
+  - Q6 (snowy-piano-e4tv), A: the user's Go on a braid the PM holds releases it and tells the PM and the coordinator.
+  - Q7 (fresh-table-s3xy), A: Go all releases only the holds that Hold all made; earlier holds and limit pauses stay.
+  - Q8 (thirsty-kettle-17lp, when a turn is a Long turn) and Q9 (snowy-cactus-z8rz, whether a Long turn pushes) are still open; 0086/D gets the answers.
+  - As drawn: Hold appears only on braids that have a thread; a braid moves to Held as soon as Hold is pressed, and its card lists the threads still working; a Long turn only shows a mark (no interrupt, no new buttons).
 - Out to 0080 (P27, held on the user's sign-in mockup verdict q-nxp6) and 0083's T3 read findings: Hold interrupting every running thread found through T3's thread list, Resume retrying until T3 answers, MCP events instead of the 30 s poll, the sign-in expiry warning. P5 works with today's `t3 thread send` (a send to a busy thread queues behind its turn) and leaves a seam for 0080: one function that delivers a hold or go text to a thread, which 0080 can replace by an interrupt.
 - UI items: mockups on the board's own test data first (`src/board/demo.ts`, `braid board --demo`, never port 7800 or the real `~/.braid`); the worker stops for the user's look before building (0086/A; B, D, E, F and G build what it approved).
 - Subagents get no parent context: each brief says what its worker needs.
