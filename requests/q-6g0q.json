@@ -27,6 +27,25 @@
       "at": "2026-11-29T16:18:28.880Z",
       "by": "pm",
       "text": "PM recommends A: the structure follows your outline; the five storyboards each open on the life without braid and show one advantage in 10-12 s; the copy is honest about what needs the board, Tailscale and ntfy. The skeleton is linked in the PM chat."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T17:06:58.715Z",
+      "by": "user",
+      "text": "B: change these, then show the skeleton again:\n1. Sub-headline: the attention board. Requests from agents pop up only when they really need you; that is one of braid's main features.\n2. Near the top: everything lives in Git, no database.\n3. \"What it solves\" must make the programme manager clear: it runs several work streams at once.\n4. One main animation (10-15 s), the hierarchy as a living schema: the user gives a goal; the PM breaks it into braids (programme items); braids break into strands; workers and reviewers execute, review and post questions; questions pop up on the board; the user answers on the board; the work goes on. It merges scenes 3 and 4, with the PM added. The other scenes can stay, since together they cover this well.\n5. A new screen: T3 on the left (threads working with the providers), the braid board on the right (the software development organisation and orchestration layer), and the connection between them.\n6. Stopping everything is not a main problem it solves (see early-violin-aacp).\n7. The logline: see fresh-window-avlh.\n8. Animation technology: the user asked for options (React-based animation libraries and others), on the board separately; wait for that answer before the mockups."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:06:58.717Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:06:58.717Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
