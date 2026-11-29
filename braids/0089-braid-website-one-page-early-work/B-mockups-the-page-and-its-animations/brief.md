@@ -47,3 +47,12 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
 - [ ] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+Step 1 only (design directions); step 2 starts after the user's pick.
+
+1. Three directions in `design/site-mockups/directions.html`: A close to the brand (Ledger Navy, Strand Violet, Poppins, Cascadia Code), B a warm "logbook" look with a serif headline, C a dark-first "operations console". The logo keeps its own colours in all three (design/README.md forbids recolouring).
+2. Each: name, mood, light and dark samples (hero with the approved copy, one board card on the skeleton's made-up data), hex palette, typefaces with licences and weight, contrast of every text/background pair.
+3. Fonts self-hosted as latin woff2 subsets in `design/site-mockups/fonts/`, with their OFL texts; contrast computed by a scratch script from the same values the page uses.
+4. PNG renders with headless Edge/Chrome, gate, report.md, draft PR into the braid branch, stop.

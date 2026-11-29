@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>braid website: design directions</title>
+<style>
+@font-face { font-family: "bm-poppins"; font-weight: 400; font-display: swap; src: url("fonts/poppins-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "bm-poppins"; font-weight: 600; font-display: swap; src: url("fonts/poppins-latin-600.woff2") format("woff2"); }
+@font-face { font-family: "bm-poppins"; font-weight: 700; font-display: swap; src: url("fonts/poppins-latin-700.woff2") format("woff2"); }
+@font-face { font-family: "bm-cascadia"; font-weight: 400; font-display: swap; src: url("fonts/cascadia-code-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "bm-newsreader"; font-weight: 600; font-display: swap; src: url("fonts/newsreader-latin-600.woff2") format("woff2"); }
+@font-face { font-family: "bm-sourcesans"; font-weight: 400; font-display: swap; src: url("fonts/source-sans-3-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "bm-sourcesans"; font-weight: 600; font-display: swap; src: url("fonts/source-sans-3-latin-600.woff2") format("woff2"); }
+@font-face { font-family: "bm-plexmono"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-mono-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "bm-grotesk"; font-weight: 400; font-display: swap; src: url("fonts/space-grotesk-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "bm-grotesk"; font-weight: 700; font-display: swap; src: url("fonts/space-grotesk-latin-700.woff2") format("woff2"); }
+@font-face { font-family: "bm-jetbrains"; font-weight: 400; font-display: swap; src: url("fonts/jetbrains-mono-latin-400.woff2") format("woff2"); }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px 40px; background: #E4E6EB; color: #151A23; font: 14px/1.45 system-ui, sans-serif; }
+p, h1, h2, h3, h4 { margin: 0; }
+.intro { max-width: 1760px; margin: 0 auto 20px; }
+.intro h1 { font-size: 24px; margin-bottom: 4px; }
+main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(6, auto); gap: 14px 20px; max-width: 1760px; margin: 0 auto; }
+.dir { display: grid; grid-row: span 6; grid-template-rows: subgrid; min-width: 0; }
+.dir > header, .dir > section { background: #fff; border-radius: 8px; padding: 14px 16px; }
+.dir > header h2 { font-size: 20px; }
+.mood { font-size: 15px; font-weight: 600; margin: 4px 0; }
+.note { color: #454D5C; }
+.part { font-size: 14px; margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; font-weight: 400; padding: 3px 6px 3px 0; border-bottom: 1px solid #E4E6EB; vertical-align: middle; }
+thead th { font-weight: 600; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.swatch { display: inline-block; width: 18px; height: 18px; border: 1px solid #0003; border-radius: 4px; margin-right: 6px; vertical-align: middle; }
+.pair { display: inline-block; padding: 0 5px; border: 1px solid #0002; border-radius: 3px; font-weight: 600; }
+.faces { list-style: none; margin: 0; padding: 0; }
+.faces li { margin-bottom: 10px; }
+.specimen { font-size: 20px; }
+.faces a { color: #3F2A9E; }
+
+/* Samples: colours and typefaces come from the direction's variables only. */
+.sample { background: var(--bg); color: var(--text); font-family: var(--body); border-radius: 8px; padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mode { font: 600 11px/1 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.logo { width: 150px; height: auto; }
+.nav { color: var(--accent); font-weight: 600; }
+.kicker { color: var(--accent); font-weight: 600; margin-top: 6px; }
+.hero { display: flex; gap: 14px; align-items: center; }
+.hero h3 { flex: 1; font-family: var(--head); font-size: 31px; font-weight: 700; line-height: 1.18; text-wrap: balance; }
+.symbol { width: 128px; height: auto; flex: none; }
+.sub { font-size: 16px; line-height: 1.55; }
+.whom { color: var(--muted); }
+.cmd { font-family: var(--mono); font-size: 13.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; align-self: flex-start; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.button { font-weight: 600; padding: 9px 18px; border: 1px solid var(--line); border-radius: 999px; }
+.button.primary { background: var(--btn); color: var(--btnText); border-color: var(--btn); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.id { font-family: var(--mono); color: var(--strand); }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--muted); }
+.state { margin-left: auto; font-weight: 600; }
+.card h4 { font-family: var(--head); font-size: 19px; font-weight: 600; }
+.progress { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.track { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.track span { display: block; width: 50%; height: 100%; background: var(--ok); }
+.question { background: var(--needsBg); border-left: 4px solid var(--needs); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ask { color: var(--needs); font-weight: 600; font-size: 15px; }
+.options { display: flex; flex-wrap: wrap; gap: 8px; }
+.options span { border: 1px solid var(--needs); border-radius: 999px; padding: 3px 12px; font-size: 13.5px; }
+.meta { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; background: var(--surface); border-radius: 8px; padding: 6px 12px; }
+.legend .strand { color: var(--strand); } .needs { color: var(--needs); } .legend .ok { color: var(--ok); } .legend .bad { color: var(--bad); }
+
+.dir-a { --head: "bm-poppins", system-ui, sans-serif; --body: "bm-poppins", system-ui, sans-serif; --mono: "bm-cascadia", ui-monospace, monospace; }
+.dir-a .light { --bg: #FFFFFF; --surface: #F4F2FB; --line: #DDD8EE; --text: #082A48; --muted: #5A6B80; --accent: #7835EF; --btn: #7835EF; --btnText: #FFFFFF; --strand: #7835EF; --needs: #8A4B00; --needsBg: #FFF3DC; --ok: #0B6E63; --bad: #B3261E; }
+.dir-a .dark { --bg: #061F36; --surface: #082A48; --line: #1E466B; --text: #F4F2FB; --muted: #A9B9CC; --accent: #A27BFF; --btn: #A27BFF; --btnText: #061F36; --strand: #A27BFF; --needs: #FFC266; --needsBg: #33280F; --ok: #4FD1BE; --bad: #FF9B94; }
+.dir-b { --head: "bm-newsreader", system-ui, sans-serif; --body: "bm-sourcesans", system-ui, sans-serif; --mono: "bm-plexmono", ui-monospace, monospace; }
+.dir-b .light { --bg: #F8F3E8; --surface: #FFFCF4; --line: #D8CDB4; --text: #14243A; --muted: #5D574A; --accent: #5B27C4; --btn: #082A48; --btnText: #FFFCF4; --strand: #5B27C4; --needs: #7F4700; --needsBg: #FAEBC4; --ok: #1F6B4A; --bad: #A32A1C; }
+.dir-b .dark { --bg: #171510; --surface: #221F17; --line: #443D2D; --text: #F1EADA; --muted: #B7AE9A; --accent: #B9A0FF; --btn: #F1EADA; --btnText: #171510; --strand: #B9A0FF; --needs: #F2BE62; --needsBg: #362A0F; --ok: #7FCBA2; --bad: #FF9A86; }
+.dir-c { --head: "bm-grotesk", system-ui, sans-serif; --body: "bm-grotesk", system-ui, sans-serif; --mono: "bm-jetbrains", ui-monospace, monospace; }
+.dir-c .light { --bg: #EEF1F5; --surface: #FFFFFF; --line: #C9D2DF; --text: #0B1220; --muted: #475266; --accent: #00684F; --btn: #0B1220; --btnText: #5CF2C0; --strand: #6324D9; --needs: #8A4600; --needsBg: #FFEFD1; --ok: #00684F; --bad: #B4172F; }
+.dir-c .dark { --bg: #080C14; --surface: #111827; --line: #27344D; --text: #E8EEF8; --muted: #9AA8BF; --accent: #3EE6B0; --btn: #3EE6B0; --btnText: #06110D; --strand: #AD8CFF; --needs: #FFB84D; --needsBg: #2F2308; --ok: #3EE6B0; --bad: #FF8A93; }
+
+/* B, Logbook: paper rules and square corners. */
+.dir-b .hero h3 { font-weight: 600; font-size: 35px; line-height: 1.12; }
+.dir-b .sub { font-size: 17.5px; }
+.dir-b .sample { font-size: 15.5px; }
+.dir-b .bar { border-bottom: 3px double var(--line); }
+.dir-b .kicker { letter-spacing: .12em; text-transform: uppercase; font-size: 13px; }
+.dir-b .cmd, .dir-b .button, .dir-b .options span, .dir-b .chip, .dir-b .legend { border-radius: 2px; }
+.dir-b .card { border-radius: 2px; border-top: 3px double var(--text); }
+.dir-b .card h4 { font-size: 22px; }
+.dir-b .question { border-radius: 0; }
+
+/* C, Control room: faint grid, mono labels, tight corners. */
+.dir-c .sample { background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+.dir-c .hero h3 { letter-spacing: -.015em; }
+.dir-c .kicker, .dir-c .nav, .dir-c .state { font-family: var(--mono); font-weight: 400; font-size: 13px; }
+.dir-c .cmd::before { content: "› "; color: var(--accent); }
+.dir-c .button, .dir-c .cmd, .dir-c .chip, .dir-c .options span, .dir-c .legend { border-radius: 4px; }
+.dir-c .card { border-radius: 6px; border-top: 2px solid var(--needs); }
+.dir-c .question { border-radius: 4px; }
+
+@media (max-width: 1250px) {
+  main { grid-template-columns: minmax(0, 620px); justify-content: center; grid-template-rows: none; }
+  .dir { grid-row: auto; grid-template-rows: none; gap: 14px; margin-bottom: 24px; }
+}
+@media (max-width: 520px) {
+  .hero { flex-direction: column; align-items: flex-start; }
+  .symbol { width: 150px; align-self: center; }
+}
+</style>
+</head>
+<body>
+<div class="intro">
+<h1>braid website: pick a design direction</h1>
+<p>Three directions for colours and typography, each shown with the approved headline and one board card on made-up data, in light and dark. The logo keeps its own colours in all three. A draft for the pick, not part of the site; the layout of the page comes after it.</p>
+</div>
+<main>
+<article class="dir dir-a">
+<header><h2>A. Ledger</h2><p class="mood">Calm, exact and trustworthy: the brand as it is today.</p><p class="note">Closest to design/. Ledger Navy text, Strand Violet actions, Mist cards, the brand typefaces, soft corners.</p></header>
+<div class="sample light">
+  <p class="mode">Light</p>
+  <div class="bar"><img class="logo" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid"><span class="nav">GitHub</span></div>
+  <p class="kicker">braid · early work</p>
+  <div class="hero">
+    <h3>Your own dev team that comes to you only when it really needs you.</h3>
+    <img class="symbol" src="../logo/svg/braid-symbol-color.svg" alt="">
+  </div>
+  <p class="sub">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+  <p class="whom">For developers who already run AI coding agents.</p>
+  <p class="cmd">braid: add dark mode</p>
+  <p class="buttons"><span class="button primary">View on GitHub</span><span class="button">See how it works</span></p>
+  <div class="card">
+    <p class="row"><span class="id">0043</span><span class="chip">tier:M</span><span class="state needs">● Needs you</span></p>
+    <h4>Overdue reminders</h4>
+    <p class="progress"><span class="track"><span></span></span><span>1/2</span></p>
+    <div class="question">
+      <p class="ask">Charge a late fee on overdue invoices?</p>
+      <p class="options"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></p>
+      <p class="meta">green-otter-4m2p · blocks 0043/B</p>
+    </div>
+  </div>
+  <p class="legend"><span class="strand">● strand</span><span class="needs">● needs you</span><span class="ok">● working, done</span><span class="bad">● failed</span></p>
+</div>
+<div class="sample dark">
+  <p class="mode">Dark</p>
+  <div class="bar"><img class="logo" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid"><span class="nav">GitHub</span></div>
+  <p class="kicker">braid · early work</p>
+  <div class="hero">
+    <h3>Your own dev team that comes to you only when it really needs you.</h3>
+    <img class="symbol" src="../logo/svg/braid-symbol-reversed.svg" alt="">
+  </div>
+  <p class="sub">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+  <p class="whom">For developers who already run AI coding agents.</p>
+  <p class="cmd">braid: add dark mode</p>
+  <p class="buttons"><span class="button primary">View on GitHub</span><span class="button">See how it works</span></p>
+  <div class="card">
+    <p class="row"><span class="id">0043</span><span class="chip">tier:M</span><span class="state needs">● Needs you</span></p>
+    <h4>Overdue reminders</h4>
+    <p class="progress"><span class="track"><span></span></span><span>1/2</span></p>
+    <div class="question">
+      <p class="ask">Charge a late fee on overdue invoices?</p>
+      <p class="options"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></p>
+      <p class="meta">green-otter-4m2p · blocks 0043/B</p>
+    </div>
+  </div>
+  <p class="legend"><span class="strand">● strand</span><span class="needs">● needs you</span><span class="ok">● working, done</span><span class="bad">● failed</span></p>
+</div>
+<section><h3 class="part">Palette</h3><table><thead><tr><th>Role</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><th scope="row">Page background</th><td><span class="swatch" style="background:#FFFFFF"></span><code>#FFFFFF</code></td><td><span class="swatch" style="background:#061F36"></span><code>#061F36</code></td></tr>
+<tr><th scope="row">Cards and code</th><td><span class="swatch" style="background:#F4F2FB"></span><code>#F4F2FB</code></td><td><span class="swatch" style="background:#082A48"></span><code>#082A48</code></td></tr>
+<tr><th scope="row">Borders, rules</th><td><span class="swatch" style="background:#DDD8EE"></span><code>#DDD8EE</code></td><td><span class="swatch" style="background:#1E466B"></span><code>#1E466B</code></td></tr>
+<tr><th scope="row">Text</th><td><span class="swatch" style="background:#082A48"></span><code>#082A48</code></td><td><span class="swatch" style="background:#F4F2FB"></span><code>#F4F2FB</code></td></tr>
+<tr><th scope="row">Secondary text</th><td><span class="swatch" style="background:#5A6B80"></span><code>#5A6B80</code></td><td><span class="swatch" style="background:#A9B9CC"></span><code>#A9B9CC</code></td></tr>
+<tr><th scope="row">Links, small line</th><td><span class="swatch" style="background:#7835EF"></span><code>#7835EF</code></td><td><span class="swatch" style="background:#A27BFF"></span><code>#A27BFF</code></td></tr>
+<tr><th scope="row">Primary button</th><td><span class="swatch" style="background:#7835EF"></span><code>#7835EF</code></td><td><span class="swatch" style="background:#A27BFF"></span><code>#A27BFF</code></td></tr>
+<tr><th scope="row">Button text</th><td><span class="swatch" style="background:#FFFFFF"></span><code>#FFFFFF</code></td><td><span class="swatch" style="background:#061F36"></span><code>#061F36</code></td></tr>
+<tr><th scope="row">Strand violet, ids</th><td><span class="swatch" style="background:#7835EF"></span><code>#7835EF</code></td><td><span class="swatch" style="background:#A27BFF"></span><code>#A27BFF</code></td></tr>
+<tr><th scope="row">Needs you</th><td><span class="swatch" style="background:#8A4B00"></span><code>#8A4B00</code></td><td><span class="swatch" style="background:#FFC266"></span><code>#FFC266</code></td></tr>
+<tr><th scope="row">Question box</th><td><span class="swatch" style="background:#FFF3DC"></span><code>#FFF3DC</code></td><td><span class="swatch" style="background:#33280F"></span><code>#33280F</code></td></tr>
+<tr><th scope="row">Working, done</th><td><span class="swatch" style="background:#0B6E63"></span><code>#0B6E63</code></td><td><span class="swatch" style="background:#4FD1BE"></span><code>#4FD1BE</code></td></tr>
+<tr><th scope="row">Failed</th><td><span class="swatch" style="background:#B3261E"></span><code>#B3261E</code></td><td><span class="swatch" style="background:#FF9B94"></span><code>#FF9B94</code></td></tr>
+</tbody></table></section>
+<section><h3 class="part">Contrast (WCAG 2.2, AA needs 4.5:1)</h3><table><thead><tr><th>Pair</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><th scope="row">Text on page background</th><td><span class="pair" style="color:#082A48;background:#FFFFFF">Aa</span> 14.6:1 AAA</td><td><span class="pair" style="color:#F4F2FB;background:#061F36">Aa</span> 15.0:1 AAA</td></tr>
+<tr><th scope="row">Text on cards and code</th><td><span class="pair" style="color:#082A48;background:#F4F2FB">Aa</span> 13.1:1 AAA</td><td><span class="pair" style="color:#F4F2FB;background:#082A48">Aa</span> 13.1:1 AAA</td></tr>
+<tr><th scope="row">Text on question box</th><td><span class="pair" style="color:#082A48;background:#FFF3DC">Aa</span> 13.3:1 AAA</td><td><span class="pair" style="color:#F4F2FB;background:#33280F">Aa</span> 13.0:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on page background</th><td><span class="pair" style="color:#5A6B80;background:#FFFFFF">Aa</span> 5.4:1 AA</td><td><span class="pair" style="color:#A9B9CC;background:#061F36">Aa</span> 8.3:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on cards and code</th><td><span class="pair" style="color:#5A6B80;background:#F4F2FB">Aa</span> 4.9:1 AA</td><td><span class="pair" style="color:#A9B9CC;background:#082A48">Aa</span> 7.3:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on question box</th><td><span class="pair" style="color:#5A6B80;background:#FFF3DC">Aa</span> 4.9:1 AA</td><td><span class="pair" style="color:#A9B9CC;background:#33280F">Aa</span> 7.2:1 AAA</td></tr>
+<tr><th scope="row">Links, small line on page background</th><td><span class="pair" style="color:#7835EF;background:#FFFFFF">Aa</span> 5.9:1 AA</td><td><span class="pair" style="color:#A27BFF;background:#061F36">Aa</span> 5.4:1 AA</td></tr>
+<tr><th scope="row">Links, small line on cards and code</th><td><span class="pair" style="color:#7835EF;background:#F4F2FB">Aa</span> 5.3:1 AA</td><td><span class="pair" style="color:#A27BFF;background:#082A48">Aa</span> 4.7:1 AA</td></tr>
+<tr><th scope="row">Button text on primary button</th><td><span class="pair" style="color:#FFFFFF;background:#7835EF">Aa</span> 5.9:1 AA</td><td><span class="pair" style="color:#061F36;background:#A27BFF">Aa</span> 5.4:1 AA</td></tr>
+<tr><th scope="row">Strand violet, ids on cards and code</th><td><span class="pair" style="color:#7835EF;background:#F4F2FB">Aa</span> 5.3:1 AA</td><td><span class="pair" style="color:#A27BFF;background:#082A48">Aa</span> 4.7:1 AA</td></tr>
+<tr><th scope="row">Needs you on question box</th><td><span class="pair" style="color:#8A4B00;background:#FFF3DC">Aa</span> 6.1:1 AA</td><td><span class="pair" style="color:#FFC266;background:#33280F">Aa</span> 9.0:1 AAA</td></tr>
+<tr><th scope="row">Needs you on cards and code</th><td><span class="pair" style="color:#8A4B00;background:#F4F2FB">Aa</span> 6.1:1 AA</td><td><span class="pair" style="color:#FFC266;background:#082A48">Aa</span> 9.1:1 AAA</td></tr>
+<tr><th scope="row">Working, done on cards and code</th><td><span class="pair" style="color:#0B6E63;background:#F4F2FB">Aa</span> 5.5:1 AA</td><td><span class="pair" style="color:#4FD1BE;background:#082A48">Aa</span> 7.8:1 AAA</td></tr>
+<tr><th scope="row">Failed on cards and code</th><td><span class="pair" style="color:#B3261E;background:#F4F2FB">Aa</span> 5.8:1 AA</td><td><span class="pair" style="color:#FF9B94;background:#082A48">Aa</span> 7.2:1 AAA</td></tr>
+</tbody></table></section>
+<section><h3 class="part">Typefaces, self-hosted (52 KB)</h3><ul class="faces">
+<li><p class="specimen" style="font-family:'bm-poppins'">Poppins: Aa Gg 0123 { } :</p><p>Headings 700, labels 600, body 400. <a href="fonts/poppins-OFL.txt">SIL Open Font License 1.1</a>. Google Fonts. 23 KB.</p></li>
+<li><p class="specimen" style="font-family:'bm-cascadia'">Cascadia Code: Aa Gg 0123 { } :</p><p>Commands, ids 400. <a href="fonts/cascadia-code-OFL.txt">SIL Open Font License 1.1</a>. microsoft/cascadia-code. 29 KB.</p></li>
+</ul></section>
+</article>
+<article class="dir dir-b">
+<header><h2>B. Logbook</h2><p class="mood">A well-kept logbook: warm paper, ink, and a serif that reads like a written record.</p><p class="note">Plays up "everything lives in Git": ruled lines, square corners, ink-navy buttons, violet kept for links and strands.</p></header>
+<div class="sample light">
+  <p class="mode">Light</p>
+  <div class="bar"><img class="logo" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid"><span class="nav">GitHub</span></div>
+  <p class="kicker">braid · early work</p>
+  <div class="hero">
+    <h3>Your own dev team that comes to you only when it really needs you.</h3>
+    <img class="symbol" src="../logo/svg/braid-symbol-color.svg" alt="">
+  </div>
+  <p class="sub">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+  <p class="whom">For developers who already run AI coding agents.</p>
+  <p class="cmd">braid: add dark mode</p>
+  <p class="buttons"><span class="button primary">View on GitHub</span><span class="button">See how it works</span></p>
+  <div class="card">
+    <p class="row"><span class="id">0043</span><span class="chip">tier:M</span><span class="state needs">● Needs you</span></p>
+    <h4>Overdue reminders</h4>
+    <p class="progress"><span class="track"><span></span></span><span>1/2</span></p>
+    <div class="question">
+      <p class="ask">Charge a late fee on overdue invoices?</p>
+      <p class="options"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></p>
+      <p class="meta">green-otter-4m2p · blocks 0043/B</p>
+    </div>
+  </div>
+  <p class="legend"><span class="strand">● strand</span><span class="needs">● needs you</span><span class="ok">● working, done</span><span class="bad">● failed</span></p>
+</div>
+<div class="sample dark">
+  <p class="mode">Dark</p>
+  <div class="bar"><img class="logo" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid"><span class="nav">GitHub</span></div>
+  <p class="kicker">braid · early work</p>
+  <div class="hero">
+    <h3>Your own dev team that comes to you only when it really needs you.</h3>
+    <img class="symbol" src="../logo/svg/braid-symbol-reversed.svg" alt="">
+  </div>
+  <p class="sub">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+  <p class="whom">For developers who already run AI coding agents.</p>
+  <p class="cmd">braid: add dark mode</p>
+  <p class="buttons"><span class="button primary">View on GitHub</span><span class="button">See how it works</span></p>
+  <div class="card">
+    <p class="row"><span class="id">0043</span><span class="chip">tier:M</span><span class="state needs">● Needs you</span></p>
+    <h4>Overdue reminders</h4>
+    <p class="progress"><span class="track"><span></span></span><span>1/2</span></p>
+    <div class="question">
+      <p class="ask">Charge a late fee on overdue invoices?</p>
+      <p class="options"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></p>
+      <p class="meta">green-otter-4m2p · blocks 0043/B</p>
+    </div>
+  </div>
+  <p class="legend"><span class="strand">● strand</span><span class="needs">● needs you</span><span class="ok">● working, done</span><span class="bad">● failed</span></p>
+</div>
+<section><h3 class="part">Palette</h3><table><thead><tr><th>Role</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><th scope="row">Page background</th><td><span class="swatch" style="background:#F8F3E8"></span><code>#F8F3E8</code></td><td><span class="swatch" style="background:#171510"></span><code>#171510</code></td></tr>
+<tr><th scope="row">Cards and code</th><td><span class="swatch" style="background:#FFFCF4"></span><code>#FFFCF4</code></td><td><span class="swatch" style="background:#221F17"></span><code>#221F17</code></td></tr>
+<tr><th scope="row">Borders, rules</th><td><span class="swatch" style="background:#D8CDB4"></span><code>#D8CDB4</code></td><td><span class="swatch" style="background:#443D2D"></span><code>#443D2D</code></td></tr>
+<tr><th scope="row">Text</th><td><span class="swatch" style="background:#14243A"></span><code>#14243A</code></td><td><span class="swatch" style="background:#F1EADA"></span><code>#F1EADA</code></td></tr>
+<tr><th scope="row">Secondary text</th><td><span class="swatch" style="background:#5D574A"></span><code>#5D574A</code></td><td><span class="swatch" style="background:#B7AE9A"></span><code>#B7AE9A</code></td></tr>
+<tr><th scope="row">Links, small line</th><td><span class="swatch" style="background:#5B27C4"></span><code>#5B27C4</code></td><td><span class="swatch" style="background:#B9A0FF"></span><code>#B9A0FF</code></td></tr>
+<tr><th scope="row">Primary button</th><td><span class="swatch" style="background:#082A48"></span><code>#082A48</code></td><td><span class="swatch" style="background:#F1EADA"></span><code>#F1EADA</code></td></tr>
+<tr><th scope="row">Button text</th><td><span class="swatch" style="background:#FFFCF4"></span><code>#FFFCF4</code></td><td><span class="swatch" style="background:#171510"></span><code>#171510</code></td></tr>
+<tr><th scope="row">Strand violet, ids</th><td><span class="swatch" style="background:#5B27C4"></span><code>#5B27C4</code></td><td><span class="swatch" style="background:#B9A0FF"></span><code>#B9A0FF</code></td></tr>
+<tr><th scope="row">Needs you</th><td><span class="swatch" style="background:#7F4700"></span><code>#7F4700</code></td><td><span class="swatch" style="background:#F2BE62"></span><code>#F2BE62</code></td></tr>
+<tr><th scope="row">Question box</th><td><span class="swatch" style="background:#FAEBC4"></span><code>#FAEBC4</code></td><td><span class="swatch" style="background:#362A0F"></span><code>#362A0F</code></td></tr>
+<tr><th scope="row">Working, done</th><td><span class="swatch" style="background:#1F6B4A"></span><code>#1F6B4A</code></td><td><span class="swatch" style="background:#7FCBA2"></span><code>#7FCBA2</code></td></tr>
+<tr><th scope="row">Failed</th><td><span class="swatch" style="background:#A32A1C"></span><code>#A32A1C</code></td><td><span class="swatch" style="background:#FF9A86"></span><code>#FF9A86</code></td></tr>
+</tbody></table></section>
+<section><h3 class="part">Contrast (WCAG 2.2, AA needs 4.5:1)</h3><table><thead><tr><th>Pair</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><th scope="row">Text on page background</th><td><span class="pair" style="color:#14243A;background:#F8F3E8">Aa</span> 14.1:1 AAA</td><td><span class="pair" style="color:#F1EADA;background:#171510">Aa</span> 15.2:1 AAA</td></tr>
+<tr><th scope="row">Text on cards and code</th><td><span class="pair" style="color:#14243A;background:#FFFCF4">Aa</span> 15.2:1 AAA</td><td><span class="pair" style="color:#F1EADA;background:#221F17">Aa</span> 13.7:1 AAA</td></tr>
+<tr><th scope="row">Text on question box</th><td><span class="pair" style="color:#14243A;background:#FAEBC4">Aa</span> 13.2:1 AAA</td><td><span class="pair" style="color:#F1EADA;background:#362A0F">Aa</span> 11.7:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on page background</th><td><span class="pair" style="color:#5D574A;background:#F8F3E8">Aa</span> 6.4:1 AA</td><td><span class="pair" style="color:#B7AE9A;background:#171510">Aa</span> 8.2:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on cards and code</th><td><span class="pair" style="color:#5D574A;background:#FFFCF4">Aa</span> 6.9:1 AA</td><td><span class="pair" style="color:#B7AE9A;background:#221F17">Aa</span> 7.4:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on question box</th><td><span class="pair" style="color:#5D574A;background:#FAEBC4">Aa</span> 6.0:1 AA</td><td><span class="pair" style="color:#B7AE9A;background:#362A0F">Aa</span> 6.3:1 AA</td></tr>
+<tr><th scope="row">Links, small line on page background</th><td><span class="pair" style="color:#5B27C4;background:#F8F3E8">Aa</span> 7.4:1 AAA</td><td><span class="pair" style="color:#B9A0FF;background:#171510">Aa</span> 8.2:1 AAA</td></tr>
+<tr><th scope="row">Links, small line on cards and code</th><td><span class="pair" style="color:#5B27C4;background:#FFFCF4">Aa</span> 8.0:1 AAA</td><td><span class="pair" style="color:#B9A0FF;background:#221F17">Aa</span> 7.4:1 AAA</td></tr>
+<tr><th scope="row">Button text on primary button</th><td><span class="pair" style="color:#FFFCF4;background:#082A48">Aa</span> 14.2:1 AAA</td><td><span class="pair" style="color:#171510;background:#F1EADA">Aa</span> 15.2:1 AAA</td></tr>
+<tr><th scope="row">Strand violet, ids on cards and code</th><td><span class="pair" style="color:#5B27C4;background:#FFFCF4">Aa</span> 8.0:1 AAA</td><td><span class="pair" style="color:#B9A0FF;background:#221F17">Aa</span> 7.4:1 AAA</td></tr>
+<tr><th scope="row">Needs you on question box</th><td><span class="pair" style="color:#7F4700;background:#FAEBC4">Aa</span> 6.3:1 AA</td><td><span class="pair" style="color:#F2BE62;background:#362A0F">Aa</span> 8.2:1 AAA</td></tr>
+<tr><th scope="row">Needs you on cards and code</th><td><span class="pair" style="color:#7F4700;background:#FFFCF4">Aa</span> 7.3:1 AAA</td><td><span class="pair" style="color:#F2BE62;background:#221F17">Aa</span> 9.6:1 AAA</td></tr>
+<tr><th scope="row">Working, done on cards and code</th><td><span class="pair" style="color:#1F6B4A;background:#FFFCF4">Aa</span> 6.2:1 AA</td><td><span class="pair" style="color:#7FCBA2;background:#221F17">Aa</span> 8.5:1 AAA</td></tr>
+<tr><th scope="row">Failed on cards and code</th><td><span class="pair" style="color:#A32A1C;background:#FFFCF4">Aa</span> 7.0:1 AAA</td><td><span class="pair" style="color:#FF9A86;background:#221F17">Aa</span> 8.0:1 AAA</td></tr>
+</tbody></table></section>
+<section><h3 class="part">Typefaces, self-hosted (68 KB)</h3><ul class="faces">
+<li><p class="specimen" style="font-family:'bm-newsreader'">Newsreader: Aa Gg 0123 { } :</p><p>Headings 600. <a href="fonts/newsreader-OFL.txt">SIL Open Font License 1.1</a>. Production Type, Google Fonts. 23 KB.</p></li>
+<li><p class="specimen" style="font-family:'bm-sourcesans'">Source Sans 3: Aa Gg 0123 { } :</p><p>Body 400, labels 600. <a href="fonts/source-sans-3-OFL.txt">SIL Open Font License 1.1</a>. Adobe. 31 KB.</p></li>
+<li><p class="specimen" style="font-family:'bm-plexmono'">IBM Plex Mono: Aa Gg 0123 { } :</p><p>Commands, ids 400. <a href="fonts/ibm-plex-mono-OFL.txt">SIL Open Font License 1.1</a>. IBM. 14 KB.</p></li>
+</ul></section>
+</article>
+<article class="dir dir-c">
+<header><h2>C. Control room</h2><p class="mood">An operations console for a team that keeps working while you are away: crisp, dense, one signal colour.</p><p class="note">The furthest from design/: dark first, a mint signal for actions and "working", mono labels, a faint grid. Violet stays on the strands and the logo.</p></header>
+<div class="sample light">
+  <p class="mode">Light</p>
+  <div class="bar"><img class="logo" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid"><span class="nav">GitHub</span></div>
+  <p class="kicker">braid · early work</p>
+  <div class="hero">
+    <h3>Your own dev team that comes to you only when it really needs you.</h3>
+    <img class="symbol" src="../logo/svg/braid-symbol-color.svg" alt="">
+  </div>
+  <p class="sub">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+  <p class="whom">For developers who already run AI coding agents.</p>
+  <p class="cmd">braid: add dark mode</p>
+  <p class="buttons"><span class="button primary">View on GitHub</span><span class="button">See how it works</span></p>
+  <div class="card">
+    <p class="row"><span class="id">0043</span><span class="chip">tier:M</span><span class="state needs">● Needs you</span></p>
+    <h4>Overdue reminders</h4>
+    <p class="progress"><span class="track"><span></span></span><span>1/2</span></p>
+    <div class="question">
+      <p class="ask">Charge a late fee on overdue invoices?</p>
+      <p class="options"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></p>
+      <p class="meta">green-otter-4m2p · blocks 0043/B</p>
+    </div>
+  </div>
+  <p class="legend"><span class="strand">● strand</span><span class="needs">● needs you</span><span class="ok">● working, done</span><span class="bad">● failed</span></p>
+</div>
+<div class="sample dark">
+  <p class="mode">Dark</p>
+  <div class="bar"><img class="logo" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid"><span class="nav">GitHub</span></div>
+  <p class="kicker">braid · early work</p>
+  <div class="hero">
+    <h3>Your own dev team that comes to you only when it really needs you.</h3>
+    <img class="symbol" src="../logo/svg/braid-symbol-reversed.svg" alt="">
+  </div>
+  <p class="sub">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+  <p class="whom">For developers who already run AI coding agents.</p>
+  <p class="cmd">braid: add dark mode</p>
+  <p class="buttons"><span class="button primary">View on GitHub</span><span class="button">See how it works</span></p>
+  <div class="card">
+    <p class="row"><span class="id">0043</span><span class="chip">tier:M</span><span class="state needs">● Needs you</span></p>
+    <h4>Overdue reminders</h4>
+    <p class="progress"><span class="track"><span></span></span><span>1/2</span></p>
+    <div class="question">
+      <p class="ask">Charge a late fee on overdue invoices?</p>
+      <p class="options"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></p>
+      <p class="meta">green-otter-4m2p · blocks 0043/B</p>
+    </div>
+  </div>
+  <p class="legend"><span class="strand">● strand</span><span class="needs">● needs you</span><span class="ok">● working, done</span><span class="bad">● failed</span></p>
+</div>
+<section><h3 class="part">Palette</h3><table><thead><tr><th>Role</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><th scope="row">Page background</th><td><span class="swatch" style="background:#EEF1F5"></span><code>#EEF1F5</code></td><td><span class="swatch" style="background:#080C14"></span><code>#080C14</code></td></tr>
+<tr><th scope="row">Cards and code</th><td><span class="swatch" style="background:#FFFFFF"></span><code>#FFFFFF</code></td><td><span class="swatch" style="background:#111827"></span><code>#111827</code></td></tr>
+<tr><th scope="row">Borders, rules</th><td><span class="swatch" style="background:#C9D2DF"></span><code>#C9D2DF</code></td><td><span class="swatch" style="background:#27344D"></span><code>#27344D</code></td></tr>
+<tr><th scope="row">Text</th><td><span class="swatch" style="background:#0B1220"></span><code>#0B1220</code></td><td><span class="swatch" style="background:#E8EEF8"></span><code>#E8EEF8</code></td></tr>
+<tr><th scope="row">Secondary text</th><td><span class="swatch" style="background:#475266"></span><code>#475266</code></td><td><span class="swatch" style="background:#9AA8BF"></span><code>#9AA8BF</code></td></tr>
+<tr><th scope="row">Links, small line</th><td><span class="swatch" style="background:#00684F"></span><code>#00684F</code></td><td><span class="swatch" style="background:#3EE6B0"></span><code>#3EE6B0</code></td></tr>
+<tr><th scope="row">Primary button</th><td><span class="swatch" style="background:#0B1220"></span><code>#0B1220</code></td><td><span class="swatch" style="background:#3EE6B0"></span><code>#3EE6B0</code></td></tr>
+<tr><th scope="row">Button text</th><td><span class="swatch" style="background:#5CF2C0"></span><code>#5CF2C0</code></td><td><span class="swatch" style="background:#06110D"></span><code>#06110D</code></td></tr>
+<tr><th scope="row">Strand violet, ids</th><td><span class="swatch" style="background:#6324D9"></span><code>#6324D9</code></td><td><span class="swatch" style="background:#AD8CFF"></span><code>#AD8CFF</code></td></tr>
+<tr><th scope="row">Needs you</th><td><span class="swatch" style="background:#8A4600"></span><code>#8A4600</code></td><td><span class="swatch" style="background:#FFB84D"></span><code>#FFB84D</code></td></tr>
+<tr><th scope="row">Question box</th><td><span class="swatch" style="background:#FFEFD1"></span><code>#FFEFD1</code></td><td><span class="swatch" style="background:#2F2308"></span><code>#2F2308</code></td></tr>
+<tr><th scope="row">Working, done</th><td><span class="swatch" style="background:#00684F"></span><code>#00684F</code></td><td><span class="swatch" style="background:#3EE6B0"></span><code>#3EE6B0</code></td></tr>
+<tr><th scope="row">Failed</th><td><span class="swatch" style="background:#B4172F"></span><code>#B4172F</code></td><td><span class="swatch" style="background:#FF8A93"></span><code>#FF8A93</code></td></tr>
+</tbody></table></section>
+<section><h3 class="part">Contrast (WCAG 2.2, AA needs 4.5:1)</h3><table><thead><tr><th>Pair</th><th>Light</th><th>Dark</th></tr></thead><tbody>
+<tr><th scope="row">Text on page background</th><td><span class="pair" style="color:#0B1220;background:#EEF1F5">Aa</span> 16.5:1 AAA</td><td><span class="pair" style="color:#E8EEF8;background:#080C14">Aa</span> 16.7:1 AAA</td></tr>
+<tr><th scope="row">Text on cards and code</th><td><span class="pair" style="color:#0B1220;background:#FFFFFF">Aa</span> 18.7:1 AAA</td><td><span class="pair" style="color:#E8EEF8;background:#111827">Aa</span> 15.2:1 AAA</td></tr>
+<tr><th scope="row">Text on question box</th><td><span class="pair" style="color:#0B1220;background:#FFEFD1">Aa</span> 16.5:1 AAA</td><td><span class="pair" style="color:#E8EEF8;background:#2F2308">Aa</span> 13.2:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on page background</th><td><span class="pair" style="color:#475266;background:#EEF1F5">Aa</span> 6.9:1 AA</td><td><span class="pair" style="color:#9AA8BF;background:#080C14">Aa</span> 8.1:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on cards and code</th><td><span class="pair" style="color:#475266;background:#FFFFFF">Aa</span> 7.8:1 AAA</td><td><span class="pair" style="color:#9AA8BF;background:#111827">Aa</span> 7.3:1 AAA</td></tr>
+<tr><th scope="row">Secondary text on question box</th><td><span class="pair" style="color:#475266;background:#FFEFD1">Aa</span> 6.9:1 AA</td><td><span class="pair" style="color:#9AA8BF;background:#2F2308">Aa</span> 6.3:1 AA</td></tr>
+<tr><th scope="row">Links, small line on page background</th><td><span class="pair" style="color:#00684F;background:#EEF1F5">Aa</span> 5.9:1 AA</td><td><span class="pair" style="color:#3EE6B0;background:#080C14">Aa</span> 12.2:1 AAA</td></tr>
+<tr><th scope="row">Links, small line on cards and code</th><td><span class="pair" style="color:#00684F;background:#FFFFFF">Aa</span> 6.7:1 AA</td><td><span class="pair" style="color:#3EE6B0;background:#111827">Aa</span> 11.1:1 AAA</td></tr>
+<tr><th scope="row">Button text on primary button</th><td><span class="pair" style="color:#5CF2C0;background:#0B1220">Aa</span> 13.2:1 AAA</td><td><span class="pair" style="color:#06110D;background:#3EE6B0">Aa</span> 12.0:1 AAA</td></tr>
+<tr><th scope="row">Strand violet, ids on cards and code</th><td><span class="pair" style="color:#6324D9;background:#FFFFFF">Aa</span> 7.5:1 AAA</td><td><span class="pair" style="color:#AD8CFF;background:#111827">Aa</span> 6.7:1 AA</td></tr>
+<tr><th scope="row">Needs you on question box</th><td><span class="pair" style="color:#8A4600;background:#FFEFD1">Aa</span> 6.2:1 AA</td><td><span class="pair" style="color:#FFB84D;background:#2F2308">Aa</span> 8.9:1 AAA</td></tr>
+<tr><th scope="row">Needs you on cards and code</th><td><span class="pair" style="color:#8A4600;background:#FFFFFF">Aa</span> 7.1:1 AAA</td><td><span class="pair" style="color:#FFB84D;background:#111827">Aa</span> 10.3:1 AAA</td></tr>
+<tr><th scope="row">Working, done on cards and code</th><td><span class="pair" style="color:#00684F;background:#FFFFFF">Aa</span> 6.7:1 AA</td><td><span class="pair" style="color:#3EE6B0;background:#111827">Aa</span> 11.1:1 AAA</td></tr>
+<tr><th scope="row">Failed on cards and code</th><td><span class="pair" style="color:#B4172F;background:#FFFFFF">Aa</span> 6.7:1 AA</td><td><span class="pair" style="color:#FF8A93;background:#111827">Aa</span> 7.8:1 AAA</td></tr>
+</tbody></table></section>
+<section><h3 class="part">Typefaces, self-hosted (46 KB)</h3><ul class="faces">
+<li><p class="specimen" style="font-family:'bm-grotesk'">Space Grotesk: Aa Gg 0123 { } :</p><p>Headings and labels 700, body 400. <a href="fonts/space-grotesk-OFL.txt">SIL Open Font License 1.1</a>. Florian Karsten. 26 KB.</p></li>
+<li><p class="specimen" style="font-family:'bm-jetbrains'">JetBrains Mono: Aa Gg 0123 { } :</p><p>Commands, ids, labels 400. <a href="fonts/jetbrains-mono-OFL.txt">SIL Open Font License 1.1</a>. JetBrains. 21 KB.</p></li>
+</ul></section>
+</article>
+</main>
+</body>
+</html>
