@@ -26,6 +26,25 @@
       "at": "2026-11-29T13:30:05.325Z",
       "by": "pm",
       "text": "PM recommends A: Go all undoes only that Hold all, so braids you held one by one stay held."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:17:46.010Z",
+      "by": "user",
+      "text": "A. Only what Hold all held"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:17:46.011Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:17:46.011Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
