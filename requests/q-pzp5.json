@@ -1,0 +1,25 @@
+{
+  "code": "q-pzp5",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Build braid watch, a rule-based waiting tool?",
+  "context": "Research on a rule-based waiting tool (read-only, 453 agent transcripts from the last 14 days, 36k tool calls):\n- Your suspicion is partly right. Waiting used to cost many turns, but the rule of 2026-11-22 (coordinators never wait in the foreground) and T3's PR watch removed most of it: CI waits now wake an agent only when the state changes.\n- What's left is mostly workers waiting on the gate. They start it in the background and then poll or wait on it, about 1.4 extra calls per run, plus ad-hoc sleep loops. That's roughly 500 to 700 calls in 14 days, about 1.5% of all calls.\n- A median gate takes about 3 minutes and the 90th percentile about 9, close to the 10-minute limit on one tool call.\n\nThe tool: `braid watch --gate` (or `-- <command>`). It runs the command detached and blocks up to about 9 minutes. It returns on exit, on a failure pattern, on silence too long (a possible hang) or on a total limit. It hands back only the matched lines and a short tail, with exit codes the agent can act on, and offers a \"resume\" call when the run is longer. The gate's patterns sit in BRAID.md, so workers write no rules.\n\nIts main value is reliability more than the saving: no background gates (so no T3 wake race), no 10-minute ceiling, failures handed back without re-runs.\n\n- A: add it to P36 (the repeated steps done by code) as one more step, for the gate first.\n- B: put it into the inbox as an idea.\n- C: drop it.\n\nPM recommends A.",
+  "options": [
+    "A: add it to P36, for the gate first",
+    "B: to the inbox",
+    "C: drop it"
+  ],
+  "words": "shiny castle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T10:55:32.692Z",
+      "by": "pm"
+    }
+  ]
+}
