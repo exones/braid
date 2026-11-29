@@ -1,0 +1,43 @@
+---
+id: '0089/E'
+title: "Docs: braid website: one page, early work"
+status: To Do
+labels: ["kind:task", "tier:S"]
+dependencies: ['0089/A', '0089/B', '0089/C', '0089/D']
+order: 50
+---
+
+## Goal
+
+Bring the docs up to date for the braid website as a whole: where the site lives, how to preview it, how the user publishes it, and why it is built the way it is.
+
+Expected size: about 60 lines in 4 files.
+
+## Start here
+
+- Everything 0089 changed, from its first strand: `git diff main...braid/0089-braid-website-one-page-early-work`, and each strand's `report.md`.
+- The docs in BRAID.md `docs` (public and internal).
+
+## Change
+
+- `README.md`: a link to the site (`https://exones.github.io/braid/`), worded so it stays true while Pages is still off.
+- `docs/development.md`: `site/` (what it is, how to preview it locally, the self-containment check, the Pages workflow and the user's steps to publish).
+- `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
+- `docs/roadmap.md`: the site's status, if the roadmap tracks such things.
+- `report.md`: each doc in BRAID.md `docs` checked, as updated or unchanged.
+
+## Already decided
+
+- Everything in the braid's "Already decided".
+
+## Out of scope
+
+- `docs/board.md` (0086 edits it), the site itself, the skills.
+
+## Completion
+
+- [ ] The docs from BRAID.md `docs` describe the site as it now is: where it lives, how to preview it, how to publish it
+- [ ] `docs/decisions.md` records the site's decisions and their reasons
+- [ ] report.md lists each doc in BRAID.md `docs` as updated or unchanged
+- [ ] The gate command from BRAID.md passes
+- [ ] report.md written: what changed, why, validation, anything open
