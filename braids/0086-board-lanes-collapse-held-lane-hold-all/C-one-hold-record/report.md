@@ -63,9 +63,9 @@ Decisions:
 - On the board, a hold wins over a limit record, and the steerer and `braid resume --limit` leave that limit record waiting. This follows "a hold outlives a limit pause" (D90).
 - A programme's open braids are taken from the plan's row states (not `done` or `dropped`), the same rule the old `heldPauses` used.
 - An unknown `who` is ignored rather than dropping the record, so a later version's holder can't make this version lose the hold.
+- The release stamp (`programme:<slug>` keys in `.braid/resumed.json`) is a stored-format addition. The PM approved it (bumpy-pebble-n0rl, A: "Approve the release key"): it is an additive key in an existing local state file, old and new readers keep or ignore it, and it is cheap to change later.
 
 Open:
-- The release stamp (`programme:<slug>` keys in `.braid/resumed.json`) is a stored-format addition; the coordinator is asking the PM (data: always ask). It is additive: older readers read only their provider keys and keep the others.
 - The programme card's status line in `src/board/programme.ts` still reads the plan's `hold` for its words. It also shows the words when every open braid is held, which covers a recorded programme hold. Its UI wording is left to 0086/D and 0086/G.
 - `braid resume --programme` on a damaged `pauses.json` says "no hold recorded" without naming the damage. `braid status` and the board already show the file's note. This is left as is.
 

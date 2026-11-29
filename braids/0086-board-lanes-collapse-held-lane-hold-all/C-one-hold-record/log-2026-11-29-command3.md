@@ -9,3 +9,7 @@ Review round 1 (PR #415 comment 7257606434): braid pause --provider now refuses 
 ## 2026-11-29 17:15Z
 
 Review round 2 (comment 7259171549): programmeHeld with no open braid counts the plan's own hold while it reads (D100); braid resume <n> on an own hold names a plan that still holds it; a Go that lets go of nothing records no release; holdBraid replacing a programme's last tagged hold records the release; resumed.json comment says it holds programme:<slug> keys. The release stamp stays as is pending the PM's answer (data).
+
+## 2026-11-29 17:16Z
+
+The PM approved the release key (bumpy-pebble-n0rl, A: "Approve the release key"): programme:<slug> in .braid/resumed.json is an additive key in an existing local state file, old and new readers keep or ignore it, and it is cheap to change later.
