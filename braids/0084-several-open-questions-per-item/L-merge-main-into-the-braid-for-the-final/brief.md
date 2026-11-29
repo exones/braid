@@ -30,9 +30,13 @@ Expected size: a merge commit; conflict resolution in 2 files.
 
 - Anything beyond the merge and its conflicts.
 
+## Plan
+
+Merge `origin/main`; resolve both conflicts as the braid's side with main's width; check 1920 px and 390 px on the demo board; gate.
+
 ## Completion
 
-- [ ] `origin/main` is merged into the branch; no conflict markers remain
-- [ ] The panel is 624 px on desktop and the Requests tab on a phone (screenshots)
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: the conflicts and how each was resolved
+- [x] `origin/main` is merged into the branch; no conflict markers remain
+- [x] The panel is 624 px on desktop and the Requests tab on a phone (screenshots)
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: the conflicts and how each was resolved

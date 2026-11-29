@@ -348,7 +348,7 @@ function List({ a, decided }: { a: Answering; decided: readonly TaggedDecided[] 
 }
 
 /**
- * The panel: open (416 px, scrolling by itself while the lanes scroll) or collapsed to a rail with the open count (looks
+ * The panel: open (624 px, scrolling by itself while the lanes scroll) or collapsed to a rail with the open count (looks
  * and FYIs left out) and an escalation mark. On a phone it is the Requests tab (`phone`), with no rail and no collapsing.
  */
 export function QuestionsPanel({ questions, decided, open, setOpen, refresh, phone }: { questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean }) {
@@ -378,7 +378,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
         </aside>
       )}
       <div className={`flex-none self-stretch border-l border-slate-200 bg-white max-md:border-l-0 max-md:bg-transparent ${open ? "" : "md:hidden"} ${phone ? "" : "max-md:hidden"}`}>
-        <aside aria-label="Questions" className="w-[26rem] p-3 text-[13px] md:sticky md:top-0 md:max-h-screen md:overflow-y-auto max-md:w-full">
+        <aside aria-label="Questions" className="w-[39rem] p-3 text-[13px] md:sticky md:top-0 md:max-h-screen md:overflow-y-auto max-md:w-full">
           {/* On a phone the Requests tab names it. */}
           <div className="flex items-center gap-2 max-md:hidden">
             <span aria-hidden>❓</span>
