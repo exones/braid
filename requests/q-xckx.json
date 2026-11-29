@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-29T18:38:58.783Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T18:40:10.280Z",
+      "by": "pm",
+      "text": "PM recommends A: all your changes are in; the main 15 s schema replaces two scenes, so five animations become four (hence the Completion rewording). Approving starts the mockups."
     }
   ]
 }
