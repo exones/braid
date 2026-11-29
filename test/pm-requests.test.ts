@@ -158,7 +158,7 @@ test("the compass mark and the Merge button: a request the PM handles shows 🧭
 });
 
 const board = (card: object): any => ({ repo: "agento", github: { state: "ok" }, t3: { state: "ok" }, braids: [card] });
-const cardOf = (d: any): any => ({ id: "0001", title: "T", lane: d.lane, need: d.need, pm: d.pm, thread: null, pr: null, strands: [], coordinator: { link: "http://127.0.0.1:3773/env1/thread1" } });
+const cardOf = (d: any): any => ({ id: "0001", title: "T", lane: d.lane, need: d.need, asks: d.asks ?? [], pm: d.pm, thread: null, pr: null, strands: [], coordinator: { link: "http://127.0.0.1:3773/env1/thread1" } });
 
 test("a request the PM handles is never pushed; an escalation or forward is pushed once at high priority, a handover too", () => {
   const handled = derive("In Progress", gh(), t3(), sig([request("question", 3)]));
@@ -395,7 +395,7 @@ test("T3's thread ids are kept exactly as given: a PM thread whose id matches by
     stdout: args[0] === "thread" && args[1] === "list" ? JSON.stringify([{ threadId: mixed, status: "running", title: "PM" }]) : "{}",
   });
   const t3mod: any = await load("../dist/board/t3.js");
-  const read = await t3mod.readT3("/nowhere", { run, ttlMs: 0, agents: "/agents", project: "/p", reviews: [] });
+  const read = await t3mod.readT3("/nowhere", { run, agents: "/agents", project: "/p", reviews: [] });
   assert.equal(read.states.get(mixed), "running");
   const pmMod: any = await load("../dist/board/pm.js");
   assert.equal(pmMod.pmGone(read, mixed), false);
@@ -465,4 +465,19 @@ test("0075/B fix round: a strand stamped Done by an older CLI whose PR the looku
   assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["To Do", "In Review"]);
   // Without the request, the stored Done reads Done, as before.
   assert.equal(model.toCard(braid, gh(), t3(), sig([])).strands[0].lane, "Done");
+});
+
+test("0078/G: a stored Done whose PR the lookup missed, its review with the PM or forwarded under a programme: a braid with strands reads Working, a story To Do", () => {
+  const brief = (id: string, status: string) => ({ id, title: "T", status, labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] });
+  const goal: any = { number: "0001", folder: "braids/0001-x", source: null, brief: brief("0001", "Done"), strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: brief("0001/A", "Done") }] };
+  const story: any = { ...goal, strands: [] };
+  const withPm = request("review", 5, { id: "0001", pr: 7 });
+  const forwarded = { ...withPm, to: "user", forwarded: ago(1) };
+  const underProgramme = { ...sig([forwarded]), plans: [{ plan: { slug: "w", state: "active", rows: [{ braid: "0001" }] } }] };
+  for (const s of [sig([withPm]), underProgramme]) {
+    for (const [braid, lane] of [[goal, "In Progress"], [story, "To Do"]]) {
+      const card = model.toCard(braid, gh(), t3(), s);
+      assert.deepEqual([card.lane, card.need, card.pm !== null], [lane, null, true]);
+    }
+  }
 });

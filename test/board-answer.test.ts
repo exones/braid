@@ -37,8 +37,8 @@ function sender() {
   return { t3, sent, failNext: (n: number) => (fail = n) };
 }
 
-/** The T3 read the action asks for the archived threads. */
-const reads = (archived: string[] = []) => ({ t3: () => Promise.resolve({ states: new Map(archived.map((t) => [t, "archived"])) }) });
+/** The thread states of the board's last T3 read, as the action takes them. */
+const reads = (archived: string[] = []) => () => new Map([[ASKER, "completed"], ...archived.map((t): [string, string] => [t, "archived"])]);
 
 /** A board's good read, as far as the wake reads it. */
 const good = (paused: string[] = []): any => ({
@@ -58,7 +58,7 @@ test("an option letter records that option as the user's answer and wakes the as
   assert.deepEqual([out.ok, out.id, out.answer, out.woken, out.wake], [true, "0001", "B. Banker's rounding", true, null]);
   const r = recordOf(w.root, code);
   assert.equal(r.state, "answered");
-  assert.deepEqual([r.events.at(-2).event, r.events.at(-2).by, r.events.at(-2).text], ["answered", "user", "B. Banker's rounding"]);
+  assert.deepEqual([Rec.closing(r).event, Rec.closing(r).by, Rec.closing(r).text], ["answered", "user", "B. Banker's rounding"]);
   assert.ok(Rec.answerWoken(r), "the reminded mark is the memory");
   assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the user: B. Banker's rounding. Recap it in one line, then act.` }]);
   await waker(s.t3)({ root: w.root, good: good() }, new Date(NOW.getTime() + 30_000), warn);
@@ -104,7 +104,7 @@ test("the user's answer from the board wakes the asker whoever the request was f
   s.failNext(1);
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ handle: code, text: "Yes" });
   assert.deepEqual([out.woken, recordOf(w.root, code).state], [false, "answered"]);
-  assert.match(out.wake, /the wake failed \(t3 is not running\)/);
+  assert.match(out.wake, /^send failed; the board tries again at each refresh$/);
   assert.equal(Rec.answerWoken(recordOf(w.root, code)), false);
   const wake = waker(s.t3);
   await wake({ root: w.root, good: good() }, NOW, warn);
@@ -121,7 +121,7 @@ test("a paused asking braid is woken only once it resumes; an archived asker is 
   const s = sender();
   const out = await Board.answerAction(reads(["archived-thread-0000"]), w.root, s.t3, () => NOW)({ handle: held, text: "Lark" });
   assert.equal(out.woken, false);
-  assert.match(out.wake, /braid 0001 is paused/);
+  assert.match(out.wake, /^braid held; the board wakes the thread when it resumes$/);
   const archived = await Board.answerAction(reads(["archived-thread-0000"]), w.root, s.t3, () => NOW)({ handle: gone, text: "No" });
   assert.match(archived.wake, /archived/);
   const wake = waker(s.t3);
@@ -130,6 +130,30 @@ test("a paused asking braid is woken only once it resumes; an archived asker is 
   await wake({ root: w.root, good: good() }, NOW, warn);
   await wake({ root: w.root, good: good() }, NOW, warn);
   assert.deepEqual(s.sent.map((x) => x.thread), [ASKER], "sent once after it resumed; the archived one never");
+});
+
+test("an answer reads no thread list: the board's last read gives the asker's state, else one thread show of that thread alone", async () => {
+  const w = world();
+  const calls: string[] = [];
+  const t3 = (_root: string, args: readonly string[]) => {
+    calls.push(args.slice(0, 3).join(" "));
+    const out = args[1] === "list" ? [{ threadId: ASKER, status: "completed" }] : { thread: { status: "completed", archived: args[2] === "archived-child-0000" } };
+    return Promise.resolve({ status: 0, stdout: args[1] === "send" ? "" : JSON.stringify(out), stderr: "" });
+  };
+  const src = Board.repoSources(w.root, w.opts.gh, t3);
+  const answer = async (id: string, thread: string) => {
+    const code = codeOf(Cmd.askCommand(w.root, [id, "Go on?", "--thread", thread], w.opts));
+    calls.length = 0;
+    return src.action("answer")({ handle: code, text: "Yes" });
+  };
+  // Before any read, and for a subagent `thread list` leaves out: one show.
+  const child = await answer("0001", "archived-child-0000");
+  assert.match(child.wake, /archived/);
+  assert.deepEqual(calls, ["thread show archived-child-0000"]);
+  await src.t3();
+  const listed = await answer("0002", ASKER);
+  assert.equal(listed.woken, true);
+  assert.deepEqual(calls, [`thread send ${ASKER}`], "the last read names the thread: no show");
 });
 
 // --- the guard: the answer action through the board server, on the local and the Tailscale listener

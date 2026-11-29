@@ -20,10 +20,8 @@ export const { cleanCommand } = (await load("../../dist/commands/clean.js")) as 
   cleanCommand: (root: string, args: string[], src: object, env: Record<string, string>) => Promise<string>;
 };
 export const { resetGithubMemory } = (await load("../../dist/board/github.js")) as { resetGithubMemory: () => void };
-export const { resetT3Memory } = (await load("../../dist/board/t3.js")) as { resetT3Memory: () => void };
 beforeEach(() => {
   resetGithubMemory();
-  resetT3Memory();
 });
 
 export const git = (cwd: string, ...args: string[]) => {
@@ -80,7 +78,7 @@ export function repo(withStrands = true): { root: string; env: Record<string, st
 
 export const gone = (root: string, branch: string) => git(root, "branch", "--list", branch) === "";
 
-export const { agentsDirs } = (await load("../../dist/braids/worktree-folders.js")) as { agentsDirs: (root: string, env: Record<string, string>) => string[] };
+export const { agentsDir } = (await load("../../dist/braids/worktree-folders.js")) as { agentsDir: (root: string, env: Record<string, string>) => string };
 
 let homes = 0;
 /** Runs `body` with a project list in a scratch home (homedir() follows HOME and USERPROFILE). */

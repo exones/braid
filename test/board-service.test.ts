@@ -49,7 +49,7 @@ interface Call {
   file?: string;
 }
 /** A fake schtasks: `/query /xml` answers `installed` (null: no task), `/v` answers `csv`; `/create` keeps the definition file's text. */
-function fakeSchtasks(o: { installed?: string | null; csv?: string; failCreate?: boolean } = {}) {
+function fakeSchtasks(o: { installed?: string | null; csv?: string; failCreate?: boolean; failChange?: boolean } = {}) {
   const calls: Call[] = [];
   let installed = o.installed ?? null;
   const run = (args: string[]) => {
@@ -72,6 +72,9 @@ function fakeSchtasks(o: { installed?: string | null; csv?: string; failCreate?:
       installed = call.file;
       return { status: 0, stdout: "SUCCESS", stderr: "" };
     }
+    if (args[0] === "/change" && o.failChange === true) {
+      return { status: 1, stdout: "", stderr: "ERROR: Access is denied." };
+    }
     if (args[0] === "/delete") {
       installed = null;
     }
@@ -81,7 +84,7 @@ function fakeSchtasks(o: { installed?: string | null; csv?: string; failCreate?:
 }
 
 /** The other seams: a board that answers on `port` once the task ran, at version `running`. */
-function deps(fake: ReturnType<typeof fakeSchtasks>, o: { port?: number; running?: string | null; answers?: boolean; free?: boolean; platform?: string } = {}) {
+function deps(fake: ReturnType<typeof fakeSchtasks>, o: { port?: number; running?: string | null; busy?: boolean; answers?: boolean; free?: boolean; platform?: string } = {}) {
   const port = o.port ?? 8765;
   return {
     platform: o.platform ?? "win32",
@@ -93,8 +96,10 @@ function deps(fake: ReturnType<typeof fakeSchtasks>, o: { port?: number; running
     sleep: async () => {},
     waitMs: 1000,
     portFree: async () => o.free ?? true,
-    live: async () => ((o.answers ?? true) && fake.verbs().includes("/run") ? [{ port, url: `http://127.0.0.1:${port}/#token=${TOKEN}` }] : []),
-    runningVersion: async () => (o.running === undefined ? "0.2.0" : o.running),
+    live: async () =>
+      (o.answers ?? true) && fake.verbs().includes("/run")
+        ? [{ port, url: `http://127.0.0.1:${port}/#token=${TOKEN}`, ...(o.busy === true ? { state: "busy" } : { state: "answers", version: o.running === undefined ? "0.2.0" : o.running }) }]
+        : [],
     version: "0.2.0",
   };
 }
@@ -123,7 +128,7 @@ test("install over an installed task (another port) ends its run first, and repl
 test("install on a port another process holds says so; a refused registration, a bad flag and a board that never answers fail", async () => {
   // A board started by hand holds the port and answers there: the task stays installed, isn't run, and install fails.
   const holder = fakeSchtasks();
-  const held = await svc.serviceCommand(["install"], { ...deps(holder, { free: false }), live: async () => [{ port: 8765, url: `http://127.0.0.1:8765/#token=${TOKEN}` }] });
+  const held = await svc.serviceCommand(["install"], { ...deps(holder, { free: false }), live: async () => [{ port: 8765, url: `http://127.0.0.1:8765/#token=${TOKEN}`, state: "answers", version: "0.2.0" }] });
   assert.equal(held.code, 1);
   assert.equal(held.stdout, "", "no claim that the task's board runs");
   assert.match(held.stderr, /installed the braid board task, but its board didn't start: port 8765 is held by another process \(a board started by hand\?\)\. Stop that board, then run braid board service restart/);
@@ -137,7 +142,7 @@ test("install on a port another process holds says so; a refused registration, a
   await assert.rejects(svc.serviceCommand(["install", "--host", "x&calc"], deps(fakeSchtasks())), /--host needs an address/);
   await assert.rejects(svc.serviceCommand(["install", "--port", "0"], deps(fakeSchtasks())), /--port needs a port number/);
   await assert.rejects(svc.serviceCommand(["install", "--token", "x"], deps(fakeSchtasks())), /takes only --port/);
-  await assert.rejects(svc.serviceCommand(["start"], deps(fakeSchtasks())), /usage: braid board service install/);
+  await assert.rejects(svc.serviceCommand(["pause"], deps(fakeSchtasks())), /usage: braid board service install/);
 });
 
 test("no task: status and restart say how to install one; restart --if-installed is silent; remove deletes it", async () => {
@@ -160,12 +165,50 @@ test("restart ends the task, waits for the port, runs it and names the version n
   const out = await svc.serviceCommand(["restart", "--if-installed"], deps(fake));
   assert.equal(out.code, 0, out.stderr);
   assert.equal(out.stdout, "braid board service: restarted the board on port 8765 (braid 0.2.0); braid board --url prints its address\n");
-  assert.deepEqual(fake.verbs(), ["/query", "/end", "/run"]);
+  assert.deepEqual(fake.calls.map((c) => c.args.join(" ")).filter((c) => !c.startsWith("/query")), ["/change /tn braid board /enable", "/end /tn braid board", "/run /tn braid board"], "enabled first, so it also recovers a stopped task");
   const held = fakeSchtasks({ installed: svc.taskXml(spec) });
   const refused = await svc.serviceCommand(["restart"], deps(held, { free: false }));
   assert.equal(refused.code, 1);
   assert.match(refused.stderr, /port 8765 is still held after the task stopped/);
-  assert.deepEqual(held.verbs(), ["/query", "/end"], "never run onto a held port");
+  assert.deepEqual(held.verbs(), ["/query", "/change", "/end"], "never run onto a held port");
+});
+
+test("stop disables the task before ending its run; a held port or a refused change fails", async () => {
+  const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+  const out = await svc.serviceCommand(["stop"], deps(fake));
+  assert.deepEqual([out.code, out.stdout], [0, "braid board service: stopped the board on port 8765; braid board service start starts it again\n"]);
+  assert.deepEqual(fake.calls.map((c) => c.args.join(" ")).slice(1), ["/change /tn braid board /disable", "/end /tn braid board"]);
+  const held = await svc.serviceCommand(["stop"], deps(fakeSchtasks({ installed: svc.taskXml(spec) }), { free: false }));
+  assert.equal(held.code, 1);
+  assert.match(held.stderr, /disabled and its run ended, but port 8765 is still held/);
+  const refused = fakeSchtasks({ installed: svc.taskXml(spec), failChange: true });
+  assert.equal((await svc.serviceCommand(["stop"], deps(refused))).stderr, "braid board service: schtasks couldn't disable the task: ERROR: Access is denied.\n");
+  assert.deepEqual(refused.verbs(), ["/query", "/change"]);
+});
+
+test("start enables and runs the task and prints its address without the token; another process on the port stops it", async () => {
+  const stopped = '"PC","\\braid board","N/A","Disabled","Interactive only","23/11/2026 03:00:00","267014","PC\\\\Jane"';
+  const fake = fakeSchtasks({ installed: svc.taskXml(spec), csv: stopped });
+  const out = await svc.serviceCommand(["start"], deps(fake));
+  assert.deepEqual([out.code, out.stdout], [0, "braid board service: started the board on port 8765 (braid 0.2.0) at http://127.0.0.1:8765/; braid board --url prints it with its token\n"]);
+  assert.deepEqual(fake.calls.map((c) => c.args.join(" ")).filter((c) => !c.startsWith("/query")), ["/change /tn braid board /enable", "/run /tn braid board"]);
+  const held = fakeSchtasks({ installed: svc.taskXml(spec), csv: stopped });
+  const refused = await svc.serviceCommand(["start"], deps(held, { free: false }));
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /port 8765 is held by another process/);
+  assert.ok(!held.verbs().includes("/run"), "never run onto a held port");
+  // A task that already runs holds its own port.
+  assert.equal((await svc.serviceCommand(["start"], deps(fakeSchtasks({ installed: svc.taskXml(spec) }), { free: false }))).code, 0);
+});
+
+test("stop and start with no task: an error, or silence with --if-installed", async () => {
+  for (const sub of ["stop", "start"]) {
+    assert.equal((await svc.serviceCommand([sub], deps(fakeSchtasks()))).code, 1);
+    const quiet = fakeSchtasks();
+    assert.deepEqual(await svc.serviceCommand([sub, "--if-installed"], deps(quiet)), { code: 0, stdout: "", stderr: "" });
+    assert.deepEqual(quiet.verbs(), ["/query"]);
+    assert.deepEqual(await svc.serviceCommand([sub, "--if-installed"], deps(fakeSchtasks(), { platform: "linux" })), { code: 0, stdout: "", stderr: "" });
+  }
 });
 
 test("status: state and last result by column, port, folder, the live address, the versions and the log", async () => {
@@ -201,6 +244,17 @@ test("status shows a stale board after an install, and a task whose board isn't 
   assert.match(out.stdout, /Version: the running board's is unknown, installed 0\.2\.0/);
 });
 
+test("status, install and restart say busy for a board that listens but answers late", async () => {
+  const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+  fake.calls.push({ args: ["/run"] });
+  const out = await svc.serviceCommand(["status"], deps(fake, { busy: true }));
+  assert.equal(out.code, 0);
+  assert.ok(out.stdout.includes(`Address: http://127.0.0.1:8765/#token=${TOKEN} (busy: no answer within 10 s)\n`), out.stdout);
+  assert.match(out.stdout, /^Version: the running board is busy, installed 0\.2\.0$/m);
+  const restarted = await svc.serviceCommand(["restart"], deps(fakeSchtasks({ installed: svc.taskXml(spec) }), { busy: true }));
+  assert.deepEqual([restarted.code, restarted.stdout], [0, "braid board service: restarted the board on port 8765 (busy: no answer within 10 s); braid board --url prints its address\n"]);
+});
+
 test("status: while the task runs, its last result is named the previous run's, never a failure of the running task", async () => {
   // The user's try: the task Running, its last result the previous run's 0x800710E0 (ended by a logoff).
   const fake = fakeSchtasks({ installed: svc.taskXml(spec), csv: '"PC","\\braid board","N/A","Running","Interactive only","23/11/2026 03:00:00","-2147020576","PC\\\\Jane"' });
@@ -214,7 +268,7 @@ test("status: while the task runs, its last result is named the previous run's, 
 });
 
 test("on another platform every subcommand is Windows-only and points to the systemd recipe; restart --if-installed is silent", async () => {
-  for (const sub of ["install", "remove", "restart", "status"]) {
+  for (const sub of ["install", "remove", "stop", "start", "restart", "status"]) {
     const fake = fakeSchtasks();
     const out = await svc.serviceCommand([sub], deps(fake, { platform: "linux" }));
     assert.equal(out.code, 1);

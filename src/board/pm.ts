@@ -1,6 +1,6 @@
 // Requests addressed to the programme manager (PM): whom a request is for right now, derived at each read
 // from the request, the clock, the PM's thread in T3 and the braid's pause. Pure; the board writes nothing.
-import { age, type Request } from "../braids/requests.js";
+import { age, awaited, type Request } from "../braids/requests.js";
 import type { PlanRead } from "./plans.js";
 import type { T3 } from "./t3.js";
 
@@ -9,8 +9,8 @@ export const PM_QUESTION_MS = 20 * 60_000;
 /** A handover (a review) escalates after this long: the PM's live check can take most of an hour. */
 export const PM_REVIEW_MS = 60 * 60_000;
 
-/** The PM's thread states that mean no one is there to answer. */
-const GONE = new Set(["archived", "failed", "error", "errored"]);
+/** The thread states that mean no one is there: a PM that can't answer, a braid's dead coordinator. */
+export const GONE = new Set(["archived", "failed", "error", "errored"]);
 
 export type Via = "timeout" | "gone" | "forwarded";
 
@@ -73,6 +73,14 @@ export function routeOf(req: Request, now: Date, t3: T3, paused: boolean): Route
   return pmGone(t3, req.pm) === true ? { to: "user", via: "gone", since: req.at, words: ESCALATED_WORDS } : { to: "pm" };
 }
 
+/**
+ * Whether the user sees `r` now, so `accept` and `start` may not close it: one that is `awaited`, or a question to the PM
+ * that escalated (`routeOf`). A handover to the PM that escalated is not held: accepting is what it asks for.
+ */
+export function userSees(r: Request, now: Date, t3: T3, paused: boolean): boolean {
+  return awaited(r) || (r.to === "pm" && r.kind !== "review" && routeOf(r, now, t3, paused).to === "user");
+}
+
 /** Why an escalated request reached the user, for the end of its line. */
 export function viaNote(via: Via, req: Request, now: Date): string {
   if (via === "forwarded") {
@@ -92,6 +100,9 @@ export interface PmLine {
   readonly kind: Request["kind"];
   /** True for a forwarded request the user is asked, through the PM: the PM isn't handling it. */
   readonly forwarded?: boolean;
+  /** A forwarded request's context and the PM's note with the forward, when it has them. */
+  readonly context?: string;
+  readonly note?: string;
 }
 
 export function pmLine(req: Request, now: Date): PmLine {
@@ -102,5 +113,5 @@ export function pmLine(req: Request, now: Date): PmLine {
 
 /** The card's quiet line for a request forwarded to the user, through the PM. */
 export function forwardedLine(req: Request, now: Date): PmLine {
-  return { text: `Waiting on the user, through the PM: ${req.text}`, age: age(req.forwarded ?? req.at, now), since: req.forwarded ?? req.at, kind: req.kind, forwarded: true };
+  return { text: `Waiting on the user, through the PM: ${req.text}`, age: age(req.forwarded ?? req.at, now), since: req.forwarded ?? req.at, kind: req.kind, forwarded: true, ...(req.context === undefined ? {} : { context: req.context }), ...(req.note === undefined ? {} : { note: req.note }) };
 }
