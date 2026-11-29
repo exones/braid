@@ -1,0 +1,24 @@
+{
+  "code": "q-ccbt",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Move repeated agent steps into code?",
+  "context": "Repeated steps that agents do today and that code could do:\n1. Merge main into a braid branch: when nothing conflicts, a command merges and pushes; a worker starts only on conflicts. Today each one is a full strand with a worker and a review (0084 has done three).\n2. Wait for CI, then merge a strand the preset allows: the board does it, instead of a coordinator spending turns waiting.\n3. Pass a hold to every working agent: done by code, as limit pauses already are.\n4. After an install from main, send every PM and coordinator the \"reread the skills, stay held\" text by code.\n5. `braid ask` refuses text with local paths, host names or addresses, instead of each agent checking by eye.\n6. Cleanup: leftover worktrees, temp folders and T3 checkpoint refs swept by `braid clean`.\n\n- A: plan one item now for 1 to 4, which save the most, and put 5 and 6 into the inbox.\n- B: put all six into the inbox as ideas for later.\n\nPM recommends A, run after 0084.",
+  "options": [
+    "A: one item now for 1-4, inbox 5-6",
+    "B: all six to the inbox"
+  ],
+  "words": "cheerful camel",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T09:32:01.359Z",
+      "by": "pm"
+    }
+  ]
+}
