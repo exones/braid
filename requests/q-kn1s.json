@@ -26,6 +26,24 @@
       "at": "2026-11-29T16:17:56.173Z",
       "by": "pm",
       "text": "PM recommends A: ~25 lines of inline script only to start each scene when it scrolls into view and to replay it; nothing loaded from elsewhere, and the page works without it."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T17:26:49.216Z",
+      "by": "user",
+      "text": "I would see them replay on auto"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:26:49.216Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:26:49.216Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
