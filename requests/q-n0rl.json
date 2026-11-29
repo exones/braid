@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-29T16:47:19.916Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T16:47:56.230Z",
+      "by": "pm",
+      "text": "A. Approve the release key",
+      "reason": "An additive key in an existing local state file; old and new readers keep or ignore it, and it is cheap to change later. It keeps a stale plan hold from re-holding a programme after the user's Go, which is the behaviour the user asked for. No user-facing data change."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T16:47:56.231Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
