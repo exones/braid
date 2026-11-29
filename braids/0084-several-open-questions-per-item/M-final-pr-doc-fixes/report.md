@@ -5,14 +5,14 @@ The docs findings of the review of PR #412 are fixed, so the braid's docs box ho
 - `docs/board.md`: a request's push sequence ID is `braid-<repo>-<id>-<code>`, as `sequenceOf` builds it.
 
 **Suggestions, all four taken**
-- `src/commands/board.ts`: the action log's comment now says a refusal's words are logged as they are, and that one for a closed request quotes its recorded answer or reason. The log itself is unchanged.
+- `src/commands/board.ts`: the action log's comment now says a refusal's words are logged as they are, and that one for a closed request quotes its recorded answer or reason. The log itself is unchanged. `docs/board.md` said the same thing about the log's lines and now matches the comment (review of #413).
 - `docs/decisions.md` D118: "Look and FYI (named FYI since D128)", keeping the record of its time.
 - `src/commands/coordinate.ts`: dropped "The card shows one per asker".
 - `web/src/Questions.tsx`: "FYIs left out".
 
 **Stale line:** 0084/K's `report.md` no longer claims a changed row mark (it was removed).
 
-**Validation:** `npm run verify` exit 0: 993 tests, 992 passed, 1 skipped, about 12 minutes. `braid check` OK.
+**Validation:** `npm run verify` exit 0: 993 tests, 992 passed, 1 skipped, about 12 minutes, run at the first commit; the later change is to `docs/board.md` and this report only. `braid check` OK.
 
 **Docs:** `docs/board.md`, `docs/braids-format.md`, `docs/decisions.md`.
 
