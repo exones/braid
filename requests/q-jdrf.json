@@ -1,0 +1,26 @@
+{
+  "code": "q-jdrf",
+  "item": "0089",
+  "kind": "plan",
+  "text": "Approve the plan for 0089 braid website",
+  "context": "Plan for 0089 (braid website: one page, early work), preset free with the PM-run line. Five strands into braid/0089: A skeleton in Markdown (S, the user reviews it), B mockups (S, ui, the user reviews them), C the page in site/ with a self-containment Pester check, FUNDING.yml and placeholder donation buttons (M, ui), D a Pages workflow on workflow_dispatch only (L, ask:outward), E docs (S). Related to 0086: site/ only, no web/ or docs/board.md. Reviews on Claude_Everix / claude-sonnet-5-5 / high until 2026-12-03.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "lazy tiger",
+  "by": "coordinator",
+  "thread": "f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:49:39.711Z",
+      "by": "coordinator"
+    }
+  ]
+}
