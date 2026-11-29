@@ -22,7 +22,8 @@ Expected size: about 60 lines in 4 files.
 
 - `README.md`: a link to the site (`https://exones.github.io/braid/`), worded so it stays true while Pages is still off.
 - `docs/development.md`: `site/` (what it is, how to preview it locally, the self-containment check, the Pages workflow and the user's steps to publish).
-- `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
+- `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; GSAP vendored locally for the animations; Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
+- `docs/development.md` also notes GSAP's licence (its own, not MIT) and where the vendored file and its notice live.
 - `docs/roadmap.md`: the site's status, if the roadmap tracks such things.
 - `report.md`: each doc in BRAID.md `docs` checked, as updated or unchanged.
 
