@@ -28,6 +28,15 @@ export interface T3Thread {
   readonly provider?: string | null | undefined;
 }
 
+/** A thread's turn under way: T3's active run, when the read says when it began, and what it waits on. */
+export interface Turn {
+  readonly run: string;
+  /** When the run began (ISO); only the signed-in MCP read says it. */
+  readonly startedAt: string | null;
+  readonly pending: number;
+  readonly link: string | null;
+}
+
 export type T3State =
   | { readonly state: "ok" }
   | { readonly state: "unavailable"; readonly reason: string };
@@ -64,6 +73,8 @@ export interface T3 {
   readonly providers?: ReadonlyMap<string, string>;
   /** What each running PM checker thread of this repository checks: the text after `🧭 <repo> pm check: `. A programme whose checker runs is running. */
   readonly pmChecks?: readonly string[];
+  /** The turns under way by thread id: every running thread read that T3 names an active run for. Absent: none known. */
+  readonly turns?: ReadonlyMap<string, Turn>;
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
 }
@@ -148,6 +159,10 @@ export interface Where {
   readonly link: string | null;
   /** The latest run's error once it ended without completing; null otherwise. */
   readonly error: string | null;
+  /** The run of the turn under way (`activeRunId`); null or absent between turns. */
+  readonly activeRun?: string | null;
+  /** When that run began (ISO), when the read says it. */
+  readonly runStartedAt?: string | null;
 }
 
 /** How long after its record a recorded PM checker is read for: each run of it is a separate task the PM starts, and between runs T3 shows it `completed`, so the record stays until the thread is archived or this passes (bounds the `thread show` reads). Docs: board.md. */
@@ -182,6 +197,8 @@ export async function showThread(run: T3Runner, root: string, id: string): Promi
       provider: str(t["providerInstanceId"]),
       link: str(t["link"]),
       error: str(top?.["error"]),
+      activeRun: str(t["activeRunId"]),
+      runStartedAt: null,
     };
   } catch {
     return null;
@@ -368,6 +385,12 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     .filter((x): x is { t: Json; id: string } => x.id !== null)
     .map((x) => ({ ...x, running: working(x.t) }));
 
+  const turns = new Map<string, Turn>();
+  const turnOf = (id: string, where: Where | null, link: string | null): void => {
+    if (where?.activeRun != null) {
+      turns.set(id, { run: where.activeRun, startedAt: where.runStartedAt ?? null, pending: where.pending, link: where.link ?? link });
+    }
+  };
   const mine = norm(agents);
   // Only a worker's worktree directly inside the braid worktree folder, named for an item, is an agent's; a leftover `-review` checkout is no one's.
   const ownerOf = (path: string | null) => {
@@ -388,6 +411,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     let key: string | null = null;
     if (running) {
       where = await reads.show(id);
+      turnOf(id, where, str(t["link"]));
       // A steering thread (0064) belongs to no item, wherever it runs.
       key = parseSteeringTitle(str(t["title"]) ?? "") !== null ? null : (ownerOf(where?.worktreePath ?? null)?.key ?? null);
     } else {
@@ -412,6 +436,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
       return null;
     }
     occupied.push({ id: r.thread, folder: where.worktreePath, branch: where.branch });
+    turnOf(r.thread, where, null);
     const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r)];
     return { key: r.id, running: true, thread: { id: r.thread, role, pending: where.pending, link: where.link, provider: where.provider } satisfies T3Thread };
   });
@@ -459,5 +484,5 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, pmChecks, occupied };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, pmChecks, turns, occupied };
 }

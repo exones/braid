@@ -8,7 +8,7 @@ import { dirname } from "node:path";
 import type { BoardData } from "../board/model.js";
 import { ensureStateDir } from "../braids/requests.js";
 import { readConfig, tokenOf, type NotifyConfig } from "./config.js";
-import { pushesOf, sequenceOf, shrankFrom, type Push } from "./message.js";
+import { LONG_KEY, pushesOf, sequenceOf, shrankFrom, type Push } from "./message.js";
 import { LIMIT_KEY, type LimitPush } from "../board/steer.js";
 import { ntfyClearer, ntfySender, SEND_TIMEOUT_MS, type Clearer, type Sender } from "./sender.js";
 
@@ -24,7 +24,7 @@ export interface SentState {
 const pushOf = (v: unknown): LimitPush | null => {
   const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : null;
   return o !== null && typeof o["key"] === "string" && typeof o["title"] === "string" && typeof o["body"] === "string" && Array.isArray(o["tags"]) && typeof o["priority"] === "string"
-    ? { key: o["key"], title: o["title"], body: o["body"], tags: o["tags"].filter((t): t is string => typeof t === "string"), priority: o["priority"] === "high" || o["priority"] === "low" ? o["priority"] : "default", click: typeof o["click"] === "string" ? o["click"] : null }
+    ? { key: o["key"], title: o["title"], body: o["body"], tags: o["tags"].filter((t): t is string => typeof t === "string"), priority: o["priority"] === "high" || o["priority"] === "low" ? o["priority"] : "default", thread: typeof o["thread"] === "string" ? o["thread"] : null }
     : null;
 };
 
@@ -92,11 +92,11 @@ export function notifier(opts: NotifierOptions): Notifier {
 
   /**
    * Whether a stored key stays: the latest snapshot still calls for it; or it is the merges group the phone shows while the
-   * shrunk one isn't sent yet, so a retry after a failed send is quiet too; or it is a limit key (an event, not a need: the
-   * limit pusher keeps those until they are a week old).
+   * shrunk one isn't sent yet, so a retry after a failed send is quiet too; or it is a limit or long turn key (an event, not
+   * a need: kept until it is a week old).
    */
   const kept = (key: string, value: string, keys: Readonly<Record<string, string>>): boolean =>
-    current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || limitKeyKept(key, value);
+    current.has(key) || [...current].some((c) => !(c in keys) && shrankFrom(c, key)) || eventKeyKept(key, value);
 
   /** Re-reads the file before writing, so a second board on the same repository loses nothing. */
   const update = (add: Readonly<Record<string, string>>): void => {
@@ -116,14 +116,15 @@ export function notifier(opts: NotifierOptions): Notifier {
       timer = setTimeout(() => fail(new Error(`${new URL(cfg.server).host} did not answer in time`)), timeoutMs);
       timer.unref();
     });
-    const run = Promise.race([Promise.resolve().then(() => send(cfg, { title: push.title, body: push.body, tags: push.tags, priority: push.priority, click: push.click, sequence: push.sequence }, token())), late])
+    const run = Promise.race([Promise.resolve().then(() => send(cfg, { title: push.title, body: push.body, tags: push.tags, priority: push.priority, thread: push.thread, sequence: push.sequence }, token())), late])
       .then(
         () => {
           if (failing) {
             failing = false;
             warn("braid notify: sending again");
           }
-          update({ [push.key]: push.item });
+          // A long turn's value is when it was sent, as a limit push's is.
+          update({ [push.key]: push.kind === "long" ? new Date().toISOString() : push.item });
         },
         (e: unknown) => {
           if (!failing) {
@@ -169,7 +170,7 @@ export function notifier(opts: NotifierOptions): Notifier {
     const live = new Set(pushes.flatMap((p) => (p.sequence === null ? [] : [p.sequence])));
     const gone = new Set(
       Object.entries(stored.keys)
-        .filter(([k, item]) => !current.has(k) && !k.endsWith("|done") && !k.startsWith(LIMIT_KEY) && !live.has(sequenceOf(board.repo, item)))
+        .filter(([k, item]) => !current.has(k) && !k.endsWith("|done") && !k.startsWith(LIMIT_KEY) && !k.startsWith(LONG_KEY) && !live.has(sequenceOf(board.repo, item)))
         .map(([, item]) => item),
     );
     for (const item of gone) {
@@ -200,9 +201,9 @@ export function notifier(opts: NotifierOptions): Notifier {
 /** How long a limit push's key is kept: past it, the same event can't come again (its key names the reset it waited for). */
 export const LIMIT_KEEP_MS = 8 * 24 * 60 * 60_000;
 
-/** A limit key (`pause:…`) is kept while it was sent within `LIMIT_KEEP_MS`; its value is when it was sent. */
-function limitKeyKept(key: string, sent: string, now: number = Date.now()): boolean {
-  return key.startsWith(LIMIT_KEY) && now - Date.parse(sent) < LIMIT_KEEP_MS;
+/** A limit key (`pause:…`) or a long turn's (`long:…`) is kept while it was sent within `LIMIT_KEEP_MS`; its value is when it was sent. */
+function eventKeyKept(key: string, sent: string, now: number = Date.now()): boolean {
+  return (key.startsWith(LIMIT_KEY) || key.startsWith(LONG_KEY)) && now - Date.parse(sent) < LIMIT_KEEP_MS;
 }
 
 /**
@@ -246,7 +247,7 @@ export function limitPusher(opts: Omit<NotifierOptions, "clear">): ((push: Limit
       return;
     }
     const run = Promise.resolve()
-      .then(() => send(cfg, { title: push.title, body: push.body, tags: push.tags, priority: push.priority, click: push.click, sequence: null }, token()))
+      .then(() => send(cfg, { title: push.title, body: push.body, tags: push.tags, priority: push.priority, thread: push.thread, sequence: null }, token()))
       .then(
         () => {
           if (failing) {

@@ -15,7 +15,7 @@ export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   Done: "Done",
 };
 
-export type ReasonKind = "question" | "checks" | "stalled" | "ask" | "plan" | "look" | "limit" | `failed-${NonNullable<Need["failure"]>["kind"]}`;
+export type ReasonKind = "question" | "checks" | "stalled" | "ask" | "plan" | "look" | "limit" | "long" | `failed-${NonNullable<Need["failure"]>["kind"]}`;
 
 export interface ReasonIcon {
   readonly kind: ReasonKind;
@@ -107,6 +107,9 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
   }
   if (reason === "checks failed") {
     return { kind: "checks", tooltip: failed.length > 0 ? `Checks failed: ${failed.join(", ")}` : "Checks failed" };
+  }
+  if (reason === "long turn") {
+    return { kind: "long", tooltip: "Long turn: a thread has run for over an hour on one turn" };
   }
   return { kind: "stalled", tooltip: "Stalled: nobody is working and nothing was asked" };
 }

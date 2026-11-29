@@ -6,6 +6,7 @@ import { reasonOf, type Pause } from "../braids/pauses.js";
 import type { Hold, PlanRow, PlanState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
 import { clock as hhmmOf, pauseView, usage } from "./pause.js";
+import { longTurnOf, type LongTurn } from "./long.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
 import { kindWord } from "./question-list.js";
@@ -49,8 +50,10 @@ export interface Programme {
   readonly total: number;
   /** Its braids that are live: started, not Done, with an agent, pending checks, a coordinator working or waiting, or the PM handling it. */
   readonly running: number;
-  /** The oldest open programme request, or the stall; null otherwise. */
+  /** The oldest open programme request, the PM's long turn, or the stall; null otherwise. */
   readonly need: Need | null;
+  /** The PM thread's long turn (0086/J); null when it has none, or the programme is held or over. */
+  readonly long: LongTurn | null;
   /** Every open request of the programme (`pm/<slug>`), oldest first (0084/C). */
   readonly asks: readonly Need[];
   /** What the PM forwarded to the user from its braids (a forwarded merge handover too): the PM asking you, each opening the PM's thread. Item, lane its card would sit in, and the need. */
@@ -132,7 +135,7 @@ export function toProgrammes(repo: string, plans: readonly PlanRead[], cards: re
   const byId = new Map(cards.map((c) => [c.id, c]));
   const requests = (slug: string): Request[] => (sig.programmes ?? []).filter((r) => r.id === `pm/${slug}`).sort((a, b) => a.at.localeCompare(b.at));
   const live = plans.filter((p) => p.plan === null || p.plan.state === "running" || p.plan.state === "held").length;
-  return plans.map((read) => programmeOf(repo, read, byId, requests(read.slug), t3, sig, gh.status.state === "ok", live === 1, raiseTo(sig, alarms)));
+  return plans.map((read) => programmeOf(repo, read, byId, requests(read.slug), t3, sig, gh.status.state === "ok", live === 1, alarms));
 }
 
 /**
@@ -160,7 +163,8 @@ const titleOf = (cards: ReadonlyMap<string, BraidCard>, id: string): string => {
   return (id.includes("/") ? card?.strands.find((s) => s.id === id)?.title : card?.title) ?? id;
 };
 
-function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, BraidCard>, requests: readonly Request[], t3: T3, sig: Signals, ghOk: boolean, only: boolean, raise: Raise): Programme {
+function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, BraidCard>, requests: readonly Request[], t3: T3, sig: Signals, ghOk: boolean, only: boolean, alarms: Alarm[]): Programme {
+  const raise: Raise = raiseTo(sig, alarms);
   const clock = `${repo}/${read.slug} pm`;
   const plan = read.plan;
   const asks = requests.map((r) => needOfAsk(r, sig.now, t3));
@@ -170,7 +174,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     raise(clock, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
-      hold: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, running: 0, need: asked, asks, forwards: [], requests: [],
+      hold: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, running: 0, need: asked, long: null, asks, forwards: [], requests: [],
       status: `plan unreadable: ${read.error ?? "unknown"}`, handling: [], seen: null, error: `plan unreadable: ${read.error ?? "unknown"}`,
     };
   }
@@ -208,7 +212,11 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =
     since === null ? null : { kind: "stalled", text: sig.nudged?.(clock) === true ? AFTER_NUDGE_PM : STALLED_TEXT, verb: "for", age: age(since, sig.now), since, key: null, pr: null, who: null, more: 0, by: "pm", link };
-  const need = over ? null : (asked ?? stall);
+  const saw = (id: string, run: string): void => void alarms.push({ id, reason: "turn", holds: true, run });
+  const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
+  const long = over || held ? null : turn;
+  const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
+  const need = over ? null : (asked ?? longNeed ?? stall);
   const theirs = over ? [] : mine.flatMap(requestsOfCard);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
@@ -246,6 +254,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     total: counted.length,
     running,
     need,
+    long,
     asks: over ? [] : asks,
     forwards,
     requests: theirs,

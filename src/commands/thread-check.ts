@@ -73,6 +73,7 @@ const FLAGS: Readonly<Record<string, readonly string[]>> = {
   review: ["--thread"],
   pause: ["--thread"],
   start: ["--thread"],
+  long: ["--thread"],
   launch: ["--child", "--thread"],
 };
 

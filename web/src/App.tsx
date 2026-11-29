@@ -153,6 +153,9 @@ function ReasonMark({ kind, tooltip, count }: { kind: string; tooltip: string; c
   if (kind === "limit") {
     return <Icon tip={tooltip} className="text-amber-500">⚖</Icon>;
   }
+  if (kind === "long") {
+    return <Icon tip={tooltip} className="text-amber-600">⏱</Icon>;
+  }
   if (kind === "look") {
     // A look request or an FYI blocks nothing: a quiet eye, not the amber of a question.
     return (
@@ -298,6 +301,23 @@ function FailureWords({ kind, short, full }: { kind: keyof typeof FAILURE_ICON; 
   );
 }
 
+/** A long turn's line, as 0086/A drew it: what runs and how long, and the link to the thread. */
+function LongWords({ need }: { need: Need }) {
+  const [, rest = need.text] = /^Long turn: (.*)$/s.exec(need.text) ?? [];
+  return (
+    <>
+      <span aria-hidden>⏱ </span>
+      <b>Long turn:</b> {rest}
+      {need.link != null && (
+        <>
+          <br />
+          <a href={need.link} onClick={(e) => e.stopPropagation()} className="font-semibold text-blue-700 underline max-md:inline-block max-md:min-h-11 max-md:pt-3">Open thread</a>
+        </>
+      )}
+    </>
+  );
+}
+
 /** One line saying what the user needs to do, with its age; on a braid card also which strand it comes from. A request has Dismiss (and a look Acknowledge) in its box, with `footer` before them. */
 function NeedLine({ need, braid = false, className = "", footer }: { need: Need; braid?: boolean; className?: string; footer?: ReactNode }) {
   const project = useContext(ProjectContext);
@@ -311,7 +331,7 @@ function NeedLine({ need, braid = false, className = "", footer }: { need: Need;
     <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${toneOf(need)} ${className}`}>
       {need.held !== undefined && <HeldChip as={need.held.as} />}
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
-      {need.failure === undefined ? need.text : <FailureWords kind={need.failure.kind} short={need.text} full={need.failure.full} />}
+      {need.kind === "long turn" ? <LongWords need={need} /> : need.failure === undefined ? need.text : <FailureWords kind={need.failure.kind} short={need.text} full={need.failure.full} />}
       <ContextBox text={need.context} />
       {need.code !== undefined && <AskingLink link={need.asking ?? null} />}
       {need.code !== undefined && <CardActions project={project} handle={need.handle ?? need.code} look={need.kind === "look"}>{footer}</CardActions>}
@@ -2105,6 +2125,14 @@ function useSidePanels(programmes: boolean): { readonly open: Readonly<Record<Si
   const [prog, setProg] = useRemembered(PANEL_KEY, "1");
   const [questions, setQuestions] = useRemembered(QUESTIONS_KEY, "1");
   const [last, setLast] = useRemembered(LAST_KEY, "questions");
+  // `?view=requests` opens the Questions panel, whatever this browser remembered.
+  useEffect(() => {
+    if (asksRequests()) {
+      setQuestions("1");
+      setLast("questions");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const both = narrow && programmes && prog !== "0" && questions !== "0";
   return {
     open: { programmes: prog !== "0" && !(both && last !== "programmes"), questions: questions !== "0" && !(both && last === "programmes") },
@@ -2216,6 +2244,11 @@ function ProgrammeNeed({ p }: { p: TaggedProgramme }) {
   return (
     <>
       {p.asks.map((need) => <OneNeed key={need.code} p={p} need={need} />)}
+      {p.long != null && (
+        <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-950">
+          <LongWords need={{ kind: "long turn", text: p.long.text, link: p.long.link } as Need} />
+        </div>
+      )}
       {p.need?.kind === "stalled" && <OneNeed p={p} need={p.need} />}
       {asked(p).map((f) => (
         <OneNeed key={`${f.id} ${f.need.code}`} p={p} need={f.need} item={f.id} />
@@ -2603,6 +2636,9 @@ function useFilters(served: readonly string[], keys: readonly string[] | null): 
   };
 }
 
+/** Whether the address asks for the Requests view (`?view=requests`, a push's Board button). */
+const asksRequests = (): boolean => new URLSearchParams(location.search).get("view") === "requests";
+
 /** The phone's two views (0084/C): the lanes, or the Questions panel full screen. Desktop shows both side by side. */
 type PhoneView = "board" | "requests";
 
@@ -2614,6 +2650,9 @@ const PHONE_VIEW_KEY = "braid-phone-view";
  */
 function usePhoneView(ready: boolean, waiting: number): [PhoneView, (view: PhoneView) => void] {
   const [chosen, setChosen] = useState<PhoneView | null>(() => {
+    if (asksRequests()) {
+      return "requests";
+    }
     try {
       const kept = localStorage.getItem(PHONE_VIEW_KEY);
       return kept === "board" || kept === "requests" ? kept : null;

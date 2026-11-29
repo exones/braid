@@ -1,10 +1,11 @@
 // What a board snapshot calls for: one push per open request that asks the user, the programme stall, and one per
 // Done braid no programme runs. `forUser` is the one place that says whether a need pushes and which thread it opens.
 // A push carries only the repo, item id, lane, title, need line, what it blocks, tag, priority and thread link (a forwarded
-// merge also its short head and the PM's note):
+// merge also its short head and the PM's note), and the board's address without its token (src/notify/sender.ts):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
 import type { BoardData, Lane, Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
+import type { LongTurn } from "../board/long.js";
 import { ESCALATED_WORDS, FORWARDED_WORDS } from "../board/pm.js";
 import type { Forward } from "../board/programme.js";
 
@@ -13,14 +14,14 @@ export interface Push {
   readonly key: string;
   /** The item it is about (`0044` or `0044/A`); a key whose item is no longer current is dropped. */
   readonly item: string;
-  /** `need` for Needs You and To Review, `done` for a braid becoming Done. */
-  readonly kind: "need" | "done";
+  /** `need` for Needs You and To Review, `done` for a braid becoming Done, `long` for a long turn (an event: sent once, never cleared). */
+  readonly kind: "need" | "done" | "long";
   readonly title: string;
   readonly body: string;
   readonly tags: readonly string[];
   readonly priority: "high" | "default" | "low";
-  /** The thread's T3 app link (`t3code://threads/<env>/<thread>`); null for none. */
-  readonly click: string | null;
+  /** The thread's T3 app link (`t3code://threads/<env>/<thread>`), the push's Thread action; null for none. */
+  readonly thread: string | null;
   /** ntfy's sequence ID: a later push or a clear with the same ID replaces or removes this one. Set on each need's push; null for a Done push. */
   readonly sequence: string | null;
 }
@@ -35,6 +36,7 @@ export const TAGS: Readonly<Record<Need["kind"] | "done", string>> = {
   "checks failed": "x",
   stalled: "hourglass",
   limit: "scales",
+  "long turn": "stopwatch",
   review: "eyes",
   done: "white_check_mark",
 };
@@ -59,7 +61,7 @@ export type PushKind = "request" | "forward" | "pm-ask" | "stall";
  * `to: user`, any kind) or escalated opens its asking thread (the braid's coordinator when it names none); a request the PM
  * forwarded opens the PM's thread; the PM's own request and a programme's stall open the PM's thread. Nothing else pushes:
  * a request the PM handles (it is no need), a broke alarm, an agent's pending question, a Done waiting for its merge with no request.
- * `fallback` is the T3 link of the braid's coordinator; the link returned is T3's (null: the push says "Open the board").
+ * `fallback` is the T3 link of the braid's coordinator; the link returned is T3's (null: the push has no Thread action).
  */
 export function forUser(need: Need | null | undefined, fallback: string | null): { readonly kind: PushKind; readonly link: string | null } | null {
   // Forwarded on a held or paused braid: on the board, with no push until the resume.
@@ -87,15 +89,12 @@ const askLine = (need: Need): string | null => (need.act === undefined ? null : 
 
 const lines = (...all: readonly (string | null)[]): string => all.filter((line) => line !== null).join("\n");
 
-/** A body that ends with where to go when no thread can be opened. */
-const withBoard = (body: string, click: string | null): string => (click === null ? `${body}\nOpen the board` : body);
-
 const clickOf = (link: string | null): string | null => (link === null ? null : t3codeUrl(link));
 
-/** The push of the PM's own request (`braid ask … --by pm`, or a programme request `pm/<slug>`): high priority, tagged 🧭, the PM thread as click. Each request has its own sequence ID. */
+/** The push of the PM's own request (`braid ask … --by pm`, or a programme request `pm/<slug>`): high priority, tagged 🧭, the PM thread as its Thread action. Each request has its own sequence ID. */
 function pmAskPush(repo: string, id: string, title: string, need: Need, link: string | null): Push {
   const slug = /^pm\/(.+)$/.exec(id)?.[1];
-  const click = clickOf(link);
+  const thread = clickOf(link);
   const item = pushItem(id, need);
   return {
     key: needKey(item, "Waiting", need),
@@ -103,27 +102,27 @@ function pmAskPush(repo: string, id: string, title: string, need: Need, link: st
     kind: "need",
     title: `${repo} ${slug ?? id}: the PM asks`,
     // A programme request has no item to name: its handle leads the act line.
-    body: withBoard(slug === undefined ? lines(coded(need, title), askLine(need), need.text) : lines(coded(need, askLine(need) ?? ""), need.text), click),
+    body: slug === undefined ? lines(coded(need, title), askLine(need), need.text) : lines(coded(need, askLine(need) ?? ""), need.text),
     tags: ["compass"],
     // The PM's look or FYI blocks nothing, as a coordinator's.
     priority: need.kind === "look" ? "default" : "high",
-    click,
+    thread,
     sequence: sequenceOf(repo, item),
   };
 }
 
 /** A programme's stall: `<repo> <slug>: Needs You`, high, ⏳, opening the PM thread. */
 function stallPush(repo: string, id: string, slug: string, need: Need, link: string | null): Push {
-  const click = clickOf(link);
+  const thread = clickOf(link);
   return {
     key: needKey(id, "Waiting", need),
     item: id,
     kind: "need",
     title: `${repo} ${slug}: ${LANE_LABEL.Waiting}`,
-    body: withBoard(need.text, click),
+    body: need.text,
     tags: [TAGS.stalled],
     priority: "high",
-    click,
+    thread,
     sequence: sequenceOf(repo, id),
   };
 }
@@ -132,7 +131,7 @@ export const doneKey = (id: string): string => `${id}|done`;
 
 /** A request to the user, or one the PM forwarded (the PM asking: 🧭, high, the PM's thread). Each request has its own key and sequence ID, so clearing one leaves the others'. */
 function needPush(repo: string, id: string, title: string, lane: Lane, need: Need, kind: PushKind, link: string | null): Push {
-  const click = clickOf(link);
+  const thread = clickOf(link);
   const forward = kind === "forward";
   const escalated = !forward && need.via !== undefined;
   // An escalation says so in its title, so its line doesn't repeat it.
@@ -143,12 +142,12 @@ function needPush(repo: string, id: string, title: string, lane: Lane, need: Nee
     item,
     kind: "need",
     title: forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL[lane]}`,
-    body: withBoard(lines(coded(need, title), askLine(need), text), click),
+    body: lines(coded(need, title), askLine(need), text),
     tags: [forward ? "compass" : TAGS[need.kind]],
     // An escalation or a forward is high even for a review: the PM was meant to deal with it, and didn't or couldn't.
     // A look blocks nothing: it reaches the user without the alarm of a question.
     priority: (lane === "Waiting" && need.kind !== "look") || need.via !== undefined ? "high" : "default",
-    click,
+    thread,
     sequence: sequenceOf(repo, item),
   };
 }
@@ -158,8 +157,8 @@ function needPush(repo: string, id: string, title: string, lane: Lane, need: Nee
  * per PR its handle, braid and title, head and what it blocks, and the PM's note; high, 👀, opening the PM's thread. Its key holds the set of PRs and their heads and its sequence ID is the PM thread's,
  * so a merge joining or leaving (or a moved head) sends it again in place of the old one (quiet when merges only left, `shrankFrom`); when none is left the notifier clears it.
  */
-function mergesPush(repo: string, thread: string, items: readonly Forward[], link: string | null): Push {
-  const click = clickOf(link);
+function mergesPush(repo: string, pm: string, items: readonly Forward[], link: string | null): Push {
+  const thread = clickOf(link);
   const sorted = [...items].sort((a, b) => a.id.localeCompare(b.id));
   const merge = (f: Forward): string =>
     lines(
@@ -168,16 +167,16 @@ function mergesPush(repo: string, thread: string, items: readonly Forward[], lin
       f.note === undefined ? null : `PM: ${f.note}`,
     );
   const one = sorted.length === 1 ? sorted[0] : undefined;
-  const item = `merges#${thread}`;
+  const item = `merges#${pm}`;
   return {
     key: `${item}|${sorted.map((f) => `${f.id}#${f.need.pr ?? "-"}@${f.head ?? "-"}`).join(",")}`,
     item,
     kind: "need",
     title: one === undefined ? `${repo}: ${sorted.length} merges wait for you` : `${repo} ${one.id}: merge PR #${one.need.pr ?? "?"}`,
-    body: withBoard(sorted.map(merge).join("\n\n"), click),
+    body: sorted.map(merge).join("\n\n"),
     tags: [TAGS.review],
     priority: "high",
-    click,
+    thread,
     sequence: sequenceOf(repo, item),
   };
 }
@@ -195,6 +194,24 @@ export function shrankFrom(newer: string, older: string): boolean {
   const now = set.split(",");
   const was = new Set(wasSet.split(","));
   return now.length < was.size && now.every((m) => was.has(m));
+}
+
+/** Every long turn's key starts with this; the notifier keeps them a week, so one turn pushes once. */
+export const LONG_KEY = "long:";
+
+/** The push of a long turn: once per thread and run, opening that thread. A later turn of the thread pushes again. */
+function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
+  return {
+    key: `${LONG_KEY}${t.thread}|${t.run}`,
+    item: `${id}#long`,
+    kind: "long",
+    title: `${repo} ${id.replace(/^pm\//, "")}: ${LANE_LABEL.Waiting}`,
+    body: lines(title, t.text),
+    tags: [TAGS["long turn"]],
+    priority: "high",
+    thread: clickOf(t.link),
+    sequence: null,
+  };
 }
 
 /** The lane a request puts its item in: a review is To Review, any other request Needs You. */
@@ -228,6 +245,9 @@ export function pushesOf(board: BoardData): Push[] {
     for (const need of [...p.asks, ...(p.need?.kind === "stalled" ? [p.need] : [])]) {
       out.push(...pushOf(board.repo, `pm/${p.slug}`, p.title, "Waiting", need, p.link));
     }
+    if (p.long != null) {
+      out.push(longPush(board.repo, `pm/${p.slug}`, p.title, p.long));
+    }
     for (const f of p.forwards) {
       if (f.need.held?.quiet === true) {
         continue;
@@ -250,21 +270,24 @@ export function pushesOf(board: BoardData): Push[] {
       if (card.programme != null && running.has(card.programme)) {
         continue;
       }
-      const click = clickOf(coordinator ?? card.doneLink ?? null);
+      const thread = clickOf(coordinator ?? card.doneLink ?? null);
       out.push({
         key: doneKey(card.id),
         item: card.id,
         kind: "done",
         title: `${board.repo} ${card.id}: ${LANE_LABEL.Done}`,
-        body: withBoard(card.pr === null ? card.title : `${card.title}\nPR #${card.pr.number} merged`, click),
+        body: card.pr === null ? card.title : `${card.title}\nPR #${card.pr.number} merged`,
         tags: [TAGS.done],
         priority: "default",
-        click,
+        thread,
         sequence: null,
       });
       continue;
     }
-    // Only requests push: a stall or a limit is no request, and a limit is pushed by the board's limit pushes.
+    for (const item of [card, ...card.strands]) {
+      out.push(...(item.long ?? []).map((t) => longPush(board.repo, item.id, item.title, t)));
+    }
+    // Of the needs only requests push: a stall or a limit is no request, and a limit is pushed by the board's limit pushes.
     for (const need of card.asks) {
       out.push(...pushOf(board.repo, card.id, card.title, laneOf(need), need, coordinator));
     }

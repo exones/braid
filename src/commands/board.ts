@@ -55,7 +55,7 @@ import { boardSignIn, demoSignIn, type BoardSignIn } from "../t3/signin.js";
 import { statusLine, type T3Push } from "../t3/words.js";
 import { readProjects, type Project } from "../projects/list.js";
 import { notifier } from "../notify/notifier.js";
-import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
+import { liveAddresses, PROBE_MS, removeAddress, removeLink, SESSION_PATH, VERSION_HEADER, writeAddress, writeLink, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
@@ -1346,7 +1346,7 @@ export function t3Pusher(): (push: T3Push) => Promise<void> {
     if (config === null || !config.enabled) {
       return;
     }
-    await send(config, { title: push.title, body: push.body, tags: ["key"], priority: "high", click: null, sequence: "braid-t3-signin" }, tokenOf());
+    await send(config, { title: push.title, body: push.body, tags: ["key"], priority: "high", thread: null, sequence: "braid-t3-signin" }, tokenOf());
   };
 }
 
@@ -1647,7 +1647,17 @@ export function keepAddress(started: Started, url: string, home?: string, raise:
     process.stderr.write(`braid board: the address file can't be written (${error instanceof Error ? error.message : String(error)}); braid board --url won't find this board\n`);
     return started;
   }
-  const remove = (): void => removeAddress(port, url, home);
+  // The pushes' Board action: the address printed for the phone, else the local one, without the token.
+  const link = started.tailnet?.url ?? started.url;
+  try {
+    writeLink(port, link, home);
+  } catch (error) {
+    process.stderr.write(`braid board: the board's link can't be written (${error instanceof Error ? error.message : String(error)}); pushes may have no Board button\n`);
+  }
+  const remove = (): void => {
+    removeAddress(port, url, home);
+    removeLink(port, link, home);
+  };
   const detach = (): void => {
     process.off("exit", remove);
     for (const s of STOP_SIGNALS) {

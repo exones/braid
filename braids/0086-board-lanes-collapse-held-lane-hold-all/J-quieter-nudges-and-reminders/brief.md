@@ -65,7 +65,7 @@ Lane and mark by state (a test walks this table; "long" is a turn of 60 minutes 
 | 8 | story | worker, long, agent question pending | agent question | no | Needs You | question | no (it waits on the user) |
 | 9 | story | worker, long | nothing | hold | Held | none | no |
 | 10 | story | worker, long | handover | hold | Held | handover | no |
-| 11 | story | worker, long | nothing | broken limit pause | Needs You | limit | no |
+| 11 | story | worker, long | nothing | weekly limit pause | Needs You | limit | no |
 | 12 | story, Done | coordinator, long | nothing | no | Done | none | no |
 | 13 | goal | strand worker, long | nothing | no | Needs You | long turn (of the strand) | yes |
 | 14 | goal | coordinator, long | nothing | no | Needs You | long turn | yes |

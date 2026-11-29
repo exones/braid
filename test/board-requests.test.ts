@@ -49,7 +49,7 @@ test("an open request carries its code and its asking thread; the push leads wit
   assert.equal(rest.length, 0);
   assert.ok(card.need.handle.endsWith(code.slice(2)));
   assert.equal(p.body, `${card.need.handle} · B0002\nblocks 0002 · decide\nWhich rounding rule?`);
-  assert.equal(p.click, url(ASKER));
+  assert.equal(p.thread, url(ASKER));
 });
 
 test("a forwarded request keeps the asker's thread for the link and opens the PM's thread from the push; the PM's own request carries its code", () => {
@@ -67,7 +67,7 @@ PM-run (thread ${PM}): security always ask.
   const pushes = message.pushesOf(b);
   const forwarded = pushes.find((p: any) => p.item.startsWith("0001#"));
   assert.match(forwarded.body, new RegExp(`^[a-z-]*${fwd.slice(2)} · B0001\n`));
-  assert.equal(forwarded.click, url(PM), "the push opens the PM's thread");
+  assert.equal(forwarded.thread, url(PM), "the push opens the PM's thread");
   const need = b.braids.find((c: any) => c.id === "0001").need;
   assert.deepEqual([need.code, need.link, need.asking], [fwd, base + PM, base + ASKER], "the link the page shows stays the coordinator's");
   const byPm = pushes.find((p: any) => p.item.startsWith("0001/A#"));
