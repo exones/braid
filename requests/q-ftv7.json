@@ -1,0 +1,25 @@
+{
+  "code": "q-ftv7",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Website: where is it published?",
+  "context": "Where the site is published. The page lives in the repository either way; publishing is your act.\n- A: GitHub Pages from this repository (free, a github.io address, updated by a workflow on each merge into main).\n- B: a domain of your own, also served by GitHub Pages (you buy and point the domain).\n- C: decide later; build the page first.\nPM recommends A, with B possible later.",
+  "options": [
+    "A: GitHub Pages, github.io address",
+    "B: own domain via GitHub Pages",
+    "C: decide later"
+  ],
+  "words": "clever zebra",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:36:57.864Z",
+      "by": "pm"
+    }
+  ]
+}
