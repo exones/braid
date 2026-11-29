@@ -19,6 +19,7 @@ import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
+import { holdsOf, releasedIn } from "../braids/holds.js";
 import { byBoard, claimPauses, clearPause, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type Replies, type Stop } from "../braids/pauses.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { failureOf } from "./failure.js";
@@ -343,7 +344,12 @@ ${provider}`;
       }
       return readings.get(key) ?? null;
     };
-    const all = seen.flatMap((s) => loadPauses(s.project.root).pauses.filter((p) => reasonOf(p) === "limit" && p.provider !== null && acts(p.provider)).map((pause) => ({ at: s, pause })));
+    // A limit record of a braid an older plan holds waits with the hold: a hold outlives a limit pause (D90, 0086/C).
+    const all = seen.flatMap((s) => {
+      const records = loadPauses(s.project.root).pauses;
+      const holds = holdsOf(records, s.good.sig.plans ?? [], at, releasedIn(s.project.root));
+      return records.filter((p) => reasonOf(p) === "limit" && p.provider !== null && acts(p.provider) && !holds.has(p.braid)).map((pause) => ({ at: s, pause }));
+    });
     const go: { held: Held; why: string }[] = [];
     const over: Held[] = [];
     for (const h of all) {
@@ -436,7 +442,9 @@ ${c.pause.provider ?? ""}`;
         if (reading.checkedAt === null || Date.parse(reading.checkedAt) <= resumedAt(s.project.root, provider)) {
           continue;
         }
-        const held = new Set(loadPauses(s.project.root).pauses.map((p) => p.braid));
+        // Any record leaves the braid alone; a hold set only in an older plan file holds it too (0086/C, yd2t).
+        const stored = loadPauses(s.project.root).pauses;
+        const held = new Set([...stored.map((p) => p.braid), ...holdsOf(stored, s.good.sig.plans ?? [], at, releasedIn(s.project.root)).keys()]);
         const pms: PmThread[] = s.good.board.programmes.flatMap((p) => (p.thread === null || p.section === null ? [] : [{ thread: p.thread, braids: p.braids }]));
         const w = overWindow(reading);
         const records = s.good.braids

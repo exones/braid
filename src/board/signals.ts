@@ -11,6 +11,7 @@ import { BROKE_MS, type Alarm, type BrokeReason, type NudgeTarget, type Signals 
 import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lifecycle.js";
 import { askerOf, conditionEnding, ensureStateDir, loadRecord, loadRecordAsync, mainCheckout, programmeOf, type PrNow, type Request } from "../braids/requests.js";
 import { toBraid } from "./record.js";
+import { releasedIn } from "../braids/holds.js";
 import { loadPauses, type Pause } from "../braids/pauses.js";
 
 export interface ReadSignals extends Signals {
@@ -196,6 +197,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     closed,
     pauses: new Map(pauses.map((p) => [p.braid, p])),
     pausesNote,
+    released: releasedIn(root),
     lifecycle,
     alarm: clock.alarm,
     nudged: clock.nudged,

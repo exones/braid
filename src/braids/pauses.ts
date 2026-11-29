@@ -8,6 +8,10 @@ import { locked, mainCheckout } from "./requests.js";
 export const PAUSERS = ["coordinator", "pm", "board"] as const;
 export type Pauser = (typeof PAUSERS)[number];
 
+/** Who held a braid (a hold's optional `who`): the user, the PM or a coordinator. Older records have none: `by` says it. */
+export const HOLDERS = ["user", "pm", "coordinator"] as const;
+export type Holder = (typeof HOLDERS)[number];
+
 export const REASONS = ["limit", "hold"] as const;
 export type Reason = (typeof REASONS)[number];
 
@@ -102,7 +106,14 @@ export interface Pause {
   readonly task: string | null;
   /** The pausing thread: the coordinator's or the PM's, which the resume task wakes. */
   readonly thread: string;
+  /** The kind of thread that recorded it; always one of today's `PAUSERS`, so an older `braid` keeps reading the record (0086/C). */
   readonly by: Pauser;
+  /** A hold: who held it (`user`, `pm`, `coordinator`); absent in older records, where `by` says it. */
+  readonly who?: Holder;
+  /** A hold: what it waits for ("the T3 restart", "the user's go"); absent or null when not said. */
+  readonly waitsFor?: string | null;
+  /** A hold made for a programme (`braid pause --programme <slug>`): its slug; `braid resume --programme` clears only these. */
+  readonly programme?: string;
   /** When it was paused (ISO). */
   readonly at: string;
   /** `by: board`: the threads it paused (the resume sends to each). */
@@ -152,6 +163,9 @@ export function pausesFile(root: string): string {
 /** A pause's reason; a record without one is a limit. */
 export const reasonOf = (p: Pick<Pause, "reason">): Reason => p.reason ?? "limit";
 
+/** Who held a hold: its `who`, else the thread kind that recorded it. */
+export const holderOf = (p: Pick<Pause, "who" | "by">): Holder | "board" => p.who ?? p.by;
+
 const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
 const strOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
 
@@ -173,15 +187,18 @@ function valid(v: unknown): v is Pause {
     typeof p.thread === "string" &&
     (PAUSERS as readonly unknown[]).includes(p.by) &&
     isIso(p.at) &&
+    (p.waitsFor === undefined || strOrNull(p.waitsFor)) &&
+    (p.programme === undefined || (typeof p.programme === "string" && p.programme !== "")) &&
     (p.targets === undefined || (Array.isArray(p.targets) && p.targets.every((t: unknown) => typeof t === "object" && t !== null && typeof (t as PauseTarget).thread === "string" && typeof (t as PauseTarget).item === "string"))) &&
     (p.steering === undefined || (typeof p.steering === "object" && p.steering !== null && typeof (p.steering as OldSteering).outcome === "string" && isIso((p.steering as OldSteering).started))) &&
     (p.replies === undefined || (typeof p.replies === "object" && p.replies !== null && typeof (p.replies as Replies).outcome === "string" && isIso((p.replies as Replies).sent)))
   );
 }
 
-/** A record as stored: an older one's `steering` part becomes `replies` (its counts and its no-answer names). */
+/** A record as stored: an older one's `steering` part becomes `replies` (its counts and its no-answer names); a `who` this version doesn't know is dropped, not the record. */
 function upgrade(p: Pause & { readonly steering?: OldSteering }): Pause {
-  const { steering, ...rest } = p;
+  const { steering, ...all } = p;
+  const rest: Pause = all.who === undefined || (HOLDERS as readonly unknown[]).includes(all.who) ? all : (({ who: _who, ...r }) => r)(all);
   if (steering === undefined || rest.replies !== undefined) {
     return rest;
   }
@@ -215,6 +232,25 @@ function writePauses(file: string, list: readonly Pause[]): void {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`);
   renameSync(tmp, file);
+}
+
+/**
+ * Changes the whole list under the lock: `change` gets the records as stored and returns the new list (null: leave the file alone)
+ * and what to return. For changes of several records at once (`holdProgramme`, `goProgramme`).
+ */
+export function editPauses<T>(root: string, change: (list: readonly Pause[]) => { readonly next: readonly Pause[] | null; readonly out: T }): T {
+  const file = pausesFile(root);
+  return locked(
+    file,
+    () => {
+      const { next, out } = change(readPausesFile(file).pauses);
+      if (next !== null) {
+        writePauses(file, next);
+      }
+      return out;
+    },
+    "the pauses store",
+  );
 }
 
 export function loadPauses(root: string): PausesRead {
@@ -298,7 +334,10 @@ export function patchPauses(root: string, braids: readonly string[], change: (p:
   );
 }
 
-/** `.braid/resumed.json`: per provider, when a resume was asked for by hand (Resume now, `braid resume --limit`). */
+/**
+ * `.braid/resumed.json`: per provider, when a resume was asked for by hand (Resume now, `braid resume --limit`); and per programme
+ * (`programme:<slug>` keys, 0086/C), when its hold was last let go, after which an older plan's own hold no longer reads.
+ */
 export function resumedFile(root: string): string {
   return join(mainCheckout(root), ".braid", "resumed.json");
 }

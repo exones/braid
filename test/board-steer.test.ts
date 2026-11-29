@@ -21,6 +21,8 @@ const pause = await load("../dist/board/pause.js");
 const { notifier, limitPusher } = await load("../dist/notify/notifier.js");
 const { limitsLine, demoSources, resumeAction } = await load("../dist/commands/board.js");
 const { toCard } = await load("../dist/board/model.js");
+const { planOf } = await load("../dist/board/plans.js");
+const { holdProgramme, goProgramme } = await load("../dist/braids/holds.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-board-steer-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -86,10 +88,10 @@ function threads() {
 const braidsOf = () =>
   ["0070", "0071"].map((n) => ({ number: n, folder: `braids/${n}`, brief: { id: n, title: `T ${n}`, status: "In Progress", labels: [], dependencies: [], body: "" }, strands: [], source: null, logs: [], hasReport: false }));
 
-function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads> = threads(), pm = true) {
+function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads> = threads(), pm = true, plans: unknown[] = []) {
   const pauses = new Map(loadPauses(root).pauses.map((p: { braid: string }) => [p.braid, p]));
   const limits = readLimitsView(root, t3, pauses, at, caches);
-  return { braids: braidsOf(), t3, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
+  return { braids: braidsOf(), t3, sig: { plans }, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
 }
 
 /** What `t3 thread show --messages 10 --json` gives for a thread: still working, stopped with its `Paused:` line after the board's text, or stopped without it. */
@@ -128,14 +130,14 @@ function fakeT3(o: { shown?: (thread: string) => unknown; failSend?: Set<string>
 }
 
 /** A steerer at a settable clock, with its pushes collected. */
-function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, clock: { now: Date }, snapshot: () => ReturnType<typeof threads> = threads, pm = true) {
+function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, clock: { now: Date }, snapshot: () => ReturnType<typeof threads> = threads, pm = true, plans: unknown[] = []) {
   const pushes: { key: string; title: string; priority: string; body: string }[] = [];
   // Blind pushes (0074/E) are collected apart: a test's clock runs past its caches' freshness, which is not what those tests are about.
   const blinds: typeof pushes = [];
   const warnings: string[] = [];
   const s = steerer({ t3: t3.run, now: () => clock.now, caches, push: (_r: string, p: (typeof pushes)[number]) => (p.key.includes(":blind:") ? blinds : pushes).push(p), warn: (l: string) => warnings.push(l) });
   const tick = async () => {
-    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, snapshot(), pm));
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, snapshot(), pm, plans));
     await s.idle();
   };
   return { tick, pushes, blinds, warnings };
@@ -498,6 +500,38 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   assert.match(resumeCommand(other.root, ["0070"]), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
 });
 
+
+test("0086/C (yd2t): a hold set only in the plan file stops the board's limit pause and its resume; a programme's record does too, and its go lets the board pause", async () => {
+  const heldPlan = [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", "thread: pm-1", "state: held", "hold: 2026-11-22T11:00:00Z wait for the T3 restart", "rows:", "  - P1 | 0070 | A | running", "---", ""].join("\n"))];
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const t3 = fakeT3();
+  await board(root, caches, t3, { now: NOW }, threads, true, heldPlan).tick();
+  assert.equal(t3.calls.length, 0, "no pause text to a braid its plan holds");
+  assert.deepEqual(records(root), [], "and no record");
+
+  // A limit record from before the plan's hold waits with the hold: the timer doesn't resume it.
+  const limit = { braid: "0070", reason: "limit", provider: "claude", window: "five_hour", label: "Session", usedPercent: 98, resetsAt: iso(50), resumeAt: iso(55), task: null, thread: "", by: "board", at: NOW.toISOString(), targets: [{ thread: WORK, kind: "worker", item: "0070/A" }], replies: { sent: NOW.toISOString(), outcome: "paused", answered: 1, total: 1, got: [WORK], failed: [], noAnswer: [], reason: null } };
+  setPause(root, limit);
+  const late = { now: later(60) };
+  cache(caches, "claude", 2, late.now);
+  await board(root, caches, t3, late, threads, true, heldPlan).tick();
+  assert.equal(t3.resumes().length, 0, "held: no resume text");
+  assert.equal(records(root)[0]?.reason, "limit", "the limit record stays until the hold goes");
+
+  // The programme's record (no plan hold) stops the pause the same way; its go lets the next tick pause.
+  const other = project();
+  cache(other.caches, "claude", 98, NOW);
+  cache(other.caches, "codex", 20, NOW);
+  holdProgramme(other.root, "p", ["0070"], { words: "freeze", who: "user", waitsFor: "the user's go", thread: "pm-1", at: NOW });
+  const t3b = fakeT3();
+  await board(other.root, other.caches, t3b, { now: NOW }).tick();
+  assert.equal(t3b.calls.length, 0);
+  assert.equal(goProgramme(other.root, "p").length, 1);
+  await board(other.root, other.caches, t3b, { now: later(1) }).tick();
+  assert.ok(t3b.texts().length > 0, "after the go the board pauses it");
+});
 
 test("the need notifier keeps limit keys while the limit pusher sends each once", async () => {
   const dir = mkdtempSync(join(scratch, "n-"));
