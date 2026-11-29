@@ -20,6 +20,7 @@ import { logEntry, reportItem } from "./commands/logs.js";
 import { nextCommand, statusCommand } from "./commands/coordinate.js";
 import { cleanCommand } from "./commands/clean.js";
 import { startCommand } from "./commands/start.js";
+import { checkThread, ThreadRefusal } from "./commands/thread-check.js";
 import { launchCommand } from "./commands/launch.js";
 import { acceptCommand } from "./commands/done.js";
 import { waitCommand } from "./commands/wait.js";
@@ -316,6 +317,20 @@ async function main(argv: readonly string[]): Promise<void> {
       throw error;
     }
     return;
+  }
+  // Before anything is written: a wrong `--thread` id is refused (src/commands/thread-check.ts).
+  try {
+    const warning = await checkThread(argv[0] ?? "", argv.slice(1), process.env);
+    if (warning !== null) {
+      process.stderr.write(`${warning}\n`);
+    }
+  } catch (error) {
+    if (error instanceof ThreadRefusal) {
+      process.stderr.write(`error: ${error.message}\n`);
+      process.exitCode = 2;
+      return;
+    }
+    throw error;
   }
   if (argv[0] === "wait") {
     // The exit code is the answer, so an error is 2 (no answer), never 1 (CI failed).

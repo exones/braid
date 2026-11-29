@@ -8,6 +8,8 @@ braid finds the repository from the current folder: the nearest folder upwards t
 
 These are the commands `braid help` lists, in its order.
 
+**Thread ids.** `braid ask`, `handover`, `answer`, `review`, `pause`, `start` and `launch` check the id given with `--thread` (`launch`: `--child`, else `--thread`) before they write anything. The host's own `T3CODE_THREAD_ID` passes as it is, and that id with `mcp:` or `mcp:launch:` cut off exits 2 with `did you mean <full id>?`. Any other id is looked up with one `t3_thread_read` over the [T3 sign-in](board.md) (`braid t3 login`; milliseconds, at most 0.7 s): an id T3 doesn't have exits 2, naming the full id when T3 has it in another form, else `T3 has no thread <id>`. Without an answer (signed out, `access: cli`, T3 not reachable or too slow) the id is taken as given, with a warning for a bare uuid, which may be an `mcp:` id cut short. The `t3` command line isn't asked: it takes a second or two.
+
 | Command | What it does |
 | --- | --- |
 | `braid list [--open]` | List braids and their strands in run order: id, status, order and title, then `Inbox: <open> leftovers, <ideas> ideas` (counts only, from the local refs). `--open`: every braid that is not Done, on any branch, with the start of its goal (`--no-fetch` skips the fetch). |
