@@ -51,13 +51,14 @@ export function helpText(version: string): string {
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
     "  pause <number> --provider <instance> --thread <id>  Record that a braid waits for a provider's usage window in .braid/pauses.json: window, usage and resume time from braid limits (without --until refused unless its verdict is pause, with --window too; --window <id> only picks the window, --until <iso> sets the resume time and pauses anyway), --task <id> the scheduled resume task, --by coordinator|pm|board; refused on a held braid. The board and status show it",
-    "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--by coordinator|pm); a running board signed in to T3 stops the braid's working threads (not --thread's) and sends them the words",
-    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM",
+    "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--waits-for \"<what>\": what it waits for; --by user|pm|coordinator: who held it); a running board signed in to T3 stops the braid's working threads (not --thread's) and sends them the words",
+    "  pause --programme <slug> --hold \"<words>\"  Hold a programme: one hold record per open braid of its plan, tagged with the programme; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
+    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; --programme <slug>: clear the holds made for that programme, leaving a braid's own hold",
     "  brief <id> <section>       Set a section of brief.md from --file <path>, --file - or --text",
     "  log <id> <text>             Append an entry to this thread's log and git add it (--thread, --checkpoint, --file)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
     "  import-backlog              Turn backlog/ tasks into braids/ (--dry-run: print only; backlog/ is never touched)",
-    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). --plan <file>: check a programme's plan file (pm/<slug>.md) instead; an error names its line",
+    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). --plan <file>: check a programme's plan file (pm/<slug>.md) instead; an error names its line, and hold: or state: held warns (record holds with braid pause --programme)",
     "  status <number>             One line per strand: status, lane (as the board shows it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch)",
     "  next <number>               The next strand to run, or why none is ready",
     "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
@@ -162,8 +163,10 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
           throw new UsageError(`braid check --plan: can't read ${args[1] ?? ""}`);
         }
         const plan = parsePlan(text, args[1] ?? "");
-        return `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}
-`;
+        // 0086/C: a hold lives in .braid/pauses.json; the plan's own hold is read only as a fallback for older PMs.
+        const said = [...(plan.hold === null ? [] : ["hold:"]), ...(plan.state === "held" ? ["state: held"] : [])];
+        const warning = said.length === 0 ? "" : `warning: ${args[1] ?? ""}: ${said.join(" and ")} is read only as a fallback; record the hold with braid pause --programme ${plan.programme} --hold "<words>" (braid resume --programme ${plan.programme} lifts it)\n`;
+        return { stdout: `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}\n`, stderr: warning };
       }
       if (args.length > 0) {
         throw new UsageError(`braid check takes no arguments; got: ${args.join(" ")}`);

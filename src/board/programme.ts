@@ -92,23 +92,6 @@ export interface Forward {
 const AFTER_NUDGE_PM = "Stalled after a nudge: the PM stopped and none of its braids is running";
 export const STALLED_TEXT = "Stalled: the PM stopped and none of its braids is running";
 
-/** The braids a held plan (`hold`, or `state: held`) holds that have no pause record of their own: they read as held, by the PM. */
-export function heldPauses(plans: readonly PlanRead[], pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): Map<string, Pause> {
-  const out = new Map(pauses);
-  for (const p of plans) {
-    const plan = p.plan;
-    if (plan === null || (plan.hold === null && plan.state !== "held") || plan.state === "done" || plan.state === "stopped") {
-      continue;
-    }
-    for (const row of plan.rows) {
-      if (row.braid !== null && row.state !== "done" && row.state !== "dropped" && !out.has(row.braid)) {
-        out.set(row.braid, { braid: row.braid, reason: "hold", words: plan.hold?.words ?? null, provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: plan.thread ?? "", by: "pm", at: plan.hold?.since ?? now.toISOString() });
-      }
-    }
-  }
-  return out;
-}
-
 /** Whether something of a braid works right now (an agent, its coordinator, checks pending): what keeps its programme from stalling. */
 const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
 

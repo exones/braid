@@ -41,6 +41,7 @@ import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
+import { holdsOf } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, tailnetAddress, tailnetHosts, whoisGate, type Gate, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./braids.js";
@@ -522,8 +523,11 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
     } else {
       throw new UsageError("resume needs { braid } (a braid number) or { programme } (a programme's slug)");
     }
-    const records = loadPauses(root).pauses.filter((p) => braids.includes(p.braid));
-    if (records.some((p) => reasonOf(p) === "hold") && braids.length === 1) {
+    // Holds through the one reader (0086/C): a braid an older plan file still holds is held too, and its limit record waits with it.
+    const all = loadPauses(root).pauses;
+    const holds = holdsOf(all, await readPlans(root).catch(() => []), now());
+    const records = all.filter((p) => braids.includes(p.braid) && (reasonOf(p) === "hold" || !holds.has(p.braid)));
+    if (braids.length === 1 && holds.has(braids[0] ?? "")) {
       throw new UsageError(`Resume now: ${braids[0] ?? ""} is held, not paused for a limit; a hold is lifted by its own Go`);
     }
     const at = now().toISOString();

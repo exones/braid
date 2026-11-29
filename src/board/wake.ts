@@ -23,10 +23,11 @@
 import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
+import { holdsOf } from "../braids/holds.js";
 import { loadPauses } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
 import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
-import type { PlanRead } from "./plans.js";
+import { readPlans, type PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
 import type { T3, T3Result, T3Runner } from "./t3.js";
@@ -210,8 +211,15 @@ const sending = new Set<string>();
 const delivered = new Set<string>();
 const keyOf = (root: string, code: string, reader: Reader): string => `${root}\n${code}\n${reader}`;
 
-/** Whether the asking braid of `r` is held or paused now (`.braid/pauses.json`). */
-const pausedNow = (root: string, r: Pick<Request, "id">): boolean => loadPauses(root).pauses.some((p) => p.braid === askingBraid(r));
+/** Whether the asking braid of `r` is held or paused now: a record in `.braid/pauses.json`, or a hold an older plan file still sets (`holdsOf`). */
+async function pausedNow(root: string, r: Pick<Request, "id">): Promise<boolean> {
+  const braid = askingBraid(r);
+  const records = loadPauses(root).pauses;
+  if (records.some((p) => p.braid === braid)) {
+    return true;
+  }
+  return braid !== null && holdsOf(records, await readPlans(root).catch(() => [])).has(braid);
+}
 
 export interface Told {
   readonly woken: boolean;
@@ -310,7 +318,7 @@ async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archiv
     if (reader === "follower" && thread === null && coordinators === undefined) {
       continue;
     }
-    const blocked = pausedNow(root, r) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
+    const blocked = (await pausedNow(root, r)) ? REASONS.held : thread !== null && (await archived(thread)) ? REASONS.archived : null;
     out.set(reader, await tell(t3, root, r, reader, at, blocked, toLog, coordinators));
   }
   return out;

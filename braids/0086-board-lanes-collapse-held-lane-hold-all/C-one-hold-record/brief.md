@@ -41,11 +41,20 @@ Expected size: about 400 lines in 10 files, tests included.
 
 - Any UI (0086/D, E, F, G). Sending hold texts to threads (0086/E).
 
+## Plan
+
+1. Record shape (`src/braids/pauses.ts`): optional `who` (`user`, `pm`, `coordinator`: who held it), `waitsFor` (free text) and `programme` (slug). `by` stays in today's `PAUSERS` (the kind of the thread that recorded it); `--by user` stores `who: user` with `by: coordinator` (or `pm` for a programme's hold). The new `valid()` checks the new fields' types; the old `valid()` ignores unknown keys, so it keeps the record as a hold (test with the old check copied in).
+2. One reader, `src/braids/holds.ts`: `holdsOf(pauses, plans, now)` gives every hold of a project (the records' holds, then for a plan with `hold:`/`state: held` and no record tagged with its programme, its open braids without a hold of their own, as `by: pm`, `programme: <slug>`); `withHolds` merges them over the records (a hold wins over a limit record: it outlives it), replacing `heldPauses`; `holdsAt(root, plans)` reads the file too. `readPlansSync` in `src/board/plans.ts` for the CLI.
+3. `holdProgramme` / `goProgramme` in `holds.ts`: one hold per open braid (plan row with a braid that isn't done or dropped) tagged with the programme; a braid's own hold is left alone; go clears only records tagged with that programme. CLI: `braid pause --programme <slug> --hold … [--waits-for …] [--thread]` (thread defaults to the plan's), `braid resume --programme <slug>`, `--waits-for` and `--by user` on `braid pause <n> --hold`.
+4. Readers: `inputs.ts` (display, so nudge, remind, wake's `live`, `routeOf` through `sig.pauses`), the steerer's step 3 (limit pause, yd2t) and its timer resume, wake's `pausedNow`, `resumeLimitCommand`, the board's `resume` action, `start`/`done`'s paused flag: all through `holdsOf`/`holdsAt`.
+5. `braid check --plan`: `hold:`/`state: held` gives a warning naming `braid pause --programme`.
+6. Tests (`test/holds.test.ts` plus steerer/wake cases), docs (`docs/cli.md` Pauses, `docs/board.md`, `docs/braids-format.md` plan files, D90 note in `docs/decisions.md`), CLI help.
+
 ## Completion
 
-- [ ] A hold record carries words, who, since, what it waits for and an optional programme; older readers still read it as a hold (report.md says how)
-- [ ] `braid pause --programme <slug> --hold` and `braid resume --programme <slug>` record and clear a programme's holds per braid
-- [ ] The board's display, limit pause, resume, nudge, reminders, wake and `routeOf` read holds through one function; a hold set only in the plan stops a limit pause (yd2t), with a test
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] A hold record carries words, who, since, what it waits for and an optional programme; older readers still read it as a hold (report.md says how)
+- [x] `braid pause --programme <slug> --hold` and `braid resume --programme <slug>` record and clear a programme's holds per braid
+- [x] The board's display, limit pause, resume, nudge, reminders, wake and `routeOf` read holds through one function; a hold set only in the plan stops a limit pause (yd2t), with a test
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
