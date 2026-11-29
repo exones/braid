@@ -1,0 +1,26 @@
+{
+  "code": "q-ecye",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "What runs next, now that 0084 is done?",
+  "context": "0084 is merged into main and installed; nothing is running now. Held: 0085 (braid clean with submodules), 0086 (board lanes collapse, Held lane, Hold all), 0087 (lighter local gates: a step runs only its tests), 0088 (braid tidies up after itself in T3). Planned: P36 (repeated agent steps done by code, plus the gate wait rule), then P37 (a run wrapper that wakes its thread). Parked: P34 (the board never waits on git or t3). The plan's limit is 3 at once.\n\nPerformance is your priority, so the ones that speed things up most: 0087 (lighter gates for every step) and 0088 (fewer T3 threads to sweep), then P36 (fewer agent turns).\n\n- A: resume 0087 and 0088, and start P36 (3 running).\n- B: start only P36; the held ones stay held.\n- C: resume all four held ones; P36 waits.\n- D: nothing for now.\n\nPM recommends A.",
+  "options": [
+    "A: resume 0087 and 0088, start P36",
+    "B: start only P36",
+    "C: resume all four held ones",
+    "D: nothing for now"
+  ],
+  "words": "spicy panda",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T12:41:56.253Z",
+      "by": "pm"
+    }
+  ]
+}
