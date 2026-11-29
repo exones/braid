@@ -1,0 +1,25 @@
+{
+  "code": "q-g57o",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Show FYI instead of Look: where and when?",
+  "context": "The board labels FYI requests \"Look\" (the request kind is `look`, chosen in 0082 for both \"look at this\" and FYI). You'd like \"FYI\" everywhere.\n\n- A: the board and the docs say FYI (the group, the mark, the tooltip, the Acknowledge card). `braid ask --kind fyi` works too; `look` stays as an older spelling, so old records and agents keep working. Done as a small extra step in 0084 before its final PR, since 0084 is reworking these same screens. It delays 0084 by roughly an hour.\n- B: the same as A, but as a small follow-up after 0084 is in main. 0084 isn't delayed; you get one more PR to merge.\n- C: a full rename to `fyi` in the record and the skills, with `look` still read. This is a skill change, so it's yours to merge. A later item.\n\nPM recommends A.",
+  "options": [
+    "A: FYI on the board and in the docs, inside 0084 (about +1 hour)",
+    "B: the same, as a follow-up after 0084",
+    "C: full rename to fyi, skills too (a later item)"
+  ],
+  "words": "jolly dolphin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T09:06:11.483Z",
+      "by": "pm"
+    }
+  ]
+}
