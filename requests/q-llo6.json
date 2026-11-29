@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-29T23:23:35.731Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T23:24:40.020Z",
+      "by": "pm",
+      "text": "PM recommends A: it follows your outline, Ledger in light and dark, the switch and the early-preview note. One copy point to weigh: the page says the npm package is an older CLI and not to install it (true: npm has 0.1.0 from early November). Fine for a preview; the release candidate would publish a current one. Renders in the PM chat."
     }
   ]
 }
