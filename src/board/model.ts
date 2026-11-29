@@ -59,7 +59,7 @@ export interface Need {
   readonly handle?: string;
   /** The items answering it unblocks (`0072/B`, sorted), from `unblocksOf`; empty when nothing waits on it. Set with `code`. */
   readonly blocks?: readonly string[];
-  /** What the user does about it: `decide`, `do` (an action), `merge` (a review) or `look` (a look request or an FYI). Set with `code`. */
+  /** What the user does about it: `decide`, `do` (an action), `merge` (a review) or `FYI` (kind `look`). Set with `code`. */
   readonly act?: Act;
   /** The request's context (Markdown), when it has one. Set with `code`. */
   readonly context?: string;

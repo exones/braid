@@ -3,6 +3,7 @@
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { randomBytes } from "node:crypto";
+import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch, catBatchSync } from "./gitio.js";
 import { currentFiles, currentFilesAsync, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeLifecycle } from "./lifecycle.js";
@@ -634,7 +635,7 @@ export const awaitedOn = (root: string, id: string, holds: (r: Request) => boole
 
 /** An awaited request as `accept` and `start` name it: its handle, kind and who holds it. */
 export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded" | "to">): string =>
-  `${handleOf(r)} (${r.kind}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : r.to === "pm" ? "escalated from the PM" : "the coordinator asked it"})`;
+  `${handleOf(r)} (${kindWord(r.kind)}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : r.to === "pm" ? "escalated from the PM" : "the coordinator asked it"})`;
 
 /** Whether the record has an undelivered wake that can be sent again: anything but a request with no asking thread. */
 export const retryable = (r: Pick<Request, "events">): boolean => READERS.some((reader) => {
@@ -824,10 +825,10 @@ export function age(at: string, now: Date): string {
 }
 
 /** What the user does about a request. */
-export type Act = "do" | "merge" | "decide" | "FYI";
+export type Act = "do" | "merge" | "decide" | typeof FYI;
 
 /** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` an `FYI` (it blocks nothing), every other kind something to `decide`. */
-export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? "FYI" : "decide");
+export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? FYI : "decide");
 
 /** An answer that is a lone letter of one of the request's stored options (`a`, `B.`) as that option, `A. <text>`; any other answer as it is. */
 export function optionAnswer(r: Pick<Request, "options">, text: string): string {

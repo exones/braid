@@ -8,17 +8,20 @@
 export const RANKS = ["escalated", "stops", "several", "one", "none", "look"] as const;
 export type Rank = (typeof RANKS)[number];
 
+/** How the user reads the stored kind `look` (D128): every such word comes from here. */
+export const FYI = "FYI";
+
 export const RANK_LABEL: Readonly<Record<Rank, string>> = {
   escalated: "Escalated to you",
   stops: "Stops a braid or programme",
   several: "Blocks several items",
   one: "Blocks one item",
   none: "Blocks nothing",
-  look: "FYI",
+  look: FYI,
 };
 
-/** The word the user reads for a request's kind: `look`, the stored kind, reads FYI (D128). */
-export const kindWord = (kind: string): string => (kind === "look" ? "FYI" : kind);
+/** The word the user reads for a request's kind: the stored kind, except `look`, which reads FYI. */
+export const kindWord = (kind: string): string => (kind === "look" ? FYI : kind);
 
 export interface Rankable {
   readonly rank: Rank;
@@ -39,7 +42,7 @@ export function rankQuestions<T extends Rankable>(questions: readonly T[]): T[] 
   );
 }
 
-/** The ranked list (what the rail counts) and the folded looks and FYIs, both in order. */
+/** The ranked list (what the rail counts) and the folded FYIs, both in order. */
 export function splitQuestions<T extends Rankable>(questions: readonly T[]): { readonly ranked: T[]; readonly looks: T[] } {
   const all = rankQuestions(questions);
   return { ranked: all.filter((q) => q.rank !== "look"), looks: all.filter((q) => q.rank === "look") };

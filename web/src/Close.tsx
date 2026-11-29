@@ -1,5 +1,5 @@
 // Acknowledge and Dismiss (docs/board.md, "Acknowledge and Dismiss"; the 0084/C mockups): one click closes a request
-// without an answer, with words on the button and no confirmation. Acknowledge is for a look or an FYI only. Also what
+// without an answer, with words on the button and no confirmation. Acknowledge is for an FYI only. Also what
 // every send shows while it goes (docs/board.md, "While it sends"): the pressed button, then the line under it.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { goneLine, mayPress, sendKey, type Closed, type Send } from "../../src/board/sends.ts";
