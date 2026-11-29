@@ -13,7 +13,7 @@ Where the page differs from the approved outline:
 - "No database" carries small print: the board keeps a little state in local files.
 - GSAP's licence is its own, not MIT: the docs (0089/E) must say so, and 0089/C ships its notice beside the files (the npm package holds only the header comment and the link, no licence file).
 
-Validation: claims checked against `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md` and `docs/cli.md`; GSAP's version, licence line and file sizes read from the npm package (3.15.1); `npm run verify` on this round's text: result below.
+Validation: claims checked against `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md` and `docs/cli.md`; GSAP's version, licence line and file sizes read from the npm package (3.15.1); `npm run verify` passed on Windows on this text (993 tests: 992 pass, 0 fail, 1 skipped). Two earlier runs on it failed with C: full (the second with its temporary files moved to F:).
 
 Docs: none affected (the skeleton changes no behaviour; the site's docs are 0089/E).
 
