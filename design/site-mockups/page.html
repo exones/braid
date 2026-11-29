@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>braid: your own dev team (mockup)</title>
+<link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ledger.css">
+<script src="theme.js"></script>
+</head>
+<body>
+
+<header class="wrap top-bar">
+  <div>
+      <img class="on-light" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid">
+      <img class="on-dark" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid">
+    </div>
+  <div class="top-right">
+    <a href="#top">GitHub</a>
+    <div class="theme" role="group" aria-label="Colour theme" hidden></div>
+  </div>
+</header>
+
+<!-- 1. Top -->
+<section id="top">
+  <div class="wrap hero">
+      <p class="kicker"><span class="badge">Early preview</span> braid</p>
+      <h1>Your own dev team that comes to you only when it really needs you.</h1>
+    <div class="hero-symbol">
+      <img class="on-light" src="../logo/svg/braid-symbol-color.svg" alt="">
+      <img class="on-dark" src="../logo/svg/braid-symbol-reversed.svg" alt="">
+    </div>
+      <p class="lead">Tell braid a goal. Agents plan it, build it and review it, and their requests reach you on one attention board only when they really need you.</p>
+      <p class="muted">For developers who already run AI coding agents.</p>
+    <p class="preview-note"><b>This is an early preview.</b> It works, and its author uses it daily. Expect rough edges and changes. You install it from the repository: there is no npm release of it yet.</p>
+      <div class="git-line">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-label="Git"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="17" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M6 7.500v7M16 10.5c0 4-6 3-8.500 5"/></svg>
+        <div><p><b>Everything lives in Git. No database.</b> Plans, logs, reports and questions are plain files in your repository.</p>
+        <p class="small">The board also keeps a little state, such as pauses, in local files.</p></div>
+      </div>
+      <h4>Install from a checkout</h4>
+<pre>git clone https://github.com/exones/braid.git
+cd braid
+pwsh -NoProfile -File ./scripts/Install-Skills.ps1</pre>
+      <p class="small">Needs Node.js 26 (26.13.0 or newer), PowerShell 7.6+, Git and the GitHub CLI (<code>gh</code>, logged in). Agents run as threads in T3 Code; pull requests are on GitHub.</p>
+      <p class="small">The <code>@exones/braid</code> package on npm is an older CLI, so don't <code>npm install</code> it.</p>
+      <p>Then add a <code>BRAID.md</code> to your repository and start a thread: <code>braid: add dark mode</code>. <a href="#top">Getting started</a></p>
+      <p class="buttons"><a class="button primary" href="#top">View on GitHub</a><a class="button" href="#how">See how it works</a></p>
+  </div>
+</section>
+
+<!-- 2. What it solves -->
+<section class="tint">
+  <div class="wrap">
+    <h2>One agent is easy. Five need a system.</h2>
+    <ul class="cards">
+      <li class="card wide">
+        <svg class="icon" width="72" height="56" viewBox="0 0 72 56" fill="none" stroke="currentColor" stroke-width="3"><circle cx="8" cy="28" r="5"/><path d="M13 28C34 28 28 8 52 8h8M13 28h47M13 28c21 0 15 20 39 20h8"/><circle cx="64" cy="8" r="4"/><circle cx="64" cy="28" r="4"/><circle cx="64" cy="48" r="4"/></svg>
+        <div><h3>A programme manager for several work streams</h3>
+        <p>Give the programme manager a business goal. It slices it into braids, runs several work streams at once (two by default, more if you say), answers what it can and brings you what is expensive to reverse.</p></div>
+      </li>
+      <li class="card">
+        <svg class="icon" width="40" height="32" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="3"><circle cx="6" cy="8" r="3.5"/><circle cx="6" cy="24" r="3.5"/><path d="M10 8h26M10 24h26"/></svg>
+        <h3>Many agents, one repository</h3>
+        <p>Each item gets its own branch and one writer, so agents work side by side without writing over each other.</p>
+      </li>
+      <li class="card">
+        <svg class="icon" width="40" height="32" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="3"><circle cx="6" cy="24" r="3.5"/><path d="M10 24c12 0 10-16 20-16"/><circle cx="33" cy="8" r="4" fill="currentColor"/></svg>
+        <h3>An attention board, not chat archaeology</h3>
+        <p>What needs you pops up on one board, with likely answers. Answer there, also from your phone¹.</p>
+      </li>
+      <li class="card">
+        <svg class="icon" width="40" height="32" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="3"><circle cx="6" cy="8" r="3.5"/><path d="M10 8h26M10 8c8 0 6 16 14 16s6-16 12-16"/><circle cx="24" cy="24" r="3.5"/></svg>
+        <h3>Reviews and merges</h3>
+        <p>Medium and large changes get an independent review; small ones are checked by the coordinator. A programme manager runs free: it merges after review, green CI and its own live check. Or keep <code>main</code> yours with one line in <code>AGENTS.md</code>, and merge every pull request into it yourself.</p>
+      </li>
+      <li class="card">
+        <svg class="icon" width="40" height="32" viewBox="0 0 40 32" fill="none" stroke="currentColor" stroke-width="3"><circle cx="6" cy="16" r="3.5"/><path d="M10 16h7M23 8v16M30 8v16"/></svg>
+        <h3>Usage limits</h3>
+        <p>Near a provider's usage limit, the board pauses its agents at a clean point and resumes them after the reset².</p>
+      </li>
+    </ul>
+    <div class="notes small">
+      <p>¹ On your phone through Tailscale; push messages through ntfy. Both are yours to set up.</p>
+      <p>² While <code>braid board</code> runs, for providers whose usage T3 Code reports.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. How it works -->
+<section id="how">
+  <div class="wrap">
+    <h2>From a goal to a pull request.</h2>
+    <p class="lead">The whole picture first, then three short scenes. All on made-up data.</p>
+
+    <article class="anim" data-anim="main">
+      <div class="head"><h3>Your development organisation, at work.</h3><p>You give a goal. It becomes work streams. Only what needs you comes back.</p></div>
+      <div class="stage"></div>
+      <div class="controls"><div class="dots" aria-hidden="true"></div><button class="pause" type="button">Pause</button></div>
+      <p class="under small">Or keep <code>main</code> yours, and do the merges yourself.</p>
+    </article>
+
+    <article class="anim" data-anim="one">
+      <div class="head"><h3>Say what you want.</h3><p>braid splits it into parts, asks about what is risky, and waits for your go.</p></div>
+      <div class="stage"></div>
+      <div class="controls"><div class="dots" aria-hidden="true"></div><button class="pause" type="button">Pause</button></div>
+    </article>
+
+    <article class="anim" data-anim="two">
+      <div class="head"><h3>One writes, another checks.</h3><p>A pull request reaches you after the gate, CI and a review. 'Merge' asks the coordinator to merge it.</p></div>
+      <div class="stage"></div>
+      <div class="controls"><div class="dots" aria-hidden="true"></div><button class="pause" type="button">Pause</button></div>
+      <p class="under small">Or let the programme manager run free: it merges after review, green CI and its own live check.</p>
+    </article>
+
+    <article class="anim" data-anim="three">
+      <div class="head"><h3>A usage limit is a pause, not a mess.</h3><p>Near the limit, agents save their work and stop. After the reset they go on.²</p>
+      <p class="small">² While <code>braid board</code> runs, for providers whose usage T3 Code reports.</p></div>
+      <div class="stage"></div>
+      <div class="controls"><div class="dots" aria-hidden="true"></div><button class="pause" type="button">Pause</button></div>
+    </article>
+  </div>
+</section>
+
+<!-- 4. Where braid sits, and the board -->
+<section class="tint">
+  <div class="wrap">
+    <h2>T3 Code runs the agents. braid runs the organisation.</h2>
+    <div class="screen">
+      <div class="panel">
+        <div><h3>T3 Code</h3><p class="small">where the agents run</p></div>
+        <div class="node"><b>PM</b><span class="muted">Claude</span></div>
+        <div class="node on" id="from-thread"><b>0042 coordinator</b><span class="muted">Claude</span></div>
+        <div class="node"><b>0042/B worker</b><span class="muted">Codex</span></div>
+        <div class="node"><b>0042/B reviewer</b><span class="muted">Cursor</span></div>
+        <div class="node"><b>0043/A worker</b><span class="muted">Claude</span></div>
+        <p class="small">Providers: Claude · Codex · Cursor, on your own accounts</p>
+      </div>
+      <div class="arrows">
+        <div><p>thread states and provider usage</p><svg viewBox="0 0 100 16" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h90M86 2l8 6-8 6"/></svg></div>
+        <div><svg viewBox="0 0 100 16" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width="2"><path d="M96 8H6M14 2L6 8l8 6"/></svg><p>start a coordinator, wake, pause and resume, open a thread</p></div>
+      </div>
+      <div class="panel">
+        <div><h3>braid board</h3><p class="small">your software development organisation and orchestration layer</p></div>
+        <div class="node col"><p class="small">Programme</p><b>“Get paid by invoice, on time”</b><br><span class="muted">0044 Accounting export waits for 0042</span></div>
+        <div class="lane hot"><p>Needs You</p><div class="node col amber"><b class="mono">0043</b> Overdue reminders
+          <div class="question"><b>Charge a late fee on overdue invoices?</b><div class="opts"><span>A. Not yet (recommended)</span><span>B. Yes, 2%</span></div><span class="mono">green-otter-4m2p</span></div></div></div>
+        <div class="lane"><p>Working</p><div class="node col on" id="to-card"><b class="mono">0042</b> Pay by invoice</div></div>
+        <div class="lane"><p>Done</p><div class="node col"><b class="mono">0041</b> Customer billing address</div></div>
+        <p class="small">Simplified: the real board also has To Review and To Do lanes.</p>
+      </div>
+      <svg class="connector" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/></svg>
+    </div>
+    <p class="strip"><b>Git</b>: braids, logs, reports and questions · <b>GitHub</b>: pull requests and checks</p>
+    <p class="small" style="margin-top:14px">Agents work in T3 Code threads. braid organises them: who does what, what waits for what, and what needs you.</p>
+
+    <h2 style="margin-top:64px">What needs you comes first.</h2>
+    <p class="lead">One board for your projects: what waits on you, what is ready to review, what is being worked on. The rest stays out of your way.</p>
+    <div class="pictures">
+      <figure><img src="../../docs/images/board.png" width="2880" height="1800" alt="The braid board on sample data"><figcaption>The attention board on sample data.</figcaption></figure>
+      <figure class="phone"><img src="../../docs/images/board-phone.png" alt="The braid board on a phone"><figcaption>The same board on a phone.</figcaption></figure>
+    </div>
+    <p>Open it with <code>braid board</code>. Try it on sample data: <code>braid board --demo</code>.</p>
+    <p>Need to stop? Tell your programme manager 'hold', and it starts nothing new until you say go.</p>
+  </div>
+</section>
+
+<!-- 5. What it isn't -->
+<section>
+  <div class="wrap">
+    <h2>Your agents, your keys, your machine.</h2>
+    <ul class="isnt">
+      <li><b>Not a hosted service.</b> braid is a CLI and a set of agent skills. The board runs on your machine.</li>
+      <li><b>Not a model or an agent host.</b> T3 Code runs the agents (Claude, Codex, Cursor) on your own accounts.</li>
+      <li><b>Not another database.</b> Plans, logs and reports are plain files in your Git repository.</li>
+      <li><b>Not a fixed process.</b> A programme manager runs free: it merges after review, green CI and its own live check. Or keep <code>main</code> yours with one line in <code>AGENTS.md</code>, and merge every pull request into it yourself.</li>
+      <li><b>Not finished.</b> This is an early preview: expect rough edges and changes.</li>
+    </ul>
+    <p class="small">Your agents still talk to their providers, and braid uses GitHub for pull requests.</p>
+  </div>
+</section>
+
+<!-- 6. Footer -->
+<footer>
+  <div class="wrap stack">
+    <div>
+      <img class="on-light" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid">
+      <img class="on-dark" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid">
+    </div>
+    <p><b>Orchestrates agents. Keeps the ledger. Braids the work.</b></p>
+    <p class="muted">braid is an early preview, planned and built with braid.</p>
+    <p class="buttons">
+      <a class="button" href="#top">GitHub</a>
+      <span class="button placeholder">Sponsor on GitHub (coming soon)</span>
+      <span class="button placeholder">Ko-fi (coming soon)</span>
+    </p>
+    <p><a href="../../LICENSE">MIT licence</a></p>
+  </div>
+</footer>
+
+<script src="stages.js"></script>
+<script>
+  mountAnims();
+  mountTheme();
+  // The thin line from the 0042 card to its coordinator thread (side by side only).
+  const connect = () => {
+    const svg = document.querySelector('.connector');
+    const box = svg.getBoundingClientRect();
+    const a = document.getElementById('from-thread').getBoundingClientRect();
+    const b = document.getElementById('to-card').getBoundingClientRect();
+    const [x1, y1, x2, y2] = [a.right - box.left, a.top + a.height / 2 - box.top, b.left - box.left, b.top + b.height / 2 - box.top];
+    const bend = x1 + (x2 - x1) * 0.12;
+    svg.firstElementChild.setAttribute('d', `M${x1} ${y1}H${bend}V${y2}H${x2}`);
+  };
+  document.fonts.ready.then(connect);
+  addEventListener('resize', connect);
+</script>
+</body>
+</html>

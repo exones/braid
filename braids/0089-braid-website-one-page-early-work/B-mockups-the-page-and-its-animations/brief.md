@@ -26,6 +26,8 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 - `design/site-mockups/`: a static HTML mockup of the page (one file is fine), the key frames of each animation side by side as stills with a caption per frame (what moves next), and PNG renders of the page at desktop and phone width, light and dark, for the PR and the chat.
 - The board and phone pictures as they would sit on the page, from `braid board --demo` or `docs/images/`, never the user's real board.
 - The item's log: each verdict of the user.
+- Added by the user with the pick ("Switch would be nice"): the page follows the system theme by default; a small light/dark switch in the header overrides it and the choice is remembered (localStorage, in the build); with no script the system setting still applies. Drawn in the mockups in both themes, desktop and phone.
+- Added by the user ("for the site let's be honest that it's an early preview"): "Early preview" by the headline, one short note on what it means (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no claim of stability or production readiness on the page.
 
 ## Already decided
 
@@ -39,20 +41,22 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 
 ## Completion
 
-- [ ] `design/site-mockups/directions.html` shows 2 or 3 directions (name, mood, light and dark palette with hex and checked contrast, typefaces with licences, a hero and a board card each), and the user's pick is in the log
-- [ ] `design/site-mockups/` shows the whole page, in the picked direction,, desktop and phone width, light and dark, with the approved copy
-- [ ] Each of the four animations has its key frames as stills with a caption per frame
-- [ ] The board pictures come from the demo board or `docs/images/`
+- [x] `design/site-mockups/directions.html` shows 2 or 3 directions (name, mood, light and dark palette with hex and checked contrast, typefaces with licences, a hero and a board card each), and the user's pick is in the log
+- [x] `design/site-mockups/` shows the whole page, in the picked direction,, desktop and phone width, light and dark, with the approved copy
+- [x] Each of the four animations has its key frames as stills with a caption per frame
+- [x] The board pictures come from the demo board or `docs/images/`
 - [ ] The user's verdicts are in the item's log, and the mockups match the last one
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] report.md written: what changed, why, validation, anything open
 
 ## Plan
 
-Step 1 only (design directions); step 2 starts after the user's pick.
+Step 1 (done): three directions; the user picked A, Ledger, light and dark (ancient-kitten-0coy).
 
-1. Three directions in `design/site-mockups/directions.html`: A close to the brand (Ledger Navy, Strand Violet, Poppins, Cascadia Code), B a warm "logbook" look with a serif headline, C a dark-first "operations console". The logo keeps its own colours in all three (design/README.md forbids recolouring).
-2. Each: name, mood, light and dark samples (hero with the approved copy, one board card on the skeleton's made-up data), hex palette, typefaces with licences and weight, contrast of every text/background pair.
-3. Fonts self-hosted as latin woff2 subsets in `design/site-mockups/fonts/`, with their OFL texts; contrast computed by a scratch script from the same values the page uses.
-4. PNG renders with headless Edge/Chrome, gate, report.md, draft PR into the braid branch, stop.
+Step 2:
+1. `design/site-mockups/page.html` (the whole page, approved copy), `frames.html` (every key frame with a caption, and the main animation's reduced-motion still), sharing `ledger.css` and `stages.js` (draws a frame), so both show the same drawings. The page also steps through the frames, as a sample of the rhythm.
+2. Board pictures from `docs/images/`. PNGs: page at 1280 and 390 px, light and dark; the frame sheets.
+3. Reviewer polish from PR 419: spread the main animation's last 2 s; the merge copy; say which state the reduced-motion still shows.
+4. Remove `directions.html`, its PNGs and the unpicked fonts; `design/site-mockups/README.md` keeps the Ledger tokens and contrast.
+5. Gate, report, push to PR 422, stop for the user's review.

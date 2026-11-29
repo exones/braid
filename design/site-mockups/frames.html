@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>braid website: key frames (mockup)</title>
+<link rel="stylesheet" href="ledger.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main class="sheet">
+  <h2 id="title">Key frames of the four animations</h2>
+  <p class="small" id="intro">Each still is one row of the approved storyboard; the grey line under it says what moves. All names and numbers are made up.</p>
+  <div id="sheets"></div>
+</main>
+<script src="stages.js"></script>
+<script>
+  const parts = {
+    main: ['Main animation: the living schema (about 15 s, rests 3 s)', '620px'],
+    one: ['Scene 1: a goal becomes braids (about 10 s, rests 2 s)', '420px'],
+    two: ['Scene 2: a worker, a reviewer and a PR (about 12 s, rests 2 s)', '420px'],
+    three: ['Scene 3: a limit pause and its resume (about 10 s, rests 2 s)', '420px'],
+  };
+  // ?only=main (or one, two, three, still) keeps one part, for the PNG renders.
+  const only = new URLSearchParams(location.search).get('only');
+  let html = '';
+  for (const [key, [title, min]] of Object.entries(parts)) {
+    if (only && !only.split(',').includes(key)) continue;
+    const a = ANIMS[key];
+    html += `<section style="padding:20px 0 0"><h3>${title}</h3><ol class="frames" style="--min:${min}">${a.frames.map(([time, line, moves], i) =>
+      `<li><div class="art">${a.draw(i + 1)}</div><p><span class="marker">${i + 1}</span><b>${line}</b></p><p class="motion">${time}. Moves: ${moves}</p></li>`).join('')}</ol></section>`;
+  }
+  if (!only || only.split(',').includes('still')) {
+    html += `<section style="padding:20px 0 0"><h3>Main animation with reduced motion: one still, marked 1 to 7</h3>
+<p class="small">The still shows the moment the question is open (row 5); the later steps are told in the list. The three scenes show their numbered frames above, as a strip.</p>
+<div class="still"><div class="art">${ANIMS.main.draw(5, true)}</div><ol>${ANIMS.main.frames.map(([, line], i) => `<li><span class="marker">${i + 1}</span>${line}</li>`).join('')}</ol></div>
+<p class="small">Or keep <code>main</code> yours, and do the merges yourself.</p></section>`;
+  }
+  // The header switch: system, light, dark, on a desktop and a phone header, in both themes.
+  if (only === 'switch' || !only) {
+    const bar = (shown, choice) => {
+      const art = shown === 'light' ? 'color' : 'reversed';
+      return `<div class="swatch-bar" style="color-scheme:${shown}"><div class="top-bar"><img style="display:block" src="../logo/svg/braid-logo-horizontal-${art}.svg" alt="braid"><div class="top-right"><a>GitHub</a><div class="theme">${themeButtons(choice, 'span')}</div></div></div></div>`;
+    };
+    const rows = [['system', 'light', 'System (the default), on a light system'], ['system', 'dark', 'System, on a dark system'], ['light', 'light', 'Light chosen'], ['dark', 'dark', 'Dark chosen']];
+    html += `<section style="padding:20px 0 0"><h3>Header switch: desktop and phone</h3><p class="small">Three buttons: system, light, dark. The filled one is the choice; it is remembered. With no script the switch is not shown and the system setting applies.</p>${rows.map(([choice, shown, label]) =>
+      `<p style="margin-top:14px"><b>${label}</b></p><div class="swatches">${bar(shown, choice)}${bar(shown, choice)}</div>`).join('')}</section>`;
+  }
+  if (only === 'switch') { document.getElementById('title').textContent = 'The light and dark switch'; document.getElementById('intro').remove(); }
+  document.getElementById('sheets').innerHTML = html;
+</script>
+</body>
+</html>
