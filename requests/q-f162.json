@@ -17,6 +17,12 @@
       "event": "opened",
       "at": "2026-11-29T12:09:55.523Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T12:24:25.524Z",
+      "by": "pm",
+      "text": "Live check passed. Merge PR #412 at a0061f2 into main: braid 0084, several open questions per item. Any number of requests stay open per item, each answered by its name, and all show on the card (oldest + more), the Questions panel and the phone. Also: Dismiss on every request, Acknowledge on FYIs, the phone's Board | Requests switch, answer delivery with 'not delivered' and Retry, accept refusing while you're asked, FYI instead of Look. Checked live on an isolated board at desktop and phone width; CI green; two reviews (fixed, then not blocking). For you: it changes the skills (your merge; every PM and coordinator rereads after); it is larger than planned because of what you and I added along the way; one-click close, Retry and action logging come with it. Small gaps noted for later, none blocking. PM recommends merging."
     }
   ]
 }
