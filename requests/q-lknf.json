@@ -26,6 +26,25 @@
       "at": "2026-11-29T13:29:46.828Z",
       "by": "pm",
       "text": "PM recommends A: collapsed; working programmes need nothing from you."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:17:07.563Z",
+      "by": "user",
+      "text": "A. Collapsed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:17:07.565Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:17:07.565Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
