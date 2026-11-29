@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-29T10:58:39.874Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-11-29T11:04:15.913Z",
+      "by": "pm",
+      "text": "the research is in; replaced by a question built on its findings"
     }
   ]
 }
