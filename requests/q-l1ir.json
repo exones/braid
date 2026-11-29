@@ -24,6 +24,12 @@
       "at": "2026-11-29T09:36:06.941Z",
       "by": "user",
       "text": "merge please"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T09:36:16.225Z",
+      "by": "board",
+      "text": "answer sent to the asking thread"
     }
   ]
 }
