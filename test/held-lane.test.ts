@@ -202,3 +202,16 @@ test("an overdue resume stays in Needs You with its alarm whatever is open, for 
     assert.equal(model.toCard(braid("In Progress", [...strands]), gh(), busy, sig([withPm(id, "question")], [overdue])).lane, "Held");
   }
 });
+
+test("a goal in wrap-up with an overdue resume is Held while its coordinator works, Needs You when nobody does", () => {
+  const overdue = limit({ resumeAt: ago(40), resetsAt: ago(45) });
+  const busy = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
+  const withPm = (kind: string) => request("0001", kind, { to: "pm", pm: "pm", ...(kind === "review" ? { pr: 7 } : {}) });
+  // Every strand Done and the final PR open.
+  for (const [name, requests, checks] of [["nothing", [], "passing"], ["a question with the PM", [withPm("question")], "passing"], ["a handover with the PM", [withPm("review")], "passing"], ["pending checks", [], "pending"]] as const) {
+    const of = (threads: any) => model.toCard(braid("In Progress", ["Done"]), gh([["0001", pr({ checks })]]), threads, sig([...requests], [overdue]));
+    assert.equal(of(busy).lane, "Held", `${name}, coordinator working`);
+    assert.equal(of(t3()).lane, "Waiting", `${name}, nobody working`);
+    assert.ok(needTexts(of(t3()).need).some((s) => /resume was due/.test(s)), name);
+  }
+});
