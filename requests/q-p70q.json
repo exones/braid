@@ -28,6 +28,13 @@
       "at": "2026-11-28T08:26:33.724Z",
       "by": "user",
       "text": "B. Ship, follow-up braid"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T12:41:41.616Z",
+      "by": "board",
+      "text": "answer not delivered to the asking thread",
+      "reason": "no asking thread"
     }
   ]
 }
