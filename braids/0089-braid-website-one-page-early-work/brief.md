@@ -1,0 +1,57 @@
+---
+id: '0089'
+title: "braid website: one page, early work"
+status: To Do
+labels: ["kind:story", "tier:M", "ui"]
+dependencies: []
+related: ['0086']
+delivery: epic
+autonomy: free
+---
+
+## Goal
+
+Programme pm/autonomous-dev-machine (PM thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b). A one-page website for braid, early work, for developers who run AI coding agents: what braid does, which tasks it helps with and how it makes a developer's life easier, how it works in short animated sequences that make the advantages very visible, and a GitHub link, donation buttons, the MIT licence and an "early work" note. A plain static page in `site/` (HTML, CSS and SVG), served from GitHub Pages once the user turns Pages on.
+
+What a user can try at the end: open `site/index.html` from a checkout (or the local preview command the docs give) and see the whole page with its animations, in light and dark, at phone width and with reduced motion on; the Pages workflow is ready for the day the user turns Pages on.
+
+## Strands
+
+- A: a Markdown skeleton: the page section by section with draft copy, a few polished wordings of the logline, a storyboard per animation, and a short note on how to build the animations. The user reviews it before anything else.
+- B: mockups of the page and of each animation's key frames, on made-up data; the user reviews them before anything is built.
+- C: the page itself in `site/`, with its animations, the board and phone pictures, `.github/FUNDING.yml` and the donation buttons as placeholders, and a check in the gate that keeps the page self-contained.
+- D: the GitHub Pages workflow, ready but not switched on (turning Pages on is the user's act).
+- E: docs: README and the development docs point to the site and say how to preview and publish it; the decision record.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+## Already decided
+
+- The outline the user approved (through the PM): 1. Top: the logline, the install command, a GitHub link. 2. What it solves: several AI agents on one repository, each in its own branch; questions no longer buried in chat threads: one board, answered from the phone; reviews and merges, with the user deciding what reaches main; usage limits, with pause and resume by themselves; stopping everything at once (holds). 3. How it works, as short animated sequences on made-up data: a goal becomes braids; a worker, a reviewer and a PR; a question reaches the phone and is answered on the board; a PM runs several braids; a limit pause and its resume. 4. The board and the phone, as pictures. 5. What it isn't: no hosted service; your agents, your keys, your machine. 6. Footer: GitHub, donations, licence, early work.
+- The logline, in the user's words: "like you own an IT development team which doesn't need your constant attention". The skeleton (A) drafts a few polished wordings for the user to pick.
+- Hosting, the user's answer mighty-monkey-6ozi: "A: GitHub Pages, plain static page". HTML, CSS and SVG, no framework, no build step, no npm dependency; the github.io address (`https://exones.github.io/braid/`). Turning Pages on is a repository setting, so it is the user's act: D prepares the workflow and changes no settings.
+- Donations, the user's answer little-wagon-usmy: "B: GitHub Sponsors plus Ko-fi". `.github/FUNDING.yml` and buttons on the page. The accounts are the user's to set up; until then the links are marked as placeholders, on the page and in FUNDING.yml.
+- Order, the user's answer quick-donkey-agwy: "I just first need mockups, and your ideas on how to build animations showing in a very visible way the advantages. Maybe even before, just the site structure and draft of copies in md and ... animation[s] ... like md skeleton". So A (skeleton), the user reviews it; B (mockups), the user reviews them; then C builds. Nothing is built before the user approves the step before.
+- Nothing is published, deployed or announced; no repository setting changes.
+- The site lives in `site/` only. Brand colours, logo and icons come from `design/` (tokens, SVG logo, favicon), copied into `site/` so the page needs nothing outside its folder.
+- Pictures of the board and phone come from the board's demo data (`braid board --demo`) or test data, never the user's real board. The animations use made-up data.
+- Related to 0086 (Board lanes collapse, Held lane, Hold all, on `braid/0086-board-lanes-collapse-held-lane-hold-all`): it changes the board UI in `web/` and `docs/board.md`. This braid touches neither. The board pictures are taken from the demo board as it is on `main` when C runs; if 0086 merges later and the board looks different, new pictures are a leftover, not a reason to wait.
+- Reviews until 2026-12-03 run on Claude_Everix / claude-sonnet-5-5 / effort high (cursor's usage is used up); BRAID.md stays unchanged.
+
+## Out of scope
+
+- Publishing, deploying, announcing, turning Pages on, creating the Sponsors or Ko-fi accounts, a custom domain: the user's acts.
+- `web/`, `docs/board.md`, the CLI and the skills.
+- Analytics, cookies, forms, a blog, more than one page, translations.
+
+## Completion
+
+- [ ] `site/index.html` is one self-contained static page (HTML, CSS, SVG; no framework, no build step, nothing loaded from another host) with the six sections of the approved outline and the copy the user approved
+- [ ] The five animated sequences run on made-up data, and with reduced motion each shows as a still, readable sequence of frames
+- [ ] The page reads well at phone width and desktop width, in light and dark
+- [ ] The board and phone pictures come from the demo board, not the user's real board
+- [ ] GitHub, the MIT licence, the donation buttons (GitHub Sponsors and Ko-fi, marked placeholders) and the early-work note are on the page; `.github/FUNDING.yml` exists with the placeholders
+- [ ] A Pages workflow deploys `site/` once the user turns Pages on; no repository setting was changed
+- [ ] The docs from BRAID.md `docs` say where the site lives, how to preview it and how to publish it
