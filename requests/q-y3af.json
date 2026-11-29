@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T13:25:09.761Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:29:21.610Z",
+      "by": "pm",
+      "text": "PM recommends A (approve): the ten frames are drawn on the board as it is after 0084; nothing is built before your answer. Mockups shown in the PM chat."
     }
   ]
 }
