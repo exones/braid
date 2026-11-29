@@ -19,7 +19,7 @@ const { readT3 }: any = await load("../dist/board/t3.js");
 const { failureReader }: any = await load("../dist/board/failure.js");
 const { mcpClient }: any = await load("../dist/t3mcp/client.js");
 const boardMod: any = await load("../dist/commands/board.js");
-const { agentsDirs }: any = await load("../dist/braids/worktree-folders.js");
+const { agentsDir }: any = await load("../dist/braids/worktree-folders.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-t3-mcp-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -48,7 +48,7 @@ function project(): { root: string; threads: MockThread[]; repo: string } {
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "x");
   const repo = basename(root);
-  const tree = (agentsDirs(root) as string | string[]).toString().split(",")[0] as string;
+  const tree = agentsDir(root) as string;
   let age = 100;
   const thread = (threadId: string, status: string, extra: Record<string, unknown> = {}): MockThread => ({
     threadId,

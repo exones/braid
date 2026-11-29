@@ -31,9 +31,15 @@ Expected size: a merge commit; conflict resolution in 8 files.
 
 - Anything beyond the merge and its conflicts.
 
+## Plan
+
+- `git merge origin/main`; resolve each conflict with both sides` changes against the merge base, and check nothing `main` added is lost.
+- Follow `main`s new decisions layout (0078/H); renumber the braid`s decisions only on a clash.
+- Gate, report, PR.
+
 ## Completion
 
-- [ ] `origin/main` is merged into the branch; no conflict markers remain
-- [ ] Decision numbers in `docs/decisions.md` are unique and in order, and every reference to a renumbered one is updated
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: the conflicts and how each was resolved
+- [x] `origin/main` is merged into the branch; no conflict markers remain
+- [x] Decision numbers in `docs/decisions.md` are unique and in order, and every reference to a renumbered one is updated
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: the conflicts and how each was resolved
