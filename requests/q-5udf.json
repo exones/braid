@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-11-29T14:03:27.702Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:04:55.528Z",
+      "by": "user",
+      "text": "A. A: question groups (--group), one card with per-question chips"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:04:55.528Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
