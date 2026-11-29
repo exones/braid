@@ -28,6 +28,24 @@
       "at": "2026-11-29T19:25:08.333Z",
       "by": "pm",
       "text": "PM recommends A: it says what braid really does (an autonomy preset sets what agents may merge; under a PM, after review, green CI and the PM's live check), and one AGENTS.md line keeps main yours, as in braid's own repo. B would promise something braid doesn't do by default under a PM."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T21:12:05.668Z",
+      "by": "user",
+      "text": "merge yourself or let programme manager run free"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T21:12:05.668Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T21:12:05.668Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
