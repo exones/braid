@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-11-29T19:24:10.903Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T19:25:08.333Z",
+      "by": "pm",
+      "text": "PM recommends A: it says what braid really does (an autonomy preset sets what agents may merge; under a PM, after review, green CI and the PM's live check), and one AGENTS.md line keeps main yours, as in braid's own repo. B would promise something braid doesn't do by default under a PM."
     }
   ]
 }
