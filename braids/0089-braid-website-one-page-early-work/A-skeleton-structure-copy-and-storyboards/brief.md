@@ -16,7 +16,7 @@ Expected size: about 300 lines of Markdown in 2 files.
 ## Plan
 
 1. Read the docs and brand the brief names, and check each claim of the copy against them.
-2. Write `skeleton.md`: logline wordings, the six sections, five storyboards, the build note, open questions.
+2. Write `skeleton.md`: logline wordings, the six sections, the storyboards, the build note, open questions.
 3. Run the gate, write `report.md`, open a draft PR and stop with it as a proposal.
 
 ## Start here

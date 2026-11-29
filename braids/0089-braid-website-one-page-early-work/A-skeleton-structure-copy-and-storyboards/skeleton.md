@@ -78,7 +78,7 @@ Small print under the cards:
 
 **Order:** the main animation, full width, right under the headline; below it scenes 1 to 3, stacked. The main animation replaces the earlier "a question reaches your phone" and "a programme manager runs several braids" scenes; the other three stay.
 
-Each has a title, a caption and a row of step dots; whether there is a **Replay** button depends on the animation technology (below). Scenes 1 to 3 open on the "before", greyed and labelled "Without braid", then switch to "With braid".
+Each has a title, a caption, a row of step dots that follow the loop, and a small **Pause** button. All replay by themselves: they loop, resting on the last frame for a short pause before the next run. Scenes 1 to 3 open on the "before", greyed and labelled "Without braid", then switch to "With braid".
 
 ### Main animation: the living schema
 
@@ -97,7 +97,7 @@ Each has a title, a caption and a row of step dots; whether there is a **Replay*
 | 11 to 13 s | You tap **A** on the board. | A tap ripple; "sent". |
 | 13 to 15 s | The work goes on. | The answer runs down to `0043/B` and its worker starts; 0042 completes and 0044 turns violet. |
 
-- **Length:** about 15 s, plays once, rests on the last frame.
+- **Length:** about 15 s, then a 3 s pause on the last frame; loops.
 
 ### Scene 1: A goal becomes braids
 
@@ -113,7 +113,7 @@ Each has a title, a caption and a row of step dots; whether there is a **Replay*
 | 4 | A question, "Store the payment choice per customer?", and your **Go**. | The question card appears; the Go button presses. |
 | 5 | The files: a brief for the braid and each strand in `braids/`. | Small file icons drop under the cards. |
 
-- **Length:** about 10 s, plays once.
+- **Length:** about 10 s, then a 2 s pause; loops.
 
 ### Scene 2: A worker, a reviewer and a PR
 
@@ -129,7 +129,7 @@ Each has a title, a caption and a row of step dots; whether there is a **Replay*
 | 4 | The reviewer finds one thing; the worker fixes it. | A note pins to the PR, a new ring is added, the note turns into a tick. |
 | 5 | The card sits in **To Review** with **Merge**. You press it. | The card slides into the lane; the violet strand loops back. |
 
-- **Length:** about 12 s, plays once.
+- **Length:** about 12 s, then a 2 s pause; loops.
 
 ### Scene 3: A limit pause and its resume
 
@@ -145,7 +145,7 @@ Each has a title, a caption and a row of step dots; whether there is a **Replay*
 | 4 | "Paused: Claude Session 92%, resumes 14:05". You are away. | The cards get a pause mark; a clock runs from 12:50 to 14:05. |
 | 5 | The agents resume without you. | The meter empties; pause marks go; the strands grow again. |
 
-- **Length:** about 10 s, plays once.
+- **Length:** about 10 s, then a 2 s pause; loops.
 
 ## 4. Where braid sits, and the board
 
@@ -220,39 +220,41 @@ Small print: "Your agents still talk to their providers, and braid uses GitHub f
 
 ## How to build the animations
 
-The animation technology is **not decided**: you asked for options, and the PM puts them to you separately (tidy-button-zz4w). The mockups wait for that answer. This note keeps apart what holds whatever you choose and what changes with it.
+Your choice (tidy-button-zz4w, B): **GSAP, one local file, no build**. The boxes and words are plain HTML, the lines, rings and icons inline SVG in the brand's colour variables, and GSAP moves them. The page stays plain static files, with no build step and no npm dependency.
 
-**Holds whatever the choice**
-
-| Point | Why | Trade-off |
+| Technique | How | Trade-off |
 | --- | --- | --- |
-| Words are real text (HTML), not part of a picture | Sharp, selectable and readable at phone width; a scene reflows to one column. | Boxes and connecting lines are two layers to keep aligned. |
-| Lines, rings and icons are vector (SVG) in the brand's colour variables | Light, sharp at any size, follows light and dark. | Paths are drawn for each scene. |
-| Each animation plays once and rests on its last frame | Nothing moves endlessly beside text. | Seeing it again needs a replay or a reload. |
-| Nothing from another host, no analytics, no cookies | The page stands alone and no third party sees visitors. | Fonts are copied into `site/`; no visitor numbers. |
+| The library, vendored | `gsap.min.js` and `ScrollTrigger.min.js` copied into `site/` (GSAP 3.15.1 today), with its licence notice beside them; nothing loaded from another host. Our own scene code is one more local script. | Updating GSAP is copying new files by hand. |
+| GSAP's licence | Its own "standard no-charge" licence (gsap.com/standard-license), **not MIT**. The licence of braid's own code stays MIT; the docs say the vendored files are not covered by it. | A second licence in the repository. |
+| One timeline per animation | Each frame is a labelled step on a `gsap.timeline()`, so the main schema's 15 s reads top to bottom and a frame is retimed in one place. | The motion lives in script, not in the stylesheet. |
+| Auto replay | `repeat: -1` with `repeatDelay` (3 s for the main schema, 2 s for a scene). The step dots follow the timeline. | Movement never ends, so each animation needs a Pause button. |
+| Visibility | ScrollTrigger starts a loop when its animation scrolls into view and pauses it when it leaves, so only what is seen runs. A scene starts from its first frame. | A second file to ship. |
+| Words stay text | HTML for anything with words: sharp, selectable and readable at phone width; a scene reflows to one column, with its own timeline positions where the layout differs. | Boxes and connecting lines are two layers to keep aligned. |
 
-**Reduced motion** (`prefers-reduced-motion: reduce`): each animation shows as a still strip of its numbered frames with a line under each, side by side on a desktop and stacked on a phone. The same strip shows if the animation can't run, and in print.
+**Reduced motion** (`prefers-reduced-motion: reduce`): each animation is a still strip of its numbered frames with a line under each, side by side on a desktop and stacked on a phone, with no dots and no Pause button. The strip is what the HTML holds; the script builds the moving version only under `no-preference` (`gsap.matchMedia()`).
 
-**Changes with the choice**
+**Without script** the page is whole: the same still strips, all the copy and links. Printing shows them too.
 
-- How a scene is drawn in motion and timed, above all the main animation, which is the largest.
-- When it starts (on scrolling into view or at once), and whether there is a **Replay** button and step dots that follow.
-- Whether the page holds any script or library. The braid's decisions today are HTML, CSS and SVG, no framework and no build step; an option outside that changes them.
-- Whether video is on the table (today it is not: heavy, blurry text, no dark mode).
-- The animations' share of the weight budget below.
-
-**Weight budget** for the whole page, uncompressed: a target of 700 KB, to be checked against the chosen option.
+**Weight budget** for the whole page, uncompressed: at most 850 KB.
 
 | Part | Budget |
 | --- | --- |
-| HTML and CSS with the four animations | 150 KB |
+| GSAP core and ScrollTrigger (73 KB and 45 KB; about 46 KB gzipped) | 120 KB |
+| HTML, CSS and our scene code, with the four animations | 150 KB |
 | Logo and favicon (the traced SVGs in `design/` are 50 to 80 KB each) | 150 KB |
 | Two board pictures, compressed | 300 KB |
 | Fonts: Poppins and Cascadia Code, subset, served from `site/` | 100 KB |
+
+**Left out**
+
+| Left out | Trade-off |
+| --- | --- |
+| Other GSAP plugins and other libraries | Effects beyond timelines and visibility are written by hand. |
+| A framework or a build step | Files are edited as they ship. |
+| Video, GIF, Lottie | Frames are drawn, not recorded from the product; text stays sharp and follows light and dark. |
+| Any external host (script or font CDN), analytics, cookies | No visitor numbers; files are copied into `site/`. |
 
 ## Questions for you
 
 1. Which logline: N1, N2, N3, or your own wording?
 2. Do the structure, the copy, the main animation, the three scenes and the "T3 Code and braid board" screen stand, and what should change?
-
-Asked separately: the animation technology (tidy-button-zz4w).

@@ -23,3 +23,10 @@ User's verdict on the skeleton (hungry-lemon-6g0q), "B: change these, then show 
 7. The logline: see fresh-window-avlh (already sent).
 8. Animation technology: the user asked for options separately (tidy-button-zz4w); wait for that answer before the mockups.
 Done: 1 to 7 applied to skeleton.md. The five sequences are now one main animation and three scenes, so the "five storyboards" Completion box is unticked.
+
+## 2026-11-29 17:28Z
+
+Two more verdicts of the user, through the coordinator.
+- brave-basket-kn1s (the script question), in the user's words: "I would see them replay on auto". So the scenes and the main schema replay by themselves (a loop with a short pause between runs), not once with a Replay button.
+- tidy-button-zz4w (animation technology): "B: GSAP, one local file, no build". GSAP as one local script file under site/, vendored with its licence notice, loaded from nothing outside; no build step; GSAP timelines for the main schema and the scenes, ScrollTrigger if useful; reduced motion still shows still frames; the page stays whole without script. GSAP's licence is its own, not MIT.
+Done: both applied to skeleton.md; the build note is rewritten for GSAP. Decided: each looping animation has a Pause button, because content that moves by itself for more than five seconds needs one (WCAG 2.2.2), instead of no control.
