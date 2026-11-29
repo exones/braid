@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-11-29T15:23:29.884Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T15:26:21.684Z",
+      "by": "user",
+      "text": "A, the user's way: the braid CLI detects a thread id in the wrong form and fails with a clear message naming the right id, so the agent notices its own mistake. A small PR outside any braid; the user merges."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T15:26:21.686Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
