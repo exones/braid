@@ -12,6 +12,8 @@ export const scratch = mkdtempSync(join(tmpdir(), "braid-done-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 // braid worktrees live in `<worktrees>/<repo>/<NNNN>[-<L>]`; a thread shown elsewhere is no worker of an item.
 process.env.BRAID_WORKTREES_DIR = join(scratch, "worktrees");
+// A run inside T3 names its thread; requests in tests name theirs, or none.
+delete process.env.T3CODE_THREAD_ID;
 
 export const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 export const { acceptCommand, openBoxes, hasBoxSection } = (await load("../../dist/commands/done.js")) as {
@@ -23,10 +25,8 @@ export const { statusCommand } = (await load("../../dist/commands/coordinate.js"
   statusCommand: (root: string, args: string[], src: object) => Promise<string>;
 };
 export const { resetGithubMemory } = (await load("../../dist/board/github.js")) as { resetGithubMemory: () => void };
-export const { resetT3Memory } = (await load("../../dist/board/t3.js")) as { resetT3Memory: () => void };
 beforeEach(() => {
   resetGithubMemory();
-  resetT3Memory();
 });
 
 export const git = (cwd: string, ...args: string[]) => {

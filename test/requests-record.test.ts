@@ -1,9 +1,8 @@
 // The request record on `braid-requests`: one file per request with a code and events that only grow,
-// written like the inbox (no checkout, pushed at once, a refused push redone, offline kept local), and the
-// old `.braid/requests.json` carried over once.
+// written like the inbox (no checkout, pushed at once, a refused push redone, offline kept local).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -15,6 +14,7 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const R: any = await load("../dist/braids/requests.js");
 const B: any = await load("../dist/braids/gitbranch.js");
+const G: any = await load("../dist/braids/gitio.js");
 const { requestsCommand }: any = await load("../dist/commands/requests.js");
 
 const git = (cwd: string, ...args: string[]) => {
@@ -99,27 +99,33 @@ test("codes are unique on the branch, and a review's done-when is its PR", () =>
   assert.equal(R.loadRequests(root).find((r: any) => r.code === code).doneWhen, "pr:7");
 });
 
-test("a new request from the same asker on the same item withdraws the open one; the other asker's stays", () => {
+test("a question withdraws nothing: any number stay open per item, of both askers and beside waits (rf9z)", () => {
   const { clones } = world(1);
   const root = clones[0] as string;
-  const first = R.openRequest(root, q("0003")).code;
+  const first = R.openRequest(root, q("0003", { to: "pm", pm: "pm-thread-1234" })).code;
   const pm = R.openRequest(root, q("0003", { by: "pm" })).code;
-  const { code: second, handle } = R.openRequest(root, q("0003", { at: "2026-11-23T11:00:00.000Z" }));
-  const all = new Map(R.loadRecord(root).requests.map((r: any) => [r.code, r]));
-  assert.deepEqual([(all.get(first) as any).state, (all.get(pm) as any).state, (all.get(second) as any).state], ["withdrawn", "open", "open"]);
-  assert.deepEqual((all.get(first) as any).events.at(-1), { event: "withdrawn", at: "2026-11-23T11:00:00.000Z", by: "coordinator", text: `replaced by ${handle}` });
+  const wait = R.openRequest(root, q("0003", { to: "0004", doneWhen: "braid:0004", at: "2026-11-23T10:05:00.000Z" })).code;
+  const second = R.openRequest(root, q("0003", { kind: "plan", at: "2026-11-23T10:10:00.000Z" }));
+  assert.deepEqual(second.replaced, []);
+  assert.deepEqual(R.loadRequests(root).map((r: any) => r.code).sort(), [first, pm, wait, second.code].sort());
 });
 
-test("a wait doesn't withdraw its asker's open question on the item, nor a question a wait (rf9z)", () => {
+test("a timed wait replaces only a timed wait; a review only its asker's older review, and questions stay beside it", () => {
   const { clones } = world(1);
   const root = clones[0] as string;
-  const question = R.openRequest(root, q("0003", { to: "pm", pm: "pm-thread-1234" })).code;
-  const wait = R.openRequest(root, q("0003", { to: "0004", doneWhen: "braid:0004", at: "2026-11-23T10:05:00.000Z" })).code;
-  const other = R.openRequest(root, q("0003", { to: "0005", doneWhen: "braid:0005", at: "2026-11-23T10:06:00.000Z" })).code;
-  const { code: user, handle } = R.openRequest(root, q("0003", { at: "2026-11-23T10:10:00.000Z" }));
-  const state = () => new Map(R.loadRecord(root).requests.map((r: any) => [r.code, r.state]));
-  assert.deepEqual([question, wait, other, user].map((c) => state().get(c)), ["withdrawn", "open", "open", "open"], "the question to the user replaced the one to the PM; both waits stay");
-  assert.equal(R.loadRecord(root).requests.find((r: any) => r.code === question).events.at(-1).text, `replaced by ${handle}`);
+  const open = (extra: object) => R.openRequest(root, q("0003", extra));
+  const timed = (hour: string) => ({ to: "self", doneWhen: `time:2026-11-24T${hour}:00:00.000Z` });
+  const question = open({}).code;
+  const firstTimed = open(timed("01")).code;
+  const secondTimed = open(timed("02")).code;
+  const review = open({ kind: "review", pr: 7, head: "a".repeat(40) }).code;
+  const pmReview = open({ by: "pm", kind: "review", pr: 8, head: "b".repeat(40) }).code;
+  const asked = open({ kind: "decision" }).code;
+  const again = open({ kind: "review", pr: 7, head: "c".repeat(40) });
+  const all = new Map<string, any>(R.loadRecord(root).requests.map((r: any) => [r.code, r]));
+  const states = [question, firstTimed, secondTimed, review, pmReview, asked, again.code].map((c) => all.get(c).state);
+  assert.deepEqual(states, ["open", "withdrawn", "open", "withdrawn", "open", "open", "open"]);
+  assert.equal(all.get(review).events.at(-1).text, `replaced by ${again.handle}`);
 });
 
 test("a wait replaces only its asker's wait to the same braid", () => {
@@ -206,53 +212,18 @@ test("a request file that doesn't parse is reported and skipped; the others stil
   assert.equal(R.openRequest(root, q("0002")).warning, null, "a bad file doesn't stop writes");
 });
 
-const legacy = (root: string, list: object[]) => {
-  mkdirSync(dirname(R.legacyFile(root)), { recursive: true });
-  writeFileSync(R.legacyFile(root), `${JSON.stringify(list, null, 2)}\n`);
-};
-const OLD = [
-  { id: "0001", kind: "plan", text: "Approve?", at: "2026-11-20T09:00:00.000Z", thread: "mcp:launch:aaaaaaaa1111" },
-  { id: "0002/B", by: "pm", kind: "question", text: "Which?", at: "2026-11-21T09:00:00.000Z", thread: null, to: "pm", pm: "pm-thread", forwarded: "2026-11-21T10:00:00.000Z", note: "yours" },
-  { id: "0003", kind: "review", text: "review PR #9 at abcdef0", at: "2026-11-22T09:00:00.000Z", thread: null, pr: 9, head: "b".repeat(40) },
-];
-
-test("an old .braid/requests.json is carried over once, with codes and its times, and kept renamed", () => {
-  const { origin, clones } = world(1);
-  const root = clones[0] as string;
-  legacy(root, OLD);
-  const open = R.loadRequests(root);
-  assert.equal(open.length, 3);
-  assert.deepEqual(
-    open.map((r: any) => [r.id, r.by ?? "coordinator", r.at, r.state]),
-    [
-      ["0001", "coordinator", "2026-11-20T09:00:00.000Z", "open"],
-      ["0002/B", "pm", "2026-11-21T09:00:00.000Z", "open"],
-      ["0003", "coordinator", "2026-11-22T09:00:00.000Z", "open"],
-    ],
-  );
-  const pm = open.find((r: any) => r.id === "0002/B");
-  assert.deepEqual([pm.to, pm.forwarded, pm.note], ["user", "2026-11-21T10:00:00.000Z", "yours"]);
-  assert.deepEqual([open[2].pr, open[2].doneWhen], [9, "pr:9"]);
-  assert.ok(open.every((r: any) => /^q-[a-z0-9]{4}$/.test(r.code)));
-  assert.equal(existsSync(R.legacyFile(root)), false);
-  assert.deepEqual(JSON.parse(readFileSync(join(root, ".braid", R.MIGRATED), "utf8")), OLD, "the old file is kept, renamed");
-  // The board's read commits locally; the next write pushes it.
-  R.openRequest(root, q("0004"));
-  assert.equal(onOrigin(origin).length, 4);
-  assert.equal(R.migrate(root), 0, "once");
-});
-
-test("a migration that died before the rename doesn't duplicate what it wrote", () => {
+test("an old .braid/requests.json is not read: nothing is carried over, committed or renamed", () => {
   const { clones } = world(1);
   const root = clones[0] as string;
-  // The first record made it onto the branch, then the process died: the file is still there.
-  R.openRequest(root, OLD[0]);
-  legacy(root, OLD);
-  assert.equal(R.migrate(root), 2);
-  assert.equal(R.loadRecord(root).requests.length, 3);
-  legacy(root, OLD);
-  assert.equal(R.migrate(root), 0, "everything already there");
-  assert.equal(R.loadRecord(root).requests.length, 3);
+  const file = join(root, ".braid", "requests.json");
+  mkdirSync(dirname(file), { recursive: true });
+  const old = JSON.stringify([{ id: "0001", kind: "question", text: "old", at: "2026-11-20T09:00:00.000Z", thread: null }]);
+  writeFileSync(file, old);
+  assert.deepEqual(R.loadRecord(root).requests, []);
+  assert.equal(git(root, "for-each-ref", "refs/heads/braid-requests"), "");
+  R.openRequest(root, q("0002"));
+  assert.deepEqual(R.loadRequests(root).map((r: any) => r.id), ["0002"]);
+  assert.equal(readFileSync(file, "utf8"), old);
 });
 
 test("readers list from the local refs without fetching", () => {
@@ -262,4 +233,106 @@ test("readers list from the local refs without fetching", () => {
   assert.deepEqual(R.loadRequests(b), [], "b hasn't fetched");
   B.fetchBranch(b, R.REQUESTS);
   assert.deepEqual(R.loadRequests(b).map((r: any) => r.id), ["0001"]);
+});
+
+/** The `git` processes `fn` starts, by subcommand. */
+async function processes(fn: () => unknown): Promise<string[]> {
+  const seen: string[] = [];
+  G.spyOnGit((args: string[]) => seen.push(args[0] as string));
+  try {
+    await fn();
+  } finally {
+    G.spyOnGit(undefined);
+  }
+  return seen;
+}
+
+// If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it).
+const ONE_WRITE = ["fetch", "for-each-ref", "ls-tree", "cat-file", "var", "var", "config", "fast-import", "push", "update-ref"];
+
+test("one write to the record starts ten git processes, with either driver", async () => {
+  const root = world(1).clones[0] as string;
+  R.openRequest(root, q("0001")); // the first write also finds the main checkout and has no branch yet
+  assert.deepEqual(await processes(() => R.openRequest(root, q("0001", { at: "2026-11-23T11:00:00.000Z" }))), ONE_WRITE);
+  const [open] = R.loadRequests(root);
+  const event = { event: "eta", at: "2026-11-23T12:00:00.000Z", by: "coordinator", text: "soon" };
+  const seen = await processes(() => R.addEventAsync(root, open.code, event));
+  assert.deepEqual(seen.filter((name) => name !== "rev-parse"), ONE_WRITE);
+});
+
+/** The sha `commit` would have if it were built with an index, `write-tree` and `commit-tree -m`, as before 0077/H. */
+function rebuilt(root: string, commit: string): string {
+  const raw = spawnSync("git", ["cat-file", "commit", commit], { cwd: root, encoding: "utf8" }).stdout;
+  const head = raw.slice(0, raw.indexOf("\n\n"));
+  const message = raw.slice(raw.indexOf("\n\n") + 2).replace(/\n$/, "");
+  const ident = (kind: string) => new RegExp(`^${kind} (.*) <(.*)> (\\d+ [+-]\\d{4})$`, "m").exec(head) as RegExpExecArray;
+  const [, an, ae, ad] = ident("author");
+  const [, cn, ce, cd] = ident("committer");
+  const parent = /^parent (\w+)$/m.exec(head)?.[1];
+  const env = { ...process.env, GIT_INDEX_FILE: join(mkdtempSync(join(scratch, "i-")), "index"), GIT_AUTHOR_NAME: an, GIT_AUTHOR_EMAIL: ae, GIT_AUTHOR_DATE: `@${ad}`, GIT_COMMITTER_NAME: cn, GIT_COMMITTER_EMAIL: ce, GIT_COMMITTER_DATE: `@${cd}` };
+  const run = (args: string[], input = "") => {
+    const r = spawnSync("git", args, { cwd: root, encoding: "utf8", env, input });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  run(["read-tree", ...(parent === undefined ? ["--empty"] : [parent])]);
+  const changed = run(["diff-tree", "-r", "--no-commit-id", "--root", commit]).split("\n").filter((l) => l !== "");
+  run(["update-index", "--index-info"], changed.map((l) => `100644 blob ${l.split(" ")[3]}\t${l.split("\t")[1]}\n`).join(""));
+  return run(["commit-tree", run(["write-tree"]), ...(parent === undefined ? [] : ["-p", parent]), "-m", message]);
+}
+
+for (const encoding of [null, "ISO-8859-1"]) test(`the commits are those of commit-tree: tree, message, parent and identities, also when offline commits are replayed${encoding === null ? "" : `, with i18n.commitEncoding ${encoding}`}`, () => {
+  const { origin, clones } = world(2);
+  const [a, b] = clones as [string, string];
+  if (encoding !== null) {
+    git(a, "config", "i18n.commitEncoding", encoding);
+    git(b, "config", "i18n.commitEncoding", encoding);
+  }
+  const first = R.openRequest(a, q("0001", { to: "pm", pm: "pm-thread-1234", text: "Which näme — «this»?" })).code;
+  git(b, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
+  git(a, "remote", "set-url", "origin", join(scratch, "nowhere.git"));
+  R.closeRequest(a, "0001", "coordinator", { state: "answered", who: "coordinator", text: "A", at: "2026-11-23T10:20:00.000Z" });
+  R.forwardRequest(b, "0001", "2026-11-23T10:10:00.000Z", "over to you");
+  git(a, "remote", "set-url", "origin", origin);
+  const last = R.openRequest(a, q("0002")).code;
+  const commits = git(a, "rev-list", "--reverse", "braid-requests").split("\n");
+  assert.deepEqual(commits.map((c) => git(a, "log", "-1", "--format=%an %s", c)), [
+    "c0 docs(requests): 0001 question " + first,
+    "c1 docs(requests): 0001 " + first + " forwarded",
+    "c0 docs(requests): 0001 closed",
+    "c0 docs(requests): 0002 question " + last,
+  ]);
+  for (const commit of commits) {
+    assert.equal(rebuilt(a, commit), commit);
+  }
+  if (encoding !== null) {
+    assert.match(git(a, "cat-file", "commit", "braid-requests"), new RegExp(`^encoding ${encoding}$`, "m"));
+  }
+  assert.equal(git(a, "rev-parse", "braid-requests"), git(a, "rev-parse", "origin/braid-requests"));
+  assert.equal(git(a, "for-each-ref", "refs/braid"), "", "no ref is left from building");
+});
+
+test("with no Git identity the record is written as braid; a branch deleted on the remote is pushed again", () => {
+  const { origin, clones } = world(1);
+  const root = clones[0] as string;
+  R.openRequest(root, q("0001"));
+  git(origin, "update-ref", "-d", "refs/heads/braid-requests");
+  git(root, "config", "--unset", "user.email");
+  git(root, "config", "--unset", "user.name");
+  git(root, "config", "user.useConfigOnly", "true");
+  const empty = join(scratch, "no-config");
+  writeFileSync(empty, "");
+  const saved = { ...process.env };
+  try {
+    for (const name of Object.keys(process.env).filter((n) => /^(GIT_(AUTHOR|COMMITTER)_|EMAIL$)/.test(n))) {
+      delete process.env[name];
+    }
+    process.env.GIT_CONFIG_GLOBAL = empty;
+    process.env.GIT_CONFIG_NOSYSTEM = "1";
+    assert.equal(R.openRequest(root, q("0002")).warning, null);
+  } finally {
+    process.env = saved;
+  }
+  assert.equal(git(origin, "log", "-1", "--format=%an <%ae> %cn <%ce>", "braid-requests"), "braid <braid@localhost> braid <braid@localhost>");
+  assert.equal(onOrigin(origin).length, 2);
 });

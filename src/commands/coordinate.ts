@@ -1,6 +1,6 @@
 // `braid status <number>` and `braid next <number>`: what a coordinator needs to run a braid,
 // read from the same sources as the board (branch copies, GitHub, T3). They change nothing.
-import { spawnSync } from "node:child_process";
+import { gitSync } from "../braids/gitio.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
@@ -9,10 +9,12 @@ import { readGithub, runGh, type GhRunner, type Github } from "../board/github.j
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
-import { toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
+import { kindWord } from "../board/question-list.js";
+import { age, askerOf, handleOf, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
+import { askWords, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
-import { laneNote, statusLine } from "../board/pause.js";
+import { clock, laneNote, statusLine } from "../board/pause.js";
 import { readT3, runT3, type T3, type T3Runner } from "../board/t3.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./braids.js";
@@ -59,6 +61,8 @@ export interface World {
   readonly refs: readonly BranchRef[];
   readonly github: Github;
   readonly t3: T3;
+  /** Every open request on the record that the board doesn't read as closed (`braid status` lists them). */
+  readonly requests: readonly Request[];
   /** Why `.braid/pauses.json` was read as no pauses; null when it read cleanly or is missing. */
   readonly pausesNote: string | null;
   readonly now: Date;
@@ -70,7 +74,7 @@ export async function read(root: string, number: string, command: string, src: S
     {
       braids: () => loadLiveBraids(root),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0),
-      t3: () => (reuse === undefined ? readT3(root, { ttlMs: 0, run: src.t3 ?? runT3 }) : Promise.resolve(reuse.t3)),
+      t3: () => (reuse === undefined ? readT3(root, { run: src.t3 ?? runT3 }) : Promise.resolve(reuse.t3)),
       signals: (g) => readSignals(root, g),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
@@ -95,7 +99,7 @@ export async function read(root: string, number: string, command: string, src: S
     }
   }
   sig.commit(alarms);
-  return { braid, card: card as BraidCard, cards, refs: braidBranches(root), github, t3, pausesNote: sig.pausesNote ?? null, now: sig.now };
+  return { braid, card: card as BraidCard, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
 export function branchState(refs: readonly BranchRef[], number: string, letter: string | null): { local: boolean; pushed: boolean } {
@@ -105,7 +109,7 @@ export function branchState(refs: readonly BranchRef[], number: string, letter: 
 
 /** When the remote-tracking branches were last updated by a fetch, as Git recorded it. */
 export function freshness(root: string): string {
-  const r = spawnSync("git", ["rev-parse", "--git-path", "FETCH_HEAD"], { cwd: root, encoding: "utf8" });
+  const r = gitSync(root, ["rev-parse", "--git-path", "FETCH_HEAD"]);
   const raw = r.status === 0 ? r.stdout.trim() : "";
   const path = raw === "" ? "" : isAbsolute(raw) ? raw : join(root, raw);
   if (path === "" || !existsSync(path)) {
@@ -133,14 +137,44 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const thread = w.t3.status.state !== "ok" ? "?" : threads.some((t) => t.role === "worker") ? "running" : threads.some((t) => t.role === "reviewer") ? "review running" : threads.length > 0 ? "research running" : "-";
   const where = b.local ? (b.pushed ? "local+pushed" : "local") : b.pushed ? "+pushed" : "-";
   const pr = card.pr === null ? "-" : `#${card.pr.number} ${card.pr.state}`;
-  const lane = card.reason !== null ? `${LANE_LABEL[card.lane]} (${card.reason})` : card.pause !== null ? `${LANE_LABEL[card.lane]} (${laneNote(card.pause)})` : LANE_LABEL[card.lane];
+  const lane = card.reason !== null ? `${LANE_LABEL[card.lane]} (${kindWord(card.reason)})` : card.pause !== null ? `${LANE_LABEL[card.lane]} (${laneNote(card.pause)})` : LANE_LABEL[card.lane];
   const ask = card.ask === null ? "" : `  ask:${card.ask}`;
   const head = `${card.id}  ${card.status}  ${lane}${ask}  branch ${where}  PR ${pr}  ci ${checksText(names, card)}  thread ${thread}  ${card.title}`;
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
-  const pm = card.pm === null ? [] : [`    🧭 ${card.pm.text} (to the PM ${card.pm.age} ago)`];
+  return [head, ...pause, ...requestLines(w, card)];
+}
+
+/**
+ * The lines under an item: the card's (the request the PM handles, the need, the PM's own request), each with its request's
+ * name, then one line for every other open request of the item. The card's own lines name only some of them; the record may hold more.
+ */
+function requestLines(w: World, card: StrandCard | BraidCard): string[] {
+  const own = w.requests.filter((r) => r.id === card.id);
+  const shown = new Set<string>();
+  const named = (handle: string | undefined): string => {
+    if (handle === undefined) {
+      return "";
+    }
+    shown.add(handle);
+    return `${handle}  `;
+  };
+  // The card's quiet PM line names the request it is about: the one sent (or forwarded) at its time.
+  const line = card.pm;
+  const handled = line === null ? undefined : own.findLast((r) => askerOf(r) === "coordinator" && !isWait(r) && (line.forwarded === true ? (r.forwarded ?? r.at) : r.at) === line.since);
+  const pm = card.pm === null ? [] : [`    🧭 ${named(handled === undefined ? undefined : handleOf(handled))}${card.pm.text} (to the PM ${card.pm.age} ago)`];
+  const need = card.need === null ? [] : [`    ${named(card.need.handle)}${needLine(card.need)}`];
   // The PM's own request, when the need line is another one (the coordinator's).
-  const pmAsk = card.pmAsk === null || card.need === card.pmAsk || card.need?.by === "pm" ? [] : [`    🧭 ${needLine(card.pmAsk)}`];
-  return [head, ...pause, ...pm, ...(card.need === null ? [] : [`    ${needLine(card.need)}`]), ...pmAsk];
+  const pmAsk = card.pmAsk === null || card.need === card.pmAsk || card.need?.by === "pm" ? [] : [`    🧭 ${named(card.pmAsk.handle)}${needLine(card.pmAsk)}`];
+  const rest = own.filter((r) => !shown.has(handleOf(r))).map((r) => `    ${handleOf(r)}  ${openLine(r, w.now)}`);
+  return [...pm, ...need, ...pmAsk, ...rest];
+}
+
+/** An open request the card doesn't show, in words: whom or what it waits for, its text and age. */
+function openLine(r: Request, now: Date): string {
+  const whom = askerOf(r) === "pm" ? `${askWords(r.kind)} ` : r.forwarded !== undefined ? "forwarded by the PM: " : r.to === "pm" ? "to the PM: " : r.kind === "action" ? "The coordinator asks you to: " : "";
+  const wait = isTimedWait(r) ? `waiting until ${clock(r.doneWhen.slice(5), now)}: ` : isWait(r) ? `waiting on braid ${r.to ?? ""}: ` : "";
+  const text = r.kind === "review" && r.pr !== undefined ? `Merge PR #${r.pr}` : r.text;
+  return needLine({ kind: "question", text: `${whom}${wait}${text}`, verb: "asked", age: age(r.at, now), since: r.at, key: null, pr: null, who: null, more: 0 });
 }
 
 /** The notes for a source that couldn't be read; `next` also says what that hides. */
@@ -170,6 +204,16 @@ async function readOrProblems(root: string, number: string, src: Sources): Promi
       throw error;
     }
     return [...problems.map(problemLine), `braid status: ${error.message}`].map((l) => `${l}\n`).join("");
+  }
+}
+
+/** The open requests, without those the board already reads as closed; none outside a repository, as the board reads it. */
+function openRequests(root: string, closed: readonly Request[]): Request[] {
+  const done = new Set(closed.map((r) => r.code));
+  try {
+    return loadRequests(root).filter((r) => !done.has(r.code));
+  } catch {
+    return [];
   }
 }
 

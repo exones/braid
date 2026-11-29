@@ -48,7 +48,7 @@ test("k5d1: answering a final PR's item commits nothing on a braid branch, and t
   assert.equal(w.headOf("braid/0001-alpha"), braidHead, "nor on origin");
   assert.equal(w.headOf("braid/0002-story"), storyHead, "the story's PR head didn't move");
   assert.equal(git(w.root, "status", "--porcelain"), "");
-  assert.equal(record(w.root, storyCode).events.at(-1)?.text, "Merge now.");
+  assert.equal(record(w.root, storyCode).events.find((e) => e.event === "answered")?.text, "Merge now.");
   // The merge of the head the recap named: Done is stamped, checks go green, and exactly that head merges.
   let polls = 0;
   const sleep = () => {
@@ -75,7 +75,7 @@ test("an answer to a closed code is refused, naming its state and who closed it;
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--file", file(w.root, "gamma")]), new RegExp(`braid answer: ${nameOf(w.root, code)} \\(0002\\) is already answered by the user at \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}Z; nothing changed`));
   assert.throws(() => R.withdrawCommand(w.root, [code, "--why", "late"]), /is already answered by the user/);
   assert.equal(git(w.root, "rev-parse", "refs/heads/braid-requests"), before, "no write");
-  assert.deepEqual(record(w.root, code).events.map((e) => e.event), ["opened", "answered"]);
+  assert.deepEqual(record(w.root, code).events.map((e) => e.event), ["opened", "answered", "reminded"]);
   assert.throws(() => R.answerCommand(w.root, w.root, ["q-zzzz"]), /no request q-zzzz on braid-requests; nothing changed/);
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--by", "pm"]), /--by is for an id/);
 });
@@ -88,12 +88,12 @@ test("who answered and the PM's reason round-trip, and show in the history, deci
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "board"]), /--from is user or pm/);
   const out = R.answerCommand(w.root, w.root, [code, "--from", "pm", "--reason", "the user chose names like this   before", "--file", file(w.root, "Yes, --from.")]);
   assert.match(out, new RegExp(`^${nameOf(w.root, code)} 0002: answered by the PM: Yes, --from\\.\\n$`));
-  const e = record(w.root, code).events.at(-1);
+  const e = record(w.root, code).events.find((x) => x.event === "answered");
   assert.deepEqual([e?.event, e?.by, e?.text, e?.reason], ["answered", "pm", "Yes, --from.", "the user chose names like this before"]);
   const shown = R.requestsCommand(w.root, [code]);
   assert.match(shown, new RegExp(`^${nameOf(w.root, code)}  0002  decision  answered\\nShip the CLI flag as --from\\?\\nasked by the coordinator; for the user; done when answered\\n`));
   assert.match(shown, /\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z {2}opened {5}the coordinator\n/);
-  assert.match(shown, /answered {3}the PM: Yes, --from\. \(reason: the user chose names like this before\)\n$/);
+  assert.match(shown, /answered {3}the PM: Yes, --from\. \(reason: the user chose names like this before\)\n/);
   assert.match(decisionsCommand(w.root, ["0002"]), new RegExp(`0002  ${nameOf(w.root, code)} answered by the PM: Ship the CLI flag as --from\\? -> Yes, --from\\. \\(reason: the user chose names like this before\\)`));
   const recap = await recapCommand(w.root, ["0002"], { gh: w.opts.gh });
   assert.match(recap, new RegExp(`- \\d{4}-\\d{2}-\\d{2} 0002: ${nameOf(w.root, code)} answered by the PM`));
@@ -109,7 +109,7 @@ test("an id with two open requests names both codes and changes nothing; withdra
   const pms = codeOf(R.askCommand(w.root, ["0002", "PM asks", "--by", "pm", "--thread", "mcp:launch:pm0000001"]));
   const before = git(w.root, "rev-parse", "refs/heads/braid-requests");
   for (const run of [() => R.answerCommand(w.root, w.root, ["0002"]), () => R.withdrawCommand(w.root, ["0002", "--why", "x"])]) {
-    assert.throws(run, new RegExp(`0002 has 2 open requests: ${nameOf(w.root, mine)} \\(the coordinator's\\), ${nameOf(w.root, pms)} \\(the PM's\\); give the code, or --by coordinator\\|pm; nothing changed`));
+    assert.throws(run, new RegExp(`0002 has 2 open requests: ${nameOf(w.root, mine)} \\(the coordinator's question\\), ${nameOf(w.root, pms)} \\(the PM's question\\); give the name, or --by coordinator\\|pm; nothing changed`));
   }
   assert.equal(git(w.root, "rev-parse", "refs/heads/braid-requests"), before, "no write");
   assert.throws(() => R.withdrawCommand(w.root, [mine]), /usage: braid withdraw/);
@@ -184,5 +184,5 @@ test("a read while the local and remote record differ shows both sides' events o
   Rec.forwardRequest(w.worker, "0002", new Date().toISOString(), "over to you");
   git(w.root, "remote", "set-url", "origin", w.remote);
   fetchBranch(w.root, REQUESTS);
-  assert.deepEqual(record(w.root, code).events.map((e) => e.event).sort(), ["answered", "forwarded", "opened"]);
+  assert.deepEqual(record(w.root, code).events.map((e) => e.event).sort(), ["answered", "forwarded", "opened", "reminded"]);
 });
