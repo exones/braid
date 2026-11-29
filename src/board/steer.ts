@@ -1,6 +1,6 @@
 // The board's pause for provider limits (0064, 0074/C, docs/board.md "Provider limits"), the pure part: which threads a braid's pause
 // reaches, the texts the board sends them by code, how a reply reads, the resume messages and the limit pushes. src/board/steerer.ts runs them.
-import { percent } from "../braids/percent.js";
+import { leftOf, percent } from "../braids/percent.js";
 import type { ProviderReading } from "../braids/limits.js";
 import type { Pause, PauseTarget, Replies } from "../braids/pauses.js";
 import { clock, noAnswerItem, repliesText } from "./pause.js";
@@ -114,11 +114,11 @@ export function resumeMessage(t: PauseTarget, provider: string): string {
   return `Resume: continue ${t.item} from your checkpoint`;
 }
 
-/** Why a resume happens, in the words of the ask: the button, the resume time, a fresh reading under the threshold, a window gone. */
+/** Why a resume happens, in the words of the ask: the button, the resume time, a fresh reading back above the threshold, a window gone. */
 const RESUME_WHY: Record<string, string> = {
   now: "Resume now, from the board (the user asked)",
   timer: "The window is open again (its resume time came)",
-  early: "The window is back under its threshold",
+  early: "The window is back above its threshold",
   gone: "The paused window no longer applies to the provider's models",
   cli: "Resume asked for with braid resume --limit",
 };
@@ -166,7 +166,7 @@ export function limitPush(event: LimitEvent, records: readonly Pause[], now: Dat
   const key = pauseKey(first);
   const braids = braidsOf(records);
   const resume = first.resumeAt === null ? "?" : clock(first.resumeAt, now);
-  const window = `${first.label ?? first.window ?? ""}${first.usedPercent === null ? "" : ` ${percent(first.usedPercent)}%`}`;
+  const window = `${first.label ?? first.window ?? ""}${first.usedPercent === null ? "" : ` ${percent(leftOf(first.usedPercent))}% left`}`;
   const click = extra.click ?? null;
   const answered = records.reduce((n, r) => n + (r.replies?.answered ?? 0), 0);
   const total = records.reduce((n, r) => n + (r.replies?.total ?? 0), 0);
