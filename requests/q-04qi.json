@@ -27,6 +27,12 @@
       "at": "2026-11-29T23:24:46.192Z",
       "by": "pm",
       "text": "PM recommends A: a framed light picture reads well on the dark page, and on phones the board's own phone screenshot is readable where the wide desktop one isn't."
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-11-29T23:34:01.164Z",
+      "by": "coordinator",
+      "text": "superseded by busy-tiger-llo6: the page now uses zoomed-in, Ledger-framed crops of the real UI, readable on a phone"
     }
   ]
 }
