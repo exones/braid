@@ -1,0 +1,26 @@
+{
+  "code": "q-9t9h",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Website: which donation platform?",
+  "context": "The donation button needs an account that only you can set up.\n- A: GitHub Sponsors (on the repository page too; GitHub takes no fee from personal sponsorships).\n- B: Ko-fi or Buy Me a Coffee (quick to set up, one-off tips).\n- C: Open Collective (public budget, for a project with several people).\n- D: no button yet.\nPM recommends A.",
+  "options": [
+    "A: GitHub Sponsors",
+    "B: Ko-fi or Buy Me a Coffee",
+    "C: Open Collective",
+    "D: no button yet"
+  ],
+  "words": "warm potato",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T14:37:14.622Z",
+      "by": "pm"
+    }
+  ]
+}
