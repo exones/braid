@@ -1,6 +1,6 @@
 # braid website: skeleton (approved)
 
-Approved by you on 2026-11-29 (bright-camel-xckx), not part of the site. It sets the page's structure, copy and animations before any mockup. Text in quotes or under **Copy** is what a visitor would read; the rest is notes. All names and numbers in the animations are made up. After the approval, the PR review added build detail, made-up data and two facts (`gh`, the pause footnote). Still to come to you: the merge wording (sections 2, 3 and 5, and the main animation's ending).
+Approved by you on 2026-11-29 (bright-camel-xckx), not part of the site. It sets the page's structure, copy and animations before any mockup. Text in quotes or under **Copy** is what a visitor would read; the rest is notes. All names and numbers in the animations are made up. After the approval, the PR review added build detail, made-up data and two facts (`gh`, the pause footnote). The merge wording (sections 2, 3 and 5, and the main animation's ending) then followed your answer spicy-pencil-27wz.
 
 The page in order: 1 Top, 2 What it solves, 3 How it works (the main animation, then three scenes), 4 Where braid sits, and the board, 5 What it isn't, 6 Footer.
 
@@ -57,7 +57,7 @@ Then four short cards:
 | --- | --- |
 | Many agents, one repository | "Each item gets its own branch and one writer, so agents work side by side without writing over each other." |
 | An attention board, not chat archaeology | "What needs you pops up on one board, with likely answers. Answer there, also from your phone¹." |
-| Reviews and merges | "Medium and large changes get an independent review; small ones are checked by the coordinator. By default every merge is yours. You choose if braid may merge more." |
+| Reviews and merges | "Medium and large changes get an independent review; small ones are checked by the coordinator. You choose: merge every pull request into `main` yourself (one line in `AGENTS.md` keeps `main` yours), or let the programme manager run free: it merges after review, green CI and its own live check." |
 | Usage limits | "Near a provider's usage limit, the board pauses its agents at a clean point and resumes them after the reset²." |
 
 Small print under the cards:
@@ -94,8 +94,9 @@ Each has a title, a caption, a row of step dots that follow the loop, and a smal
 | 6 to 9 s | Workers build, reviewers check: two braids at once, one strand at a time in each. | Pulses run down to a worker and across to a reviewer; `0042/A` and `0043/A` tick done. |
 | 9 to 11 s | Questions go up. The PM answers a small one; the late fee is yours. | Two question marks rise through the coordinators; one turns teal at the PM and clears; the other reaches the board, which turns amber: **Needs you**. |
 | 11 to 13 s | You tap **A** on the board. | A tap ripple; "sent". |
-| 13 to 15 s | The work goes on. | The answer runs down to `0043/B` and its worker starts; 0042 completes and 0044 turns violet. |
+| 13 to 15 s | The work goes on. The PM checks 0042 live and merges it. | The answer runs down to `0043/B` and its worker starts; the last strands of 0042 tick done; a check mark at the PM, **Live check**, and the 0042 strand loops into `main`; 0044 turns violet. |
 
+- **Shown:** the programme manager running free. A line under the animation and its still: "Or keep `main` yours, and merge it yourself."
 - **Length:** about 15 s, then a 3 s pause on the last frame; loops.
 
 ### Scene 1: A goal becomes braids
@@ -117,7 +118,7 @@ Each has a title, a caption, a row of step dots that follow the loop, and a smal
 ### Scene 2: A worker, a reviewer and a PR
 
 - **Title / caption:** "One writes, another checks." / "A pull request reaches you after the gate, CI and a review. 'Merge' asks the coordinator to merge it."
-- **Advantage:** agent code doesn't land unchecked, or without you seeing it.
+- **Advantage:** agent code doesn't land unchecked, and you choose who merges it.
 - **Data:** strand `0042/B Checkout option`, branch `braid/0042/B-checkout-option`, PR `#128`, finding "No test for a declined invoice".
 
 | # | Time | Frame | What moves |
@@ -128,6 +129,7 @@ Each has a title, a caption, a row of step dots that follow the loop, and a smal
 | 4 | 7 to 9.5 s | The reviewer finds one thing; the worker fixes it. | A note pins to the PR, a new ring is added, the note turns into a tick. |
 | 5 | 9.5 to 12 s | The card sits in **To Review** with **Merge**. You press it. | The card slides into the lane; the violet strand loops back. |
 
+- **Shown:** you merge, as a `braid:` thread leaves it by default. A line under the scene and its still: "Or let the programme manager run free: it merges after review, green CI and its own live check."
 - **Length:** about 12 s, then a 2 s pause; loops.
 
 ### Scene 3: A limit pause and its resume
@@ -204,7 +206,7 @@ On a phone: T3 Code on top, the two arrows pointing down and up, the board below
 - "**Not a hosted service.** braid is a CLI and a set of agent skills. The board runs on your machine."
 - "**Not a model or an agent host.** T3 Code runs the agents (Claude, Codex, Cursor) on your own accounts."
 - "**Not another database.** Plans, logs and reports are plain files in your Git repository."
-- "**Not hands-off by default.** It merges no work into your code unless you say so."
+- "**Not a fixed process.** You choose: merge every pull request into `main` yourself (one line in `AGENTS.md` keeps `main` yours), or let the programme manager run free: it merges after review, green CI and its own live check."
 - "**Not finished.** This is early work: expect rough edges and changes."
 
 Small print: "Your agents still talk to their providers, and braid uses GitHub for pull requests."
