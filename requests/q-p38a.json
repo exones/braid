@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T09:28:17.837Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T09:39:20.953Z",
+      "by": "user",
+      "text": "C for the models: coordinators stay on Opus. They plan, write briefs, steer, change decisions and add strands, which needs the stronger model."
     }
   ]
 }
