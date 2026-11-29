@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T11:04:19.657Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-11-29T11:16:00.781Z",
+      "by": "pm",
+      "text": "the everix PM's answer on long runs changes the recommendation; replaced"
     }
   ]
 }
