@@ -6,6 +6,13 @@
       "at": "2026-11-28T00:14:16.520Z",
       "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
       "branch": "braid/0086/A-mockups-lanes-holds-programmes-and-what"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-11-29T14:40:43.007Z",
+      "head": "0c06b7ad07518de7ea4b56c5a9fcb7df761d73d1",
+      "review": "https://github.com/exones/braid/pull/416#issuecomment-7257472749",
+      "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4"
     }
   ]
 }
