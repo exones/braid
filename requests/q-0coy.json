@@ -27,6 +27,25 @@
       "at": "2026-11-29T22:42:29.218Z",
       "by": "pm",
       "text": "PM recommends A, Ledger: it matches the logo, favicon and social preview you already have, uses the fonts the skeleton budgets for, and keeps violet (strands), amber (needs you) and teal (working) easy to tell apart in the animations. Its weakness: the least distinctive. One of them with changes counts too. Pictures in the PM chat."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T22:47:47.742Z",
+      "by": "user",
+      "text": "A: Ledger, in both light and dark."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T22:47:47.744Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T22:47:47.744Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
