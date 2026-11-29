@@ -126,7 +126,7 @@ test("ask opens a request that every worktree shares; a new ask leaves it open; 
 
 test("ask refuses a bad kind, an empty text, an unknown item and a bad thread", () => {
   const w = world();
-  assert.throws(() => askCommand(w.root, ["0001/A", "x", "--kind", "review"]), /--kind is question, decision, plan, action or look/);
+  assert.throws(() => askCommand(w.root, ["0001/A", "x", "--kind", "review"]), /--kind is question, decision, plan, action or fyi/);
   assert.throws(() => askCommand(w.root, ["0001/A", "  "]), /must not be empty/);
   assert.throws(() => askCommand(w.root, ["0009", "x"]), /no braid 0009/);
   assert.throws(() => askCommand(w.root, ["0001/A", "x", "--thread", "abc"]), /--thread needs an id/);
@@ -145,7 +145,7 @@ test("answer --log is the answer's text on the record: no braid log, no commit; 
   assert.equal(readdirSync(join(w.root, "braids/0001-alpha")).some((n) => n.startsWith("log-")), false, "no braid log entry");
   assert.equal(git(w.root, "rev-parse", "HEAD"), head, "no commit on the checkout's branch");
   assert.deepEqual(loadRequests(w.root), []);
-  const e = loadRecord(w.root).requests[0]?.events.at(-1);
+  const e = loadRecord(w.root).requests[0]?.events.find((x) => x.event === "answered");
   assert.deepEqual([e?.event, e?.by, e?.text], ["answered", "user", "User approved the plan."]);
 });
 
@@ -167,7 +167,7 @@ test("ask and handover without --thread take the host's T3CODE_THREAD_ID; --thre
   askCommand(w.root, ["0001", "From the host?"], opts);
   askCommand(w.root, ["0001", "The PM's?", "--by", "pm"], opts);
   askCommand(w.root, ["0001", "Named?", "--thread", THREAD], opts);
-  await handoverCommand(w.root, ["0001/A", "--head", w.first], opts);
+  await handoverCommand(w.root, ["0001/A", "--head", w.first, "--context", "Why it merges."], opts);
   assert.deepEqual(loadRequests(w.root).map((r) => r.thread).sort(), ["host-thread-4444", "host-thread-4444", "host-thread-4444", THREAD].sort());
   assert.deepEqual(warned, []);
 });
@@ -179,7 +179,7 @@ test("with no thread at all, ask and handover open the request and warn, naming 
   askCommand(w.root, ["0001", "Wait", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], opts);
   assert.deepEqual(warned, []);
   const asked = askCommand(w.root, ["0001", "Anyone?"], opts) as string;
-  await handoverCommand(w.root, ["0001/A", "--head", w.first], opts);
+  await handoverCommand(w.root, ["0001/A", "--head", w.first, "--context", "Why it merges."], opts);
   assert.equal(loadRequests(w.root).length, 3, "every request opens");
   const [first = "", second = ""] = warned;
   const name = asked.split(" ")[0] ?? "";
@@ -238,7 +238,8 @@ test("a review request stays when GitHub can't be read; a question never self-cl
 
 test("braid start closes the request of the item it starts, and only that one", async () => {
   const w = world();
-  askCommand(w.root, ["0001/A", "Start it?", "--kind", "decision"], { now: w.clock });
+  // A wait: starting answers it (a question to the user stays open: requests-awaited.test.ts).
+  askCommand(w.root, ["0001/A", "Start it later", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], { now: w.clock });
   askCommand(w.root, ["0001", "Other braid question", "--kind", "question"], { now: w.clock });
   const env = { BRAID_WORKTREES_DIR: join(dirname(w.root), "trees") };
   git(w.root, "branch", "-D", "braid/0001/A-first");
@@ -254,7 +255,7 @@ test("braid start closes the request of the item it starts, and only that one", 
 
 test("braid accept closes the request when the item is accepted; a refused accept leaves it", async () => {
   const w = world();
-  askCommand(w.root, ["0001/A", "Merge?", "--kind", "decision"], { now: w.clock });
+  askCommand(w.root, ["0001/A", "Look again later", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], { now: w.clock });
   const t3 = async () => ({ status: 1, stdout: "", stderr: "no t3" });
   // No PR for the item: refused.
   await assert.rejects(acceptCommand(w.root, ["0001/A", "--thread", THREAD], { gh: () => ok([]), t3 }) as Promise<string>, /has no PR/);

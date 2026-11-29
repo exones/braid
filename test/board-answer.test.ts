@@ -58,7 +58,7 @@ test("an option letter records that option as the user's answer and wakes the as
   assert.deepEqual([out.ok, out.id, out.answer, out.woken, out.wake], [true, "0001", "B. Banker's rounding", true, null]);
   const r = recordOf(w.root, code);
   assert.equal(r.state, "answered");
-  assert.deepEqual([r.events.at(-2).event, r.events.at(-2).by, r.events.at(-2).text], ["answered", "user", "B. Banker's rounding"]);
+  assert.deepEqual([Rec.closing(r).event, Rec.closing(r).by, Rec.closing(r).text], ["answered", "user", "B. Banker's rounding"]);
   assert.ok(Rec.answerWoken(r), "the reminded mark is the memory");
   assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the user: B. Banker's rounding. Recap it in one line, then act.` }]);
   await waker(s.t3)({ root: w.root, good: good() }, new Date(NOW.getTime() + 30_000), warn);
@@ -104,7 +104,7 @@ test("the user's answer from the board wakes the asker whoever the request was f
   s.failNext(1);
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ handle: code, text: "Yes" });
   assert.deepEqual([out.woken, recordOf(w.root, code).state], [false, "answered"]);
-  assert.match(out.wake, /the wake failed \(t3 is not running\)/);
+  assert.match(out.wake, /^send failed; the board tries again at each refresh$/);
   assert.equal(Rec.answerWoken(recordOf(w.root, code)), false);
   const wake = waker(s.t3);
   await wake({ root: w.root, good: good() }, NOW, warn);
@@ -121,7 +121,7 @@ test("a paused asking braid is woken only once it resumes; an archived asker is 
   const s = sender();
   const out = await Board.answerAction(reads(["archived-thread-0000"]), w.root, s.t3, () => NOW)({ handle: held, text: "Lark" });
   assert.equal(out.woken, false);
-  assert.match(out.wake, /braid 0001 is paused/);
+  assert.match(out.wake, /^braid held; the board wakes the thread when it resumes$/);
   const archived = await Board.answerAction(reads(["archived-thread-0000"]), w.root, s.t3, () => NOW)({ handle: gone, text: "No" });
   assert.match(archived.wake, /archived/);
   const wake = waker(s.t3);

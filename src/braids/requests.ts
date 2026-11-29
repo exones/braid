@@ -3,6 +3,7 @@
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { randomBytes } from "node:crypto";
+import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch, catBatchSync } from "./gitio.js";
 import { currentFiles, currentFilesAsync, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeLifecycle } from "./lifecycle.js";
@@ -414,24 +415,84 @@ export interface Ending {
   /** The PM's reason, when the PM answered for the user. */
   readonly reason?: string;
   readonly at?: string;
+  /** Also record the answer's wake as delivered (`ANSWER_WOKEN`), in the same write: nobody is to be woken (an acknowledgement). */
+  readonly woken?: true;
+  /** An answer given by `braid answer` or the board's page: record who must still hear it (`owedEvents`). */
+  readonly tell?: Tell;
 }
+
+/** Who records an answer and who else follows the request. */
+export interface Tell {
+  /** The thread recording it, when known: that thread needs no wake. */
+  readonly recorder: string | null;
+  /** The thread besides the asker's that follows the request (the PM that forwarded it); null when one should but none is found yet; undefined when nobody does. */
+  readonly follower: (r: Request) => string | null | undefined;
+}
+
+/**
+ * Why an answer's wake wasn't delivered. A failure's reason on the record is one of these and nothing else (a `sent` mark
+ * written by the reader's own thread has the fixed `recorded in that thread`): the record is pushed with the project,
+ * which may be public, and an error's own words can name paths, users and hosts (they go to the board's log only).
+ */
+export const REASONS = {
+  noThread: "no asking thread",
+  noCoordinator: "no coordinator thread",
+  archived: "thread archived",
+  held: "braid held",
+  failed: "send failed",
+  timedOut: "send timed out",
+  tooLate: "too late",
+} as const;
+export type Reason = (typeof REASONS)[keyof typeof REASONS];
+
+/** Whom an answer reaches by a wake: the asking thread, and the `follower` of the request. */
+export type Reader = "asker" | "follower";
+export const READERS: readonly Reader[] = ["asker", "follower"];
+
+/** The texts of the `reminded` events that say where an answer's wake stands, per reader. */
+const MARKS: Readonly<Record<Reader, { readonly due: string; readonly sent: string; readonly failed: string }>> = {
+  asker: { due: "answer to send to the asking thread", sent: "answer sent to the asking thread", failed: "answer not delivered to the asking thread" },
+  follower: { due: "answer to send to the PM or coordinator thread", sent: "answer sent to the PM or coordinator thread", failed: "answer not delivered to the PM or coordinator thread" },
+};
+
+/** The answer an acknowledged look or FYI records: seen by the user, nothing to say (0084/C). */
+export const ACKNOWLEDGED = "Acknowledged";
+/** The reason a request the user dismissed without an answer is withdrawn with (0084/C). */
+export const DISMISSED = "dismissed by the user without an answer";
+
+/** How the user closed a request without answering it: acknowledged (a look, seen) or dismissed; null for any other ending. */
+export function outcomeOf(r: Pick<Request, "state" | "kind" | "events">): "acknowledged" | "dismissed" | null {
+  const e = closing(r);
+  if (e === null || e.by !== "user") {
+    return null;
+  }
+  return r.state === "answered" && r.kind === "look" && e.text === ACKNOWLEDGED ? "acknowledged" : r.state === "withdrawn" && e.text === DISMISSED ? "dismissed" : null;
+}
+
+/** The user dismisses a request: withdrawn, with no answer. The asking thread is told once (src/board/wake.ts). */
+export const dismissEnding = (): Ending => ({ state: "withdrawn", who: "user", text: DISMISSED });
+
+/** The user acknowledges a look or an FYI: answered, and no one is woken. Any other kind is refused by the caller. */
+export const acknowledgeEnding = (): Ending => ({ state: "answered", who: "user", text: ACKNOWLEDGED, woken: true });
 
 /** The event an ending appends. */
 const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at: e.at ?? at, by: e.who, ...(e.text === undefined ? {} : { text: e.text }), ...(e.reason === undefined ? {} : { reason: e.reason }) });
 
 /**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
- * when there was one. `end` may depend on the request (a review is met, a question withdrawn).
+ * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep` holds
+ * true for stays open (`start` and `accept` keep those that are `awaited`).
  */
-export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending)): { readonly found: boolean; readonly warning: string | null } {
+export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending), keep: (r: Request) => boolean = () => false): { readonly found: boolean; readonly warning: string | null } {
+  const closes = (r: Request): boolean => same(r, id, by) && !keep(r);
   // Nothing to close: no lock, no write (start and accept call this on every item).
-  if (!loadRequests(root).some((r) => same(r, id, by))) {
+  if (!loadRequests(root).some(closes)) {
     return { found: false, warning: null };
   }
   const at = new Date().toISOString();
   const result = writeRecord(root, (view) => {
     const files = new Map<string, string>();
-    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && same(x, id, by))) {
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
       files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
     }
     return { files, message: `docs(requests): ${id} closed` };
@@ -469,7 +530,9 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
         return { files: new Map(), message: "" };
       }
       const e = typeof end === "function" ? end(found) : end;
-      const next = serialise(withEvent(found, endEvent(e, new Date().toISOString())));
+      const closed = withEvent(found, endEvent(e, new Date().toISOString()));
+      const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
+      const next = serialise(marked.reduce(withEvent, closed));
       found = parseRecord(pathOf(code), next) as Request;
       return { files: new Map([[pathOf(code), next]]), message: `docs(requests): ${found.id} ${code} ${e.state}` };
     },
@@ -522,28 +585,93 @@ function addJob(code: string, event: RequestEvent): { change: Change; outcome: (
 }
 
 /** The text of the `reminded` event that says the board delivered an answer's wake to the asking thread (src/board/wake.ts). */
-export const ANSWER_WOKEN = "answer sent to the asking thread";
+export const ANSWER_WOKEN = MARKS.asker.sent;
 
-/** Whether the board already delivered this answered request's wake: a `reminded` event with `ANSWER_WOKEN` after the answer. */
-export const answerWoken = (r: Pick<Request, "events">): boolean => r.events.some((e) => e.event === "reminded" && e.text === ANSWER_WOKEN);
+const boardMark = (at: string | undefined, text: string, reason?: string): RequestEvent => ({ event: "reminded", at: at ?? new Date().toISOString(), by: "board", text, ...(reason === undefined ? {} : { reason }) });
+
+const marked = (r: Pick<Request, "events">, text: string): RequestEvent | undefined => r.events.findLast((e) => e.event === "reminded" && e.text === text);
+
+/** Whether this reader already has the answer: its wake was delivered, or it recorded the answer itself. */
+export const answerWoken = (r: Pick<Request, "events">, reader: Reader = "asker"): boolean => marked(r, MARKS[reader].sent) !== undefined;
+
+/** What the record says of a wake still owed to a reader: when it became due, and why the last try didn't go (null: not tried). Null: nothing owed. */
+export function owed(r: Pick<Request, "events">, reader: Reader): { readonly at: string; readonly failed: { readonly at: string; readonly reason: string } | null } | null {
+  const due = marked(r, MARKS[reader].due);
+  const failed = marked(r, MARKS[reader].failed);
+  const first = due ?? failed;
+  return first === undefined || answerWoken(r, reader) ? null : { at: first.at, failed: failed === undefined ? null : { at: failed.at, reason: failed.reason ?? "" } };
+}
 
 /**
- * Records that the board delivered an answered request's wake: a `reminded` event by `board` (a kind older braid versions
- * read; on a closed request nothing but the history reads it). Checked again inside the write: a request that isn't
- * answered, or already carries the mark, is left and returned with `added: false`. Null: no such code.
+ * The marks an answer or a dismissal is recorded with: for each reader that must hear it, "to send", or "sent" when
+ * that reader's own thread records it. An acknowledgement tells the asker nothing; the follower hears of it too. A request
+ * with no asking thread is recorded at once as not delivered to it, the acknowledged one too.
  */
-export function markAnswerWoken(root: string, code: string, at: string): { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null {
-  const job = wokenJob(code, at);
+function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
+  if (e.state !== "answered" && !(e.state === "withdrawn" && e.who === "user" && e.text === DISMISSED)) {
+    return [];
+  }
+  const follower = tell.follower(r);
+  const mark = (reader: Reader, thread: string | null): RequestEvent => (thread !== null && thread === tell.recorder ? boardMark(e.at, MARKS[reader].sent, "recorded in that thread") : boardMark(e.at, MARKS[reader].due));
+  const asker = r.thread === null ? [boardMark(e.at, MARKS.asker.failed, REASONS.noThread)] : e.woken === true ? [] : [mark("asker", r.thread)];
+  return [...asker, ...(follower === undefined || (follower !== null && follower === r.thread) ? [] : [mark("follower", follower)])];
+}
+
+/** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
+export function undelivered(r: Pick<Request, "events">): string | null {
+  const asker = owed(r, "asker")?.failed?.reason;
+  const follower = owed(r, "follower")?.failed?.reason;
+  return asker ?? (follower === undefined ? null : `to the PM or coordinator thread: ${follower}`);
+}
+
+/**
+ * A request `start` and `accept` may not close, as the user can see it and it must not vanish under them: the PM asked or
+ * forwarded it, or the coordinator asked the user. They close only a coordinator's question the PM was never forwarded
+ * from, its waits and its own handover; a stale one of the others is withdrawn with a reason (`braid withdraw`).
+ */
+export const awaited = (r: Pick<Request, "by" | "forwarded" | "to" | "kind">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined || ((r.to === undefined || r.to === "user") && r.kind !== "review");
+
+/** The open requests of an item that `holds` is true for: by default the ones `awaited` by their record alone. */
+export const awaitedOn = (root: string, id: string, holds: (r: Request) => boolean = awaited): Request[] => loadRequests(root).filter((r) => r.id === id && holds(r));
+
+/** An awaited request as `accept` and `start` name it: its handle, kind and who holds it. */
+export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded" | "to">): string =>
+  `${handleOf(r)} (${kindWord(r.kind)}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : r.to === "pm" ? "escalated from the PM" : "the coordinator asked it"})`;
+
+/** Whether the record has an undelivered wake that can be sent again: anything but a request with no asking thread. */
+export const retryable = (r: Pick<Request, "events">): boolean => READERS.some((reader) => {
+  const failed = owed(r, reader)?.failed;
+  return failed !== undefined && failed !== null && failed.reason !== REASONS.noThread;
+});
+
+type Marked = { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null;
+
+/**
+ * Records that an answered or dismissed request's wake was delivered: a `reminded` event by `board` (a kind older braid
+ * versions read; on a closed request nothing but the history reads it). Checked again inside the write: a request that is
+ * neither, or already carries the mark, is left and returned with `added: false`. Null: no such code.
+ */
+export function markAnswerWoken(root: string, code: string, at: string, reader: Reader = "asker"): Marked {
+  const job = markJob(code, boardMark(at, MARKS[reader].sent), reader);
   return job.outcome(writeRecord(root, job.change));
 }
 
 /** `markAnswerWoken` for the board: the same write, without blocking the process. */
-export async function markAnswerWokenAsync(root: string, code: string, at: string): Promise<{ readonly request: Request; readonly added: boolean; readonly warning: string | null } | null> {
-  const job = wokenJob(code, at);
+export async function markAnswerWokenAsync(root: string, code: string, at: string, reader: Reader = "asker"): Promise<Marked> {
+  const job = markJob(code, boardMark(at, MARKS[reader].sent), reader);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-function wokenJob(code: string, at: string): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null } {
+/** Records why a wake didn't go. The same cause as the last one is not written again, so its time stays the first. */
+export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: Reason): Promise<Marked> {
+  const job = markJob(code, boardMark(at, MARKS[reader].failed, reason), reader);
+  return job.outcome(await writeRecordAsync(root, job.change));
+}
+
+/** A failed send and a timed-out one are one cause: the first stays, and with it the time its day of retries counts from. */
+export const cause = (reason: string | undefined): string | undefined => (reason === REASONS.timedOut ? REASONS.failed : reason);
+
+function markJob(code: string, event: RequestEvent, reader: Reader): { change: Change; outcome: (r: WriteResult) => Marked } {
   let found: Request | null = null;
   let added = false;
   return {
@@ -551,13 +679,13 @@ function wokenJob(code: string, at: string): { change: Change; outcome: (r: Writ
       const text = view.read(pathOf(code));
       const r = text === null ? null : parseRecord(pathOf(code), text);
       found = r === null || isRecordProblem(r) ? null : r;
-      added = found !== null && found.state === "answered" && !answerWoken(found);
+      added = found !== null && (found.state === "answered" || outcomeOf(found) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
       if (found === null || !added) {
         return { files: new Map(), message: "" };
       }
-      const next = withEvent(found, { event: "reminded", at, by: "board", text: ANSWER_WOKEN });
+      const next = withEvent(found, event);
       found = next;
-      return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} answer woken` };
+      return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} ${event.reason === undefined ? "answer woken" : "answer not delivered"}` };
     },
     outcome: (result) => {
       const request: Request | null = found;
@@ -698,10 +826,10 @@ export function age(at: string, now: Date): string {
 }
 
 /** What the user does about a request. */
-export type Act = "do" | "merge" | "decide" | "look";
+export type Act = "do" | "merge" | "decide" | typeof FYI;
 
-/** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` something to `look` at (it blocks nothing), every other kind something to `decide`. */
-export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? "look" : "decide");
+/** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` an `FYI` (it blocks nothing), every other kind something to `decide`. */
+export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? FYI : "decide");
 
 /** An answer that is a lone letter of one of the request's stored options (`a`, `B.`) as that option, `A. <text>`; any other answer as it is. */
 export function optionAnswer(r: Pick<Request, "options">, text: string): string {

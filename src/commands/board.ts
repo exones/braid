@@ -12,12 +12,12 @@ import { FormatError } from "../braids/frontmatter.js";
 import type { Braid, Item, Tree, WorkingFiles } from "../braids/store.js";
 import { loadTree } from "../braids/store.js";
 import { readWorkingTree } from "../braids/worktree.js";
-import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoSignals, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
+import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
 import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from "../board/combined.js";
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
-import { steps, wakePageAnswer, waker } from "../board/wake.js";
+import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { nudger } from "../board/nudge.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
@@ -34,9 +34,9 @@ import { problemLine, readinessAsync, type Problem } from "../braids/readiness.j
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
 import { fetchBranchAsync } from "../braids/gitbranch.js";
-import { askerOf, closing, handleOf, REQUESTS } from "../braids/requests.js";
+import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/requests.js";
 import { openItemRequests } from "../board/record.js";
-import { boardAnswer } from "./requests.js";
+import { boardAnswer, boardRequest } from "./requests.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
@@ -544,25 +544,49 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
 }
 
 /**
+ * Retry (0084/G): sends again every wake of an answered request the record has as not delivered, { handle }, and records
+ * how it went. A request with nothing to send again (delivered, or no asking thread) is refused.
+ */
+export function retryAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
+  return async (body) => {
+    const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    if (typeof b["handle"] !== "string" || b["handle"].trim() === "") {
+      throw new UsageError("retry needs { handle }: the request's name or code");
+    }
+    const r = await boardRequest(root, b["handle"]);
+    if (!retryable(r)) {
+      throw new UsageError(`Retry: ${handleOf(r)} (${r.id}) has no wake to send again; nothing changed`);
+    }
+    const wake = await retryWakes(t3, root, r, now(), archivedBy(states, root, t3), read());
+    return { ok: true, handle: handleOf(r), id: r.id, woken: wake.woken, wake: wake.why, warning: null };
+  };
+}
+
+/** Whether a thread is archived: the board's last T3 read says, else, for a thread that read doesn't name, one `thread show` of it. */
+const archivedBy = (states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner) => async (thread: string): Promise<boolean> =>
+  (states()?.get(thread) ?? (await showThread(t3, root, thread).catch(() => null))?.status) === "archived";
+
+/**
  * Answer (0082/D): the user answers an open request from the board's page, `{ handle, text }` (a request of the project the
- * body names; `text` an option letter or one line). Recorded as `braid answer <handle> <text>` records it, as the user's
- * answer (`boardAnswer`), then the asking thread is woken at once, whoever the request was for (`wakePageAnswer`). A request
+ * body names; `text` an option letter or one line), or closes it with `{ handle, close: "ack" | "dismiss" }` (0084/C).
+ * Recorded as `braid answer <handle> <text>` (or `--ack`, `--dismiss`) records it, as the user's (`boardAnswer`), then the
+ * asking thread is woken at once, whoever the request was for (`wakePageAnswer`), and so is a request's follower; an acknowledgement wakes no asker. A request
  * no longer open, a wait, or a handle this project's record doesn't have is refused with the reason. Both listeners, no
  * confirmation (the user, 2026-11-27).
  *
  * Whether the asking thread is archived comes from the states of the board's last T3 read (`states`), else, for a thread
  * that read doesn't name, from one `thread show` of it: a whole read on the request path can take a minute (0077/J).
  */
-export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date()): Action {
+export function answerAction(states: () => ReadonlyMap<string, string> | undefined, root: string, t3: T3Runner, now: () => Date = () => new Date(), read: () => Coordinators | undefined = () => undefined): Action {
   return async (body) => {
     const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-    if (typeof b["handle"] !== "string" || b["handle"].trim() === "" || typeof b["text"] !== "string") {
-      throw new UsageError("answer needs { handle, text }: the request's name or code and an option letter or one line of text");
+    const close = b["close"] === "ack" || b["close"] === "dismiss" ? b["close"] : null;
+    if (typeof b["handle"] !== "string" || b["handle"].trim() === "" || (close === null && typeof b["text"] !== "string")) {
+      throw new UsageError("answer needs { handle, text } or { handle, close: ack|dismiss }: the request's name or code");
     }
-    const done = await boardAnswer(root, b["handle"], b["text"]);
+    const done = await boardAnswer(root, b["handle"], close === null ? { text: b["text"] as string } : { close });
     const r = done.request;
-    const state = r.thread === null ? null : (states()?.get(r.thread) ?? (await showThread(t3, root, r.thread).catch(() => null))?.status);
-    const wake = await wakePageAnswer(t3, root, r, now(), state === "archived");
+    const wake = await wakePageAnswer(t3, root, r, now(), archivedBy(states, root, t3), read());
     return { ok: true, handle: handleOf(r), id: r.id, answer: closing(r)?.text ?? "", woken: wake.woken, wake: wake.why, warning: done.warning };
   };
 }
@@ -599,7 +623,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, t3, undefined, () => lastT3) };
   return src;
 }
 
@@ -652,6 +676,15 @@ export function boardNotifier(root: string): (board: BoardData) => void {
 }
 
 /** The samples of `braid board --demo`: no repository, `gh` or `t3` is touched. */
+/** The demo's action: nothing is done. `BRAID_DEMO_ACTION_MS` makes it reply late, as a slow record write does, to see what the page shows meanwhile. */
+const demoAction: Action = async () => {
+  const late = Number(process.env["BRAID_DEMO_ACTION_MS"] ?? 0);
+  if (late > 0) {
+    await new Promise((done) => setTimeout(done, late));
+  }
+  return { ok: true, demo: true };
+};
+
 export function demoSources(t3Down = false, notReady = false): Sources {
   return {
     ...(notReady ? { readiness: () => demoProblems() } : {}),
@@ -660,7 +693,7 @@ export function demoSources(t3Down = false, notReady = false): Sources {
     github: () => demoGithub(),
     t3: () => Promise.resolve(demoT3(t3Down)),
     limits: (threads, pauses) => demoLimits(threads, pauses),
-    signals: () => demoSignals(),
+    signals: () => demoShown(),
     plans: () => Promise.resolve(demoPlans()),
     tree: () => demoTree(),
     watch: null,
@@ -668,7 +701,7 @@ export function demoSources(t3Down = false, notReady = false): Sources {
     inbox: () => demoInbox(),
     project: () => ".",
     // A demo board accepts every action and fakes the result; nothing is written.
-    action: () => () => ({ ok: true, demo: true }),
+    action: () => demoAction,
   };
 }
 
@@ -731,6 +764,41 @@ type Pick = (body: unknown) => { readonly src: Sources; readonly board: () => Pr
  * Runs `POST /api/action/<name>`: on the local listener only the page this run opened may call it; on the Tailscale listener,
  * a board page on it. The body's `project` names the project the action is for (`pick` resolves it among the served ones).
  */
+/**
+ * The board's log of actions (stderr, which the service keeps): each one that arrives, and how it ended, with the route and the
+ * peer, so a press that does nothing on a phone can be traced. Never a token or a header; a refusal's words are logged as they are, and
+ * one for a request already closed quotes its recorded answer or reason.
+ */
+function actionLog(req: IncomingMessage, listener: Listener): (words: string) => void {
+  const path = (req.url ?? "").split(/[?#]/)[0] ?? "";
+  const peer = `${listener.kind === "tailnet" ? "tailscale" : "local"} ${req.socket.remoteAddress ?? "unknown peer"}`;
+  return (words) => void process.stderr.write(`braid board: ${new Date().toISOString()} POST ${path.slice(0, 80)} from ${peer}: ${words.replace(/\s+/g, " ").slice(0, 400)}\n`);
+}
+
+/** `postAction`, logged: arrived, then done, refused (with the reason) or failed, and a page that went away before the reply. */
+async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
+  const log = actionLog(req, listener);
+  const began = Date.now();
+  const after = (): string => `after ${((Date.now() - began) / 1000).toFixed(1)} s`;
+  log("arrived");
+  res.once("close", () => {
+    if (!res.writableFinished) {
+      log(`the page went away ${after()}, before the reply`);
+    }
+  });
+  try {
+    const out = await postAction(req, url, listener, pick);
+    const why = out.status === 200 ? "" : `: ${String((JSON.parse(out.body) as { error?: unknown }).error ?? "")}`;
+    log(`${out.status === 200 ? "done" : `refused ${out.status}`} ${after()}${why}`);
+    return out;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    log(`failed ${after()}: ${message}`);
+    // In words, so the page can say it; a bare "error" told no one anything.
+    return json(500, { error: `The board couldn't do it: ${message.split("\n")[0] ?? "unknown error"}` });
+  }
+}
+
 async function postAction(req: IncomingMessage, url: URL, listener: Listener, pick: Pick): Promise<Reply> {
   const refusal = actionRefused(req, listener);
   if (refusal !== null) {
@@ -1096,6 +1164,9 @@ export function startBoardWith(
         // Fail closed: who the peer is comes first, then whether it asked for this listener by name.
         const allowed = await listener.gate(req.socket.remoteAddress ?? "", req.socket.remotePort ?? 0);
         if (!allowed || !hostOk(listener, req.headers.host)) {
+          if (req.method === "POST") {
+            actionLog(req, listener)(allowed ? "refused 403: not this listener's Host" : "refused 403: Tailscale didn't confirm the owner");
+          }
           const api = (req.url ?? "").startsWith("/api/");
           res.writeHead(403, { "content-type": api ? (TYPES[".json"] ?? "") : "text/plain", "cache-control": "no-store" }).end(api ? JSON.stringify({ error: TAILNET_REFUSED }) : "forbidden");
           return;
@@ -1126,7 +1197,7 @@ export function startBoardWith(
         return;
       }
       if (req.method === "POST" && url.pathname.startsWith("/api/action/")) {
-        const out = await postAction(req, url, listener, pick);
+        const out = await loggedAction(req, res, url, listener, pick);
         res.writeHead(out.status, { "content-type": TYPES[".json"] ?? "", "cache-control": "no-store" }).end(out.body);
         return;
       }
@@ -1277,7 +1348,7 @@ export function t3Pusher(): (push: T3Push) => Promise<void> {
 
 /** The four sample projects of `braid board --demo`: the full sample (`demo`), a small one (`api`), one whose reads fail after the first (`mail`) and one that isn't ready (`notes`). */
 export function demoMembers(t3Down = false, notReady = false): Member[] {
-  const accept: Sources["action"] = () => () => ({ ok: true, demo: true });
+  const accept: Sources["action"] = () => demoAction;
   const small = (repo: string, braids: () => Braid[], github: () => Github, signals: () => ReadSignals, tree: () => Tree, problems: () => Problem[] | null, plans: () => PlanRead[] = () => []): Sources => {
     const listed = problems();
     return {
