@@ -129,7 +129,7 @@ When the item PR's checks are green:
 5. **Hand over** when the checks are green on the latest commit.
    - Run `braid handover <id> --head <sha> --thread <your thread id> --context-file -`, with what is merged and why on standard input (a story or final PR: after `braid accept <id> --head <sha> --review <link> --thread <your thread id>`, which moves no head), edit the recap it prints, unwatch the PR, give it and ask with the handover options ("Talking to the user").
    - You merge an item only under "Merge on request", or instead of the handover where the braid's preset lets you ("Autonomy").
-   - `braid accept` refuses while a request on the item is with the user or the PM, naming it: wait for its answer, or ask the PM.
+   - `braid accept` refuses while a request on the item waits on the user, other than your own handover (your question to them, the PM's, a forwarded or escalated one), naming it: wait for its answer, or ask the PM; withdraw a stale one with `--why`. It withdraws your questions still with the PM, so don't accept while you wait for one.
 6. **After the merge**, once `gh pr list --state all` shows the PR merged:
    1. `task_cancel` a worker or reviewer task that still runs (never `t3_thread_interrupt` on a child; a worker in a top-level thread started before subagents: `t3_thread_interrupt`).
    2. Run `braid clean --yes` to remove the item's branch and its children's checkouts. A folder still in use is kept and named; run it again later.
