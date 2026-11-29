@@ -1,6 +1,6 @@
 // What a braid's pause looks like on the board and in `braid status`: its phase by the clock and its texts.
 // Pure (no Node.js), so the page uses it too. The record comes from src/braids/pauses.ts.
-import { percent } from "../braids/percent.js";
+import { leftOf, percent } from "../braids/percent.js";
 import { reasonOf, type NoAnswer, type Pause, type PauseTarget, type Replies, type StopThread } from "../braids/pauses.js";
 import type { Lane } from "./model.js";
 
@@ -45,9 +45,9 @@ const at = (iso: string | null, now: Date): string => (iso === null ? "" : clock
 const who = (p: Pause): string => (p.by === "pm" ? "the PM" : p.by === "board" ? "the board" : "the coordinator");
 const agentsWord = (n: number): string => `${n} agent${n === 1 ? "" : "s"}`;
 
-/** `Claude_Everix Session 92%`: the provider, the window's label and its usage, as far as they are known. */
+/** `Claude_Everix Session 8% left`: the provider, the window's label and what was left of it, as far as they are known. */
 export function usage(p: Pause): string {
-  return [p.provider, p.label, p.usedPercent === null ? null : `${percent(p.usedPercent)}%`].filter((s) => s !== null).join(" ");
+  return [p.provider, p.label, p.usedPercent === null ? null : `${percent(leftOf(p.usedPercent))}% left`].filter((s) => s !== null).join(" ");
 }
 
 /** What a card, a strand row and `braid status` show of a pause. */
@@ -219,7 +219,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
   if (reasonOf(p) === "hold") {
     return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${who(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
   }
-  const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` at ${percent(p.usedPercent)}%`}`;
+  const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` with ${percent(leftOf(p.usedPercent))}% left`}`;
   const command = `braid resume ${p.braid}`;
   if (p.by === "board") {
     const s = p.replies;
@@ -228,7 +228,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
     return {
       head: view.state === "due" && view.phase !== "paused" ? `Paused · resume was due at ${at(p.resumeAt, now)}` : `Paused · since ${clock(p.at, now)}`,
       text: `${window}${reset}. ${view.text}.`,
-      foot: `Paused by the board${steer}. The board re-checks the limit at ${at(p.resumeAt, now)}, and earlier when a fresh reading is under the threshold, then ${resumeMode(p) === "pm" ? "asks the PM to resume it" : "resumes every paused agent"}; ▶ Resume now does it at once, and ${command} --limit resumes it from a terminal.`,
+      foot: `Paused by the board${steer}. The board re-checks the limit at ${at(p.resumeAt, now)}, and earlier when a fresh reading is back above the threshold, then ${resumeMode(p) === "pm" ? "asks the PM to resume it" : "resumes every paused agent"}; ▶ Resume now does it at once, and ${command} --limit resumes it from a terminal.`,
     };
   }
   if (view.state === "paused") {

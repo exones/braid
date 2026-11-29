@@ -64,7 +64,7 @@ test("pause is at or over the threshold: exactly 95% on a weekly window pauses, 
   assert.equal(r.verdict, "pause");
   assert.equal(r.pauseWindow, "seven_day");
   assert.equal(r.resumeAt, "2026-11-26T06:05:00.000Z");
-  const both = read("claude_session_over", "claude-opus-5-5", { ...DEFAULT_LIMITS, weekly: 29, buffer: 0 });
+  const both = read("claude_session_over", "claude-opus-5-5", { ...DEFAULT_LIMITS, weeklyLeft: 71, buffer: 0 });
   assert.equal(both.pauseWindow, "seven_day", "the weekly window resets later than the session one");
   assert.equal(both.resumeAt, "2026-11-26T06:00:00.000Z");
 });
@@ -119,9 +119,14 @@ test("unknown, never pause: stale, disabled, unsupported and a missing cache say
 
 test("limits: in BRAID.md overrides the defaults, absent keys keep them, a bad value names its key", () => {
   assert.deepEqual(readLimits(project("none", MODELS)), DEFAULT_LIMITS);
-  assert.deepEqual(readLimits(project("partial", `${MODELS}\nlimits:\n  session: 80\n  buffer: 2`)), { ...DEFAULT_LIMITS, session: 80, buffer: 2 });
-  assert.deepEqual(readLimits(project("full", `limits:\n  session: 70\n  weekly: 60 # lower\n  buffer: 0\n  stale: 3\n${MODELS}`)), { session: 70, weekly: 60, buffer: 0, stale: 3 });
-  assert.throws(() => readLimits(project("bad-weekly", "limits:\n  weekly: lots")), /limits\.weekly must be a percentage.*lots/);
+  assert.deepEqual(readLimits(project("partial", `${MODELS}\nlimits:\n  session: 3% left\n  buffer: 2`)), { ...DEFAULT_LIMITS, sessionLeft: 3, session: 97, buffer: 2 });
+  assert.deepEqual(readLimits(project("full", `limits:\n  session: 3.5 left\n  weekly: "5%left" # lower\n  buffer: 0\n  stale: 3\n${MODELS}`)), { sessionLeft: 3.5, weeklyLeft: 5, session: 96.5, weekly: 95, buffer: 0, stale: 3, oldForm: [] });
+  // The old form, a bare number, keeps its meaning (percent used) and is read as what is left of it.
+  assert.deepEqual(readLimits(project("old", "limits:\n  session: 97\n  weekly: 60")), { ...DEFAULT_LIMITS, sessionLeft: 3, weeklyLeft: 40, session: 97, weekly: 60, oldForm: ["session", "weekly"] });
+  assert.throws(() => readLimits(project("bad-left", "limits:\n  session: 100% left")), /limits\.session must be the percent left.*100% left/);
+  assert.throws(() => readLimits(project("bad-percent", "limits:\n  weekly: 5%")), /limits\.weekly must be the percent left.*5%/);
+  assert.throws(() => readLimits(project("bad-buffer-left", "limits:\n  buffer: 5 left")), /limits\.buffer/);
+  assert.throws(() => readLimits(project("bad-weekly", "limits:\n  weekly: lots")), /limits\.weekly must be the percent left.*lots/);
   assert.throws(() => readLimits(project("bad-session", "limits:\n  session: 101")), /limits\.session/);
   assert.throws(() => readLimits(project("bad-buffer", "limits:\n  buffer: -1")), /limits\.buffer/);
   assert.throws(() => readLimits(project("bad-stale", "limits:\n  stale: 0")), /limits\.stale/);
@@ -155,7 +160,8 @@ test("braid limits: human output, narrowing, and exit 3 only on pause", () => {
   const ok = limitsCommand(root, [], { caches: fixtures, now: NOW });
   assert.equal(ok.code, 0);
   assert.match(ok.stdout, /^claude_ok {2}roles: coordinator, worker\.story, worker\.spike/m);
-  assert.match(ok.stdout, /five_hour\)\s+22% of {2}90%/);
+  assert.match(ok.stdout, /five_hour\)\s+78% left\s+holds at 10% left\s+resets /);
+  assert.doesNotMatch(ok.stdout, /note:/);
   assert.match(ok.stdout, /verdict: ok/);
   assert.match(ok.stdout, /verdict: unknown \(launch as usual\): T3 cannot measure this provider \(unsupported\)/);
   const one = limitsCommand(root, ["codex_ok"], { caches: fixtures, now: NOW });
@@ -169,8 +175,35 @@ test("braid limits: human output, narrowing, and exit 3 only on pause", () => {
   const paused = project("cmd-pause", MODELS.replace("claude_ok / claude-opus-5-5", "claude_session_over / claude-opus-5-5"));
   const p = limitsCommand(paused, ["claude_session_over"], { caches: fixtures, now: NOW });
   assert.equal(p.code, 3);
-  assert.match(p.stdout, /verdict: pause: Session \(five_hour\) is at 98%, threshold 90%; resume at \d{4}-\d\d-\d\d \d\d:\d\d/);
-  assert.match(p.stdout, /OVER/);
+  assert.match(p.stdout, /verdict: pause: Session \(five_hour\) has 2% left, holds at 10% left; resume at \d{4}-\d\d-\d\d \d\d:\d\d/);
+  assert.match(p.stdout, /HOLDS/);
+});
+
+test("the verdict is pause at or below the percent left, decided on the unrounded value", () => {
+  const caches = join(scratch, "edge");
+  mkdirSync(caches, { recursive: true });
+  const verdict = (used: number, front: string): string => {
+    writeFileSync(join(caches, "edge.json"), JSON.stringify({ usageLimits: { checkedAt: NOW.toISOString(), windows: [{ id: "five_hour", kind: "session", label: "Session", usedPercent: used, resetsAt: "2026-11-21T21:50:00.000Z" }] } }));
+    return readProvider(caches, "edge", lines(null, "edge"), readLimits(project("edge-limits", front)), NOW).verdict;
+  };
+  // 3% left in both forms: just above, at, just below.
+  for (const front of ["limits:\n  session: 3% left", "limits:\n  session: 97"]) {
+    assert.deepEqual([96.99, 97, 97.01].map((used) => verdict(used, front)), ["ok", "pause", "pause"], front);
+  }
+  assert.deepEqual([99.79, 99.8].map((used) => verdict(used, "limits:\n  session: 0.2% left")), ["ok", "pause"], "float noise does not move the threshold");
+  assert.deepEqual([99.9, 100, 104].map((used) => verdict(used, "limits:\n  session: 0% left")), ["ok", "pause", "pause"]);
+});
+
+test("braid limits notes the old form once with the line to write; --json keeps its fields and adds the left values", () => {
+  const front = `${MODELS.replace("claude_ok / claude-opus-5-5", "claude_session_over / claude-opus-5-5")}\nlimits:\n  session: 97\n  weekly: 95`;
+  const root = project("old-cmd", front);
+  const text = limitsCommand(root, ["claude_session_over"], { caches: fixtures, now: NOW }).stdout;
+  assert.equal(text.split("\n").filter((l: string) => l.startsWith("note:")).join(), "note: BRAID.md limits uses the old form (percent used), read as percent left; write instead: session: 3% left and weekly: 5% left");
+  const json = JSON.parse(limitsCommand(root, ["claude_session_over", "--json"], { caches: fixtures, now: NOW }).stdout);
+  assert.match(json.note, /write instead: session: 3% left/);
+  assert.deepEqual([json.limits.session, json.limits.weekly, json.limits.sessionLeft, json.limits.weeklyLeft], [97, 95, 3, 5]);
+  const w = json.providers[0].windows[0];
+  assert.deepEqual([w.usedPercent, w.threshold, w.leftPercent, w.thresholdLeft, w.over], [98, 97, 2, 3, true]);
 });
 
 test("braid limits --json gives the same data with ISO times; the CLI reads $T3CODE_HOME/caches and exits 3 on pause", () => {

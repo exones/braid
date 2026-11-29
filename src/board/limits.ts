@@ -1,16 +1,15 @@
 // The board's view of the providers' usage limits (0064, docs/board.md "Provider limits"): per provider the reading of
 // `braid limits` (src/braids/limits.ts, read from T3's caches), its chip state and the agents on it. Pure apart from `readLimitsView`,
-// which reads BRAID.md and the cache files; the page uses the types. The board only shows this: acting on it is a later step.
+// which reads BRAID.md and the cache files; the page uses the types. This view acts on nothing; the board pauses and resumes agents
+// on these readings in src/board/steerer.ts.
 import { join } from "node:path";
 import { DEFAULT_LIMITS, LimitsError, NOT_MEASURED, readLimits, readModelLines, readProvider, t3Home, type Limits, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
 import { reasonOf, type Pause, type Replies } from "../braids/pauses.js";
+import { isNear } from "./limits-view.js";
 import type { T3 } from "./t3.js";
 import type { ActingLine } from "./acting.js";
 
-/** How close to its threshold (percentage points) a window is called near. */
-export const NEAR_POINTS = 10;
-
-/** ok: all under; near: within `NEAR_POINTS` of a threshold; over: past one; paused: a limit pause record names the provider; unknown: no usable reading; blind (0074/E): a provider in use whose reading has been unusable for over 30 minutes; unmeasured: T3 can't read this provider (cursor). */
+/** ok: all above their thresholds; near: within `NEAR_POINTS` of one; over: at or below one; paused: a limit pause record names the provider; unknown: no usable reading; blind (0074/E): a provider in use whose reading has been unusable for over 30 minutes; unmeasured: T3 can't read this provider (cursor). */
 export type ChipState = "ok" | "near" | "over" | "paused" | "unknown" | "blind" | "unmeasured";
 
 /** An agent on a provider, as the limits panel lists it. */
@@ -37,12 +36,12 @@ export interface ProviderView {
   /** For `blind`: when the cache was last updated (ISO); null otherwise. */
   readonly blindSince: string | null;
   readonly windows: readonly WindowReading[];
-  /** The session and weekly window the chip's meters show: the fullest of each kind. */
+  /** The session and weekly window the chip's meters show: the one of each kind with the least left. */
   readonly session: WindowReading | null;
   readonly weekly: WindowReading | null;
   /** While paused (or over): when the work resumes, as `braid limits` computes it; null otherwise. */
   readonly resumeAt: string | null;
-  /** The window the pause waits for (`five_hour`), from the reading; null when under. */
+  /** The window the pause waits for (`five_hour`): from the record that gives `resumeAt`, else from the reading; null when none. */
   readonly pauseWindow: string | null;
   readonly agents: readonly LimitAgent[];
   /** The latest board pause on this provider: its sends and replies (0074/C); null when none. */
@@ -61,8 +60,14 @@ export interface LimitsView {
   readonly acting?: readonly ActingLine[];
 }
 
-const fullest = (windows: readonly WindowReading[], kind: WindowReading["kind"]): WindowReading | null =>
-  windows.filter((w) => w.kind === kind).reduce<WindowReading | null>((a, w) => (a === null || w.usedPercent > a.usedPercent ? w : a), null);
+const emptiest = (windows: readonly WindowReading[], kind: WindowReading["kind"]): WindowReading | null =>
+  windows.filter((w) => w.kind === kind).reduce<WindowReading | null>((a, w) => (a === null || w.leftPercent < a.leftPercent ? w : a), null);
+
+/** The pause (record or paused view) that resumes first: its resume time and its window are shown together (leftover qap7). */
+function earliest<T extends { readonly resumeAt: string | null }>(pauses: readonly T[]): T | null {
+  const time = (p: T): number => (p.resumeAt === null ? Number.POSITIVE_INFINITY : Date.parse(p.resumeAt));
+  return pauses.reduce<T | null>((a, p) => (a === null || time(p) < time(a) ? p : a), null);
+}
 
 /** The chip state of a reading, given whether a limit pause record names the provider and whether the provider is in use (a role names it and a thread runs on it). */
 export function stateOf(reading: ProviderReading, paused: boolean, inUse = false): ChipState {
@@ -79,7 +84,7 @@ export function stateOf(reading: ProviderReading, paused: boolean, inUse = false
   if (reading.verdict === "pause") {
     return "over";
   }
-  return reading.windows.some((w) => w.usedPercent >= w.threshold - NEAR_POINTS) ? "near" : "ok";
+  return reading.windows.some(isNear) ? "near" : "ok";
 }
 
 /** Every agent the T3 snapshot places on a provider, running; the item keys of workers and reviewers, the braid number of a coordinator. */
@@ -123,7 +128,7 @@ export function buildView(readings: readonly ProviderReading[], limits: Limits, 
     const mine = records.filter((p) => p.provider === r.instanceId);
     const state = stateOf(r, mine.length > 0, r.roles.length > 0 && (running.get(r.instanceId)?.length ?? 0) > 0);
     const stopped: LimitAgent[] = mine.map((p) => ({ id: p.braid, role: "coordinator", state: "paused", project: null }));
-    const resumes = mine.map((p) => p.resumeAt).filter((t): t is string => t !== null).sort();
+    const first = state === "paused" ? earliest(mine) : null;
     return {
       instanceId: r.instanceId,
       state,
@@ -133,10 +138,10 @@ export function buildView(readings: readonly ProviderReading[], limits: Limits, 
       checkedAt: r.checkedAt,
       blindSince: state === "blind" ? r.blindSince : null,
       windows: r.windows,
-      session: fullest(r.windows, "session"),
-      weekly: fullest(r.windows, "weekly"),
-      resumeAt: state === "paused" ? (resumes[0] ?? r.resumeAt) : r.resumeAt,
-      pauseWindow: mine.find((p) => p.window !== null)?.window ?? r.pauseWindow,
+      session: emptiest(r.windows, "session"),
+      weekly: emptiest(r.windows, "weekly"),
+      resumeAt: first?.resumeAt ?? r.resumeAt,
+      pauseWindow: first === null ? r.pauseWindow : first.window,
       agents: [...stopped, ...(running.get(r.instanceId) ?? [])],
       replies: latestReplies(mine),
     };
@@ -194,15 +199,15 @@ export function mergeLimits(views: readonly { readonly project: string; readonly
     // The reading read last wins; the state shown is the most pressing one any project saw.
     const latest = all.reduce((a, b) => (Date.parse(b.checkedAt ?? "") > Date.parse(a.checkedAt ?? "") || a.checkedAt === null ? b : a));
     const state = all.reduce<ChipState>((s, p) => (rank[p.state] > rank[s] ? p.state : s), latest.state);
-    // A project's pause record wins over another project's unknown or unmeasured reading; the resume time is the earliest of the records.
+    // A project's pause record wins over another project's unknown or unmeasured reading; the resume time and window are those of the pause that resumes first.
     const paused = all.filter((p) => p.state === "paused");
-    const resumes = paused.map((p) => p.resumeAt).filter((r): r is string => r !== null).sort();
+    const first = earliest(paused);
     return {
       ...latest,
       // A pause record wins; then blind (0074/E): one project runs a thread on the provider and its reading is blind, whichever project read last.
       state: latest.state === "unknown" || latest.state === "unmeasured" || latest.state === "blind" ? (paused.length > 0 ? "paused" : state === "blind" ? "blind" : latest.state) : state,
       blindSince: all.find((p) => p.state === "blind")?.blindSince ?? latest.blindSince,
-      ...(paused.length > 0 ? { resumeAt: resumes[0] ?? latest.resumeAt, pauseWindow: paused.find((p) => p.pauseWindow !== null)?.pauseWindow ?? latest.pauseWindow } : {}),
+      ...(first === null ? {} : { resumeAt: first.resumeAt, pauseWindow: first.pauseWindow }),
       roles: [...new Set(all.flatMap((p) => p.roles))],
       models: [...new Set(all.flatMap((p) => p.models))],
       agents: all.flatMap((p) => p.agents),

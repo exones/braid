@@ -106,12 +106,12 @@ test("a damaged pauses file reads as no pauses with a note; bad records are left
 test("braid pause takes the window, usage and resume time from braid limits, and is idempotent", () => {
   const root = project();
   const out = pauseCommand(root, ["61", "--provider", "claude_session_over", "--thread", THREAD, "--task", "9c1e42"], opts);
-  assert.match(out, /^0061 paused: Paused: claude_session_over Session 98%, resumes /);
+  assert.match(out, /^0061 paused: Paused: claude_session_over Session 2% left, resumes /);
   assert.match(out, /by coordinator 3194eef8 at .*, task 9c1e42/);
   const [p] = loadPauses(root).pauses;
   assert.deepEqual({ ...p }, record());
   assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--task", "9c1e42"], opts), /^0061 already paused, unchanged/);
-  assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--window", "seven_day"], opts), /^0061 pause updated: Paused: claude_session_over Weekly 29%/);
+  assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--window", "seven_day"], opts), /^0061 pause updated: Paused: claude_session_over Weekly 71% left/);
   const weekly = loadPauses(root).pauses[0];
   assert.equal(weekly.resumeAt, "2026-11-26T06:05:00.000Z", "the picked window's reset plus the 5 min buffer");
   assert.equal(weekly.task, null);
@@ -141,7 +141,7 @@ test("braid resume prints what it cleared and names the task to delete; a second
   const root = project();
   setPause(root, record());
   const out = resumeCommand(root, ["0061"], opts);
-  assert.match(out, /^0061 resumed: cleared Paused: claude_session_over Session 98%, resumes /);
+  assert.match(out, /^0061 resumed: cleared Paused: claude_session_over Session 2% left, resumes /);
   assert.match(out, /delete it \(delete_scheduled_task\)/);
   assert.equal(resumeCommand(root, ["0061"], opts), "0061 was not paused; nothing changed\n");
   assert.throws(() => resumeCommand(root, [], opts), /usage: braid resume/);
@@ -158,11 +158,11 @@ test("the phase: paused until 15 min past resumeAt, then due, then over at 25 mi
   const now = new Date(Date.parse(p.resumeAt) - 30 * 60_000);
   const paused = pause.pauseView({ ...p, at: new Date(now.getTime() - 18 * 60_000).toISOString() }, now);
   assert.equal(paused.state, "paused");
-  assert.equal(paused.text, `Paused: claude_session_over Session 98%, resumes ${hhmm(p.resumeAt)}`);
+  assert.equal(paused.text, `Paused: claude_session_over Session 2% left, resumes ${hhmm(p.resumeAt)}`);
   assert.equal(paused.note, "paused by the coordinator 18 min ago");
   const due = pause.pauseView(p, at(20));
   assert.equal(due.state, "due");
-  assert.equal(due.text, `Paused: claude_session_over Session 98%; resume was due at ${hhmm(p.resumeAt)}`);
+  assert.equal(due.text, `Paused: claude_session_over Session 2% left; resume was due at ${hhmm(p.resumeAt)}`);
   assert.equal(due.note, `reads Stalled at ${hhmm(pause.stalledSince(p))} unless it resumes`);
   assert.equal(pause.laneNote(due), "paused, resume was due");
   assert.match(pause.statusLine(due, at(20)), /\(by coordinator 3194eef8, task 9c1e42\); reads Stalled at /);
