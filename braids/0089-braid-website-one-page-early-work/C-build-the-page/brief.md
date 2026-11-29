@@ -44,6 +44,7 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 - [ ] The page works opened from disk and loads nothing from another host (the GSAP file is local); the Pester suite checks it and runs in the gate
 - [ ] GSAP's licence notice ships next to the vendored file
 - [ ] The header's light/dark switch overrides the system setting and is remembered across visits; with script off, or storage blocked, the page follows the system setting
+- [ ] "Early preview" shows by the headline with its short note (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no line on the page claims stability or production readiness
 - [ ] `.github/FUNDING.yml` and the page's donation buttons exist, marked as placeholders
 - [ ] The board and phone pictures come from the demo board
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
