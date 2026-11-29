@@ -554,6 +554,7 @@ Signed in (`access: auto`), each refresh reads T3 over the board's one MCP sessi
 - **The full list** (idle threads, idle coordinators, titles): the unsettled threads of the project (`settled: false`, subagents left out), at the first read, every 5 minutes and after a change under `braids/`. The settled threads are listed once, at the first read (and after a gap in the events); a thread that leaves the unsettled list is read once, so a settled one stays and an archived one goes.
 - **Caches:** T3's project id per served project, each thread's worktree and branch, and the full list between its reads.
 - **A failed thread's error** ([Why a thread failed](#why-a-thread-failed)) is one `t3_thread_read` of its newest activity, four at a time at most.
+- **Messages:** the texts the board sends (wakes, reminders, nudges, pause and resume texts, Merge on request) still go through `t3 thread send`, signed in or not; only reads and the [stop](#stop-before-the-words) go over MCP.
 - **Falling back:** signed out, `access: cli`, a 401 (which signs the board out), T3 not answering, no T3 project at the main checkout or an unexpected answer: that refresh reads with the `t3` command line, as signed out, and the board says once on standard error why. The next signed-in read takes the lists and threads anew.
 
 ### Events

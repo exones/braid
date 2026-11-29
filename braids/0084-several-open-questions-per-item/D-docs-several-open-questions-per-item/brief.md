@@ -45,7 +45,14 @@ Expected size: about 120 lines in 9 files.
 
 ## Completion
 
-- [ ] Every doc from BRAID.md `docs` and every skill line that states the old rule is updated; report.md lists each file checked, as updated or unchanged
-- [ ] `docs/decisions.md` has the new decision
-- [ ] The Pester suites (`pwsh -NoProfile -File scripts/Test-Pester.ps1`) and the gate command from BRAID.md pass
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] Every doc from BRAID.md `docs` and every skill line that states the old rule is updated; report.md lists each file checked, as updated or unchanged
+- [x] `docs/decisions.md` has the new decision
+- [x] The Pester suites (`pwsh -NoProfile -File scripts/Test-Pester.ps1`) and the gate command from BRAID.md pass
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+1. Skills: `.agents/skills/braid/SKILL.md` (Sweep step 2, the handover command in "Accept and hand over" step 5 with `--context-file -`, the accept refusal, "Talking to the user": no replacing, withdraw to replace, dismissed requests, nothing local in request text) and `.agents/skills/braid-pm/SKILL.md` (`braid forward <handle>`, the wake with the user's answer, nothing local in request text).
+2. Docs: `docs/braids-format.md` (`braid forward`, the "never saw" wording), `docs/cli.md` (`braid accept`), `docs/board.md` (read as a whole; one line that the board's messages still go through `t3 thread send` when signed in), `docs/getting-started.md` (several open questions), `docs/roadmap.md` (braid 0084).
+3. `docs/decisions.md`: D121 (from 0084/A) is the decision; notes on D45 and D96, D127's wording, and a decision-log line.
+4. report.md with every file checked; Pester and the gate.
