@@ -1,0 +1,26 @@
+{
+  "code": "q-04qi",
+  "item": "0089/B",
+  "kind": "decision",
+  "text": "Website: board pictures in the dark page and on phones",
+  "context": "Two limits in the mockups: the board has no dark theme, so its pictures stay light on the dark page; and on a phone the wide desktop board picture is too small to read. A (recommended): show the light board picture in a device-like frame with a soft border in dark mode, and on phones show only the board's phone screenshot. B: keep as mocked. C: crop the desktop picture to one lane (Needs You) so it reads at phone width.",
+  "options": [
+    "Framed light picture; phone shot",
+    "Keep as mocked",
+    "Crop to one lane"
+  ],
+  "words": "gentle guitar",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T23:23:54.326Z",
+      "by": "coordinator"
+    }
+  ]
+}
