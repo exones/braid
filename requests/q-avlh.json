@@ -1,0 +1,27 @@
+{
+  "code": "q-avlh",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Pick the website logline",
+  "context": "Skeleton of the braid website (https://github.com/exones/braid/blob/braid/0089/A-skeleton-structure-copy-and-storyboards/braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md). The user's words: like you own an IT development team which doesn't need your constant attention. L1 (recommended): Like owning a development team that doesn't need your constant attention. L2: Your own dev team. Not your full-time job. L3: A team of coding agents that comes to you only when it needs you. L4: Hand over the goal. Come back for the decisions. L5: An IT development team of your own, without managing it all day. Any other wording counts too.",
+  "options": [
+    "L1 owning a development team",
+    "L2 not your full-time job",
+    "L3 comes only when needed",
+    "L4 goal in, decisions out"
+  ],
+  "words": "fresh window",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T16:15:14.495Z",
+      "by": "coordinator"
+    }
+  ]
+}
