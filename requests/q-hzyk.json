@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-29T18:38:34.608Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T18:39:56.120Z",
+      "by": "pm",
+      "text": "PM leans to A: one line, your words, attention up front."
     }
   ]
 }
