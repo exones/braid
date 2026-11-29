@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-29T13:25:53.130Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:29:33.766Z",
+      "by": "pm",
+      "text": "PM recommends A: all lanes open but Done; you collapse what you don't need and the board remembers it."
     }
   ]
 }
