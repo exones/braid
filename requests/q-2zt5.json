@@ -1,0 +1,25 @@
+{
+  "code": "q-2zt5",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Waiting: a skill rule plus a stall count, or a wrapper now?",
+  "context": "Research done (braid-researcher, sources checked; confidence medium):\n- Waiting is a real problem for every coding-agent host, mostly for reliability, not tokens. People report stalls (one of about 10 hours in Claude Code), polling loops that never end, and runaway polls (88M tokens on Cursor, called a bug by its staff). Codex users report that each empty poll is a full model turn.\n- The hosts have shipped most of the fix: background tasks with a completion notice, a Monitor tool, longer blocking calls, timeouts. Models still sometimes poll even when told not to.\n- A rule-based wait wrapper is not the accepted fix. The existing tools are tiny (2 to 14 stars) and mostly Unix-only. GitHub found that filtering output too aggressively made agents redo work and cost more.\n- Here: about 1.5% of calls are waiting. The gate (median 3 min, 90th percentile 9) fits one foreground call under the 10-minute limit. Background waits are what break T3 sessions.\n\n- A: a skill line in P36 (the gate runs as one foreground call with the long timeout, no background gate, no polling), plus a count of real stalls in our transcripts. A small `braid gate` wrapper (idle and total timeouts, failing lines back, full log on disk) only if stalls turn out more than rare. The skill line is yours to merge.\n- B: build the small `braid gate` wrapper now, in P36.\n- C: do nothing.\n\nPM recommends A.",
+  "options": [
+    "A: skill rule in P36 + count stalls; wrapper only if needed",
+    "B: build a braid gate wrapper now",
+    "C: do nothing"
+  ],
+  "words": "shiny comet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T11:04:19.657Z",
+      "by": "pm"
+    }
+  ]
+}
