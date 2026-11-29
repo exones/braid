@@ -26,6 +26,25 @@
       "at": "2026-11-29T13:29:27.500Z",
       "by": "pm",
       "text": "PM recommends A: one place for held work, with a mark so a waiting PR or question isn't missed."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:16:30.506Z",
+      "by": "user",
+      "text": "A. In Held with a mark"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:16:30.507Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:16:30.507Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
