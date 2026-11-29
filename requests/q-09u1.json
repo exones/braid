@@ -1,0 +1,25 @@
+{
+  "code": "q-09u1",
+  "item": "0086/A",
+  "kind": "decision",
+  "text": "Mockups Q1: a held braid with a PR to merge or a question for you - which lane?",
+  "context": "Frame 1. You hold work (for example for a restart) while a question or PR of it still waits for you. A: it sits in Held, with its question or PR box and a held mark, and stays in the Questions panel, so Needs You means only what you can move now (recommended). B: it stays in Needs You or To Review with a held mark. The page is mockups.html in the 0086/A strand folder on branch braid/0086/A-mockups-lanes-holds-programmes-and-what (head 150fd2cf); option A is what is drawn.",
+  "options": [
+    "In Held with a mark",
+    "Stays in Needs You or To Review"
+  ],
+  "words": "muddy candle",
+  "by": "coordinator",
+  "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T13:25:26.655Z",
+      "by": "coordinator"
+    }
+  ]
+}
