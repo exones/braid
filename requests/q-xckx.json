@@ -27,6 +27,25 @@
       "at": "2026-11-29T18:40:10.280Z",
       "by": "pm",
       "text": "PM recommends A: all your changes are in; the main 15 s schema replaces two scenes, so five animations become four (hence the Completion rewording). Approving starts the mockups."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T18:53:08.793Z",
+      "by": "user",
+      "text": "A. Approve, four animations"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T18:53:08.794Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T18:53:08.794Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
