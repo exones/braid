@@ -26,6 +26,25 @@
       "at": "2026-11-29T13:29:21.610Z",
       "by": "pm",
       "text": "PM recommends A (approve): the ten frames are drawn on the board as it is after 0084; nothing is built before your answer. Mockups shown in the PM chat."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:17:57.312Z",
+      "by": "user",
+      "text": "A: approved, with corrections for the build (no new mockups): lane order Needs You, To Review, Working, Held, To Do, Done (Held right of Working). To Review holds only what waits on the user's own review: not an item the PM is still checking, not one that will never reach the user; those show elsewhere (e.g. Working with a PM checking mark)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:17:57.314Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:17:57.314Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
