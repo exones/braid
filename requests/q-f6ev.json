@@ -1,0 +1,24 @@
+{
+  "code": "q-f6ev",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Merge PR #420 (refuse a wrong thread id) into main?",
+  "context": "PR #420 into main: braid refuses a wrong T3 thread id, so a coordinator's mistake can't silently break its wakes again (0089's coordinator sat idle because it recorded its id without the \"mcp:\" prefix).\n- An agent's own id in a cut or padded form is refused with no lookup, naming the right id.\n- Any other id: one quick read of T3 (up to three for an unknown id), within 0.7 s; measured 0.07 to 0.12 s. The slow t3 command is no longer used.\n- T3 down, slow or signed out: the command goes on as before, with a warning saying why.\n- For that read the CLI uses the board's stored T3 sign-in, read-only, never logged (decision D129).\nIndependent review: merge-ready; its six small points were fixed. Gate and both CI checks green.\n\n- A: merge it (the PM merges).\n- B: not yet.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: not yet"
+  ],
+  "words": "gentle wagon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T17:05:14.330Z",
+      "by": "pm"
+    }
+  ]
+}
