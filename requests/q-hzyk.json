@@ -27,6 +27,25 @@
       "at": "2026-11-29T18:39:56.120Z",
       "by": "pm",
       "text": "PM leans to A: one line, your words, attention up front."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T18:52:56.165Z",
+      "by": "user",
+      "text": "The user's own wording: Your own dev team that comes to you only when it really needs you."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T18:52:56.167Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T18:52:56.167Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
