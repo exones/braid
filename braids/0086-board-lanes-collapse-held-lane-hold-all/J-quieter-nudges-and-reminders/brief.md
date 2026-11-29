@@ -43,6 +43,47 @@ Expected size: about 450 lines in 12 files, tests included.
 
 - Interrupting a long turn through T3 (0080). The wake itself (`src/board/wake.ts`).
 
+## Plan
+
+**Turn.** A thread is on a turn while T3 names an active run (`activeRunId`, from `thread show` or the MCP read); a thread that only waits on background work between turns has none. Its start is the run's `startedAt` (MCP read only), else the first refresh that saw that run (`<thread> turn` in `.braid/broke.json`). A turn is long at 60 minutes. Threads: a braid's coordinator, its items' workers and recorded reviewers and researchers, and a programme's PM.
+
+**Declared runs.** `braid long <id|pm/slug> <duration|time> ["<what>"] --thread <id>` writes `.braid/long-runs.json` with the thread's active run, read from T3 (refused when T3 shows no turn under way). A declaration only postpones: the turn is flagged at the later of 60 minutes and the declared time, and a new turn ignores it.
+
+**Mark.** `Need` kind `long turn`, handled like a pause alarm: a need already in Needs You keeps its headline with the long turn under it; anything else gives way (a handover stays in `asks`, so Merge stays). Cards also carry their long turns, which the pushes and the Details-off icon read.
+
+Lane and mark by state (a test walks this table; "long" is a turn of 60 minutes or more):
+
+| # | Shape | Who is on the turn | Open | Held | Lane | Need headline | Long turn mark |
+| - | ----- | ------------------ | ---- | ---- | ---- | ------------- | -------------- |
+| 1 | story | worker, short | nothing | no | Working | none | no |
+| 2 | story | worker, long | nothing | no | Needs You | long turn | yes |
+| 3 | story | coordinator, long | nothing | no | Needs You | long turn | yes |
+| 4 | story | worker, long | question | no | Needs You | question, long turn under | yes |
+| 5 | story | worker, long | handover | no | Needs You | long turn (Merge stays) | yes |
+| 6 | story | worker, long | question and handover | no | Needs You | question, long turn under | yes |
+| 7 | story | worker, long | request with the PM | no | Needs You | long turn (PM line stays) | yes |
+| 8 | story | worker, long, agent question pending | agent question | no | Needs You | question | no (it waits on the user) |
+| 9 | story | worker, long | nothing | hold | Held | none | no |
+| 10 | story | worker, long | handover | hold | Held | handover | no |
+| 11 | story | worker, long | nothing | broken limit pause | Needs You | limit | no |
+| 12 | story, Done | coordinator, long | nothing | no | Done | none | no |
+| 13 | goal | strand worker, long | nothing | no | Needs You | long turn (of the strand) | yes |
+| 14 | goal | coordinator, long | nothing | no | Needs You | long turn | yes |
+| 15 | goal | coordinator, long | strand handover | no | Needs You | long turn | yes |
+| 16 | goal | coordinator, long | nothing | hold | Held | none | no |
+| 17 | wrap-up | coordinator, long | nothing | no | Needs You | long turn | yes |
+| 18 | wrap-up | coordinator, long | final handover | no | Needs You | long turn (Merge stays) | yes |
+| 19 | wrap-up | reviewer, long | final handover and question | no | Needs You | question, long turn under | yes |
+| 20 | story | worker, long, declared ahead | nothing | no | Working | none | no |
+| 21 | story | worker, long, declared time passed | nothing | no | Needs You | long turn | yes |
+| 22 | story | worker, long, declared for an earlier turn | nothing | no | Needs You | long turn | yes |
+
+**Waiting on a PR.** Braid-wide: while an item PR or planning PR of the braid has checks running, or a coordinator's review request of it is open, no stall clock of the braid runs (no nudge, not Stalled). Pause alarms and broken waits are as before. The board reads no PR watch from T3.
+
+**Reminders.** Proposed cadence: the first 1 h after the request opened, the second 3 h after the first, then every 6 h. An estimate holds them off as before, and a new estimate restarts the gaps.
+
+**Pushes.** No `click`. The sender adds ntfy view actions Board and Thread (Board only without a thread). Board opens the address the board printed without its token (the Tailscale one with `--host`, else `127.0.0.1`) with `?view=requests`; a running board leaves it in `~/.braid/board-<port>.link`. The Long turn push is keyed by thread and run, and kept a week so it is sent once.
+
 ## Completion
 
 - [ ] A turn past 60 minutes, or past its declared runtime, shows a Long turn mark in Needs You with the thread and how long, and pushes once, with tests
