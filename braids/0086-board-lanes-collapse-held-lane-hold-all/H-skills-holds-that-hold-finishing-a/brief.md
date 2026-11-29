@@ -26,6 +26,7 @@ Expected size: about 80 lines changed in 6 files.
 - Keep each change to the lines that must change; remove rules these replace.
 
 ## Already decided
+- From the 0086/D re-check (#421): a forwarded handover on a held braid has a Merge button, as Q1 allows, but the board's merge message reaches the coordinator at once; the coordinator skill should say that a merge asked while the braid is held waits for Go or the resume.
 - From the 0086/C review (#415): `braid pause --programme` can't hold a programme with no open braid; until the CLI can, the PM keeps writing the plan's `hold:` for that case only (0086/G settles the board side).
 
 - Skill changes are made only because the user asked for them (this goal); the user merges them. This strand's PR into the braid branch goes to the PM and the user, not merged under the preset.
