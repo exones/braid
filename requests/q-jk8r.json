@@ -1,0 +1,24 @@
+{
+  "code": "q-jk8r",
+  "item": "0086/A",
+  "kind": "decision",
+  "text": "Mockups Q9: a Long turn and your phone",
+  "options": [
+    "No push",
+    "One push when first flagged"
+  ],
+  "words": "snowy robot",
+  "by": "coordinator",
+  "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T13:23:24.600Z",
+      "by": "coordinator"
+    }
+  ]
+}
