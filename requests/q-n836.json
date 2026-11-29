@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T11:16:04.493Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T11:19:31.809Z",
+      "by": "user",
+      "text": "A. A: skill rule in P36 + a new long-run wrapper item (spike first)"
     }
   ]
 }
