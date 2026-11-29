@@ -31,6 +31,7 @@ Expected size: about 400 lines in 10 files, tests included.
 - Tests: close by the card and by an answer, with who and when; a programme with every row done offers Close but stays Working until closed; the Held/Paused and Finished groups; a row's state from its braid's lane; an old plan with `state: done` reads finished.
 
 ## Already decided
+- From the 0086/C review (#415): a programme held only by records stops reading held once its last open row is done or dropped, and `braid pause --programme` can't hold a programme with no open braid (only the plan's `hold:` can, under the release-time rule). The Held/Paused group and the Finished group must treat a held programme with no open braid as held; settle with 0086/H how a PM holds a programme that has no open braid once it stops writing `hold:`.
 
 - The PM asks once when every row is done (0086/H's skill change); this strand gives the board and the CLI their side.
 - Holds come from 0086/C's reader, never from the plan file directly.
