@@ -28,6 +28,25 @@
       "at": "2026-11-29T16:17:38.854Z",
       "by": "pm",
       "text": "Your wording, polished: PM leans to A (closest to your words) or B (punchier); any wording counts, write your own if none fits."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T17:06:30.803Z",
+      "by": "user",
+      "text": "B's direction, softened: keep 'your own dev team', and make the second half about attention (it needs you only when it really needs you); drop 'not your full-time job', too aggressive for an open-source product. Draft 2-3 wordings in that spirit."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:06:30.804Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:06:30.804Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
