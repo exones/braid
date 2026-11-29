@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T13:26:07.454Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:29:39.545Z",
+      "by": "pm",
+      "text": "PM recommends A: limit pauses end by themselves, holds need your Go, so keep them apart."
     }
   ]
 }
