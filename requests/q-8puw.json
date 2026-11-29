@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-11-29T21:29:26.559Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T21:30:33.645Z",
+      "by": "pm",
+      "text": "A. Third small fix",
+      "reason": "A one-line cause with a test; each round fixed real defects, and this false alarm would show on the user's board under exactly the hold and wrap-up flows 0086 adds. A third small round is cheaper than a leftover."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T21:30:33.647Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
