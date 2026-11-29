@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-29T13:26:38.775Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-29T13:29:53.641Z",
+      "by": "pm",
+      "text": "PM recommends A: one line saves space; the limits panel still has the detail."
     }
   ]
 }
