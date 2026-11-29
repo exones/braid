@@ -1,0 +1,25 @@
+{
+  "code": "q-n836",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Long runs: build a run wrapper that wakes its thread?",
+  "context": "Two sources now: the web research (waiting is a real problem for every agent host, mostly for reliability; the hosts fixed most of it for short runs; the existing wrapper tools are tiny and mostly Unix-only), and the everix PM's experience with runs of hours.\n\neverix, 2026-11-27 to 29:\n- Runs: clean build 30 to 60 min, gate about 1 to 1.5 h, measured runs 1.5 to 2.5 h, the Explain run about 5.5 h. Lock waits up to 4 to 5 h. Long silent stretches.\n- Today a small Haiku \"runner\" agent sits in a turn for the whole run, and coordinators set themselves timed reminder requests.\n- What went wrong:\n  - Lock timeouts left runs never started.\n  - 3 missed wakes (asks without the thread).\n  - Sessions ended before the next step started.\n  - Runners can't take a rule added later.\n  - A false pass (the exit code said pass while tests failed).\n  - Logs too long to read, or in another system.\n  - The lock queue's order slipped.\n- What would have helped: the wrapper (wake on success or failure patterns, silence, a total limit; key lines back, full log on disk), a result file (exit code, test counts, times, log path), a wake to the owning thread when a run on the other machine ends (no runner in a turn), and lock wakes (\"you got the lock\", \"you're 2nd\").\n\nHere (braid's own gate, about 3 min) a skill rule is enough. For hours-long runs, the wrapper plus a wake when it ends is the real gain.\n\n- A: the skill rule in P36 (our gate: one foreground call, no background gate, no polling), plus a new item: a run wrapper for long runs (patterns, silence and total limits, a result file, the full log on disk) that wakes the owning thread when the run ends, so no agent sits in a turn. It starts with a short design spike using everix's runs; lock wakes stay with everix.\n- B: only the skill rule in P36; the long-run wrapper goes to the inbox.\n- C: do nothing.\n\nPM recommends A.",
+  "options": [
+    "A: skill rule in P36 + a new long-run wrapper item (spike first)",
+    "B: skill rule only; wrapper to the inbox",
+    "C: do nothing"
+  ],
+  "words": "curly blanket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T11:16:04.493Z",
+      "by": "pm"
+    }
+  ]
+}
