@@ -55,7 +55,7 @@ Expected size: one self-contained HTML file of about 800 lines, plus `report.md`
 - [x] `mockups.html` in this folder shows frames 1 to 10 above, light and dark, on realistic test data
 - [x] report.md lists the design choices made and the open questions for the user as lettered options
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
 - [x] report.md written: what changed, why, validation, anything open
 
 ## Plan

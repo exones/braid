@@ -11,3 +11,17 @@ open (draft, for report.md as lettered options): held braid with a PR or questio
 ## 2026-11-29 13:19Z
 
 Go after the hold: merged the braid branch (0084's board). Applied the user's brief change of 2026-11-28 (frame 10, Long turn). Wrote mockups.html (frames 1 to 10) and report.md with nine open questions. Gate run once: 991 pass, 1 fail (Windows EPERM rename in test/reviews.test.ts, passes alone). Waiting for the user's look; no PR.
+
+## 2026-11-29 14:19Z
+
+The user approved the mockups (noisy-window-y3af, via the coordinator): "approved, with corrections for the build (no new mockups)". Verdicts:
+- Build corrections: lane order Needs You, To Review, Working, Held, To Do, Done (Held right of Working). To Review holds only what waits on the user's own review, not an item the PM is still checking and not one that will never reach the user; those show elsewhere, for example in Working with a "PM checking" mark.
+- Q1 A: a held braid with a PR or a question sits in Held with a mark.
+- Q2, the user's own answer: only Needs You and To Review start open; Working, Held, To Do and Done start collapsed.
+- Q3 A: limit pauses are in Held under their own heading.
+- Q4 A: the Working group of the programmes panel starts collapsed.
+- Q5 A: chips on one line, S 85% · W 20%.
+- Q6 A: the user's Go on a PM-held braid releases it and tells the PM and the coordinator.
+- Q7 A: Go all releases only what Hold all held.
+- Q8 (Long turn limit) and Q9 (Long turn push) stay open; 0086/D gets them.
+No redraw.
