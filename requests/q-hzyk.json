@@ -1,0 +1,26 @@
+{
+  "code": "q-hzyk",
+  "item": "0089/A",
+  "kind": "decision",
+  "text": "Pick the website logline: N1, N2 or N3",
+  "context": "Revised skeleton (https://github.com/exones/braid/blob/braid/0089/A-skeleton-structure-copy-and-storyboards/braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md), in the direction the user gave in fresh-window-avlh. N1 (recommended, used as the headline): Your own dev team that needs you only when it really needs you. N2: Your own dev team. It asks for your attention only when it really needs it. N3: Like having your own dev team that comes to you only when it really matters. Any other wording counts too.",
+  "options": [
+    "N1 needs you only when it really needs you",
+    "N2 asks for your attention",
+    "N3 comes to you when it matters"
+  ],
+  "words": "salty turtle",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T18:38:34.608Z",
+      "by": "coordinator"
+    }
+  ]
+}
