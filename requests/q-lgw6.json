@@ -1,0 +1,23 @@
+{
+  "code": "q-lgw6",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #414 (two stale skill lines) into main?",
+  "context": "PR #414 into main, the skills fix you chose (wooden-wagon-imx1, A). Skills only, no code:\n- braid-pm: \"Questions asked together are one request (Q1–Q3)\" becomes \"one request per question; several may stay open at once, each answered by its name\", matching your rule and 0084.\n- braid and braid-pm: the FYI kind is named `fyi`, as on the board and in the docs (`look` still works).\nGate passed locally; both CI checks green. Skill changes are yours to merge. After it, I install and tell every PM to reread.",
+  "options": [
+    "A: merged"
+  ],
+  "words": "salty tractor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T13:40:12.544Z",
+      "by": "pm"
+    }
+  ]
+}
