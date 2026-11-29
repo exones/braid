@@ -1,0 +1,25 @@
+{
+  "code": "q-imx1",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fix two stale skill lines (Q1-Q3 as one request; kind look)?",
+  "context": "The dctl-studio PM spotted two stale lines in the skills now installed (from 0084):\n1. braid-pm, \"Your own question\": \"Questions asked together are one request (\"Q1–Q3: …\")\". Since 0084 several requests can stay open on an item, and you asked for one request per question, so this line now contradicts both.\n2. braid and braid-pm still name the FYI kind `look`. It works (`look` stays accepted), but the board and docs now say FYI and `--kind fyi`.\n\nFix: a small skills-only PR into main. The line in 1 becomes \"one request per question; several may stay open\", and the kind in 2 becomes `fyi`. No code. Skills are yours to change and merge.\n\n- A: make the PR now (a small helper, outside any braid); you merge it.\n- B: fold it into P36, which changes the skills anyway.\n- C: leave it.\n\nPM recommends A.",
+  "options": [
+    "A: small skills PR now",
+    "B: fold into P36",
+    "C: leave it"
+  ],
+  "words": "wooden wagon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T12:44:38.328Z",
+      "by": "pm"
+    }
+  ]
+}
