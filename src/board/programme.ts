@@ -103,9 +103,14 @@ const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwar
  * that is alive though waiting (idle, neither failed nor archived), or with the PM handling it.
  */
 function runs(card: BraidCard, t3: T3): boolean {
-  // Held and paused braids don't work (0086/D).
+  // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
+  // reach everyone counts, while something of the braid is in fact busy.
   if (card.lane === "Held") {
     return false;
+  }
+  if (card.pause !== null && card.lane !== "Done") {
+    const outcome = card.pause.record.replies?.outcome;
+    return (outcome === "failed" || outcome === "partial") && busy(card, t3);
   }
   if (busy(card, t3)) {
     return true;

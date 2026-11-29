@@ -77,11 +77,13 @@ export function needLine(need: Need): string {
 /** The full text of a need as a tooltip when the lines are hidden: on a braid card it also says which strand, and how many more. */
 export function needTip(need: Need, braid: boolean): string {
   const age = ageText(need);
+  // A second alarm under the need (a broken wait or pause) has its own line.
+  const also = need.also === undefined ? "" : `\n${needTip(need.also, false)}`;
   if (!braid) {
-    return age === "" ? need.text : `${need.text} — ${age}`;
+    return `${age === "" ? need.text : `${need.text} — ${age}`}${also}`;
   }
   const where = need.who === null ? "braid, no strand involved" : `strand ${need.who}`;
-  return `${need.text} — ${where}${age === "" ? "" : ` · ${age}`}${need.more > 0 ? ` (+${need.more} more in strands)` : ""}`;
+  return `${need.text} — ${where}${age === "" ? "" : ` · ${age}`}${need.more > 0 ? ` (+${need.more} more in strands)` : ""}${also}`;
 }
 
 export function reasonIcon(reason: string, failed: readonly string[] = [], key: string | null = null): ReasonIcon {
@@ -173,19 +175,41 @@ export function strandMarks(strand: Row, details = true): Marks {
 
 /**
  * A card on the user's side (Needs You, To Review) carries only its most urgent icon, the one of the
- * request or alarm it shows. Any other card shows each distinct activity of its strands once.
+ * request or alarm it shows. Any other card shows each distinct activity of its strands once. A Held card keeps its pause
+ * icon and adds the icon of what it asks and, with a PR to merge anywhere in it, the review mark.
  */
+/** The row a card's need comes from, as the card shows it. */
+function needRow(card: BraidCard): Row {
+  const who = card.need?.who ?? null;
+  const source: Row = who === null ? card : (card.strands.find((s) => s.id === who) ?? card);
+  return { lane: card.lane, reason: card.reason, need: card.need, ask: null, pr: source.pr, activity: null, pause: null, pm: null, asks: source.asks ?? [] };
+}
+
+/** The review mark of a Held card: its first PR to merge, whether or not a question is shown before it. */
+function heldReview(card: BraidCard, details: boolean): string | null {
+  for (const item of [card, ...card.strands.filter((s) => s.lane !== "Done")]) {
+    const need = [...(item.need === null ? [] : [item.need]), ...item.asks].find((n) => n.kind === "review");
+    if (need !== undefined) {
+      const row = { need, pr: item.pr };
+      return !details && card.need?.kind === "review" ? needTip(card.need, true) : reviewTip(row);
+    }
+  }
+  return null;
+}
+
 export function cardMarks(card: BraidCard, details = true): Marks {
   if ((card.lane === "Waiting" || card.lane === "In Review") && card.need !== null) {
-    const who = card.need.who;
-    const source: Row = who === null ? card : (card.strands.find((s) => s.id === who) ?? card);
-    const row: Row = { lane: card.lane, reason: card.reason, need: card.need, ask: null, pr: source.pr, activity: null, pause: null, pm: null, asks: source.asks ?? [] };
-    const { reasons, review } = ofRow(row, details, true);
+    const { reasons, review } = ofRow(needRow(card), details, true);
     return { reasons: reasons.slice(0, 1), paused: null, pm: null, review, activities: [], done: false };
   }
   const rows: Row[] = card.strands.length === 0 ? [card] : [...card.strands];
   const reasons = new Map<ReasonKind, ReasonIcon>();
   const activities = new Map<Activity, ActivityIcon>();
+  const asking = card.lane === "Held" && card.need !== null;
+  // The card's own need first, so a goal's own question keeps its icon and its text.
+  for (const r of asking ? ofRow(needRow(card), details, true).reasons : []) {
+    reasons.set(r.kind, r);
+  }
   for (const row of rows) {
     for (const r of ofRow(row, details, false).reasons) {
       if (!reasons.has(r.kind)) {
@@ -196,7 +220,7 @@ export function cardMarks(card: BraidCard, details = true): Marks {
       activities.set(a.kind, a);
     }
   }
-  return { reasons: [...reasons.values()], paused: pausedOf(card.pause, !details), pm: pmTip(card.pm), review: null, activities: [...activities.values()], done: card.lane === "Done" };
+  return { reasons: [...reasons.values()], paused: pausedOf(card.pause, !details), pm: pmTip(card.pm), review: card.lane === "Held" ? heldReview(card, details) : null, activities: [...activities.values()], done: card.lane === "Done" };
 }
 
 const T3_SEGMENT = /^[\w.%~-]+$/;

@@ -120,7 +120,7 @@ export function resumeMode(p: Pause): "direct" | "pm" | "pauser" | null {
 }
 
 /** Whether a braid's card carries ▶ Resume now: a paused braid in Held, or in Needs You (a failed or partial pause keeps its record there). */
-export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "Held" || lane === "In Progress" || lane === "To Do" || lane === "Waiting");
+export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "Held" || lane === "Waiting");
 
 /** Who a resume asks: `the PM` or `the coordinator`. */
 export const askWho = (p: Pause): string => (resumeMode(p) === "pm" || (p.by === "pm" && resumeMode(p) === "pauser") ? "the PM" : "the coordinator");

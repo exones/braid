@@ -21,6 +21,14 @@ Validation:
 ![The Questions panel with held requests](C:/Users/exon/.braid/artifacts/braid/0086/D/3-questions-held.png)
 ![Phone, the Held tab](C:/Users/exon/.braid/artifacts/braid/0086/D/4-phone-held.png)
 
+Review fixes (the review at fd0c10e3, 4 findings):
+1. A broken pause (weekly, failed, partial, overdue) now stays in Needs You whatever else is open: the question keeps the card's text with the alarm under it, a handover gives way to the alarm. It is decided from the pause, not from the need shown. A resume overdue by 25 min with something open counts too.
+2. A Held card shows the icon of what it asks and the review mark of its PR to merge, with Details on or off, beside the pause icon.
+3. A paused braid in Needs You doesn't count as running; a failed or partial pause does while something of the braid is busy.
+4. Updated `docs/braids-format.md`, `docs/board.md`, the `braid forward` help and comment, and D59, D80 and D89 (former rows and the log line are in `docs/decisions-history.md`).
+Gate after the fixes (`npm run verify`): passed, 1033 tests, 1032 pass, 1 skipped, 0 failed.
+Also from the suggestions: a Held item's details banner says "Held", not "Needs you"; `braid status` no longer prints "Held (held)"; the dead pause line for Working and To Do cards is gone. A forwarded handover on a held or paused braid has a Merge button: merging asks the held coordinator, which acts after the resume.
+
 Differences from the mockups: Go, Hold and Hold all are 0086/E and F. A held braid that a programme runs shows a forwarded question as the card's quiet PM line (when nothing else asks), as forwards under a programme did before; in the demo the card shows its PR to merge and the question is in the Questions panel.
 
 Docs updated: `docs/board.md` (Lanes, how a lane is chosen, requests, Paused, programmes, phone tabs), `docs/cli.md` (`braid forward`), `docs/decisions.md` (D0086.2).
@@ -35,6 +43,8 @@ Open: nothing.
 For later items:
 - 0086/I: `docs/images/board.png`, `board-phone.png` and their alt text in the README still show five lanes; `docs/design/board-screenshots/91-paused-board.png` shows paused braids in Working.
 - 0086/G: the programme card's status words still come from the plan.
+- Leftover: an accepted PR into a `braid/` branch reads Working and still holds off the stall, so a coordinator that dies before merging shows nowhere (read in the review, not reproduced).
+- Leftover: under `merge: all`, an accepted PR into `main` still shows in To Review until the coordinator merges it.
 - Leftover: `test/requests.test.ts` "the board's asynchronous wait outlasts a moving lock queue too" can fail on a loaded machine.
 
 Needs the user: none

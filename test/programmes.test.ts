@@ -264,7 +264,7 @@ test("done, stopped and held programmes never stall; an open PM request shows in
   const plainHeld = one({ lines: ["state: held", "hold:"], seen: long }).p;
   assert.deepEqual([plainHeld.section, plainHeld.need], ["working", null], "state: held with no words");
   const pause = { braid: "0001", reason: "limit", provider: "Claude", window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: ago(-30), task: null, thread: PM, by: "pm", at: ago(5) };
-  const paused = one({ cards: [card("0001", { pause: {} }), card("0002", { pause: {} })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
+  const paused = one({ cards: [card("0001", { pause: { record: {} } }), card("0002", { pause: { record: {} } })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
   assert.equal(paused.section, "working", "every open braid paused counts as held");
   assert.equal(paused.paused, true);
   assert.equal(paused.need, null);

@@ -446,11 +446,18 @@ function activityOf(agents: readonly T3Thread[], pr: PullRequest | null): Activi
   return agents.length > 0 ? "review" : pr?.state === "open" && pr.checks === "pending" ? "checks" : null;
 }
 
-/** The board's own alarms about a pause (a resume long overdue, a weekly or failed limit pause): the pause is broken, so they stay in Needs You. */
-const pauseAlarm = (own: Own): boolean => own.need?.kind === "stalled" || own.need?.kind === "limit";
-
-/** What an item of a held or paused braid reads as: Held, keeping its need; null `own` too. A pause alarm stays where it is. */
-const held = (own: Own | null): Own => (own === null ? { lane: "Held", reason: null, need: null } : pauseAlarm(own) ? own : { ...own, lane: "Held" });
+/**
+ * What an item of a held or paused braid reads as, after the stall steps: Held, keeping its need; null `own` too. A broken
+ * pause (a weekly, failed or partial board pause, a resume long overdue) stays in Needs You with its alarm, whatever else is
+ * open: it is told from the pause (`s`), not from the need shown. A stall stays there too.
+ */
+function held(own: Own | null, s: Stalls): Own {
+  if (own === null) {
+    return { lane: "Held", reason: null, need: null };
+  }
+  const broken = s.limit !== null || s.overdue !== null || own.need?.kind === "stalled";
+  return broken ? own : { ...own, lane: "Held" };
+}
 
 /** What an item's open requests make of its card: the ones asking the user, and the quiet line of one the PM has. */
 interface Asking {
@@ -524,6 +531,8 @@ interface Stalls {
   readonly stall: Need | null;
   readonly broken: Need | null;
   readonly limit: Need | null;
+  /** The paused braid's resume is 25 min overdue: shown with whatever the item asks (with nothing asked, it is the stall). */
+  readonly overdue: Need | null;
 }
 
 /**
@@ -551,26 +560,40 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   const braid = !o.key.includes("/");
   const paused = sig.pauses?.get(number) ?? null;
   const since = raise(o.id, "stalled", paused === null ? o.holds : false, nudgeOf(number, o.key, t3, sig));
-  const overdue = paused !== null && o.holds === true && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
+  const lapsed = paused !== null && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
+  const late: Need | null = paused !== null && lapsed !== null ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(lapsed, sig.now), since: lapsed } : null;
   // A failed thread's reason replaces the generic stall sentence.
   const failed = since === null ? undefined : failureFor(o.key, o.id.endsWith(" coordinator"), sig, t3);
   const said = failed === undefined ? { text: sig.nudged?.(o.id) === true ? AFTER_NUDGE : o.words } : { text: failed.short, failure: { kind: failed.kind, full: failed.full } };
   const stall: Need | null =
     since !== null
       ? { ...plain, kind: "stalled", ...said, verb: "for", age: age(since, sig.now), since }
-      : paused !== null && overdue !== null
-        ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(overdue, sig.now), since: overdue }
+      : o.holds === true
+        ? late
         : null;
   // A board pause that needs the user (a weekly window, a failed pause) is the braid's own: a strand doesn't repeat it.
   const limit = paused === null || !braid ? null : limitNeed(paused, sig.now);
   return {
     stall,
+    overdue: late,
     broken: braid ? waitStall(number, sig, t3, raise) : null,
     limit: limit === null ? null : { ...plain, kind: "limit", text: limit.text, verb: "for", age: age(limit.since, sig.now), since: limit.since },
   };
 }
 
-/** What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under it; a limit replaces all but a need of the user. */
+/** `need` with `alarm` as the last line under it, once. */
+function under(need: Need, alarm: Need): Need {
+  if (need.kind === alarm.kind && need.text === alarm.text) {
+    return need;
+  }
+  return { ...need, also: need.also === undefined ? alarm : under(need.also, alarm) };
+}
+
+/**
+ * What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under
+ * it; a pause's alarm (a limit, or an overdue resume while something is asked) replaces all but a need of the user in
+ * Needs You, under which it shows.
+ */
 function withStalls(own: Own | null, s: Stalls): Own | null {
   if (s.stall !== null) {
     return waiting(s.stall);
@@ -579,7 +602,14 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
     return waiting(s.broken);
   }
   const shown = s.broken !== null && own?.need != null && own.need.kind !== "stalled" ? { ...own, need: { ...own.need, also: s.broken } } : own;
-  return s.limit !== null && shown?.lane !== "Waiting" ? waiting(s.limit) : shown;
+  const alarm = s.limit ?? (shown?.need != null ? s.overdue : null);
+  if (alarm === null) {
+    return shown;
+  }
+  if (shown?.lane !== "Waiting" || shown.need === null) {
+    return waiting(alarm);
+  }
+  return { ...shown, need: under(shown.need, alarm) };
 }
 
 /**
@@ -644,7 +674,7 @@ export function derive(status: Status, labels: readonly string[], key: string, g
             : null);
   const paused = sig.pauses?.get(key.slice(0, 4)) ?? null;
   const stalled = withStalls(asking, stalls);
-  const own = paused === null ? stalled : held(stalled);
+  const own = paused === null ? stalled : held(stalled, stalls);
   const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 || pr?.state === "open" ? "In Progress" : laneOfStatus(status));
   const pause = paused === null ? null : pauseView(paused, sig.now);
   const reason = own?.reason ?? null;
@@ -873,7 +903,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const stalls = stallsOf({ id: `${braid.number} coordinator`, key: braid.number, holds, words: "Stalled: the coordinator stopped and nothing was asked" }, sig, t3, raise);
   const paused = sig.pauses?.get(braid.number) ?? null;
   own = done ? own : withStalls(own, stalls);
-  own = done || paused === null || own === null ? own : held(own);
+  own = done || paused === null || own === null ? own : held(own, stalls);
   const candidates = [
     ...(own?.need == null ? [] : [{ lane: own.lane, reason: own.reason, need: own.need, who: null as string | null }]),
     ...strands.flatMap((s) => (s.need === null ? [] : [{ lane: s.lane, reason: s.reason, need: s.need, who: s.id as string | null }])),

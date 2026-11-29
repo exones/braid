@@ -117,3 +117,64 @@ test("the demo board has braids in Held: held by the user, by a PM and paused fo
   assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit"]);
   assert.ok(board.questions.some((q: any) => q.id === "0001/B" && q.held?.as === "held"));
 });
+
+const board = (extra: object = {}): any => limit({ by: "board", ...extra });
+const BROKEN = [
+  ["weekly", board({ window: "seven_day", label: "Weekly", resumeAt: ago(-600), resetsAt: ago(-590) }), /^Weekly limit: /],
+  ["failed", board({ replies: { sent: ago(20), outcome: "failed", answered: 0, total: 1, got: [], failed: ["a"], noAnswer: [], reason: "no send went through" } }), /^Pause failed for /],
+  ["partial", board({ replies: { sent: ago(20), outcome: "partial", answered: 1, total: 2, got: ["a"], failed: [], noAnswer: [], reason: null } }), /^Pause for claude: /],
+  ["overdue", limit({ resumeAt: ago(40), resetsAt: ago(45) }), /resume was due/],
+] as const;
+const needTexts = (need: any): string[] => (need === null || need === undefined ? [] : [need.text, ...needTexts(need.also)]);
+
+test("a broken pause stays in Needs You with its alarm, beside a question and instead of or beside a handover", () => {
+  for (const [name, pause, alarm] of BROKEN) {
+    for (const kind of ["question", "review"]) {
+      // A story, a goal's own number and a goal's strand ask.
+      for (const [strands, id] of [[[], "0001"], [["In Progress"], "0001"], [["In Progress"], "0001/A"]] as const) {
+        // A limit alarm is the braid's own: a strand's handover beside it stays a handover under the braid's alarm.
+        const r = request(id, kind, kind === "review" ? { pr: 7 } : {});
+        const card = model.toCard(braid("In Progress", [...strands]), gh([[id, pr()]]), t3(), sig([r], [pause]));
+        const where = `${name} ${kind} on ${id} with ${strands.length} strands`;
+        assert.equal(card.lane, "Waiting", where);
+        const said = [card, ...card.strands].flatMap((c: any) => needTexts(c.need));
+        assert.ok(said.some((s) => alarm.test(s)), `${where}: ${said.join(" | ")}`);
+        if (kind === "question") {
+          assert.ok(said.includes("a question"), where);
+        }
+      }
+    }
+  }
+});
+
+test("a Held card shows what it asks and, with a PR to merge, the review mark, beside its pause icon", async () => {
+  const marks: any = await load("../dist/board/marks.js");
+  for (const details of [true, false]) {
+    const own = model.toCard(braid("In Progress", ["In Progress"]), gh([["0001/A", pr()]]), t3(), sig([request("0001", "question"), request("0001/A", "review", { pr: 7 })], [hold()]));
+    const m = marks.cardMarks(own, details);
+    assert.equal(own.lane, "Held");
+    assert.deepEqual(m.reasons.map((r: any) => r.kind), ["question"]);
+    assert.equal(m.review, "PR #7 to review");
+    assert.notEqual(m.paused, null);
+    const story = model.toCard(braid(), gh([["0001", pr()]]), t3(), sig([request("0001", "review", { pr: 7 })], [hold()]));
+    const s = marks.cardMarks(story, details);
+    assert.match(s.review, details ? /^PR #7 to review$/ : /^Merge PR #7 /);
+    assert.notEqual(s.paused, null);
+    assert.equal(marks.cardMarks(model.toCard(braid(), gh(), t3(), sig([], [hold()])), details).review, null);
+  }
+});
+
+test("a paused braid in Needs You doesn't count as running in its programme, unless its pause missed a busy agent", () => {
+  const plans = [{ slug: "shop", branch: "pm/shop", error: null, plan: { title: "Shop", goal: "g", state: "running", thread: "pm", hold: null, next: null, digest: null, limit: null, rows: [{ braid: "0001", state: "running", title: "A" }] } }];
+  const idle = { ...t3(), idleCoordinators: new Map([["0001", { id: "c" }]]) };
+  const working = { ...t3(), coordinators: new Map([["0001", { id: "c" }]]) };
+  const running = (pause: any, threads: any) => {
+    const b = model.toBoard("shop", [braid()], gh(), threads, sig([], [pause], { plans }));
+    assert.equal(b.braids[0].lane, "Waiting");
+    return b.programmes[0].running;
+  };
+  assert.equal(running(BROKEN[0][1], idle), 0);
+  assert.equal(running(BROKEN[0][1], working), 0);
+  assert.equal(running(BROKEN[2][1], idle), 0);
+  assert.equal(running(BROKEN[2][1], working), 1);
+});
