@@ -13,6 +13,12 @@ A Markdown skeleton of the braid website for the user to review before any mocku
 
 Expected size: about 300 lines of Markdown in 2 files.
 
+## Plan
+
+1. Read the docs and brand the brief names, and check each claim of the copy against them.
+2. Write `skeleton.md`: logline wordings, the six sections, five storyboards, the build note, open questions.
+3. Run the gate, write `report.md`, open a draft PR and stop with it as a proposal.
+
 ## Start here
 
 - The braid's brief (`braid view 0089`): the outline the user approved and every decision so far, quoted.
@@ -43,8 +49,8 @@ Expected size: about 300 lines of Markdown in 2 files.
 
 ## Completion
 
-- [ ] `skeleton.md` in the item folder has the six sections with draft copy, three to five logline wordings, the install command as it is, five storyboards (frames, what moves, the advantage, the data, the length) and the "How to build the animations" note
+- [x] `skeleton.md` in the item folder has the six sections with draft copy, three to five logline wordings, the install command as it is, five storyboards (frames, what moves, the advantage, the data, the length) and the "How to build the animations" note
 - [ ] The user's verdicts are in the item's log, and the skeleton matches the last one
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
