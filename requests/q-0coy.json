@@ -1,0 +1,26 @@
+{
+  "code": "q-0coy",
+  "item": "0089/B",
+  "kind": "decision",
+  "text": "Pick the website's design direction: Ledger, Logbook or Control room",
+  "context": "Before any mockup the user asked for the overall direction in colours and typography. Draft PR #422 has directions.html in design/site-mockups with the logline hero and a board card per direction, light and dark. A Ledger (recommended): calm, exact; white and Ledger Navy #082A48 with Strand Violet #7835EF; dark #061F36 with #A27BFF; Poppins and Cascadia Code (SIL OFL), 52 KB; lowest contrast 4.7:1. B Logbook: warm paper #F8F3E8, ink navy, violet #5B27C4, serif headline, square corners; Newsreader, Source Sans 3, IBM Plex Mono (SIL OFL), 68 KB; lowest 6.0:1. C Control room: dark first #080C14, one mint signal #3EE6B0, mono labels, a dot grid, violet only on strands; Space Grotesk and JetBrains Mono (SIL OFL), 46 KB; lowest 5.9:1. Why A: logo, favicon and social preview already look like it; violet, amber and teal stay distinct in the animations; least distinctive. One of them with changes counts too.",
+  "options": [
+    "A Ledger (brand as is)",
+    "B Logbook (paper, serif)",
+    "C Control room (dark, mint)"
+  ],
+  "words": "ancient kitten",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T22:41:37.462Z",
+      "by": "coordinator"
+    }
+  ]
+}
