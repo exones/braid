@@ -766,7 +766,8 @@ type Pick = (body: unknown) => { readonly src: Sources; readonly board: () => Pr
  */
 /**
  * The board's log of actions (stderr, which the service keeps): each one that arrives, and how it ended, with the route and the
- * peer, so a press that does nothing on a phone can be traced. Never a token, a header or an answer's text.
+ * peer, so a press that does nothing on a phone can be traced. Never a token or a header; a refusal's words are logged as they are, and
+ * one for a request already closed quotes its recorded answer or reason.
  */
 function actionLog(req: IncomingMessage, listener: Listener): (words: string) => void {
   const path = (req.url ?? "").split(/[?#]/)[0] ?? "";

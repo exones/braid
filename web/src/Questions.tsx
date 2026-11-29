@@ -348,8 +348,8 @@ function List({ a, decided }: { a: Answering; decided: readonly TaggedDecided[] 
 }
 
 /**
- * The panel: open (624 px, scrolling by itself while the lanes scroll) or collapsed to a rail with the open count (looks
- * and FYIs left out) and an escalation mark. On a phone it is the Requests tab (`phone`), with no rail and no collapsing.
+ * The panel: open (624 px, scrolling by itself while the lanes scroll) or collapsed to a rail with the open count (FYIs
+ * left out) and an escalation mark. On a phone it is the Requests tab (`phone`), with no rail and no collapsing.
  */
 export function QuestionsPanel({ questions, decided, open, setOpen, refresh, phone }: { questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean }) {
   const a = useAnswering(questions, refresh);
