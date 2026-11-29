@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-29T14:49:39.711Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T14:50:27.037Z",
+      "by": "pm",
+      "text": "A. Approve",
+      "reason": "Matches the goal and every user decision: skeleton first, then mockups, then the build; site/ apart from 0086; Pages workflow on manual trigger only, no settings changed; donation links as placeholders. Keep the skeleton's questions to the user as separate requests, each with its context and options."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T14:50:27.038Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
