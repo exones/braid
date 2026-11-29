@@ -1,0 +1,26 @@
+{
+  "code": "q-zz4w",
+  "item": "0089",
+  "kind": "decision",
+  "text": "Website animations: which technology?",
+  "context": "You asked about animation options, including the React-based libraries people use. Some render real time in the browser; one makes videos. The site was decided as a plain static page with no build step, which the React options would change.\n\n- A: CSS and SVG, plus a few lines of script (the current plan). Real time, no library, the lightest. Fine for simple moves; a long, many-step sequence like the main schema gets fiddly to time.\n- B: GSAP, a widely used animation library, as one local script file (about 70 KB, free, no build step). Real time, with timelines built for exactly this kind of step-by-step storytelling, and scroll triggers.\n- C: React with Motion (formerly Framer Motion). Real time, popular in React apps, but it needs React and a build step, so the page would no longer be plain static (Astro would come back).\n- D: Remotion: you write the animation in React and it renders a video (MP4/WebM) that the page plays. Smooth and exact, but the page carries videos (heavier, not crisp at every size, no reduced-motion stills for free), and it needs a render step.\n(Also possible: Lottie or Rive, animations drawn in a design tool and played by a small player; polished, but they need that tool to make and change them. Say so in chat if you want it.)\n\nPM recommends B: the main 10-15 s schema has many timed steps, and GSAP keeps the page static with one local file.",
+  "options": [
+    "A: CSS and SVG, a few lines of script",
+    "B: GSAP, one local file, no build",
+    "C: React with Motion (needs a build)",
+    "D: Remotion videos"
+  ],
+  "words": "tidy button",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T17:07:17.086Z",
+      "by": "pm"
+    }
+  ]
+}
