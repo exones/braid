@@ -23,7 +23,7 @@
 import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { holdsOf, openBraids, releasedIn, withHolds, type Released } from "../braids/holds.js";
+import { holdsOf, openBraids, planHoldReads, releasedIn, withHolds, type Released } from "../braids/holds.js";
 import { loadPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
 import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
@@ -111,7 +111,8 @@ export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<Re
 
 /**
  * Whether a request on a programme item (`pm/<slug>`) belongs to a held or paused programme: every braid of it still open is held
- * or paused, read through the one hold reader (`withHolds`, 0086/C), so an older plan's own hold counts while it still reads.
+ * or paused, read through the one hold reader (`withHolds`, 0086/C), so an older plan's own hold counts while it still reads. With
+ * no open braid (held before its first braid, or between braids) no record can hold it, so the plan's own hold counts while it reads.
  */
 export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[] | undefined, held: ReadonlyMap<string, Pause>, released?: Released): boolean {
   const slug = programmeOf(r.id);
@@ -120,8 +121,11 @@ export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[]
     return false;
   }
   const open = openBraids(plan);
+  if (open.length === 0) {
+    return slug !== null && planHoldReads(slug, plan, released);
+  }
   const all = withHolds(plans ?? [], held, new Date(), released);
-  return open.length > 0 && open.every((braid) => all.has(braid));
+  return open.every((braid) => all.has(braid));
 }
 
 export interface WakeProject {

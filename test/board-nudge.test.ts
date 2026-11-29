@@ -362,3 +362,12 @@ test("0086/C: a braid held by a programme's record is never nudged", async () =>
   }
   assert.equal(s.sent.length, 0);
 });
+test("0086/C: a held programme with no open braid leaves its pm/<slug> request open, unwoken", async () => {
+  const w = world();
+  const code = open(w.root, "pm/p", "Which scope?", { kind: "decision" });
+  const s = sender();
+  const noBraid = [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: held", "hold: 2026-11-23T09:00:00Z not before the account", "rows:", "  - P1 | - | Later | planned", "---", ""].join("\n"))];
+  await waker(s.t3)({ root: w.root, good: wakeGood({ plans: noBraid }) }, at(6), warn);
+  assert.equal(s.sent.length, 0);
+  assert.equal(stateOf(w.root, code), "open");
+});

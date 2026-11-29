@@ -334,7 +334,10 @@ export function patchPauses(root: string, braids: readonly string[], change: (p:
   );
 }
 
-/** `.braid/resumed.json`: per provider, when a resume was asked for by hand (Resume now, `braid resume --limit`). */
+/**
+ * `.braid/resumed.json`: per provider, when a resume was asked for by hand (Resume now, `braid resume --limit`); and per programme
+ * (`programme:<slug>` keys, 0086/C), when its hold was last let go, after which an older plan's own hold no longer reads.
+ */
 export function resumedFile(root: string): string {
   return join(mainCheckout(root), ".braid", "resumed.json");
 }

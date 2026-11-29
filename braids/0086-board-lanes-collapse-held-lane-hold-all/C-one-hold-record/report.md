@@ -9,15 +9,15 @@ What changed: a deliberate hold now lives in one place, `.braid/pauses.json`, an
   Two helpers build on it:
   - `withHolds` replaces `heldPauses` (now removed). It is what the board shows, and a hold wins over a limit record there.
   - `holdsAt` reads the file first, then applies `holdsOf`.
-- The Go stamp: `goProgramme`, and `goBraid` when it releases a programme's last tagged hold, write `programme:<slug>` with the time into `.braid/resumed.json`. That file already holds the hand-resume times, so there is no new store. After the stamp, the plan's own hold reads again only if its `hold:` time is newer. A plain `state: held` with no time never comes back.
+- The Go stamp: `goProgramme` (when it clears records or the plan's own hold still reads), `goBraid` when it releases a programme's last tagged hold, and `holdBraid` when a braid's own hold replaces it, write `programme:<slug>` with the time into `.braid/resumed.json`. A Go that lets go of nothing records nothing. That file already holds the hand-resume times, so there is no new store. After the stamp, the plan's own hold reads again only if its `hold:` time is newer. A plain `state: held` with no time never comes back.
 - Who reads it:
   - The board's signals (`src/board/inputs.ts`, with `released` from `src/board/signals.ts`). Through them the lanes and cards, the nudge, the reminders, the wake's `live` check and `routeOf`'s `paused` flag all read holds this way.
-  - The wake's `programmeHeld`, for the PM's `pm/<slug>` requests. It now reads through `withHolds` instead of the plan's `hold`/`state`.
+  - The wake's `programmeHeld`, for the PM's `pm/<slug>` requests. It now reads through `withHolds` instead of the plan's `hold`/`state`. A held programme with no open braid (held before its first braid, or between braids) can't be covered by a record, so there the plan's own hold counts while it still reads under the same release-time rule (D100).
   - The steerer's step 3, the limit pause. This fixes yd2t: a hold set only in the plan now stops the pause.
   - The steerer's timer resume: the limit record of a held braid waits for the hold to go.
   - `braid pause --provider`: refused for a braid held by a record or only by its plan.
   - The wake's `pausedNow`, `braid resume --limit` (one braid and `--all`), the board's `resume` action, and the paused flag in `braid start` and `braid accept`.
-- `braid resume <n>` on a limit record of a braid its plan still holds clears the record and says that the plan still holds the braid.
+- `braid resume <n>` on a braid its plan still holds (its own hold or a limit record) clears the record and says that the plan still holds the braid.
 - `braid check --plan`: a plan with `hold:` or `state: held` now gets a warning that names `braid pause --programme`. It is not an error.
 - New `readPlansSync` in `src/board/plans.ts`, so the synchronous CLI commands can read the plans.
 
@@ -40,11 +40,12 @@ Validation:
   - the steerer neither pauses nor resumes a braid held only by its plan (yd2t), the same for a programme record, and after the go it pauses again;
   - `braid pause --provider` refused under a plan hold;
   - against a plan hold: `braid resume --limit` (one braid and `--all`), the board's `resume` action (a braid and a programme), `pausedNow`, and `pausedOrHeld` (start and accept). Each of these fails if its `holdsOf` use is removed;
-  - a stale plan hold stays off after a Go and after the last single release, and a newer `hold:` reads again;
+  - a stale plan hold stays off after a Go, after the last single release and after a braid hold replaces the last tagged one, and a newer `hold:` reads again; a Go that changes nothing records no release;
+  - a held programme with no open braid (before its first braid, between braids) keeps its `pm/<slug>` request unwoken;
   - a wake and a reminder are skipped under a plan hold and under a programme record; a nudge is skipped under a programme record;
   - the older-shape and new-shape records read, the old `valid()` check passes, and an unknown `who` is ignored;
   - the `check --plan` warning, and the `--by` and `--waits-for` usage errors.
-- Gate (`npm run verify`): passes at this head, 1005 tests, 0 failed, about 37 minutes.
+- Gate (`npm run verify`): passes at this head, 1012 tests, 0 failed, about 21 minutes.
 
 Docs updated:
 - `docs/cli.md`: the commands table and Pauses.
@@ -60,10 +61,11 @@ Decisions:
   - a PM that writes a fresh `hold:` still holds;
   - it needs no new file.
 - On the board, a hold wins over a limit record, and the steerer and `braid resume --limit` leave that limit record waiting. This follows "a hold outlives a limit pause" (D90).
-- A programme's open braids are taken from the plan's row states (not `done` or `dropped`), the same rule the old `heldPauses` used. A held plan with no open braid no longer holds the PM's `pm/<slug>` requests, because a hold is per braid.
+- A programme's open braids are taken from the plan's row states (not `done` or `dropped`), the same rule the old `heldPauses` used.
 - An unknown `who` is ignored rather than dropping the record, so a later version's holder can't make this version lose the hold.
 
 Open:
+- The release stamp (`programme:<slug>` keys in `.braid/resumed.json`) is a stored-format addition; the coordinator is asking the PM (data: always ask). It is additive: older readers read only their provider keys and keep the others.
 - The programme card's status line in `src/board/programme.ts` still reads the plan's `hold` for its words. It also shows the words when every open braid is held, which covers a recorded programme hold. Its UI wording is left to 0086/D and 0086/G.
 - `braid resume --programme` on a damaged `pauses.json` says "no hold recorded" without naming the damage. `braid status` and the board already show the file's note. This is left as is.
 

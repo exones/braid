@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
 import { threadShort } from "../braids/logs.js";
-import { goBraid, goProgramme, holdBraid, holdProgramme, holdsAt, openBraids, planSaysHeld, type HoldInput } from "../braids/holds.js";
+import { goBraid, goProgramme, holdBraid, holdProgramme, holdsAt, openBraids, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
 import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, reasonOf, setPause, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { readPlansSync } from "../board/plans.js";
 import { pauseView, statusLine } from "../board/pause.js";
@@ -282,10 +282,11 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
     if (positionals.length !== 0 || values["limit"] === true) {
       throw new UsageError(RESUME_USAGE);
     }
-    const gone = goProgramme(root, programme, options.now ?? new Date());
     const plan = readPlansSync(root).find((p) => p.slug === programme)?.plan ?? null;
+    const planHeld = plan !== null && planHoldReads(programme, plan, releasedIn(root));
+    const gone = goProgramme(root, programme, options.now ?? new Date(), planHeld);
     const still = plan !== null && planSaysHeld(plan) ? " Its plan still says held: that no longer reads as a hold (a newer hold: would), and the PM should clear it (braid check --plan warns)." : "";
-    return gone.length === 0 ? `${programme}: no hold recorded for it${still === "" ? "; nothing changed" : "; let go of the hold its plan says."}${still}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${still}\n`;
+    return gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${still}\n`;
   }
   if (positionals.length !== 1) {
     throw new UsageError(RESUME_USAGE);
@@ -301,12 +302,11 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
     return plan === undefined ? `${braid} was not paused; nothing changed\n` : `${braid} is held by the plan of pm/${plan}, not by a record; nothing changed (the PM changes the plan, or records the hold with braid pause --programme ${plan} and lifts it with braid resume --programme ${plan})\n`;
   }
   const now = options.now ?? new Date();
-  if (cleared.reason === "hold") {
-    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}
-`;
-  }
-  const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
   const plan = holdsAt(root, readPlansSync(root), now).get(braid)?.programme;
   const still = plan === undefined ? "" : `; the plan of pm/${plan} still holds it (braid resume --programme ${plan} lets go of that)`;
+  if (cleared.reason === "hold") {
+    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${still}\n`;
+  }
+  const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
   return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`;
 }

@@ -24,8 +24,8 @@ export function markReleased(root: string, slug: string, at: Date): void {
   markResumed(root, [releaseKey(slug)], at);
 }
 
-/** Whether an older plan's own hold still reads: it says held, no record is tagged with it, and it is newer than the last Go. */
-function planHoldReads(slug: string, plan: Plan, released: Released): boolean {
+/** Whether an older plan's own hold still reads: it says held and is newer than the last Go (the caller checks for tagged records). */
+export function planHoldReads(slug: string, plan: Plan, released: Released = none): boolean {
   const gone = released(slug);
   return planSaysHeld(plan) && (gone === 0 || (plan.hold !== null && Date.parse(plan.hold.since) > gone));
 }
@@ -129,7 +129,13 @@ export function holdRecord(braid: string, h: HoldInput, programme?: string): Pau
 /** Holds one braid (`braid pause <n> --hold`, the board's card Hold): replaces any record of it, a limit pause too. */
 export function holdBraid(root: string, braid: string, h: HoldInput): { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" } {
   const record = holdRecord(braid, h);
-  return { record, done: setPause(root, record) };
+  const old = loadPauses(root).pauses.find((p) => p.braid === braid)?.programme;
+  const done = setPause(root, record);
+  // Replacing a programme's last tagged hold is its release too: the plan's older hold must not come back.
+  if (old !== undefined && !loadPauses(root).pauses.some((p) => p.programme === old)) {
+    markReleased(root, old, h.at);
+  }
+  return { record, done };
 }
 
 /**
@@ -186,13 +192,16 @@ export function holdProgramme(root: string, slug: string, braids: readonly strin
 
 /**
  * Lifts a programme's hold (`braid resume --programme`, the board's programme Go): clears the holds tagged with it, and no other
- * record, and marks the programme released, so an older plan's `hold:` / `state: held` no longer reads (a newer `hold:` does).
+ * record. When it cleared some, or `planHeld` (the plan's own hold still reads), it marks the programme released, so an older plan's
+ * `hold:` / `state: held` no longer reads (a newer `hold:` does). A Go that changes nothing records nothing.
  */
-export function goProgramme(root: string, slug: string, at: Date = new Date()): Pause[] {
+export function goProgramme(root: string, slug: string, at: Date = new Date(), planHeld = false): Pause[] {
   const gone = editPauses(root, (list) => {
     const out = list.filter((p) => reasonOf(p) === "hold" && p.programme === slug);
     return { next: out.length === 0 ? null : list.filter((p) => !out.includes(p)), out };
   });
-  markReleased(root, slug, at);
+  if (gone.length > 0 || planHeld) {
+    markReleased(root, slug, at);
+  }
   return gone;
 }
