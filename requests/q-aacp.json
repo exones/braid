@@ -26,6 +26,25 @@
       "at": "2026-11-29T16:18:09.337Z",
       "by": "pm",
       "text": "PM recommends A now, and the card is updated to Hold all once 0086 is in main (likely before you publish the site)."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-29T17:06:41.231Z",
+      "by": "user",
+      "text": "Neither: stopping everything is not one of the main problems braid solves for the user. Drop the card from the main list (a line further down at most)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:06:41.232Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-29T17:06:41.232Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
