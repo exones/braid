@@ -1,0 +1,25 @@
+{
+  "code": "q-u72w",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fix failed wakes for newly launched threads now?",
+  "context": "The website coordinator (0089) sat idle after I approved its plan: its request held its thread id without the \"mcp:\" prefix that T3 now gives to newly launched threads, so the board's wake failed. Every coordinator I launch from now on gets this kind of id, so their wakes would fail the same way until it's fixed. For now I've told 0089 to pass its full id.\n\nThe fix: braid ask, handover and review check the thread id against T3's thread list (add the missing prefix, or refuse an id T3 doesn't know); a \"not delivered\" wake also tells the PM.\n\n- A: fix it now in a small PR outside any braid (a helper, about an hour); you merge it.\n- B: fold it into P36, after 0086.\n- C: leave it; I work around it by giving each coordinator its full id.\n\nPM recommends A: it breaks the \"requests always reach their reader\" promise.",
+  "options": [
+    "A: fix now, small PR",
+    "B: fold into P36",
+    "C: leave it, work around"
+  ],
+  "words": "humble guitar",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-29T15:23:29.884Z",
+      "by": "pm"
+    }
+  ]
+}
