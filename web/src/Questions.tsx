@@ -54,6 +54,7 @@ function Head({ q, children }: { q: TaggedQuestion; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <CodeChip code={q.handle} />
+      {q.held !== null && <Mark tone="bg-sky-600">⏸ {q.held.as}</Mark>}
       {q.escalated !== null && <Mark tone="bg-red-600">⚠ escalated</Mark>}
       <span className="ml-auto whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
       {children}
@@ -68,6 +69,11 @@ function Who({ q }: { q: { readonly project: string; readonly who: string } }) {
       <span>{q.who}</span>
     </div>
   );
+}
+
+/** A request on a held or paused braid: who holds it, whether it pushed, and when the answer is acted on. */
+function HeldNote({ q }: { q: TaggedQuestion }) {
+  return q.held === null ? null : <div className="mt-1 rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-900">{q.held.note}</div>;
 }
 
 /** What answering unblocks: `blocks 0072/B · decide`; a programme's own request stops its programme. */
@@ -113,13 +119,14 @@ const AnswerButton = ({ onClick, disabled = false }: { onClick: () => void; disa
 
 function Row({ q, onOpen, onClose }: { q: TaggedQuestion; onOpen: () => void; onClose: Close }) {
   const { send, at, disabled, done, sending } = useRequestSend(q.project, q.handle);
-  const tone = q.rank === "look" ? "border-l-slate-400 bg-white" : q.escalated !== null ? "border-red-600 bg-red-50" : "border-l-amber-500 bg-white";
+  const tone = q.rank === "look" ? "border-l-slate-400 bg-white" : q.escalated !== null ? "border-red-600 bg-red-50" : q.held !== null ? "border-l-sky-600 bg-white" : "border-l-amber-500 bg-white";
   return (
     <div data-question={q.handle} onClick={onOpen} className={`mb-1.5 cursor-pointer rounded-lg border border-l-[3px] border-slate-200 px-2.5 py-1.5 hover:border-blue-600 ${tone}`}>
       <Head q={q} />
       <button type="button" aria-expanded={false} className="my-0.5 block w-full cursor-pointer text-left text-[13.5px] font-semibold">{q.text}</button>
       <Who q={q} />
       <Blocks q={q} />
+      <HeldNote q={q} />
       <MergeLine q={q} />
       <div className="mt-1.5 flex flex-wrap justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
         {!done && (
@@ -180,6 +187,7 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
       <div className="mt-1.5"><Who q={q} /></div>
       <Blocks q={q} />
       {q.escalated !== null && <div className="text-[11.5px] text-red-800">{q.escalated}.</div>}
+      <HeldNote q={q} />
       {q.context !== null && (
         <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
           <button type="button" aria-expanded={context} onClick={() => setContext(!context)} className="block w-full cursor-pointer text-left text-[11.5px] font-bold uppercase tracking-wide text-slate-500 max-md:min-h-11">

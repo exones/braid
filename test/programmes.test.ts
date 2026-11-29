@@ -264,7 +264,7 @@ test("done, stopped and held programmes never stall; an open PM request shows in
   const plainHeld = one({ lines: ["state: held", "hold:"], seen: long }).p;
   assert.deepEqual([plainHeld.section, plainHeld.need], ["working", null], "state: held with no words");
   const pause = { braid: "0001", reason: "limit", provider: "Claude", window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: ago(-30), task: null, thread: PM, by: "pm", at: ago(5) };
-  const paused = one({ cards: [card("0001", { pause: {} }), card("0002", { pause: {} })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
+  const paused = one({ cards: [card("0001", { pause: { record: {} } }), card("0002", { pause: { record: {} } })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
   assert.equal(paused.section, "working", "every open braid paused counts as held");
   assert.equal(paused.paused, true);
   assert.equal(paused.need, null);
@@ -292,7 +292,7 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const sig = { now: NOW, requests: new Map(), alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm, plans, pauses };
   const board = model.toBoard("agento", [braid], gh(), t3("idle"), sig);
   const c = board.braids[0];
-  assert.equal(c.lane, "In Progress", "not stalled");
+  assert.equal(c.lane, "Held", "not stalled");
   assert.equal(c.pause.text, "Held: “wait for the account”");
   assert.equal(c.programme, "ios-beta", "the 🧭 tag");
   assert.equal(board.programmes[0].hold.words, "wait for the account");
@@ -301,7 +301,7 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const barePauses = withHolds(bare, new Map(), NOW);
   assert.deepEqual([barePauses.get("0001").reason, barePauses.get("0001").words, barePauses.get("0001").at], ["hold", null, NOW.toISOString()]);
   const shown = model.toBoard("agento", [braid], gh(), t3("idle"), { ...sig, plans: bare, pauses: barePauses, alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm });
-  assert.equal(shown.braids[0].lane, "In Progress", "not stalled");
+  assert.equal(shown.braids[0].lane, "Held", "not stalled");
   assert.notEqual(shown.braids[0].pause, null, "paused");
   assert.equal(shown.programmes[0].status, "On hold: the plan says held");
 });

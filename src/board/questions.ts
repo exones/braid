@@ -4,6 +4,7 @@
 import { actOf, age, askerOf, closing, handleOf, isWait, outcomeOf, programmeOf, retryable, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
 import type { Github } from "./github.js";
 import { linkOfThread, mergeOf, type BraidCard, type MergeInfo, type Signals } from "./model.js";
+import { heldMark, heldNote } from "./pause.js";
 import { routeOf, viaNote } from "./pm.js";
 import { programmeOfBraid, type Programme } from "./programme.js";
 import { rankQuestions, type Rank } from "./question-list.js";
@@ -27,6 +28,8 @@ export interface Question {
   readonly rank: Rank;
   /** Why it reached the user, when it escalated (the PM didn't answer, or is gone); null otherwise. */
   readonly escalated: string | null;
+  /** The braid is held or paused: the mark and its line; null otherwise. */
+  readonly held: { readonly as: "held" | "paused"; readonly note: string } | null;
   /** The PM's note with a forward. */
   readonly note: string | null;
   /** When it reached the user (ISO), and how long ago (`35m`). */
@@ -135,6 +138,8 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
     const blocks = slug === null ? (sig.unblocks?.(r) ?? []) : [];
     const title = slug === null ? titleOf(byId, r.id) : (programmes.find((p) => p.slug === slug)?.title ?? slug);
     const review = r.kind === "review" && r.pr !== undefined ? r.pr : null;
+    const pause = slug === null ? sig.pauses?.get(r.id.slice(0, 4)) : undefined;
+    const mark = pause === undefined ? null : heldMark(pause, r.forwarded !== undefined);
     return [{
       code: r.code,
       handle: handleOf(r),
@@ -147,6 +152,7 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
       blocks,
       rank: rankOf(r, escalated !== null, blocks, byId),
       escalated,
+      held: pause === undefined || mark === null ? null : { as: mark.as, note: heldNote(pause, mark, sig.now) },
       note: via === "forwarded" ? (r.note ?? null) : null,
       since,
       age: age(since, sig.now),

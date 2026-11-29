@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog, Tabs, Tooltip } from "radix-ui";
 import { ROLES } from "../../src/braids/roles.ts";
 import { ContextBox, Md } from "./Md.tsx";
@@ -77,6 +77,7 @@ const LANE_DOT: Record<Lane, string> = {
   "To Do": "bg-slate-300",
   "In Progress": "bg-blue-600",
   "In Review": "bg-violet-600",
+  Held: "bg-sky-600",
   Waiting: "bg-amber-500",
   Done: "bg-green-600",
 };
@@ -243,14 +244,36 @@ function PauseLine({ pause }: { pause: PauseView }) {
   );
 }
 
+/** A Held card's box: who held it, since when, why, what it waits for and the replies; a limit pause says its provider window and when it resumes. */
+function HeldBox({ pause }: { pause: PauseView }) {
+  const hold = pause.hold;
+  if (hold === undefined) {
+    return <PauseLine pause={pause} />;
+  }
+  return (
+    <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${PAUSE_TONE[pause.state].box}`}>
+      <b>⏸ Held by {hold.who}</b> · since {hold.since}
+      <br />
+      <span className="break-words">{hold.words === null ? "The plan says held" : `“${hold.words}”`}</span>
+      {hold.waitsFor !== null && <small className="mt-px block break-words text-[11px] text-slate-500">waits for: {hold.waitsFor}</small>}
+      {hold.replies !== "" && <small className="mt-px block text-[11px] text-slate-500">{hold.replies}</small>}
+    </div>
+  );
+}
+
+/** The mark of a request on a held or paused braid. */
+export function HeldChip({ as }: { as: "held" | "paused" }) {
+  return <span className="mr-1 whitespace-nowrap rounded-full bg-sky-600 px-1.5 text-[10.5px] font-bold uppercase text-white">{as}</span>;
+}
+
 /** The card's line for a request the PM is handling: it keeps the lane the item's other state gives. */
 function PmLine({ pm }: { pm: PmHandling }) {
   return (
     <div className="mt-1.5 rounded-md border-l-[3px] border-teal-700 bg-teal-50 px-1.5 py-1 text-[12.5px] leading-snug text-teal-900">
-      🧭 {pm.text}
+      {pm.held !== undefined && <HeldChip as={pm.held.as} />}🧭 {pm.text}
       <ContextBox text={pm.context} note={pm.note} />
       <small className="mt-px block text-[11px] text-slate-500">
-        {pm.forwarded === true ? `the PM asked you ${pm.age} ago · it pushes from the PM's thread` : `to the PM ${pm.age} ago · no push; it comes to you if the PM doesn't answer`}
+        {pm.forwarded === true ? `the PM asked you ${pm.age} ago · ${pm.held?.quiet === true ? `no push while ${pm.held.as}` : "it pushes from the PM's thread"}` : `to the PM ${pm.age} ago · no push; it comes to you if the PM doesn't answer`}
       </small>
     </div>
   );
@@ -282,9 +305,11 @@ function NeedLine({ need, braid = false, className = "", footer }: { need: Need;
     braid && need.more > 0 ? `+${need.more} more in strands` : null,
     braid ? (need.who === null ? "braid, no strand involved" : `strand ${need.who}`) : null,
     ageText(need) === "" ? null : ageText(need),
+    need.held?.quiet === true ? `no push while ${need.held.as}` : null,
   ].filter((p) => p !== null);
   return (
     <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${toneOf(need)} ${className}`}>
+      {need.held !== undefined && <HeldChip as={need.held.as} />}
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       {need.failure === undefined ? need.text : <FailureWords kind={need.failure.kind} short={need.text} full={need.failure.full} />}
       <ContextBox text={need.context} />
@@ -930,7 +955,7 @@ function Actions({ id, lane, thread, threadRole = null, coordinator = null, merg
       <OpenThread id={id} link={thread} role={threadRole} />
       <OpenThread id={id} link={coordinator} coordinator />
       {start !== null && <StartButton id={id} start={start} {...(onLaunched === undefined ? {} : { onLaunched })} />}
-      {(lane === "In Review" || (lane === "Waiting" && merge !== null)) && <MergeButton id={id} merge={merge} />}
+      {(lane === "In Review" || ((lane === "Waiting" || lane === "Held") && merge !== null)) && <MergeButton id={id} merge={merge} />}
     </span>
   );
 }
@@ -1016,7 +1041,8 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
           </span>
         </div>
       )}
-      {details && !open && (braid.lane === "Waiting" || braid.lane === "In Review") && <BraidNeeds braid={braid} asksDone={asksDone} />}
+      {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} />}
+      {details && !open && (braid.lane === "Waiting" || braid.lane === "In Review" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
       {!open && asking.map((s) => (
         <div key={s.id}>
           {s.need !== null && <ItemNeeds id={s.id} need={{ ...s.need, who: s.id }} asks={s.asks} merge={s.merge} braid />}
@@ -1025,7 +1051,6 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       {details && !open && braid.pm !== null && <PmLine pm={braid.pm} />}
       {details && !open && braid.waits.map((w) => <WaitLine key={w.code} row={w} />)}
       {details && !open && braid.strands.filter((s) => s.waitingOn !== null).map((s) => <ParkedLine key={s.id} strand={s} name />)}
-      {details && !open && braid.pause !== null && (braid.lane === "In Progress" || braid.lane === "To Do") && <PauseLine pause={braid.pause} />}
       {open && (
         <div className="mt-2 border-t border-dashed border-slate-200 pt-1">
           {braid.strands.map((s) => (
@@ -1283,7 +1308,7 @@ function InboxPage({ inbox }: { inbox: MergedInbox }) {
   );
 }
 
-const SHORT_LABEL: Record<Lane, string> = { Waiting: "Needs you", "In Review": "Review", "In Progress": "Working", "To Do": "To Do", Done: "Done" };
+const SHORT_LABEL: Record<Lane, string> = { Waiting: "Needs you", "In Review": "Review", "In Progress": "Working", Held: "Held", "To Do": "To Do", Done: "Done" };
 
 /** Touches starting within this many px of the left or right screen edge are the browser's back and forward gestures, not swipes. */
 const EDGE = 30;
@@ -1292,8 +1317,8 @@ const EDGE = 30;
 const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" }));
 
 /**
- * The Done lane: collapsed by default; opened, the 10 newest braids as rows, newest first by the day they became
- * Done, and Show more for the next 10.
+ * The Done lane's body: opened, the 10 newest braids as rows, newest first by the day they became Done, and Show more for
+ * the next 10. On a phone, where lanes don't collapse, its own button opens and closes it.
  */
 function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open: boolean; setOpen: (open: boolean) => void }) {
   const tagged = useContext(ScopeContext).tagged;
@@ -1304,11 +1329,6 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-6 w-full cursor-pointer items-center gap-1 rounded-md px-1 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase max-md:min-h-11 md:hidden">
         <span aria-hidden>{open ? "▾" : "▸"}</span> {open ? "Hide" : "Show"} done{!open && cards.some(stillAsks) ? ` · ${cards.filter(stillAsks).length} asking you` : ""}
       </button>
-      {open && (
-        <button type="button" aria-expanded onClick={() => setOpen(false)} className="mb-1 flex min-h-6 w-full cursor-pointer items-center gap-1 rounded-md px-1 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase max-md:hidden">
-          <span aria-hidden>▾</span> Hide done
-        </button>
-      )}
       {open && (
         <div>
           {rows.slice(0, shown).map((b) => (
@@ -1343,14 +1363,65 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
   );
 }
 
+/** The lanes open until the user chooses otherwise: only where the user is needed. */
+const OPEN_LANES: readonly Lane[] = ["Waiting", "In Review"];
+
+/** Which lanes are open (from `md` up), remembered per lane in this browser. */
+function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
+  const [stored, store] = useRemembered("braid-lanes", "{}");
+  const chosen = useMemo((): Partial<Record<Lane, boolean>> => {
+    try {
+      const parsed: unknown = JSON.parse(stored);
+      return typeof parsed === "object" && parsed !== null ? (parsed as Partial<Record<Lane, boolean>>) : {};
+    } catch {
+      return {};
+    }
+  }, [stored]);
+  return [(lane) => chosen[lane] ?? OPEN_LANES.includes(lane), (lane, open) => store(JSON.stringify({ ...chosen, [lane]: open }))];
+}
+
+/** A collapsed lane: a narrow strip with its dot, count and name; a click opens it. */
+function LaneStrip({ lane, cards, onOpen }: { lane: Lane; cards: readonly TaggedCard[]; onOpen: () => void }) {
+  const asking = lane === "Done" ? cards.filter(stillAsks).length : 0;
+  return (
+    <button type="button" aria-expanded={false} title={`Open ${LANE_LABEL[lane]}`} onClick={onOpen} className="flex min-h-48 w-full cursor-pointer flex-col items-center gap-2 rounded-xl bg-slate-200/70 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-300/70 max-md:hidden">
+      <LaneDot lane={lane} />
+      <span className={lane === "Waiting" && cards.length > 0 ? "rounded-full bg-amber-500 px-1.5 text-white" : ""}>{cards.length}</span>
+      {asking > 0 && <span title="Done braids with an open question" className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">? {asking}</span>}
+      <span className="[writing-mode:vertical-rl]">{LANE_LABEL[lane]}</span>
+    </button>
+  );
+}
+
+/** The Held lane: the deliberate holds, then the braids paused for a limit, each under its own heading. */
+function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; details: boolean }) {
+  const limit = cards.filter((b) => b.pause !== null && b.pause.hold === undefined);
+  const groups = [
+    ["On hold", cards.filter((b) => !limit.includes(b))],
+    ["Paused for a limit", limit],
+  ] as const;
+  return (
+    <>
+      {groups.map(([name, list]) =>
+        list.length === 0 ? null : (
+          <div key={name}>
+            <h4 className="mx-1 mb-1.5 mt-1 text-[11px] font-semibold text-slate-500">{name} · {list.length}</h4>
+            {list.map((b) => <Card key={`${b.project}/${b.id}`} braid={b} details={details} />)}
+          </div>
+        ),
+      )}
+    </>
+  );
+}
+
 /**
- * The lanes. From `md` up all five stand side by side; on a phone a tab bar with counts shows one lane at a time
- * (Needs You first), and swiping left or right moves to the next or previous lane.
+ * The lanes. From `md` up they stand side by side, each collapsing to a strip from its header; on a phone a tab bar with
+ * counts shows one lane at a time (Needs You first), and swiping left or right moves to the next or previous lane.
  */
 function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[] }; details: boolean }) {
   const [active, setActive] = useState<Lane>(data.lanes[0] ?? "Waiting");
-  const [doneOpen, setDoneOpen] = useState(false);
-  const stripped = !doneOpen && data.lanes.includes("Done");
+  const [isOpen, setOpen] = useOpenLanes();
+  const columns = data.lanes.map((lane) => (isOpen(lane) ? "minmax(0,1fr)" : "3rem")).join(" ");
   const touch = useRef<{ x: number; y: number } | null>(null);
   const move = (by: number) => {
     const next = data.lanes[data.lanes.indexOf(active) + by];
@@ -1376,7 +1447,8 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
         ))}
       </div>
       <div
-        className={`grid items-start gap-3 p-4 max-md:grid-cols-1 max-md:px-3.5 ${stripped ? "grid-cols-[repeat(4,minmax(0,1fr))_3rem]" : "grid-cols-5"}`}
+        style={{ "--lanes": columns } as CSSProperties}
+        className="grid grid-cols-[var(--lanes)] items-start gap-3 p-4 max-md:grid-cols-1 max-md:px-3.5"
         onTouchStart={(e) => {
           const t = e.touches[0];
           // A touch that starts at a screen edge is the browser's back or forward gesture, not a swipe.
@@ -1393,26 +1465,29 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
       >
         {data.lanes.map((lane) => {
           const cards = data.braids.filter((b) => b.lane === lane);
-          if (lane === "Done" && stripped) {
-            return (
-              <section key={lane} aria-label={LANE_LABEL[lane]} className={`max-md:min-h-48 max-md:rounded-xl max-md:bg-slate-200/70 max-md:p-2.5 ${lane === active ? "" : "max-md:hidden"}`}>
-                <button type="button" aria-expanded={false} onClick={() => setDoneOpen(true)} className="flex min-h-48 w-full cursor-pointer flex-col items-center gap-2 rounded-xl bg-slate-200/70 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-300/70 max-md:hidden">
-                  <LaneDot lane={lane} />
-                  <span>{cards.length}</span>
-                  {cards.some(stillAsks) && <span title="Done braids with an open question" className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">? {cards.filter(stillAsks).length}</span>}
-                  <span className="[writing-mode:vertical-rl]">{LANE_LABEL[lane]}</span>
-                </button>
-                <div className="md:hidden"><DoneLane cards={cards} open={false} setOpen={setDoneOpen} /></div>
-              </section>
+          const open = isOpen(lane);
+          // A collapsed lane is a strip from `md` up; a phone's tab always shows its lane (Done has its own button there).
+          const body =
+            lane === "Done" ? (
+              <DoneLane cards={cards} open={open} setOpen={(on) => setOpen(lane, on)} />
+            ) : lane === "Held" ? (
+              <HeldLane cards={cards} details={details} />
+            ) : (
+              cards.map((b) => <Card key={`${b.project}/${b.id}`} braid={b} details={details} />)
             );
-          }
           return (
-            <section key={lane} aria-label={LANE_LABEL[lane]} className={`min-h-48 rounded-xl bg-slate-200/70 p-2.5 ${lane === active ? "" : "max-md:hidden"}`}>
-              <h3 className="mx-1 mb-2.5 mt-0.5 flex justify-between text-xs font-semibold uppercase tracking-wide text-slate-500 max-md:hidden">
-                <span className="flex items-center gap-1.5"><LaneDot lane={lane} />{LANE_LABEL[lane]}</span>
-                <span>{cards.length}</span>
-              </h3>
-              {lane === "Done" ? <DoneLane cards={cards} open={doneOpen} setOpen={setDoneOpen} /> : cards.map((b) => <Card key={`${b.project}/${b.id}`} braid={b} details={details} />)}
+            <section key={lane} aria-label={LANE_LABEL[lane]} className={`min-w-0 ${open ? "min-h-48 rounded-xl bg-slate-200/70 p-2.5" : "max-md:min-h-48 max-md:rounded-xl max-md:bg-slate-200/70 max-md:p-2.5"} ${lane === active ? "" : "max-md:hidden"}`}>
+              {open ? (
+                <h3 className="mb-2.5 mt-0.5 max-md:hidden">
+                  <button type="button" aria-expanded title={`Collapse ${LANE_LABEL[lane]}`} onClick={() => setOpen(lane, false)} className="flex w-full cursor-pointer justify-between rounded-md px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-300/60">
+                    <span className="flex items-center gap-1.5"><LaneDot lane={lane} />{LANE_LABEL[lane]}</span>
+                    <span>{cards.length} <span aria-hidden>«</span></span>
+                  </button>
+                </h3>
+              ) : (
+                <LaneStrip lane={lane} cards={cards} onOpen={() => setOpen(lane, true)} />
+              )}
+              {open ? body : <div className="md:hidden">{body}</div>}
             </section>
           );
         })}
@@ -1479,12 +1554,13 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
       {!item.id.includes("/") && item.braid.coordinator?.warning != null && <Warn>{item.braid.coordinator.warning}</Warn>}
       {banners.map((need) => (
         <div key={need.code ?? need.text} className={`my-3.5 max-w-[75ch] rounded-lg border-l-[3px] px-3.5 py-2.5 ${toneOf(need)}`}>
-          <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "In Review" ? "To review" : "Needs you"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
+          <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "In Review" ? "To review" : item.lane === "Held" ? "Held" : "Needs you"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
+          {need.held !== undefined && <HeldChip as={need.held.as} />}
           {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
           {need.text}
           {need === banners[0] && also !== undefined && <div className={`mt-2 rounded-md border-l-[3px] px-1.5 py-1 ${toneOf(also)}`}>{also.text}</div>}
           {need.code !== undefined && <div className="mt-2 flex flex-wrap items-center gap-1.5"><AskingLink link={need.asking ?? null} /><span className="text-[11px] text-slate-500">Say <b>{need.handle ?? need.code}</b> in any thread to refer to it.</span></div>}
-          <div className="mt-1.5 text-[11px] text-slate-500">{need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : item.lane === "In Review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
+          <div className="mt-1.5 text-[11px] text-slate-500">{item.lane === "Held" ? (need.code === undefined && need.kind !== "review" ? "The braid deals with it after Go or its resume." : "Answer or merge now; the braid acts on it after Go or its resume.") : need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : item.lane === "In Review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
         </div>
       ))}
       <SeveralAsks asks={item.asks.filter((n) => n.by !== "pm")} />
@@ -1821,7 +1897,7 @@ function readiness(info: ProjectInfo): { tone: Tone; text: string; age: string }
 
 const TONE: Record<Tone, string> = { ok: "text-green-800", nr: "text-amber-800", fail: "font-semibold text-red-800", none: "text-slate-500" };
 const TONE_MARK: Record<Tone, string> = { ok: "✓", nr: "▲", fail: "✕", none: "…" };
-const LANES_ORDER: readonly Lane[] = ["Waiting", "In Review", "In Progress", "To Do", "Done"];
+const LANES_ORDER: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"];
 
 function ReadinessText({ info }: { info: ProjectInfo }) {
   const r = readiness(info);
@@ -1834,7 +1910,7 @@ function ReadinessText({ info }: { info: ProjectInfo }) {
   );
 }
 
-/** The five lane counts of a project. */
+/** The lane counts of a project. */
 function LaneCounts({ info }: { info: ProjectInfo }) {
   return (
     <span className="flex flex-wrap gap-1.5">
@@ -2161,6 +2237,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
   const { head, options } = optionLines(rest);
   return (
     <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-950">
+      {need.held !== undefined && <HeldChip as={need.held.as} />}
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       <b>{lead}</b> {head}
       {need.code !== undefined && <AskingLink link={need.asking ?? null} />}

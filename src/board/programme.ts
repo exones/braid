@@ -103,6 +103,15 @@ const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwar
  * that is alive though waiting (idle, neither failed nor archived), or with the PM handling it.
  */
 function runs(card: BraidCard, t3: T3): boolean {
+  // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
+  // reach everyone counts, while something of the braid is in fact busy.
+  if (card.lane === "Held") {
+    return false;
+  }
+  if (card.pause !== null && card.lane !== "Done") {
+    const outcome = card.pause.record.replies?.outcome;
+    return (outcome === "failed" || outcome === "partial") && busy(card, t3);
+  }
   if (busy(card, t3)) {
     return true;
   }
@@ -190,7 +199,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const forwards: Forward[] = over
     ? []
     : forwardedOf(sig, t3, read).flatMap((r) => {
-        return braids.includes(r.id.slice(0, 4)) ? [{ id: r.id, title: titleOf(cards, r.id), need: needOfForward(r, sig.now, t3, sig.unblocks?.(r) ?? []), ...(r.head === undefined ? {} : { head: r.head }), ...(r.note === undefined ? {} : { note: r.note }) }] : [];
+        return braids.includes(r.id.slice(0, 4)) ? [{ id: r.id, title: titleOf(cards, r.id), need: needOfForward(r, sig.now, t3, sig.unblocks?.(r) ?? [], sig), ...(r.head === undefined ? {} : { head: r.head }), ...(r.note === undefined ? {} : { note: r.note }) }] : [];
       });
   const holds = over || held || asked !== null || forwards.length > 0 ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.

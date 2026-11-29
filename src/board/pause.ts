@@ -50,6 +50,46 @@ export function usage(p: Pause): string {
   return [p.provider, p.label, p.usedPercent === null ? null : `${percent(leftOf(p.usedPercent))}% left`].filter((s) => s !== null).join(" ");
 }
 
+/** Who holds: `you`, `the PM of ios-beta`, `the coordinator`; a record without `who` reads by the kind of thread that recorded it. */
+export function holderOf(p: Pause): string {
+  const holder = p.who ?? p.by;
+  if (holder === "user") {
+    return p.programme === undefined ? "you" : `you, with ${p.programme}`;
+  }
+  return holder === "pm" ? `the PM${p.programme === undefined ? "" : ` of ${p.programme}`}` : holder === "board" ? "the board" : "the coordinator";
+}
+
+/** A request on a held or paused braid. `quiet`: the PM forwarded it, so no push is sent until the resume. */
+export interface HeldMark {
+  readonly as: "held" | "paused";
+  readonly quiet: boolean;
+}
+
+export const heldMark = (p: Pause, forwarded: boolean): HeldMark => ({ as: reasonOf(p) === "hold" ? "held" : "paused", quiet: forwarded });
+
+/** The Questions panel's line under a request on a held or paused braid. */
+export function heldNote(p: Pause, mark: HeldMark, now: Date): string {
+  const lead = mark.as === "held" ? `Held by ${holderOf(p)} since ${clock(p.at, now)}${(p.words ?? "").trim() === "" ? "" : ` for “${p.words}”`}` : `Paused for a limit since ${clock(p.at, now)}`;
+  return `${lead} · ${mark.quiet ? "no push while it lasts · " : ""}the braid acts on your answer after ${mark.as === "held" ? "Go" : "it resumes"}`;
+}
+
+/** What a Held card says of a deliberate hold, besides the pause line. */
+export interface HoldView {
+  readonly who: string;
+  readonly since: string;
+  /** The hold's words; null for a plan's `state: held`, which has none. */
+  readonly words: string | null;
+  readonly waitsFor: string | null;
+  /** `3 of 3 threads answered Held`, or the settled count with who didn't answer, and what still works; empty when nothing was sent. */
+  readonly replies: string;
+}
+
+function holdView(p: Pause, now: Date): HoldView {
+  const r = p.replies;
+  const replies = r === undefined || r.total === 0 ? "" : r.outcome === "pausing" || r.noAnswer.length === 0 ? `${r.got.length} of ${r.total} thread${r.total === 1 ? "" : "s"} answered Held` : repliesText(r).replace(/^paused/, "held");
+  return { who: holderOf(p), since: clock(p.at, now), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null, replies: `${replies}${stopNote(p)}`.replace(/^ · /, "") };
+}
+
 /** What a card, a strand row and `braid status` show of a pause. */
 export interface PauseView {
   /** `paused`: sky; `pausing`: sky, while the board counts the replies; `due` (also once `over`, or an agent that didn't answer): amber. */
@@ -60,6 +100,8 @@ export interface PauseView {
   /** The smaller line: who paused and when, or when it reads Stalled. */
   readonly note: string;
   readonly record: Pause;
+  /** A deliberate hold's parts; absent for a limit pause. */
+  readonly hold?: HoldView;
 }
 
 /**
@@ -77,8 +119,8 @@ export function resumeMode(p: Pause): "direct" | "pm" | "pauser" | null {
   return (p.targets ?? []).some((t) => t.kind === "pm") ? "pm" : "direct";
 }
 
-/** Whether a braid's card carries ▶ Resume now: a paused braid in To Do, Working or Needs You (a failed or partial pause keeps its record there). */
-export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "In Progress" || lane === "To Do" || lane === "Waiting");
+/** Whether a braid's card carries ▶ Resume now: a paused braid in Held, or in Needs You (a failed or partial pause keeps its record there). */
+export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "Held" || lane === "Waiting");
 
 /** Who a resume asks: `the PM` or `the coordinator`. */
 export const askWho = (p: Pause): string => (resumeMode(p) === "pm" || (p.by === "pm" && resumeMode(p) === "pauser") ? "the PM" : "the coordinator");
@@ -127,7 +169,8 @@ export function stopNote(p: Pause): string {
 }
 
 export function pauseView(p: Pause, now: Date): PauseView {
-  const v = baseView(p, now);
+  const base = baseView(p, now);
+  const v = reasonOf(p) === "hold" ? { ...base, hold: holdView(p, now) } : base;
   const extra = stopNote(p);
   return extra === "" ? v : { ...v, note: `${v.note}${extra}` };
 }
@@ -137,7 +180,7 @@ function baseView(p: Pause, now: Date): PauseView {
   if (reasonOf(p) === "hold") {
     const r = p.replies;
     const replies = r === undefined || r.total === 0 ? "" : r.outcome === "pausing" ? ` · ${r.got.length} of ${agentsWord(r.total)} answered so far` : ` · ${repliesText(r).replace(/^paused/, "held")}`;
-    return { state: r?.outcome === "partial" || r?.outcome === "failed" ? "due" : "paused", phase, text: heldText(p), note: `held by ${who(p)} since ${clock(p.at, now)}${replies}`, record: p };
+    return { state: r?.outcome === "partial" || r?.outcome === "failed" ? "due" : "paused", phase, text: heldText(p), note: `held by ${holderOf(p)} since ${clock(p.at, now)}${replies}`, record: p };
   }
   const resuming = resumingView(p, phase, now);
   if (resuming !== null) {
@@ -217,7 +260,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
   const p = view.record;
   const thread = p.thread.slice(0, 8);
   if (reasonOf(p) === "hold") {
-    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${who(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
+    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
   }
   const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` with ${percent(leftOf(p.usedPercent))}% left`}`;
   const command = `braid resume ${p.braid}`;

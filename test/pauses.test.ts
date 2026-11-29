@@ -183,19 +183,19 @@ const LONG_AGO = "2026-11-21T10:00:00.000Z";
 const signals = (now: Date, pauses: Map<string, unknown> | undefined) => ({ now, requests: new Map(), alarm: (_id: string, _r: string, holds: boolean | null) => (holds === true ? LONG_AGO : null), pauses });
 const card = (now: Date, p = record({ braid: "0026" })) => model.toBoard("t", braids, gh, t3, signals(now, new Map([["0026", p]]))).braids[0];
 
-test("a paused braid isn't stalled: it stays Working with its pause until 25 min past its resume, then is stalled naming the pause", () => {
+test("a paused braid isn't stalled: it is Held with its pause until 25 min past its resume, then is stalled naming the pause", () => {
   const p = record({ braid: "0026" });
   const at = (min: number) => new Date(Date.parse(p.resumeAt) + min * 60_000);
   const none = model.toBoard("t", braids, gh, t3, signals(at(0), undefined)).braids[0];
   assert.equal(none.lane, "Waiting", "without a pause the same braid is stalled");
   assert.equal(none.pause, null);
   const paused = card(at(-30));
-  assert.equal(paused.lane, "In Progress");
+  assert.equal(paused.lane, "Held");
   assert.equal(paused.reason, null);
   assert.equal(paused.pause.state, "paused");
   assert.equal(paused.strands[0].pause.state, "paused");
   const due = card(at(20));
-  assert.equal(due.lane, "In Progress", "still not stalled while the resume is only overdue");
+  assert.equal(due.lane, "Held", "still not stalled while the resume is only overdue");
   assert.equal(due.pause.state, "due");
   const over = card(at(30));
   assert.equal(over.lane, "Waiting");

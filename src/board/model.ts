@@ -9,7 +9,7 @@ import { NO_INBOX, type InboxData } from "./inbox.js";
 import { actOf, age, askerOf, handleOf, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
-import { clock, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type PauseView } from "./pause.js";
+import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type HeldMark, type PauseView } from "./pause.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
 import { forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
 import type { PlanRead } from "./plans.js";
@@ -18,8 +18,8 @@ import { decidedOf, questionsOf, type Decided, type Question } from "./questions
 import type { LimitsView } from "./limits.js";
 import { t3codeUrl } from "./marks.js";
 
-/** Left to right, what needs the user most first. The board shows Waiting as Needs You, In Review as To Review, In Progress as Working. */
-export const LANES = ["Waiting", "In Review", "In Progress", "To Do", "Done"] as const;
+/** Left to right, what needs the user most first. The board shows Waiting as Needs You, In Review as To Review, In Progress as Working. Held: braids under a hold or a limit pause. */
+export const LANES = ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"] as const;
 export type Lane = (typeof LANES)[number];
 
 /** What an item shows as the reason it is on the user's side: a request's kind (`look`: a look request or an FYI, which blocks nothing), or a broke alarm. */
@@ -69,6 +69,8 @@ export interface Need {
   readonly asking?: string | null;
   /** Why the stalled thread failed: `text` is then its few words, and the card shows its icon and, in a tooltip, `full`. */
   readonly failure?: Pick<Failure, "kind" | "full">;
+  /** The braid is held or paused for a limit; `quiet`: a request the PM forwarded, which pushes only after the resume. */
+  readonly held?: HeldMark;
   /** A second need shown under this one: a broken wait (past its estimate, or a gone addressee) on a braid that also has a question open; both need the user. */
   readonly also?: Need;
 }
@@ -261,7 +263,7 @@ export interface ItemDetail {
 }
 
 /** The lane a stored status shows in. Outline shows in To Do. */
-export function laneOfStatus(status: Status): Lane {
+export function laneOfStatus(status: Status): Exclude<Lane, "Held"> {
   return status === "Outline" || status === "To Do" ? "To Do" : status;
 }
 
@@ -410,10 +412,16 @@ function needOfRequest(r: Request, now: Date, routed: Routed, t3: T3, blocks: re
   return { kind: r.kind, text: r.kind === "action" ? `${ACTION_WORDS} ${text}` : text, verb: "asked", age: age(r.at, now), since: r.at, key: r.key ?? null, pr: r.pr ?? null, who: null, more: 0, link: linkOfThread(t3, r.thread), ...ids, asking: linkOfThread(t3, r.thread) };
 }
 
+/** The held mark of a request of this item: absent unless its braid is held or paused. */
+const markOf = (r: Request, sig: Pick<Signals, "pauses">): { readonly held?: HeldMark } => {
+  const p = sig.pauses?.get(r.id.slice(0, 4));
+  return p === undefined ? {} : { held: heldMark(p, r.forwarded !== undefined) };
+};
+
 /** A forwarded request as the programmes panel shows it: the PM asking the user, opening the PM's thread. */
-export function needOfForward(r: Request, now: Date, t3: T3, blocks: readonly string[] = []): Need {
+export function needOfForward(r: Request, now: Date, t3: T3, blocks: readonly string[] = [], sig: Pick<Signals, "pauses"> = {}): Need {
   const text = r.kind === "review" && r.pr !== undefined ? `${askWords(r.kind)} merge PR #${r.pr}` : `${askWords(r.kind)} ${r.text}`;
-  return { kind: r.kind, text: `${text}${viaNote("forwarded", r, now)}`, verb: "asked", age: age(r.forwarded ?? r.at, now), since: r.forwarded ?? r.at, key: r.key ?? null, pr: r.pr ?? null, who: null, more: 0, via: "forwarded", link: linkOfThread(t3, r.pm), code: r.code, handle: handleOf(r), blocks, act: actOf(r.kind), ...said(r), asking: linkOfThread(t3, r.thread) };
+  return { kind: r.kind, text: `${text}${viaNote("forwarded", r, now)}`, verb: "asked", age: age(r.forwarded ?? r.at, now), since: r.forwarded ?? r.at, key: r.key ?? null, pr: r.pr ?? null, who: null, more: 0, via: "forwarded", link: linkOfThread(t3, r.pm), code: r.code, handle: handleOf(r), blocks, act: actOf(r.kind), ...said(r), asking: linkOfThread(t3, r.thread), ...markOf(r, sig) };
 }
 
 /** What a coordinator's action starts with on its need line. */
@@ -438,6 +446,19 @@ function activityOf(agents: readonly T3Thread[], pr: PullRequest | null): Activi
   return agents.length > 0 ? "review" : pr?.state === "open" && pr.checks === "pending" ? "checks" : null;
 }
 
+/**
+ * What an item of a held or paused braid reads as, after the stall steps: Held, keeping its need; null `own` too. A broken
+ * pause (a weekly, failed or partial board pause, a resume long overdue) stays in Needs You with its alarm, whatever else is
+ * open: it is told from the pause (`s`), not from the need shown. A stall stays there too.
+ */
+function held(own: Own | null, s: Stalls): Own {
+  if (own === null) {
+    return { lane: "Held", reason: null, need: null };
+  }
+  const broken = s.limit !== null || s.overdue !== null || own.need?.kind === "stalled";
+  return broken ? own : { ...own, lane: "Held" };
+}
+
 /** What an item's open requests make of its card: the ones asking the user, and the quiet line of one the PM has. */
 interface Asking {
   /** Every request that asks the user, oldest first by when it reached them. */
@@ -460,7 +481,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
   for (const r of mine) {
     const blocks = sig.unblocks?.(r) ?? [];
     if (askerOf(r) === "pm") {
-      user.push(needOfAsk(r, sig.now, t3, null, blocks));
+      user.push({ ...needOfAsk(r, sig.now, t3, null, blocks), ...markOf(r, sig) });
       continue;
     }
     coordinators = true;
@@ -473,11 +494,11 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
       toPm = r;
     } else {
       asked = true;
-      user.push(needOfRequest(r, sig.now, routed, t3, blocks));
+      user.push({ ...needOfRequest(r, sig.now, routed, t3, blocks), ...markOf(r, sig) });
     }
   }
   user.sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
-  const pm = asked ? null : away !== undefined ? forwardedLine(away, sig.now) : toPm !== undefined ? pmLine(toPm, sig.now) : null;
+  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : null;
   return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm") };
 }
 
@@ -510,6 +531,10 @@ interface Stalls {
   readonly stall: Need | null;
   readonly broken: Need | null;
   readonly limit: Need | null;
+  /** The paused braid's resume is 25 min overdue. */
+  readonly overdue: Need | null;
+  /** The braid itself (not a strand), with no coordinator or agent of it at work: its overdue resume shows whatever is open. */
+  readonly idle: boolean;
 }
 
 /**
@@ -530,33 +555,50 @@ function failureFor(key: string, braidLevel: boolean, sig: Signals, t3: T3): Fai
 /**
  * The steps `derive` and `toCard` share. `id` is the stall alarm's id, `holds` whether nobody works and nothing was asked, `words` what the
  * stall says. A paused braid isn't stalled while the pause lasts; once its resume is 25 min overdue it is, at once, naming the pause. A braid
- * (not a strand) also reads a broken wait and the pause's limit.
+ * (not a strand) also reads a broken wait and the pause's limit. `awake` is T3 as read, which says who works on the braid
+ * when `t3` leaves some out (a goal's wrap-up).
  */
-function stallsOf(o: { readonly id: string; readonly key: string; readonly holds: boolean | null; readonly words: string }, sig: Signals, t3: T3, raise: Raise): Stalls {
+function stallsOf(o: { readonly id: string; readonly key: string; readonly holds: boolean | null; readonly words: string }, sig: Signals, t3: T3, raise: Raise, awake: T3 = t3): Stalls {
   const number = o.key.slice(0, 4);
   const braid = !o.key.includes("/");
   const paused = sig.pauses?.get(number) ?? null;
   const since = raise(o.id, "stalled", paused === null ? o.holds : false, nudgeOf(number, o.key, t3, sig));
-  const overdue = paused !== null && o.holds === true && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
+  const lapsed = paused !== null && phaseOf(paused, sig.now) === "over" ? stalledSince(paused) : null;
+  const late: Need | null = paused !== null && lapsed !== null ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(lapsed, sig.now), since: lapsed } : null;
   // A failed thread's reason replaces the generic stall sentence.
   const failed = since === null ? undefined : failureFor(o.key, o.id.endsWith(" coordinator"), sig, t3);
   const said = failed === undefined ? { text: sig.nudged?.(o.id) === true ? AFTER_NUDGE : o.words } : { text: failed.short, failure: { kind: failed.kind, full: failed.full } };
   const stall: Need | null =
     since !== null
       ? { ...plain, kind: "stalled", ...said, verb: "for", age: age(since, sig.now), since }
-      : paused !== null && overdue !== null
-        ? { ...plain, kind: "stalled", text: stalledText(paused, sig.now), verb: "for", age: age(overdue, sig.now), since: overdue }
+      : o.holds === true && !(braid && awake.coordinators?.has(number) === true)
+        ? late
         : null;
   // A board pause that needs the user (a weekly window, a failed pause) is the braid's own: a strand doesn't repeat it.
   const limit = paused === null || !braid ? null : limitNeed(paused, sig.now);
   return {
     stall,
+    overdue: late,
+    idle: braid && awake.coordinators?.has(number) !== true && ![...awake.threads].some(([id, agents]) => id.slice(0, 4) === number && agents.length > 0),
     broken: braid ? waitStall(number, sig, t3, raise) : null,
     limit: limit === null ? null : { ...plain, kind: "limit", text: limit.text, verb: "for", age: age(limit.since, sig.now), since: limit.since },
   };
 }
 
-/** What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under it; a limit replaces all but a need of the user. */
+/** `need` with `alarm` as the last line under it, once. */
+function under(need: Need, alarm: Need): Need {
+  if (need.kind === alarm.kind && need.text === alarm.text) {
+    return need;
+  }
+  return { ...need, also: need.also === undefined ? alarm : under(need.also, alarm) };
+}
+
+/**
+ * What the stall steps make of `own`: a stall replaces it; a broken wait is the need when nothing else is, else shown under
+ * it; a pause's alarm replaces all but a need of the user in Needs You, under which it shows. The alarm is a limit, or an
+ * overdue resume: of a braid nobody works on, whatever is open (a request with the PM, a wait, pending checks, nothing),
+ * and of any item that asks the user.
+ */
 function withStalls(own: Own | null, s: Stalls): Own | null {
   if (s.stall !== null) {
     return waiting(s.stall);
@@ -565,7 +607,14 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
     return waiting(s.broken);
   }
   const shown = s.broken !== null && own?.need != null && own.need.kind !== "stalled" ? { ...own, need: { ...own.need, also: s.broken } } : own;
-  return s.limit !== null && shown?.lane !== "Waiting" ? waiting(s.limit) : shown;
+  const alarm = s.limit ?? (s.idle || shown?.need != null ? s.overdue : null);
+  if (alarm === null) {
+    return shown;
+  }
+  if (shown?.lane !== "Waiting" || shown.need === null) {
+    return waiting(alarm);
+  }
+  return { ...shown, need: under(shown.need, alarm) };
 }
 
 /**
@@ -578,11 +627,13 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
  * the lane; it comes back as `ask` (none once the PR is merged) for the flag. It writes nothing: the alarm
  * conditions it saw come back as `alarms`.
  */
-export function derive(status: Status, labels: readonly string[], key: string, gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), accepted: string | null = null, prOf: PullRequest | null = gh.prs.get(key) ?? null, unfinished: readonly string[] = []): Derived {
+export function derive(status: Status, labels: readonly string[], key: string, gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), accepted: string | null = null, prOf: PullRequest | null = gh.prs.get(key) ?? null, unfinished: readonly string[] = [], awake: T3 = t3): Derived {
   const pr = prOf;
   const agents = t3.threads.get(key) ?? [];
   const activity = activityOf(agents, pr);
-  const waitsMerge = accepted !== null && pr?.state === "open";
+  // An accepted PR into a braid branch is the coordinator's merge, never the user's (a handover to them is a request of its own).
+  const waitsAccepted = accepted !== null && pr?.state === "open";
+  const coordinatorMerges = waitsAccepted && /^braid\//.test(pr?.base ?? "");
   const alarms: Alarm[] = [];
   const raise = raiseTo(sig, alarms);
   if (status === "Done") {
@@ -602,7 +653,9 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   const pm = asked.pm;
   const pmAsk = asked.user.find((n) => n.by === "pm") ?? null;
   const question = agents.some((t) => t.pending > 0);
-  const busy = asked.coordinator || asked.own || question || waitsMerge;
+  // To Review is only what waits on the user: not a PR the PM is still checking.
+  const waitsMerge = waitsAccepted && !coordinatorMerges && !(pm?.kind === "review" && pm.forwarded !== true);
+  const busy = asked.coordinator || asked.own || question || waitsAccepted;
   // The alarms: the condition, only while nothing else already has the user's attention.
   const known = gh.status.state === "ok" && t3.status.state === "ok";
   const checking = pr?.state === "open" && (pr.checks === "pending" || pr.checks === "failing");
@@ -613,7 +666,7 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   const waitingOn = status === "In Progress" && unfinished.length > 0 && !busy && !checking && agents.length === 0 ? unfinished.join(", ") : null;
   // An open wait of the braid on another braid, or a timed wait still ahead, is the coordinator waiting on purpose: no item of it reads stalled; a broken wait on a braid does, on the braid.
   const holds = busy || waitingOn !== null || waits(key.slice(0, 4), sig).length > 0 || status !== "In Progress" ? false : known ? agents.length === 0 && !checking && !coordinating : null;
-  const stalls = stallsOf({ id: key, key, holds, words: "Stalled: nobody is working and nothing was asked" }, sig, t3, raise);
+  const stalls = stallsOf({ id: key, key, holds, words: "Stalled: nobody is working and nothing was asked" }, sig, t3, raise, awake);
   const names = pr?.failed ?? [];
   const asking: Own | null =
     headline(asked.user) ??
@@ -624,9 +677,10 @@ export function derive(status: Status, labels: readonly string[], key: string, g
           : failed !== null
             ? { lane: "Waiting", reason: "checks failed", need: { ...plain, kind: "checks failed", text: `Checks failed${names.length > 0 ? `: ${names.join(", ")}` : ""}; fix or retry`, verb: "for", age: age(failed, sig.now), since: failed } }
             : null);
-  const own = withStalls(asking, stalls);
-  const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 || pr?.state === "open" ? "In Progress" : laneOfStatus(status));
   const paused = sig.pauses?.get(key.slice(0, 4)) ?? null;
+  const stalled = withStalls(asking, stalls);
+  const own = paused === null ? stalled : held(stalled, stalls);
+  const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 || pr?.state === "open" ? "In Progress" : laneOfStatus(status));
   const pause = paused === null ? null : pauseView(paused, sig.now);
   const reason = own?.reason ?? null;
   const need = own?.need ?? null;
@@ -634,7 +688,7 @@ export function derive(status: Status, labels: readonly string[], key: string, g
 }
 
 /** Most urgent first. */
-const URGENCY: readonly Lane[] = ["Waiting", "In Review", "In Progress", "To Do", "Done"];
+const URGENCY: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"];
 
 /** A braid with strands sits in its most urgent strand's lane, in Done when all are done. */
 export function laneOfLanes(lanes: readonly Lane[]): Lane {
@@ -814,6 +868,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   if (strands.length === 0) {
     const derived = derive(self.status, braid.brief.labels, braid.number, gh, t3, sig, self.accepted);
     alarms.push(...derived.alarms);
+    // A held or paused braid with nothing to show is Held too (derive gave it that lane), so planning lifts only a To Do one.
     const lift = planned(braid.number, derived.lane, gh, t3);
     const own = lift === null ? derived : { ...derived, ...lift };
     return { id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), alarms };
@@ -834,14 +889,14 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const finalPr = pr?.state === "open" && strands.every((s) => s.lane === "Done");
   // The braid-level stall clock is settled first, so wrap-up's derive keeps its own clock on the braid's number, so this one has its own key and is cleared in wrap-up:
   // a final PR open or merged, an open request or any other condition failing clears it.
-  const quiet = strands.every((s) => s.lane === "To Do" || s.lane === "Done" || (s.waitingOn !== null && s.lane === "In Progress"));
+  const quiet = strands.every((s) => s.lane === "To Do" || s.lane === "Done" || (s.waitingOn !== null && s.lane === "In Progress") || (s.lane === "Held" && !s.running && s.need === null));
   const known = gh.status.state === "ok" && t3.status.state === "ok";
   const holds = finalPr || (asked.coordinator && pr?.state !== "merged") || asked.own || waits(braid.number, sig).length > 0 || pr?.state === "merged" || self.status !== "In Progress" || !quiet || (pr?.state === "open" && pr.checks === "pending") || t3.coordinators?.has(braid.number) === true ? false : known ? true : null;
   let own: Own | null = null;
   if (finalPr) {
     // The braid's recorded reviewers (`braid review <n>`) are its agents in wrap-up; the coordinator never counts.
     const reviewers = (t3.threads.get(braid.number) ?? []).filter((t) => t.role !== "worker");
-    const d = derive(self.status, braid.brief.labels, braid.number, gh, { ...t3, threads: new Map(reviewers.length > 0 ? [[braid.number, reviewers]] : []), coordinators: new Map() }, sig, self.accepted, pr);
+    const d = derive(self.status, braid.brief.labels, braid.number, gh, { ...t3, threads: new Map(reviewers.length > 0 ? [[braid.number, reviewers]] : []), coordinators: new Map() }, sig, self.accepted, pr, [], t3);
     alarms.push(...d.alarms);
     own = d;
     asks = d.asks;
@@ -851,16 +906,20 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const pmNeed = asks.find((n) => n.by === "pm") ?? null;
   // Read for a Done braid too, which keeps its alarm clocks right; it shows no stall.
   const stalls = stallsOf({ id: `${braid.number} coordinator`, key: braid.number, holds, words: "Stalled: the coordinator stopped and nothing was asked" }, sig, t3, raise);
-  own = done ? own : withStalls(own, stalls);
   const paused = sig.pauses?.get(braid.number) ?? null;
+  own = done ? own : withStalls(own, stalls);
+  own = done || paused === null || own === null ? own : held(own, stalls);
   const candidates = [
     ...(own?.need == null ? [] : [{ lane: own.lane, reason: own.reason, need: own.need, who: null as string | null }]),
     ...strands.flatMap((s) => (s.need === null ? [] : [{ lane: s.lane, reason: s.reason, need: s.need, who: s.id as string | null }])),
   ];
-  const top = [...candidates].sort((a, b) => URGENCY.indexOf(a.lane) - URGENCY.indexOf(b.lane))[0];
+  // In Held a question comes before a PR to merge, as Needs You comes before To Review.
+  const rank = (c: (typeof candidates)[number]): number => URGENCY.indexOf(c.lane) * 2 + (c.lane === "Held" && c.need?.kind === "review" ? 1 : 0);
+  const top = [...candidates].sort((a, b) => rank(a) - rank(b))[0];
   const base = braidLane(self.status, strands, own);
   const lift = planned(braid.number, base, gh, t3);
-  const lane = lift?.lane ?? base;
+  // A held or paused braid that isn't Done is in Held, unless a pause alarm needs the user.
+  const lane: Lane = paused !== null && base !== "Done" ? (candidates.some((c) => c.lane === "Waiting") ? "Waiting" : "Held") : (lift?.lane ?? base);
   return {
     id: braid.brief.id,
     title: braid.brief.title,
@@ -869,7 +928,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     labels: braid.brief.labels,
     branch: braid.source?.branch ?? null,
     pr: shown,
-    reason: !done && top !== undefined && top.lane === "Waiting" ? top.reason : null,
+    reason: !done && top !== undefined && (top.lane === "Waiting" || top.lane === "Held") ? top.reason : null,
     need: top === undefined ? null : { ...top.need, who: top.who, more: candidates.length - 1 },
     ask: null,
     running: strands.some((s) => s.running) || (own?.agents?.length ?? 0) > 0,

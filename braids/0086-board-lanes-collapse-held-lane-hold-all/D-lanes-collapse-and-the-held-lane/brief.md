@@ -45,10 +45,18 @@ Expected size: about 450 lines in 10 files, tests included.
 
 ## Completion
 
-- [ ] A Held lane shows held and paused braids with the reason, who, since and what they wait for; Working and the project row count only braids that work
-- [ ] Every lane collapses and opens like Done, remembered per lane
-- [ ] A request forwarded to the user on a held or paused braid shows in the Questions panel marked held, with no push until the resume, with a test
-- [ ] The board matches the approved mockups' frames 1, 2, 3 and 8 (screens in report.md)
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] A Held lane shows held and paused braids with the reason, who, since and what they wait for; Working and the project row count only braids that work
+- [x] Every lane collapses and opens like Done, remembered per lane
+- [x] A request forwarded to the user on a held or paused braid shows in the Questions panel marked held, with no push until the resume, with a test
+- [x] The board matches the approved mockups' frames 1, 2, 3 and 8 (screens in report.md)
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+1. `model.ts`: add `Held` to `LANES` (right of Working). An item of a braid with a pause record (`sig.pauses`, which is what `holdsOf` shows) and not Done reads Held, keeping its need and reason. The board's own pause alarms (stalled with an overdue resume, a weekly or failed limit pause) stay in Needs You: there the pause itself is broken and only the user can act.
+2. `model.ts`: To Review no longer takes an accepted PR the PM is checking, or one that merges into a `braid/` branch (the coordinator's merge). Those read Working.
+3. `pm.ts` `routeOf`: a forwarded request on a paused or held braid is the user's. `Need`, `PmLine` and `Question` carry a held mark; `forUser` and the merges group send nothing for a forwarded one until the resume.
+4. Web: Held lane with "On hold" and "Paused for a limit" headings, the Held card box (who, since, words, waits for, replies), held marks on need lines and in the Questions panel, every lane collapsing (only Needs You and To Review start open), counts and phone tabs.
+5. Demo data in `demoShown`, tests, docs (`board.md`, `decisions.md`), gate, screens.

@@ -116,7 +116,7 @@ test("with two projects, /api/all is one combined board in the usual lanes, tagg
   const { get } = await serve(() => members);
   const all = await get<All>("api/all");
   assert.equal(all.status, 200);
-  assert.deepEqual(all.body.lanes, ["Waiting", "In Review", "In Progress", "To Do", "Done"]);
+  assert.deepEqual(all.body.lanes, ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"]);
   assert.deepEqual(all.body.projects.map((p) => p.name), ["demo", "api"]);
   const demo = await get<Board>("api/board?project=demo");
   const api = await get<Board>("api/board?project=api");

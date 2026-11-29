@@ -12,6 +12,7 @@ import type { T3, T3Coordinator, T3Thread } from "./t3.js";
 import { buildView, type LimitsView } from "./limits.js";
 import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading } from "../braids/limits.js";
 import { leftOf } from "../braids/percent.js";
+import { holdRecord } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
 
 const brief = (id: string, title: string, status: string, extra = ""): string =>
@@ -243,7 +244,16 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   const forwarded: Request = { ...asked, to: "user", forwarded: at(9), note, events: [...asked.events, { event: "forwarded", at: at(9), by: "pm", text: note }] };
   const answered = newRecord({ id: "0004/A", kind: "question", text: "Show the tax line on the invoice page?", at: at(90), thread: "demo-coordinator", code: "q-f002" });
   const unsent: Request = { ...answered, state: "answered", events: [...answered.events, { event: "answered", at: at(80), by: "user", text: "Yes, under the subtotal." }, { event: "reminded", at: at(79), by: "board", text: "answer not delivered to the asking thread", reason: "send failed" }] };
-  return { ...sig, requests: new Map([...sig.requests, [forwarded.id, forwarded]]), open: [...(sig.open ?? []), forwarded], closed: [unsent, ...(sig.closed ?? [])] };
+  // The Held lane (0086/D): 0001 held by the user, with its PR to merge and a question the PM forwarded; 0005 held by a PM for
+  // its programme. 0025 (above) is paused for a limit.
+  const cookie = newRecord({ id: "0001/B", kind: "decision", text: "Keep the session in a cookie or in the database?", at: at(40), thread: "demo-coordinator", code: "q-f003", to: "pm", pm: "demo-pm-1" });
+  const held: Request = { ...cookie, to: "user", forwarded: at(38), events: [...cookie.events, { event: "forwarded", at: at(38), by: "pm" }] };
+  const mine = holdRecord("0001", { words: "Freeze for the T3 restart: nothing may write", who: "user", waitsFor: "the T3 restart", thread: "demo-coordinator-thread", at: new Date(at(100)) });
+  const theirs = holdRecord("0005", { words: "iOS beta waits until the App Store account is approved", who: "pm", waitsFor: "the App Store account", thread: "demo-pm-3", at: new Date(at(235)) }, "ios-beta");
+  const pauses = new Map([...(sig.pauses ?? []), [mine.braid, { ...mine, replies: { sent: at(100), outcome: "paused" as const, answered: 3, total: 3, got: ["a", "b", "c"], failed: [], noAnswer: [], reason: null } }], [theirs.braid, theirs]]);
+  // 0010's PR is handed over, so To Review keeps a card of its own now that 0001 is held.
+  const handover = newRecord({ id: "0010/A", kind: "review", text: "review PR #19 at 0000019", pr: 19, head: demoHead(19), at: at(50), thread: "demo-coordinator", code: "q-f004" });
+  return { ...sig, pauses, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover], closed: [unsent, ...(sig.closed ?? [])] };
 }
 
 /** The requests and broke alarms of the demo, as of `now`: every kind of request, both alarms. Nothing is read or written. */

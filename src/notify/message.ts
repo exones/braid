@@ -62,7 +62,8 @@ export type PushKind = "request" | "forward" | "pm-ask" | "stall";
  * `fallback` is the T3 link of the braid's coordinator; the link returned is T3's (null: the push says "Open the board").
  */
 export function forUser(need: Need | null | undefined, fallback: string | null): { readonly kind: PushKind; readonly link: string | null } | null {
-  if (need == null) {
+  // Forwarded on a held or paused braid: on the board, with no push until the resume.
+  if (need == null || need.held?.quiet === true) {
     return null;
   }
   if (need.by === "pm") {
@@ -228,6 +229,9 @@ export function pushesOf(board: BoardData): Push[] {
       out.push(...pushOf(board.repo, `pm/${p.slug}`, p.title, "Waiting", need, p.link));
     }
     for (const f of p.forwards) {
+      if (f.need.held?.quiet === true) {
+        continue;
+      }
       if (f.need.kind === "review") {
         // The PM's merges that wait for the user are one push per PM thread: collected here, sent below.
         const at = p.thread ?? p.slug;
