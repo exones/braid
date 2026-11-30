@@ -17,3 +17,11 @@ User, bright-pickle-re44: "C. 418 merged, as drafted": keep "418 pull requests m
 ## 2026-11-30 14:58Z
 
 User, rainy-dolphin-hycs: "A. Approve, go to the final PR." The rework as it stands after silly-candle-dbpu and bright-pickle-re44 (787185ff) is approved.
+
+## 2026-11-30 15:31Z
+
+Decided: design/source/build/site-recording.mjs needs ffmpeg with libx264 and libwebp on PATH (dependency case): a tool for a script run by hand to retake the recording; neither the gate, CI nor the page needs it.
+
+## 2026-11-30 15:31Z
+
+Decided: after the blocking review of PR 428 (f295fc4a), the comparison quotes https://www.conductor.build/docs as a browser gets it today (the old tagline survives only in a Markdown copy served to non-browser clients), says "a Mac app, with cloud workspaces", marks "Pick it when" as braid's view, and the nudge card says "while braid board runs". Old and new lines are in report.md under Decisions, for the user to be told.

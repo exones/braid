@@ -10,6 +10,24 @@ The site now leads with what braid adds to your agents, shows a recording of the
 - bright-pickle-re44, "C. 418 merged, as drafted": "418 pull requests merged", never "into main", with small print saying what it counts.
 - rainy-dolphin-hycs, "A. Approve, go to the final PR": the rework as a whole.
 
+## Decisions
+
+Changed after the user approved the page, from the review of PR #428 (tell the user):
+
+| Where | Old | New | Why |
+| --- | --- | --- | --- |
+| Comparison, "What it is" | Conductor: “Run parallel coding agents on your Mac.” | Conductor: “Conductor lets you run Claude Code, Codex, Cursor, and OpenCode in parallel.” (quoted from https://www.conductor.build/docs) | Conductor's pages, as a browser gets them, no longer say the old line; the home page says "Run a team of coding agents in the cloud." Only a Markdown copy served to non-browser clients still had it, which is how it got in. |
+| Comparison, "To start" | Conductor: a Mac app. | Conductor: a Mac app, with cloud workspaces. | The docs say "Get Conductor running on your Mac."; the cloud docs describe cloud workspaces. |
+| Comparison, "Pick it when" | You want agents side by side and to steer them yourself. | As we see it: you want agents side by side, each in its own workspace. | It is braid's view, not their words. |
+| Small print under the table | linked conductor.build and two docs pages | links the docs pages the claims come from: introduction, cloud, workspaces, workflow | The date stays 30 November 2026: everything was re-read that day. |
+| Card "Nudges for stalled agents" | the board nudges the agent in charge | while `braid board` runs, it nudges the agent in charge | Nothing nudges without the board. |
+
+Claude Squad's README was re-read raw: "a terminal app", "in separate workspaces", the review, commit and push lines and the tmux and `gh` prerequisites are there as the page says.
+
+The recording script needs ffmpeg (libx264, libwebp), a new tool for a script run by hand; the gate and the page don't need it.
+
+Worth knowing: Conductor's pages now also offer cloud sandboxes and shared team workspaces. The page claims nothing about what Conductor lacks.
+
 ## The page, top to bottom
 
 1. Header: logo, GitHub, theme switch (unchanged).
@@ -44,7 +62,7 @@ What braid adds:
 - "A second pair of eyes": "A separate reviewer checks medium and large changes. A programme manager also has the result built and run before it goes into `main`."
 - "Questions you tap": "An agent's question is a request on the board, with its likely answers. Tap one, and the work goes on."
 - "Pauses before Claude and Codex limits": "Agents save their work and pause before the usage limit, then go on after the reset, while `braid board` runs."
-- "Nudges for stalled agents": "An agent that stops with the work unfinished doesn't stay unnoticed: the board nudges the agent in charge, then shows you."
+- "Nudges for stalled agents": "An agent that stops with the work unfinished doesn't stay unnoticed: while `braid board` runs, it nudges the agent in charge, then shows you."
 
 Where it runs and what it costs:
 - "Free, and on your machine"
@@ -71,12 +89,12 @@ A day with braid:
 Parallel runners:
 - "Next to a parallel runner like Conductor or Claude Squad" / "Both give each task its own workspace, and so does braid. The difference is what happens around the agents."
 - Columns "Conductor, Claude Squad" and "braid" (on a phone: "Parallel runners:" and "braid:").
-- What it is: "Conductor: “Run parallel coding agents on your Mac.” Claude Squad: “a terminal app” that manages several agents “in separate workspaces”." / "A goal run as a team: a programme manager, workers and reviewers, with one board for what needs you."
+- What it is: "Conductor: “Conductor lets you run Claude Code, Codex, Cursor, and OpenCode in parallel.” Claude Squad: “a terminal app” that manages several agents “in separate workspaces”." / "A goal run as a team: a programme manager, workers and reviewers, with one board for what needs you."
 - Each task: "An isolated, git-backed workspace." / "A branch of its own too, with a written brief, your checks and a pull request."
 - Review and merge: "Conductor: a diff viewer, an agent review, checks, pull requests and merging in the app. Claude Squad: review the changes, then commit and push the branch." / "A separate reviewer for medium and large changes. You merge, or your preset lets the agents."
-- To start: "Conductor: a Mac app. Claude Squad: a terminal app that needs tmux and `gh`." / "More to set up: T3 Code and an install from the repository, plus Tailscale and ntfy for the phone."
-- Pick it when: "You want agents side by side and to steer them yourself." / "You are one developer who wants to hand over goals. It is not for teams, for now."
-- "Conductor and Claude Squad as their own pages describe them on 30 November 2026: conductor.build, its workspaces and workflow docs, and Claude Squad's README."
+- To start: "Conductor: a Mac app, with cloud workspaces. Claude Squad: a terminal app that needs tmux and `gh`." / "More to set up: T3 Code and an install from the repository, plus Tailscale and ntfy for the phone."
+- Pick it when: "As we see it: you want agents side by side, each in its own workspace." / "You are one developer who wants to hand over goals. It is not for teams, for now."
+- "Conductor and Claude Squad as their own pages describe them on 30 November 2026: Conductor's docs (introduction, cloud, workspaces, workflow) and Claude Squad's README."
 
 Try the early preview:
 - "Join the Discord: tell us what works, what doesn't, what you'd want." (under the early-preview note, and again in the footer)
