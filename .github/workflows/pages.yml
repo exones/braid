@@ -1,0 +1,64 @@
+# Publishes site/ to GitHub Pages. Prepared, not switched on: it runs only when
+# someone starts it by hand, and that run fails at the deploy step until Pages is
+# on. Merging this file publishes nothing. To switch it on, in this order:
+#   1. Settings, Environments, New environment github-pages; Deployment branches:
+#      Selected branches and tags, rule main. (A run that finds no github-pages
+#      environment creates one with no rule, so this comes before any run.)
+#   2. Settings, Pages, Source: GitHub Actions.
+#   3. Actions, Pages, Run workflow on main.
+#   4. Check https://exones.io/braid/ (the account's user site has the custom
+#      domain exones.io; https://exones.github.io/braid/ redirects there). test/pester/Pages-Workflow.Tests.ps1
+# guards its trigger, permissions, artifact path and pins.
+#
+# Once the first manual deploy works, add a push trigger beside workflow_dispatch
+# so a change to the site on main publishes itself:
+#
+#   on:
+#     workflow_dispatch:
+#     push:
+#       branches: [main]
+#       paths: ['site/**']
+#
+# The suite accepts exactly that push trigger (flow or block lists) and no other.
+#
+# Pins, checked 2026-11-30:
+# - actions/checkout v7.0.1, commit 3d3c42e5aac5ba805825da76410c181273ba90b1 (as ci.yml).
+# - actions/upload-pages-artifact v5.0.0 (2026-04-10), commit fc324d3547104276b827a68afc52ff2a11cc49c9.
+#   It leaves out dotfiles (site/.nojekyll); a Pages deploy from Actions runs no Jekyll anyway.
+# - actions/deploy-pages v5.0.1 (2026-09-01), commit 368f82528645a54fb793d4d04e342629a3f51346.
+name: Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer run waits instead of cancelling one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
