@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-30T12:26:26.821Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-30T12:28:23.836Z",
+      "by": "pm",
+      "text": "PM recommends A: the five cards now say the same thing, and the page is 40% longer than the mockups you approved."
     }
   ]
 }
