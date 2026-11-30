@@ -1,0 +1,25 @@
+{
+  "code": "q-i08y",
+  "item": "0089/B",
+  "kind": "decision",
+  "text": "Website: leave the main animation out, or add a four-step strip",
+  "context": "The worker proposes leaving the main animation out: the day-with-braid rows already tell the day in order and two of them move, so a strip above would repeat it. The alternative is a four-step strip (you give a goal, it becomes pieces, one question, you tap and it goes on), drawn for comparison in the PR's frames render.",
+  "options": [
+    "Leave it out",
+    "Add the four-step strip"
+  ],
+  "words": "sleepy magnet",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T00:12:42.570Z",
+      "by": "coordinator"
+    }
+  ]
+}
