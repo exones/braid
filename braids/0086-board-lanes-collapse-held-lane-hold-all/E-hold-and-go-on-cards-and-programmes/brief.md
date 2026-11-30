@@ -2,7 +2,7 @@
 id: '0086/E'
 title: "Hold and Go on cards and programmes"
 status: To Do
-labels: ["kind:story", "tier:L", "ui"]
+labels: ["kind:story", "tier:L", "ui", "ask:quality"]
 dependencies: ['0086/C', '0086/D']
 order: 50
 ---
