@@ -50,6 +50,7 @@ rows:
   - P38 | - | Question groups | planned
   - P39 | 0089 | A one-page website for braid | running
   - P40 | - | Release candidate | planned
+  - P41 | - | Agents keep a running log | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -185,6 +186,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-11-30: user added P41 Agents keep a running log (skills only: log per event, Tried/Measured, run/ scripts, log committed with real commits, local log commit before discarding commands or after ~1 h, reviewer check on perf/spike logs); first on the resume.
 - 2026-11-29: user merged #405 from the board (0078 done, a5a4e29) after the PM live check; braid and skills installed with the new scripts/Install-Skills.ps1 (first real run: stopped and started the board task itself, exit 0).
 - 2026-11-28: PM decided for 0084/G: braid accept also refuses while the coordinator's own direct question to the user is open (extends the user's yellow-lantern-xejq A: nothing the user can see vanishes; stale ones are withdrawn with a reason). 0084/G review (Sonnet 5.5): raw t3 errors no longer written to the public requests branch.
 - 2026-11-28: user to all PMs: "Cursor usage is expired until Dec 3. Until then use Sonnet 5.5 for reviews." Reviewers run on Claude_Everix / claude-sonnet-5-5 (effort high) until 2026-12-03 as an override (BRAID.md unchanged); 0078 resumed (--limit), 0078 and 0084 coordinators and the sfil-v5, dctl-studio and Everix Cloud PMs told; held braids (0085-0088) get it with their Go.
