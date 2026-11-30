@@ -65,6 +65,25 @@ Collected by the PM of pm/autonomous-dev-machine on 2026-11-30 from the conversa
 > **A check can be wrong too.** Before trusting a gate, probe or "green", confirm it ran, its counts are plausible, and it fails on a known bad case.
 > **The report keeps them apart:** a Verified section (claim → log line or `run/` file) and an Assumed / not checked section. The reviewer and the PM live check re-run at least one Verified claim themselves and treat anything Assumed as open.
 
+### Done and its proof, designed at planning
+
+The user, 2026-11-30: "one important and missing stuff is that now the definition of done of every strand and braid has to be what is the definition of done, and how it's proved, including the well-thought proof organization. So for example, if it's a speed comparison, it has to be on the same data, of the same size, same empty database for example, same machine."
+
+So the evidence rule starts at the plan, not at the PR:
+
+- Each Completion box (the definition of done) of a braid and of each strand carries its **proof plan**: what will show the box holds, on what setup, and what result would fail it.
+- For a **comparison** (speed, memory, before and after, old against new), the proof plan names what is held equal on both sides, and is checked by the readiness table before each run:
+  - the same data, of the same size and version;
+  - the same starting state (an empty or freshly reset database, the same indexes, caches cold or warm on both sides);
+  - the same machine, with nothing else heavy running, and the same storage (disk, not tmpfs on one side);
+  - the same build settings and limits;
+  - the same number of runs, with the spread reported, not one run each;
+  - and what is measured, and how (which timer, from where to where).
+- For **"it works"**: which run on which setup shows it (a test, a live run, a screenshot pair), and the known bad case it would catch.
+- For a **spike or research** item: the question, the candidate answers, and what finding would decide between them.
+- **Who:** the coordinator writes the proof plans into the brief at planning; the user sees them in the plan request and can change them; the worker follows them, and changing one (for example, a different data set) is a plan change logged with `Decided:`; the reviewer checks that the evidence matches the proof plan, not just that it exists; the coordinator accepts only against it.
+- everix shows the cost of not doing this: the SFIL v5 timings run on Mongo in tmpfs can't be compared with the later runs on disk, so both sides are rerun; and Aggregate ran 3× slower on databases that already held an earlier run than on fresh ones.
+
 ### By stage
 
 - **Worker, before the PR:** the setup fingerprint (readiness table), gate output with test counts, a run of the changed behaviour, the two report sections.
