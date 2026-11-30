@@ -1346,7 +1346,7 @@ export function t3Pusher(): (push: T3Push) => Promise<void> {
     if (config === null || !config.enabled) {
       return;
     }
-    await send(config, { title: push.title, body: push.body, tags: ["key"], priority: "high", click: null, sequence: "braid-t3-signin" }, tokenOf());
+    await send(config, { title: push.title, body: push.body, tags: ["key"], priority: "high", thread: null, sequence: "braid-t3-signin" }, tokenOf());
   };
 }
 

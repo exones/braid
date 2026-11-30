@@ -317,7 +317,7 @@ test("two projects with one slug stay apart: keys, the filter and the pushes", (
   assert.equal(filter.parseProgramme("?programme=nothing/x", ["app/working-product"], ["app"]), null);
   const [a] = message.pushesOf(board("app"));
   const [b] = message.pushesOf(board("api"));
-  assert.deepEqual([a.title, a.priority, a.tags, a.click], ["app working-product: Needs You", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
+  assert.deepEqual([a.title, a.priority, a.tags, a.thread], ["app working-product: Needs You", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
   assert.notEqual(a.sequence, b.sequence);
 });
 

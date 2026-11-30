@@ -143,7 +143,8 @@ export interface LimitPush {
   readonly body: string;
   readonly tags: readonly string[];
   readonly priority: "high" | "default" | "low";
-  readonly click: string | null;
+  /** The T3 app link of the push's Thread action; null for none. */
+  readonly thread: string | null;
 }
 
 /** Every limit push key starts with this; the need notifier keeps them (they outlive the snapshot that sent them). */
@@ -157,7 +158,7 @@ const braidsOf = (records: readonly Pause[]): string => [...new Set(records.map(
 export type LimitEvent = "paused" | "failed" | "resumed" | "extended" | "weekly";
 
 /** The push of an event over the board's records of one pause (one provider), per mockup 6 of 0064/A. */
-export function limitPush(event: LimitEvent, records: readonly Pause[], now: Date, extra: { readonly click?: string | null; readonly roles?: readonly string[]; readonly due?: string | null; readonly usage?: string | null } = {}): LimitPush | null {
+export function limitPush(event: LimitEvent, records: readonly Pause[], now: Date, extra: { readonly thread?: string | null; readonly roles?: readonly string[]; readonly due?: string | null; readonly usage?: string | null } = {}): LimitPush | null {
   const first = records[0];
   if (first === undefined) {
     return null;
@@ -167,27 +168,27 @@ export function limitPush(event: LimitEvent, records: readonly Pause[], now: Dat
   const braids = braidsOf(records);
   const resume = first.resumeAt === null ? "?" : clock(first.resumeAt, now);
   const window = `${first.label ?? first.window ?? ""}${first.usedPercent === null ? "" : ` ${percent(leftOf(first.usedPercent))}% left`}`;
-  const click = extra.click ?? null;
+  const thread = extra.thread ?? null;
   const answered = records.reduce((n, r) => n + (r.replies?.answered ?? 0), 0);
   const total = records.reduce((n, r) => n + (r.replies?.total ?? 0), 0);
   switch (event) {
     case "paused":
-      return { key: `${key}:paused`, title: `${provider} paused until ${resume}`, body: `${braids}: ${answered} of ${total} agents paused.\nResumes at ${resume} after a re-check.`, tags: ["double_vertical_bar"], priority: "low", click: null };
+      return { key: `${key}:paused`, title: `${provider} paused until ${resume}`, body: `${braids}: ${answered} of ${total} agents paused.\nResumes at ${resume} after a re-check.`, tags: ["double_vertical_bar"], priority: "low", thread: null };
     case "failed": {
       // A partial pause pushes as failed too (0074/C): an agent without an answer may still be using the provider.
       const missing = records.flatMap((r) => r.replies?.noAnswer ?? []);
       const reason = records.find((r) => r.replies?.reason != null)?.replies?.reason ?? null;
       const what = answered === 0 && reason !== null ? `The pause failed: ${reason}.` : `${answered} of ${total} agents paused; no answer: ${missing.map(noAnswerItem).join(", ")}.`;
-      return { key: `${key}:failed`, title: `${provider}: pause ${answered === 0 ? "failed" : `reached ${answered}/${total}`}`, body: `${what} ${braids} may still be running on ${provider}.`, tags: ["x"], priority: "high", click };
+      return { key: `${key}:failed`, title: `${provider}: pause ${answered === 0 ? "failed" : `reached ${answered}/${total}`}`, body: `${what} ${braids} may still be running on ${provider}.`, tags: ["x"], priority: "high", thread };
     }
     case "resumed": {
       const usage = extra.usage === null || extra.usage === undefined ? "" : `${extra.usage} after the reset. `;
       return extra.due === null || extra.due === undefined
-        ? { key: `${key}:resumed`, title: `${provider} resumed`, body: `${usage}${braids} go${records.length === 1 ? "es" : ""} on.`, tags: ["arrow_forward"], priority: "default", click: null }
-        : { key: `${key}:resumed`, title: `${provider} resumed (was due ${extra.due})`, body: `No board ran at ${extra.due}. Re-checked at start: ${usage}${braids} go${records.length === 1 ? "es" : ""} on.`, tags: ["arrow_forward"], priority: "default", click: null };
+        ? { key: `${key}:resumed`, title: `${provider} resumed`, body: `${usage}${braids} go${records.length === 1 ? "es" : ""} on.`, tags: ["arrow_forward"], priority: "default", thread: null }
+        : { key: `${key}:resumed`, title: `${provider} resumed (was due ${extra.due})`, body: `No board ran at ${extra.due}. Re-checked at start: ${usage}${braids} go${records.length === 1 ? "es" : ""} on.`, tags: ["arrow_forward"], priority: "default", thread: null };
     }
     case "extended":
-      return { key: `${key}:extended:${first.resetsAt ?? first.resumeAt ?? ""}`, title: `${provider} still over: resumes ${resume}`, body: `${window} at the resume time. ${braids} stay${records.length === 1 ? "s" : ""} paused.`, tags: ["double_vertical_bar"], priority: "default", click: null };
+      return { key: `${key}:extended:${first.resetsAt ?? first.resumeAt ?? ""}`, title: `${provider} still over: resumes ${resume}`, body: `${window} at the resume time. ${braids} stay${records.length === 1 ? "s" : ""} paused.`, tags: ["double_vertical_bar"], priority: "default", thread: null };
     case "weekly":
       return {
         key: `${key}:weekly`,
@@ -195,7 +196,7 @@ export function limitPush(event: LimitEvent, records: readonly Pause[], now: Dat
         body: `${window} until ${first.resetsAt === null ? resume : clock(first.resetsAt, now)}. ${braids} paused.\nWait for the reset, or move ${(extra.roles ?? []).length === 0 ? "its roles" : (extra.roles ?? []).join(", ")} to another provider in BRAID.md models.`,
         tags: ["scales"],
         priority: "high",
-        click,
+        thread,
       };
   }
 }
@@ -206,7 +207,7 @@ export const blindKey = (provider: string, since: string): string => `${LIMIT_KE
 /** The push for a provider that has gone blind: nothing pauses on it until it reads again. `agents` are the braids and items running on it. */
 export function blindPush(provider: string, since: string, why: string, agents: readonly string[], now: Date): LimitPush {
   const using = agents.length === 0 ? "" : ` Running on it: ${agents.join(", ")}.`;
-  return { key: blindKey(provider, since), title: `${provider}: limits blind since ${clock(since, now)}`, body: `${why}. Nothing pauses on ${provider} while it is blind.${using}`, tags: ["warning"], priority: "high", click: null };
+  return { key: blindKey(provider, since), title: `${provider}: limits blind since ${clock(since, now)}`, body: `${why}. Nothing pauses on ${provider} while it is blind.${using}`, tags: ["warning"], priority: "high", thread: null };
 }
 
 /** Whether a pause waits for a weekly window: by its window id (`seven_day…`) or its label. */

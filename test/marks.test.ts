@@ -155,7 +155,7 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0008", "Done"],
     ["0009", "Working"],
     ["0010", "Working"],
-    ["0011", "Working"], // To Do, but its coordinator runs
+    ["0011", "Needs You"], // To Do, its coordinator on one turn for 72 minutes
     ["0012", "To Do"],
     ["0013", "Working"], // To Do, but its coordinator runs
     ...Array.from({ length: 11 }, (_, i) => [`00${14 + i}`, "Done"]), // older Done braids

@@ -31,7 +31,7 @@ interface PushIn {
   body: string;
   tags: readonly string[];
   priority: "high" | "default" | "low";
-  click: string | null;
+  thread: string | null;
   sequence?: string | null;
 }
 interface Push extends PushIn {
@@ -261,13 +261,13 @@ test("braid notify send pushes the PM's line opening its thread, and never print
   assert.deepEqual(asked[0], ["thread", "show", pm, "--json"]);
   assert.equal(ok.f.sent[0]?.token, "secret-tk");
   const push = ok.f.sent[0]?.push as PushIn;
-  assert.deepEqual(push, { title: "agento pm/dev-machine: the PM", body: "Digest: 2 done, 1 running; 3 merges wait for you", tags: ["compass"], priority: "high", click: `t3code://threads/env-1/${pm}`, sequence: "braid-agento-pm-dev-machine-send" });
-  assert.deepEqual(sender.ntfyBody(CFG, push), { topic: CFG.topic, title: push.title, message: push.body, tags: ["compass"], priority: 4, click: push.click, sequence_id: "braid-agento-pm-dev-machine-send" });
+  assert.deepEqual(push, { title: "agento pm/dev-machine: the PM", body: "Digest: 2 done, 1 running; 3 merges wait for you", tags: ["compass"], priority: "high", thread: `t3code://threads/env-1/${pm}`, sequence: "braid-agento-pm-dev-machine-send" });
+  assert.deepEqual(sender.ntfyBody(CFG, push), { topic: CFG.topic, title: push.title, message: push.body, tags: ["compass"], priority: 4, actions: [{ action: "view", label: "Thread", url: push.thread }], sequence_id: "braid-agento-pm-dev-machine-send" });
 
   const plain = await send(["x".repeat(250), "--thread", "unknown-thread"]);
   const p2 = plain.f.sent[0]?.push as PushIn;
   assert.equal(p2.title, "agento: the PM");
-  assert.equal(p2.click, null);
+  assert.equal(p2.thread, null);
   assert.equal(p2.body, `${"x".repeat(199)}…\nOpen the board`, "cut at 200 characters; no link: open the board");
   assert.equal(p2.sequence, "braid-agento-pm-send", "no programme: no empty slug");
   assert.match(plain.out, /no link/);
@@ -298,9 +298,9 @@ test("a push carries the repo, id, lane, title, need line, tag, priority and app
   assert.equal(pushes.length, 2);
   assert.deepEqual(
     { ...pushes[0] },
-    { key: "0007|Waiting|decision|2026-11-20T10:00:00.000Z", item: "0007", kind: "need", title: "agento 0007: Needs You", body: "Title of 0007\nPick the database", tags: ["scales"], priority: "high", click: "t3code://threads/env1/th1", sequence: "braid-agento-0007" },
+    { key: "0007|Waiting|decision|2026-11-20T10:00:00.000Z", item: "0007", kind: "need", title: "agento 0007: Needs You", body: "Title of 0007\nPick the database", tags: ["scales"], priority: "high", thread: "t3code://threads/env1/th1", sequence: "braid-agento-0007" },
   );
-  assert.deepEqual({ ...pushes[1] }, { key: "0008|In Review|review|2026-11-20T10:05:00.000Z", item: "0008", kind: "need", title: "agento 0008: To Review", body: "Title of 0008\nMerge PR #12\nOpen the board", tags: ["eyes"], priority: "default", click: null, sequence: "braid-agento-0008" });
+  assert.deepEqual({ ...pushes[1] }, { key: "0008|In Review|review|2026-11-20T10:05:00.000Z", item: "0008", kind: "need", title: "agento 0008: To Review", body: "Title of 0008\nMerge PR #12\nOpen the board", tags: ["eyes"], priority: "default", thread: null, sequence: "braid-agento-0008" });
   // No thread to open (no request thread, no coordinator): the body says where to go.
   assert.equal(pushes[1]?.body, "Title of 0008\nMerge PR #12\nOpen the board");
 });
@@ -312,7 +312,7 @@ test("a braid card with strands pushes per strand request, and no alarm", () => 
   const b = boardOf([card("0010", "Waiting", { ...s1.need!, who: "0010/A", more: 2 }, { strands: [s1, s2, s3, strand("0010/C", "In Progress", null)], coordinator: { link: "http://127.0.0.1:3773/e/coord" } })]);
   const pushes = message.pushesOf(b);
   assert.deepEqual(
-    pushes.map((p) => [p.key, p.title, p.tags[0], p.click]),
+    pushes.map((p) => [p.key, p.title, p.tags[0], p.thread]),
     [
       ["0010/A|Waiting|question|2026-11-20T09:00:00.000Z", "agento 0010/A: Needs You", "question", "t3code://threads/e/asker"],
       ["0010/B|In Review|review|2026-11-20T09:30:00.000Z", "agento 0010/B: To Review", "eyes", "t3code://threads/e/coord"],
@@ -324,11 +324,11 @@ test("a Done braid's push names its title and PR", () => {
   const pushes = message.pushesOf(boardOf([card("0011", "Done", null, { pr: { number: 44 }, strands: [strand("0011/A", "Done", null)] })]));
   assert.deepEqual(
     pushes.map((p) => ({ ...p })),
-    [{ key: "0011|done", item: "0011", kind: "done", title: "agento 0011: Done", body: "Title of 0011\nPR #44 merged\nOpen the board", tags: ["white_check_mark"], priority: "default", click: null, sequence: null }],
+    [{ key: "0011|done", item: "0011", kind: "done", title: "agento 0011: Done", body: "Title of 0011\nPR #44 merged\nOpen the board", tags: ["white_check_mark"], priority: "default", thread: null, sequence: null }],
   );
   // 0069/F: with the coordinator thread known, the Done push opens it.
   const withThread = message.pushesOf(boardOf([card("0011", "Done", null, { pr: { number: 44 }, strands: [], coordinator: { link: "http://127.0.0.1:3773/e/coord" } })]));
-  assert.equal(withThread[0]!.click, "t3code://threads/e/coord");
+  assert.equal(withThread[0]!.thread, "t3code://threads/e/coord");
   assert.equal(withThread[0]!.body, "Title of 0011\nPR #44 merged");
 });
 
@@ -488,21 +488,21 @@ test("the real sender posts ntfy JSON with the bearer token, and names neither t
     return new Response("{}", { status });
   }) as unknown as typeof fetch;
   const send = sender.ntfySender(fake);
-  await send(CFG, { title: "agento 0001: Needs You", body: "Títle\nWhich name?", tags: ["question"], priority: "high", click: "t3code://threads/e/t" }, "tk_1");
+  await send(CFG, { title: "agento 0001: Needs You", body: "Títle\nWhich name?", tags: ["question"], priority: "high", thread: "t3code://threads/e/t" }, "tk_1");
   assert.equal(seen[0]?.url, "https://ntfy.example");
-  assert.deepEqual(JSON.parse(String(seen[0]?.init.body)), { topic: CFG.topic, title: "agento 0001: Needs You", message: "Títle\nWhich name?", tags: ["question"], priority: 4, click: "t3code://threads/e/t" });
+  assert.deepEqual(JSON.parse(String(seen[0]?.init.body)), { topic: CFG.topic, title: "agento 0001: Needs You", message: "Títle\nWhich name?", tags: ["question"], priority: 4, actions: [{ action: "view", label: "Thread", url: "t3code://threads/e/t" }] });
   assert.equal((seen[0]?.init.headers as Record<string, string>)["authorization"], "Bearer tk_1");
-  await send(CFG, { title: "t", body: "b", tags: [], priority: "default", click: null }, null);
+  await send(CFG, { title: "t", body: "b", tags: [], priority: "default", thread: null }, null);
   assert.equal((seen[1]?.init.headers as Record<string, string>)["authorization"], undefined);
   assert.equal(JSON.parse(String(seen[1]?.init.body)).priority, 3);
   status = 403;
-  const err = await send(CFG, { title: "t", body: "b", tags: [], priority: "default", click: null }, "tk_1").then(
+  const err = await send(CFG, { title: "t", body: "b", tags: [], priority: "default", thread: null }, "tk_1").then(
     () => null,
     (e: Error) => e.message,
   );
   assert.equal(err, "ntfy.example answered HTTP 403 (check BRAID_NTFY_TOKEN)");
   const slow = sender.ntfySender(((_u: string, init: RequestInit) => new Promise((_, fail) => init.signal?.addEventListener("abort", () => fail(init.signal?.reason)))) as unknown as typeof fetch, 50);
-  await assert.rejects(slow(CFG, { title: "t", body: "b", tags: [], priority: "default", click: null }, null), /did not answer in 0 s|did not answer/);
+  await assert.rejects(slow(CFG, { title: "t", body: "b", tags: [], priority: "default", thread: null }, null), /did not answer in 0 s|did not answer/);
 });
 
 test("the board hands each snapshot to the notifier and keeps serving when it throws", async () => {
@@ -544,7 +544,7 @@ test("merges forwarded by one PM are one push, updated in place under one sequen
   await run(withProg(forward("0001", 7)));
   assert.equal(f.sent.length, 1);
   assert.equal(at(0).title, "agento 0001: merge PR #7");
-  assert.equal(at(0).click, "t3code://threads/env1/pm-thread");
+  assert.equal(at(0).thread, "t3code://threads/env1/pm-thread");
   await run(withProg(forward("0001", 7)));
   assert.equal(f.sent.length, 1, "nothing changed: nothing sent");
   // Another joins: one push with both, the same sequence ID (it replaces the first).

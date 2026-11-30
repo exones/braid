@@ -46,24 +46,24 @@ test("a request to the user pushes and opens its asking thread, any kind", () =>
     const [p, ...rest] = pushes(boardOf([request(kind, 3)]));
     assert.equal(rest.length, 0);
     assert.equal(p.title, "agento 0001: Needs You");
-    assert.equal(p.click, url(ASKER), kind);
+    assert.equal(p.thread, url(ASKER), kind);
   }
   const [r] = pushes(boardOf([request("review", 3, { pr: 7 })], { github: gh(PR) }));
-  assert.deepEqual([r.title, r.click], ["agento 0001: To Review", url(ASKER)]);
+  assert.deepEqual([r.title, r.thread], ["agento 0001: To Review", url(ASKER)]);
   const [u] = pushes(boardOf([request("question", 3, { to: "user" })]));
-  assert.equal(u.click, url(ASKER), "to: user is the same");
+  assert.equal(u.thread, url(ASKER), "to: user is the same");
 });
 
 test("the thread is the request's, else the braid's coordinator, else one built from its id, else the board", () => {
   // No thread on the request: the braid's coordinator.
   const [a] = pushes(boardOf([request("question", 3, { thread: null })], { coordinator: true }));
-  assert.equal(a.click, url(COORD));
+  assert.equal(a.thread, url(COORD));
   // The request's thread isn't listed in T3: built from the id with the environment of a listed thread.
   const [b] = pushes(boardOf([request("question", 3, { thread: "unlisted-thread" })]));
-  assert.equal(b.click, url("unlisted-thread"));
+  assert.equal(b.thread, url("unlisted-thread"));
   // Nothing to open: the push still goes, and says where to go.
   const [c] = pushes(boardOf([request("question", 3, { thread: null })], { t3: t3({}, []) }));
-  assert.equal(c.click, null);
+  assert.equal(c.thread, null);
   assert.match(c.body, /\nOpen the board$/);
   for (const p of [a, b]) {
     assert.doesNotMatch(p.body, /Open the board/);
@@ -73,15 +73,15 @@ test("the thread is the request's, else the braid's coordinator, else one built 
 test("a request to the PM is no push while the PM handles it; escalated, it opens the asking thread", () => {
   assert.deepEqual(pushes(boardOf([request("question", 3, { to: "pm", pm: PM })])), []);
   const [t] = pushes(boardOf([request("question", 30, { to: "pm", pm: PM })]));
-  assert.deepEqual([t.title, t.click], ["agento 0001: Escalated to you", url(ASKER)]);
+  assert.deepEqual([t.title, t.thread], ["agento 0001: Escalated to you", url(ASKER)]);
   const gone = pushes(boardOf([request("question", 3, { to: "pm", pm: PM })], { t3: t3({ states: new Map([[PM, "archived"]]) }) }));
-  assert.deepEqual([gone[0].title, gone[0].click], ["agento 0001: Escalated to you", url(ASKER)]);
+  assert.deepEqual([gone[0].title, gone[0].thread], ["agento 0001: Escalated to you", url(ASKER)]);
 });
 
 test("a request the PM forwarded is the PM asking: 🧭, high, the PM's thread (a braid no programme lists)", () => {
   const [p, ...rest] = pushes(boardOf([request("question", 5, { to: "user", pm: PM, forwarded: ago(1), note: "your call" })]));
   assert.equal(rest.length, 0);
-  assert.deepEqual([p.title, p.tags, p.priority, p.click], ["agento 0001: the PM asks", ["compass"], "high", url(PM)]);
+  assert.deepEqual([p.title, p.tags, p.priority, p.thread], ["agento 0001: the PM asks", ["compass"], "high", url(PM)]);
   assert.equal(p.body, "B0001\nblocks 0001 · decide\nThe PM asks you: a question text — your call");
 });
 
@@ -90,10 +90,10 @@ test("the PM's own request and a programme's stall push, opening the PM's thread
   const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, plans: [plan()] };
   const board = model.toBoard("agento", [braid()], gh(), t3(), sig);
   const [stall] = pushes(board);
-  assert.deepEqual([stall.title, stall.tags, stall.click], ["agento working-product: Needs You", ["hourglass"], url(PM)]);
+  assert.deepEqual([stall.title, stall.tags, stall.thread], ["agento working-product: Needs You", ["hourglass"], url(PM)]);
   const asked = { ...sig, programmes: [{ id: "pm/working-product", kind: "action", by: "pm", text: "protect main", at: ago(1), thread: PM }], asks: new Map([["0001", { id: "0001", kind: "question", by: "pm", text: "which?", at: ago(1), thread: PM }]]) };
   const out = pushes(model.toBoard("agento", [braid()], gh(), t3(), asked));
-  assert.deepEqual(out.map((p) => [p.item, p.title, p.click]), [
+  assert.deepEqual(out.map((p) => [p.item, p.title, p.thread]), [
     ["pm/working-product", "agento working-product: the PM asks", url(PM)],
     ["0001", "agento 0001: the PM asks", url(PM)],
   ]);
@@ -103,17 +103,17 @@ test("0069/F: a programme request with no thread opens the plan's PM thread; wit
   const clock = signals.brokeClock({}, NOW);
   const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, plans: [plan()], programmes: [{ id: "pm/working-product", kind: "action", by: "pm", text: "protect main", at: ago(1), thread: null }] };
   const [p] = pushes(model.toBoard("agento", [braid()], gh(), t3(), sig));
-  assert.deepEqual([p.item, p.click], ["pm/working-product", url(PM)]);
+  assert.deepEqual([p.item, p.thread], ["pm/working-product", url(PM)]);
   const unlisted = pushes(model.toBoard("agento", [braid()], gh(), t3({}, []), sig))[0];
-  assert.equal(unlisted.click, null);
+  assert.equal(unlisted.thread, null);
   assert.match(unlisted.body, /\nOpen the board$/);
 });
 
 test("0069/F: a Done push of a braid no programme runs opens its coordinator thread; none known ends Open the board", () => {
   const merged = { ...PR, state: "merged", base: "main" };
   const done = (coordinator: boolean) => pushes(boardOf([], { github: gh(merged), braids: [braid("Done")], coordinator })).filter((x) => x.kind === "done")[0];
-  assert.equal(done(true).click, url(COORD));
-  assert.equal(done(false).click, null);
+  assert.equal(done(true).thread, url(COORD));
+  assert.equal(done(false).thread, null);
   assert.match(done(false).body, /\nOpen the board$/);
 });
 
@@ -122,7 +122,7 @@ test("0069/F: a Done push opens the idle coordinator's thread too, the card stil
   const idle = t3({ idleCoordinators: new Map([["0001", { link: base + COORD, provider: null, model: null }]]) });
   const board = boardOf([], { github: gh(merged), braids: [braid("Done")], t3: idle });
   const [p] = pushes(board).filter((x) => x.kind === "done");
-  assert.deepEqual([p.key, p.sequence, p.click], ["0001|done", null, url(COORD)]);
+  assert.deepEqual([p.key, p.sequence, p.thread], ["0001|done", null, url(COORD)]);
   assert.equal(board.braids[0].coordinator, null);
 });
 
@@ -170,7 +170,7 @@ test("under a PM a forwarded request is the PM asking: the panel says so, the ca
   assert.equal(prog.handling.length, 0, "the PM isn't handling it, the user is asked");
   const out = pushes(b);
   assert.equal(out.length, 1);
-  assert.deepEqual([out[0].title, out[0].tags, out[0].priority, out[0].click, out[0].item], ["agento 0001: the PM asks", ["compass"], "high", url(PM), "0001"]);
+  assert.deepEqual([out[0].title, out[0].tags, out[0].priority, out[0].thread, out[0].item], ["agento 0001: the PM asks", ["compass"], "high", url(PM), "0001"]);
   // The same request without a programme keeps the braid's card in Needs You, as before.
   const alone = boardOf([forwarded]);
   assert.equal(alone.braids[0].lane, "Waiting");
@@ -183,7 +183,7 @@ test("under a PM an escalation by timeout or a gone PM thread still puts the car
   assert.equal(timeout.braids[0].lane, "Waiting");
   assert.equal(timeout.braids[0].need.via, "timeout");
   assert.equal(timeout.programmes[0].forwards.length, 0);
-  assert.deepEqual(pushes(timeout).map((p) => [p.title, p.click]), [["agento 0001: Escalated to you", url(ASKER)]]);
+  assert.deepEqual(pushes(timeout).map((p) => [p.title, p.thread]), [["agento 0001: Escalated to you", url(ASKER)]]);
   const gone = boardOf([request("question", 3, { to: "pm", pm: PM })], { plans: [plan()], t3: t3({ states: new Map([[PM, "failed"]]) }) });
   assert.equal(gone.braids[0].lane, "Waiting");
   assert.equal(gone.braids[0].need.via, "gone");
@@ -202,7 +202,7 @@ test("under a PM merges forwarded to the user are one push opening the PM's thre
   assert.deepEqual(prog.forwards.map((f: any) => [f.id, f.title, f.need.text, f.head]), [["0001", "B0001", "The PM asks you: merge PR #7", head], ["0002", "B0002", "The PM asks you: merge PR #8", head]]);
   const out = pushes(b);
   assert.equal(out.length, 1);
-  assert.deepEqual([out[0].title, out[0].body, out[0].tags, out[0].priority, out[0].click], ["agento: 2 merges wait for you", "0001 B0001\nPR #7 at aaaaaaa · blocks 0001\n\n0002 B0002\nPR #8 at aaaaaaa · blocks 0002", ["eyes"], "high", url(PM)]);
+  assert.deepEqual([out[0].title, out[0].body, out[0].tags, out[0].priority, out[0].thread], ["agento: 2 merges wait for you", "0001 B0001\nPR #7 at aaaaaaa · blocks 0001\n\n0002 B0002\nPR #8 at aaaaaaa · blocks 0002", ["eyes"], "high", url(PM)]);
   // One merge: the single title.
   const one = pushes(boardOf([forwarded("0001", 7)], { plans: [two], github, braids: [braid("Done", "0001")] }));
   assert.equal(one[0].title, "agento 0001: merge PR #7");

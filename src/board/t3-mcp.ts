@@ -59,6 +59,8 @@ export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t
 /** What one read of a thread said, and what the list said of it then. */
 interface Info {
   readonly detail: Json;
+  /** When the run of the turn under way began; null when T3 didn't say or no turn is under way. */
+  readonly startedAt: string | null;
   /** The status and latest run the read was made for: when they move, the thread is read again. */
   readonly key: string;
   readonly at: number;
@@ -251,8 +253,11 @@ export function boardT3(options: T3HubOptions): T3Hub {
     const readThread = async (client: McpClient, thread: string, key: string | null, projectOf: string): Promise<void> => {
       const at = now();
       let detail: Json | null;
+      let runs: unknown;
       try {
-        detail = obj(obj(await client.callTool("t3_thread_read", { threadId: thread, limit: 1, runLimit: 1, maxCharsPerItem: 1 }))?.["thread"]);
+        const out = obj(await client.callTool("t3_thread_read", { threadId: thread, limit: 1, runLimit: 5, maxCharsPerItem: 1 }));
+        detail = obj(out?.["thread"]);
+        runs = out?.["recentRuns"];
       } catch (error) {
         if (error instanceof McpError && error.kind === "error") {
           items.delete(thread);
@@ -264,7 +269,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
       if (detail === null) {
         throw new McpError("error", "T3 MCP tool t3_thread_read: no thread");
       }
-      infos.set(thread, { detail, key: key ?? keyOf(detail), at });
+      const active = str(detail["activeRunId"]);
+      const run = (Array.isArray(runs) ? (runs as unknown[]) : []).map(obj).find((r) => active !== null && str(r?.["runId"]) === active);
+      infos.set(thread, { detail, startedAt: str(run?.["startedAt"]), key: key ?? keyOf(detail), at });
       if (detail["archived"] === true) {
         items.delete(thread);
       } else if (detail["relationshipToParent"] !== "subagent" && detail["projectId"] === projectOf) {
@@ -332,6 +339,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
               provider: str(state?.["providerInstanceId"]),
               link: str(state?.["link"]) ?? str(detail?.["link"]),
               error: null,
+              activeRun: str(detail?.["activeRunId"]),
+              runStartedAt: infos.get(thread)?.startedAt ?? null,
             };
           },
           ask: (records) => records,

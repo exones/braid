@@ -165,14 +165,15 @@ const demoIdleCoordinators = new Map<string, T3Coordinator>([
   ["0010", { id: "demo-9", link: "https://t3.example/thread/demo-9", provider: "Claude_Everix", model: "claude-opus-5-5" }],
 ]);
 
-/** Agents: 0002/A, 0009/A and 0009/B run, 0003/A asks a question, 0010/A is being reviewed; 0002/B has failing checks and an idle worker thread (Open thread only). */
-export function demoT3(down = false): T3 {
+/** 0011's coordinator has been on one turn for 72 minutes (a Long turn); agents: 0002/A, 0009/A and 0009/B run, 0003/A asks a question, 0010/A is being reviewed; 0002/B has failing checks and an idle worker thread (Open thread only). */
+export function demoT3(down = false, now: Date = new Date()): T3 {
   if (down) {
     return { status: { state: "unavailable", reason: "T3 is not running" }, threads: new Map(), coordinators: new Map() };
   }
   return {
     status: { state: "ok" },
     coordinators: demoCoordinators,
+    turns: new Map([["demo-6", { run: "demo-run-1", startedAt: new Date(now.getTime() - 72 * MIN).toISOString(), pending: 0, link: "https://t3.example/thread/demo-6" }]]),
     idleCoordinators: demoIdleCoordinators,
     // The programmes' PM threads: all idle (a PM waits between messages); `inbox-sweep`'s braids don't run either, so it reads stalled.
     states: new Map([["demo-pm-1", "idle"], ["demo-pm-2", "idle"], ["demo-pm-3", "idle"]]),

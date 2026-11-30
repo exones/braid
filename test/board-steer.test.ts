@@ -541,7 +541,7 @@ test("the need notifier keeps limit keys while the limit pusher sends each once"
   const config = () => ({ enabled: true, server: "https://ntfy.example", topic: "t" });
   const send = async (_c: unknown, p: { title: string }) => void sent.push(p.title);
   const push = limitPusher({ file, config, send, token: () => null, warn: () => {} });
-  const p = { key: "pause:claude:five_hour:x:paused", title: "claude paused until 12:55", body: "", tags: [], priority: "low", click: null };
+  const p = { key: "pause:claude:five_hour:x:paused", title: "claude paused until 12:55", body: "", tags: [], priority: "low", thread: null };
   push(p);
   await push.idle();
   push(p);
@@ -569,7 +569,7 @@ test("a limit push whose send failed is sent again at the next refresh, and only
   };
   const warnings: string[] = [];
   const push = limitPusher({ file, config: () => ({ enabled: true, server: "https://ntfy.example", topic: "t" }), send, token: () => null, warn: (l: string) => warnings.push(l) });
-  push({ key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "", tags: [], priority: "default", click: null });
+  push({ key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "", tags: [], priority: "default", thread: null });
   await push.idle();
   assert.deepEqual([sent, push.pending()], [[], 1]);
   assert.match(warnings[0] ?? "", /a limit push failed .*retrying at each refresh/);
@@ -625,7 +625,7 @@ test("0069/A: a limit push whose send fails while a refresh retries stays waitin
   const pushers = files.map((file) => limitPusher({ file, config, send, token: () => null, warn: () => {} }));
   // The board retries every project's pusher at each refresh, whichever project refreshed.
   const refresh = () => pushers.forEach((p) => p.retry());
-  pushers[0]({ key: "pause:claude:five_hour:x:paused", title: "claude paused", body: "", tags: [], priority: "low", click: null });
+  pushers[0]({ key: "pause:claude:five_hour:x:paused", title: "claude paused", body: "", tags: [], priority: "low", thread: null });
   refresh(); // the other project's refresh arrives while the first send is still in flight
   await new Promise((done) => setImmediate(done)); // the send has started and waits
   release?.();

@@ -167,7 +167,7 @@ test("a request the PM handles is never pushed; an escalation or forward is push
   const [a] = message.pushesOf(board(cardOf(escalated)));
   assert.match(a.title, /agento 0001: Escalated to you$/);
   assert.equal(a.priority, "high");
-  assert.equal(a.click, "t3code://threads/env1/thread1");
+  assert.equal(a.thread, "t3code://threads/env1/thread1");
   assert.equal(a.sequence, "braid-agento-0001");
   const review = derive("In Progress", gh(PR), t3(), sig([request("review", 90, { pr: 7 })]));
   const [b] = message.pushesOf(board(cardOf(review)));
@@ -185,7 +185,7 @@ test("a request the PM handles is never pushed; an escalation or forward is push
 
 test("push priority has a low level (ntfy priority 2), and the sequence ID goes into the JSON", () => {
   const cfg = { server: "https://ntfy.example", topic: "t", enabled: true };
-  const base = { title: "t", body: "b", tags: [], click: null, sequence: null };
+  const base = { title: "t", body: "b", tags: [], thread: null, sequence: null };
   assert.equal(sender.ntfyBody(cfg, { ...base, priority: "low" }).priority, 2);
   assert.equal(sender.ntfyBody(cfg, { ...base, priority: "high" }).priority, 4);
   assert.equal("sequence_id" in sender.ntfyBody(cfg, { ...base, priority: "default" }), false);

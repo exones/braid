@@ -5,8 +5,9 @@ import { BRAID_TO, isTimedWait, isWait, type Request } from "../braids/requests.
 import type { PlanRead } from "./plans.js";
 import type { T3 } from "./t3.js";
 
-/** How often an addressee is reminded at most. */
-export const REMIND_MS = 60 * 60_000;
+const HOUR = 60 * 60_000;
+/** The gap before each reminder of one request: the first after an hour, the second three hours after it, then every six. */
+export const REMIND_GAPS_MS = [HOUR, 3 * HOUR, 6 * HOUR] as const;
 
 /** Who a reminder goes to: the waited-on braid's coordinator, or the PM (a request to the PM, or a wait on a braid with no coordinator in a PM-run braid). */
 export type Addressee =
@@ -65,10 +66,16 @@ export function lastReminded(r: Request): number {
   return Math.max(Date.parse(r.at), ...sent.filter((t) => !Number.isNaN(t)));
 }
 
-/** Whether a reminder is due: an hour since the last one, and its estimate, if set, has come. */
+/** The plain reminders sent since the request's newest estimate: a new estimate starts the gaps again. */
+function sentSinceEta(r: Request): number {
+  const eta = r.events.findLast((e) => e.event === "eta")?.at ?? "";
+  return r.events.filter((e) => e.event === "reminded" && e.reason === undefined && e.at >= eta).length;
+}
+
+/** Whether a reminder is due: its gap since the last one has passed (`REMIND_GAPS_MS`), and its estimate, if set, has come. */
 export function reminderDue(r: Request, now: Date): boolean {
   const due = r.eta === null ? Number.NaN : Date.parse(r.eta);
-  return (Number.isNaN(due) || now.getTime() >= due) && now.getTime() - lastReminded(r) >= REMIND_MS;
+  return (Number.isNaN(due) || now.getTime() >= due) && now.getTime() - lastReminded(r) >= (REMIND_GAPS_MS[Math.min(sentSinceEta(r), REMIND_GAPS_MS.length - 1)] as number);
 }
 
 /** Whether the board already escalated this request since its last estimate (a `reminded` event with a reason after the newest `eta`). */
