@@ -48,9 +48,9 @@ For a spike, or a story that includes research, add under Change: look at <how w
 
 ## Completion
 
-Each box is done and how it will be proved. A claim about state is measured (the command and its output in the log) or written as `assumed:`/`inferred:`; a measured claim beats an inferred one. Before proving, measuring or comparing, the setup is checked in a readiness table (expected next to live); both sides of a comparison carry the same fingerprint, or no verdict. A check can be wrong too: it ran, its counts are plausible, and it fails on a known bad case.
+Each box is done and how it will be proved. A claim about state is measured (the command and its output in the log) or written as `assumed:`/`inferred:`; a measured claim beats an inferred one. Before a run or experiment that proves, measures or compares, the setup is checked in a readiness table (expected next to live); both sides of a comparison carry the same fingerprint, or no verdict. A check can be wrong too: it ran, its counts are plausible, and it fails on a known bad case.
 
-Every box (a line `- [ ] `) is followed directly by a line indented two spaces that starts with `Proof:`, then the proof in plain words. For simple code it is one line ("the gate and the non-regression tests pass; new test X fails before the change and passes after"). A full proof design, on further lines indented two spaces and never as checkboxes, only for:
+Every box (a line `- [ ] ` or `- [x] `) is followed directly by a line indented two spaces that starts with `Proof:`, then the proof in plain words. For simple code it is one line ("the gate and the non-regression tests pass; new test X fails before the change and passes after"), with no readiness table. A full proof design, on further lines indented two spaces and never as checkboxes, only for:
 - a comparison or measurement: what is held equal (data and size, starting state, machine and storage, build settings and limits, number of runs with the spread) and what is measured and how;
 - a claim about a setup or environment, or behaviour the gate can't show: which run on which setup shows it, and the known bad case it would catch;
 - a spike: the question, the candidate answers, and the finding that decides between them.
@@ -90,7 +90,7 @@ braid accept 0012/A --head <reviewed sha> --review <link> --thread <your thread 
 braid accept 0013 --head <reviewed sha> --review <link> --thread <your thread id>
                                               # story or final PR: checks, before the handover
 
-# the braid's log entry, on standard input of a strand's braid accept
+# the braid's log entry, on standard input of a strand's braid accept: the one fixed-format exception to the log rule
 '0012/A merged: PR #41, abc1234. Done: <short report>. For later items: <notes for later strands, and the ids of the leftovers captured, or none>. Plan changes: <since the last entry, and why, or none>. User decided: <or none>.'
 
 # pass log and report text on standard input (--file -, --log -) whenever it may hold quotes:
@@ -112,10 +112,10 @@ Needs the user: <none, or per stop case `<key>: <what it is about, then what is 
 
 ## Assumed or not checked
 
-- <assumed: or inferred: the claim, and why it wasn't measured; or the single line `none`>
+- <assumed: or inferred: the claim, and why it wasn't measured>
 ```
 
-The two headings are exact (`## Verified`, `## Assumed or not checked`): code checks them.
+The two headings are exact text (`## Verified`, `## Assumed or not checked`). With nothing unmeasured, the second holds the single line `none` (no bullet).
 
 ## Read
 

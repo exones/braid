@@ -17,3 +17,19 @@ Measured: markers in place. Select-String for `Proof:|## Verified|## Assumed or 
 ## 2026-11-30 20:35Z
 
 Measured: the gate (`npm run verify`: typecheck, build, Node tests) passed at the working tree on top of d3e3d46b: exit 0 in 1,077 s; 1,004 tests, 1,003 pass, 0 fail, 1 skipped. The 1,004 count is plausible against the existing suite plus the one new test.
+
+## 2026-11-30 21:06Z
+
+Decided: box 2's proof ran as a .NET string search per file (in pwsh) instead of the `rg -n` its Proof line names, because rg is not on PATH in this checkout; the reviewer's rg run on ce72593e gave the same 9, 2 and 4 matching lines.
+
+## 2026-11-30 21:06Z
+
+Found: the review of ce72593e was right that the first round stated the proof-line marker only by line-number matches: braid-worker had "has a Proof: line" without "indented two spaces", "- [x]" or the proportionate rule, and the braid skill's Plan step 5 lacked three of the four evidence parts. A line-number grep can't show that wording is present; checking for the phrases themselves can.
+
+## 2026-11-30 21:06Z
+
+Measured: the marker phrases after the review fixes. A per-file string check for "indented two spaces", "starts with `Proof:`", "`- [ ] ` or `- [x] `", "one line", "## Verified" and "## Assumed or not checked" gives brief.md 6/6, braid-worker SKILL.md 6/6, braids-format.md 6/6; the braid skill's Plan step 5 holds "measured claim beats an inferred one", "readiness table (expected next to live) comes before" and "a check can be wrong too".
+
+## 2026-11-30 21:15Z
+
+Measured: the gate after the review fixes (`npm run verify`, working tree on top of ce72593e): exit 0 in 567 s; 1,004 tests, 1,003 pass, 0 fail, 1 skipped, the same counts as the first round.

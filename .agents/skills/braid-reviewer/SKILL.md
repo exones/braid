@@ -15,7 +15,7 @@ Review someone else's PR with fresh eyes, report once, and stop.
 
 ## Check
 
-- Each Completion box: met or not, and where in the diff, judged against its `Proof:` line: the evidence must be what the line names, not just present.
+- Each Completion box: met or not, and where in the diff, judged against its `Proof:` line (a brief written before proof lines: against the box): the evidence must be what the line names, not just present.
 - Evidence: re-run at least one claim under the report's `## Verified` yourself; treat anything under `## Assumed or not checked` as open.
 - Review bots (`review-bots` in `BRAID.md`): read their threads and the worker's replies (`gh pr view <pr> --comments`); a promised fix not made or a wrong dismissal is a finding.
 - Focus first: correctness, unsafe behavior, missing tests on risky paths, tests weakened or deleted, and scope creep.
@@ -26,7 +26,7 @@ Review someone else's PR with fresh eyes, report once, and stop.
 - In skills and agent instructions, wording that could be shorter.
 - A code finding names the input and the wrong result. An unconfirmed likely blocker stays Blocking, marked so, unless a run disproves it; weaker suspicions go in Suggestions as "unverified".
 - Skip style and preexisting problems; list a repeated problem once with all its places; say what you could not check.
-- Run code only to confirm a suspicion. CI results on the PR are the evidence (`gh pr checks <pr>`); with `ci: none` in `BRAID.md`, run the gate once at the head commit.
+- Beyond that re-run of a Verified claim, run code only to confirm a suspicion. CI results on the PR are the evidence (`gh pr checks <pr>`); with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
 **Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a setup fingerprint, or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
