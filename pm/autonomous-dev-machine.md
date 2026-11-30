@@ -4,9 +4,9 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: running
-hold: ""
-next: "running: 0084 (D docs and skill lines to the user, then the final PR); held: 0085, 0086, 0087, 0088; P34 parked; 78 inbox leftovers for a sweep"
+state: held
+hold: "2026-11-30T16:16:00Z the user: finish the current strand and hold the rest, due to usage limits (Claude weekly 66% of 90%, reset 2026-12-03 07:00)"
+next: "held for usage limits until the user's Go (reset 2026-12-03 07:00): 0086 (K, G, H, I, final PR), 0089 (E docs, final PR); held before: 0085, 0087, 0088; planned P36, P37, P38, P40; P34 parked"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -18,24 +18,24 @@ rows:
   - P20 | 0073 | braid on large repos: CI per PR, merge gate, merge preconditions, path-scoped gates | done
   - P22 | 0075 | Lifecycle off the code branches, one pure lane | done
   - P21 | 0074 | The board pauses and resumes reliably | done
-  - P27 | 0080 | The board talks to T3 directly | running
+  - P27 | 0080 | The board talks to T3 directly | done
   - P5 | 0086 | Board lanes collapse, Held lane, Hold all | running
   - P25 | 0082 | The Questions panel | done
-  - P24 | 0077 | The board stays fast under load | running
+  - P24 | 0077 | The board stays fast under load | done
   - P4 | 0072 | Questions say what they unblock | done
   - P8 | 0060 | Workers as T3 subagents | done
   - P29 | 0081 | braid review refuses another thread's checkout | done
   - P30 | 0085 | braid clean works in repos with submodules | running
-  - P31 | 0084 | Several open questions per item | running
-  - P32 | 0083 | Spike: how braid can read T3 lightly | running
-  - P33 | - | Lighter local gates: a step runs only its tests | planned
+  - P31 | 0084 | Several open questions per item | done
+  - P32 | 0083 | Spike: how braid can read T3 lightly | done
+  - P33 | 0087 | Lighter local gates: a step runs only its tests | running
   - P9 | - | Per-programme say settings | planned
   - P10 | 0036 | Coordinator polish, reviewed | planned
   - P11 | - | Reports that say where we are | planned
   - P12 | - | Evidence before the work | planned
   - P13 | - | Learnings and a review that learns | planned
   - P14 | - | Board and CLI polish | planned
-  - P15 | 0078 | Sweep: 0040 leftovers and a flaky test | running
+  - P15 | 0078 | Sweep: 0040 leftovers and a flaky test | done
   - P16 | 0010 | Runs, checkpoints, resuming | planned
   - P18 | - | braid init and braid skills install | planned
   - P19 | - | The update story: braid skills update and updating braid as a whole | planned
@@ -43,6 +43,13 @@ rows:
   - P26 | - | The machine stays healthy | planned
   - P28 | 0079 | Research: T3 Workflows | done
   - P23 | 0076 | The README leads with programmes and lists what braid does | done
+  - P34 | - | The board never waits on git or t3 | planned
+  - P35 | 0088 | braid tidies up after itself in T3 | running
+  - P36 | - | Repeated agent steps done by code | planned
+  - P37 | - | A run wrapper that wakes its thread | planned
+  - P38 | - | Question groups | planned
+  - P39 | 0089 | A one-page website for braid | running
+  - P40 | - | Release candidate | planned
 ---
 # PM plan: Autonomous dev machine
 
