@@ -22,6 +22,7 @@ Expected size: about 200 lines in 8 files.
 
 - Bring the docs from `docs` up to date as a whole: overview and README, getting started, roadmap status, the decisions record (new decisions for one hold record, holds sent and counted by code, Held in its own lane, closing a programme, thresholds as what is left and how the old form reads), help text, and the board's screenshots where they changed.
 - Wording after 0086/B (review of #418): "over a threshold" now reads backwards where thresholds are the share left; fix it in README.md, docs/autonomy.md, docs/board.md and the board's start line (src/commands/board.ts).
+- From the 0086/J review (#423, fancy-robot-5hml, B: handed to this strand): docs/board.md lines 84 and 90 still say a push opens the PM thread (pushes have no click link; the thread is behind the Thread button), and decisions D70, D92 and D93 still say only an open request or a Done braid pushes (Long turns push too; keep their former wording in docs/decisions-history.md). Also the code comments the same review listed in its PR comment (https://github.com/exones/braid/pull/423#issuecomment-7267448072). The final PR's review checks these.
 - In `report.md`, list each doc checked as updated or unchanged.
 
 ## Already decided
