@@ -301,10 +301,10 @@ for (const how of ["a programme Hold", "braid pause --hold"] as const) {
 
 const HELD_LINE = () => ({ thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid" }, { role: "assistant", text: "Held: x 1a2b3c4" }] });
 /** A programme p listing 0061, with its PM thread, on its plan branch. */
-function withPlan(root: string): string {
+function withPlan(root: string, state = "state: running"): string {
   git(root, "switch", "-q", "-c", "pm/p");
   mkdirSync(join(root, "pm"), { recursive: true });
-  writeFileSync(join(root, "pm/p.md"), ["---", "programme: p", "title: P", "goal: G", "thread: pm-a", "state: running", "rows:", "  - P1 | 0061 | One | running", "---", ""].join("\n"));
+  writeFileSync(join(root, "pm/p.md"), ["---", "programme: p", "title: P", "goal: G", "thread: pm-a", state, "rows:", "  - P1 | 0061 | One | running", "---", ""].join("\n"));
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "plan");
   git(root, "switch", "-q", "main");
@@ -423,6 +423,35 @@ test("a hold's `sending` left by a board that stopped mid-send, or by a holder t
   assert.equal(record(root, "0061").replies.sending, undefined);
   assert.equal((await boardOf(root, running, later(30))).holdAll.on.state, "held");
 });
+
+for (const how of ["the board", "braid pause --all"] as const) {
+  test(`${how}: a braid held only by a plan is left alone, so Go all sends it no go text`, async () => {
+    const root = withPlan(project(), "state: held");
+    const t3 = snapshot("a");
+    const view = (await boardOf(root, t3)).holdAll;
+    assert.deepEqual([view.braids, view.under, view.held], [["0062"], [], ["0061"]]);
+    const run = fakeT3();
+    if (how === "the board") {
+      assert.deepEqual((await press(root, t3, { all: true, words: "restart" })).braids, ["0062"]);
+    } else {
+      const down = { gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), t3: run.run, now: NOW };
+      assert.match(await pauseAllCommand(root, ["--all", "--hold", "restart"], down), /held 0062 /);
+    }
+    assert.equal(record(root, "0061"), undefined, "no record takes the plan's hold over");
+    // A board view from before the plan said held takes it over neither.
+    await holdAction(root, () => later(1))({ all: true, words: "again" }, async () => ({ holdAll: { ...view, braids: ["0061"] } })).catch((e: Error) => assert.match(e.message, /no braid here to hold/));
+    assert.equal(record(root, "0061"), undefined);
+    const b = board([{ name: "a", root, t3: () => t3 }]);
+    await b.tick(later(2));
+    if (how === "the board") {
+      await goAction(root, run.run, () => t3)({ all: true }, () => boardOf(root, t3));
+    } else {
+      await resumeAllHoldsCommand(root, ["--all-holds"], { t3: run.run });
+    }
+    assert.deepEqual([...b.t3.sends, ...run.sends].filter((s) => ["co-a", "work-a", "rev-a", "pm-a"].includes(s.thread)), [], "nothing to 0061's threads");
+    assert.equal(holdsOf(loadPauses(root).pauses, await readPlans(root), NOW).get("0061")?.fromPlan, true, "the plan still holds it");
+  });
+}
 
 test("Go all releases only what Hold all held, puts a limit pause back and sends the go texts", async () => {
   const root = project();

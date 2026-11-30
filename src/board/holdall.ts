@@ -48,7 +48,7 @@ export interface HoldAllView {
   readonly threads: number;
   /** The braids that already have a hold (any); they keep it. */
   readonly held: readonly string[];
-  /** Of those, the ones a Hold all would also hold, as their second holder: eligible and not under Hold all yet. */
+  /** Of those, the ones a Hold all would also hold, as their second holder: eligible, a recorded hold (not a plan's only) and not under Hold all yet. */
   readonly under: readonly string[];
   readonly on: HoldAllOn | null;
 }
@@ -107,7 +107,7 @@ export function holdAllView(cards: readonly BraidCard[], pauses: ReadonlyMap<str
   const braids = open.filter((c) => holdOf(c) === undefined && eligible(c)).map((c) => c.id);
   return {
     braids,
-    under: open.filter((c) => { const p = holdOf(c); return p !== undefined && p.all === undefined && p.heldAll === undefined && eligible(c); }).map((c) => c.id),
+    under: open.filter((c) => { const p = holdOf(c); return p !== undefined && p.fromPlan !== true && p.all === undefined && p.heldAll === undefined && eligible(c); }).map((c) => c.id),
     threads: new Set(braids.flatMap((b) => toldBy(b, t3))).size,
     held: open.filter((c) => holdOf(c) !== undefined).map((c) => c.id),
     on: onOf(open.flatMap((c) => { const p = holdOf(c); return p === undefined || (p.all === undefined && p.heldAll === undefined) ? [] : [p]; }), t3, now),

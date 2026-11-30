@@ -222,7 +222,7 @@ function holdProgrammeCommand(root: string, slug: string, positionals: readonly 
   return `${lines.join("\n")}\n`;
 }
 
-const PAUSE_ALL_USAGE = 'usage: braid pause --all --hold "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all: one hold per braid of this repository that is not Done, has no hold and has a started item or a running thread)';
+const PAUSE_ALL_USAGE = 'usage: braid pause --all --hold "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan is left alone)';
 const ALL_HOLDS_USAGE = "usage: braid resume --all-holds  (Go all: releases only the holds Hold all made, and sends their threads the go text)";
 
 /**

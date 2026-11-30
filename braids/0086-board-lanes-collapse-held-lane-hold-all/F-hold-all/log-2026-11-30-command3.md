@@ -31,3 +31,9 @@ Decided: the programme Hold takes the record over and keeps Hold all's hold unde
 Review of 10ac303d (comment 7272963565), second fix round: took the one-record shape. A braid has one record with one list of targets, replies and live looks; up to two holders (the record's own fields, and heldAll = Hold all's identity only); a release removes its holder, go texts go with the last. Hold all also joins braids already held, so both release orders behave alike. A leftover sending is resent at the next refresh.
 
 Decided: kept the approved fields (all, heldAll, live, replies.sending) rather than a holders list, as only two holders can exist; kept the sending flag rather than timestamps, as one board's ticks never overlap.
+
+## 2026-11-30 10:28Z
+
+Decided by the PM (tiny-lantern-elq4, A): a third small fix round after the review of 7a9ea4c2 is allowed.
+
+Round three (comment 7275245165): plan-only holds are no longer taken over by Hold all, so Go all never frees them; the CLI help, docs and confirm dialog say what Hold all does with braids already held; report.md's reason for the sending flag is corrected (two boards can act at once; the harm is duplicate hold texts).

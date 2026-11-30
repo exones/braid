@@ -75,7 +75,8 @@ function planOf(plans: readonly PlanRead[], slug: string, verb: string): NonNull
 
 /**
  * Hold (0086/E): `{ braid | programme | all, words, waitsFor? }`. `all` (0086/F) holds every braid of the project that the board's
- * `holdAll` view lists (not Done, no hold, with a started item or a running thread). The reason is required. A braid that is Done, already held, or not on
+ * `holdAll` view lists (not Done, with a started item or a running thread; one with a recorded hold keeps it and gets Hold all as its
+ * second holder; one held only by a plan is left alone). The reason is required. A braid that is Done, already held, or not on
  * the board is refused; so is a programme already held or with no open braid. Recorded as the user's hold with no thread of its own,
  * so the steerer tells every thread, the coordinator and the PM.
  */
@@ -100,7 +101,8 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       if (view === undefined) {
         throw new UsageError("Hold all: the board has not read this project yet; try again");
       }
-      const out = holdAll(root, [...view.braids, ...view.under], h);
+      // The view is the board's last read: a braid a plan holds by now is left alone too.
+      const out = holdAll(root, [...view.braids, ...view.under].filter((b) => holds.get(b)?.fromPlan !== true), h);
       if (out.held.length + out.joined.length === 0) {
         throw new UsageError("Hold all: no braid here to hold (none is started or running, or Hold all holds them already)");
       }
