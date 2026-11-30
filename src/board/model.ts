@@ -635,8 +635,8 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
 
 /**
  * Whether the braid waits on something of its own, so isn't idle (0086/J): an item PR or the planning PR of it whose checks
- * run, or a handover of its coordinator still open (to the user or the PM). A PR the thread watches in T3 isn't seen: T3's
- * thread list names no watch.
+ * run, or a handover of its coordinator still open (to the user or the PM). A thread that watches a PR needs no rule here:
+ * T3 gives it a pending background task, so it counts as running (`working`, src/board/t3.ts).
  */
 function waitsOnPr(number: string, gh: Github, sig: Signals): boolean {
   const checking = [...gh.prs].some(([key, pr]) => key.slice(0, 4) === number && pr.state === "open" && pr.checks === "pending") || gh.planning?.get(number)?.checks === "pending";
@@ -682,7 +682,7 @@ function withLong(own: Own | null, long: readonly LongTurn[], now: Date): Own | 
  * the lane; it comes back as `ask` (none once the PR is merged) for the flag. It writes nothing: the alarm
  * conditions it saw come back as `alarms`.
  */
-export function derive(status: Status, labels: readonly string[], key: string, gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), accepted: string | null = null, prOf: PullRequest | null = gh.prs.get(key) ?? null, unfinished: readonly string[] = [], awake: T3 = t3): Derived {
+export function derive(status: Status, labels: readonly string[], key: string, gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), accepted: string | null = null, prOf: PullRequest | null = gh.prs.get(key) ?? null, unfinished: readonly string[] = [], awake: T3 = t3, braidDone = false): Derived {
   const pr = prOf;
   const agents = t3.threads.get(key) ?? [];
   const activity = activityOf(agents, pr);
@@ -736,7 +736,7 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   const paused = sig.pauses?.get(key.slice(0, 4)) ?? null;
   const stalled = withStalls(asking, stalls);
   // `awake` names every thread, the coordinator's in wrap-up too.
-  const long = longsOf(key, awake, sig, alarms, false);
+  const long = longsOf(key, awake, sig, alarms, braidDone);
   const own = withLong(paused === null ? stalled : held(stalled, stalls), long, sig.now);
   const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 || pr?.state === "open" ? "In Progress" : laneOfStatus(status));
   const pause = paused === null ? null : pauseView(paused, sig.now);
@@ -893,11 +893,12 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const reviews = new Set(openItemRequests(sig).filter((r) => r.kind === "review" && askerOf(r) === "coordinator").map((r) => r.id));
   const st = braidStatuses(braid, sig.lifecycle ?? new Map(), gh.prs, reviews);
   const statusOfItem = (id: string, stored: Status) => st.get(id) ?? { status: stored, accepted: null };
+  const self = statusOfItem(braid.number, braid.brief.status);
   const strands: StrandCard[] = braid.strands.map((s) => {
     const own = statusOfItem(`${braid.number}/${s.letter}`, s.brief.status);
     // The siblings it depends on that aren't Done.
     const unfinished = braid.strands.map((x) => ({ id: `${braid.number}/${x.letter}`, stored: x.brief.status })).filter((x) => s.brief.dependencies.includes(x.id) && statusOfItem(x.id, x.stored).status !== "Done").map((x) => x.id);
-    const d = derive(own.status, s.brief.labels, `${braid.number}/${s.letter}`, gh, t3, sig, own.accepted, undefined, unfinished);
+    const d = derive(own.status, s.brief.labels, `${braid.number}/${s.letter}`, gh, t3, sig, own.accepted, undefined, unfinished, t3, self.status === "Done");
     alarms.push(...d.alarms);
     return {
       id: s.brief.id,
@@ -923,7 +924,6 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
       long: d.long,
     };
   });
-  const self = statusOfItem(braid.number, braid.brief.status);
   if (strands.length === 0) {
     const derived = derive(self.status, braid.brief.labels, braid.number, gh, t3, sig, self.accepted);
     alarms.push(...derived.alarms);
@@ -979,9 +979,13 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     ...(own?.need == null ? [] : [{ lane: own.lane, reason: own.reason, need: own.need, who: null as string | null }]),
     ...strands.flatMap((s) => (s.need === null ? [] : [{ lane: s.lane, reason: s.reason, need: s.need, who: s.id as string | null }])),
   ];
-  // In Held a question comes before a PR to merge, as Needs You comes before To Review.
-  const rank = (c: (typeof candidates)[number]): number => URGENCY.indexOf(c.lane) * 2 + (c.lane === "Held" && c.need?.kind === "review" ? 1 : 0);
+  // In Held a question comes before a PR to merge, as Needs You comes before To Review. A long turn comes after every other
+  // need of Needs You, whoever's it is: a question stays the headline.
+  const rank = (c: (typeof candidates)[number]): number => URGENCY.indexOf(c.lane) * 2 + (c.need?.kind === "long turn" || (c.lane === "Held" && c.need?.kind === "review") ? 1 : 0);
   const top = [...candidates].sort((a, b) => rank(a) - rank(b))[0];
+  // The long turns of the rest are lines under another's headline, not among its "+N more".
+  const folded = top === undefined || top.need.kind === "long turn" ? [] : candidates.filter((c) => c !== top && c.need.kind === "long turn");
+  const headed = top === undefined ? null : folded.reduce((need, c) => under(need, c.need), top.need);
   const base = braidLane(self.status, strands, own);
   const lift = planned(braid.number, base, gh, t3);
   // A held or paused braid that isn't Done is in Held, unless a pause alarm needs the user.
@@ -995,7 +999,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     branch: braid.source?.branch ?? null,
     pr: shown,
     reason: !done && top !== undefined && (top.lane === "Waiting" || top.lane === "Held") ? top.reason : null,
-    need: top === undefined ? null : { ...top.need, who: top.who, more: candidates.length - 1 },
+    need: top === undefined || headed === null ? null : { ...headed, who: top.who, more: candidates.length - 1 - folded.length },
     ask: null,
     running: strands.some((s) => s.running) || (own?.agents?.length ?? 0) > 0,
     activity: ACTIVITY.find((a) => strands.some((s) => s.activity === a) || own?.activity === a || lift?.activity === a) ?? null,

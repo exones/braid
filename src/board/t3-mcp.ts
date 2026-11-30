@@ -255,7 +255,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
       let detail: Json | null;
       let runs: unknown;
       try {
-        const out = obj(await client.callTool("t3_thread_read", { threadId: thread, limit: 1, runLimit: 1, maxCharsPerItem: 1 }));
+        const out = obj(await client.callTool("t3_thread_read", { threadId: thread, limit: 1, runLimit: 5, maxCharsPerItem: 1 }));
         detail = obj(out?.["thread"]);
         runs = out?.["recentRuns"];
       } catch (error) {

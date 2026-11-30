@@ -78,8 +78,15 @@ Lane and mark by state (a test walks this table; "long" is a turn of 60 minutes 
 | 20 | story | worker, long, declared ahead | nothing | no | Working | none | no |
 | 21 | story | worker, long, declared time passed | nothing | no | Needs You | long turn | yes |
 | 22 | story | worker, long, declared for an earlier turn | nothing | no | Needs You | long turn | yes |
+| 23 | goal | coordinator, long | strand question | no | Needs You | question, long turn under | yes |
+| 24 | goal | strand A worker, long | strand B question | no | Needs You | question, long turn under | yes |
+| 25 | goal | coordinator, long | strand agent question | no | Needs You | question, long turn under | yes |
+| 26 | goal | strand A worker, long | strand B agent question | no | Needs You | question, long turn under | yes |
+| 27 | Done braid, a strand not Done | strand worker, long | nothing | no | Done | none | no |
 
-**Waiting on a PR.** Braid-wide: while an item PR or planning PR of the braid has checks running, or a coordinator's review request of it is open, no stall clock of the braid runs (no nudge, not Stalled). Pause alarms and broken waits are as before. The board reads no PR watch from T3.
+On a goal card a long turn ranks below every other need of Needs You, its own or a strand's.
+
+**Waiting on a PR.** Braid-wide: while an item PR or planning PR of the braid has checks running, or a coordinator's review request of it is open, no stall clock of the braid runs (no nudge, not Stalled). Pause alarms and broken waits are as before. A thread watching a PR already counts as running (T3 gives it a pending background task), so it is not nudged.
 
 **Reminders.** Proposed cadence: the first 1 h after the request opened, the second 3 h after the first, then every 6 h. An estimate holds them off as before, and a new estimate restarts the gaps.
 

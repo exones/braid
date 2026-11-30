@@ -12,3 +12,7 @@ done: build, docs, tests, gate steps in foreground batches (npm run verify excee
 ## 2026-11-30 00:46Z
 
 The user answered grumpy-cactus-095h with C, 'No Board button' (sent by the coordinator): no push has a Board action or any board address; Thread stays where there is a thread, a push without one gets no action. This replaces the Board action of purple-pencil-b8qo. Done: the board-link file, the sender's lookup and ?view=requests removed; the 'Open the board' text line on pushes without a thread is back (words only).
+
+## 2026-11-30 01:37Z
+
+The review at 59d1c4bc: fixed. Decided: on a goal card a long turn ranks below every other Needs You need and shows under the headline; a Done braid's unfinished strand gets no mark. The docs were wrong about PR watches: T3 shows them and a watching thread counts as running.

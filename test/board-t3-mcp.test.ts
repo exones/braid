@@ -139,6 +139,20 @@ const until = async (what: () => boolean, ms = 8_000): Promise<void> => {
   }
 };
 
+test("a running turn's start time comes from the run T3 names as active, not the newest one", async () => {
+  const w = await setup();
+  const i = w.threads.findIndex((t) => t.threadId === "t-work");
+  const was = w.threads[i] as MockThread;
+  w.threads[i] = {
+    ...was,
+    detail: { ...was.detail, activeRunId: "r-active" },
+    // A message queued behind the busy turn makes a newer run that hasn't started.
+    runs: [{ runId: "r-queued", startedAt: null }, { runId: "r-active", startedAt: "2026-11-28T10:00:00.000Z" }],
+  };
+  const { out } = await w.read();
+  assert.deepEqual(out.turns.get("t-work"), { run: "r-active", startedAt: "2026-11-28T10:00:00.000Z", pending: 0, link: was["link"] });
+});
+
 test("the signed-in read builds the snapshot the CLI read builds, without a t3 process or a synchronous call", async () => {
   const w = await setup();
   const expected = await w.cli();

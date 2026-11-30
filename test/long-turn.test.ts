@@ -19,6 +19,7 @@ const waits: any = await load("../dist/board/waits.js");
 const t3read: any = await load("../dist/board/t3.js");
 const longruns: any = await load("../dist/braids/longruns.js");
 const command: any = await load("../dist/commands/long.js");
+const marks_: any = await load("../dist/board/marks.js");
 
 const NOW = new Date("2026-11-29T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -61,12 +62,20 @@ interface Row {
   readonly need: string | null;
   /** How many long turns the card and its strands mark. */
   readonly marks: number;
+  /** How many other strands the card says have a need ("+N more"). */
+  readonly more?: number;
 }
 
 const longWorker = (extra: object = {}) => t3({ worker: "0001", turns: [turn("worker", 72)], ...extra });
 const longCoordinator = () => t3({ coordinator: true, turns: [turn("coordinator", 72)] });
 const story = (read: any, s = sig(), g = gh(), status = "In Progress") => () => model.toCard(braid(status), g, read, s);
 const goal = (strands: string[], read: any, s = sig(), g = gh()) => () => model.toCard(braid("In Progress", strands), g, read, s);
+/** Running agents per strand, each `[item key, thread id, pending questions]`, beside what `t3` reads. */
+const strandsT3 = (agents: readonly (readonly [string, string, number])[], o: Parameters<typeof t3>[0]): any => ({
+  ...t3(o),
+  threads: new Map(agents.map(([key, id, pending]) => [key, [{ id, role: "worker", pending, link: link(id) }]])),
+});
+const two = ["In Progress", "In Progress"];
 const finalPr = () => gh([["0001", pr()], ["0001/A", pr({ number: 5, state: "merged" })]]);
 
 // The table of the brief's plan.
@@ -93,13 +102,18 @@ const TABLE: readonly Row[] = [
   { n: 20, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30)) })), lane: "In Progress", need: null, marks: 0 },
   { n: 21, card: story(longWorker(), sig([], [], { longRuns: declared(ago(2)) })), lane: "Waiting", need: "long turn", marks: 1 },
   { n: 22, card: story(longWorker(), sig([], [], { longRuns: declared(ago(-30), "an-earlier-run") })), lane: "Waiting", need: "long turn", marks: 1 },
+  { n: 23, card: goal(["In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 24, card: goal(two, t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig([question("0001/B")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 25, card: goal(["In Progress"], strandsT3([["0001/A", "asks", 1]], { coordinator: true, turns: [turn("coordinator", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 26, card: goal(two, strandsT3([["0001/A", "worker", 0], ["0001/B", "asks", 1]], { turns: [turn("worker", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
+  { n: 27, card: () => model.toCard(braid("Done", ["In Progress"]), gh(), t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig()), lane: "Done", need: null, marks: 0 },
 ];
 
 /** Every need of a card or strand, the ones under it too. */
 const kinds = (need: any): string[] => (need == null ? [] : [need.kind, ...kinds(need.also)]);
 
 test("the lane table: who works, what is open, held or not, by story, goal and wrap-up", () => {
-  assert.equal(TABLE.length, 22);
+  assert.equal(TABLE.length, 27);
   for (const row of TABLE) {
     const card = row.card();
     const marks = [card, ...card.strands].flatMap((i: any) => i.long);
@@ -108,6 +122,12 @@ test("the lane table: who works, what is open, held or not, by story, goal and w
     assert.equal(marks.length, row.marks, `row ${row.n}: marks`);
     // A marked turn is on the card exactly once, as the headline or under it; never without a mark.
     assert.equal(kinds(card.need).filter((k) => k === "long turn").length, row.marks, `row ${row.n}: shown`);
+    if (row.more !== undefined) {
+      // With a question the headline, its icon is the card's, Details off too.
+      assert.equal(card.need.more, row.more, `row ${row.n}: more`);
+      assert.equal(card.reason, "question", `row ${row.n}: reason`);
+      assert.deepEqual(marks_.cardMarks(card, false).reasons.map((r: any) => r.kind), ["question"], `row ${row.n}: icon`);
+    }
   }
   assert.equal(TABLE[4]!.card().merge.pr, 7, "row 5: Merge stays");
   assert.equal(TABLE[17]!.card().merge.pr, 7, "row 18: Merge stays");
