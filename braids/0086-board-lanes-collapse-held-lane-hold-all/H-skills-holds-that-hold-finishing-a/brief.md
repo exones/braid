@@ -26,6 +26,7 @@ Expected size: about 80 lines changed in 6 files.
 - Keep each change to the lines that must change; remove rules these replace.
 
 ## Already decided
+- From the 0086/J review (#423): the board's reminder no longer says "Gentle hourly reminder" (reminders now come after 1 h, then 3 h, then every 6 h); the braid and braid-pm skills that look for that wording must match the new reminder text.
 - From 0086/J (#423): a turn of 60 minutes or more gets a Long turn mark and a push; the worker, coordinator and PM skills should say to declare a long job (a full gate, a long build or test run) with `braid long` first, so it isn't marked.
 - From the 0086/D re-check (#421): a forwarded handover on a held braid has a Merge button, as Q1 allows, but the board's merge message reaches the coordinator at once; the coordinator skill should say that a merge asked while the braid is held waits for Go or the resume.
 - From the 0086/C review (#415): `braid pause --programme` can't hold a programme with no open braid; until the CLI can, the PM keeps writing the plan's `hold:` for that case only (0086/G settles the board side).

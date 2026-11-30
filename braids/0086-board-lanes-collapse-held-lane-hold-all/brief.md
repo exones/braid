@@ -31,7 +31,7 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
 - 0086/E: Hold (with a reason) and Go on a braid's card and on a programme card; the board tells the coordinator or the PM by code.
 - 0086/F: Hold all, from the board and the CLI (b1yb).
 - 0086/G: finishing a programme: the user closes it, the record says who and when, a Finished group and a Held/Paused group in the programmes panel (s5o8, l3l3); plan row states derived from the lanes (4bwm).
-- 0086/J: Long turns, quieter nudges and pushes: the Long turn mark and declared long runs; no idle nudge while a coordinator waits on a PR it watches; growing gaps between reminders; pushes open in ntfy with Board and Thread actions.
+- 0086/J: Long turns, quieter nudges and pushes: the Long turn mark and declared long runs; no idle nudge while a coordinator waits on a PR it watches; growing gaps between reminders; pushes open in ntfy with a Thread action (no Board button, grumpy-cactus-095h).
 - 0086/H: the braid skills: a hold is stronger than queued or woken work; the PM records holds where the board reads them and asks once to close a finished programme.
 - 0086/I: the docs as a whole.
 
