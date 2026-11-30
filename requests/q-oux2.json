@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-30T03:57:04.740Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T03:58:07.506Z",
+      "by": "pm",
+      "text": "A. Approve the limit field",
+      "reason": "An optional, additive field in the braid's own hold record, so the limit pause survives a hold and still resumes by itself, as the user expects. The only loss is when an older braid clears such a hold, and every machine here installs from main. Log it in the docs as a known downgrade limit."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T03:58:07.507Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
