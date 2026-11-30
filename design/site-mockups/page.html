@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>braid: your own dev team (mockup)</title>
+<link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ledger.css">
+<script src="theme.js"></script>
+</head>
+<body>
+
+<header class="wrap top-bar">
+  <div>
+    <img class="on-light" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid">
+    <img class="on-dark" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid">
+  </div>
+  <div class="top-right">
+    <a href="https://github.com/exones/braid">GitHub</a>
+    <div class="theme" role="group" aria-label="Colour theme" hidden></div>
+  </div>
+</header>
+
+<!-- 1. Hero: calm -->
+<section id="top" class="hero">
+  <div class="wrap">
+    <p><span class="badge">Early preview</span></p>
+    <h1>Your own dev team that comes to you only when it really needs you.</h1>
+    <p class="sub">Give it a goal. Agents do the work and ask you only what matters.</p>
+    <p class="buttons"><a class="button primary" href="https://github.com/exones/braid">View on GitHub</a><a class="button" href="#day">See a day with braid</a></p>
+  </div>
+</section>
+
+<!-- 2. Why add braid -->
+<section class="tint">
+  <div class="wrap narrow">
+    <h2>Already use Claude Code or T3 Code?</h2>
+    <p class="lead">Keep them. braid runs on top of them, not instead: Claude Code or another agent writes the code, T3 Code runs the agents, and braid makes them work as a team and tells you when you are needed.</p>
+    <div class="compare" role="table" aria-label="Agents on your own, and with braid">
+      <div class="line head" role="row"><p role="columnheader">Agents on your own</p><p role="columnheader">With braid on top</p></div>
+      <div class="line" role="row"><p role="cell">You start and steer each chat yourself.</p><p role="cell"><b>You give a goal.</b> A team plans it, builds it and checks it.</p></div>
+      <div class="line" role="row"><p role="cell">You look through the threads to see who is stuck.</p><p role="cell"><b>One board</b> puts what needs you first.</p></div>
+      <div class="line" role="row"><p role="cell">A question waits somewhere in a long chat.</p><p role="cell"><b>The question comes to you,</b> on your phone too, with answers to tap.</p></div>
+      <div class="line" role="row"><p role="cell">Plans and reasons live in your head and in old chats.</p><p role="cell"><b>Plans, logs and reports stay in Git,</b> next to your code.</p></div>
+      <div class="line" role="row"><p role="cell">A usage limit cuts agents off in the middle of a task.</p><p role="cell"><b>Agents save their work and pause</b> before the limit, then go on after the reset.¹</p></div>
+    </div>
+    <p class="small">braid needs T3 Code to run its agents. ¹ While <code>braid board</code> runs, for providers whose usage T3 Code reports.</p>
+  </div>
+</section>
+
+<!-- Discipline: the same steps every time -->
+<section class="discipline">
+  <div class="wrap">
+    <div class="row">
+      <div class="say">
+        <h2>Discipline, built in.</h2>
+        <p class="lead">Your agents work like a well-run team.</p>
+        <p>The same steps every time, from goal to pull request: a written brief, a branch of its own, the project's checks, a pull request, and an independent review of it for medium and large changes. What gets decided, by whom and why, is written down in Git.</p>
+        <ol class="steps"><li>Brief</li><li>Own branch</li><li>Checks</li><li>Pull request</li><li>Review</li></ol>
+      </div>
+      <figure class="crop"><img src="crops/decided.png" alt="The board's decided list: one question answered by the programme manager with its reason, one answered by you" width="390"></figure>
+    </div>
+  </div>
+</section>
+<!-- 3. A day with braid: the checkerboard. Pictures are crops of the real board on its demo data. -->
+<section id="day">
+  <div class="wrap">
+    <h2 class="centre">A day with braid</h2>
+    <p class="lead centre">You give a goal, go do something else, answer a question, and come back to a pull request.</p>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">You give a goal</p>
+        <h3>“I can't watch five agents.”</h3>
+        <p>You don't have to. Say what you want. A programme manager splits it into pieces, runs a few at once and keeps one plan you can read: what is done, what is running, what waits for you.</p>
+      </div>
+      <figure class="crop"><img src="crops/plan.png" alt="The board: a goal in your words and the plan under it, with one piece done, three running and one waiting on you" width="390"></figure>
+    </div>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">You go do something else</p>
+        <h3>“Which one is stuck on me?”</h3>
+        <p>The board answers that. On your phone, what needs you is open in front of you, and everything that is getting on by itself is just a number.</p>
+      </div>
+      <figure class="crop"><img src="crops/lanes.png" alt="The board on a phone: Needs you is open, with six items; Review, Working, To Do and Done are counts" width="390"></figure>
+    </div>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">Your phone shows one question</p>
+        <h3>“I only find out when I'm back at my desk.”</h3>
+        <p>A push tells you when something needs you, and what is waiting on it. Open the board on your phone and your requests are there.²</p>
+        <p class="small">² The phone reaches the board through Tailscale, and pushes go through ntfy. Both are yours to set up.</p>
+      </div>
+      <figure class="crop moving" data-still="1" data-times="2,4">
+        <div class="frames">
+          <div class="frame"><img src="crops/requests.png" alt="The board's Requests view on a phone" width="390"></div>
+          <div class="frame">
+            <img src="crops/requests.png" alt="" width="390">
+            <div class="push"><p class="from">ntfy · now</p><p><b>demo 0004/B: Needs You</b></p><p>q-d004 · Refund rules<br>blocks 0004/B · decide<br>Which rounding rule should refunds use, half-up or banker's?</p></div>
+          </div>
+        </div>
+      </figure>
+    </div>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">You tap an answer</p>
+        <h3>“Questions get lost in chats.”</h3>
+        <p>Here each one is a card: what it is about, the choices, and often the one the agent recommends. Tap, and the agent that asked goes on.</p>
+      </div>
+      <figure class="crop moving" data-still="1" data-times="2,3,3">
+        <div class="frames">
+          <div class="frame"><img src="crops/question-1.png" alt="A question card with an Answer button" width="390"></div>
+          <div class="frame"><img src="crops/question-2.png" alt="The same card opened: context, the question, and options A (recommended) and B" width="390"></div>
+          <div class="frame"><img src="crops/question-3.png" alt="After the tap: A, sent" width="390"></div>
+        </div>
+      </figure>
+    </div>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">Meanwhile</p>
+        <h3>“A usage limit stopped everything while I was out.”</h3>
+        <p>Near the limit, braid asks the agents to save their work and pause. After the reset it sets them going again, without you.¹</p>
+        <p class="small">Need to stop everything yourself? Tell your programme manager “hold”, and it starts nothing new until you say go.</p>
+      </div>
+      <figure class="crop"><img src="crops/limit-card.png" alt="A card on the board: paused for a usage limit at 97 percent, with the time it resumes; both agents answered" width="390"></figure>
+    </div>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">When something stops</p>
+        <h3>“An agent just stopped and nobody noticed.”</h3>
+        <p>The board notices. When an agent stops, or ends its turn with the work unfinished, and nothing is running or asked, it waits ten minutes and tells the agent in charge to go on. If it is still stopped ten minutes later, you see it on the board, so work under way doesn't silently stop.³</p>
+        <p class="small">³ While <code>braid board</code> runs. Work you paused or put on hold is left alone.</p>
+      </div>
+      <figure class="crop">
+        <div class="message"><p class="from">The board's nudge, after ten minutes</p><p>Nudge from the board: the PM of inbox-sweep looks idle: no braid running, no open request, no hold. Go on with the next step, or open a request or wait and end your turn.</p></div>
+        <p class="then">Still stopped ten minutes later:</p>
+        <img src="crops/stalled.png" alt="A card on the board: stalled after a nudge, the programme manager stopped and none of its work is running" width="301">
+      </figure>
+    </div>
+
+    <div class="row">
+      <div class="say">
+        <p class="step">You come back to a pull request</p>
+        <h3>“Did anyone check this code?”</h3>
+        <p>It reaches you after the project's checks pass. Medium and large changes get an independent review first. Merge it from the board.</p>
+        <p class="small">A programme manager runs free: it merges after review, green CI and its own live check. Or keep <code>main</code> yours with one line in <code>AGENTS.md</code>, and merge every pull request into it yourself.</p>
+      </div>
+      <figure class="crop"><img src="crops/review.png" alt="A request on the board: Merge pull request 12, with its link and a Merge button" width="390"></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Try it -->
+<section class="tint">
+  <div class="wrap narrow stack">
+    <h2>Try the early preview</h2>
+    <p class="preview-note"><b>This is an early preview.</b> It works, and its author uses it daily. Expect rough edges and changes. You install it from the repository: there is no npm release of it yet.</p>
+    <div class="git-line">
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-label="Git"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="17" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M6 7.5v7M16 10.5c0 4-6 3-8.5 5"/></svg>
+      <div><p><b>Everything lives in Git. No database.</b> Plans, logs, reports and questions are plain files in your repository.</p>
+      <p class="small">The board also keeps a little state, such as pauses, in local files.</p></div>
+    </div>
+    <h4>Install from a checkout</h4>
+<pre>git clone https://github.com/exones/braid.git
+cd braid
+pwsh -NoProfile -File ./scripts/Install-Skills.ps1</pre>
+    <p class="small">Needs Node.js 26 (26.13.0 or newer), PowerShell 7.6+, Git and the GitHub CLI (<code>gh</code>, logged in). Agents run as threads in T3 Code; pull requests are on GitHub.</p>
+    <p class="small">The <code>@exones/braid</code> package on npm is an older CLI, so don't <code>npm install</code> it.</p>
+    <p>Then add a <code>BRAID.md</code> to your repository and start a thread: <code>braid: add dark mode</code>. <a href="https://github.com/exones/braid/blob/main/docs/getting-started.md">Getting started</a></p>
+    <p class="small">Open the board with <code>braid board</code>, or try it on sample data: <code>braid board --demo</code>.</p>
+  </div>
+</section>
+
+<!-- 5. What it isn't -->
+<section>
+  <div class="wrap narrow">
+    <h2>Your agents, your keys, your machine.</h2>
+    <ul class="isnt">
+      <li><b>Not a hosted service.</b> braid is a CLI and a set of agent skills. The board runs on your machine.</li>
+      <li><b>Not a model or an agent host.</b> T3 Code runs the agents (Claude, Codex, Cursor) on your own accounts.</li>
+      <li><b>Not another database.</b> Plans, logs and reports are plain files in your Git repository.</li>
+      <li><b>You choose who merges.</b> A programme manager runs free: it merges after review, green CI and its own live check. Or keep <code>main</code> yours with one line in <code>AGENTS.md</code>, and merge every pull request into it yourself.</li>
+      <li><b>Not finished.</b> This is an early preview: expect rough edges and changes.</li>
+    </ul>
+    <p class="small">Your agents still talk to their providers, and braid uses GitHub for pull requests.</p>
+  </div>
+</section>
+
+<!-- 6. Footer -->
+<footer>
+  <div class="wrap narrow stack">
+    <div>
+      <img class="on-light" src="../logo/svg/braid-logo-horizontal-color.svg" alt="braid">
+      <img class="on-dark" src="../logo/svg/braid-logo-horizontal-reversed.svg" alt="braid">
+    </div>
+    <p><b>Orchestrates agents. Keeps the ledger. Braids the work.</b></p>
+    <p class="muted">braid is an early preview, planned and built with braid.</p>
+    <p class="buttons">
+      <a class="button" href="https://github.com/exones/braid">GitHub</a>
+      <span class="button placeholder">Sponsor on GitHub (coming soon)</span>
+      <span class="button placeholder">Ko-fi (coming soon)</span>
+    </p>
+    <p><a href="https://github.com/exones/braid/blob/main/LICENSE">MIT licence</a></p>
+  </div>
+</footer>
+
+<script src="moving.js"></script>
+<script>
+  mountMoving();
+  mountTheme();
+</script>
+</body>
+</html>

@@ -26,6 +26,12 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 - `design/site-mockups/`: a static HTML mockup of the page (one file is fine), the key frames of each animation side by side as stills with a caption per frame (what moves next), and PNG renders of the page at desktop and phone width, light and dark, for the PR and the chat.
 - The board and phone pictures as they would sit on the page, from `braid board --demo` or `docs/images/`, never the user's real board.
 - The item's log: each verdict of the user.
+- Added by the user with the pick ("Switch would be nice"): the page follows the system theme by default; a small light/dark switch in the header overrides it and the choice is remembered (localStorage, in the build); with no script the system setting still applies. Drawn in the mockups in both themes, desktop and phone.
+- Added by the user ("for the site let's be honest that it's an early preview"): "Early preview" by the headline, one short note on what it means (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no claim of stability or production readiness on the page.
+- The user's verdict on the mockups (busy-tiger-llo6, in full in `braid decisions 0089/B`): a calm hero (badge, headline, one short line, two buttons), with the preview note, Git line and install further down; the diagram scenes and the T3-and-board picture replaced by alternating rows of a short text and a zoomed-in crop of the real board (demo data), told from the visitor's side as their day with braid; whether one main animation stays is the worker's proposal, the user's decision; Ledger, the switch, the early preview, the merge copy, GSAP and looping with Pause stand.
+- Added by the user: "it should be very clear what it gives to the user compared to just working with Claude Code or with T3": a fair before and after, early on.
+- Added by the user: braid "introduces discipline and makes a stable development framework": a visible place with a real crop, heading "Discipline, built in.", line "Your agents work like a well-run team.", without "stable" or any claim about braid's maturity.
+- The approval (polite-forest-v8ip) adds one row to "A day with braid": the board nudges an agent that stops or ends its turn unfinished. Answered after it: no main animation (sleepy-magnet-i08y), "Discipline, built in." (green-forest-675k), plain CSS without GSAP (windy-lion-8zl1).
 
 ## Already decided
 
@@ -39,11 +45,13 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 
 ## Completion
 
-- [ ] `design/site-mockups/directions.html` shows 2 or 3 directions (name, mood, light and dark palette with hex and checked contrast, typefaces with licences, a hero and a board card each), and the user's pick is in the log
-- [ ] `design/site-mockups/` shows the whole page, in the picked direction,, desktop and phone width, light and dark, with the approved copy
-- [ ] Each of the four animations has its key frames as stills with a caption per frame
-- [ ] The board pictures come from the demo board or `docs/images/`
-- [ ] The user's verdicts are in the item's log, and the mockups match the last one
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+Reworded as the user approved with polite-forest-v8ip: the four animations became rows of text and board crops.
+
+- [x] `design/site-mockups/directions.html` showed 2 or 3 directions (name, mood, light and dark palette with hex and checked contrast, typefaces with licences, a hero and a board card each), and the user's pick is in the log (met at b809e4ff; the file is superseded)
+- [x] `design/site-mockups/` shows the approved layout (calm hero, the before and after with Claude Code and T3 Code, the discipline block, "A day with braid" with the nudge row, the early-preview and install block, "Not …", footer), in Ledger, desktop and phone width, light and dark, with the theme switch
+- [x] Each moving crop has its key frames as stills with a caption per frame
+- [x] The board pictures are crops from the demo board; what is added to them is named
+- [x] The user's verdicts are in the item's log, and the mockups match the last one
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
