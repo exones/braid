@@ -1,0 +1,11 @@
+{
+  "id": "0091",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-11-30T23:41:43.708Z",
+      "thread": "mcp:d3fdf0df-8f0e-4042-9595-a43615564f26",
+      "branch": "braid/0091-checks-in-code-for-logs-and-evidence"
+    }
+  ]
+}
