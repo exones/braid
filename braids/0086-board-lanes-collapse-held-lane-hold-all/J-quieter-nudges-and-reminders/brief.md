@@ -2,7 +2,7 @@
 id: '0086/J'
 title: "Long turns, quieter nudges and pushes"
 status: To Do
-labels: ["kind:story", "tier:M", "ui"]
+labels: ["kind:story", "tier:M", "ui", "ask:quality"]
 dependencies: ['0086/C', '0086/D']
 order: 45
 ---
