@@ -1,0 +1,23 @@
+{
+  "code": "q-fyt0",
+  "item": "0090",
+  "kind": "review",
+  "text": "review PR #432 at c814435",
+  "context": "Project braid (programme pm/autonomous-dev-machine, row P41). Braid 0090 \"Agents keep a running log and back their claims\" is one story that changes only skill and docs text: every agent backs a claim about state with evidence (measured, or marked assumed/inferred; a readiness table before measuring or comparing; a check can be wrong too), every Completion box carries a \"Proof:\" line designed at planning (one line for simple code), the log follows a stand-up rule with labelled entries and a commit rule, and report.md has \"## Verified\" and \"## Assumed or not checked\" sections.\n\nThe PR into main changes the braid, braid-worker, braid-reviewer, braid-researcher and braid-pm skills, the brief template, workflow.md, docs/braids-format.md and docs/decisions.md, plus one unit test showing Proof: lines are not counted as Completion boxes. Two review rounds: the first was blocking on two wording gaps (both fixed), the re-check found nothing blocking, and the coordinator read the last wording-only push. CI is green on both checks at the handed-over head; the worker's gate passed (1,004 tests, 0 failed).\n\nThe markers braid 0091 will check are fixed: a line indented two spaces starting with \"Proof:\" directly under each Completion box, and the two report headings exactly as above.\n\nBecause it changes skills, the merge into main is the user's, after the PM's live check. Merging unblocks 0091.",
+  "words": "jolly tractor",
+  "by": "coordinator",
+  "thread": "mcp:80577d40-c27c-4611-ba0e-f597a8d80cfd",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:432",
+  "pr": 432,
+  "head": "c8144350f9c6cfe59c75ec5eed76d4519d4aa55e",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T21:59:34.675Z",
+      "by": "coordinator"
+    }
+  ]
+}
