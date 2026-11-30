@@ -419,7 +419,10 @@ test("Go while the hold texts are still going out: no hold text after the Go, th
   // Go came while the coordinator's hold text was on its way (that one send can't be called back); no other hold text went after it.
   const holds = x.t3.sends.filter((s) => s.input.startsWith("Hold")).map((s) => s.thread);
   assert.deepEqual(holds, [CO], "the worker, the reviewer and the PM get no hold text after the Go");
-  assert.deepEqual(x.t3.sends.filter((s) => s.input.startsWith("Go")).map((s) => s.thread), [CO, WORK, REV, PM], "a go text to each target: one not told yet only hears it's free");
+  // A go text to each target (one not told yet only hears it's free); the coordinator, whose hold was on its way, gets one more once
+  // that send returns, so its last text is the go text.
+  assert.deepEqual(x.t3.sends.filter((s) => s.input.startsWith("Go")).map((s) => s.thread), [CO, WORK, REV, PM, CO]);
+  assert.equal(x.t3.sends.filter((s) => s.thread === CO).at(-1)?.input.slice(0, 2), "Go");
 });
 
 test("two Holds at once: the second is refused under the lock, the first reason stays; the same hold again keeps what the board sent", async () => {
@@ -490,18 +493,7 @@ test("Go over a half-done limit resume: agents the resume already reached get th
   assert.match(textOf(WORK), /stays paused for claude until its resume message/);
 });
 
-test("a retry isn't sent to a thread whose Held: line came, though its send was reported failed; the PM's retry is one text for its braids", async () => {
-  const arrived = { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid 0061 is held (“freeze”)." }, { role: "assistant", text: "Held: 0061/A 1a2b3c4" }] };
-  const fail = new Set([WORK]);
-  const x = setup({ fail, shown: (t) => (t === WORK ? arrived : { thread: { status: "running" }, messages: [] }) });
-  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
-  await x.tick();
-  for (let i = 1; i <= 5; i++) {
-    await x.tick(later(i));
-  }
-  const r = x.record();
-  assert.deepEqual([r.replies.failed, r.replies.got.includes(WORK)], [[], true], "counted, not retried");
-
+test("the PM's retry is one text for its braids", async () => {
   const pmDown = new Set([PM]);
   const y = setup({ fail: pmDown });
   await holdAction(y.root, () => NOW)({ programme: "p", words: "freeze" }, board(y.root));
@@ -512,4 +504,75 @@ test("a retry isn't sent to a thread whose Held: line came, though its send was 
   assert.equal(pm.length, 1, "one text");
   assert.match(pm[0]?.input ?? "", /^Hold from the user: programme p and braids 0061, 0062 are held/);
   assert.deepEqual(loadPauses(y.root).pauses.map((p: any) => p.replies.failed), [[], []]);
+});
+test("a second hold after Held:, Go and a failed send is still sent: an earlier hold's Held: line doesn't count for it", async () => {
+  // The worker answered the first hold; its thread keeps that pair. The second hold's send to it fails once.
+  const old = { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid 0061 is held (“first”)." }, { role: "assistant", text: "Held: 0061/A 1a2b3c4" }, { role: "user", text: "Go from the user: braid 0061's hold is released. Continue 0061/A from your checkpoint." }] };
+  const fail = new Set<string>();
+  const x = setup({ shown: (t) => (t === WORK ? old : { thread: { status: "running" }, messages: [] }), fail });
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "first" }, board(x.root));
+  await x.tick();
+  await goAction(x.root, x.t3.run, () => snapshot(), () => later(1))({ braid: "0061" }, board(x.root));
+  await holdAction(x.root, () => later(2))({ braid: "0061", words: "second" }, board(x.root));
+  fail.add(WORK);
+  await x.tick(later(2));
+  assert.deepEqual(x.record().replies.failed, [WORK]);
+  fail.clear();
+  await x.tick(later(3));
+  const second = x.t3.sends.filter((s) => s.thread === WORK && s.input.includes("“second”"));
+  assert.equal(second.length, 1, "the new hold reaches the worker");
+  assert.deepEqual(x.record().replies.failed, []);
+});
+
+test("Go while a hold send runs: once the send returns the thread gets its go text after the hold", async () => {
+  let fired = false;
+  const box: { x?: ReturnType<typeof setup> } = {};
+  box.x = setup({
+    onSend: async (thread) => {
+      const x = box.x;
+      if (!fired && thread === WORK && x !== undefined) {
+        fired = true;
+        await goAction(x.root, x.t3.run, () => snapshot(), () => later(0.1))({ braid: "0061" }, board(x.root));
+      }
+    },
+  });
+  const x = box.x;
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  assert.equal(x.record(), undefined);
+  for (const t of [CO, WORK, REV, PM]) {
+    const mine = x.t3.sends.filter((s) => s.thread === t).map((s) => s.input.slice(0, 2));
+    if (mine.includes("Ho")) {
+      assert.equal(mine.at(-1), "Go", `${t}: its last text is a go text`);
+    }
+  }
+  assert.ok(x.t3.sends.some((s) => s.thread === WORK && s.input.startsWith("Hold")), "the worker's hold was on its way");
+});
+
+test("Go between a hold send's two tries: the second try's hold is followed by the go text", async () => {
+  const fail = new Set([REV]);
+  let tries = 0;
+  const box: { x?: ReturnType<typeof setup> } = {};
+  box.x = setup({
+    fail,
+    onSend: async (thread) => {
+      const x = box.x;
+      if (thread !== REV || x === undefined || !x.record()) {
+        return;
+      }
+      tries++;
+      if (tries === 2) {
+        // The first try failed; Go is pressed before the second, which gets through.
+        fail.clear();
+        await goAction(x.root, x.t3.run, () => snapshot(), () => later(0.1))({ braid: "0061" }, board(x.root));
+      }
+    },
+  });
+  const x = box.x;
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  assert.equal(x.record(), undefined);
+  const rev = x.t3.sends.filter((s) => s.thread === REV).map((s) => s.input.slice(0, 2));
+  assert.ok(rev.includes("Ho"), "the second try delivered the hold");
+  assert.equal(rev.at(-1), "Go", "and the go text came after it");
 });

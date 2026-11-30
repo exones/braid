@@ -9,10 +9,11 @@ What changed: the user holds a braid or a programme from the board with a reason
 - **Targets**: `holdTargets` is `targetsOf` on every provider, plus the coordinator even when idle and nothing else works. The PM is a target too, told but not counted: a programme's hold tells its programme's PM; a braid's hold tells the PM whose plan lists the braid (mockup 4, Q6). The thread that recorded the hold is left out.
 - **The steerer's hold step** acts on every hold record it hasn't acted on, signed in or not. Signed out it sends the texts only; signed in it stops the working threads first, as 0080/E did. One PM text per PM thread per refresh.
   - While T3 isn't read (down, or the read failed), a hold is left unacted, because its targets aren't known. The card says "not sent yet", and the first refresh that reads T3 sends it.
-  - Before each send the record is read again. Once Go has cleared it, no further hold text goes out, the PM's included. A send already on its way can't be called back.
+  - Before each send the record is read again. Once Go has cleared it, no further hold text starts, the PM's included.
+  - One rule after every hold send (first pass, retry, the PM's too): when the send returns, the record is read again. If the braid has no hold any more, because Go came while the send ran or between its two tries, the thread is sent its go text. So a hold text that arrives after the Go is never the last word. A limit pause the Go put back keeps its own threads waiting (`limitReaches`). With a newer hold recorded, nothing more is sent.
   - A failed send goes into `replies.failed`, the PM's too (the outcome counts only non-PM targets). It is sent again at each refresh while the hold lasts. A counted thread reached late opens the count again from that send.
   - A thread leaves `failed` as its retry goes and comes back only if the send fails, so a Go pressed meanwhile counts it as told and sends it a go text.
-  - A retry isn't sent to a thread whose `Held:` line came after the board's hold text (its send was reported failed but arrived); that thread is counted. An archived thread is dropped from `failed`.
+  - A send reported failed that did arrive is repeated at each refresh; that is accepted, since a hold text twice is harmless. An archived thread is dropped from `failed`.
   - The PM's retry is one text naming its braids, as the first send was.
 - **A limit pause under a hold**: `holdBraid` and `holdProgramme` keep a replaced limit record inside the hold (`limit`). `goBraid` and `goProgramme` put it back in the same locked write. So Go (and `braid resume <n>`) clears the hold only, and the limit pause stays until its own resume.
   - Only the threads that resume will still reach are told they stay paused. `limitReaches` gives them: a board record's agents not yet in its `resumed`, or a `braid pause --provider` record's pausing thread. The others, on other providers or already resumed, get the plain go text.
@@ -50,7 +51,10 @@ Validation:
   - two Holds at once: one is refused and the reason of the one that was fulfilled stays (either may win the lock); the same `braid pause --hold` again changes and sends nothing;
   - Go pressed while a failed hold text is being retried: every thread that got a hold text gets a go text, and no hold text goes out after the record is gone;
   - Go over a half-done limit resume: an agent the resume already reached gets the plain go;
-  - a thread that answered `Held:`, though its send was reported failed, isn't sent again; the PM's retry is one text naming its braids;
+  - the PM's retry is one text naming its braids;
+  - a second hold after `Held:`, Go and a failed send is still sent: an earlier hold's `Held:` line doesn't count for it;
+  - Go while a hold send runs: once the send returns, the thread gets its go text after the hold;
+  - Go between a hold send's two tries: the second try's hold is followed by the go text;
   - a programme Hold records each open braid and tells the PM once, and its Go releases them;
   - a programme Go releases a plan-only hold;
   - a braid's Go on a programme hold releases that braid only;
@@ -73,9 +77,14 @@ Validation:
   - 3: 2 hold texts to the thread over 10 refreshes (the first send's two tries), none after;
   - 4: one PM retry text naming both braids.
 
-  In case 1 the reviewer's hold text arrives after its go text: that send was already on its way when Go was pressed, and it can't be called back.
-- The three new tests of round 2 fail with the source of 27e14a65 and pass at this head.
-- Gate (`npm run verify`), run in four foreground batches because the full run is longer than one foreground command: docs gate passed; typecheck and build passed; tests 1068, pass 1067, skipped 1, fail 0.
+  Case 1: the reviewer's late hold text is now followed by a second go text. Case 3: 20 texts over 10 refreshes, the accepted cost of a send reported failed that did arrive.
+- The third repro script (`~/.braid/artifacts/braid/0086/E-review3-repro.mjs`), run on this head:
+  - A: the worker receives Hold, then Go;
+  - B: the second hold is delivered to the worker;
+  - C: the reviewer receives Go, Hold, Go, so its last text is the go text.
+- The first repro script, run on this head: all five cases still fixed; the coordinator's late hold is followed by a second go text.
+- The new tests of round 3, and the updated "still going out" test, fail with the source of 345495c7 and pass at this head.
+- Gate (`npm run verify`), run in four foreground batches because the full run is longer than one foreground command: docs gate passed; typecheck and build passed; tests 1071, pass 1070, skipped 1, fail 0.
   - One run of the focused tests under load failed `board-acting` "two projects on one provider account" (`pausing` where `paused` was expected). It passed alone twice at this head and once at the earlier head, and in the gate batch. It is load-flaky and not touched here.
 - The demo board (`braid board --demo --port 7931`, with HOME and the app folders in a temporary folder) was checked by hand: the Held lane with the Holding box, the Hold form, the Go dialog with the programme's Go, and the programme card's Go. Screens are in `~/.braid/artifacts/braid/0086/E-*.png`; two are in the docs.
 
@@ -110,14 +119,18 @@ Review round 2 (comment 7269227554, at 27e14a65), each fixed with a test that fa
 - a hold over a half-done limit resume.
 
 Also fixed:
-- no retry to a thread that answered `Held:`;
 - the PM's retry is one text;
 - an archived thread is dropped from `failed`;
 - the "Go sent" line's wording for a Go with failed sends.
 
 Open: none. CI on the PR: see `gh pr checks`.
 
+Review round 3 (comment 7269856016, at 345495c7), a small round the PM allowed (green-turtle-i2hh, A):
+- the `Held:` check before a retry (`heldAnswered`) is removed, with its half of the test and its line in `docs/board.md`;
+- the one rule above (a go text after any hold send that returns once the hold is gone) is added, with tests for a Go during a send and a Go between the two tries.
+
 For later items:
+- On Windows, a rename of `pauses.json.<pid>.tmp` to `pauses.json` can fail with EPERM under load (`writePauses`, `src/braids/pauses.ts`, no retry). The reviewer saw it in 3 of 66 local runs of `test/board-hold-go.test.ts`. If it hits the write that puts a thread back into `failed`, that thread isn't retried. A short rename retry would cover it (the third review, noted by the coordinator).
 - 0086/F (Hold all) can call `holdBraid` per braid with `who: user` and `refuseHeld`, and read `holdingSum` for its progress; the steerer sends and counts.
 - 0086/H: the skills should say a hold text ends with `Held: <item> <head>` (a coordinator `Held: <number>`), that the board's Go is the release, and that a PM is told of a user's hold on its braids and of the Go.
 - After the 10-minute count, a late `Held:` line is never read. The card keeps a thread under "Still working" until Go, and also one that stopped without the line (review suggestion).
