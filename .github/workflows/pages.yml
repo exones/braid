@@ -5,7 +5,9 @@
 #      Selected branches and tags, rule main. (A run that finds no github-pages
 #      environment creates one with no rule, so this comes before any run.)
 #   2. Settings, Pages, Source: GitHub Actions.
-#   3. Actions, Pages, Run workflow on main. test/pester/Pages-Workflow.Tests.ps1
+#   3. Actions, Pages, Run workflow on main.
+#   4. Check https://exones.io/braid/ (the account's user site has the custom
+#      domain exones.io; https://exones.github.io/braid/ redirects there). test/pester/Pages-Workflow.Tests.ps1
 # guards its trigger, permissions, artifact path and pins.
 #
 # Once the first manual deploy works, add a push trigger beside workflow_dispatch

@@ -2,9 +2,9 @@
 # Guards .github/workflows/pages.yml: a manual dispatch, alone or with the push
 # trigger its header documents (main, site/**); the workflow-level permissions
 # contents: read, pages: write and id-token: write and nothing more (no job-level
-# permissions); one deploy at a time; one job of checkout, upload of site only and
-# deploy, with no run: step and no reusable workflow; every action pinned to a full
-# commit SHA.
+# permissions); one deploy at a time; one job, deploying to the github-pages
+# environment, of checkout (no ref or repository), upload of site only and deploy,
+# with no run: step and no reusable workflow; every action pinned to a full commit SHA.
 # Reads the workflow and edited copies under TestDrive; never dispatches or edits it.
 
 BeforeAll {
@@ -52,6 +52,7 @@ BeforeAll {
     $steps = @()
     $uses = @()
     foreach ($name in $jobs.Keys) {
+      if ((Get-Value $jobs[$name] 'environment', 'name') -ne 'github-pages') { $f.Add("environment: job $name does not deploy to the github-pages environment") }
       if ($jobs[$name].Contains('permissions')) { $f.Add("permissions: job $name sets its own") }
       if ($jobs[$name].Contains('uses')) { $f.Add("job: $name calls a reusable workflow"); $uses += $jobs[$name]['uses'] }
       $steps += @(Get-Value $jobs[$name] 'steps')
@@ -64,6 +65,13 @@ BeforeAll {
     $actions = ($stepUses | ForEach-Object { ($_ -split '@')[0] }) -join ','
     if ($actions -ne 'actions/checkout,actions/upload-pages-artifact,actions/deploy-pages') {
       $f.Add("steps: expected checkout, upload-pages-artifact, deploy-pages, found $actions")
+    }
+
+    # Checkout takes the dispatched commit of this repository, nothing else.
+    foreach ($checkout in @($steps | Where-Object { (Get-Value $_ 'uses') -match '^actions/checkout@' })) {
+      foreach ($key in 'ref', 'repository') {
+        if ($null -ne (Get-Value $checkout 'with') -and (Get-Value $checkout 'with').Contains($key)) { $f.Add("checkout: checkout sets $key") }
+      }
     }
 
     $uploads = @($steps | Where-Object { (Get-Value $_ 'uses') -match '^actions/upload-pages-artifact@' })
@@ -82,37 +90,77 @@ BeforeAll {
 
   $script:LiveText = [System.IO.File]::ReadAllText($script:WorkflowPath).Replace("`r`n", "`n")
 
+  # Replaces the top-level `on:` block (the line and the indented or blank lines
+  # under it) with $On, which ends in a newline.
+  function Set-Trigger([string]$Text, [string]$On) {
+    $pattern = '(?m)^on:[^\n]*\n(?:(?:[ ]+[^\n]*)?\n)*'
+    if ([regex]::Matches($Text, $pattern).Count -ne 1) { throw 'expected one top-level on: block' }
+    return [regex]::Replace($Text, $pattern, ($On + "`n").Replace('$', '$$'))
+  }
+
+  # The push trigger the header documents: the commented lines from `#   on:` to
+  # the next bare `#`, uncommented.
+  function Get-HeaderTrigger([string]$Text) {
+    $lines = $Text.Split("`n")
+    $start = [array]::IndexOf($lines, '#   on:')
+    if ($start -lt 0) { throw 'the header documents no push trigger' }
+    $snippet = for ($i = $start; $lines[$i] -ne '#'; $i++) { $lines[$i].Substring(4) }
+    return ($snippet -join "`n") + "`n"
+  }
+
+  # Writes the dispatch-only base with Old replaced by New (Old must occur once)
+  # and returns the copy's path.
   function New-EditedCopy([string]$Old, [string]$New) {
-    $count = ([regex]::Matches($script:LiveText, [regex]::Escape($Old))).Count
+    $count = ([regex]::Matches($script:BaseText, [regex]::Escape($Old))).Count
     if ($count -ne 1) { throw "edit '$Old' matched $count times" }
     $path = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).yml"
-    [System.IO.File]::WriteAllText($path, $script:LiveText.Replace($Old, $New))
+    [System.IO.File]::WriteAllText($path, $script:BaseText.Replace($Old, $New))
     return $path
   }
 }
 
-Describe 'pages.yml' {
-  It 'passes on the live workflow' {
-    Get-PagesFindings $script:WorkflowPath | Should -BeNullOrEmpty
+# The whole suite runs on the workflow as it is and on copies with the documented
+# push trigger added, so the user's last publishing step keeps it green. Every
+# edited copy starts from the same workflow reset to the dispatch-only trigger.
+Describe 'pages.yml <Name>' -ForEach @(
+  @{ Name = 'as it is'; Trigger = $null }
+  @{ Name = 'with the header push trigger'; Trigger = 'header' }
+  @{ Name = 'with the push trigger in block style'; Trigger = "on:`n  workflow_dispatch:`n  push:`n    branches:`n      - main`n    paths:`n      - 'site/**'`n" }
+  @{ Name = 'with push above workflow_dispatch'; Trigger = "on:`n  push:`n    branches: [main]`n    paths: ['site/**']`n  workflow_dispatch:`n" }
+) {
+  BeforeAll {
+    $source = if ($null -eq $Trigger) { $script:LiveText }
+    elseif ($Trigger -eq 'header') { Set-Trigger $script:LiveText (Get-HeaderTrigger $script:LiveText) }
+    else { Set-Trigger $script:LiveText $Trigger }
+    if ($null -ne $Trigger) { $source | Should -Match '(?m)^  push:' }
+    $script:SourcePath = Join-Path $TestDrive "source-$([guid]::NewGuid().ToString('n')).yml"
+    [System.IO.File]::WriteAllText($script:SourcePath, $source)
+    $script:BaseText = Set-Trigger $source "on:`n  workflow_dispatch:`n"
   }
 
-  It 'passes with the push trigger exactly as the header documents it' {
-    # The commented lines from `#   on:` to the next bare `#`, uncommented.
-    $lines = $script:LiveText.Split("`n")
-    $start = [array]::IndexOf($lines, '#   on:')
-    $start | Should -BeGreaterThan -1
-    $snippet = [System.Collections.Generic.List[string]]::new()
-    for ($i = $start; $lines[$i] -ne '#'; $i++) { $snippet.Add($lines[$i].Substring(4)) }
-    ($snippet -join "`n") | Should -Match 'push:'
-    Get-PagesFindings (New-EditedCopy "on:`n  workflow_dispatch:`n" (($snippet -join "`n") + "`n")) | Should -BeNullOrEmpty
+  It 'passes' {
+    Get-PagesFindings $script:SourcePath | Should -BeNullOrEmpty
   }
 
-  It 'passes with the documented push trigger in block style' {
-    $push = "on:`n  workflow_dispatch:`n  push:`n    branches:`n      - main`n    paths:`n      - 'site/**'`n"
-    Get-PagesFindings (New-EditedCopy "on:`n  workflow_dispatch:`n" $push) | Should -BeNullOrEmpty
+  It 'passes reset to the dispatch-only trigger' {
+    Get-PagesFindings (New-EditedCopy 'name: Pages' 'name: Pages') | Should -BeNullOrEmpty
+  }
+
+  It 'fails only on <Code> when <Name>' -ForEach @(
+    @{ Name = 'a second job deploys nothing'; Code = 'job'; Old = "jobs:`n"; New = "jobs:`n  other:`n    runs-on: ubuntu-latest`n    environment:`n      name: github-pages`n" }
+    @{ Name = 'the job also calls a pinned reusable workflow'; Code = 'job'; Old = "    runs-on: ubuntu-latest`n"; New = "    runs-on: ubuntu-latest`n    uses: actions/checkout/.github/workflows/x.yml@3d3c42e5aac5ba805825da76410c181273ba90b1`n" }
+  ) {
+    # Only this check catches the copy: without it the suite would pass it.
+    $findings = @(Get-PagesFindings (New-EditedCopy $Old $New))
+    $findings.Count | Should -Be 1 -Because ($findings -join '; ')
+    $findings[0] | Should -BeLike "${Code}:*"
   }
 
   It 'fails when <Name>' -ForEach @(
+    @{ Name = 'the environment is removed'; Code = 'environment'; Old = "    environment:`n      name: github-pages`n      url: `${{ steps.deployment.outputs.page_url }}`n"; New = '' }
+    @{ Name = 'the environment is renamed'; Code = 'environment'; Old = 'name: github-pages'; New = 'name: preview' }
+    @{ Name = 'checkout takes a ref'; Code = 'checkout'; Old = "          persist-credentials: false`n"; New = "          persist-credentials: false`n          ref: dev`n" }
+    @{ Name = 'checkout takes another repository'; Code = 'checkout'; Old = "          persist-credentials: false`n"; New = "          persist-credentials: false`n          repository: owner/other`n" }
     @{ Name = 'push has no paths'; Code = 'trigger'; Old = "on:`n  workflow_dispatch:`n"; New = "on:`n  workflow_dispatch:`n  push:`n    branches:`n      - main`n" }
     @{ Name = 'push is on another branch'; Code = 'trigger'; Old = "on:`n  workflow_dispatch:`n"; New = "on:`n  workflow_dispatch:`n  push:`n    branches: [dev]`n    paths: ['site/**']`n" }
     @{ Name = 'push takes other paths'; Code = 'trigger'; Old = "on:`n  workflow_dispatch:`n"; New = "on:`n  workflow_dispatch:`n  push:`n    branches: [main]`n    paths: ['**']`n" }
