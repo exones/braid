@@ -139,7 +139,7 @@ gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq le
 - `test/pester/Site.Tests.ps1`: 25 of 25. New cases: the canonical address and og:url, a video with a poster and no autoplay, the invite only in `discord/index.html`, the one allowed redirect, a folder link without a page.
 - In headless Chrome, at 1280 and 375 px, light, dark and reduced motion: no horizontal overflow; the recording plays in view, Pause stays paused after scrolling away and back; with reduced motion it stays on the poster; without script it has controls and doesn't start.
 - Not checked: Firefox, Safari, a real phone.
-- Gate (`npm run verify`): passed on 787185ff, the last commit that changes anything outside this item's folder; Node tests 993, 992 passed, 1 skipped, in about 28 minutes. After it only the report, brief and log changed, checked with the docs gate and `braid check`.
+- Gate (`npm run verify`): passed on b6c69742, the last commit that changes anything outside this item's folder; Node tests 993, 992 passed, 1 skipped, in about 20 minutes. After it only this report changed, checked with the docs gate and `braid check`.
 
 ## Docs
 
