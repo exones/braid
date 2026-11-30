@@ -16,12 +16,12 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 ## Start here
 
 - `design/site-mockups/` (page.html, its README and the crops) and the 0089/B log and report: the approved mockups and the user's verdicts; `braid decisions 0089` for every answer, including the three answered after the mockups (the main animation sleepy-magnet-i08y, the discipline heading green-forest-675k, GSAP or plain CSS windy-lion-8zl1).
-- 0089/A's `skeleton.md`: the copy, the storyboards and the animation note.
+- `design/site-mockups/page.html`: the approved copy and layout, the source for the build (it supersedes 0089/A's `skeleton.md` wherever they differ; the skeleton keeps the reasons and the weight budget).
 - `scripts/Verify.ps1`, `scripts/Test-Pester.ps1`, `test/pester/`: the gate, and where a new Pester suite goes (AGENTS.md).
 
 ## Change
 
-- `site/index.html`, its CSS (a file or inline), inline SVG for the animations, `site/img/` for the logo, favicon and pictures (copied from `design/`, the demo board renders): the page as approved. Animations start when they scroll into view; with `prefers-reduced-motion` each is a still, readable sequence of frames. Light and dark by `prefers-color-scheme` by default; a small switch in the header overrides it, as drawn in the mockups, and the choice is remembered in localStorage (every read and write wrapped in try/catch); with no script the system setting still applies. Works opened straight from disk.
+- `site/index.html`, its CSS (a file or inline), CSS animations for the two moving crops, `site/img/` for the logo, favicon and pictures (copied from `design/`, the demo board renders): the page as approved. Animations start when they scroll into view; with `prefers-reduced-motion` each is a still, readable sequence of frames. Light and dark by `prefers-color-scheme` by default; a small switch in the header overrides it, as drawn in the mockups, and the choice is remembered in localStorage (every read and write wrapped in try/catch); with no script the system setting still applies. Works opened straight from disk.
 - `site/.nojekyll`, so Pages serves the folder as it is.
 - `.github/FUNDING.yml`: `github:` and `ko_fi:` with placeholder values and a comment that the user replaces them once the accounts exist. The page's buttons are marked as placeholders, visibly and with a comment in the HTML.
 - `test/pester/Site.Tests.ps1`, run by the gate: every local reference in `site/` resolves; no script, style, font or image is loaded from another host (links out, such as GitHub, are fine); the page has a `prefers-reduced-motion` rule.
@@ -44,7 +44,7 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 - [ ] The page works opened from disk and loads nothing from another host and ships no third-party script; the Pester suite checks it and runs in the gate
 - [ ] The fonts' licence texts (SIL OFL 1.1) ship next to the font files
 - [ ] The header's light/dark switch overrides the system setting and is remembered across visits; with script off, or storage blocked, the page follows the system setting
-- [ ] "Early preview" shows by the headline with its short note (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no line on the page claims stability or production readiness
+- [ ] An "Early preview" badge shows by the headline, and its short note sits further down as in the approved mockups (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no line on the page claims stability or production readiness
 - [ ] `.github/FUNDING.yml` and the page's donation buttons exist, marked as placeholders
 - [ ] The board and phone pictures come from the demo board
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected

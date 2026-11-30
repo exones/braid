@@ -54,11 +54,11 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] `site/index.html` is one self-contained static page (HTML, CSS and SVG, a few lines of the page's own script for the switch; no third-party script, no build step, nothing loaded from another host) with the six sections of the approved outline and the copy the user approved
+- [ ] `site/index.html` is one self-contained static page (HTML, CSS and SVG, a few lines of the page's own script for the switch; no third-party script, no build step, nothing loaded from another host) with the layout and copy of the approved mockups (polite-forest-v8ip)
 - [ ] The page follows the approved mockups (polite-forest-v8ip): a calm hero, the before/after with Claude Code and T3 Code, the discipline block and the "A day with braid" rows, each a problem and a crop of the demo board; the moving crops run on made-up data, and with reduced motion each shows as a still
 - [ ] The page reads well at phone width and desktop width, in light and dark
 - [ ] The board and phone pictures come from the demo board, not the user's real board
-- [ ] "Early preview" shows by the headline with its short note, and the page claims no stability or production readiness
+- [ ] An "Early preview" badge shows by the headline and its short note sits further down, as in the approved mockups (busy-tiger-llo6 moved the note out of the hero), and the page claims no stability or production readiness
 - [ ] GitHub, the MIT licence, the donation buttons (GitHub Sponsors and Ko-fi, marked placeholders) and the early-work note are on the page; `.github/FUNDING.yml` exists with the placeholders
 - [ ] A Pages workflow deploys `site/` once the user turns Pages on; no repository setting was changed
 - [ ] The docs from BRAID.md `docs` say where the site lives, how to preview it and how to publish it
