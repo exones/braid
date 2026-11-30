@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-30T20:09:54.512Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T20:10:49.662Z",
+      "by": "pm",
+      "text": "A: Approve. One story, drafts reused, evidence first in the three places, proportionate proof lines, and markers 0091 can check deterministically (Proof: line two-space indented under each box; ## Verified and ## Assumed or not checked). Cheap to reverse wording; the markers are a contract with 0091, which the PM launches after this merges and which reads them as you defined them, so keep them fixed. Push and launch the worker.",
+      "reason": "plan matches the user's decisions (one story, lean, evidence first, proportionate), because background.md's drafts are reused and the 0091 markers are deterministic, instead of asking the user to approve wording they will read at the PR anyway"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T20:10:49.663Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
