@@ -1,0 +1,26 @@
+{
+  "code": "q-ku95",
+  "item": "0089/D",
+  "kind": "decision",
+  "text": "Pages workflow: merge it into the braid branch (publishes nothing)",
+  "context": "Outward is always asked under this braid's PM-run line. Merging 0089/D into the braid branch publishes, deploys and announces nothing: the workflow only runs when someone starts it by hand, and Pages is still off. The outward acts stay the user's after the final PR reaches main: turn Pages on (Source: GitHub Actions), limit the github-pages environment to main, run the workflow, check the github.io address, and optionally add the push trigger. The merge happens only after the blocking fix, a re-check review and green CI.",
+  "options": [
+    "Merge it, nothing goes out",
+    "Hold it until the final PR"
+  ],
+  "words": "round lamp",
+  "key": "outward",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T09:25:44.547Z",
+      "by": "coordinator"
+    }
+  ]
+}
