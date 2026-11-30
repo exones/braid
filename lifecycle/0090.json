@@ -1,0 +1,11 @@
+{
+  "id": "0090",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-11-30T20:11:30.634Z",
+      "thread": "mcp:80577d40-c27c-4611-ba0e-f597a8d80cfd",
+      "branch": "braid/0090-agents-keep-a-running-log-and-back-their"
+    }
+  ]
+}
