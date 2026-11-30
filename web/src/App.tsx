@@ -977,7 +977,7 @@ function BraidHoldGo({ braid }: { braid: TaggedCard }) {
     ...(hold.waitsFor === null ? [] : [["Waits for", hold.waitsFor] as [string, ReactNode]]),
     ...(record.programme === undefined ? [] : [["Programme", `held with ${record.programme}: this Go releases ${braid.id} only`] as [string, ReactNode]]),
     ["Sends to", `the coordinator${told > 0 ? ` and ${told} thread${told === 1 ? "" : "s"}` : ""}${hold.holding.pm || braid.programme !== null ? ", and the PM" : ""}: a go text`],
-    ["Then", `the hold record is cleared and the card returns to its lane${hold.holding.limit === null ? "" : `; the pause for ${hold.holding.limit} stays until its own resume`}`],
+    ["Then", record.heldAll !== undefined ? "this hold is cleared; Hold all still holds the braid, and no go text is sent" : `the hold record is cleared and the card returns to its lane${hold.holding.limit === null ? "" : `; the pause for ${hold.holding.limit} stays until its own resume`}`],
   ];
   return (
     <GoButton

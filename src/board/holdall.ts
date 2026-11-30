@@ -6,12 +6,12 @@ import type { BraidCard } from "./model.js";
 import { holderOf, holdingOf, type HoldingThread } from "./pause.js";
 import type { T3 } from "./t3.js";
 
-/** How long after the board's stop (0080/E) the threads it still saw running count (the steerer refreshes them only that long). */
-const STOP_SEEN_MS = 10 * 60_000;
+/** A look at T3's live list older than this wasn't renewed: the threads it saw may or may not still run. */
+const LOOK_STALE_MS = 3 * 60_000;
 
 /**
- * `held`: every hold went out and T3 shows no running thread of those braids. `working`: some still run. `sending`: a hold isn't
- * sent yet. `unknown`: T3 wasn't read, so who runs isn't known.
+ * `held`: every hold text went out and T3 shows no running thread of those braids, delegated children included. `working`: some still
+ * run. `sending`: a hold text isn't sent yet or its send failed. `unknown`: T3 (or, signed in, its live list) wasn't read.
  */
 export type HoldAllState = "held" | "working" | "sending" | "unknown";
 
@@ -32,7 +32,9 @@ export interface HoldAllOn {
   readonly still: readonly HoldingThread[];
   /** Threads whose send failed (tried again at each refresh). */
   readonly failed: readonly HoldingThread[];
-  /** The threads a Go all would send a go text: those told of a hold. */
+  /** The braids another hold keeps held after Go all (a programme's, or `braid pause --hold`, given while Hold all was on). */
+  readonly also: readonly string[];
+  /** The threads a Go all would send a go text: those told of a hold it releases. */
   readonly told: number;
   readonly state: HoldAllState;
 }
@@ -103,13 +105,15 @@ export function holdAllView(cards: readonly BraidCard[], pauses: ReadonlyMap<str
     braids,
     threads: new Set(braids.flatMap((b) => toldBy(b, t3))).size,
     held: open.filter((c) => holdOf(c) !== undefined).map((c) => c.id),
-    on: onOf(open.flatMap((c) => (holdOf(c)?.all === undefined ? [] : [holdOf(c) as Pause])), t3, now),
+    on: onOf(open.flatMap((c) => { const p = holdOf(c); return p === undefined || (p.all === undefined && p.heldAll === undefined) ? [] : [p]; }), t3, now),
   };
 }
 
 function onOf(records: readonly Pause[], t3: T3, now: Date): HoldAllOn | null {
-  const sorted = [...records].sort((a, b) => (a.all as string).localeCompare(b.all as string));
-  const first = sorted[0];
+  // The Hold all hold of each record: itself, or the one a later hold keeps under it. Who is told and who answered is the record's.
+  const allOf = (p: Pause): Pause => p.heldAll ?? p;
+  const sorted = [...records].sort((a, b) => (allOf(a).all as string).localeCompare(allOf(b).all as string));
+  const first = sorted[0] === undefined ? undefined : allOf(sorted[0]);
   if (first === undefined) {
     return null;
   }
@@ -118,26 +122,30 @@ function onOf(records: readonly Pause[], t3: T3, now: Date): HoldAllOn | null {
   const got = new Set(sorted.flatMap((p) => p.replies?.got ?? []));
   const failed = unique(holdings.flatMap((h) => h.untold));
   const unreached = new Set(failed.map((f) => f.thread));
-  // Signed in to T3, the board also saw the delegated children still running after its stop (0080/E).
-  const children = sorted.flatMap((p) =>
-    p.stop !== undefined && now.getTime() - Date.parse(p.stop.at) < STOP_SEEN_MS
-      ? p.stop.still.map((s): HoldingThread => ({ item: s.item, kind: "child", thread: s.thread, link: t3.links?.get(s.thread) ?? null }))
-      : [],
-  );
-  const still = unique([...sorted.flatMap((p) => runningOf(p.braid, t3)), ...children]);
-  const sending = sorted.some((p) => p.replies === undefined);
+  // Signed in to T3, the delegated children only T3's live list shows: the board's last look (`live`), however old its stop is.
+  const stale = (p: Pause): boolean => p.live !== undefined && now.getTime() - Date.parse(p.live.at) > LOOK_STALE_MS;
+  const seen = (p: Pause): HoldingThread[] =>
+    (p.live?.still ?? []).map((s) => ({ item: s.item, kind: p.targets?.find((t) => t.thread === s.thread)?.kind ?? "child", thread: s.thread, link: t3.links?.get(s.thread) ?? null }));
+  const running = unique([...sorted.flatMap((p) => runningOf(p.braid, t3)), ...sorted.filter((p) => !stale(p)).flatMap(seen)]);
+  const still = unique([...running, ...sorted.flatMap(seen)]);
+  // Unknown: a look that saw threads and wasn't renewed, or the board stopped threads and hasn't looked since.
+  const blind = sorted.some((p) => (stale(p) && seen(p).length > 0) || (p.stop !== undefined && p.live === undefined));
+  const sending = sorted.some((p) => p.replies === undefined || p.replies.sending === true);
+  const released = sorted.filter((p) => p.heldAll === undefined);
+  const releasedThreads = unique(released.flatMap((p) => (p.targets ?? []).filter((t) => t.kind !== "pm")));
   return {
     since: first.all as string,
     who: holderOf(first),
     words: first.words ?? null,
     waitsFor: first.waitsFor ?? null,
     braids: sorted.map((p) => p.braid).sort(),
-    limited: sorted.flatMap((p) => (p.limit === undefined ? [] : [p.braid])).sort(),
+    limited: released.flatMap((p) => (p.limit === undefined ? [] : [p.braid])).sort(),
+    also: sorted.flatMap((p) => (p.heldAll === undefined ? [] : [p.braid])).sort(),
     asked: counted.length,
     answered: counted.filter((t) => got.has(t.thread)).length,
     still,
     failed,
-    told: counted.filter((t) => !unreached.has(t.thread)).length,
-    state: t3.status.state !== "ok" ? "unknown" : still.length > 0 ? "working" : sending ? "sending" : "held",
+    told: releasedThreads.filter((t) => !unreached.has(t.thread)).length,
+    state: t3.status.state !== "ok" ? "unknown" : running.length > 0 ? "working" : blind ? "unknown" : sending || failed.length > 0 ? "sending" : "held",
   };
 }

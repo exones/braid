@@ -598,6 +598,29 @@ ${c.pause.provider ?? ""}`;
   };
 
   /**
+   * 1c. Hold all (0086/F): signed in, each refresh looks at T3's live list for the threads of its holds and their delegated children,
+   * which only that list shows, however old the stop and whatever the replies say. "All held" is read from this look.
+   */
+  const look = async (seen: readonly Seen[], at: Date, repos: ReadonlySet<string>, mcp: TickMcp): Promise<void> => {
+    const open = holdRecords(seen, repos).filter((x) => (x.pause.all !== undefined || x.pause.heldAll !== undefined) && x.pause.replies !== undefined);
+    if (open.length === 0) {
+      return;
+    }
+    const live = await mcp.live();
+    if (live === null) {
+      return;
+    }
+    for (const h of open) {
+      const now = stillWorking(live, (h.pause.targets ?? []).filter((x) => x.kind !== "pm"), []);
+      const was = h.pause.live;
+      // An empty look unchanged needs no write; one with threads is dated again, so an unrenewed one reads as unknown.
+      if (was === undefined || now.length > 0 || was.still.length > 0) {
+        patch([h], (p) => ({ ...p, live: { at: at.toISOString(), still: now } }));
+      }
+    }
+  };
+
+  /**
    * 2b. Holds (0080/E, 0086/E): a hold the board hasn't acted on (no replies yet) in a repository it acts for gets its targets: the
    * braid's working threads on every provider and its coordinator even when idle, and its PM, told but not counted. The thread that
    * recorded the hold is left alone. Signed in, the working threads are stopped first; signed out, they get the texts only. Each gets
@@ -620,17 +643,20 @@ ${c.pause.provider ?? ""}`;
       return;
     }
     const pmTexts = new Map<string, { at: Seen; thread: string; programme: string | null; words: HoldWords; held: Held[] }>();
+    // The records whose texts go out now: marked `sending` until all of this refresh's hold sends returned (0086/F).
+    const inFlight: Held[] = [];
     for (const h of todo) {
       const p = h.pause;
       const root = h.at.project.root;
       const targets = holdTargets(p.braid, h.at.good.t3, h.at.project.folder()).filter((t) => t.thread !== p.thread);
       const pms = pmsOfHold(h.at, p).filter((t) => t.thread !== p.thread);
-      const replies: Replies = { sent: at.toISOString(), outcome: targets.length === 0 ? "paused" : "pausing", answered: 0, total: targets.length, got: [], failed: [], noAnswer: [], reason: null };
+      const replies: Replies = { sent: at.toISOString(), outcome: targets.length === 0 ? "paused" : "pausing", answered: 0, total: targets.length, got: [], failed: [], noAnswer: [], reason: null, ...(targets.length + pms.length === 0 ? {} : { sending: true }) };
       const mine = patch([h], (q) => (q.replies !== undefined ? q : { ...q, targets: [...targets, ...pms], replies })).find((q) => q.replies?.sent === replies.sent);
       if (mine === undefined) {
         continue;
       }
       const held: Held = { at: h.at, pause: mine };
+      inFlight.push(held);
       const words: HoldWords = { who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor };
       for (const pm of pms) {
         const key = `${root}\n${pm.thread}\n${p.programme ?? ""}`;
@@ -721,6 +747,8 @@ ${c.pause.provider ?? ""}`;
         if (!stillHeld(root, p.braid, r.sent)) {
           break;
         }
+        inFlight.push(h);
+        patch([h], (q) => (q.replies?.sent !== r.sent ? q : { ...q, replies: { ...q.replies, sending: true } }));
         failedOf(h, r.sent, (f) => f.filter((y) => y !== x.thread));
         if (await holdSend(root, p.braid, x, holdText(x, p.braid, words))) {
           reached.push(x.thread);
@@ -739,6 +767,8 @@ ${c.pause.provider ?? ""}`;
         continue;
       }
       for (const x of held) {
+        inFlight.push(x.h);
+        patch([x.h], (q) => (q.replies?.sent !== x.sent ? q : { ...q, replies: { ...q.replies, sending: true } }));
         failedOf(x.h, x.sent, (f) => f.filter((y) => y !== e.thread));
       }
       if (!(await pmHoldSend(root, e.thread, held.map((x) => x.h.pause.braid).sort(), pmHoldText(held.map((x) => x.h.pause.braid).sort(), e.programme, e.words)))) {
@@ -750,6 +780,15 @@ ${c.pause.provider ?? ""}`;
     // A counted thread reached now is counted from now: the count opens again for 10 minutes (after the PM's retries, which match on it).
     for (const { h, sent } of reopen) {
       patch([h], (q) => (q.replies?.sent !== sent ? q : { ...q, replies: { ...q.replies, sent: at.toISOString(), outcome: "pausing" as const, reason: null } }));
+    }
+    for (const h of inFlight) {
+      patch([h], (q) => {
+        if (q.replies?.sending === undefined) {
+          return q;
+        }
+        const { sending: _sent, ...replies } = q.replies;
+        return { ...q, replies };
+      });
     }
   };
   /**
@@ -867,6 +906,7 @@ ${c.pause.provider ?? ""}`;
       clearDone(readable, acts);
       await count(readable, at, acts, repos);
       await still(readable, at, acts, repos, mcp);
+      await look(readable, at, repos, mcp);
       await resume(readable, at, acts);
       await hold(readable, at, repos, mcp);
       await pause(readable, at, acts, mcp);

@@ -37,6 +37,8 @@ export interface GoReply {
   readonly failed: readonly (Told & { readonly reason: string })[];
   /** The providers whose limit pause stays after the Go. */
   readonly limits: readonly string[];
+  /** Braids another hold keeps held: no go text went for them (0086/F). */
+  readonly stillHeld: readonly string[];
 }
 
 /** The records a Hold or a Go decides on: refused, in words, while the hold file is unreadable (0086/F). */
@@ -168,7 +170,10 @@ const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? [
  * The go texts of these released holds (0086/E), sent through the seam: each counted thread that was told of the hold (not one whose
  * send failed) and the braid's coordinator get theirs; each PM, the programme's or the one whose plan lists the braid, one text.
  */
-export async function sendGo(t3: T3Runner, root: string, gone: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null): Promise<GoReply> {
+export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = []): Promise<GoReply> {
+  // A hold given over a Hold all hold: lifting it leaves that one, so nobody is told they are free (0086/F).
+  const gone = released.filter((p) => p.heldAll === undefined);
+  const stillHeld = [...new Set([...stays, ...released.flatMap((p) => (p.heldAll === undefined ? [] : [p.braid]))])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];
   const send = async (t: Told, words: string): Promise<void> => {
@@ -215,7 +220,7 @@ export async function sendGo(t3: T3Runner, root: string, gone: readonly Pause[],
     const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
     await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText(all, programme, "user", limited));
   }
-  return { ok: true, braids: gone.map((p) => p.braid), told, failed, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
+  return { ok: true, braids: released.map((p) => p.braid), stillHeld, told, failed, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
 /**
@@ -233,10 +238,10 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     const data = board === undefined ? null : await board();
     if ("all" in target) {
       const gone = goAll(root);
-      if (gone.length === 0) {
+      if (gone.released.length + gone.stays.length === 0) {
         throw new UsageError("Go all: no hold made by Hold all here");
       }
-      return sendGo(t3, root, gone, null, snapshot(), data, null);
+      return sendGo(t3, root, gone.released, null, snapshot(), data, null, gone.stays);
     }
     if ("braid" in target) {
       const h = holds.get(target.braid);

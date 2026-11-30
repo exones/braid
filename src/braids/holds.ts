@@ -6,7 +6,7 @@
 // programme (`goProgramme`, or the release of its last tagged hold) stamps `programme:<slug>` in `.braid/resumed.json`: from then
 // on the plan's hold reads again only when its `hold:` time is newer, so a stale plan hold never comes back.
 import type { Plan } from "./plan.js";
-import { editPauses, loadPauses, markResumed, readablePauses, reasonOf, resumedAt, type Holder, type Pause } from "./pauses.js";
+import { editPauses, knownPauses, loadPauses, markResumed, readablePauses, reasonOf, resumedAt, type Holder, type Pause } from "./pauses.js";
 
 /** When a programme's hold was last let go (ms), or 0: the plan fallback reads only a plan hold newer than this. */
 export type Released = (slug: string) => number;
@@ -133,8 +133,18 @@ export function holdRecord(braid: string, h: HoldInput, programme?: string): Pau
 /** The limit pause a hold over `old` keeps under it (0086/E): a limit record itself, or the one an earlier hold kept. */
 const limitUnder = (old: Pause | undefined): Pause | undefined => (old === undefined ? undefined : reasonOf(old) === "limit" ? old : old.limit);
 
-/** A hold record with the limit pause it replaces kept under it. */
+/** The Hold all hold a later hold over `old` keeps under it (0086/F): that record itself, or the one an earlier later hold kept. */
+const allUnder = (old: Pause | undefined): Pause | undefined => (old === undefined || reasonOf(old) !== "hold" ? undefined : old.all !== undefined ? old : old.heldAll);
+
+/**
+ * A hold record with what it replaces kept under it: a Hold all hold (which keeps its own limit pause), so neither Go lifts both
+ * holds, else the limit pause.
+ */
 const over = (record: Pause, old: Pause | undefined): Pause => {
+  const heldAll = record.all === undefined ? allUnder(old) : undefined;
+  if (heldAll !== undefined) {
+    return { ...record, heldAll };
+  }
   const limit = limitUnder(old);
   return limit === undefined ? record : { ...record, limit };
 };
@@ -163,14 +173,23 @@ export function holdBraid(root: string, braid: string, h: HoldInput, o: { readon
     return { next: [...list.filter((p) => p.braid !== braid), record], out: { record, done: prior === undefined ? ("recorded" as const) : ("updated" as const), old: prior?.programme } };
   });
   // Replacing a programme's last tagged hold is its release too: the plan's older hold must not come back.
-  if (out.old !== undefined && !loadPauses(root).pauses.some((p) => p.programme === out.old)) {
+  if (out.old !== undefined && noneLeft(root, out.old)) {
     markReleased(root, out.old, h.at);
   }
   return { record: out.record, done: out.done };
 }
-/** The list with these holds taken out and the limit pause each kept put back in its place. */
+/** Whether no record is tagged with this programme any more; false while the hold file is unreadable (unknown is no release, 0086/F). */
+const noneLeft = (root: string, slug: string): boolean => knownPauses(root).pauses?.some((p) => p.programme === slug) === false;
+
+/** The list with these holds taken out, and what each kept under it (a Hold all hold, else a limit pause) put back in its place. */
 function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
-  return list.flatMap((p) => (gone.includes(p) ? (p.limit === undefined ? [] : [p.limit]) : [p]));
+  return list.flatMap((p) => {
+    if (!gone.includes(p)) {
+      return [p];
+    }
+    const under = p.heldAll ?? p.limit;
+    return under === undefined ? [] : [under];
+  });
 }
 
 /**
@@ -187,7 +206,7 @@ export function goBraid(root: string, braid: string, at: Date = new Date()): Pau
     return { next: old === undefined ? null : release(list, [old]), out: old ?? null };
   });
   const slug = gone?.programme;
-  if (slug !== undefined && !loadPauses(root).pauses.some((p) => p.programme === slug)) {
+  if (slug !== undefined && noneLeft(root, slug)) {
     markReleased(root, slug, at);
   }
   return gone;
@@ -222,11 +241,26 @@ export function holdAll(root: string, braids: readonly string[], h: HoldInput): 
   });
 }
 
-/** Go all (0086/F): clears the holds Hold all made and no other record; a limit pause kept under one goes back. */
-export function goAll(root: string): Pause[] {
-  return editPauses(root, (list) => {
-    const out = list.filter((p) => reasonOf(p) === "hold" && p.all !== undefined);
-    return { next: out.length === 0 ? null : release(list, out), out };
+export interface AllGone {
+  /** The Hold all holds cleared: their threads are free (a limit pause kept under one is back). */
+  readonly released: readonly Pause[];
+  /** Braids that stay held by a later hold: only the Hold all hold kept under it went. */
+  readonly stays: readonly string[];
+}
+
+/** A later hold without the Hold all hold kept under it; the limit pause that one kept stays with the braid. */
+function withoutAll(p: Pause): Pause {
+  const { heldAll, ...rest } = p;
+  return heldAll?.limit === undefined ? rest : { ...rest, limit: heldAll.limit };
+}
+
+/** Go all (0086/F): clears the holds Hold all made, also one kept under a later hold, and no other hold or record. */
+export function goAll(root: string): AllGone {
+  return editPauses<AllGone>(root, (list) => {
+    const released = list.filter((p) => reasonOf(p) === "hold" && p.all !== undefined);
+    const under = list.filter((p) => reasonOf(p) === "hold" && p.all === undefined && p.heldAll !== undefined);
+    const next = release(list, released).map((p) => (under.includes(p) ? withoutAll(p) : p));
+    return { next: released.length + under.length === 0 ? null : next, out: { released, stays: under.map((p) => p.braid) } };
   });
 }
 
@@ -257,7 +291,8 @@ export function holdProgramme(root: string, slug: string, braids: readonly strin
     let next = [...list];
     for (const braid of braids) {
       const old = next.find((p) => p.braid === braid);
-      if (old !== undefined && reasonOf(old) === "hold" && old.programme !== slug) {
+      // A Hold all hold isn't "the braid's own": the programme's hold goes over it and keeps it under (0086/F).
+      if (old !== undefined && reasonOf(old) === "hold" && old.programme !== slug && old.all === undefined) {
         kept.push(old);
         continue;
       }

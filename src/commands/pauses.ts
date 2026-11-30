@@ -274,13 +274,14 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   const run = options.t3 ?? runT3;
   // Read before the release: the go texts also reach each braid's coordinator, as T3 names it now.
   const t3 = await readT3(root, { run });
-  const gone = goAll(root);
-  if (gone.length === 0) {
+  const { released: gone, stays } = goAll(root);
+  if (gone.length + stays.length === 0) {
     return "no hold made by Hold all; nothing changed\n";
   }
-  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null);
+  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, stays);
   const lines = [
-    `released: ${out.braids.join(", ")}`,
+    `released: ${out.braids.length === 0 ? "none" : out.braids.join(", ")}`,
+    ...(stays.length === 0 ? [] : [`stays held by another hold: ${stays.join(", ")}`]),
     `sent the go text to ${out.told.length} thread${out.told.length === 1 ? "" : "s"}`,
     ...out.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}`),
     ...gone.flatMap((p) => (p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`])),
@@ -361,7 +362,9 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
     const planHeld = plan !== null && planHoldReads(programme, plan, releasedIn(root));
     const gone = goProgramme(root, programme, options.now ?? new Date(), planHeld);
     const still = plan !== null && planSaysHeld(plan) ? " Its plan still says held: that no longer reads as a hold (a newer hold: would), and the PM should clear it (braid check --plan warns)." : "";
-    return gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${still}\n`;
+    const under = gone.filter((p) => p.heldAll !== undefined).map((p) => p.braid);
+    const all = under.length === 0 ? "" : ` Hold all still holds ${under.join(", ")} (braid resume --all-holds releases that).`;
+    return gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${all}${still}\n`;
   }
   if (positionals.length !== 1) {
     throw new UsageError(RESUME_USAGE);
@@ -381,7 +384,8 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
   const plan = holdsAt(root, readPlansSync(root), now).get(braid)?.programme;
   const still = plan === undefined ? "" : `; the plan of pm/${plan} still holds it (braid resume --programme ${plan} lets go of that)`;
   if (cleared.reason === "hold") {
-    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${still}\n`;
+    const all = cleared.heldAll === undefined ? "" : "; Hold all still holds it (braid resume --all-holds releases that)";
+    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${all}${still}\n`;
   }
   const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
   return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`;

@@ -125,8 +125,9 @@ function GoAllButton({ infos }: { infos: readonly ProjectInfo[] }) {
   const names = on.map((p) => p.info.name);
   const per = (f: (p: (typeof on)[number]) => string): string => on.map(f).filter((s) => s !== "").join("; ");
   const stays = per(({ info, on: o }) => {
+    const also = o.also.length === 0 ? "" : `${o.also.join(", ")} (${info.name}) by a hold given since`;
     const others = (info.holdAll?.held ?? []).filter((b) => !o.braids.includes(b));
-    return [others.length === 0 ? "" : `${others.join(", ")} (${info.name}), held before`, o.limited.length === 0 ? "" : `${o.limited.join(", ")} (${info.name}) waits for its limit`].filter((s) => s !== "").join("; ");
+    return [also, others.length === 0 ? "" : `${others.join(", ")} (${info.name}), held before`, o.limited.length === 0 ? "" : `${o.limited.join(", ")} (${info.name}) waits for its limit`].filter((s) => s !== "").join("; ");
   });
   const told = on.reduce((n, p) => n + p.on.told, 0);
   const go = async () => {
@@ -153,7 +154,7 @@ function GoAllButton({ infos }: { infos: readonly ProjectInfo[] }) {
       <Shell title="Go all?" sub="Releases the holds Hold all made">
         <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
           <dt className="text-slate-500">Releases</dt>
-          <dd className="break-words">{per(({ info, on: o }) => `${o.braids.join(", ")} (${info.name})`)}</dd>
+          <dd className="break-words">{per(({ info, on: o }) => { const free = o.braids.filter((b) => !o.also.includes(b)); return free.length === 0 ? "" : `${free.join(", ")} (${info.name})`; }) || "nothing"}</dd>
           <dt className="text-slate-500">Stays held</dt>
           <dd className="break-words">{stays === "" ? "nothing else is held" : stays}</dd>
           <dt className="text-slate-500">Sends to</dt>
@@ -190,7 +191,7 @@ function summaryOf(infos: readonly ProjectInfo[]) {
   };
 }
 
-const STATE: Record<string, string> = { held: "held", working: "still working", sending: "sending", unknown: "unknown: T3 not read" };
+const STATE: Record<string, string> = { held: "held", working: "still working", sending: "not all told", unknown: "unknown: T3 not read" };
 
 /** The progress view (frames 6c and 6d): per project, who was asked, who answered `Held:`, who still works and who couldn't be told. */
 function Progress({ infos, onClose }: { infos: readonly ProjectInfo[]; onClose: () => void }) {

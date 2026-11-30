@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer }: any = await load("../dist/board/steerer.js");
 const { loadPauses, setPause, pausesFile, knownPauses }: any = await load("../dist/braids/pauses.js");
-const { holdBraid, holdAll, goAll, goBraid, holdsOf, pausedOrHeld }: any = await load("../dist/braids/holds.js");
+const { holdBraid, holdProgramme, goProgramme, holdAll, goAll, goBraid, holdsOf, pausedOrHeld }: any = await load("../dist/braids/holds.js");
 const { holdAction, goAction }: any = await load("../dist/board/holding.js");
 const { holdAllView, startOff }: any = await load("../dist/board/holdall.js");
 const { deriveBoard }: any = await load("../dist/board/model.js");
@@ -110,12 +110,14 @@ function fakeT3(o: { shown?: (thread: string) => unknown; fail?: Set<string>; on
 }
 
 /** One steerer over these projects, each with its own T3 read. */
-function board(projects: readonly { name: string; root: string; t3: () => any }[], o: Parameters<typeof fakeT3>[0] = {}) {
+function board(projects: readonly { name: string; root: string; t3: () => any }[], o: NonNullable<Parameters<typeof fakeT3>[0]> & { live?: () => Promise<readonly Record<string, unknown>[]> } = {}) {
   const t3 = fakeT3(o);
   const clock = { now: NOW };
   const woken: string[] = [];
   const warned: string[] = [];
-  const s = steerer({ t3: t3.run, now: () => clock.now, caches: join(scratch, "caches"), warn: (l: string) => warned.push(l), wake: async ({ root }: any) => void woken.push(root) });
+  // With `live`, the board is signed in: T3's live list is what it gives.
+  const signed = o.live === undefined ? {} : { mcp: () => ({ callTool: async () => ({}) }), live: o.live };
+  const s = steerer({ t3: t3.run, ...signed, now: () => clock.now, caches: join(scratch, "caches"), warn: (l: string) => warned.push(l), wake: async ({ root }: any) => void woken.push(root) });
   const tick = async (at: Date = clock.now) => {
     clock.now = at;
     for (const p of projects) {
@@ -167,9 +169,10 @@ test("the progress view counts Held replies, lists who still works and says held
   const root = project();
   let t3 = snapshot("a");
   const answered = new Set<string>();
+  const fail = new Set(["rev-a"]);
   const { tick } = board([{ name: "a", root, t3: () => t3 }], {
     shown: (thread) => (answered.has(thread) ? { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid" }, { role: "assistant", text: "Held: x 1a2b3c4" }] } : { thread: { status: "running" }, messages: [] }),
-    fail: new Set(["rev-a"]),
+    fail,
   });
   await press(root, t3, { all: true, words: "stop" });
   let view = (await boardOf(root, t3)).holdAll.on;
@@ -184,7 +187,11 @@ test("the progress view counts Held replies, lists who still works and says held
   assert.deepEqual(view.failed.map((t: any) => t.thread), ["rev-a"]);
   t3 = snapshot("a", []);
   view = (await boardOf(root, t3, later(3))).holdAll.on;
-  assert.deepEqual([view.state, view.answered, view.still], ["held", 2, []], "nothing runs: held, whatever the replies say");
+  assert.deepEqual([view.state, view.answered, view.still], ["sending", 2, []], "nothing runs, but one thread was never told: not held");
+  fail.clear();
+  await tick(later(4));
+  view = (await boardOf(root, t3, later(4))).holdAll.on;
+  assert.deepEqual([view.state, view.answered, view.still, view.failed], ["held", 2, [], []], "every text went and nothing runs: held, whatever the replies say");
   const down = (await boardOf(root, { status: { state: "unavailable", reason: "down" }, threads: new Map() }, later(3))).holdAll.on;
   assert.equal(down.state, "unknown", "T3 not read: who runs isn't known");
 });
@@ -196,6 +203,101 @@ test("a Hold all with nothing running but a hold not sent yet is not held yet", 
   const card = { id: "0061", status: "In Progress", lane: "Held", strands: [] };
   assert.equal(holdAllView([card], pauses, { status: { state: "ok" }, threads: new Map() }, NOW).on.state, "sending");
 });
+
+test("Hold all whose every send failed, or is still going, is not held", async () => {
+  const root = project();
+  const idle = { ...snapshot("a", []), idleCoordinators: new Map([["0061", { id: "co-a", link: null, provider: "claude", model: null }]]) };
+  const during: unknown[] = [];
+  const fail = new Set(["co-a"]);
+  const { tick } = board([{ name: "a", root, t3: () => idle }], { fail, onSend: () => during.push(holdAllView([{ id: "0061", status: "In Progress", lane: "Held", strands: [] }], holdsOf(loadPauses(root).pauses, [], NOW), idle, NOW).on.state) });
+  await press(root, idle, { all: true, words: "stop" });
+  await tick(later(1));
+  assert.ok(during.length > 0 && during.every((s) => s === "sending"), `while the texts go: ${during.join(", ")}`);
+  let on = (await boardOf(root, idle, later(2))).holdAll.on;
+  assert.deepEqual([on.state, on.answered, on.failed.length], ["sending", 0, 1]);
+  during.length = 0;
+  fail.clear();
+  await tick(later(2));
+  assert.deepEqual(during, ["sending"], "a retry under way too");
+  on = (await boardOf(root, idle, later(3))).holdAll.on;
+  assert.deepEqual([on.state, on.failed], ["held", []]);
+  assert.equal(record(root, "0061").replies.sending, undefined);
+});
+
+for (const first of ["still running", "answered at once"] as const) {
+  test(`signed in, a delegated child only the live list shows keeps Hold all from "All held", however old the stop (parents ${first})`, async () => {
+    const root = project();
+    let t3 = snapshot("a");
+    let live: Record<string, unknown>[] = [{ threadId: "work-a", parentThreadId: null }, { threadId: "child-1", parentThreadId: "work-a" }];
+    let down = false;
+    let done = first === "answered at once";
+    const { tick } = board([{ name: "a", root, t3: () => t3 }], {
+      live: async () => {
+        if (down) {
+          throw new Error("T3 didn't answer");
+        }
+        return live;
+      },
+      shown: () => (done ? { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid" }, { role: "assistant", text: "Held: x 1a2b3c4" }] } : { thread: { status: "running" }, messages: [] }),
+    });
+    const on = async (min: number) => (await boardOf(root, t3, later(min))).holdAll.on;
+    await press(root, t3, { all: true, words: "stop" });
+    await tick(later(0));
+    t3 = snapshot("a", []);
+    live = [{ threadId: "child-1", parentThreadId: "work-a" }];
+    assert.notEqual((await on(0.2)).state, "held", "stopped, not looked since");
+    for (const m of [0.5, 1, 9.9, 10.1, 11, 30]) {
+      await tick(later(m));
+      done = true;
+      const view = await on(m);
+      assert.deepEqual([view.state, view.still.map((x: any) => [x.thread, x.kind])], ["working", [["child-1", "child"]]], `+${m} min`);
+    }
+    down = true;
+    await tick(later(40));
+    assert.equal((await on(40)).state, "unknown", "the look that saw the child can't be renewed");
+    down = false;
+    live = [];
+    await tick(later(41));
+    assert.equal((await on(41)).state, "held");
+  });
+}
+
+for (const how of ["a programme Hold", "braid pause --hold"] as const) {
+  test(`${how} given while Hold all is on is not lost to Go all, nor Hold all to its release`, async () => {
+    const give = (root: string) =>
+      how === "a programme Hold"
+        ? assert.deepEqual(holdProgramme(root, "p", ["0061"], { words: "PM: until Monday", who: "pm", waitsFor: null, thread: "pm-thread-1", at: later(5) }).held, ["0061"])
+        : void holdBraid(root, "0061", { words: "PM: until Monday", who: "pm", waitsFor: null, thread: "pm-thread-1", at: later(5) });
+    const lift = (root: string) => (how === "a programme Hold" ? goProgramme(root, "p", later(6)) : goBraid(root, "0061", later(6)));
+    const make = async () => {
+      const root = project();
+      setPause(root, { braid: "0061", provider: "claude", window: "five_hour", label: "Session", usedPercent: 99, resetsAt: iso(600), resumeAt: iso(605), task: null, thread: "x-thread-1", by: "coordinator", at: iso(-5) });
+      await press(root, snapshot("a"), { all: true, words: "restart" });
+      give(root);
+      assert.equal(record(root, "0061").words, "PM: until Monday");
+      return root;
+    };
+    // Go all first: the later hold stays, and its braid gets no go text.
+    let root = await make();
+    assert.deepEqual((await boardOf(root, snapshot("a"))).holdAll.on.also, ["0061"]);
+    const t3 = fakeT3();
+    const out = await goAll_(root, t3.run, snapshot("a"));
+    assert.deepEqual([out.braids, out.stillHeld], [["0062"], ["0061"]]);
+    assert.deepEqual(t3.sends.map((s) => s.thread), ["co2-a"]);
+    assert.equal(record(root, "0061").words, "PM: until Monday");
+    assert.equal(record(root, "0061").heldAll, undefined);
+    assert.equal(record(root, "0061").limit.provider, "claude", "the limit pause stays with the braid");
+    // The later hold's release first: Hold all still holds, with its limit pause, and Go all then frees the braid.
+    root = await make();
+    lift(root);
+    assert.equal(record(root, "0061").words, "restart");
+    assert.equal(record(root, "0061").all, NOW.toISOString());
+    assert.equal(record(root, "0061").limit.provider, "claude");
+    goAll(root);
+    assert.equal(record(root, "0061").provider, "claude");
+    assert.equal(record(root, "0061").reason, undefined);
+  });
+}
 
 test("Go all releases only what Hold all held, puts a limit pause back and sends the go texts", async () => {
   const root = project();

@@ -19,3 +19,9 @@ Decided by the PM (thirsty-anchor-vzz1, A): the `all` field on Hold all's record
 Decided by the PM: holding a limit-paused braid under Hold all is right: a hold outlives a limit.
 
 Decided by the PM: a thread that starts on a held braid after the hold texts went gets its hold text at the next refresh (Hold all's and a card's holds, any thread kind), once, counted. Built into E's retry path in the steerer: no new sender.
+
+## 2026-11-30 07:57Z
+
+Review of ffc7ec8e (comment 7272200636), blocking findings fixed: signed in, Hold all's records are looked up in T3's live list at every refresh (`live`), so a delegated child blocks "All held" however old the stop; failed or in-flight sends are never "All held"; a later hold over a Hold all hold keeps it underneath (`heldAll`).
+
+Decided: the programme Hold takes the record over and keeps Hold all's hold under it (as a limit pause is kept), instead of refusing it or storing two records per braid; so Go all and the later hold's release each leave the other. Applies to braid pause --hold too. Additive fields heldAll, live, replies.sending.

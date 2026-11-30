@@ -53,6 +53,8 @@ export interface Replies {
   readonly noAnswer: readonly NoAnswer[];
   /** Why it failed; null otherwise. */
   readonly reason: string | null;
+  /** A hold: the board is sending its texts right now, so not every thread is told yet (0086/F). */
+  readonly sending?: boolean;
 }
 
 /**
@@ -118,6 +120,10 @@ export interface Pause {
   readonly programme?: string;
   /** A hold made by Hold all (0086/F): when it was pressed (ISO). Go all releases these and no other record. */
   readonly all?: string;
+  /** A later hold (a programme's, `braid pause --hold`) given over a Hold all hold: that record, kept under it (0086/F). Either Go leaves the other hold. */
+  readonly heldAll?: Pause;
+  /** A Hold all hold: the board's last look at T3's live list (signed in): its threads and their delegated children still running. */
+  readonly live?: { readonly at: string; readonly still: readonly StopThread[] };
   /** When it was paused (ISO). */
   readonly at: string;
   /** `by: board`: the threads it paused (the resume sends to each). */
@@ -198,6 +204,7 @@ function valid(v: unknown): v is Pause {
     (p.waitsFor === undefined || strOrNull(p.waitsFor)) &&
     (p.programme === undefined || (typeof p.programme === "string" && p.programme !== "")) &&
     (p.all === undefined || isIso(p.all)) &&
+    (p.heldAll === undefined || valid(p.heldAll)) &&
     (p.targets === undefined || (Array.isArray(p.targets) && p.targets.every((t: unknown) => typeof t === "object" && t !== null && typeof (t as PauseTarget).thread === "string" && typeof (t as PauseTarget).item === "string"))) &&
     (p.steering === undefined || (typeof p.steering === "object" && p.steering !== null && typeof (p.steering as OldSteering).outcome === "string" && isIso((p.steering as OldSteering).started))) &&
     (p.replies === undefined || (typeof p.replies === "object" && p.replies !== null && typeof (p.replies as Replies).outcome === "string" && isIso((p.replies as Replies).sent)))
