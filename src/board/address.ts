@@ -4,7 +4,7 @@
 // killed board left behind is told apart by asking the port (`liveAddresses`).
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { braidHome } from "../notify/config.js";
 import { system32 } from "../system32.js";
@@ -99,50 +99,6 @@ export function readAddresses(home: string = braidHome()): Address[] {
     }
   }
   return found.sort((a, b) => a.port - b.port);
-}
-
-const LINK_NAME = /^board-\d{1,5}\.link$/;
-
-/** The file with the address a push's Board action opens, of the board on `port`: no token in it. */
-export function linkFile(port: number, home: string = braidHome()): string {
-  return join(home, `board-${port}.link`);
-}
-
-/** Leaves the board's address without its token (the Tailscale one with `--host`) for the pushes, `braid notify`'s too. */
-export function writeLink(port: number, url: string, home: string = braidHome()): void {
-  mkdirSync(home, { recursive: true });
-  writeFileSync(linkFile(port, home), `${url.split("#")[0]}\n`);
-}
-
-/** Removes the link of the board on `port` while it still holds `url`. Never throws. */
-export function removeLink(port: number, url: string, home: string = braidHome()): void {
-  const file = linkFile(port, home);
-  try {
-    if (readFileSync(file, "utf8").trim() === url.split("#")[0]) {
-      rmSync(file, { force: true });
-    }
-  } catch {
-    // Gone already: nothing of this run's to remove.
-  }
-}
-
-/**
- * The address a push's Board action opens: of the links the running boards left, one that another device can open (not
- * 127.0.0.1) before one it can't, then the newest; null when there is none.
- */
-export function boardLink(home: string = braidHome()): string | null {
-  try {
-    const found = readdirSync(home)
-      .filter((name) => LINK_NAME.test(name))
-      .flatMap((name) => {
-        const file = join(home, name);
-        const url = readFileSync(file, "utf8").trim().split("#")[0] ?? "";
-        return /^http:\/\/[^\s]+$/.test(url) ? [{ url, local: url.startsWith("http://127.0.0.1:"), at: statSync(file).mtimeMs }] : [];
-      });
-    return found.sort((a, b) => Number(a.local) - Number(b.local) || b.at - a.at)[0]?.url ?? null;
-  } catch {
-    return null;
-  }
 }
 
 export const SESSION_PATH = "/api/session";

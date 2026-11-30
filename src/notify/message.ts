@@ -1,7 +1,7 @@
 // What a board snapshot calls for: one push per open request that asks the user, the programme stall, and one per
 // Done braid no programme runs. `forUser` is the one place that says whether a need pushes and which thread it opens.
 // A push carries only the repo, item id, lane, title, need line, what it blocks, tag, priority and thread link (a forwarded
-// merge also its short head and the PM's note), and the board's address without its token (src/notify/sender.ts):
+// merge also its short head and the PM's note):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
 import type { BoardData, Lane, Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
@@ -61,7 +61,7 @@ export type PushKind = "request" | "forward" | "pm-ask" | "stall";
  * `to: user`, any kind) or escalated opens its asking thread (the braid's coordinator when it names none); a request the PM
  * forwarded opens the PM's thread; the PM's own request and a programme's stall open the PM's thread. Nothing else pushes:
  * a request the PM handles (it is no need), a broke alarm, an agent's pending question, a Done waiting for its merge with no request.
- * `fallback` is the T3 link of the braid's coordinator; the link returned is T3's (null: the push has no Thread action).
+ * `fallback` is the T3 link of the braid's coordinator; the link returned is T3's (null: no Thread action, and the push says "Open the board").
  */
 export function forUser(need: Need | null | undefined, fallback: string | null): { readonly kind: PushKind; readonly link: string | null } | null {
   // Forwarded on a held or paused braid: on the board, with no push until the resume.
@@ -89,6 +89,9 @@ const askLine = (need: Need): string | null => (need.act === undefined ? null : 
 
 const lines = (...all: readonly (string | null)[]): string => all.filter((line) => line !== null).join("\n");
 
+/** A body that ends with where to go when no thread can be opened. */
+const withBoard = (body: string, thread: string | null): string => (thread === null ? `${body}\nOpen the board` : body);
+
 const clickOf = (link: string | null): string | null => (link === null ? null : t3codeUrl(link));
 
 /** The push of the PM's own request (`braid ask … --by pm`, or a programme request `pm/<slug>`): high priority, tagged 🧭, the PM thread as its Thread action. Each request has its own sequence ID. */
@@ -102,7 +105,7 @@ function pmAskPush(repo: string, id: string, title: string, need: Need, link: st
     kind: "need",
     title: `${repo} ${slug ?? id}: the PM asks`,
     // A programme request has no item to name: its handle leads the act line.
-    body: slug === undefined ? lines(coded(need, title), askLine(need), need.text) : lines(coded(need, askLine(need) ?? ""), need.text),
+    body: withBoard(slug === undefined ? lines(coded(need, title), askLine(need), need.text) : lines(coded(need, askLine(need) ?? ""), need.text), thread),
     tags: ["compass"],
     // The PM's look or FYI blocks nothing, as a coordinator's.
     priority: need.kind === "look" ? "default" : "high",
@@ -119,7 +122,7 @@ function stallPush(repo: string, id: string, slug: string, need: Need, link: str
     item: id,
     kind: "need",
     title: `${repo} ${slug}: ${LANE_LABEL.Waiting}`,
-    body: need.text,
+    body: withBoard(need.text, thread),
     tags: [TAGS.stalled],
     priority: "high",
     thread,
@@ -142,7 +145,7 @@ function needPush(repo: string, id: string, title: string, lane: Lane, need: Nee
     item,
     kind: "need",
     title: forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL[lane]}`,
-    body: lines(coded(need, title), askLine(need), text),
+    body: withBoard(lines(coded(need, title), askLine(need), text), thread),
     tags: [forward ? "compass" : TAGS[need.kind]],
     // An escalation or a forward is high even for a review: the PM was meant to deal with it, and didn't or couldn't.
     // A look blocks nothing: it reaches the user without the alarm of a question.
@@ -173,7 +176,7 @@ function mergesPush(repo: string, pm: string, items: readonly Forward[], link: s
     item,
     kind: "need",
     title: one === undefined ? `${repo}: ${sorted.length} merges wait for you` : `${repo} ${one.id}: merge PR #${one.need.pr ?? "?"}`,
-    body: sorted.map(merge).join("\n\n"),
+    body: withBoard(sorted.map(merge).join("\n\n"), thread),
     tags: [TAGS.review],
     priority: "high",
     thread,
@@ -201,15 +204,16 @@ export const LONG_KEY = "long:";
 
 /** The push of a long turn: once per thread and run, opening that thread. A later turn of the thread pushes again. */
 function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
+  const thread = clickOf(t.link);
   return {
     key: `${LONG_KEY}${t.thread}|${t.run}`,
     item: `${id}#long`,
     kind: "long",
     title: `${repo} ${id.replace(/^pm\//, "")}: ${LANE_LABEL.Waiting}`,
-    body: lines(title, t.text),
+    body: withBoard(lines(title, t.text), thread),
     tags: [TAGS["long turn"]],
     priority: "high",
-    thread: clickOf(t.link),
+    thread,
     sequence: null,
   };
 }
@@ -276,7 +280,7 @@ export function pushesOf(board: BoardData): Push[] {
         item: card.id,
         kind: "done",
         title: `${board.repo} ${card.id}: ${LANE_LABEL.Done}`,
-        body: card.pr === null ? card.title : `${card.title}\nPR #${card.pr.number} merged`,
+        body: withBoard(card.pr === null ? card.title : `${card.title}\nPR #${card.pr.number} merged`, thread),
         tags: [TAGS.done],
         priority: "default",
         thread,

@@ -55,7 +55,7 @@ const config = (await load("../dist/notify/config.js")) as {
   configFile(home: string): string;
 };
 const message = (await load("../dist/notify/message.js")) as { pushesOf(board: Board): Push[] };
-const sender = (await load("../dist/notify/sender.js")) as { ntfySender(fetcher: typeof fetch, timeoutMs?: number, board?: () => string | null): Sender; ntfyBody(c: Config, push: PushIn): Record<string, unknown> };
+const sender = (await load("../dist/notify/sender.js")) as { ntfySender(fetcher: typeof fetch, timeoutMs?: number): Sender; ntfyBody(c: Config, push: PushIn): Record<string, unknown> };
 const notifierMod = (await load("../dist/notify/notifier.js")) as {
   notifier(opts: { file: string; config?: () => Config | null; send?: Sender; token?: () => string | null; warn?: (line: string) => void; timeoutMs?: number }): Notifier;
 };
@@ -268,7 +268,7 @@ test("braid notify send pushes the PM's line opening its thread, and never print
   const p2 = plain.f.sent[0]?.push as PushIn;
   assert.equal(p2.title, "agento: the PM");
   assert.equal(p2.thread, null);
-  assert.equal(p2.body, `${"x".repeat(199)}…`, "cut at 200 characters; no link: no Thread button");
+  assert.equal(p2.body, `${"x".repeat(199)}…\nOpen the board`, "cut at 200 characters; no link: open the board");
   assert.equal(p2.sequence, "braid-agento-pm-send", "no programme: no empty slug");
   assert.match(plain.out, /no link/);
 
@@ -300,9 +300,9 @@ test("a push carries the repo, id, lane, title, need line, tag, priority and app
     { ...pushes[0] },
     { key: "0007|Waiting|decision|2026-11-20T10:00:00.000Z", item: "0007", kind: "need", title: "agento 0007: Needs You", body: "Title of 0007\nPick the database", tags: ["scales"], priority: "high", thread: "t3code://threads/env1/th1", sequence: "braid-agento-0007" },
   );
-  assert.deepEqual({ ...pushes[1] }, { key: "0008|In Review|review|2026-11-20T10:05:00.000Z", item: "0008", kind: "need", title: "agento 0008: To Review", body: "Title of 0008\nMerge PR #12", tags: ["eyes"], priority: "default", thread: null, sequence: "braid-agento-0008" });
-  // No thread to open (no request thread, no coordinator): the push has only Board.
-  assert.equal(pushes[1]?.body, "Title of 0008\nMerge PR #12");
+  assert.deepEqual({ ...pushes[1] }, { key: "0008|In Review|review|2026-11-20T10:05:00.000Z", item: "0008", kind: "need", title: "agento 0008: To Review", body: "Title of 0008\nMerge PR #12\nOpen the board", tags: ["eyes"], priority: "default", thread: null, sequence: "braid-agento-0008" });
+  // No thread to open (no request thread, no coordinator): the body says where to go.
+  assert.equal(pushes[1]?.body, "Title of 0008\nMerge PR #12\nOpen the board");
 });
 
 test("a braid card with strands pushes per strand request, and no alarm", () => {
@@ -324,7 +324,7 @@ test("a Done braid's push names its title and PR", () => {
   const pushes = message.pushesOf(boardOf([card("0011", "Done", null, { pr: { number: 44 }, strands: [strand("0011/A", "Done", null)] })]));
   assert.deepEqual(
     pushes.map((p) => ({ ...p })),
-    [{ key: "0011|done", item: "0011", kind: "done", title: "agento 0011: Done", body: "Title of 0011\nPR #44 merged", tags: ["white_check_mark"], priority: "default", thread: null, sequence: null }],
+    [{ key: "0011|done", item: "0011", kind: "done", title: "agento 0011: Done", body: "Title of 0011\nPR #44 merged\nOpen the board", tags: ["white_check_mark"], priority: "default", thread: null, sequence: null }],
   );
   // 0069/F: with the coordinator thread known, the Done push opens it.
   const withThread = message.pushesOf(boardOf([card("0011", "Done", null, { pr: { number: 44 }, strands: [], coordinator: { link: "http://127.0.0.1:3773/e/coord" } })]));
@@ -487,10 +487,10 @@ test("the real sender posts ntfy JSON with the bearer token, and names neither t
     seen.push({ url, init });
     return new Response("{}", { status });
   }) as unknown as typeof fetch;
-  const send = sender.ntfySender(fake, 10_000, () => "http://pc:7000/");
+  const send = sender.ntfySender(fake);
   await send(CFG, { title: "agento 0001: Needs You", body: "Títle\nWhich name?", tags: ["question"], priority: "high", thread: "t3code://threads/e/t" }, "tk_1");
   assert.equal(seen[0]?.url, "https://ntfy.example");
-  assert.deepEqual(JSON.parse(String(seen[0]?.init.body)), { topic: CFG.topic, title: "agento 0001: Needs You", message: "Títle\nWhich name?", tags: ["question"], priority: 4, actions: [{ action: "view", label: "Board", url: "http://pc:7000/?view=requests" }, { action: "view", label: "Thread", url: "t3code://threads/e/t" }] });
+  assert.deepEqual(JSON.parse(String(seen[0]?.init.body)), { topic: CFG.topic, title: "agento 0001: Needs You", message: "Títle\nWhich name?", tags: ["question"], priority: 4, actions: [{ action: "view", label: "Thread", url: "t3code://threads/e/t" }] });
   assert.equal((seen[0]?.init.headers as Record<string, string>)["authorization"], "Bearer tk_1");
   await send(CFG, { title: "t", body: "b", tags: [], priority: "default", thread: null }, null);
   assert.equal((seen[1]?.init.headers as Record<string, string>)["authorization"], undefined);

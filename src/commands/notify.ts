@@ -61,7 +61,7 @@ async function sendLine(args: readonly string[], home: string, env: NodeJS.Proce
       config,
       {
         title: slug === undefined ? `${repo}: the PM` : `${repo} pm/${slug}: the PM`,
-        body: cut,
+        body: open === null ? `${cut}\nOpen the board` : cut,
         tags: ["compass"],
         priority: "high",
         thread: open,
@@ -72,7 +72,7 @@ async function sendLine(args: readonly string[], home: string, env: NodeJS.Proce
   } catch (e) {
     return `Not sent: ${e instanceof Error ? e.message : String(e)}.\n`;
   }
-  return `Sent to ${host}${open === null ? " (T3 doesn't know the thread: no link; the push has no Thread button)" : ""}.\n`;
+  return `Sent to ${host}${open === null ? " (T3 doesn't know the thread: no link; the push says to open the board)" : ""}.\n`;
 }
 
 /** The one line `braid board` prints about notifications. */

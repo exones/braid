@@ -1,6 +1,5 @@
 // Sends one push to ntfy with the built-in fetch: JSON publishing (`POST <server>` with the topic in the
 // body), so titles in any script survive, which HTTP headers don't allow. A send gives up after 10 s.
-import { boardLink } from "../board/address.js";
 import { TOKEN_VAR, type NotifyConfig } from "./config.js";
 import type { Push } from "./message.js";
 
@@ -10,25 +9,17 @@ export const SEND_TIMEOUT_MS = 10_000;
 export type Sender = (config: NotifyConfig, push: Omit<Push, "key" | "item" | "kind">, token: string | null) => Promise<void>;
 
 /**
- * The buttons under a push (ntfy view actions): Board, the running board's Requests view, and Thread, the push's T3 thread.
- * `board` is the board's address without its token (never a token: it is dropped with the fragment); null when no board left one.
+ * The JSON body ntfy publishes from (https://docs.ntfy.sh/publish/#publish-as-json). No `click`: a tap opens the push in
+ * ntfy. A push with a thread has one view action, Thread; no push has the board's address.
  */
-export function actionsOf(thread: string | null, board: string | null): { readonly action: "view"; readonly label: string; readonly url: string }[] {
-  const view = (label: string, url: string) => ({ action: "view" as const, label, url });
-  const requests = board === null ? null : new URL("?view=requests", board.split("#")[0]).href;
-  return [...(requests === null ? [] : [view("Board", requests)]), ...(thread === null ? [] : [view("Thread", thread)])];
-}
-
-/** The JSON body ntfy publishes from (https://docs.ntfy.sh/publish/#publish-as-json). No `click`: a tap opens the push in ntfy. */
-export function ntfyBody(config: NotifyConfig, push: Omit<Push, "key" | "item" | "kind">, board: string | null = null): Record<string, unknown> {
-  const actions = actionsOf(push.thread, board);
+export function ntfyBody(config: NotifyConfig, push: Omit<Push, "key" | "item" | "kind">): Record<string, unknown> {
   return {
     topic: config.topic,
     title: push.title,
     message: push.body,
     tags: [...push.tags],
     priority: push.priority === "high" ? 4 : push.priority === "low" ? 2 : 3,
-    ...(actions.length === 0 ? {} : { actions }),
+    ...(push.thread === null ? {} : { actions: [{ action: "view", label: "Thread", url: push.thread }] }),
     ...(push.sequence === null ? {} : { sequence_id: push.sequence }),
   };
 }
@@ -56,7 +47,7 @@ export function ntfyClearer(fetcher: typeof fetch = fetch, timeoutMs: number = S
   };
 }
 
-export function ntfySender(fetcher: typeof fetch = fetch, timeoutMs: number = SEND_TIMEOUT_MS, board: () => string | null = boardLink): Sender {
+export function ntfySender(fetcher: typeof fetch = fetch, timeoutMs: number = SEND_TIMEOUT_MS): Sender {
   return async (config, push, token) => {
     const host = new URL(config.server).host;
     let res: Response;
@@ -64,7 +55,7 @@ export function ntfySender(fetcher: typeof fetch = fetch, timeoutMs: number = SE
       res = await fetcher(config.server, {
         method: "POST",
         headers: { "content-type": "application/json", ...(token === null ? {} : { authorization: `Bearer ${token}` }) },
-        body: JSON.stringify(ntfyBody(config, push, board())),
+        body: JSON.stringify(ntfyBody(config, push)),
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// Long turns, declared long runs, the quiet around a PR's checks, the growing reminder gaps and the pushes' actions (0086/J).
+// Long turns, declared long runs, the quiet around a PR's checks, the growing reminder gaps and the pushes' Thread action (0086/J).
 // Computed specifiers keep the compiled modules out of the typecheck.
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,7 +15,6 @@ const signals: any = await load("../dist/board/signals.js");
 const message: any = await load("../dist/notify/message.js");
 const notifier: any = await load("../dist/notify/notifier.js");
 const sender: any = await load("../dist/notify/sender.js");
-const address: any = await load("../dist/board/address.js");
 const waits: any = await load("../dist/board/waits.js");
 const t3read: any = await load("../dist/board/t3.js");
 const longruns: any = await load("../dist/braids/longruns.js");
@@ -212,35 +211,21 @@ test("reminders of one request come after 1 h, 3 h more, then every 6 h; a new e
   assert.equal(waits.reminderDue(eta, at(26)), true);
 });
 
-test("every push has Board and Thread actions, Board only without a thread, no click link and no token", async () => {
+test("a push has a Thread action where it has a thread, else none; no click link, no token and no board address", async () => {
   const config = { server: "https://ntfy.sh", topic: "t", enabled: true };
-  const home = mkdtempSync(join(tmpdir(), "braid-link-"));
-  try {
-    address.writeLink(8765, "http://127.0.0.1:8765/#token=deadbeef", home);
-    assert.equal(address.boardLink(home), "http://127.0.0.1:8765/");
-    address.writeLink(7000, "http://pc.tail.ts.net:7000/", home);
-    assert.equal(address.boardLink(home), "http://pc.tail.ts.net:7000/", "a phone can open it");
-    address.removeLink(7000, "http://pc.tail.ts.net:7000/", home);
-    assert.equal(address.boardLink(home), "http://127.0.0.1:8765/");
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
-  const board = model.toBoard("shop", [braid()], gh(), longWorker(), sig([question()]));
-  const pushes = message.pushesOf(board);
+  const pushes = message.pushesOf(model.toBoard("shop", [braid()], gh(), longWorker(), sig([question()])));
   assert.deepEqual(pushes.map((p: any) => p.kind), ["long", "need"]);
   const bodies: any[] = [];
-  const send = sender.ntfySender(async (_url: string, init: any) => (bodies.push(JSON.parse(init.body)), new Response("")), 1000, () => "http://pc:7000/#token=deadbeef");
+  const send = sender.ntfySender(async (_url: string, init: any) => (bodies.push(JSON.parse(init.body)), new Response("")), 1000);
   for (const p of [...pushes, { ...pushes[0], thread: null }]) {
     await send(config, p, null);
   }
-  const viewBoard = { action: "view", label: "Board", url: "http://pc:7000/?view=requests" };
-  assert.deepEqual(bodies[0].actions, [viewBoard, { action: "view", label: "Thread", url: "t3code://threads/env/worker" }]);
-  assert.deepEqual(bodies[2].actions, [viewBoard]);
+  assert.deepEqual(bodies[0].actions, [{ action: "view", label: "Thread", url: "t3code://threads/env/worker" }]);
+  assert.equal(bodies[2].actions, undefined, "no thread: no action");
   for (const body of bodies) {
     assert.equal(body.click, undefined);
-    assert.doesNotMatch(JSON.stringify(body), /token|deadbeef|Open the board/);
+    assert.doesNotMatch(JSON.stringify(body), /token|https?:|"Board"/);
   }
-  assert.equal(sender.ntfyBody(config, { ...pushes[0], thread: null }).actions, undefined, "no board ever ran and no thread");
 });
 
 test("braid long records the turn under way, and refuses a thread with none", async (t) => {

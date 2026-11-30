@@ -54,17 +54,18 @@ test("a request to the user pushes and opens its asking thread, any kind", () =>
   assert.equal(u.thread, url(ASKER), "to: user is the same");
 });
 
-test("the thread is the request's, else the braid's coordinator, else one built from its id, else none", () => {
+test("the thread is the request's, else the braid's coordinator, else one built from its id, else the board", () => {
   // No thread on the request: the braid's coordinator.
   const [a] = pushes(boardOf([request("question", 3, { thread: null })], { coordinator: true }));
   assert.equal(a.thread, url(COORD));
   // The request's thread isn't listed in T3: built from the id with the environment of a listed thread.
   const [b] = pushes(boardOf([request("question", 3, { thread: "unlisted-thread" })]));
   assert.equal(b.thread, url("unlisted-thread"));
-  // Nothing to open: the push still goes, with no Thread button.
+  // Nothing to open: the push still goes, and says where to go.
   const [c] = pushes(boardOf([request("question", 3, { thread: null })], { t3: t3({}, []) }));
   assert.equal(c.thread, null);
-  for (const p of [a, b, c]) {
+  assert.match(c.body, /\nOpen the board$/);
+  for (const p of [a, b]) {
     assert.doesNotMatch(p.body, /Open the board/);
   }
 });
@@ -98,20 +99,22 @@ test("the PM's own request and a programme's stall push, opening the PM's thread
   ]);
 });
 
-test("0069/F: a programme request with no thread opens the plan's PM thread; with none known it has no thread", () => {
+test("0069/F: a programme request with no thread opens the plan's PM thread; with none known it ends Open the board", () => {
   const clock = signals.brokeClock({}, NOW);
   const sig = { now: NOW, requests: new Map(), alarm: clock.alarm, plans: [plan()], programmes: [{ id: "pm/working-product", kind: "action", by: "pm", text: "protect main", at: ago(1), thread: null }] };
   const [p] = pushes(model.toBoard("agento", [braid()], gh(), t3(), sig));
   assert.deepEqual([p.item, p.thread], ["pm/working-product", url(PM)]);
   const unlisted = pushes(model.toBoard("agento", [braid()], gh(), t3({}, []), sig))[0];
   assert.equal(unlisted.thread, null);
+  assert.match(unlisted.body, /\nOpen the board$/);
 });
 
-test("0069/F: a Done push of a braid no programme runs opens its coordinator thread; none known has none", () => {
+test("0069/F: a Done push of a braid no programme runs opens its coordinator thread; none known ends Open the board", () => {
   const merged = { ...PR, state: "merged", base: "main" };
   const done = (coordinator: boolean) => pushes(boardOf([], { github: gh(merged), braids: [braid("Done")], coordinator })).filter((x) => x.kind === "done")[0];
   assert.equal(done(true).thread, url(COORD));
   assert.equal(done(false).thread, null);
+  assert.match(done(false).body, /\nOpen the board$/);
 });
 
 test("0069/F: a Done push opens the idle coordinator's thread too, the card still shows none", () => {

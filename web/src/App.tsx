@@ -2125,14 +2125,6 @@ function useSidePanels(programmes: boolean): { readonly open: Readonly<Record<Si
   const [prog, setProg] = useRemembered(PANEL_KEY, "1");
   const [questions, setQuestions] = useRemembered(QUESTIONS_KEY, "1");
   const [last, setLast] = useRemembered(LAST_KEY, "questions");
-  // `?view=requests` opens the Questions panel, whatever this browser remembered.
-  useEffect(() => {
-    if (asksRequests()) {
-      setQuestions("1");
-      setLast("questions");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const both = narrow && programmes && prog !== "0" && questions !== "0";
   return {
     open: { programmes: prog !== "0" && !(both && last !== "programmes"), questions: questions !== "0" && !(both && last === "programmes") },
@@ -2636,9 +2628,6 @@ function useFilters(served: readonly string[], keys: readonly string[] | null): 
   };
 }
 
-/** Whether the address asks for the Requests view (`?view=requests`, a push's Board button). */
-const asksRequests = (): boolean => new URLSearchParams(location.search).get("view") === "requests";
-
 /** The phone's two views (0084/C): the lanes, or the Questions panel full screen. Desktop shows both side by side. */
 type PhoneView = "board" | "requests";
 
@@ -2650,9 +2639,6 @@ const PHONE_VIEW_KEY = "braid-phone-view";
  */
 function usePhoneView(ready: boolean, waiting: number): [PhoneView, (view: PhoneView) => void] {
   const [chosen, setChosen] = useState<PhoneView | null>(() => {
-    if (asksRequests()) {
-      return "requests";
-    }
     try {
       const kept = localStorage.getItem(PHONE_VIEW_KEY);
       return kept === "board" || kept === "requests" ? kept : null;
