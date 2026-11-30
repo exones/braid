@@ -55,7 +55,7 @@ const config = (await load("../dist/notify/config.js")) as {
   configFile(home: string): string;
 };
 const message = (await load("../dist/notify/message.js")) as { pushesOf(board: Board): Push[] };
-const sender = (await load("../dist/notify/sender.js")) as { ntfySender(fetcher: typeof fetch, timeoutMs?: number): Sender; ntfyBody(c: Config, push: PushIn): Record<string, unknown> };
+const sender = (await load("../dist/notify/sender.js")) as { ntfySender(fetcher: typeof fetch, timeoutMs?: number, board?: () => string | null): Sender; ntfyBody(c: Config, push: PushIn): Record<string, unknown> };
 const notifierMod = (await load("../dist/notify/notifier.js")) as {
   notifier(opts: { file: string; config?: () => Config | null; send?: Sender; token?: () => string | null; warn?: (line: string) => void; timeoutMs?: number }): Notifier;
 };

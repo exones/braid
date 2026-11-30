@@ -204,7 +204,7 @@ test("a failed limit push is kept in notified.json and sent after a board restar
   const file = join(dir, ".braid", "notified.json");
   const config = () => ({ enabled: true, server: "https://ntfy.example", topic: "t" });
   const sent: string[] = [];
-  const push = { key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "b", tags: ["arrow_forward"], priority: "default", click: null };
+  const push = { key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "b", tags: ["arrow_forward"], priority: "default", thread: null };
   const first = limitPusher({ file, config, send: async () => Promise.reject(new Error("ntfy.example answered HTTP 502")), token: () => null, warn: () => {} });
   first(push);
   await first.idle();
