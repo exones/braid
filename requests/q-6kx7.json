@@ -1,0 +1,24 @@
+{
+  "code": "q-6kx7",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Create a braid Discord server and send the invite link",
+  "context": "A community place for braid's early users, for the README and the site. Discord is yours to create; I can't do it. A quick search found no Discord server named \"braid\" for AI coding agents (a different project, \"AgentBraid\", exists, but it isn't on Discord).\n\nHow to create it (5 minutes):\n1. In Discord: \"+\" (Add a Server) → Create My Own → For a club or community.\n2. Name: \"braid\" (or \"braid · agent orchestration\" if you want it findable), with the braid logo as the icon.\n3. Server Settings → Enable Community (gives a rules channel and announcements).\n4. Channels: #announcements, #general, #help, #feedback, #show-your-setup.\n5. Invite People → Edit invite link → Expire: never, max uses: no limit → copy the link.\nA short vanity address (discord.gg/braid) needs a level-3 boosted server and may be taken, so use the normal invite link.\n\nThen send me the link in chat; it goes in the README and on the site.\n- A: done, here is the link (paste it in chat)\n- B: later",
+  "options": [
+    "A: done, link in chat",
+    "B: later"
+  ],
+  "words": "quick blanket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T10:21:51.078Z",
+      "by": "pm"
+    }
+  ]
+}
