@@ -2,7 +2,7 @@
 // Everything comes from tailscaled at run time (`tailscale status --json`, `tailscale whois --json`);
 // tests pass a fake runner, so no real tailscaled is needed.
 import { execFile } from "node:child_process";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import { UsageError } from "../commands/braids.js";
 
 export interface TailscaleResult {
@@ -48,24 +48,46 @@ const refuse = (why: string): never => {
   throw new UsageError(`--host: ${why}`);
 };
 
-/** Reads this machine's Tailscale addresses, MagicDNS name and owner. Refuses (UsageError) when Tailscale can't serve the board. */
+/**
+ * A refusal that may pass by itself: tailscaled not answering yet, Tailscale not Running, no address yet (right after a
+ * boot or a logon). `reason` is the message without the `--host: ` prefix. Every other refusal won't change by waiting.
+ */
+export class TailscaleNotReady extends UsageError {
+  override name = "TailscaleNotReady";
+  constructor(readonly reason: string) {
+    super(`--host: ${reason}`);
+  }
+}
+const notReady = (why: string): never => {
+  throw new TailscaleNotReady(why);
+};
+
+/**
+ * Reads this machine's Tailscale addresses, MagicDNS name and owner. Refuses (UsageError) when Tailscale can't serve the
+ * board: with `TailscaleNotReady` when that may pass by itself, with a plain UsageError when it won't (no `tailscale`
+ * command, an unreadable answer, a tagged node, no owner).
+ */
 export async function readTailnet(run: TailscaleRunner = runTailscale): Promise<Tailnet> {
   const r = await run(["status", "--json"]);
+  if (r.status === null && /ENOENT/.test(r.stderr)) {
+    refuse(`Tailscale isn't installed (${firstLine(r)})`);
+  }
   if (r.status !== 0) {
-    refuse(`Tailscale isn't available (${firstLine(r)})`);
+    notReady(`Tailscale isn't available (${firstLine(r)})`);
   }
   const status = parse(r.stdout);
-  const self = obj(status?.["Self"]);
-  if (status === null || self === null) {
+  if (status === null) {
     refuse("tailscale status --json gave no readable answer");
   }
+  // The state first: right after a boot tailscaled answers NoState, Starting or NeedsLogin with no Self (or a null one).
   const state = status?.["BackendState"];
   if (typeof state === "string" && state !== "Running") {
-    refuse(`Tailscale is ${state}, not Running; connect it first`);
+    notReady(`Tailscale is ${state}, not Running; connect it first`);
   }
+  const self = obj(status?.["Self"]);
   const ips = Array.isArray(self?.["TailscaleIPs"]) ? (self["TailscaleIPs"] as unknown[]).filter((ip): ip is string => typeof ip === "string" && isIP(ip) !== 0) : [];
   if (ips.length === 0) {
-    refuse("this machine has no Tailscale address; connect Tailscale first");
+    notReady("this machine has no Tailscale address; connect Tailscale first");
   }
   const tags = self?.["Tags"];
   if (Array.isArray(tags) && tags.length > 0) {
@@ -99,6 +121,53 @@ export function tailnetAddress(host: string, tailnet: Tailnet): string {
     return refuse(`${host || "an empty address"} would serve every network; the board serves only this machine's Tailscale address (${allowed})`);
   }
   return refuse(`${host} is not this machine's Tailscale address; use one of ${allowed}`);
+}
+
+/** An address range: its first address and its prefix length (`address/prefix`). */
+export interface AddressRange {
+  readonly address: string;
+  readonly prefix: number;
+}
+
+/**
+ * The range every Tailscale node's IPv4 address comes from: 100.64.0.0/10, the shared address space of RFC 6598
+ * (carrier-grade NAT), which isn't routed on the public internet. Tailscale assigns from it in every tailnet, so it is
+ * safe to hard-code: an IPv4 address outside it is never this machine's Tailscale address.
+ * See https://tailscale.com/kb/1015/100.x-addresses.
+ */
+export const TAILSCALE_IPV4_RANGE: AddressRange = { address: "100.64.0.0", prefix: 10 };
+
+/**
+ * The range every Tailscale node's IPv6 address comes from: fd7a:115c:a1e0::/48, a unique local address prefix that
+ * Tailscale uses, fixed, for every tailnet, so it is safe to hard-code too.
+ * See https://tailscale.com/kb/1033/ip-and-dns-addresses.
+ */
+export const TAILSCALE_IPV6_RANGE: AddressRange = { address: "fd7a:115c:a1e0::", prefix: 48 };
+
+const cidr = (r: AddressRange): string => `${r.address}/${r.prefix}`;
+
+/** Both ranges, for checking an address. */
+const TAILSCALE_RANGES = (() => {
+  const b = new BlockList();
+  b.addSubnet(TAILSCALE_IPV4_RANGE.address, TAILSCALE_IPV4_RANGE.prefix, "ipv4");
+  b.addSubnet(TAILSCALE_IPV6_RANGE.address, TAILSCALE_IPV6_RANGE.prefix, "ipv6");
+  return b;
+})();
+
+/**
+ * What can be refused about `--host <host>` without asking Tailscale: an empty address, `0.0.0.0` or `::`, and an IP
+ * outside Tailscale's ranges can never be this machine's Tailscale address. `tailscale`, a Tailscale IP and a name pass
+ * here; `tailnetAddress` checks them once Tailscale answers.
+ */
+export function tailnetHostPlausible(host: string): void {
+  const h = host.trim().toLowerCase().replace(/^\[(.*)\]$/, "$1").replace(/\.$/, "");
+  if (h === "0.0.0.0" || h === "::" || h === "") {
+    refuse(`${host || "an empty address"} would serve every network; the board serves only this machine's Tailscale address`);
+  }
+  const kind = isIP(h);
+  if (kind !== 0 && !TAILSCALE_RANGES.check(h, kind === 4 ? "ipv4" : "ipv6")) {
+    refuse(`${host} is not a Tailscale address (${cidr(TAILSCALE_IPV4_RANGE)} or ${cidr(TAILSCALE_IPV6_RANGE)}); use tailscale, this machine's Tailscale IP or its MagicDNS name`);
+  }
 }
 
 /** The `Host` values the Tailscale listener answers to: its address and MagicDNS name, with the port. */
