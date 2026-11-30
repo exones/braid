@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-11-30T05:38:44.035Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T05:39:21.768Z",
+      "by": "pm",
+      "text": "A. Third small round",
+      "reason": "A hold that is silently lost defeats the whole point of 0086 (the T3-restart audit found agents working after held). The fix is a removal plus one rule, each with a test. Merging with a known lost-hold bug is not acceptable here."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T05:39:21.769Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
