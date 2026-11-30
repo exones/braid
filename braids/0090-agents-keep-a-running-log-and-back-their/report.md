@@ -22,9 +22,9 @@ Needs the user: process: this PR changes the braid skills (`.agents/skills/`), w
 - The log rule and its commit rule replace the old line, and the template's log example is one labelled entry: `git diff origin/main -- .agents/skills/braid-worker/SKILL.md .agents/skills/braid/assets/brief.md` shows "Log decisions and findings with the commit they explain" removed, "**The log.**" and "**Committing the log.**" added, and `'Found: the parser drops…'` replacing `'Found X; decided Y.'`.
 - The stage lines are in the reviewer, researcher, PM, acceptance and workflow: log entry `Measured:` (the stage lines by their first words, 2026-11-30): braid-reviewer SKILL.md:19, braid-researcher SKILL.md:26, braid-pm SKILL.md:101, braid SKILL.md:129, references/workflow.md:89.
 - `braid log` stages the entry and doesn't commit: `git status --short braids/` after the first `braid log` showed `A  …/log-2026-11-30-command3.md`.
-- `braid facts` and `braid recap` still read `Decisions:`, `For later items:` and `Needs the user:` from a report with both new headings present: the PM's live check of #432 at c8144350, run with a stubbed `gh`.
+- `braid facts` and `braid recap` still read `Decisions:`, `For later items:` and `Needs the user:` from a report with both new headings present: `braid recap 0090` at 2b870a2e plus this round's two wording edits prints this report's `Decisions:` line ("Mine, logged as `Decided:`: …") under **Decisions:**, its `Needs the user:` line as "**Needs the user:** worker: process: this PR changes the braid skills …", and its `For later items:` line as "For later items (report.md): The log file for a delegated-task thread id …".
 - This braid's log holds labelled entries only: `log-2026-11-30-command3.md` in the PR.
-- The gate passes at the final head's content: `npm run verify` → exit 0 in 442 s, `tests 1004, pass 1003, fail 0, skipped 1` (a routine pass, so in the report and not the log; earlier rounds: log entries `Measured:` (the gate…), 2026-11-30).
+- The gate passes at the final head's content: `npm run verify` → exit 0 in 452 s, `tests 1004, pass 1003, fail 0, skipped 1` (a routine pass, so in the report and not the log; earlier rounds: log entries `Measured:` (the gate…), 2026-11-30).
 
 ## Assumed or not checked
 
