@@ -6,7 +6,7 @@ Skill and docs text only, plus one regression test. Every braid agent now backs 
 - `braid-reviewer`: judge each box against its `Proof:` line, re-run one Verified claim (other runs only to confirm a suspicion), two new Blocking cases. `workflow.md`: the report sections and the log rule for every role, with the strand merge entry as the exception. `braid-researcher`: a spike's search log and dead ends in the item's log, and the two sections. `braid-pm`: the live check re-runs a Verified claim; the PM's own claims follow the evidence rule. `stop-cases.md` is unchanged; the log rule names its `Decided:` format.
 - `test/done.test.ts`: indented `Proof:` and proof-design lines are not counted by `openBoxes`.
 
-Review round (ce72593e, blocking): both blocking findings and suggestions 1 to 9 fixed as above; suggestion 10 (this item's evidence) is handled by the `Decided:` and `Measured:` entries of this round and by pointing every Verified entry below at a log entry or a command.
+Review rounds: at ce72593e (blocking) both blocking findings and suggestions 1 to 9 were fixed as above, and suggestion 10 (this item's evidence) by the `Decided:` and `Measured:` entries and Verified entries that point to a log entry or a command. At 4263a405 (not blocking) its four text suggestions were fixed: the merge-entry exception in `docs/braids-format.md`, the older-brief clause in `braid-worker`, "never overrule it without a new measurement" in "Plan" step 5, and the stage-lines evidence below.
 
 Docs: `docs/braids-format.md` updated (the `run/` folder, "Completion boxes and proof lines" with the one-line rule, a "report.md" section, the log labels and a labelled example); `docs/decisions.md` adds D0090.1, with its line in `docs/decisions-history.md`. Checked and unchanged: README.md, docs/getting-started.md, docs/cli.md, docs/board.md, docs/autonomy.md, docs/development.md, docs/roadmap.md, docs/npm-distribution.md, the CLI help (no behaviour changed).
 
@@ -20,10 +20,10 @@ Needs the user: process: this PR changes the braid skills (`.agents/skills/`), w
 - The proof line, the proportionate rule and both headings are stated in the template, `braid-worker` and `docs/braids-format.md`: log entry `Measured:` (the marker phrases after the review fixes, 2026-11-30), 6/6 phrases in each file.
 - A brief with proof lines passes `braid check`, and only boxes are counted: `braid check` → `braids OK: 86 braids, 222 strands` on this braid's own brief; test "Proof: lines and a proof design under a box are not counted as boxes" passes (`node --test test/done.test.ts`: 15 tests, 15 pass), log entry `Measured:` (markers in place, 2026-11-30).
 - The log rule and its commit rule replace the old line, and the template's log example is one labelled entry: `git diff origin/main -- .agents/skills/braid-worker/SKILL.md .agents/skills/braid/assets/brief.md` shows "Log decisions and findings with the commit they explain" removed, "**The log.**" and "**Committing the log.**" added, and `'Found: the parser drops…'` replacing `'Found X; decided Y.'`.
-- The stage lines: `git diff origin/main --stat` lists braid-reviewer, braid-researcher, braid-pm, braid/SKILL.md and workflow.md; their lines start "Evidence: re-run at least one claim…", "A spike worker also puts its search log…", "Re-run at least one claim under the report's…", "**Evidence and capture.**" and "**Logs.** Every role's log follows…".
+- The stage lines are in the reviewer, researcher, PM, acceptance and workflow: log entry `Measured:` (the stage lines by their first words, 2026-11-30): braid-reviewer SKILL.md:19, braid-researcher SKILL.md:26, braid-pm SKILL.md:101, braid SKILL.md:129, references/workflow.md:89.
 - `braid log` stages the entry and doesn't commit: `git status --short braids/` after the first `braid log` showed `A  …/log-2026-11-30-command3.md`.
 - This braid's log holds labelled entries only: `log-2026-11-30-command3.md` in the PR.
-- The gate passes: log entry `Measured:` (the gate after the review fixes, 2026-11-30): `npm run verify` exit 0 in 567 s, 1,004 tests, 1,003 pass, 0 fail, 1 skipped.
+- The gate passes: log entry `Measured:` (the gate after the re-check fixes, 2026-11-30): `npm run verify` exit 0 in 496 s, 1,004 tests, 1,003 pass, 0 fail, 1 skipped.
 
 ## Assumed or not checked
 

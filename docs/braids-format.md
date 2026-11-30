@@ -103,7 +103,7 @@ Done: parser. Next: the `braid log` command. Open: none.
 
 A **checkpoint** is an entry whose heading ends in ` checkpoint`: a place a thread can be resumed from, written with `--checkpoint`. Its text says what is done, what comes next and what is open. The last checkpoint in a log is the current one.
 
-Other entries hold one event each, led by a label: `Plan:`, `Measured:`, `Tried:`, `Found:`, `Fixed:` or `Decided:` (the [braid-worker skill](../.agents/skills/braid-worker/SKILL.md), "The log"). `braid log` stages the file and never commits it.
+Other entries, except a strand's merge entry (the log rule's one fixed-format exception), hold one event each, led by a label: `Plan:`, `Measured:`, `Tried:`, `Found:`, `Fixed:` or `Decided:` (the [braid-worker skill](../.agents/skills/braid-worker/SKILL.md), "The log"). `braid log` stages the file and never commits it.
 
 ## Branches
 

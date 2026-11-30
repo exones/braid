@@ -33,3 +33,11 @@ Measured: the marker phrases after the review fixes. A per-file string check for
 ## 2026-11-30 21:15Z
 
 Measured: the gate after the review fixes (`npm run verify`, working tree on top of ce72593e): exit 0 in 567 s; 1,004 tests, 1,003 pass, 0 fail, 1 skipped, the same counts as the first round.
+
+## 2026-11-30 21:32Z
+
+Measured: the stage lines by their first words (Select-String -SimpleMatch): braid-reviewer SKILL.md:19 "- Evidence: re-run at least one claim", braid-researcher SKILL.md:26 "A spike worker also puts its search log", braid-pm SKILL.md:101 "Re-run at least one claim under the report", braid SKILL.md:129 "4. **Evidence and capture.**", references/workflow.md:89 "- **Logs.** Every role's log follows".
+
+## 2026-11-30 21:40Z
+
+Measured: the gate after the re-check fixes (`npm run verify`, working tree on top of 4263a405): exit 0 in 496 s; 1,004 tests, 1,003 pass, 0 fail, 1 skipped.
