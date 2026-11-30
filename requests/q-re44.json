@@ -27,6 +27,24 @@
       "at": "2026-11-30T12:28:45.293Z",
       "by": "pm",
       "text": "PM recommends A: 127 merged into main is the plain, checkable figure; 418 counts internal steps too and needs explaining."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T12:34:12.736Z",
+      "by": "user",
+      "text": "C. 418 merged, as drafted"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T12:34:12.737Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T12:34:12.737Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
