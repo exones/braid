@@ -31,6 +31,7 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 - Everything in the braid's "Already decided"; the approved mockups and copy.
 - The design direction is Ledger, in light and dark (ancient-kitten-0coy). The user's addition with it (through the PM): "Switch would be nice": the light/dark switch above.
 - Plain HTML, CSS and SVG (windy-lion-8zl1, B: no GSAP): the moving crops are CSS animations (keyframes, looping with a short pause, paused with a Pause control and off with `prefers-reduced-motion`); the page's own small script only for the theme switch and, if needed, for starting a loop when it scrolls into view; the page stays whole without script. No third-party script, no framework, no build step, no npm dependency. No main animation (sleepy-magnet-i08y, A). The discipline heading is "Discipline, built in." with "Your agents work like a well-run team." (green-forest-675k, A).
+- Fonts: before the site can go public, settle whether a cut-down (subset) copy of Cascadia Code may keep its name under its licence (a Reserved Font Name, if its OFL declares one); the safe default is to ship the upstream font file unmodified, or a font without a reserved name. Found in 0089/B; say in report.md what was checked and chosen, citing the licence text.
 - The page's weight stays within the budget in the skeleton's animation note.
 
 ## Out of scope
