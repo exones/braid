@@ -2,7 +2,7 @@
 id: '0086/F'
 title: "Hold all"
 status: To Do
-labels: ["kind:story", "tier:M", "ui"]
+labels: ["kind:story", "tier:M", "ui", "ask:quality"]
 dependencies: ['0086/E']
 order: 60
 ---
