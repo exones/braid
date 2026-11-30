@@ -1,0 +1,39 @@
+What changed: one Hold all, from the board's header and from the CLI, holds every working braid, shows who still works, and Go all lets go only of what it held. As frame 6 of 0086/A's mockups. It is 0086/E's Hold and Go over many braids: the same record, reader, texts, seam, count and `sendGo`. No new sender or count.
+
+- **The record** (`src/braids/pauses.ts`, `holds.ts`): a hold made by Hold all has an extra `all` field (when it was pressed). `holdAll` writes one per braid in one locked write and leaves a braid that already has a hold; a limit record goes under it. `goAll` releases only records with `all` and puts a kept limit pause back (user Q7).
+- **Which braids** (`src/board/holdall.ts`): not Done, no hold (an older plan's counts), and an item In Progress or a running thread.
+- **Board**: a header button; a confirm with the reason and the projects; a progress view per project (asked, answered `Held:`, still working with links, sends failed); a banner; Go all with one confirmation. `hold` and `go` take `{ all: true }` per project. Start is off in a project while its Hold all is on.
+- **"All held"** only when T3 was read, every hold was sent and T3 shows no running thread of those braids.
+- **CLI**: `braid pause --all --hold "<words>" [--waits-for] [--thread] [--by]` records in this repository (the running board sends and counts); `braid resume --all-holds` releases and sends the go texts through E's `sendGo`.
+- **An unreadable `.braid/pauses.json`** (added by the PM) is "unknown", never "no hold". Reads that decide a go text or a release take the pauses lock (`knownPauses`). The board sends no go or resume text and leaves that project alone (no pause, resume, wake, reminder, nudge); Go, Go all, Hold all, Resume now, `braid pause` and `braid resume` refuse and say why; no write goes over the file; `braid start` and `braid accept` treat the braid as held; every open card and a banner carry the mark. The next readable refresh goes on as usual.
+
+Why: idea b1yb (a hold that didn't hold) and P5's goal.
+
+Validation:
+- `test/board-hold-all.test.ts`, 11 tests: which braids; Hold all over two projects with child threads and an older hold; the progress states (answered, still working, failed, held, T3 down, not sent yet); Go all with an older hold and a kept limit pause; no resume, wake or nudge and Start off; the two CLI commands; a file damaged during a hold send sends no go text; Go, Go all, Hold all and the resumes refusing three kinds of damaged file, the marks, and the next readable refresh; a file damaged between two go texts.
+- `test/pauses.test.ts`: one case changed on purpose: a pause over a damaged file used to rewrite it and now refuses.
+- Gate: docs gate, typecheck and build passed; tests in four foreground batches over the 97 `test/*.test.ts` files: 1082 tests, 1081 pass, 1 skipped, 0 fail. One earlier focused run had three `board.test.ts` cases fail with `ECONNRESET`; they passed alone, with and without this change, and in the gate batch.
+- Screens from the demo board's projects, with a Hold all put on `api` by `~/.braid/artifacts/braid/0086/F-screens.mjs` (HOME and app folders in a temporary folder on C:): `F-hold-all-confirm.png`, `F-hold-all-banner.png`, `F-hold-all-progress.png`, `F-all-held.png`, `F-go-all-confirm.png`, `F-unreadable.png` in the same folder; three are in the docs. Not checked: a real T3, a phone width.
+
+Docs updated: `docs/board.md` (new "Hold all" and "An unreadable hold file", Paused, Start), `docs/cli.md` (the two commands, the unreadable file), `docs/braids-format.md` (`all`, unreadable), `docs/decisions.md` (D0086.7), `README.md`, `docs/getting-started.md`, the CLI help.
+
+Decisions:
+- An additive `all` field marks Hold all's records; older versions ignore it.
+- "All held" needs nothing running, whatever the replies say (the goal and frame 6; the Change line's "or" read that way).
+- A braid paused for a limit is held too, so it can't resume by itself during the restart.
+- Unreadable includes a single unreadable record: writing over the file would drop that hold.
+- Hold texts already going out continue while the file is unreadable (holding is the safe direction).
+- The CLI's Hold all records only, as `braid pause --hold` does.
+
+Size: about 700 lines of product code and 330 of tests, against 350 expected: the PM's added rule and the page's four views.
+
+Open:
+- A thread that starts on a held braid after the hold went out is listed as still working but isn't sent a hold text (E's targets are fixed at the first send).
+- The board's Hold all takes its braid list from the last read (up to 30 s old).
+
+For later items:
+- Leftover 2026-11-30-wtxa: point 1 is done here; points 2 to 5 stay.
+- Reads that only display, and the reminder and nudge, don't take the pauses lock; on Windows a read during the file's rename can see no file (E's fourth review, case K).
+- 0086/H: skills that run `braid pause` or `braid resume` should stop and tell the user when it says the hold file is unreadable.
+
+Needs the user: none
