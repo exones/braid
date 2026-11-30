@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-11-30T02:57:03.684Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T02:57:51.451Z",
+      "by": "pm",
+      "text": "B. Merge, hand the lines to 0086/I",
+      "reason": "Docs only, on the braid branch, not main. The docs strand 0086/I exists for this: give it the five lines by name (board.md 84 and 90: pushes have no click link; D70, D92, D93: Long turns push too), and check them in the final PR's review. That saves a review round with no code risk."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T02:57:51.452Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
