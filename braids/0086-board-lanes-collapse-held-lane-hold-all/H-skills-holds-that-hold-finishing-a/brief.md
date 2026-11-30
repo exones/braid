@@ -3,7 +3,7 @@ id: '0086/H'
 title: "Skills: holds that hold, finishing a programme"
 status: To Do
 labels: ["kind:task", "tier:L", "ask:process"]
-dependencies: ['0086/C', '0086/E', '0086/F', '0086/G', '0086/J']
+dependencies: ['0086/C', '0086/E', '0086/F', '0086/G', '0086/J', '0086/K']
 order: 80
 ---
 

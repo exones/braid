@@ -3,7 +3,7 @@ id: '0086/I'
 title: "Docs: Board lanes collapse, Held lane, Hold all"
 status: To Do
 labels: ["kind:task", "tier:L"]
-dependencies: ['0086/A', '0086/B', '0086/C', '0086/D', '0086/E', '0086/F', '0086/G', '0086/H', '0086/J']
+dependencies: ['0086/A', '0086/B', '0086/C', '0086/D', '0086/E', '0086/F', '0086/G', '0086/H', '0086/J', '0086/K']
 order: 90
 ---
 
