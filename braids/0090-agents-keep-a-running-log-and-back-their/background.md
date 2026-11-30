@@ -69,6 +69,8 @@ Collected by the PM of pm/autonomous-dev-machine on 2026-11-30 from the conversa
 
 The user, 2026-11-30: "one important and missing stuff is that now the definition of done of every strand and braid has to be what is the definition of done, and how it's proved, including the well-thought proof organization. So for example, if it's a speed comparison, it has to be on the same data, of the same size, same empty database for example, same machine."
 
+And, the same day: "I want to avoid the overcomplication. If it's simple code and the proof is just non-regression passing, that's fine." So the proof plan is proportionate: for ordinary code changes it is one line ("the gate and the non-regression tests pass; new test X fails before and passes after"), with no readiness table and no manifest. The full proof design below is only for comparisons and measurements, claims about a setup or environment, spikes, and behaviour the gate can't show (UI judged by eye, live systems, performance). The readiness table is for runs and experiments, not for every test run.
+
 So the evidence rule starts at the plan, not at the PR:
 
 - Each Completion box (the definition of done) of a braid and of each strand carries its **proof plan**: what will show the box holds, on what setup, and what result would fail it.
