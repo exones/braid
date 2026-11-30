@@ -1,0 +1,25 @@
+{
+  "code": "q-8uy8",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Show agents' T3 approvals in Requests, and fix the banner count?",
+  "context": "The 0089/D worker sat about five hours on a T3 permission prompt. The board did show it, as a Needs You card (\"An agent asked a question: answer it in its thread\"), but:\n- it isn't a request, so the phone's Requests tab and the Questions panel, the only places you watch now, never listed it;\n- the banner said \"none needs you\" while Needs You counted 1;\n- it says \"question\" for a permission prompt and doesn't show the command.\n\nFix: T3 approvals and questions from agents also appear in Requests, with the command or question and an \"open the thread\" link (approving stays in T3); the banner counts exactly what Needs You counts; the wording names a permission prompt.\n\n- A: add it to 0086 now (it is on its last steps and reworks the same board; adds about a step).\n- B: a small follow-up right after 0086, before P36.\n- C: into P38 (question groups), later.\nPM recommends A: 0086 owns this board code now, and you rely on the Requests view.",
+  "options": [
+    "A: add to 0086 now",
+    "B: small follow-up after 0086",
+    "C: into P38 later"
+  ],
+  "words": "thirsty button",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T08:41:16.586Z",
+      "by": "pm"
+    }
+  ]
+}
