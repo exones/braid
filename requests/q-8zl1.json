@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-30T00:13:34.306Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-30T00:14:42.945Z",
+      "by": "pm",
+      "text": "PM recommends B if the strip goes: two small movements need no library; a lighter page with no third-party licence. GSAP can come back if more motion does."
     }
   ]
 }
