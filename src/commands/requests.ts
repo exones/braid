@@ -248,7 +248,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   // The fix a warning names keeps where this handover went.
   const toFlag = route.to === undefined ? "" : ` --to ${route.to}`;
   if (thread === null) {
-    warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --thread <your thread id> again (it replaces this one).`);
+    warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --context-file <file>|- --thread <your thread id> again (it replaces this one).`);
   }
   const recap = await recapCommand(root, [id], { gh: run });
   return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${warned(opened.warning)}\n${recap}`;
@@ -358,8 +358,8 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   const route = by === "pm" ? {} : self ? { to: "self" } : addressee(root, values, id);
   // The asking thread: --thread, else the host's; a PM request about a braid takes its brief's PM-run line before the host's.
   const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts)) : (thread ?? hostThread(opts));
-  // Only a wait on another braid says enough in its text; a timed wait asks nobody.
-  if (context === undefined && !self && !(route.to !== undefined && BRAID_TO.test(route.to)) && !doneWhen.startsWith("braid:")) {
+  // Only a real wait (`--to <number>`, `--to self`) needs none: a `--done-when braid:` request without `--to` still asks someone.
+  if (context === undefined && !isWait(route)) {
     throw new UsageError(needsContext("braid ask"));
   }
   const at = (opts.now ?? (() => new Date()))();

@@ -145,14 +145,13 @@ test("braid ask refuses a request without context, empty or blank too; a wait on
   const ask = (...args: string[]) => Cmd.askCommand(f.w.root, [...args, "--thread", ASKER], f.opts);
   const file = join(f.w.root, "..", "blank.md");
   writeFileSync(file, "  \r\n\t\n");
-  for (const flags of [[], ["--context", ""], ["--context", " \n "], ["--context-file", file], ["--to", "pm"], ["--kind", "fyi"], ["--by", "pm"]]) {
+  for (const flags of [[], ["--context", ""], ["--context", " \n "], ["--context-file", file], ["--to", "pm"], ["--kind", "fyi"], ["--by", "pm"], ["--done-when", "braid:0002"], ["--done-when", "braid:0002", "--to", "pm", "--kind", "decision"]]) {
     assert.throws(() => ask("0001", "Bare?", ...flags), /^UsageError: braid ask: a request needs context: give --context-file <file>\|- .*the item in plain words.*what the answer unblocks.*nothing opened$/, flags.join(" "));
   }
   assert.deepEqual(Rec.loadRequests(f.w.root), []);
   ask("0001", "Wait for 0002", "--to", "0002");
-  ask("0002", "Wait for 0001", "--done-when", "braid:0001");
   ask("0002", "Sleep", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z");
-  assert.equal(Rec.loadRequests(f.w.root).length, 3);
+  assert.equal(Rec.loadRequests(f.w.root).length, 2);
 });
 
 test("braid handover refuses without context and stores the one it is given, from text or a file", async () => {

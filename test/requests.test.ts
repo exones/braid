@@ -185,7 +185,7 @@ test("with no thread at all, ask and handover open the request and warn, naming 
   const name = asked.split(" ")[0] ?? "";
   assert.ok(first.startsWith(`WARNING: ${name} (0001) names no asking thread`), first);
   assert.ok(first.includes(`braid withdraw ${name} --why`) && first.includes("--thread <your thread id>"), first);
-  assert.ok(second.includes(`braid handover 0001/A --head ${w.first} --thread <your thread id>`), second);
+  assert.ok(second.includes(`braid handover 0001/A --head ${w.first} --context-file <file>|- --thread <your thread id>`), second);
   assert.equal(warned.length, 2);
 });
 
