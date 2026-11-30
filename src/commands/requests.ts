@@ -53,8 +53,8 @@ function hostThread(opts: RequestOptions): string | null {
 /** A request that opened with something missing says so loudly on standard error. */
 const loud = (opts: RequestOptions, line: string): void => (opts.warn ?? ((text: string) => void process.stderr.write(text)))(`WARNING: ${line}\n`);
 
-/** Why a missing context matters, as the warnings of `ask` and `handover` say it. */
-const noContext = (handle: string, id: string): string => `${handle} (${id}) has no context: whoever has to answer it, also after braid forward, sees only its one line.`;
+/** The refusal of a request or handover without context: whoever answers it may come from another project, without the chat. */
+const needsContext = (command: string): string => `${command}: a request needs context: give --context-file <file>|- (or --context <text>) with the project and programme, the item in plain words, what is asked and why, what was checked and what the answer unblocks, readable without the chat and with no local paths, user names or host names; nothing opened`;
 
 /** A request without an asking thread opens all the same (a person may ask from a terminal), said loudly on standard error. */
 function warnNoThread(opts: RequestOptions, handle: string, id: string, again: string): void {
@@ -207,12 +207,15 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   const { positionals, values } = parse("braid handover", args, { head: { type: "string" }, thread: { type: "string" }, to: { type: "string" }, context: { type: "string" }, "context-file": { type: "string" } });
   const head = str(values, "head");
   if (positionals.length !== 1 || head === undefined) {
-    throw new UsageError("usage: braid handover <id> --head <sha> [--context <text>|--context-file <file>|-] [--thread <id>] [--to user|pm]");
+    throw new UsageError("usage: braid handover <id> --head <sha> --context-file <file>|-|--context <text> [--thread <id>] [--to user|pm]");
   }
   if (!/^[0-9a-fA-F]{7,40}$/.test(head)) {
     throw new UsageError(`--head needs a commit sha (7 to 40 hex digits); got: ${head}`);
   }
   const context = contextFlag(values, "braid handover");
+  if (context === undefined) {
+    throw new UsageError(needsContext("braid handover"));
+  }
   const thread = threadOf(values) ?? hostThread(opts);
   const id = itemId(root, positionals[0], "braid handover");
   const route = addressee(root, values, id);
@@ -241,12 +244,9 @@ export async function handoverCommand(root: string, args: readonly string[], opt
     fail(checks.why);
   }
   const at = (opts.now ?? (() => new Date()))();
-  const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, ...(context === undefined ? {} : { context }), ...route });
+  const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, context, ...route });
   // The fix a warning names keeps where this handover went.
   const toFlag = route.to === undefined ? "" : ` --to ${route.to}`;
-  if (context === undefined) {
-    loud(opts, `${noContext(opened.handle, id)} Say what is being merged and why: braid handover ${id} --head ${head}${toFlag} --context-file <file> again (it replaces this one).`);
-  }
   if (thread === null) {
     warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --thread <your thread id> again (it replaces this one).`);
   }
@@ -358,11 +358,12 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   const route = by === "pm" ? {} : self ? { to: "self" } : addressee(root, values, id);
   // The asking thread: --thread, else the host's; a PM request about a braid takes its brief's PM-run line before the host's.
   const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts)) : (thread ?? hostThread(opts));
+  // Only a wait on another braid says enough in its text; a timed wait asks nobody.
+  if (context === undefined && !self && !(route.to !== undefined && BRAID_TO.test(route.to)) && !doneWhen.startsWith("braid:")) {
+    throw new UsageError(needsContext("braid ask"));
+  }
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, ...(by === "pm" ? { by } : {}), kind: kind as Kind, text, ...(context === undefined ? {} : { context }), ...(options === undefined ? {} : { options }), ...(key === undefined ? {} : { key }), at: at.toISOString(), thread: asking, ...route, doneWhen });
-  if (context === undefined && !self && (kind === "decision" || key !== undefined)) {
-    loud(opts, `${noContext(opened.handle, id)} Say what it is about: braid withdraw ${opened.handle} --why "no context", then braid ask ${id} … --context-file <file>.`);
-  }
   if (asking === null && !self) {
     warnNoThread(opts, opened.handle, id, `braid withdraw ${opened.handle} --why "no thread", then braid ask ${id} … --thread <your thread id>.`);
   }
@@ -377,7 +378,7 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${warned(opened.warning)}`;
 }
 
-const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... [--context <text>|--context-file <file>|-] [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm]  (--to self --done-when time:<iso>: a timed wait, nobody asked)';
+const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm]  (context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
 
 /** Whether `braid forward` can hand it on: a coordinator's question to the PM, not forwarded yet. */
 const forwardable = (r: Request): boolean => askerOf(r) === "coordinator" && !isWait(r) && r.to === "pm" && r.forwarded === undefined;

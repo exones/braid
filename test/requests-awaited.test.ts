@@ -1,6 +1,6 @@
 // 0084/G: `braid accept` and `braid start` never close a request someone still has to answer (the PM forwarded it, or the PM
 // asked it); the board's Retry sends an undelivered answer again; a request's context is on what the board shows; and a
-// decision or a stop case asked without context warns.
+// request or handover without context is refused.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,7 +28,7 @@ function setup() {
   const warned: string[] = [];
   const opts = { ...w.opts, env: {}, warn: (line: string) => void warned.push(line) };
   const ask = (...args: string[]): string => {
-    const out = Cmd.askCommand(w.root, [...args, "--thread", ASKER], opts);
+    const out = Cmd.askCommand(w.root, ["--context", "Why.", ...args, "--thread", ASKER], opts);
     return `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,}) /.exec(out)?.[1] ?? assert.fail(out)}`;
   };
   const record = (code: string): any => Rec.loadRecord(w.root).requests.find((r: any) => r.code === code);
@@ -72,7 +72,7 @@ test("accept and start keep the coordinator's own question to the user and name 
   const look = f.ask("0001/A", "Look at the page", "--kind", "look", "--to", "user");
   const toPm = f.ask("0001/A", "Which colour?", "--to", "pm");
   const wait = f.ask("0001/A", "Wait for 0002", "--to", "0002");
-  await Cmd.handoverCommand(f.w.root, ["0001/A", "--head", f.w.headOf("braid/0001/A-first"), "--thread", ASKER], f.opts);
+  await Cmd.handoverCommand(f.w.root, ["--context", "Why.", "0001/A", "--head", f.w.headOf("braid/0001/A-first"), "--thread", ASKER], f.opts);
   const review = Rec.loadRequests(f.w.root).find((r: any) => r.kind === "review").code;
   const head = f.w.headOf("braid/0001/A-first");
   await assert.rejects(acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts), (error: Error) => {
@@ -123,7 +123,7 @@ test("an answer whose wake failed reads 'answer not delivered'; Retry sends it, 
   assert.deepEqual([row().undelivered, row().retry, Rec.answerWoken(f.record(code))], [null, false, true]);
   await assert.rejects(retry({ handle: code }), /has no wake to send again/);
   await assert.rejects(retry({}), /retry needs \{ handle \}/);
-  Cmd.askCommand(f.w.root, ["0002", "Nobody?"], f.opts);
+  Cmd.askCommand(f.w.root, ["--context", "Why.", "0002", "Nobody?"], f.opts);
   const lost = Rec.loadRequests(f.w.root).find((r: any) => r.thread === null).code;
   Cmd.answerCommand(f.w.root, f.w.root, [lost, "Yes"], f.opts);
   assert.equal(rowOf(f.record(lost), new Date(), t3Read).retry, false, "no thread: nothing to retry");
@@ -140,28 +140,30 @@ test("a forwarded request's context is on the programme's view, the card's line 
   assert.deepEqual([rowOf(r, new Date(), t3Read).context, rowOf(r, new Date(), t3Read).note], [context, "your call"]);
 });
 
-test("a decision or a stop case asked without context opens and warns; with context, or a plain question, it doesn't", () => {
+test("braid ask refuses a request without context, empty or blank too; a wait on another braid or a timed wait needs none", () => {
   const f = setup();
-  f.ask("0002", "Plain?");
-  f.ask("0002", "Decided with context?", "--kind", "decision", "--context", "Why it comes up.");
-  assert.equal(f.warned.length, 0);
-  const decision = f.ask("0002", "Bare decision?", "--kind", "decision");
-  const keyed = f.ask("0002", "Bare stop case?", "--key", "security");
-  assert.equal(f.warned.length, 2);
-  assert.ok(f.warned[0]?.startsWith(`WARNING: ${f.name(decision)} (0002) has no context`), f.warned.join());
-  assert.ok(f.warned[1]?.includes(f.name(keyed)) && f.warned[1].includes("--context-file"), f.warned.join());
-  assert.equal(f.record(keyed).state, "open");
+  const ask = (...args: string[]) => Cmd.askCommand(f.w.root, [...args, "--thread", ASKER], f.opts);
+  const file = join(f.w.root, "..", "blank.md");
+  writeFileSync(file, "  \r\n\t\n");
+  for (const flags of [[], ["--context", ""], ["--context", " \n "], ["--context-file", file], ["--to", "pm"], ["--kind", "fyi"], ["--by", "pm"]]) {
+    assert.throws(() => ask("0001", "Bare?", ...flags), /^UsageError: braid ask: a request needs context: give --context-file <file>\|- .*the item in plain words.*what the answer unblocks.*nothing opened$/, flags.join(" "));
+  }
+  assert.deepEqual(Rec.loadRequests(f.w.root), []);
+  ask("0001", "Wait for 0002", "--to", "0002");
+  ask("0002", "Wait for 0001", "--done-when", "braid:0001");
+  ask("0002", "Sleep", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z");
+  assert.equal(Rec.loadRequests(f.w.root).length, 3);
 });
 
-test("braid handover stores its context for the board, from text or a file; without one it opens and warns", async () => {
+test("braid handover refuses without context and stores the one it is given, from text or a file", async () => {
   const f = setup();
   const head = f.w.headOf("braid/0001/A-first");
   const hand = (...flags: string[]) => Cmd.handoverCommand(f.w.root, ["0001/A", "--head", head, "--thread", ASKER, ...flags], f.opts);
   const review = (): any => Rec.loadRequests(f.w.root).find((r: any) => r.kind === "review");
-  await hand();
-  assert.equal(f.warned.length, 1);
-  assert.ok(f.warned.join().startsWith(`WARNING: ${Rec.handleOf(review())} (0001/A) has no context`), f.warned.join());
-  assert.ok(f.warned.join().includes(`braid handover 0001/A --head ${head} --context-file`), f.warned.join());
+  for (const flags of [[], ["--context", "  "]]) {
+    await assert.rejects(hand(...flags), /braid handover: a request needs context: give --context-file <file>\|- /);
+  }
+  assert.equal(review(), undefined);
   await hand("--context", "Adds the first form. **No data changes.**");
   assert.equal(review().context, "Adds the first form. **No data changes.**");
   assert.equal(rowOf(review(), new Date(), t3Read).context, review().context);
@@ -169,15 +171,16 @@ test("braid handover stores its context for the board, from text or a file; with
   writeFileSync(file, "From a file.\r\nTwo lines.\n");
   await hand("--context-file", file);
   assert.equal(review().context, "From a file.\nTwo lines.");
-  assert.equal(f.warned.length, 1, "no warning with a context");
+  assert.equal(f.warned.length, 0);
   await assert.rejects(hand("--context", "a", "--context-file", file), /braid handover: give --context or --context-file, not both/);
   await assert.rejects(hand("--context", "x".repeat(4001)), /braid handover: the context has 4001 characters/);
 });
+
 test("a question to the PM that escalated to the user, by time or a gone PM thread, holds accept and start; a handover and a paused braid's don't", async () => {
   const f = setup();
   const head = f.w.headOf("braid/0001/A-first");
   const old = { ...f.opts, now: () => new Date(Date.now() - 30 * 60_000) };
-  const late = ((out: string) => `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,}) /.exec(out)?.[1] ?? assert.fail(out)}`)(Cmd.askCommand(f.w.root, ["0001/A", "Which colour?", "--to", "pm", "--thread", ASKER], old));
+  const late = ((out: string) => `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,}) /.exec(out)?.[1] ?? assert.fail(out)}`)(Cmd.askCommand(f.w.root, ["--context", "Why.", "0001/A", "Which colour?", "--to", "pm", "--thread", ASKER], old));
   const fresh = f.ask("0001/A", "Which locale?", "--to", "pm");
   const merge = () => acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts);
   await assert.rejects(merge(), (error: Error) => {

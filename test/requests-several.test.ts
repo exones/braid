@@ -17,7 +17,7 @@ const states = (root: string): string[] => Rec.loadRecord(root).requests.map((r:
 
 /** Asks three questions on `id`, then answers them one by one by name: the others stay open. */
 async function threeQuestions(root: string, opts: object, id: string, extra: string[]): Promise<void> {
-  const asked = ["One?", "Two?", "Three?"].map((text) => Cmd.askCommand(root, [id, text, ...extra], opts) as string);
+  const asked = ["One?", "Two?", "Three?"].map((text) => Cmd.askCommand(root, ["--context", "Why.", id, text, ...extra], opts) as string);
   asked.forEach((out) => assert.doesNotMatch(out, /replacing/));
   const handles = asked.map(handleIn);
   assert.deepEqual(open(root), [...handles].sort());
@@ -43,8 +43,8 @@ test("the PM's questions on a braid and on a programme stay open the same way", 
 
 test("two coordinators asking on one braid number keep both requests (q-um22 on 0084)", () => {
   const w = world();
-  const plan = handleIn(Cmd.askCommand(w.root, ["0001", "Approve the plan?", "--kind", "plan", "--thread", "mcp:launch:first000001"], w.opts));
-  const other = Cmd.askCommand(w.root, ["0001", "Which scope?", "--kind", "decision", "--thread", "mcp:launch:second00001"], w.opts) as string;
+  const plan = handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Approve the plan?", "--kind", "plan", "--thread", "mcp:launch:first000001"], w.opts));
+  const other = Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which scope?", "--kind", "decision", "--thread", "mcp:launch:second00001"], w.opts) as string;
   assert.doesNotMatch(other, /replacing/);
   assert.deepEqual(open(w.root), [plan, handleIn(other)].sort());
   assert.deepEqual(states(w.root), ["open", "open"]);
@@ -52,7 +52,7 @@ test("two coordinators asking on one braid number keep both requests (q-um22 on 
 
 test("answer and withdraw by id with several open list each name with its kind and change nothing", () => {
   const w = world();
-  const ask = (...args: string[]) => handleIn(Cmd.askCommand(w.root, ["0001", ...args], w.opts));
+  const ask = (...args: string[]) => handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001", ...args], w.opts));
   const question = ask("Which name?");
   const plan = ask("Plan ok?", "--kind", "plan");
   const timed = ask("CI is slow", "--to", "self", "--done-when", `time:${new Date(Date.now() + 3_600_000).toISOString()}`);
@@ -74,7 +74,7 @@ test("answer and withdraw by id with several open list each name with its kind a
 
 test("braid status shows every open request of an item, one line each with its name", async () => {
   const w = world();
-  const ask = (id: string, ...args: string[]) => handleIn(Cmd.askCommand(w.root, [id, ...args], w.opts));
+  const ask = (id: string, ...args: string[]) => handleIn(Cmd.askCommand(w.root, ["--context", "Why.", id, ...args], w.opts));
   const lines = [
     [ask("0001/A", "Which name?"), "Which name?"],
     [ask("0001/A", "Which colour?"), "Which colour?"],
@@ -99,7 +99,7 @@ test("braid status shows every open request of an item, one line each with its n
 test("braid forward takes a request's name, and refuses an id with several to forward", () => {
   const w = world();
   writeFileSync(join(w.root, "braids/0001-alpha/brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
-  const ask = (text: string) => handleIn(Cmd.askCommand(w.root, ["0001", text, "--to", "pm"], w.opts));
+  const ask = (text: string) => handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001", text, "--to", "pm"], w.opts));
   const first = ask("Which name?");
   const second = ask("Which colour?");
   assert.throws(() => Cmd.forwardCommand(w.root, ["0001"]), new RegExp(`0001 has 2 requests to forward: ${first} \\(the coordinator's question\\), ${second} \\(the coordinator's question\\); give the name; nothing changed`));

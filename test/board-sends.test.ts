@@ -48,7 +48,7 @@ test("a sent request keeps its card until a read drops it, then the one under it
 
 test("a request already closed is refused saying who and with what, and the page reads it as closed", async () => {
   const w = world();
-  const out = Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--option", "Half-up", "--thread", "33333333-aaaa-4bbb-8ccc-444444444444"], w.opts);
+  const out = Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--option", "Half-up", "--thread", "33333333-aaaa-4bbb-8ccc-444444444444"], w.opts);
   const handle = out.split(" ")[0];
   Cmd.answerCommand(w.root, w.root, [handle, "A"], w.opts);
   const act = Board.answerAction(() => new Map(), w.root, () => Promise.resolve({ status: 0, stdout: "", stderr: "" }));

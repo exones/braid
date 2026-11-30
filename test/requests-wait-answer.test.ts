@@ -64,7 +64,7 @@ test("a wait with no condition is answered by the coordinator; a wait answered b
   // As older braid versions wrote it.
   const old = codeOf(R.askCommand(w.root, ["0001", "Go on after 0002", "--to", "0002", "--done-when", "braid:0002"]));
   Rec.endRequest(w.root, old, { state: "answered", who: "user" });
-  const question = codeOf(R.askCommand(w.root, ["0001", "Half-up?"]));
+  const question = codeOf(R.askCommand(w.root, ["--context", "Why.", "0001", "Half-up?"]));
   R.answerCommand(w.root, w.root, [question]);
   const sig = readSignals(w.root, { status: { state: "unavailable", reason: "test" }, prs: new Map() });
   const tab = view.requestsOf(() => true, sig, { status: { state: "unavailable", reason: "test" } });

@@ -170,7 +170,7 @@ test("a waited-on braid with no coordinator: the PM of a PM-run braid is reminde
 test("never a held or paused braid, asking or waited on, and never the user; a request to the PM reminds the PM", async () => {
   const w = world();
   waitOn2(w.root);
-  codeOf(Cmd.askCommand(w.root, ["0001/A", "Which rounding?", "--thread", ASKER], { now: () => T0 }));
+  codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding?", "--thread", ASKER], { now: () => T0 }));
   const s = sender();
   await reminder(s.t3)({ root: w.root, good: good({ coordinators: { "0002": CO2 }, paused: ["0001"] }) }, at(200), warn);
   await reminder(s.t3)({ root: w.root, good: good({ coordinators: { "0002": CO2 }, paused: ["0002"] }) }, at(200), warn);

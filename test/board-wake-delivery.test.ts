@@ -45,7 +45,7 @@ function setup() {
     return Promise.resolve({ status: 0, stdout: "", stderr: "" });
   };
   const codeOf = (out: string): string => `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
-  const ask = (id: string, ...flags: string[]): string => codeOf(Cmd.askCommand(w.root, [id, "Which rounding rule?", "--thread", ASKER, ...flags], w.opts));
+  const ask = (id: string, ...flags: string[]): string => codeOf(Cmd.askCommand(w.root, ["--context", "Why.", id, "Which rounding rule?", "--thread", ASKER, ...flags], w.opts));
   const forwarded = (...flags: string[]): string => {
     const code = ask("0001/A", "--to", "pm", ...flags);
     Cmd.forwardCommand(w.root, [code, "--note", "your call"]);
@@ -162,7 +162,7 @@ test("a paused braid's answer is recorded as held back and sent once it resumes;
 test("braid ask takes the host's thread; without one it warns, naming the request and the fix, a timed wait aside", () => {
   const f = setup();
   const warned: string[] = [];
-  const ask = (env: NodeJS.ProcessEnv, ...args: string[]) => Cmd.askCommand(f.w.root, args, { ...f.w.opts, env, warn: (l: string) => warned.push(l) });
+  const ask = (env: NodeJS.ProcessEnv, ...args: string[]) => Cmd.askCommand(f.w.root, ["--context", "Why.", ...args], { ...f.w.opts, env, warn: (l: string) => warned.push(l) });
   const threads = () => Rec.loadRequests(f.w.root).map((r: any) => r.thread);
   ask({ T3CODE_THREAD_ID: "host-thread-4444" }, "0002", "From the host?");
   assert.deepEqual([threads(), warned], [["host-thread-4444"], []]);
@@ -178,7 +178,7 @@ test("braid ask takes the host's thread; without one it warns, naming the reques
 test("an answer, Acknowledge or Dismiss on a request with no asking thread is recorded as not delivered, and the board shows it", async () => {
   const f = setup();
   const open = (...flags: string[]): string => {
-    const out = Cmd.askCommand(f.w.root, ["0002", "Anyone?", ...flags], { ...f.w.opts, env: {}, warn: () => {} });
+    const out = Cmd.askCommand(f.w.root, ["--context", "Why.", "0002", "Anyone?", ...flags], { ...f.w.opts, env: {}, warn: () => {} });
     return `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,}) /.exec(out)?.[1] ?? assert.fail(out)}`;
   };
   const answered = open();
