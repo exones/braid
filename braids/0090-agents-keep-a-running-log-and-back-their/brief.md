@@ -87,6 +87,15 @@ Exact text, said plainly in the brief template, `braid-worker` and `docs/braids-
 - Skill text that grows long hides the rule: keep each skill's addition short; the evidence rule leads, the log details follow.
 - The commit rule must never push a log commit on its own to a PR branch (each push reruns CI).
 
+## Plan
+
+1. `braid-worker`: the evidence rule as the first "Work" bullets (background.md section 3, as drafted), then the log rule replacing "Log decisions and findings…" (section 1, two examples), the commit rule (section 2), the proof line followed, the readiness table; "Deliver" step 0 adds the two report sections with the exact markers; the follow-ups' "history goes in your log" points to the log rule.
+2. Brief template: the evidence rule and the proof-line marker at the top of Completion, a `Proof:` line under each template box; the log example as one labelled entry; `report.md` gets `## Verified` and `## Assumed or not checked`.
+3. braid skill: "Plan" step 5 gets done and its proof designed at planning, step 6's plan request shows the proof lines; "Accept and hand over" step 4 maps Verified claims and turns Assumed items into asks or leftovers.
+4. One or two lines each: reviewer, workflow ("Checks and reports": coordinator log entries), researcher (labels kept, search log in the item's log), PM live check, stop-cases (the log rule names the `Decided:` format).
+5. Docs: `docs/braids-format.md` (proof line, report headings, `run/`, the log labels), a `D0090.1` row in `docs/decisions.md` with its history line; README and getting-started checked.
+6. A unit test in `test/done.test.ts`: indented `Proof:` lines are not counted by `openBoxes`. Then `braid check`, the gate, report.md with both sections.
+
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
@@ -95,21 +104,21 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 Every box carries its proof line (this brief follows its own rule). This is skill and docs text, so the proof is mostly the diff read against this brief, plus the gate.
 
-- [ ] The evidence rule (claims measured or marked `assumed:`/`inferred:`, measured beats inferred, the readiness table before proving, measuring or comparing, a check can be wrong too) is among the first rules of `braid-worker`'s "Work", in the braid skill's "Plan" step 5 with done and its proof designed at planning, and at the top of the brief template's Completion section
+- [x] The evidence rule (claims measured or marked `assumed:`/`inferred:`, measured beats inferred, the readiness table before proving, measuring or comparing, a check can be wrong too) is among the first rules of `braid-worker`'s "Work", in the braid skill's "Plan" step 5 with done and its proof designed at planning, and at the top of the brief template's Completion section
   Proof: report.md's Verified section names each file and section with the rule's first words; the reviewer reads them in the diff.
-- [ ] The proof line and the two report headings are written exactly as "The markers" above, in the brief template, `braid-worker` and `docs/braids-format.md`, with the proportionate rule (one line for simple code; the full design only for comparisons, measurements, setup claims, spikes and what the gate can't show)
+- [x] The proof line and the two report headings are written exactly as "The markers" above, in the brief template, `braid-worker` and `docs/braids-format.md`, with the proportionate rule (one line for simple code; the full design only for comparisons, measurements, setup claims, spikes and what the gate can't show)
   Proof: `rg -n "Proof:|## Verified|## Assumed or not checked"` over those three files, its output in the log under `Measured:`.
-- [ ] A brief with proof lines passes `braid check`, and Completion counting sees only the `- [ ]`/`- [x]` lines
+- [x] A brief with proof lines passes `braid check`, and Completion counting sees only the `- [ ]`/`- [x]` lines
   Proof: `braid check` on this braid's own brief (which has proof lines) prints `braids OK`; a unit test (new, or an existing one named in the report) shows the indented `Proof:` line is not counted as a box.
-- [ ] The log rule (stand-up framing, the labels, one event per entry, the never-log list) and the commit rule for the log (with real commits; alone and locally before discarding commands, at a checkpoint or after about an hour; `run/` scripts; experiments in a separate checkout) replace the old log line in `braid-worker`, and the template's log example is one labelled entry
+- [x] The log rule (stand-up framing, the labels, one event per entry, the never-log list) and the commit rule for the log (with real commits; alone and locally before discarding commands, at a checkpoint or after about an hour; `run/` scripts; experiments in a separate checkout) replace the old log line in `braid-worker`, and the template's log example is one labelled entry
   Proof: the diff of `braid-worker` and the brief template; report.md's Verified section points to both.
-- [ ] The reviewer, coordinator acceptance, workflow (coordinator log entries), researcher and PM each carry their stage's line from "By stage"
+- [x] The reviewer, coordinator acceptance, workflow (coordinator log entries), researcher and PM each carry their stage's line from "By stage"
   Proof: report.md's Verified section lists each file with the line's first words.
-- [ ] This braid's own log follows the log rule while the work runs (labelled entries, nothing routine), and its report.md has both sections
+- [x] This braid's own log follows the log rule while the work runs (labelled entries, nothing routine), and its report.md has both sections
   Proof: the log file and report.md in the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, including `docs/braids-format.md` and a `docs/decisions.md` entry, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, including `docs/braids-format.md` and a `docs/decisions.md` entry, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output summary (test counts, duration) in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the `## Verified` and `## Assumed or not checked` sections
+- [x] report.md written: what changed, why, validation, anything open, with the `## Verified` and `## Assumed or not checked` sections
   Proof: report.md in the PR.

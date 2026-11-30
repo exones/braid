@@ -156,6 +156,12 @@ test("old briefs with Acceptance and Definition of done, and new ones with Compl
   assert.deepEqual(openBoxes("## Acceptance\n\n- [ ] x\n\n## Definition of done\n\n- [ ] y\n"), ["x", "y"]);
 });
 
+test("Proof: lines and a proof design under a box are not counted as boxes", () => {
+  const completion = "## Completion\n\n- [x] a\n  Proof: the gate's output.\n- [ ] b\n  Proof: a timing on the same data.\n  - held equal: data, machine, empty database\n";
+  assert.deepEqual(openBoxes(completion), ["b"]);
+  assert.deepEqual(openBoxes(completion.replace("- [x] a", "- [ ] a")), ["a", "b"]);
+});
+
 test("a head with no checks that only adds braids/ changes on a green commit is accepted, with and without --merge", async () => {
   const w = world();
   const code = w.headOf("braid/0002-story");
