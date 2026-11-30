@@ -13,7 +13,7 @@ Drafts of the one-page braid website, in the direction the user picked, **A "Led
 
 ## Crops
 
-Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projects=demo`), never a real board. Three things are not the board's own screen: "(recommended)" on one option of the sample question (agents write it into the option; the demo's text has none), the push notification, drawn in HTML with the title and text the board's push has, and the nudge message above `stalled.png`, set in HTML from the text the board sends (`src/board/nudge.ts`). The board has no dark theme, so the crops stay light in the dark page.
+Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projects=demo`), never a real board. Where a crop or its surroundings are not the board's own screen: "(recommended)" is added to one option of the sample question (agents write it into the option; the demo's text has none); the demo's provider instance name Claude_Everix is shortened to Claude on the paused card; the stalled card's line is set to "Stalled after a nudge: …", the board's own wording for that state, which the demo doesn't have, and the card is cut above an unrelated question; the push notification is drawn in HTML with the title and text the board's push has; and the nudge message above `stalled.png` is set in HTML from the text the board sends (`src/board/nudge.ts`). The board has no dark theme, so the crops stay light in the dark page.
 
 | Crop | What it is | Retake when 0086 lands |
 | --- | --- | --- |
@@ -21,10 +21,18 @@ Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projec
 | `lanes.png` | The phone's lanes, Needs You open | yes: lanes and their counts change (Held lane) |
 | `requests.png` | The phone's Requests view | check: held requests change there |
 | `question-1.png` to `question-3.png` | A question, opened, then sent | no |
-| `limit-card.png` | A card paused for a usage limit | yes: paused cards and the Held lane |
-| `review.png` | The To Review lane with a merge waiting | yes: the lane tabs are in it |
+| `limit-card.png` | A card paused for a usage limit (provider name shortened) | yes: paused cards and the Held lane |
+| `review.png` | A merge request in the Requests view, with its Merge button | check: held requests change there |
 | `decided.png` | Two decided questions | no |
-| `stalled.png` | A programme card the board calls stalled (desktop panel) | no |
+| `stalled.png` | A programme card stalled after a nudge (desktop panel, top part) | no |
+
+## For the build
+
+- **Links:** "View on GitHub" and both "GitHub" links go to `https://github.com/exones/braid`; "Getting started" to `docs/getting-started.md` and "MIT licence" to `LICENSE` on its `main` branch, as full URLs, because `site/` can't reach files outside itself. "See a day with braid" jumps to `#day`.
+- **Loops:** two, in CSS keyframes. The push row: the view 2 s, then with the push 4 s. The question row: waiting 2 s, open 3 s, sent 3 s.
+- **Reduced motion:** no animation and no Pause control; each loop shows one still, its second frame (the view with the push; the question open with its options), which `data-still="1"` marks in `page.html`.
+- **Without script:** the loops are CSS, so they still run and Pause still works. The mockup differs: without script it stacks all the frames, because its loops are script.
+- **Pause:** with no script allowed for it, a checkbox styled as the "Pause" / "Play" button that sets `animation-play-state`; it can be reached and operated by keyboard.
 
 ## Theme
 

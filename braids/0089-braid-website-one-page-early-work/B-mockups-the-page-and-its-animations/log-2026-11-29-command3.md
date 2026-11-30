@@ -65,3 +65,7 @@ User's answers to the three open questions, through the coordinator, taking the 
 ## 2026-11-30 00:25Z
 
 Decided: the nudge row says what docs/board.md does, not more: the board nudges the coordinator or programme manager when nothing is running or asked, after ten minutes, and shows the stall ten minutes later; it never nudges an agent that is still running, so the page doesn't say "stuck". Its crop is the demo board's stalled programme card, with the board's nudge message set in HTML above it.
+
+## 2026-11-30 00:53Z
+
+Decided: applying the blocking review of PR 422. The licence texts in design/site-mockups/fonts/ are replaced with the upstream ones (Cascadia Code now with Microsoft's notice). Four approved lines are narrowed to what docs/board.md and the other page copy support (listed old and new in report.md, for the user to be told). The three crops it questioned are retaken, with the sample-text edits named in the mockup README.
