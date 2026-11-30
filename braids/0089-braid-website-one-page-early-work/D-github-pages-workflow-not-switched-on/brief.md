@@ -40,11 +40,18 @@ Expected size: about 80 lines in 2 files.
 
 - Repository settings, environments, a custom domain, running the workflow; `ci.yml` and `release.yml`.
 
+## Plan
+
+- `.github/workflows/pages.yml`: `workflow_dispatch` only; workflow-level `contents: read`, `pages: write`, `id-token: write`; `concurrency` group `pages` without cancelling a run in progress; one job on `ubuntu-latest` with the `github-pages` environment: checkout (pinned as `ci.yml`), `actions/upload-pages-artifact` with `path: site`, `actions/deploy-pages`, both pinned to their latest release commits. A header comment says what it does, how the user switches it on, and the `push` trigger to add later.
+- Move the YAML reader out of `Release-Workflow.Tests.ps1` into `test/pester/WorkflowYaml.ps1` and dot-source it from both suites.
+- `test/pester/Pages-Workflow.Tests.ps1`: findings for the trigger, permissions, artifact path, deploy step and pins; the live file passes, an edited copy per property fails.
+- `docs/development.md`: the new suite and the workflow.
+
 ## Completion
 
-- [ ] `.github/workflows/pages.yml` uploads `site/` only and deploys it, on `workflow_dispatch` only, with `pages: write`, `id-token: write` and `contents: read` and nothing more
-- [ ] A Pester suite reads the workflow and checks its trigger, its permissions, its artifact path and that its actions are pinned
-- [ ] report.md lists the user's steps to publish
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] `.github/workflows/pages.yml` uploads `site/` only and deploys it, on `workflow_dispatch` only, with `pages: write`, `id-token: write` and `contents: read` and nothing more
+- [x] A Pester suite reads the workflow and checks its trigger, its permissions, its artifact path and that its actions are pinned
+- [x] report.md lists the user's steps to publish
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
