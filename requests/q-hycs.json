@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-11-30T14:52:39.782Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-30T14:54:02.744Z",
+      "by": "pm",
+      "text": "PM recommends A: the rework you saw, minus the repeated table (your silly-candle-dbpu A) and with small print under 418 (your bright-pickle-re44 C). After it: review, the docs step, the final PR, my live check, your merge. Screenshots in the PM chat."
     }
   ]
 }
