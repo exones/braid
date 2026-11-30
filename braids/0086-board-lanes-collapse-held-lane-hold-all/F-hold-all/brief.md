@@ -28,6 +28,7 @@ Expected size: about 350 lines in 8 files, tests included.
 - Go all (`braid resume --all-holds`, or as your plan names it, and the board's button): clears the holds Hold all made, leaves other holds alone, sends go texts.
 - The board never resumes, nudges, wakes or reminds a braid under these holds (0086/C's reader; add tests for the all case).
 - An unreadable or broken `.braid/pauses.json` fails closed (decided by the PM, 2026-11-30; E's fourth review, leftover 2026-11-30-wtxa, point 1): the answer is "unknown", never "no hold". No go text is sent and nothing is released (the post-send check, Go, Go all, the resume paths); the braid and Hold all's progress view carry a problem mark saying the hold file is unreadable; the next refresh with a readable file goes on as usual. The leftover's other points stay for later. Tests: a damaged file during a send sends no go text; Go and Go all refuse with a clear message; the mark shows.
+- A thread that starts on a held braid after the hold texts went gets its hold text at the next refresh, once, through the same seam, and is counted; for Hold all's holds and a card's alike (decided by the PM, 2026-11-30). Tests for both.
 - Tests: Hold all over two projects records and sends to every working thread, child threads included; a thread that keeps working is listed; "All held" only after the last reply or no running thread; Go all leaves an older hold in place.
 
 ## Already decided

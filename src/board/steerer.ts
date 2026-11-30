@@ -604,7 +604,8 @@ ${c.pause.provider ?? ""}`;
    * its hold text through the seam and the `Held:` replies are counted as a pause's; each PM gets one text for its braids. While T3
    * isn't read (down, or the read failed) a hold is left unacted: its targets aren't known, and it is acted on at a later refresh.
    * Before each send the record is read again, so after a Go no hold text goes out. A send that fails is kept in `failed` (the card
-   * says who wasn't told) and tried again at each refresh while the hold lasts; a counted thread reached late reopens the count.
+   * says who wasn't told) and tried again at each refresh while the hold lasts; a counted thread reached late reopens the count. A
+   * thread that starts on a held braid after its texts went (0086/F) joins its targets at the next refresh and gets the text the same way.
    */
   const hold = async (seen: readonly Seen[], at: Date, repos: ReadonlySet<string>, mcp: TickMcp): Promise<void> => {
     const t3ok = (x: Held): boolean => x.at.good.t3.status.state === "ok";
@@ -673,6 +674,22 @@ ${c.pause.provider ?? ""}`;
         patch(held, (q) => (q.replies === undefined ? q : { ...q, replies: { ...q.replies, failed: [...new Set([...q.replies.failed, e.thread])] } }));
       }
     }
+    // A thread that started on a held braid since its texts went (0086/F: a worker, any recorded thread, the coordinator) joins the
+    // targets, counted, as one not reached yet: the retry below sends it its text. Once a target, it is never added again.
+    const current = records.map((h): Held => {
+      const p = h.pause;
+      const r = p.replies;
+      if (r === undefined) {
+        return h;
+      }
+      const told = new Set((p.targets ?? []).map((t) => t.thread));
+      const late = holdTargets(p.braid, h.at.good.t3, h.at.project.folder()).filter((t) => t.thread !== p.thread && !told.has(t.thread));
+      if (late.length === 0) {
+        return h;
+      }
+      const [mine] = patch([h], (q) => (q.replies?.sent !== r.sent ? q : { ...q, targets: [...(q.targets ?? []), ...late], replies: { ...q.replies, total: q.replies.total + late.length, failed: [...q.replies.failed, ...late.map((t) => t.thread)] } }));
+      return mine === undefined ? h : { at: h.at, pause: mine };
+    });
     // The sends that failed at an earlier refresh: tried again while the hold lasts (T3 down at the hold's refresh, an unknown thread).
     // A thread leaves `failed` as its retry goes and comes back only if the send fails, so a Go pressed meanwhile counts it as told
     // and sends it its go text. An archived one is dropped. The PM's retries are one text per PM thread, naming its braids, as the
@@ -683,7 +700,7 @@ ${c.pause.provider ?? ""}`;
     };
     const pmRetries = new Map<string, { at: Seen; thread: string; programme: string | null; words: HoldWords; held: { h: Held; sent: string }[] }>();
     const reopen: { h: Held; sent: string }[] = [];
-    for (const h of records.filter((x) => (x.pause.replies?.failed.length ?? 0) > 0 && !acted.has(`${x.at.project.root}\n${x.pause.braid}`))) {
+    for (const h of current.filter((x) => (x.pause.replies?.failed.length ?? 0) > 0 && !acted.has(`${x.at.project.root}\n${x.pause.braid}`))) {
       const p = h.pause;
       const r = p.replies as Replies;
       const root = h.at.project.root;

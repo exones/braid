@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer }: any = await load("../dist/board/steerer.js");
 const { loadPauses, setPause, pausesFile, knownPauses }: any = await load("../dist/braids/pauses.js");
-const { holdBraid, holdAll, goAll, holdsOf, pausedOrHeld }: any = await load("../dist/braids/holds.js");
+const { holdBraid, holdAll, goAll, goBraid, holdsOf, pausedOrHeld }: any = await load("../dist/braids/holds.js");
 const { holdAction, goAction }: any = await load("../dist/board/holding.js");
 const { holdAllView, startOff }: any = await load("../dist/board/holdall.js");
 const { deriveBoard }: any = await load("../dist/board/model.js");
@@ -322,6 +322,58 @@ test("a Go whose hold file stops reading between two go texts sends no further o
   assert.equal(t3.sends.length, 1);
   assert.ok(out.failed.length >= 2 && out.failed.every((f: any) => f.reason === "the hold file is unreadable"));
 });
+
+for (const kind of ["Hold all", "a card's Hold"] as const) {
+  test(`${kind}: a thread that starts on a held braid after the texts went gets its hold text at the next refresh, once`, async () => {
+    const root = project();
+    let t3 = snapshot("a", ["co-a"]);
+    const answered = new Set<string>();
+    const fail = new Set<string>();
+    const b = board([{ name: "a", root, t3: () => t3 }], {
+      fail,
+      shown: (thread) => (answered.has(thread) ? { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid" }, { role: "assistant", text: "Held: x 1a2b3c4" }] } : { thread: { status: "running" }, messages: [] }),
+    });
+    const hold = (words: string, at: Date) =>
+      kind === "Hold all" ? press(root, t3, { all: true, words }, at) : holdAction(root, () => at)({ braid: "0061", words }, () => boardOf(root, t3, at));
+    const to = (thread: string) => b.t3.sends.filter((s) => s.thread === thread && s.input.startsWith("Hold from"));
+    await hold("stop", NOW);
+    await b.tick(later(1));
+    assert.equal(to("co-a").length, 1);
+    assert.equal(to("work-a").length, 0, "not running yet");
+    // The worker and the reviewer start; the reviewer's send fails once.
+    t3 = snapshot("a");
+    fail.add("rev-a");
+    await b.tick(later(2));
+    assert.equal(to("work-a").length, 1);
+    assert.match(to("work-a")[0]?.input ?? "", /braid 0061 is held \(“stop”\).*Held: 0061\/A <head>/);
+    assert.deepEqual(record(root, "0061").replies.failed, ["rev-a"]);
+    fail.clear();
+    await b.tick(later(3));
+    assert.equal(to("rev-a").length, 1, "the failed one is tried again");
+    assert.equal(to("co-a").length, 1, "the coordinator isn't told twice");
+    answered.add("co-a").add("work-a").add("rev-a");
+    await b.tick(later(4));
+    await b.tick(later(20));
+    assert.equal(to("work-a").length, 1, "once, also after it answered Held and while it runs again");
+    const data = await boardOf(root, t3, later(20));
+    const holding = data.braids.find((c: any) => c.id === "0061").pause.hold.holding;
+    assert.deepEqual([holding.total, holding.answered], [3, 3], "counted like the others");
+    if (kind === "Hold all") {
+      // 0062's idle coordinator too.
+      assert.deepEqual([data.holdAll.on.asked, data.holdAll.on.answered], [4, 3]);
+    }
+    // A new coordinator thread (the old one gone) is told too.
+    t3 = { ...snapshot("a"), coordinators: new Map([["0061", { id: "co-new", link: "https://t3/co-new", provider: "claude", model: null }]]) };
+    await b.tick(later(21));
+    assert.equal(to("co-new").length, 1);
+    assert.match(to("co-new")[0]?.input ?? "", /Held: 0061`/);
+    // A new hold tells everyone again.
+    goBraid(root, "0061");
+    holdBraid(root, "0061", { words: "again", who: "user", waitsFor: null, thread: "", at: later(22) });
+    await b.tick(later(23));
+    assert.equal(to("work-a").filter((s) => s.input.includes("again")).length, 1);
+  });
+}
 
 test("Start off: only while Hold all is on or the file can't be read", () => {
   const none = { braids: [], threads: 0, held: [], on: null };

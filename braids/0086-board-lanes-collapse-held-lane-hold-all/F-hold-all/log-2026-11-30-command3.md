@@ -11,3 +11,11 @@ Decided: writes (braid pause, hold, resume, the board's claims) never overwrite 
 Decided: "All held" needs no running thread of those braids whatever the replies say (goal, frame 6); a limit-paused braid is held too; a single unreadable record makes the whole hold file unknown; hold texts continue while it is unreadable; the CLI's Hold all only records.
 
 Decided: delivered at about 700 lines of product code against the 350 expected (PM's added rule, four page views) instead of asking midway; the coordinator was not asked first.
+
+## 2026-11-30 07:15Z
+
+Decided by the PM (thirsty-anchor-vzz1, A): the `all` field on Hold all's records is approved.
+
+Decided by the PM: holding a limit-paused braid under Hold all is right: a hold outlives a limit.
+
+Decided by the PM: a thread that starts on a held braid after the hold texts went gets its hold text at the next refresh (Hold all's and a card's holds, any thread kind), once, counted. Built into E's retry path in the steerer: no new sender.
