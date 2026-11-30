@@ -13,3 +13,7 @@ User, silly-candle-dbpu: "A. Drop it": remove the "Already use Claude Code or T3
 ## 2026-11-30 14:54Z
 
 User, bright-pickle-re44: "C. 418 merged, as drafted": keep "418 pull requests merged", never "into main"; the small print says it counts every merged pull request in the repository, including each step's PR into its braid branch; date and command stay in report.md.
+
+## 2026-11-30 14:58Z
+
+User, rainy-dolphin-hycs: "A. Approve, go to the final PR." The rework as it stands after silly-candle-dbpu and bright-pickle-re44 (787185ff) is approved.

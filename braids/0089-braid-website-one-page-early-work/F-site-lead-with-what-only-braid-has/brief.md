@@ -67,7 +67,7 @@ Then: screenshots at desktop and 375 px, light and dark, and with reduced motion
 - [x] The page says plainly that braid is an opinionated orchestrator with one way of working that you adopt
 - [x] The page says it is built for one developer running many agents, not for teams yet, in the "what it isn't" lines and in the comparison
 - [x] `site/discord/index.html` redirects to the invite, every Discord link on the site goes through `discord/`, and the invitation shows in the footer, near the early-preview note and in "Try the early preview"
-- [ ] The user's verdicts are in the item's log, and the page matches the last one
+- [x] The user's verdicts are in the item's log, and the page matches the last one
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [x] The gate command from BRAID.md passes
 - [x] report.md written: what changed, why, validation, anything open

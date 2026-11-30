@@ -1,6 +1,14 @@
 # 0089/F: Site: lead with what only braid has
 
-A proposal for the user to look at; the PR is a draft until they approve. Applied so far: silly-candle-dbpu (the Claude Code section is dropped) and bright-pickle-re44 (418 merged, with the small print saying what it counts). The review of the whole rework is still with the user (rainy-dolphin-hycs).
+The site now leads with what braid adds to your agents, shows a recording of the demo board and real numbers, compares braid with parallel runners, says what you must set up, and invites to the Discord. The user approved it.
+
+## The user's decisions
+
+- lucky-cookie-6t30, "A": the changes this strand makes, from the competitor research.
+- Through the PM, added while it ran: the single-person, opinionated wording, and the Discord "Braid Agentic Development" on the site.
+- silly-candle-dbpu, "A. Drop it": the "Already use Claude Code or T3 Code?" section goes; its point is in the intro of "What braid adds to your agents".
+- bright-pickle-re44, "C. 418 merged, as drafted": "418 pull requests merged", never "into main", with small print saying what it counts.
+- rainy-dolphin-hycs, "A. Approve, go to the final PR": the rework as a whole.
 
 ## The page, top to bottom
 
@@ -113,7 +121,7 @@ gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq le
 - `test/pester/Site.Tests.ps1`: 25 of 25. New cases: the canonical address and og:url, a video with a poster and no autoplay, the invite only in `discord/index.html`, the one allowed redirect, a folder link without a page.
 - In headless Chrome, at 1280 and 375 px, light, dark and reduced motion: no horizontal overflow; the recording plays in view, Pause stays paused after scrolling away and back; with reduced motion it stays on the poster; without script it has controls and doesn't start.
 - Not checked: Firefox, Safari, a real phone.
-- Gate (`npm run verify`): passed; Node tests 993, 992 passed, 1 skipped, in about 32 minutes. A first run was stopped by a 30-minute limit, after one timing test (`/api/session answers within a second …`) had failed; it passed in the full run.
+- Gate (`npm run verify`): passed on 787185ff, the last commit that changes anything outside this item's folder; Node tests 993, 992 passed, 1 skipped, in about 28 minutes. After it only the report, brief and log changed, checked with the docs gate and `braid check`.
 
 ## Docs
 
@@ -124,9 +132,14 @@ gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq le
 - "Join the Discord" sits under the early-preview note in "Try the early preview", not by the badge at the top, to keep the hero calm.
 - Opened from disk, a `discord/` link shows the folder, not the page; served (Pages or the preview server) it works. The redirect page was not opened in a browser, so the invite itself was not tried.
 - The invite expires on 2026-12-30; the new one goes in `site/discord/index.html`.
-- Retake the recording and crops after 0086 merges.
+- Retake the recording (`node design/source/build/site-recording.mjs`) and the crops after 0086 merges.
 - Mockups (`design/site-mockups/page.html`) no longer match the built page.
 
-For later items: 0089/E records in the decisions the user's lucky-cookie-6t30 changes, the opinionated single-person wording and the Discord invite going through `site/discord/index.html`, adds the Discord link to the README, and notes that the recording script needs ffmpeg. `docs/board.md` says Cursor is not measured, which `docs/cli.md` and `braid limits` contradict.
+For later items (0089/E):
+- Record the user's decisions above in `docs/decisions.md`, and add the Discord link to the README (https://exones.io/braid/discord/, never the invite).
+- `design/source/build/site-recording.mjs` needs ffmpeg (with libx264 and libwebp) on PATH, besides Chrome or Edge and a built checkout.
+- `docs/board.md` says Cursor's usage is not measured; `docs/cli.md` and `braid limits` show Cursor windows. One of them is wrong.
+- The Discord invite is written only in `site/discord/index.html` (twice: the redirect and the link); it expires on 2026-12-30 and the user will replace it with a permanent one.
+- The page's numbers (69 braids done, 418 pull requests merged, 30 November 2026) are fixed text in `site/index.html`. To recount, run the two commands under "The numbers" and change the numbers and the date.
 
-Needs the user: `scope: the website changes are a proposal; look at the page and say what to change or that it can go on.`
+Needs the user: none
