@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-30T12:25:55.512Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-30T12:28:05.710Z",
+      "by": "pm",
+      "text": "PM recommends A once 2 and 3 are answered: all seven research changes plus opinionated, not for teams, single-person dev machine and Discord are in; the demo-board recording is real and light (184 KB); every claim is narrowed to what braid does. The page grew long, which question 2 addresses. Screenshots in the PM chat."
     }
   ]
 }
