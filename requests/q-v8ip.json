@@ -28,6 +28,25 @@
       "at": "2026-11-30T00:14:20.719Z",
       "by": "pm",
       "text": "PM recommends A: a calm hero, the Claude Code/T3 comparison right under it, discipline, then a day with braid as six problem-to-solved rows of real UI. Polishing comes after the build. Render in the PM chat."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T00:20:54.861Z",
+      "by": "user",
+      "text": "A: approved, go build the first version. Add one row to A day with braid: the board nudges an agent that is stuck, or that ended its turn without finishing the work, so nothing silently stops."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T00:20:54.862Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T00:20:54.862Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
