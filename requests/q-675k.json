@@ -1,0 +1,27 @@
+{
+  "code": "q-675k",
+  "item": "0089/B",
+  "kind": "decision",
+  "text": "Website: the wording of the discipline block",
+  "context": "The block says agents work inside a fixed process: brief, own branch, checks, pull request, review, decisions written down in Git; its crop is the board's list of decided questions. The mockup shows the PM's pick: heading Discipline, built in., line under it Your agents work like a well-run team. D in full: A steady way of working: the same rhythm every time, from goal to PR. Any other wording counts too.",
+  "options": [
+    "Discipline, built in.",
+    "Guardrails for AI development.",
+    "Structure without the overhead.",
+    "A steady way of working"
+  ],
+  "words": "green forest",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T00:13:09.221Z",
+      "by": "coordinator"
+    }
+  ]
+}
