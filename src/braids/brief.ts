@@ -37,31 +37,42 @@ const KEYS = new Set(["id", "title", "status", "labels", "dependencies", "relate
 /** A preset name: lowercase letters and digits joined by single hyphens, like a folder slug. */
 export const PRESET_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export function parseSections(body: string): Section[] {
-  const sections: Section[] = [];
-  let title: string | null = null;
-  let text: string[] = [];
+export interface SectionLine {
+  readonly text: string;
+  /** The `## ` heading the line is under; null before the first one. */
+  readonly section: string | null;
+  /** True for a heading line itself. */
+  readonly heading: boolean;
+  /** Inside a code fence, its opening line included. */
+  readonly fenced: boolean;
+}
+
+/** Every line of a Markdown text with the section it is in; headings inside code fences don't count. */
+export function sectionLines(body: string): SectionLine[] {
+  let section: string | null = null;
   let fence = false;
-  const flush = () => {
-    if (title !== null) {
-      sections.push({ title, text: text.join("\n").trim() });
-    }
-  };
-  for (const line of body.split("\n")) {
-    if (/^(```|~~~)/.test(line)) {
+  return body.split(/\r?\n/).map((text) => {
+    if (/^(```|~~~)/.test(text)) {
       fence = !fence;
     }
-    const heading = fence ? null : /^## +(.+?)\s*$/.exec(line);
+    const heading = fence ? null : /^## +(.+?)\s*$/.exec(text);
     if (heading) {
-      flush();
-      title = heading[1] ?? "";
-      text = [];
+      section = heading[1] ?? "";
+    }
+    return { text, section, heading: heading !== null, fenced: fence };
+  });
+}
+
+export function parseSections(body: string): Section[] {
+  const sections: { title: string; lines: string[] }[] = [];
+  for (const line of sectionLines(body)) {
+    if (line.heading) {
+      sections.push({ title: line.section ?? "", lines: [] });
     } else {
-      text.push(line);
+      sections.at(-1)?.lines.push(line.text);
     }
   }
-  flush();
-  return sections;
+  return sections.map(({ title, lines }) => ({ title, text: lines.join("\n").trim() }));
 }
 
 /**

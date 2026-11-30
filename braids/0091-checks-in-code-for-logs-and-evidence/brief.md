@@ -72,6 +72,12 @@ Decided by the coordinator, logged as `Decided:` (cheap to reverse):
 
 ## Plan
 
+1. `src/braids/brief.ts`: export a line walker that marks each line's `## ` section and code fences, and build `parseSections` on it.
+2. New `src/braids/evidence.ts`: the cutoff (`0091`, `evidence-from` from `BRAID.md`), `missingProofs(brief)` with line numbers (fenced example boxes under Completion are not boxes) and `reportProblems(report)`.
+3. `braid check` (`check.ts`) reports missing proof lines from the cutoff and an invalid `evidence-from`; `braid accept` (`done.ts`) refuses on the report at the PR's head, and refuses an invalid `evidence-from`.
+4. Tests in `test/evidence.test.ts` (check, the pure parts, accept), the gate, `braid check`.
+5. Docs: `docs/braids-format.md`, `docs/cli.md`, `docs/getting-started.md` (BRAID.md keys), CLI help, D0091.1 in `docs/decisions.md` and `docs/decisions-history.md`.
+
 1. A small pure function per check, near what it checks: Completion boxes without a proof line (from the brief's text, with line numbers), and the report's missing headings or empty sections. The cutoff (constant, plus `evidence-from` from `BRAID.md`) in one place both use.
 2. `braid check` calls the first for each braid and strand brief from the cutoff; `braid accept` calls the second at the PR's head, next to the "no report.md" check, refusing with `<id> not accepted: report.md at <sha> lacks ## Assumed or not checked; nothing changed` (or both, or the empty one).
 3. Tests (unit and command), the gate, `braid check`.
@@ -85,15 +91,15 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 Simple code: each proof is one line.
 
-- [ ] `braid check` reports each Completion box without a `Proof:` line on the next line, naming the brief file, the line and the box, for braids from the cutoff and their strands; briefs below it are not checked
+- [x] `braid check` reports each Completion box without a `Proof:` line on the next line, naming the brief file, the line and the box, for braids from the cutoff and their strands; briefs below it are not checked
   Proof: new tests (a box without proof at 0091 fails, the same at 0090 passes, a strand of 0091, a blank line in between, a design line only) fail before the change and pass after.
-- [ ] `braid accept` refuses a report.md without `## Verified` or `## Assumed or not checked`, or with either section empty, naming what is missing, from the cutoff; `none` alone passes
+- [x] `braid accept` refuses a report.md without `## Verified` or `## Assumed or not checked`, or with either section empty, naming what is missing, from the cutoff; `none` alone passes
   Proof: new tests (each heading missing, both missing, a fenced heading, `### Verified`, an empty section, `none` passes, a braid below the cutoff passes) fail before the change and pass after.
-- [ ] The cutoff is braid 0091, overridable by `evidence-from` in BRAID.md; an invalid value is a `braid check` error
+- [x] The cutoff is braid 0091, overridable by `evidence-from` in BRAID.md; an invalid value is a `braid check` error
   Proof: tests for the default, an override and an invalid value; `braid check` on this repository prints `braids OK`.
-- [ ] `docs/braids-format.md` and the CLI help say what each check does and the cutoff, and `docs/decisions.md` has D0091.1 with its history line
+- [x] `docs/braids-format.md` and the CLI help say what each check does and the cutoff, and `docs/decisions.md` has D0091.1 with its history line
   Proof: the diff of those files; report.md lists each doc from BRAID.md `docs` as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output summary (test counts, duration) in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the `## Verified` and `## Assumed or not checked` sections
+- [x] report.md written: what changed, why, validation, anything open, with the `## Verified` and `## Assumed or not checked` sections
   Proof: report.md in the PR; this PR's own `braid accept` runs the new report check on it.
