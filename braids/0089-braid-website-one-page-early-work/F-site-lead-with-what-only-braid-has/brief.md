@@ -68,7 +68,7 @@ Then: screenshots at desktop and 375 px, light and dark, and with reduced motion
 - [x] The page says it is built for one developer running many agents, not for teams yet, in the "what it isn't" lines and in the comparison
 - [ ] The user's verdicts are in the item's log, and the page matches the last one
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
 - [x] report.md written: what changed, why, validation, anything open
 
 ## Plan

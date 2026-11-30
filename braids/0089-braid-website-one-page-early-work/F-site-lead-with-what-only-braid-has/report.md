@@ -118,7 +118,7 @@ gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq le
 - `test/pester/Site.Tests.ps1`: 25 of 25. New cases: the canonical address and og:url, a video with a poster and no autoplay, the invite only in `discord/index.html`, the one allowed redirect, a folder link without a page.
 - In headless Chrome, at 1280 and 375 px, light, dark and reduced motion: no horizontal overflow; the recording plays in view, Pause stays paused after scrolling away and back; with reduced motion it stays on the poster; without script it has controls and doesn't start.
 - Not checked: Firefox, Safari, a real phone.
-- Gate (`npm run verify`): GATE_RESULT
+- Gate (`npm run verify`): passed; Node tests 993, 992 passed, 1 skipped, in about 32 minutes. A first run was stopped by a 30-minute limit, after one timing test (`/api/session answers within a second …`) had failed; it passed in the full run.
 
 ## Docs
 
