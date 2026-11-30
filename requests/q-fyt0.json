@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-11-30T21:59:34.675Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T22:13:10.092Z",
+      "by": "pm",
+      "text": "B: send fixes back, wording only: (1) gate results vs never-log in braid-worker :19/:33; (2) \"setup fingerprint\" undefined in braid-reviewer :31; (3) unlabelled log entries braid-worker :37, braid :192, checkpoint spelling :86; (4) braids-format.md wrongly says the board counts boxes. Then back to the PM.",
+      "reason": "send fixes back: the live check passed but found four wording issues (gate results vs never-log, an undefined 'setup fingerprint', unlabelled log entries, a docs claim about the board), because the user merges and reads skill text, instead of handing over text with known contradictions"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T22:13:10.093Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
