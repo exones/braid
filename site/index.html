@@ -63,7 +63,7 @@
 <section class="tint" id="adds">
   <div class="wrap">
     <h2 class="centre">What braid adds to your agents</h2>
-    <p class="lead centre">T3 Code runs the agents. braid makes them work as a team and comes to you when it needs you.</p>
+    <p class="lead centre">braid runs on top of Claude Code and your other agents, not instead, and needs T3 Code, which runs them. braid makes them work as a team and comes to you when it needs you.</p>
     <ul class="cards">
       <li><h3>A manager over several pieces of work</h3><p>Give a programme manager a goal. It splits it into pieces, runs a few at once and keeps one plan.</p></li>
       <li><h3>A second pair of eyes</h3><p>A separate reviewer checks medium and large changes. A programme manager also has the result built and run before it goes into <code>main</code>.</p></li>
@@ -90,7 +90,7 @@
         <li><b>69</b> braids done</li>
         <li><b>418</b> pull requests merged</li>
       </ul>
-      <p class="small">A braid is one story or goal. Counted on 30 November 2026. <a href="https://github.com/exones/braid/tree/main/braids">Read them in <code>braids/</code></a></p>
+      <p class="small">A braid is one story or goal. The pull requests are every merged one in the repository, including each step's pull request into its braid branch. Counted on 30 November 2026. <a href="https://github.com/exones/braid/tree/main/braids">Read them in <code>braids/</code></a></p>
     </div>
   </div>
 </section>
@@ -210,24 +210,7 @@
   </div>
 </section>
 
-<!-- 7. Why add braid -->
-<section>
-  <div class="wrap narrow">
-    <h2>Already use Claude Code or T3 Code?</h2>
-    <p class="lead">Keep them. braid runs on top of them, not instead, and it needs T3 Code: Claude Code or another agent writes the code, T3 Code runs the agents, and braid makes them work as a team and tells you when you are needed.</p>
-    <div class="compare" role="table" aria-label="Agents on your own, and with braid">
-      <div class="line head" role="row"><p role="columnheader">Agents on your own</p><p role="columnheader">With braid on top</p></div>
-      <div class="line" role="row"><p role="cell">You start and steer each chat yourself.</p><p role="cell"><b>You give a goal.</b> A team plans it, builds it and checks it.</p></div>
-      <div class="line" role="row"><p role="cell">You look through the threads to see who is stuck.</p><p role="cell"><b>One board</b> puts what needs you first.</p></div>
-      <div class="line" role="row"><p role="cell">A question waits somewhere in a long chat.</p><p role="cell"><b>The question comes to you,</b> with answers to tap, and on your phone once you set up Tailscale and ntfy.</p></div>
-      <div class="line" role="row"><p role="cell">Plans and reasons live in your head and in old chats.</p><p role="cell"><b>Plans, logs and reports stay in Git,</b> next to your code.</p></div>
-      <div class="line" role="row"><p role="cell">A usage limit cuts agents off in the middle of a task.</p><p role="cell"><b>Agents save their work and pause</b> before a Claude or Codex limit, then go on after the reset.</p></div>
-    </div>
-    <p class="small">The pause works while <code>braid board</code> runs. Other providers, such as Cursor, only when T3 Code reports their usage.</p>
-  </div>
-</section>
-
-<!-- 8. Next to a parallel runner. Claims about the others are only what their own pages say. -->
+<!-- 7. Next to a parallel runner. Claims about the others are only what their own pages say. -->
 <section class="tint" id="versus">
   <div class="wrap">
     <h2>Next to a parallel runner like Conductor or Claude Squad</h2>
@@ -244,7 +227,7 @@
   </div>
 </section>
 
-<!-- 9. Try it -->
+<!-- 8. Try it -->
 <section class="tint">
   <div class="wrap narrow stack">
     <h2>Try the early preview</h2>
@@ -267,7 +250,7 @@ pwsh -NoProfile -File ./scripts/Install-Skills.ps1</pre>
   </div>
 </section>
 
-<!-- 10. What it isn't -->
+<!-- 9. What it isn't -->
 <section>
   <div class="wrap narrow">
     <h2>Your agents, your keys, your machine.</h2>
@@ -284,7 +267,7 @@ pwsh -NoProfile -File ./scripts/Install-Skills.ps1</pre>
   </div>
 </section>
 
-<!-- 11. Footer -->
+<!-- 10. Footer -->
 <footer>
   <div class="wrap narrow stack">
     <div>

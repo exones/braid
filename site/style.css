@@ -89,15 +89,6 @@ section.tint { background: var(--surface); }
 .merges ~ p + p { margin-top: 10px; }
 .join { font-size: 15px; }
 
-/* 2. Before and after */
-.compare { margin: 28px 0 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg); }
-.compare .line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); border-top: 1px solid var(--line); }
-.compare .line:first-child { border-top: 0; }
-.compare p { padding: 14px 20px; font-size: 15px; }
-.compare p:first-child { color: var(--muted); }
-.compare p + p { border-left: 3px solid var(--accent); }
-.compare .head p { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
-
 /* The parallel runners and braid */
 .versus { margin: 28px 0 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg); }
 .versus .line { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
@@ -198,17 +189,10 @@ footer .logo { width: 220px; height: auto; }
   .hero { padding: 56px 0 64px; }
   .sub { font-size: 17px; }
   .crop { padding: 8px; }
-  .compare .line { grid-template-columns: minmax(0, 1fr); }
-  .compare p { padding: 8px 14px; }
-  .compare p:first-child { padding-top: 14px; }
-  .compare p + p { padding-bottom: 14px; }
   .versus .line { grid-template-columns: minmax(0, 1fr); padding: 6px 0; }
   .versus p { padding: 5px 14px; }
   .versus p:nth-child(2)::before { content: "Parallel runners: "; font-weight: 600; }
   .versus p:nth-child(3)::before { content: "braid: "; color: var(--accent); font-weight: 600; }
   .versus .head { display: none; }
   .cards li, .cards.four li { flex-basis: 100%; max-width: none; }
-  .compare .head { display: none; }
-  .compare p:first-child::before { content: "On your own: "; font-weight: 600; }
-  .compare p + p::before { content: "With braid: "; color: var(--accent); font-weight: 600; }
 }

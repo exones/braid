@@ -1,6 +1,6 @@
 # 0089/F: Site: lead with what only braid has
 
-A proposal for the user to look at; the PR is a draft until they approve.
+A proposal for the user to look at; the PR is a draft until they approve. Applied so far: silly-candle-dbpu (the Claude Code section is dropped) and bright-pickle-re44 (418 merged, with the small print saying what it counts). The review of the whole rework is still with the user (rainy-dolphin-hycs).
 
 ## The page, top to bottom
 
@@ -11,11 +11,12 @@ A proposal for the user to look at; the PR is a draft until they approve.
 5. New: "Free, and on your machine": free and MIT, your machine, needs T3 Code, the phone's Tailscale and ntfy; then the real numbers and the link to `braids/`.
 6. "Discipline, built in." (moved below the points above), now also saying braid is opinionated, and "You choose who merges": the three presets and the `AGENTS.md` line, before "a programme manager runs free".
 7. "A day with braid" (same rows and crops; the phone and limit rows name Tailscale, ntfy, Claude and Codex).
-8. "Already use Claude Code or T3 Code?" (moved below the day; now says it needs T3 Code).
-9. New: "Next to a parallel runner like Conductor or Claude Squad".
-10. "Try the early preview", with two Discord links.
-11. "Your agents, your keys, your machine.", with "Not for teams, for now" and "Not a blank canvas" first.
-12. Footer, with the Discord link.
+8. New: "Next to a parallel runner like Conductor or Claude Squad".
+9. "Try the early preview", with two Discord links.
+10. "Your agents, your keys, your machine.", with "Not for teams, for now" and "Not a blank canvas" first.
+11. Footer, with the Discord link.
+
+The "Already use Claude Code or T3 Code?" section, with its before/after table, is removed.
 
 ## Copy added or changed
 
@@ -30,7 +31,7 @@ Recording:
 - "The real board on its demo data, with made-up projects: what needs you, a question answered with one tap, a programme's plan."
 
 What braid adds:
-- "What braid adds to your agents" / "T3 Code runs the agents. braid makes them work as a team and comes to you when it needs you."
+- "What braid adds to your agents" / "braid runs on top of Claude Code and your other agents, not instead, and needs T3 Code, which runs them. braid makes them work as a team and comes to you when it needs you."
 - "A manager over several pieces of work": "Give a programme manager a goal. It splits it into pieces, runs a few at once and keeps one plan."
 - "A second pair of eyes": "A separate reviewer checks medium and large changes. A programme manager also has the result built and run before it goes into `main`."
 - "Questions you tap": "An agent's question is a request on the board, with its likely answers. Tap one, and the work goes on."
@@ -43,7 +44,7 @@ Where it runs and what it costs:
 - "Your machine": "A CLI, agent skills and a board that runs locally. No hosted service."
 - "Needs T3 Code": "It runs the agents (Claude, Codex, Cursor). You also need Node.js 26, PowerShell 7.6+, Git and the GitHub CLI."
 - "Your phone, if you like": "Through Tailscale, with pushes over ntfy. You set up both."
-- "braid is planned and built with braid. In its own repository: 69 braids done, 418 pull requests merged. A braid is one story or goal. Counted on 30 November 2026. Read them in `braids/`"
+- "braid is planned and built with braid. In its own repository: 69 braids done, 418 pull requests merged. A braid is one story or goal. The pull requests are every merged one in the repository, including each step's pull request into its braid branch. Counted on 30 November 2026. Read them in `braids/`"
 
 Discipline:
 - "braid is opinionated. It has one way of working, and you adopt it: it is not a blank canvas."
@@ -58,12 +59,6 @@ A day with braid:
 - Limit row: "Near a Claude or Codex limit, braid asks the agents to save their work and pause. After the reset it sets them going again, without you. It does this while `braid board` runs."
 - Nudge row: the footnote lost its number only.
 - Pull request row, small line: "Or the agents merge it: that is the preset you choose. One line in `AGENTS.md` keeps `main` yours." (replaces the longer "runs free" line, now said in Discipline and "What it isn't")
-
-Claude Code section:
-- "Keep them. braid runs on top of them, not instead, and it needs T3 Code: …"
-- "The question comes to you, with answers to tap, and on your phone once you set up Tailscale and ntfy."
-- "Agents save their work and pause before a Claude or Codex limit, then go on after the reset."
-- "The pause works while `braid board` runs. Other providers, such as Cursor, only when T3 Code reports their usage."
 
 Parallel runners:
 - "Next to a parallel runner like Conductor or Claude Squad" / "Both give each task its own workspace, and so does braid. The difference is what happens around the agents."
@@ -96,7 +91,7 @@ git fetch origin main
 gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq length   # 418
 ```
 
-69 counts braids (top-level folders of `braids/`), not strands, and not the older `epics/`. 418 counts every merged pull request of the repository, into any branch (127 of them into `main`), including those from before braid had that name; the page says only that they are in braid's own repository. The numbers are written into the page, so they age until someone recounts.
+69 counts braids (top-level folders of `braids/`), not strands, and not the older `epics/`. 418 counts every merged pull request of the repository, into any branch (127 of them into `main`), including those from before braid had that name. The page says "418 pull requests merged", never "into main", and its small print says what that counts (bright-pickle-re44). The numbers are written into the page, so they age until someone recounts.
 
 ## The recording
 
@@ -108,7 +103,7 @@ gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq le
 ## Why it reads this way
 
 - The page claims nothing about what other products lack: their pages say nothing on limits, phones or teams, and silence is not proof.
-- Claude and Codex are named for the limit pause. `docs/board.md` says T3 can't measure Cursor, while `docs/cli.md` and `braid limits` on this machine do show Cursor windows, so the page says Cursor only "when T3 Code reports their usage".
+- Claude and Codex are named for the limit pause. `docs/board.md` says T3 can't measure Cursor, while `docs/cli.md` and `braid limits` on this machine do show Cursor windows, so the page names only Claude and Codex. The one line about other providers went with the dropped section.
 - The `AGENTS.md` line is an instruction agents follow; the CLI does not enforce it. The page keeps the wording the user chose before (spicy-pencil-27wz).
 - The five points don't claim "only braid" on the page itself.
 - `site-crops.mjs` and the new script share `demo-board.mjs`. Retaking the crops with it gave the same sizes; the committed crops are unchanged.
@@ -126,8 +121,6 @@ gh pr list --repo exones/braid --state merged --limit 1000 --json number --jq le
 
 ## Open
 
-- The "Already use Claude Code or T3 Code?" table now repeats much of "What braid adds"; it could be dropped.
-- The page is about a third longer.
 - "Join the Discord" sits under the early-preview note in "Try the early preview", not by the badge at the top, to keep the hero calm.
 - Opened from disk, a `discord/` link shows the folder, not the page; served (Pages or the preview server) it works. The redirect page was not opened in a browser, so the invite itself was not tried.
 - The invite expires on 2026-12-30; the new one goes in `site/discord/index.html`.

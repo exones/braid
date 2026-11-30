@@ -5,3 +5,11 @@ User's addition to 0089/F (through the PM, passed on by the coordinator, 2026-11
 ## 2026-11-30 12:23Z
 
 gate passed at 250232b0 (npm run verify: 992 of 993 node tests, 1 skipped); draft PR next, then stop with the page as a proposal.
+
+## 2026-11-30 14:54Z
+
+User, silly-candle-dbpu: "A. Drop it": remove the "Already use Claude Code or T3 Code?" section; keep its point, that braid runs on top of them, not instead, and needs T3 Code, in the intro of "What braid adds to your agents".
+
+## 2026-11-30 14:54Z
+
+User, bright-pickle-re44: "C. 418 merged, as drafted": keep "418 pull requests merged", never "into main"; the small print says it counts every merged pull request in the repository, including each step's PR into its braid branch; date and command stay in report.md.
