@@ -1,0 +1,5 @@
+# Placeholders. Once the accounts exist, put your GitHub Sponsors username after "github:" and your Ko-fi
+# username after "ko_fi:", and make the two donation buttons in site/index.html links. The values stay empty
+# until then, so they point to nobody's account.
+github: # your GitHub Sponsors username
+ko_fi: # your Ko-fi username

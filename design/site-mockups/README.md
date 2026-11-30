@@ -1,6 +1,6 @@
 # Website mockups
 
-Drafts of the one-page braid website, in the direction the user picked, **A "Ledger"**, light and dark. They are not the site: the build goes into `site/`. They started from the approved skeleton, [0089/A's skeleton.md](../../braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md); the user's later verdicts replaced its diagrams with rows of text and real board crops, and the strand's report lists the new copy. Open the HTML files from a checkout; nothing is loaded from another host.
+Drafts of the one-page braid website, in the direction the user picked, **A "Ledger"**, light and dark. They are not the site, which is built from them in [site/](../../site/index.html). They started from the approved skeleton, [0089/A's skeleton.md](../../braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md); the user's later verdicts replaced its diagrams with rows of text and real board crops, and the strand's report lists the new copy. Open the HTML files from a checkout; nothing is loaded from another host.
 
 | File | What it shows |
 | --- | --- |
@@ -34,13 +34,17 @@ Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projec
 - **Without script:** the loops are CSS, so they still run and Pause still works. The mockup differs: without script it stacks all the frames, because its loops are script.
 - **Pause:** with no script allowed for it, a checkbox styled as the "Pause" / "Play" button that sets `animation-play-state`; it can be reached and operated by keyboard.
 
+## The site's pictures
+
+`site/img/` has the same crops as WebP, retaken with [site-crops.mjs](../source/build/site-crops.mjs) after `npm run build`: `node design/source/build/site-crops.mjs` (needs Chrome or Edge). It makes the edits listed above, and the stalled card reads "for 24m", because a real board shows a stall no sooner than 20 minutes. The PNGs in `crops/` stay as the mockups were approved.
+
 ## Theme
 
 The page follows the system setting. A three-way switch in the header (system, light, dark) overrides it; the choice is remembered in `localStorage`. Without script the switch is hidden and the system setting applies.
 
 ## Typefaces
 
-Poppins (400, 600, 700) and Cascadia Code (400), latin subsets in `fonts/`, 52 KB, under the SIL Open Font License 1.1 ([Poppins](fonts/poppins-OFL.txt), [Cascadia Code](fonts/cascadia-code-OFL.txt)).
+Poppins (400, 600, 700), latin subsets in `fonts/`, and Cascadia Code (400), the unmodified upstream file the site ships (`site/fonts/`, Cascadia Code 2407.24; its licence reserves the name, so a subset may not carry it), under the SIL Open Font License 1.1 ([Poppins](fonts/poppins-OFL.txt), [Cascadia Code](fonts/cascadia-code-OFL.txt)).
 
 ## Colours
 
