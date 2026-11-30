@@ -26,6 +26,7 @@ Expected size: about 60 lines in 4 files.
 - `docs/development.md`: `site/` (what it is, how to preview it locally, the self-containment check, the Pages workflow and the user's steps to publish).
 - `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; CSS animations with no third-party script (GSAP chosen, then dropped once the main animation went: windy-lion-8zl1); Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
 - `docs/development.md` also names the fonts' licence (SIL OFL 1.1) and where their licence texts live.
+- `docs/decisions.md` also records that the site's Pester suite (`test/pester/Site.Tests.ps1`) runs in the quick `npm run verify` too, so the quick gate needs Pester, and why (about 5 s; a clear install message without it; the 0089/C review, https://github.com/exones/braid/pull/424#issuecomment-7266710652); `docs/development.md` says Pester is needed for the quick gate.
 - `docs/roadmap.md`: the site's status, if the roadmap tracks such things.
 - `report.md`: each doc in BRAID.md `docs` checked, as updated or unchanged.
 
