@@ -10,6 +10,7 @@ braids/
 │   ├── brief.md                    # front matter and the brief
 │   ├── report.md                   # the report (optional)
 │   ├── log-2026-11-13-2831f09b.md  # one log per thread (optional)
+│   ├── run/                        # experiment and measurement scripts (optional)
 │   └── temp/                       # scratch space, ignored by Git
 └── 0002-braids-folder/             # a braid with strands
     ├── brief.md
@@ -66,6 +67,26 @@ Front matter is a small subset of YAML, and braid rejects anything outside it:
 
 The body after the front matter is free Markdown. Its `## ` headings divide it into sections (headings inside code fences don't count); `braid view` prints the body as it is. A braid's `## Autonomy` section, when it has one, holds the braid's exceptions to its preset in a line or two of free text; `braid autonomy <number>` prints it under `This braid:` and doesn't parse it.
 
+### Completion boxes and proof lines
+
+A brief's `## Completion` section lists its boxes, lines `- [ ] ` or `- [x] `. Every box is followed directly by a line indented two spaces that starts with `Proof:`, then the proof in plain words: what will show the box holds. For simple code it is one line (the gate and the non-regression tests pass; a new test fails before the change and passes after). A full proof design (for comparisons, measurements, setup claims, spikes and behaviour the gate can't show) continues on further lines indented two spaces, for example `  - held equal: ...`. Neither is a checkbox, so the Completion count (`openBoxes` in `src/commands/done.ts`, used by `braid accept`) sees only the boxes; a proof line written as `- [ ]` would count as an open box at any indent.
+
+```markdown
+- [ ] The gate command from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+```
+
+Briefs written before proof lines (braid 0090) have none.
+
+## report.md
+
+`report.md` says what changed, why, the validation and what is open, then the `Decisions:`, `For later items:` and `Needs the user:` lines, then two sections with exactly these level-two headings:
+
+- `## Verified`: a bullet `- <claim>: <where the proof is>` per claim: a log entry by its label and date, a file under the item's `run/` folder, a CI check, or a command and its output.
+- `## Assumed or not checked`: a bullet per claim not measured (`assumed:` or `inferred:` with why), or the single line `none`.
+
+The headings are exact so that code can check them.
+
 ## Log entries and checkpoints
 
 A log file holds one thread's entries, oldest first. The first `braid log` of a thread creates `log-<date>-<thread>.md` with the date (UTC) of that call; later entries go to the same file even on a later day. Each entry is a heading with the UTC time, a blank line and the text; entries are separated by a blank line:
@@ -73,7 +94,7 @@ A log file holds one thread's entries, oldest first. The first `braid log` of a 
 ```markdown
 ## 2026-11-13 14:05Z
 
-Read the reader code; the writer must re-parse.
+Found: the reader drops unknown keys, so the writer must re-parse the file before saving it.
 
 ## 2026-11-13 15:30Z checkpoint
 
@@ -81,6 +102,8 @@ Done: parser. Next: the `braid log` command. Open: none.
 ```
 
 A **checkpoint** is an entry whose heading ends in ` checkpoint`: a place a thread can be resumed from, written with `--checkpoint`. Its text says what is done, what comes next and what is open. The last checkpoint in a log is the current one.
+
+Other entries, except a strand's merge entry (the log rule's one fixed-format exception), hold one event each, led by a label: `Plan:`, `Measured:`, `Tried:`, `Found:`, `Fixed:` or `Decided:` (the [braid-worker skill](../.agents/skills/braid-worker/SKILL.md), "The log"). `braid log` stages the file and never commits it.
 
 ## Branches
 

@@ -98,6 +98,7 @@ Reports are not enough. Before a story's or a final PR's merge into `main` (when
 Check what braid <number> "<title>" built, live. Check out <PR head sha, or origin/main after the merge> in your worktree.
 Build and run the software as BRAID.md `run` says, and try the braid's goal the way a user would: the CLI, the browser preview, the app. Then run the rest of the software too, not only the new feature.
 Goal: <the braid's goal>. Completion boxes: <them>.
+Re-run at least one claim under the report's "## Verified" independently; treat "## Assumed or not checked" as open.
 Report: what works and what doesn't, each with evidence (commands and output, screenshots in ~/.braid/artifacts/<repo>/<number>/). Change nothing in the repository.
 If something can't be run live (no `run` in BRAID.md, no display), say why and what you checked instead.
 ```
@@ -107,6 +108,8 @@ If something can't be run live (no `run` in BRAID.md, no display), say why and w
 - **Failure before the merge:** send it to the coordinator as a fix, with the evidence. **After the merge** (a red `ci` run on the merge commit, or the checker's failure): `main` must stay green, so add a fix braid to the plan and run it next, ahead of the others.
 - **Expensive to reverse** (the failure shows the platform or the product's form is wrong): ask the user.
 - **Couldn't run:** never a pass for what wasn't run. Name the PR and its head in the digest as "not fully checked", with what was and wasn't checked, so the user can still merge it.
+
+Your own claims (in the plan, to coordinators, in digests) follow the evidence rule (braid-worker, "Work"): measured, or marked `assumed:`/`inferred:`; never overrule a measurement with an inference.
 
 ## Replanning
 

@@ -48,13 +48,25 @@ For a spike, or a story that includes research, add under Change: look at <how w
 
 ## Completion
 
+Each box is done and how it will be proved. A claim about state is measured (the command and its output in the log, or under report.md's `## Verified`) or written as `assumed:`/`inferred:`; a measured claim beats an inferred one. Before a run or experiment that proves, measures or compares, the setup is checked in a readiness table (expected next to live); both sides of a comparison have matching readiness tables, or no verdict. A check can be wrong too: it ran, its counts are plausible, and it fails on a known bad case.
+
+Every box (a line `- [ ] ` or `- [x] `) is followed directly by a line indented two spaces that starts with `Proof:`, then the proof in plain words. For simple code it is one line ("the gate and the non-regression tests pass; new test X fails before the change and passes after"), with no readiness table. A full proof design, on further lines indented two spaces and never as checkboxes, only for:
+- a comparison or measurement: what is held equal (data and size, starting state, machine and storage, build settings and limits, number of runs with the spread) and what is measured and how;
+- a claim about a setup or environment, or behaviour the gate can't show: which run on which setup shows it, and the known bad case it would catch;
+- a spike: the question, the candidate answers, and the finding that decides between them.
+
 Only what the worker can do and prove; none for the reviewer, coordinator or user. A goal's own brief has no worker: its boxes cover the whole, and the coordinator ticks them at "Finish". The docs box goes where `docs.update` in `BRAID.md` calls for it: every brief with `strand` or `both`, a story and the docs strand with `braid` (the default), none with `on-demand`.
 
 - [ ] <first testable outcome>
+  Proof: <what shows it holds, on what setup; what result would fail it>
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] Research items only: `sources.md` in the item folder (per source: id, link, version, access date, how it was read (whole, part, search result only), what it says, adopted or not and why), and `report.md` cites source ids for its claims
+  Proof: `sources.md` in the PR, each source id cited in report.md.
 - [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
 ```
 
 ## Work on it
@@ -62,8 +74,8 @@ Only what the worker can do and prove; none for the reviewer, coordinator or use
 ```sh
 # worker, on its item's branch
 braid brief 0012/A Plan --file -              # the plan, before coding; or edit brief.md
-'Found X; decided Y.' | braid log 0012/A --thread <your thread id> --file -
-                                              # staged, not committed: commit it with the change it explains
+'Found: the parser drops a trailing comment line; the old reader did the same, so the writer keeps it explicitly.' | braid log 0012/A --thread <your thread id> --file -
+                                              # one labelled entry (braid-worker, "The log"); staged, not committed: commit it with your next real commit
 braid report 0012/A --file <path>             # or write report.md directly (template below)
 # tick the Completion boxes you proved; no CI box: braid accept checks CI
 
@@ -78,7 +90,7 @@ braid accept 0012/A --head <reviewed sha> --review <link> --thread <your thread 
 braid accept 0013 --head <reviewed sha> --review <link> --thread <your thread id>
                                               # story or final PR: checks, before the handover
 
-# the braid's log entry, on standard input of a strand's braid accept
+# the braid's log entry, on standard input of a strand's braid accept: the one fixed-format exception to the log rule
 '0012/A merged: PR #41, abc1234. Done: <short report>. For later items: <notes for later strands, and the ids of the leftovers captured, or none>. Plan changes: <since the last entry, and why, or none>. User decided: <or none>.'
 
 # pass log and report text on standard input (--file -, --log -) whenever it may hold quotes:
@@ -93,7 +105,17 @@ braid accept 0013 --head <reviewed sha> --review <link> --thread <your thread id
 Decisions: <the user's answers (`braid decisions`), then your own, or none>
 For later items: <for later strands: changed names or interfaces, deviations from the plan, new decisions; then gaps for a later item, each self-contained (what, where, why); or none>
 Needs the user: <none, or per stop case `<key>: <what it is about, then what is needed>`>
+
+## Verified
+
+- <claim>: <where the proof is: a log entry by its label and date, a file under the item's `run/` folder, a CI check, or a command and its output>
+
+## Assumed or not checked
+
+- <assumed: or inferred: the claim, and why it wasn't measured>
 ```
+
+The two headings are exact text (`## Verified`, `## Assumed or not checked`). With nothing unmeasured, the second holds the single line `none` (no bullet).
 
 ## Read
 
