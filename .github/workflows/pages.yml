@@ -1,7 +1,11 @@
 # Publishes site/ to GitHub Pages. Prepared, not switched on: it runs only when
-# someone starts it by hand (Actions, Pages, Run workflow), and that run fails at
-# the deploy step until Pages is on (Settings, Pages, Source: GitHub Actions).
-# Merging this file publishes nothing. test/pester/Pages-Workflow.Tests.ps1
+# someone starts it by hand, and that run fails at the deploy step until Pages is
+# on. Merging this file publishes nothing. To switch it on, in this order:
+#   1. Settings, Environments, New environment github-pages; Deployment branches:
+#      Selected branches and tags, rule main. (A run that finds no github-pages
+#      environment creates one with no rule, so this comes before any run.)
+#   2. Settings, Pages, Source: GitHub Actions.
+#   3. Actions, Pages, Run workflow on main. test/pester/Pages-Workflow.Tests.ps1
 # guards its trigger, permissions, artifact path and pins.
 #
 # Once the first manual deploy works, add a push trigger beside workflow_dispatch
@@ -12,6 +16,8 @@
 #     push:
 #       branches: [main]
 #       paths: ['site/**']
+#
+# The suite accepts exactly that push trigger (flow or block lists) and no other.
 #
 # Pins, checked 2026-11-30:
 # - actions/checkout v7.0.1, commit 3d3c42e5aac5ba805825da76410c181273ba90b1 (as ci.yml).

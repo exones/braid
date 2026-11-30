@@ -3,7 +3,8 @@
 # inside BeforeAll. ConvertFrom-WorkflowYaml reads a workflow; Get-Value walks it.
 
 # The smallest YAML reader the workflows need: block mappings, block sequences,
-# `|` scalars, plain and quoted scalars, comments. Anything else throws, so a
+# one-line flow lists of scalars, `|` scalars, plain and quoted scalars, comments.
+# Anything else throws, so a
 # workflow it can't read fails the suite instead of passing empty.
 function ConvertFrom-WorkflowYaml {
   param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
@@ -38,6 +39,13 @@ function ConvertFrom-YamlScalar([string]$Value) {
   $v = $Value.Trim()
   if ($v -match "^'(.*)'$") { return $Matches[1].Replace("''", "'") }
   if ($v -match '^"(.*)"$') { return $Matches[1] }
+  # A one-line flow list of scalars, such as [main] or ['site/**']; no nesting,
+  # and no comma inside an item.
+  if ($v -match '^\[(.*)\]$') {
+    $inner = $Matches[1].Trim()
+    if (-not $inner) { return , @() }
+    return , @($inner.Split(',') | ForEach-Object { ConvertFrom-YamlScalar $_ })
+  }
   if ($v -match '^[\[\{&*!]') { throw "unsupported YAML value '$v'" }
   return $v
 }
