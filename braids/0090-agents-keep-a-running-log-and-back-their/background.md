@@ -103,6 +103,21 @@ Pattern: the costly slips were claims about the environment or the checker (stor
 - Where kept: briefs, per-stream reports with commands and proof, dated checkpoints, small assets, large outputs referenced by path.
 - Borrow: the readiness table, hashes for inputs, "not run" rows, observed/inferred tags. Reject: a separate prompts/ and reports/ tree (braid has the brief, report and log per item); full proof reports for small items.
 
+### How everix's initiatives store evidence (read 2026-11-30, everix origin/main)
+
+Evidence is **files committed in git, next to the report that cites them**; a report sentence states the result and links the folder or file. Machine-local working folders hold the raw runs and are only named, never relied on. About 100 MB sits under `initiatives/` in all.
+
+- **Where:** per stream, a folder beside its report: `reports/<stream>-evidence/` (L-allocation-evidence, DEPS-evidence), `reports/<stream>.evidence/` (IM-simm.evidence), `reports/assets/<topic>/` (treeperf, sbom, D-bench), or `proof/<topic>/` (015-ifr-eba-coverage: contrast, intake-copy-layout, portal-wording-followup).
+- **What:** small machine-readable results (json, csv, tsv, jsonl), short logs, screenshots (png), before and after renders (pdf and paired png), the scripts that produced them (py), and a README or summary per folder.
+- **Manifests make a run reproducible and comparable.** Each run of L-allocation has a manifest (`manifest-A.json`, `manifest-B.json`, `input-manifest.json`) with the build source head, the SHA-256 of the workflow binary, the canonical SHA-256 of the input, the data set and date, the database prefix, the exit summary and duration. Two runs are compared only when their manifests say they ran the same thing.
+- **The report quotes the result and points to the file:** "32,514 persisted allocation values compared as binary64; 0 differences. Canonical SHA-256 for both: b4af6aad…"; then "reviewable summary, manifests, top-20 impacts … accompany this report in [L-allocation-evidence]". It also records what was excluded and why ("initial attempts missing the generated DSL or failing XSD validation are preserved and excluded from the successful proof") and the gate it must pass (a test-count gate from the TRX, not the CI's own deduplicated count).
+- **A proof README per folder** states the setup in its first lines, then the cause, the fix and the measured result: 015's contrast proof names `before-*` = a named branch at a commit and `after-*` = this branch, both captured by the same script against the same server and seed, light and dark, at 1440 and 390 px; then the measured contrast table. The PDF migration proof is a table per report: before/after page counts, a paired comparison image, links to both PDFs.
+- **Before and after side by side** is the default shape for any change a person must judge (UI, PDFs, numbers).
+- **Stated limits:** fields marked "inferred, not observed"; a watcher that "could have been missed in the last ~60 s"; "not run" rows kept.
+- **Costs to avoid:** screenshots up to about 2 MB each are committed (the largest files); raw runs live on a local drive whose paths go stale (the reports keep naming them).
+
+For braid this suggests: an item's evidence lives in git beside its report (for example `braids/<item>/evidence/`, or `run/` for scripts and their small outputs), each run with a small manifest (commit, input hash, binary hash, setup fingerprint, exit, duration), a README or report section stating the setup first and linking each claim to its file, before and after pairs for anything judged by eye, size limits (compressed screenshots, no raw dumps; large outputs outside git, named by hash), and no machine paths as the only copy. That is the idea 2026-11-19-q6jw (evidence folder with a manifest), now with a working model; the coordinator decides whether it belongs in 0090 or stays with P12.
+
 ### Outside research
 
 - Anthropic's Claude Code best practices: when an agent said it was done and it wasn't, it was usually because it had no way to check its own work. https://code.claude.com/docs/en/best-practices ("Give Claude a check to run")
