@@ -1,0 +1,26 @@
+{
+  "code": "q-oux2",
+  "item": "0086/E",
+  "kind": "decision",
+  "text": "0086/E: approve the limit pause kept inside a hold record (a data change)",
+  "context": "Strand 0086/E (Hold and Go, PR #425). Today a hold placed over a running limit pause replaces the limit record, so after Go the agents the limit pause had stopped get no resume text (found in the 0086/C review). The worker keeps the limit record inside the hold record, in a new optional field limit; Go or braid resume puts it back, so the limit pause still resumes on its own. One record per braid stays. The catch: an older braid version that clears such a hold drops the limit pause with it (the format doc says so); the limit pause is then gone and its agents stay stopped until someone resumes them. A: approve the limit field (recommended: one record per braid, the limit resume reused, and only an older braid clearing the hold loses it). B: no new field; on Go send go texts to the agents the limit pause had reached, and let a fresh limit pause form if the provider is still over.",
+  "options": [
+    "Approve the limit field",
+    "Send go texts instead, no new field"
+  ],
+  "words": "cheerful pickle",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T03:57:04.740Z",
+      "by": "coordinator"
+    }
+  ]
+}
