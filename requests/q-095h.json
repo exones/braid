@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-11-30T00:36:10.002Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-30T00:37:21.724Z",
+      "by": "pm",
+      "text": "Security, so yours. PM leans to A: the address alone opens nothing (Tailscale and the board's owner check guard it), and without it the Board button can't work on your phone. The trade-off: on the public ntfy.sh server every push would carry your machine's Tailscale name, readable by anyone who knows your topic name. B avoids that if you ever self-host ntfy."
     }
   ]
 }
