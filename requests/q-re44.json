@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-11-30T12:26:56.134Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-11-30T12:28:45.293Z",
+      "by": "pm",
+      "text": "PM recommends A: 127 merged into main is the plain, checkable figure; 418 counts internal steps too and needs explaining."
     }
   ]
 }
