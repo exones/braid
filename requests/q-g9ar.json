@@ -1,0 +1,26 @@
+{
+  "code": "q-g9ar",
+  "item": "0089/F",
+  "kind": "decision",
+  "text": "Review the website rework: lead with what only braid has",
+  "context": "Draft PR #428, from lucky-cookie-6t30 plus opinionated, not-for-teams, single-person dev machine, and Discord. Top to bottom: hero with An opinionated, single-person dev machine, for now: one developer, many agents, one way of working. and Free and MIT, runs on your machine, needs T3 Code; a 15 s recording of the demo board (184 KB, poster for reduced motion); What braid adds to your agents, five cards (a manager over several pieces of work; a second pair of eyes; questions you tap; pauses before Claude and Codex limits; nudges for stalled agents); Free, and on your machine, with real numbers; Discipline, built in., with the presets and the AGENTS.md line before runs free; A day with braid, naming Tailscale, ntfy, Claude and Codex; Already use Claude Code or T3 Code?; a fair table next to Conductor and Claude Squad, quoting their own pages as of 30 November 2026; Try the early preview with Join the Discord; the Not ... list led by Not for teams, for now and Not a blank canvas; footer with Discord. Site 785 KB of 850 KB. Approval lets the docs strand (0089/E) and the final PR go on.",
+  "options": [
+    "Approve, go to the final PR",
+    "Change something",
+    "Show me the screenshots"
+  ],
+  "words": "jolly cookie",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T12:25:55.512Z",
+      "by": "coordinator"
+    }
+  ]
+}
