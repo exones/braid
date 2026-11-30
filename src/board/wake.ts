@@ -24,7 +24,7 @@ import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import { holdsOf, openBraids, planHoldReads, releasedIn, withHolds, type Released } from "../braids/holds.js";
-import { loadPauses, type Pause } from "../braids/pauses.js";
+import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
 import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import { readPlans, type PlanRead } from "./plans.js";
@@ -222,7 +222,11 @@ const keyOf = (root: string, code: string, reader: Reader): string => `${root}\n
 /** Whether the asking braid of `r` is held or paused now: a record in `.braid/pauses.json`, or a hold an older plan file still sets (`holdsOf`). */
 export async function pausedNow(root: string, r: Pick<Request, "id">): Promise<boolean> {
   const braid = askingBraid(r);
-  const records = loadPauses(root).pauses;
+  const records = knownPauses(root).pauses;
+  // An unreadable hold file is unknown: nobody is woken (0086/F).
+  if (records === null) {
+    return true;
+  }
   if (records.some((p) => p.braid === braid)) {
     return true;
   }

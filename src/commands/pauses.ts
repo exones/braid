@@ -1,21 +1,29 @@
 // `braid pause <number>` and `braid resume <number>`: the coordinator (or the PM) records that a braid waits for a
 // provider's usage window, and clears it. The store is src/braids/pauses.ts; the values come from `braid limits`.
 import { join } from "node:path";
-import { loadKnownBraids } from "../braids/branches.js";
+import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
 import { threadShort } from "../braids/logs.js";
-import { goBraid, goProgramme, holdBraid, holdProgramme, holdsAt, openBraids, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
-import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, reasonOf, setPause, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
-import { readPlansSync } from "../board/plans.js";
+import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsAt, openBraids, planHeldOf, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
+import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
+import { readGithub, runGh, type GhRunner } from "../board/github.js";
+import { sendGo } from "../board/holding.js";
+import { readInputs, readStartContext } from "../board/inputs.js";
+import { deriveBoard } from "../board/model.js";
+import { readPlans, readPlansSync } from "../board/plans.js";
 import { pauseView, statusLine } from "../board/pause.js";
 import { resumePauses, type ResumeItem } from "../board/resume.js";
-import { runT3, type T3Runner } from "../board/t3.js";
+import { readSignals } from "../board/signals.js";
+import { readT3, runT3, type T3Runner } from "../board/t3.js";
+import { titleRepoName } from "../braids/title.js";
 import { UsageError } from "./braids.js";
 import { parse, str } from "./edit.js";
 
 export interface PauseOptions {
   /** Runs `t3` (the resume sends of `--limit`); the real CLI unless given. */
   readonly t3?: T3Runner;
+  /** Runs `gh` (`braid pause --all` reads which braids are Done); the real CLI unless given. */
+  readonly gh?: GhRunner;
   /** T3's caches folder; defaults to `$T3CODE_HOME/caches`, else `~/.t3/caches`. */
   readonly caches?: string;
   readonly now?: Date;
@@ -214,6 +222,79 @@ function holdProgrammeCommand(root: string, slug: string, positionals: readonly 
   return `${lines.join("\n")}\n`;
 }
 
+const PAUSE_ALL_USAGE = 'usage: braid pause --all --hold "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan has its threads told too, but the plan\'s hold stays and Go all doesn\'t release it)';
+const ALL_HOLDS_USAGE = "usage: braid resume --all-holds  (Go all: releases only the holds Hold all made, and sends their threads the go text)";
+
+/**
+ * Hold all in this repository (0086/F): records one hold per braid the board would hold (`holdAllView`: the board's own read), marked
+ * so Go all can release them; a braid with a hold of its own keeps it and gets Hold all as its second holder. The running board sends the hold texts and counts the `Held:` replies, as for any hold.
+ */
+export async function pauseAllCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
+  const { positionals, values } = parse("braid pause", args, { all: { type: "boolean" }, hold: { type: "string" }, "waits-for": { type: "string" }, thread: { type: "string" }, by: { type: "string" } });
+  const words = str(values, "hold")?.replace(/\s+/g, " ").trim();
+  if (positionals.length !== 0 || words === undefined || words === "") {
+    throw new UsageError(PAUSE_ALL_USAGE);
+  }
+  const who = (str(values, "by") ?? "user") as Holder;
+  if (!(HOLDERS as readonly string[]).includes(who)) {
+    throw new UsageError(`--by is ${HOLDERS.join(", ")}; got: ${who}`);
+  }
+  const thread = str(values, "thread") ?? "";
+  if (thread !== "" && threadShort(thread) === null) {
+    throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread}`);
+  }
+  const waitsFor = waitsForOf(values);
+  readablePauses(root);
+  const read = await readInputs({
+    braids: () => loadLiveBraids(root),
+    github: () => readGithub(root, options.gh ?? runGh, 0),
+    t3: () => readT3(root, { run: options.t3 ?? runT3 }),
+    signals: (github) => readSignals(root, github),
+    plans: () => readPlans(root),
+    start: () => readStartContext(root),
+  });
+  const view = deriveBoard(titleRepoName(root), read.braids, read.github, read.t3, read.sig, read.start).board.holdAll;
+  const blind = read.t3.status.state === "ok" ? "" : `warning: T3 isn't read (${read.t3.status.reason}): a braid with a running thread and no started item is not held\n`;
+  const kept = (braids: readonly string[]): string => (braids.length === 0 ? "" : `already held, they keep their own hold and Hold all holds them too: ${braids.join(", ")}\n`);
+  const out = view === undefined ? { held: [], joined: [] } : holdAll(root, [...view.braids, ...view.under], { words, who, waitsFor, thread, at: options.now ?? new Date() });
+  if (out.held.length + out.joined.length === 0) {
+    return `${blind}Hold all: no braid to hold; nothing changed\n`;
+  }
+  const held = out.held.length === 0 ? "Hold all: no braid newly held\n" : `Hold all: held ${out.held.join(", ")} (“${words}”${waitsFor === null ? "" : `; waits for ${waitsFor}`})\n`;
+  const planned = out.held.filter((b) => read.sig.planHeld?.has(b));
+  const plan = planned.length === 0 ? "" : `held by their plan too: ${planned.join(", ")}: their threads are told, the plan's hold stays and Go all doesn't release it\n`;
+  return `${blind}${held}${plan}${kept(out.joined)}the running board tells their threads and counts the Held: replies; braid resume --all-holds releases these\n`;
+}
+
+/** Go all in this repository (0086/F): clears the holds Hold all made, no other record, and sends the go texts through the seam. */
+export async function resumeAllHoldsCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
+  const { positionals, values } = parse("braid resume", args, { "all-holds": { type: "boolean" } });
+  if (positionals.length !== 0 || values["all-holds"] !== true) {
+    throw new UsageError(ALL_HOLDS_USAGE);
+  }
+  readablePauses(root);
+  const run = options.t3 ?? runT3;
+  // Read before the release: the go texts also reach each braid's coordinator, as T3 names it now.
+  const t3 = await readT3(root, { run });
+  const { released: gone, stays } = goAll(root);
+  if (gone.length + stays.length === 0) {
+    return "no hold made by Hold all; nothing changed\n";
+  }
+  const byPlan = planHeldOf(readablePauses(root), readPlansSync(root), options.now ?? new Date(), releasedIn(root));
+  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, stays, byPlan);
+  const free = out.braids.filter((b) => !out.stillHeld.includes(b));
+  const planned = out.braids.filter((b) => byPlan.has(b));
+  const lines = [
+    `released: ${free.length === 0 ? "none" : free.join(", ")}`,
+    ...(planned.length === 0 ? [] : [`stays held by its plan, nothing sent: ${planned.join(", ")}`]),
+    ...(stays.length === 0 ? [] : [`stays held by another hold: ${stays.join(", ")}`]),
+    `sent the go text to ${out.told.length} thread${out.told.length === 1 ? "" : "s"}`,
+    ...out.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}`),
+    ...gone.flatMap((p) => (p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`])),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
 /** `braid resume`: clears the braid's pause and prints what it cleared; a braid that isn't paused is left as it is. */
 /**
  * `braid resume <number> --limit` and `braid resume --limit --all` (0074/D): the board's one resume path. One braid: its limit record
@@ -228,7 +309,7 @@ export async function resumeLimitCommand(root: string, args: readonly string[], 
     throw new UsageError(RESUME_USAGE);
   }
   const now = options.now ?? new Date();
-  const records = loadPauses(root).pauses;
+  const records = readablePauses(root);
   // A hold outlives a limit pause (D90): a braid an older plan file still holds keeps its limit record until the hold goes.
   const planHeld = holdsAt(root, readPlansSync(root), now);
   let items: ResumeItem[];
@@ -282,16 +363,20 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
     if (positionals.length !== 0 || values["limit"] === true) {
       throw new UsageError(RESUME_USAGE);
     }
+    readablePauses(root);
     const plan = readPlansSync(root).find((p) => p.slug === programme)?.plan ?? null;
     const planHeld = plan !== null && planHoldReads(programme, plan, releasedIn(root));
     const gone = goProgramme(root, programme, options.now ?? new Date(), planHeld);
     const still = plan !== null && planSaysHeld(plan) ? " Its plan still says held: that no longer reads as a hold (a newer hold: would), and the PM should clear it (braid check --plan warns)." : "";
-    return gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${still}\n`;
+    const under = gone.filter((p) => p.heldAll !== undefined).map((p) => p.braid);
+    const all = under.length === 0 ? "" : ` Hold all still holds ${under.join(", ")} (braid resume --all-holds releases that).`;
+    return gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${all}${still}\n`;
   }
   if (positionals.length !== 1) {
     throw new UsageError(RESUME_USAGE);
   }
   const braid = braidOf(root, positionals[0], RESUME_USAGE);
+  readablePauses(root);
   const limitOnly = values["limit"] === true;
   const cleared = limitOnly ? clearPause(root, braid, (p) => reasonOf(p) === "limit") : (goBraid(root, braid, options.now ?? new Date()) ?? clearPause(root, braid));
   if (cleared === null && limitOnly && loadPauses(root).pauses.some((p) => p.braid === braid)) {
@@ -305,7 +390,8 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
   const plan = holdsAt(root, readPlansSync(root), now).get(braid)?.programme;
   const still = plan === undefined ? "" : `; the plan of pm/${plan} still holds it (braid resume --programme ${plan} lets go of that)`;
   if (cleared.reason === "hold") {
-    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${still}\n`;
+    const all = cleared.heldAll === undefined ? "" : "; Hold all still holds it (braid resume --all-holds releases that)";
+    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${all}${still}\n`;
   }
   const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
   return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`;

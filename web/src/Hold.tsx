@@ -17,14 +17,14 @@ export const PauseIcon = () => (
     <rect x="14" y="4.5" width="4" height="15" rx="1" />
   </svg>
 );
-const PlayIcon = () => (
+export const PlayIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M7 4.5v15l13-7.5z" />
   </svg>
 );
 
 /** The small 24 px icon button with its words in the tooltip (and its label on a phone). */
-function IconButton({ tip, tone, children, label }: { tip: string; tone: string; children: ReactNode; label: string }) {
+export function IconButton({ tip, tone, children, label }: { tip: string; tone: string; children: ReactNode; label: string }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
@@ -42,7 +42,7 @@ function IconButton({ tip, tone, children, label }: { tip: string; tone: string;
   );
 }
 
-function Shell({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+export function Shell({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40" />
@@ -55,7 +55,7 @@ function Shell({ title, sub, children }: { title: string; sub: string; children:
   );
 }
 
-const Alert = ({ children }: { children: ReactNode }) => <p role="alert" className="mt-3 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2.5 py-1.5 text-[13px] text-red-900">{children}</p>;
+export const Alert = ({ children }: { children: ReactNode }) => <p role="alert" className="mt-3 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2.5 py-1.5 text-[13px] text-red-900">{children}</p>;
 
 /**
  * Hold (⏸): the form, then `hold` with `{ project, ...body, words, waitsFor }`. `tip` is the tooltip ("Hold: stop this braid's
@@ -115,6 +115,7 @@ interface GoReply {
   readonly told?: readonly { item: string; kind: string }[];
   readonly failed?: readonly { item: string; kind: string; reason: string }[];
   readonly limits?: readonly string[];
+  readonly stillHeld?: readonly string[];
 }
 
 /** A Go just sent, per card (`project/id` or `project/programme`): kept in the page until a thread of it works again (frame 4f). */
@@ -123,6 +124,8 @@ export interface GoSent {
   readonly told: number;
   readonly failed: readonly string[];
   readonly limits: readonly string[];
+  /** Braids another hold keeps held. */
+  readonly stillHeld: readonly string[];
 }
 const goSent = new Map<string, GoSent>();
 /** How long "Go sent" stays at most when no thread starts working. */
@@ -160,7 +163,7 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt }:
     setError(null);
     try {
       const out = await postAction<GoReply>("go", { project, ...b });
-      goSent.set(key, { at: Date.now(), told: out.told?.length ?? 0, failed: (out.failed ?? []).map(who), limits: out.limits ?? [] });
+      goSent.set(key, { at: Date.now(), told: out.told?.length ?? 0, failed: (out.failed ?? []).map(who), limits: out.limits ?? [], stillHeld: out.stillHeld ?? [] });
       refresh();
       if ((out.failed ?? []).length > 0) {
         setFailed(out.failed ?? []);
@@ -209,7 +212,7 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt }:
   );
 }
 
-function ThreadLink({ t }: { t: HoldingThread }) {
+export function ThreadLink({ t }: { t: HoldingThread }) {
   const name = t.kind === "pm" ? "PM" : `${t.item} ${t.kind}`;
   return t.link === null ? (
     <span className="mr-1 inline-block rounded border border-slate-200 bg-white px-1.5 text-[11.5px] text-slate-700">{name}</span>
@@ -271,6 +274,7 @@ export function GoSentLine({ sent }: { sent: GoSent }) {
     <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${sent.failed.length > 0 ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
       <b>Go sent</b> at {at} to {sent.told} thread{sent.told === 1 ? "" : "s"}
       {sent.failed.length > 0 && <div>Not told: {sent.failed.join(", ")}: tell them from their threads</div>}
+      {sent.stillHeld.length > 0 && <div>Still held by another hold: {sent.stillHeld.join(", ")}</div>}
       {sent.limits.length > 0 && <div>Still paused for {sent.limits.join(", ")} until its resume</div>}
       <small className="mt-px block text-[11px] text-slate-500">{sent.failed.length > 0 ? "the line stays an hour" : "the line goes when a thread starts working"}</small>
     </div>

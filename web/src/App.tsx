@@ -12,6 +12,7 @@ import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProj
 import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks } from "../../src/board/model.ts";
 import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
+import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
 import type { ProgrammeResume } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
@@ -975,8 +976,8 @@ function BraidHoldGo({ braid }: { braid: TaggedCard }) {
     ["Reason", hold.words === null ? "the plan says held" : `“${hold.words}”`],
     ...(hold.waitsFor === null ? [] : [["Waits for", hold.waitsFor] as [string, ReactNode]]),
     ...(record.programme === undefined ? [] : [["Programme", `held with ${record.programme}: this Go releases ${braid.id} only`] as [string, ReactNode]]),
-    ["Sends to", `the coordinator${told > 0 ? ` and ${told} thread${told === 1 ? "" : "s"}` : ""}${hold.holding.pm || braid.programme !== null ? ", and the PM" : ""}: a go text`],
-    ["Then", `the hold record is cleared and the card returns to its lane${hold.holding.limit === null ? "" : `; the pause for ${hold.holding.limit} stays until its own resume`}`],
+    ["Sends to", record.heldAll !== undefined ? "nobody: Hold all still holds the braid" : `the coordinator${told > 0 ? ` and ${told} thread${told === 1 ? "" : "s"}` : ""}${hold.holding.pm || braid.programme !== null ? ", and the PM" : ""}: a go text`],
+    ["Then", record.heldAll !== undefined ? "this hold is cleared; Hold all still holds the braid, and no go text is sent" : `the hold record is cleared and the card returns to its lane${hold.holding.limit === null ? "" : `; the pause for ${hold.holding.limit} stays until its own resume`}`],
   ];
   return (
     <GoButton
@@ -1104,6 +1105,11 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
           <span className="text-xs text-slate-500">
             {braid.done}/{braid.total}
           </span>
+        </div>
+      )}
+      {braid.holdFile !== undefined && (
+        <div role="note" title={braid.holdFile} className="mt-1.5 rounded-md border-l-[3px] border-red-600 bg-red-50 px-1.5 py-1 text-[12.5px] leading-snug text-red-900">
+          <b>⚠ Hold file unreadable</b>: whether this braid is held is unknown; nothing is released or sent
         </div>
       )}
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} />}
@@ -2817,6 +2823,7 @@ export function App() {
   const remoteNow = all.state === "ready" && all.data.remote;
   const [limitsOpen, setLimitsOpen] = useState(false);
   const toggleLimits = () => setLimitsOpen(!limitsOpen);
+  const [holdAllOpen, setHoldAllOpen] = useState(false);
   const now = new Date();
   return (
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
@@ -2830,6 +2837,7 @@ export function App() {
           {single !== undefined && <span className="text-slate-500 max-md:hidden">Each braid sits in the lane where it needs you most. · {single.repo} · braids/</span>}
           {several && <span className="text-slate-500 max-md:hidden">Each braid sits in the lane where it needs you most.</span>}
           <span className="flex-1" />
+          {all.state === "ready" && <HoldAllButton infos={infos} onHeld={() => setHoldAllOpen(true)} />}
           {limits !== null && <LimitChips view={limits} now={now} onOpen={toggleLimits} />}
           {t3 != null && (
             <span className="flex items-center gap-1.5 max-md:hidden">
@@ -2844,7 +2852,7 @@ export function App() {
           <span className="text-xs text-slate-500">
             {all.state === "ready" && <StaleMarker at={all.at} />}
             {pauseNotes.map((i) => (
-              <b key={i.name} title={i.pausesNote ?? ""} className="text-amber-700">.braid/pauses.json{several ? ` of ${i.name}` : ""} could not be read: no pauses shown · </b>
+              <b key={i.name} title={i.pausesNote ?? ""} className="text-amber-700">.braid/pauses.json{several ? ` of ${i.name}` : ""} could not be read: who is held is unknown · </b>
             ))}
             {notes.length > 0 ? `${notes.join(" · ")} · ` : ""}refreshes every 30 s
           </span>
@@ -2879,6 +2887,7 @@ export function App() {
             <b>The latest read failed:</b> {single.failure}. {single.readAt === null ? "No board has been read yet." : `This is the board read ${ageOf(single.ageMs)} ago.`}
           </div>
         )}
+        {all.state === "ready" && <HoldAllBanner infos={infos} open={holdAllOpen} setOpen={setHoldAllOpen} />}
         {!route.inbox && all.state === "ready" && <PhoneSwitch view={view} setView={setView} waiting={waiting.length} escalated={waiting.some((q) => q.rank === "escalated")} />}
         {route.inbox ? (
           <Status loaded={all}>{() => <InboxPage inbox={inbox} />}</Status>

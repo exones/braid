@@ -5,8 +5,8 @@
 // the seam itself: to the threads that were told of the hold, the braid's coordinator and its PM (the user's Go outranks the PM's
 // hold, Q6). A send that fails is in the reply, never hidden. Go is the only board action that clears a hold.
 import { UsageError } from "../commands/braids.js";
-import { goBraid, goProgramme, holdBraid, holdProgramme, holdsOf, openBraids, planHoldReads, releasedIn, type HoldInput } from "../braids/holds.js";
-import { loadPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
+import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsOf, openBraids, planHeldOf, planHoldReads, releasedIn, type HoldInput } from "../braids/holds.js";
+import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { holderOf } from "./pause.js";
 import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
@@ -37,17 +37,31 @@ export interface GoReply {
   readonly failed: readonly (Told & { readonly reason: string })[];
   /** The providers whose limit pause stays after the Go. */
   readonly limits: readonly string[];
+  /** Braids another hold keeps held: no go text went for them (0086/F). */
+  readonly stillHeld: readonly string[];
 }
 
-/** Which braid or programme a body names; a refusal otherwise. */
-function targetOf(b: Json, verb: string): { readonly braid: string } | { readonly programme: string } {
+/** The records a Hold or a Go decides on: refused, in words, while the hold file is unreadable (0086/F). */
+export function recordsFor(root: string, verb: string): readonly Pause[] {
+  const { pauses, note } = knownPauses(root);
+  if (pauses === null) {
+    throw new UsageError(`${verb}: the hold file is unreadable, so nothing changed: ${note}. Repair the file, then try again`);
+  }
+  return pauses;
+}
+
+/** Which braid, programme, or all of the project's (Hold all and Go all, 0086/F) a body names; a refusal otherwise. */
+function targetOf(b: Json, verb: string): { readonly braid: string } | { readonly programme: string } | { readonly all: true } {
+  if (b["all"] === true) {
+    return { all: true };
+  }
   if (typeof b["braid"] === "string" && /^\d{4}$/.test(b["braid"])) {
     return { braid: b["braid"] };
   }
   if (typeof b["programme"] === "string" && b["programme"] !== "") {
     return { programme: b["programme"] };
   }
-  throw new UsageError(`${verb} needs { braid } (a braid number) or { programme } (a programme's slug)`);
+  throw new UsageError(`${verb} needs { braid } (a braid number), { programme } (a programme's slug) or { all: true }`);
 }
 
 /** The plan of a programme, refused when it isn't there or can't be read. */
@@ -60,7 +74,9 @@ function planOf(plans: readonly PlanRead[], slug: string, verb: string): NonNull
 }
 
 /**
- * Hold (0086/E): `{ braid | programme, words, waitsFor? }`. The reason is required. A braid that is Done, already held, or not on
+ * Hold (0086/E): `{ braid | programme | all, words, waitsFor? }`. `all` (0086/F) holds every braid of the project that the board's
+ * `holdAll` view lists (not Done, with a started item or a running thread; one with a recorded hold keeps it and gets Hold all as its
+ * second holder; one held only by a plan has its threads told and keeps the plan's hold). The reason is required. A braid that is Done, already held, or not on
  * the board is refused; so is a programme already held or with no open braid. Recorded as the user's hold with no thread of its own,
  * so the steerer tells every thread, the coordinator and the PM.
  */
@@ -78,8 +94,19 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
     }
     const at = now();
     const plans = await readPlans(root).catch(() => []);
-    const holds = holdsOf(loadPauses(root).pauses, plans, at, releasedIn(root));
+    const holds = holdsOf(recordsFor(root, "Hold"), plans, at, releasedIn(root));
     const h: HoldInput = { words, who: "user", waitsFor: waits === "" ? null : waits, thread: "", at };
+    if ("all" in target) {
+      const view = (board === undefined ? null : await board())?.holdAll;
+      if (view === undefined) {
+        throw new UsageError("Hold all: the board has not read this project yet; try again");
+      }
+      const out = holdAll(root, [...view.braids, ...view.under], h);
+      if (out.held.length + out.joined.length === 0) {
+        throw new UsageError("Hold all: no braid here to hold (none is started or running, or Hold all holds them already)");
+      }
+      return { ok: true, braids: out.held, kept: out.joined, limit: null };
+    }
     if ("braid" in target) {
       const data = board === undefined ? null : await board();
       const card = data?.braids.find((c) => c.id === target.braid);
@@ -143,10 +170,19 @@ const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? [
  * The go texts of these released holds (0086/E), sent through the seam: each counted thread that was told of the hold (not one whose
  * send failed) and the braid's coordinator get theirs; each PM, the programme's or the one whose plan lists the braid, one text.
  */
-export async function sendGo(t3: T3Runner, root: string, gone: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null): Promise<GoReply> {
+export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], byPlan: ReadonlySet<string> = new Set()): Promise<GoReply> {
+  // A hold given over a Hold all hold, or a braid its plan still holds: it stays held, so nobody is told they are free (0086/F).
+  const holds = (p: Pause): boolean => p.heldAll !== undefined || byPlan.has(p.braid);
+  const gone = released.filter((p) => !holds(p));
+  const stillHeld = [...new Set([...stays, ...released.filter(holds).map((p) => p.braid)])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];
   const send = async (t: Told, words: string): Promise<void> => {
+    // A hold file that stops reading while the go texts go out (0086/F): no further one is sent, and the reply says so.
+    if (knownPauses(root).pauses === null) {
+      failed.push({ ...t, reason: "the hold file is unreadable" });
+      return;
+    }
     const out = await deliver(t3, root, t.thread, words);
     if (out.ok) {
       told.push(t);
@@ -185,11 +221,11 @@ export async function sendGo(t3: T3Runner, root: string, gone: readonly Pause[],
     const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
     await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText(all, programme, "user", limited));
   }
-  return { ok: true, braids: gone.map((p) => p.braid), told, failed, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
+  return { ok: true, braids: released.map((p) => p.braid), stillHeld, told, failed, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
 /**
- * Go (0086/E): `{ braid | programme }`. A braid's Go clears its hold only (a programme's tagged hold on it too: "this braid only");
+ * Go (0086/E): `{ braid | programme | all }`. `all` (Go all, 0086/F) clears only the holds Hold all made. A braid's Go clears its hold only (a programme's tagged hold on it too: "this braid only");
  * a braid held only by its programme's older plan is refused with the programme named. A programme's Go clears every hold tagged with
  * it and, worked out here, a hold that is only in its plan (`planHeld`). A limit pause kept under a hold goes back and stays.
  */
@@ -198,9 +234,18 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     const target = targetOf(bodyOf(body), "go");
     const at = now();
     const plans = await readPlans(root).catch(() => []);
-    const records = loadPauses(root).pauses;
+    const records = recordsFor(root, "all" in target ? "Go all" : "Go");
     const holds = holdsOf(records, plans, at, releasedIn(root));
     const data = board === undefined ? null : await board();
+    // Read after the release: what a plan still holds then.
+    const byPlan = (): Set<string> => planHeldOf(recordsFor(root, "Go"), plans, at, releasedIn(root));
+    if ("all" in target) {
+      const gone = goAll(root);
+      if (gone.released.length + gone.stays.length === 0) {
+        throw new UsageError("Go all: no hold made by Hold all here");
+      }
+      return sendGo(t3, root, gone.released, null, snapshot(), data, null, gone.stays, byPlan());
+    }
     if ("braid" in target) {
       const h = holds.get(target.braid);
       if (h === undefined) {
@@ -213,7 +258,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       if (gone === null) {
         throw new UsageError(`Go: ${target.braid} is not held`);
       }
-      return sendGo(t3, root, [gone], null, snapshot(), data, null);
+      return sendGo(t3, root, [gone], null, snapshot(), data, null, [], byPlan());
     }
     const slug = target.programme;
     const plan = planOf(plans, slug, "Go");
@@ -224,6 +269,6 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     }
     const gone = goProgramme(root, slug, at, planHeld);
     const pm = data?.programmes.find((p) => p.slug === slug)?.thread ?? plan.thread ?? null;
-    return sendGo(t3, root, gone.length > 0 ? gone : before, slug, snapshot(), data, pm);
+    return sendGo(t3, root, gone.length > 0 ? gone : before, slug, snapshot(), data, pm, [], byPlan());
   };
 }

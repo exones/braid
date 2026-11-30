@@ -3,7 +3,7 @@
 // and the record is cleared once every send went through. A PM-run braid: the PM gets one message and resumes it with
 // `braid resume <number> --limit`, in its order. A send that fails stays pending on the record (`resuming.failedSince`), and the
 // acting board retries it at each refresh until it is delivered: there is no give-up. A hold is never touched.
-import { clearPause, patchPause, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
+import { clearPause, knownPauses, patchPause, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { deliver } from "./deliver.js";
 import { resumeAsk, resumeMessage } from "./steer.js";
 import type { T3Runner } from "./t3.js";
@@ -59,7 +59,11 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
     }
   };
   // Every resume text goes through the one delivery seam (src/board/deliver.ts), once per refresh: a failure is retried at the next.
+  // While the hold file is unreadable no resume text goes (0086/F): the braid may be held.
   const send = async (root: string, thread: string, text: string): Promise<string | null> => {
+    if (knownPauses(root).pauses === null) {
+      return "the hold file is unreadable";
+    }
     const out = await deliver(o.t3, root, thread, text, 1);
     return out.ok ? null : out.reason;
   };
