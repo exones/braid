@@ -36,6 +36,8 @@ Expected size: about 400 lines in 6 to 10 files, plus one short recording and it
 
 Wording for 8 and 9, the user: "you can call it a single-person dev machine, for now"; with "opinionated", for example "braid is an opinionated, single-person dev machine: one developer, many agents, one way of working." The worker may polish it, keeping both ideas and the "for now".
 
+10. The site's address is https://exones.io/braid/ (the braid's "Already decided"): add a canonical link and og:url with it, and use it wherever the page names its own address.
+
 For tone, the line the user quoted from Backlog.md: "The bottleneck is no longer writing code. It's your attention."
 
 Then: screenshots at desktop and 375 px, light and dark, and with reduced motion; a draft PR; stop with them as a proposal. Each verdict of the user goes into the log; when the user approves, the PR is made ready.
