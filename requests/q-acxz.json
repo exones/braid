@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-30T08:19:44.223Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T08:20:30.567Z",
+      "by": "pm",
+      "text": "A. Approve the three fields",
+      "reason": "Each field closes a reproduced lost or false hold, and keeping them on disk survives a board restart, which memory-only state would not. All three are additive and optional, the same pattern as the fields approved before."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T08:20:30.568Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
