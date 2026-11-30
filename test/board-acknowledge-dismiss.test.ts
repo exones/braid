@@ -22,7 +22,7 @@ const NOW = new Date("2026-11-28T12:00:00.000Z");
 const codeOf = (out: string): string => `q-${/^(?:[a-z]+-[a-z]+-|q-)([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
 const recordOf = (root: string, code: string): any => Rec.loadRecord(root).requests.find((r: any) => r.code === code);
 const nameOf = (root: string, code: string): string => Rec.handleOf(recordOf(root, code));
-const ask = (w: any, id: string, text: string, ...more: string[]): string => codeOf(Cmd.askCommand(w.root, [id, text, "--thread", ASKER, ...more], w.opts));
+const ask = (w: any, id: string, text: string, ...more: string[]): string => codeOf(Cmd.askCommand(w.root, ["--context", "Why.", id, text, "--thread", ASKER, ...more], w.opts));
 
 function sender() {
   const sent: { thread: string; text: string }[] = [];
