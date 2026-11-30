@@ -53,3 +53,15 @@ Decided: for the revision, the before and after sits right under the hero, then 
 ## 2026-11-29 23:45Z
 
 Found while writing the comparison: T3 Code has its own auto-resume after a usage limit (docs/board.md, "Provider limits"), so the page doesn't claim that only braid resumes; it says braid pauses agents before the limit.
+
+## 2026-11-30 00:24Z
+
+User's verdict on the revised mockups (polite-forest-v8ip), through the coordinator, in the user's words: "A: approved, go build the first version. Add one row to A day with braid: the board nudges an agent that is stuck, or that ended its turn without finishing the work, so nothing silently stops." The approval also covers rewording the Completion boxes from four animations to the rows and their moving crops.
+
+## 2026-11-30 00:24Z
+
+User's answers to the three open questions, through the coordinator, taking the PM's recommendations ("I like it ... go first version"): sleepy-magnet-i08y A, no main animation; green-forest-675k A, "Discipline, built in." with "Your agents work like a well-run team."; windy-lion-8zl1 B, plain CSS, no GSAP.
+
+## 2026-11-30 00:25Z
+
+Decided: the nudge row says what docs/board.md does, not more: the board nudges the coordinator or programme manager when nothing is running or asked, after ten minutes, and shows the stall ten minutes later; it never nudges an agent that is still running, so the page doesn't say "stuck". Its crop is the demo board's stalled programme card, with the board's nudge message set in HTML above it.

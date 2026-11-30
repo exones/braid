@@ -1,4 +1,4 @@
-// Mockup of the loops (the site uses GSAP): each .moving block steps through its frames, with dots and
+// Mockup of the loops (the site uses plain CSS animations): each .moving block steps through its frames, with dots and
 // Pause. ?still, reduced motion and print pin the frame named by data-still; without script all frames show.
 window.mountMoving = () => {
   const still = new URLSearchParams(location.search).has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;

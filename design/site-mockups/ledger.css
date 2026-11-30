@@ -87,6 +87,10 @@ section.tint { background: var(--surface); }
 .frames { display: grid; gap: 10px; }
 .stacked .frames > .frame { grid-area: 1 / 1; align-self: center; position: relative; }
 .stacked .frames > .frame:not(.on) { visibility: hidden; }
+.message { background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 12px 16px; font-size: 14px; }
+.message .from, .then { font-size: 12.5px; color: var(--muted); }
+.then { margin: 12px 0 8px; }
+.crop .message + .then + img { max-width: 340px; margin: 0 auto; }
 /* A phone push over the board. It looks like the phone's notification, so it has fixed light colours. */
 .push { position: absolute; left: 10px; right: 10px; top: 10px; background: #FFFFFF; color: #082A48; border-radius: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .35); padding: 12px 16px; font: 14px/1.45 system-ui, sans-serif; }
 .push .from { font-size: 12px; color: #5A6B80; }
@@ -134,17 +138,11 @@ footer img { width: 220px; }
   .compare p + p::before { content: "With braid: "; color: var(--accent); font-weight: 600; }
 }
 
-/* The sheet of options and states (frames.html) */
+/* The sheet of moving frames and switch states (frames.html) */
 .sheet { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
 .sheet h3 { margin: 28px 0 6px; }
 .sheet .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 12px; }
-.strip { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-.strip li { background: var(--surface); border: 2px solid var(--line); border-radius: 14px; padding: 14px; font-size: 14px; }
-.strip li.on { border-color: var(--accent); }
-.strip li b { display: block; color: var(--accent); font-size: 13px; }
-.strip li.needs { background: var(--needs-bg); border-color: var(--needs); }
-.strip li.needs b { color: var(--needs); }
 .swatch-bar { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }
 .swatch-bar .top-bar { border: 0; padding: 12px 0; gap: 12px; }
 .swatches { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 12px 20px; align-items: center; margin: 8px 0 14px; }
-@media (max-width: 900px) { .swatches, .sheet .three, .strip { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .swatches, .sheet .three { grid-template-columns: minmax(0, 1fr); } }

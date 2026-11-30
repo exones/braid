@@ -31,6 +31,7 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 - The user's verdict on the mockups (busy-tiger-llo6, in full in `braid decisions 0089/B`): a calm hero (badge, headline, one short line, two buttons), with the preview note, Git line and install further down; the diagram scenes and the T3-and-board picture replaced by alternating rows of a short text and a zoomed-in crop of the real board (demo data), told from the visitor's side as their day with braid; whether one main animation stays is the worker's proposal, the user's decision; Ledger, the switch, the early preview, the merge copy, GSAP and looping with Pause stand.
 - Added by the user: "it should be very clear what it gives to the user compared to just working with Claude Code or with T3": a fair before and after, early on.
 - Added by the user: braid "introduces discipline and makes a stable development framework": a visible place with a real crop, heading "Discipline, built in.", line "Your agents work like a well-run team.", without "stable" or any claim about braid's maturity.
+- The approval (polite-forest-v8ip) adds one row to "A day with braid": the board nudges an agent that stops or ends its turn unfinished. Answered after it: no main animation (sleepy-magnet-i08y), "Discipline, built in." (green-forest-675k), plain CSS without GSAP (windy-lion-8zl1).
 
 ## Already decided
 
@@ -44,22 +45,13 @@ Expected size: about 600 lines in 4 to 8 files (HTML and SVG), plus a few PNG re
 
 ## Completion
 
-- [x] `design/site-mockups/directions.html` shows 2 or 3 directions (name, mood, light and dark palette with hex and checked contrast, typefaces with licences, a hero and a board card each), and the user's pick is in the log
-- [ ] `design/site-mockups/` shows the whole page, in the picked direction,, desktop and phone width, light and dark, with the approved copy
-- [ ] Each of the four animations has its key frames as stills with a caption per frame
-- [x] The board pictures come from the demo board or `docs/images/`
-- [ ] The user's verdicts are in the item's log, and the mockups match the last one
+Reworded as the user approved with polite-forest-v8ip: the four animations became rows of text and board crops.
+
+- [x] `design/site-mockups/directions.html` showed 2 or 3 directions (name, mood, light and dark palette with hex and checked contrast, typefaces with licences, a hero and a board card each), and the user's pick is in the log (met at b809e4ff; the file is superseded)
+- [x] `design/site-mockups/` shows the approved layout (calm hero, the before and after with Claude Code and T3 Code, the discipline block, "A day with braid" with the nudge row, the early-preview and install block, "Not …", footer), in Ledger, desktop and phone width, light and dark, with the theme switch
+- [x] Each moving crop has its key frames as stills with a caption per frame
+- [x] The board pictures are crops from the demo board; what is added to them is named
+- [x] The user's verdicts are in the item's log, and the mockups match the last one
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [x] The gate command from BRAID.md passes
 - [x] report.md written: what changed, why, validation, anything open
-
-## Plan
-
-Step 1 (done): three directions; the user picked A, Ledger, light and dark (ancient-kitten-0coy).
-
-Step 2:
-1. `design/site-mockups/page.html` (the whole page, approved copy), `frames.html` (every key frame with a caption, and the main animation's reduced-motion still), sharing `ledger.css` and `stages.js` (draws a frame), so both show the same drawings. The page also steps through the frames, as a sample of the rhythm.
-2. Board pictures from `docs/images/`. PNGs: page at 1280 and 390 px, light and dark; the frame sheets.
-3. Reviewer polish from PR 419: spread the main animation's last 2 s; the merge copy; say which state the reduced-motion still shows.
-4. Remove `directions.html`, its PNGs and the unpicked fonts; `design/site-mockups/README.md` keeps the Ledger tokens and contrast.
-5. Gate, report, push to PR 422, stop for the user's review.

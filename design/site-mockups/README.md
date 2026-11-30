@@ -5,15 +5,15 @@ Drafts of the one-page braid website, in the direction the user picked, **A "Led
 | File | What it shows |
 | --- | --- |
 | [page.html](page.html) | The whole page: a calm top, "why add braid", the discipline row, a day with braid as alternating text and crops, then try it. Two crops loop; `?still` pins one frame of each, as in the renders. |
-| [frames.html](frames.html), [frames.png](frames.png) | The frames of the two moving crops, the optional day strip (not on the page), and the theme switch states. |
-| `ledger.css`, `moving.js`, `theme.js` | Colours and layout; the loops (the site uses GSAP); the theme switch. |
+| [frames.html](frames.html), [frames.png](frames.png) | The frames of the two moving crops, each with a caption, and the theme switch states. |
+| `ledger.css`, `moving.js`, `theme.js` | Colours and layout; the loops (the site uses plain CSS animations, no third-party script); the theme switch. |
 | `crops/` | Zoomed-in crops of the real board, see below. |
 | [page-desktop-light.png](page-desktop-light.png), [page-desktop-dark.png](page-desktop-dark.png) | The page at 1280 px. |
 | [page-phone-light.png](page-phone-light.png), [page-phone-dark.png](page-phone-dark.png) | The page at 390 px. |
 
 ## Crops
 
-Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projects=demo`), never a real board. Two things are added to what the board shows: "(recommended)" on one option of the sample question (agents write it into the option; the demo's text has none), and the push notification, which is drawn in HTML with the title and text the board's push has. The board has no dark theme, so the crops stay light in the dark page.
+Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projects=demo`), never a real board. Three things are not the board's own screen: "(recommended)" on one option of the sample question (agents write it into the option; the demo's text has none), the push notification, drawn in HTML with the title and text the board's push has, and the nudge message above `stalled.png`, set in HTML from the text the board sends (`src/board/nudge.ts`). The board has no dark theme, so the crops stay light in the dark page.
 
 | Crop | What it is | Retake when 0086 lands |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projec
 | `limit-card.png` | A card paused for a usage limit | yes: paused cards and the Held lane |
 | `review.png` | The To Review lane with a merge waiting | yes: the lane tabs are in it |
 | `decided.png` | Two decided questions | no |
+| `stalled.png` | A programme card the board calls stalled (desktop panel) | no |
 
 ## Theme
 
