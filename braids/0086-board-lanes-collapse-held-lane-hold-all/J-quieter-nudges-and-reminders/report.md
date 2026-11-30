@@ -27,7 +27,7 @@ Differences from the mockups (frame 10): no "usual: up to" figure and no start-t
 
 Docs updated: `docs/board.md` (Long turn, Waiting on its own PR, reminders, notifications), `docs/cli.md` (`braid long`, `braid notify send`), CLI help, `docs/braids-format.md`, `docs/getting-started.md`, `README.md`, `docs/decisions.md` (D0086.3 to D0086.5; D70, D92, D93, D100 changed).
 
-Size: about 660 changed lines in `src` and `web` (23 files) and 400 in tests, against the brief's estimate of about 450 in 12 files.
+Size: about 570 changed lines in `src` and `web` (22 files) and 400 in tests, against the brief's estimate of about 450 in 12 files.
 
 Open: nothing.
 
