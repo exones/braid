@@ -38,6 +38,7 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 - Design direction first, the user (through the PM): "first of all I need the direction for the overall design in terms of colors and typography, and then we can go to mockups." 0089/B starts with that step.
 - Design direction: the user picked A, Ledger, in both light and dark (ancient-kitten-0coy), and added a light/dark switch in the header: "Switch would be nice". The page follows the system setting by default; the switch overrides it and is remembered; with no script the system setting applies.
 - Early preview, the user's addition (through the PM): "for the site let's be honest that it's an early preview". "Early preview" is said clearly near the top (a badge or line by the headline, not only in the footer), with one short, plain note: it works and the author uses it daily; expect rough edges and changes; install from the repository, with no npm release yet. No claim of stability or production readiness anywhere.
+- The mockups, the user's answer polite-forest-v8ip (2026-11-30): "A: approved, go build the first version. Add one row to A day with braid: the board nudges an agent that is stuck, or that ended its turn without finishing the work, so nothing silently stops." It replaces the four animations with the checkerboard of board crops (busy-tiger-llo6) and rewrites the Completion boxes to match. Still with the user when this was written: the main animation (sleepy-magnet-i08y), the discipline heading (green-forest-675k), GSAP or plain CSS (windy-lion-8zl1); 0089/C follows their answers.
 - Nothing is published, deployed or announced; no repository setting changes.
 - The user's rule (through the PM, 2026-11-29): never go to the F: drive. No reads, listings, temp or gate folders, writes or deletes there; every temp folder stays on C: (the default temp folder, or the worktree). F:raid-gate-tmp-0089A is the user's to remove.
 - The site lives in `site/` only. Brand colours, logo and icons come from `design/` (tokens, SVG logo, favicon), copied into `site/` so the page needs nothing outside its folder.
@@ -54,7 +55,7 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 ## Completion
 
 - [ ] `site/index.html` is one self-contained static page (HTML, CSS, SVG and the vendored local GSAP file; no build step, nothing loaded from another host) with the six sections of the approved outline and the copy the user approved
-- [ ] The four animated sequences (the main schema and three scenes) run on made-up data, and with reduced motion each shows as a still, readable sequence of frames
+- [ ] The page follows the approved mockups (polite-forest-v8ip): a calm hero, the before/after with Claude Code and T3 Code, the discipline block and the "A day with braid" rows, each a problem and a crop of the demo board; the moving crops run on made-up data, and with reduced motion each shows as a still
 - [ ] The page reads well at phone width and desktop width, in light and dark
 - [ ] The board and phone pictures come from the demo board, not the user's real board
 - [ ] "Early preview" shows by the headline with its short note, and the page claims no stability or production readiness

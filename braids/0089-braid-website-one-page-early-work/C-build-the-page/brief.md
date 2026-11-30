@@ -9,13 +9,13 @@ order: 30
 
 ## Goal
 
-Build the braid website as the user approved it in the mockups (0089/B): one self-contained static page in `site/` with its four animations, the board and phone pictures, the donation buttons as placeholders and `.github/FUNDING.yml`, plus a check in the gate that keeps the page self-contained.
+Build the braid website as the user approved it in the mockups (0089/B): one self-contained static page in `site/` with the approved layout (calm hero, the before/after with Claude Code and T3 Code, the discipline block, the "A day with braid" rows of problem and demo-board crop, the early-preview and install block), its moving crops, the donation buttons as placeholders and `.github/FUNDING.yml`, plus a check in the gate that keeps the page self-contained.
 
 Expected size: about 900 lines in 6 to 10 files, plus pictures.
 
 ## Start here
 
-- `design/site-mockups/` and the 0089/B log: the approved mockups and the user's verdicts.
+- `design/site-mockups/` (page.html, its README and the crops) and the 0089/B log and report: the approved mockups and the user's verdicts; `braid decisions 0089` for every answer, including the three answered after the mockups (the main animation sleepy-magnet-i08y, the discipline heading green-forest-675k, GSAP or plain CSS windy-lion-8zl1).
 - 0089/A's `skeleton.md`: the copy, the storyboards and the animation note.
 - `scripts/Verify.ps1`, `scripts/Test-Pester.ps1`, `test/pester/`: the gate, and where a new Pester suite goes (AGENTS.md).
 
@@ -39,8 +39,8 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 
 ## Completion
 
-- [ ] `site/index.html` matches the approved mockups: six sections, the approved copy, the four animations on made-up data
-- [ ] With reduced motion each animation is a still sequence of frames; the page reads well at 375 px and desktop width, light and dark (screenshots in the PR)
+- [ ] `site/index.html` matches the approved mockups (polite-forest-v8ip) with the answers after them: the layout, the approved copy, every "A day with braid" row with its crop, including the nudge row
+- [ ] The crops are the demo board's, compressed to the picture budget; with reduced motion each moving crop is a still; the page reads well at 375 px and desktop width, light and dark (screenshots in the PR)
 - [ ] The page works opened from disk and loads nothing from another host (the GSAP file is local); the Pester suite checks it and runs in the gate
 - [ ] GSAP's licence notice ships next to the vendored file
 - [ ] The header's light/dark switch overrides the system setting and is remembered across visits; with script off, or storage blocked, the page follows the system setting
