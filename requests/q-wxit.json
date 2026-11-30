@@ -1,0 +1,23 @@
+{
+  "code": "q-wxit",
+  "item": "0090",
+  "kind": "review",
+  "text": "review PR #432 at a9c0f87",
+  "context": "Project braid (programme pm/autonomous-dev-machine, row P41). Braid 0090 \"Agents keep a running log and back their claims\" is one story changing only skill and docs text: claims backed by evidence, a \"Proof:\" line under every Completion box designed at planning (one line for simple code), a stand-up log rule with labelled entries, and report.md sections \"## Verified\" and \"## Assumed or not checked\" (the markers braid 0091 will check).\n\nThis is the handover again after the PM's live check sent back four wording fixes (gate results vs the never-log list, one term for the readiness table, labelled verdict and closing log entries, the docs claim about box counting). All four are fixed; a light re-check of that round found nothing blocking, and its two small factual follow-ups (the template and decision D0090.1 now allow report.md's Verified as the place for a command and its output; one Verified pointer now names a braid recap run) were read by the coordinator. CI is green on both checks at the handed-over head; the worker's gate passed (1,004 tests, 0 failed).\n\nIt changes skills, so the merge into main is the user's after the PM's check. Merging unblocks 0091.",
+  "words": "giant tractor",
+  "by": "coordinator",
+  "thread": "mcp:80577d40-c27c-4611-ba0e-f597a8d80cfd",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:432",
+  "pr": 432,
+  "head": "a9c0f871140436fb0a66efd3e1ac1210e0595b46",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T23:13:56.881Z",
+      "by": "coordinator"
+    }
+  ]
+}
