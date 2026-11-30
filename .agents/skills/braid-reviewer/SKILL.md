@@ -28,7 +28,7 @@ Review someone else's PR with fresh eyes, report once, and stop.
 - Skip style and preexisting problems; list a repeated problem once with all its places; say what you could not check.
 - Beyond that re-run of a Verified claim, run code only to confirm a suspicion. CI results on the PR are the evidence (`gh pr checks <pr>`); with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
-**Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a setup fingerprint, or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
+**Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
 **Decided:** for each `Decided:` entry of the item (`braid decisions <number>`), say whether it is within the preset; one that isn't goes under Needs the user with its case.
 

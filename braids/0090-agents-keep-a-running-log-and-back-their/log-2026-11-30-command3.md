@@ -41,3 +41,7 @@ Measured: the stage lines by their first words (Select-String -SimpleMatch): bra
 ## 2026-11-30 21:40Z
 
 Measured: the gate after the re-check fixes (`npm run verify`, working tree on top of 4263a405): exit 0 in 496 s; 1,004 tests, 1,003 pass, 0 fail, 1 skipped.
+
+## 2026-11-30 22:14Z
+
+Decided: a converge-loop verdict is logged as `Decided:` with the user's verdict in their words, because it is a choice between real options and `braid decisions` then lists it for the recap, instead of `Found:` (not a finding about the code) or a new label (the log rule names a fixed set). The goal's closing entry is `Found:` (what it delivered, what stays open).

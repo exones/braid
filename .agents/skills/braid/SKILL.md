@@ -189,7 +189,7 @@ A story is finished when the user merges its PR.
 A goal, when every strand reads Done in `braid status <number>` (the docs strand, if planned, included):
 
 1. Run `braid wait <number> --timeout 0.25` (exits as in "Accept and hand over" step 3). Merge `main` into the braid branch, open one PR from it into `main` and watch it.
-2. In one commit, tick the braid's boxes that now hold, write its `report.md` naming any box left open and why, with `## Verified` and `## Assumed or not checked` (the brief template), and add a closing log entry.
+2. In one commit, tick the braid's boxes that now hold, write its `report.md` naming any box left open and why, with `## Verified` and `## Assumed or not checked` (the brief template), and add a closing `Found:` log entry: what the goal delivered and what stays open.
 3. Take the PR through "Accept and hand over" as a story of the braid's tier: review, facts, checks, capture, accept and hand over; unwatch it at the handover.
 4. Wait for the user, unless the preset let you merge it. The merge finishes the goal: don't commit or open a PR after it.
 
