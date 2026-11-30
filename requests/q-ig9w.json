@@ -23,6 +23,19 @@
       "event": "opened",
       "at": "2026-11-30T14:03:43.845Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T14:04:38.320Z",
+      "by": "pm",
+      "text": "A. Fourth round, plan-held threads told",
+      "reason": "A lost hold and an 'All held' shown while threads still work are exactly what 0086 must close; each fix is small and tested. Plan-held braids' threads are told and counted, but Hold all neither takes them over nor releases them with Go all, which keeps the PM's plan hold intact."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T14:04:38.321Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
