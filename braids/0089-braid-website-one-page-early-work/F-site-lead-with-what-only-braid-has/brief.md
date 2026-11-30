@@ -19,7 +19,7 @@ Expected size: about 400 lines in 6 to 10 files, plus one short recording and it
 - `braid decisions 0089`: every answer so far; the copy rules (early preview, no stability claims, the merge copy, the narrowed board claims).
 - `docs/board.md` (requests, pushes over Tailscale and ntfy, limits and pauses, nudges and stalls, `--demo`), `docs/autonomy.md` (presets), the braid-pm skill (`.agents/skills/braid-pm/SKILL.md`: the PM, its live check, merges), `README.md`.
 - `design/source/build/site-crops.mjs`: how the crops are retaken from `braid board --demo`.
-- The PM holds the full competitor report; ask the coordinator for it if a point below needs it.
+- The PM's competitor report, `~/.braid/artifacts/braid/0089/competitors.md` (on this machine): read-only context, not to be published or committed; its quotes were verified as of 2026-11-30.
 
 ## Change
 
@@ -30,6 +30,9 @@ Expected size: about 400 lines in 6 to 10 files, plus one short recording and it
 5. Proof it is used: link the repository's `braids/` folder, and give real numbers (braids done, PRs merged), counted from the repository and GitHub at build time, with the date and the command used in report.md. No invented or rounded-up figures.
 6. A short looping recording of the real demo board (`braid board --demo`, made-up data, never the user's real board) near the top: WebM or MP4 (or an animated WebP), muted, looping, with a still poster that shows with reduced motion and without autoplay. Commit the script that records it, next to `site-crops.mjs`, so it can be retaken after 0086 merges.
 7. Where it runs and what it costs (free, MIT, your machine, your accounts) moves higher up.
+
+8. Opinionated, said plainly (the user: "we can be honest that braid is an opinionated agent orchestrator"), near the top or in the "what it is" part: braid has one way of working (brief, own branch, gate, review, PR, decisions in Git), and you adopt it; not a blank canvas.
+9. Not for teams yet (the user: "I agree it's not for teams, for the moment"): built for one developer running many agents; said with the "what it isn't" lines and in the comparison.
 
 For tone, the line the user quoted from Backlog.md: "The bottleneck is no longer writing code. It's your attention."
 
@@ -56,6 +59,8 @@ Then: screenshots at desktop and 375 px, light and dark, and with reduced motion
 - [ ] The `braids/` folder is linked and the numbers are real, with how and when they were counted in report.md
 - [ ] A looping recording of the demo board near the top, with a poster for reduced motion, within the 850 KB page budget; its recording script is committed
 - [ ] Where it runs and what it costs sits higher on the page
+- [ ] The page says plainly that braid is an opinionated orchestrator with one way of working that you adopt
+- [ ] The page says it is built for one developer running many agents, not for teams yet, in the "what it isn't" lines and in the comparison
 - [ ] The user's verdicts are in the item's log, and the page matches the last one
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
