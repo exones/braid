@@ -709,11 +709,13 @@ ${c.pause.provider ?? ""}`;
         return h;
       }
       const told = new Set((p.targets ?? []).map((t) => t.thread));
-      const late = holdTargets(p.braid, h.at.good.t3, h.at.project.folder()).filter((t) => t.thread !== p.thread && !told.has(t.thread));
+      // Where a second holder joined (0086/F), its PM is told the same way: the programme's, or the one whose plan lists the braid.
+      const late = [...holdTargets(p.braid, h.at.good.t3, h.at.project.folder()), ...(p.heldAll === undefined ? [] : pmsOfHold(h.at, p))].filter((t) => t.thread !== p.thread && !told.has(t.thread));
       if (late.length === 0) {
         return h;
       }
-      const [mine] = patch([h], (q) => (q.replies?.sent !== r.sent ? q : { ...q, targets: [...(q.targets ?? []), ...late], replies: { ...q.replies, total: q.replies.total + late.length, failed: [...q.replies.failed, ...late.map((t) => t.thread)] } }));
+      const counted = late.filter((t) => t.kind !== "pm").length;
+      const [mine] = patch([h], (q) => (q.replies?.sent !== r.sent ? q : { ...q, targets: [...(q.targets ?? []), ...late], replies: { ...q.replies, total: q.replies.total + counted, failed: [...q.replies.failed, ...late.map((t) => t.thread)] } }));
       return mine === undefined ? h : { at: h.at, pause: mine };
     });
     // The sends that failed at an earlier refresh: tried again while the hold lasts (T3 down at the hold's refresh, an unknown thread).
@@ -726,17 +728,24 @@ ${c.pause.provider ?? ""}`;
     };
     const pmRetries = new Map<string, { at: Seen; thread: string; programme: string | null; words: HoldWords; held: { h: Held; sent: string }[] }>();
     const reopen: { h: Held; sent: string }[] = [];
-    for (const h of current.filter((x) => (x.pause.replies?.failed.length ?? 0) > 0 && !acted.has(`${x.at.project.root}\n${x.pause.braid}`))) {
+    // A `sending` left from an earlier refresh has no send running (the board stopped or a step threw mid-send, 0086/F): every target
+    // that hasn't answered is sent again, as the failed ones are, and the mark goes.
+    for (const h of current.filter((x) => ((x.pause.replies?.failed.length ?? 0) > 0 || x.pause.replies?.sending === true) && !acted.has(`${x.at.project.root}\n${x.pause.braid}`))) {
       const p = h.pause;
       const r = p.replies as Replies;
       const root = h.at.project.root;
       const words: HoldWords = { who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor };
-      const gone = r.failed.filter((x) => h.at.good.t3.states?.get(x) === "archived");
+      const unfinished = r.sending === true ? (p.targets ?? []).map((t) => t.thread).filter((t) => !r.got.includes(t)) : [];
+      const due = new Set([...r.failed, ...unfinished]);
+      if (r.sending === true) {
+        inFlight.push(h);
+      }
+      const gone = [...due].filter((x) => h.at.good.t3.states?.get(x) === "archived");
       if (gone.length > 0) {
         failedOf(h, r.sent, (f) => f.filter((x) => !gone.includes(x)));
       }
       const reached: string[] = [];
-      for (const x of (p.targets ?? []).filter((y) => r.failed.includes(y.thread) && !gone.includes(y.thread))) {
+      for (const x of (p.targets ?? []).filter((y) => due.has(y.thread) && !gone.includes(y.thread))) {
         if (x.kind === "pm") {
           const key = `${root}\n${x.thread}\n${p.programme ?? ""}`;
           const e = pmRetries.get(key) ?? { at: h.at, thread: x.thread, programme: p.programme ?? null, words, held: [] };

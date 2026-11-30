@@ -11,7 +11,8 @@ const LOOK_STALE_MS = 3 * 60_000;
 
 /**
  * `held`: every hold text went out and T3 shows no running thread of those braids, delegated children included. `working`: some still
- * run. `sending`: a hold text isn't sent yet or its send failed. `unknown`: T3 (or, signed in, its live list) wasn't read.
+ * run. `sending`: a hold text isn't sent yet or its send failed. `unknown`: T3 wasn't read; or, signed in, a look at its live list
+ * that saw threads wasn't renewed, or none was made since a stop.
  */
 export type HoldAllState = "held" | "working" | "sending" | "unknown";
 
@@ -45,8 +46,10 @@ export interface HoldAllView {
   readonly braids: readonly string[];
   /** The threads it would tell: their running threads and their coordinators, even idle. */
   readonly threads: number;
-  /** The braids that already have a hold (any), left as they are. */
+  /** The braids that already have a hold (any); they keep it. */
   readonly held: readonly string[];
+  /** Of those, the ones a Hold all would also hold, as their second holder: eligible and not under Hold all yet. */
+  readonly under: readonly string[];
   readonly on: HoldAllOn | null;
 }
 
@@ -100,9 +103,11 @@ export function holdAllView(cards: readonly BraidCard[], pauses: ReadonlyMap<str
     const p = pauses.get(c.id);
     return p?.reason === "hold" ? p : undefined;
   };
-  const braids = open.filter((c) => holdOf(c) === undefined && (c.status === "In Progress" || c.strands.some((s) => s.status === "In Progress") || runningOf(c.id, t3).length > 0)).map((c) => c.id);
+  const eligible = (c: BraidCard): boolean => c.status === "In Progress" || c.strands.some((s) => s.status === "In Progress") || runningOf(c.id, t3).length > 0;
+  const braids = open.filter((c) => holdOf(c) === undefined && eligible(c)).map((c) => c.id);
   return {
     braids,
+    under: open.filter((c) => { const p = holdOf(c); return p !== undefined && p.all === undefined && p.heldAll === undefined && eligible(c); }).map((c) => c.id),
     threads: new Set(braids.flatMap((b) => toldBy(b, t3))).size,
     held: open.filter((c) => holdOf(c) !== undefined).map((c) => c.id),
     on: onOf(open.flatMap((c) => { const p = holdOf(c); return p === undefined || (p.all === undefined && p.heldAll === undefined) ? [] : [p]; }), t3, now),

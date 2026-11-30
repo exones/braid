@@ -56,7 +56,7 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const can = (i: ProjectInfo): boolean => i.pausesNote === null && (i.holdAll?.braids.length ?? 0) > 0;
+  const can = (i: ProjectInfo): boolean => i.pausesNote === null && (i.holdAll?.braids.length ?? 0) + (i.holdAll?.under.length ?? 0) > 0;
   const chosen = infos.filter((i) => can(i) && !off.has(i.name));
   const threads = chosen.reduce((n, i) => n + (i.holdAll?.threads ?? 0), 0);
   const submit = async () => {
@@ -86,7 +86,7 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
       <IconButton tip="Hold all: hold every working braid" tone="cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-600" label="Hold all">
         <HoldAllIcon />
       </IconButton>
-      <Shell title="Hold all?" sub="Every working thread of the ticked projects is told to stop, by code. Braids already held keep their own hold.">
+      <Shell title="Hold all?" sub="Every working thread of the ticked projects is told to stop, by code. Braids already held keep their own hold, and Hold all holds them too.">
         <label className="mt-1 block text-xs font-semibold" htmlFor="hold-all-words">Reason (required)</label>
         <input id="hold-all-words" autoFocus value={words} maxLength={500} onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} className="mt-1 w-full rounded-md border border-slate-200 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none max-md:min-h-11" placeholder="e.g. T3 restarts at 15:00: stop writing" />
         <label className="mt-2.5 block text-xs font-semibold" htmlFor="hold-all-waits">Waits for (optional)</label>

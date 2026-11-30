@@ -299,6 +299,131 @@ for (const how of ["a programme Hold", "braid pause --hold"] as const) {
   });
 }
 
+const HELD_LINE = () => ({ thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid" }, { role: "assistant", text: "Held: x 1a2b3c4" }] });
+/** A programme p listing 0061, with its PM thread, on its plan branch. */
+function withPlan(root: string): string {
+  git(root, "switch", "-q", "-c", "pm/p");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm/p.md"), ["---", "programme: p", "title: P", "goal: G", "thread: pm-a", "state: running", "rows:", "  - P1 | 0061 | One | running", "---", ""].join("\n"));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "plan");
+  git(root, "switch", "-q", "main");
+  return root;
+}
+const programmeHold = (root: string, min: number) => holdProgramme(root, "p", ["0061"], { words: "PM: until Monday", who: "pm", waitsFor: null, thread: "", at: later(min) });
+
+for (const first of ["Hold all", "the programme"] as const) {
+  for (const release of ["Go all, then the programme's Go", "the programme's Go, then Go all"] as const) {
+    test(`${first} first, ${release}: one record; the go texts go only with the last release, to every thread it ever told`, async () => {
+      const root = project();
+      if (first === "the programme") {
+        // Hold all joins the programme's hold as the second holder.
+        withPlan(root);
+      }
+      let t3 = snapshot("a", ["co-a", "work-a"]);
+      const b = board([{ name: "a", root, t3: () => t3 }], { shown: HELD_LINE });
+      const holdAllNow = (at: Date) => press(root, t3, { all: true, words: "restart" }, at);
+      if (first === "Hold all") {
+        await holdAllNow(NOW);
+      } else {
+        programmeHold(root, 0);
+      }
+      await b.tick(later(1));
+      // The worker answers and goes idle; then the second holder comes, and a reviewer starts under both.
+      t3 = snapshot("a", []);
+      await b.tick(later(2));
+      if (first === "Hold all") {
+        withPlan(root);
+        programmeHold(root, 3);
+      } else {
+        await holdAllNow(later(3));
+      }
+      assert.ok(record(root, "0061").heldAll, "one record, two holders");
+      t3 = snapshot("a", ["rev-a"]);
+      await b.tick(later(4));
+      if (first === "Hold all") {
+        assert.ok(b.t3.sends.some((s) => s.thread === "pm-a" && s.input.includes("PM: until Monday")), "the PM of the joining programme is told");
+      }
+      t3 = snapshot("a", []);
+      await b.tick(later(5));
+      const told = ["co-a", "rev-a", "work-a"];
+      assert.deepEqual([...new Set(b.t3.sends.map((s) => s.thread))].filter((t) => told.includes(t)).sort(), told);
+      const run = fakeT3();
+      const act = (body: object) => goAction(root, run.run, () => t3)(body, () => boardOf(root, t3));
+      const steps = [{ all: true }, { programme: "p" }];
+      if (release === "the programme's Go, then Go all") {
+        steps.reverse();
+      }
+      await act(steps[0] as object);
+      assert.ok(record(root, "0061"), "still held by the other holder");
+      assert.equal(record(root, "0061").heldAll, undefined);
+      assert.deepEqual(run.sends.filter((s) => told.includes(s.thread)), [], "no go text yet");
+      await act(steps[1] as object);
+      assert.equal(record(root, "0061"), undefined);
+      for (const thread of told) {
+        assert.equal(run.sends.filter((s) => s.thread === thread && s.input.startsWith("Go from")).length, 1, `${thread} is told it is free`);
+      }
+    });
+  }
+}
+
+test("signed in, a hold joining a Hold all keeps its threads looked up: a delegated child still blocks \"All held\"", async () => {
+  const root = project();
+  let t3 = snapshot("a", ["work-a"]);
+  let live: Record<string, unknown>[] = [{ threadId: "work-a", parentThreadId: null }, { threadId: "child-1", parentThreadId: "work-a" }];
+  const { tick } = board([{ name: "a", root, t3: () => t3 }], { live: async () => live, shown: HELD_LINE });
+  await press(root, t3, { all: true, words: "stop" });
+  await tick(later(0));
+  t3 = snapshot("a", []);
+  live = [{ threadId: "child-1", parentThreadId: "work-a" }];
+  await tick(later(1));
+  for (const [how, min] of [["programme", 2], ["pause --hold", 20]] as const) {
+    if (how === "programme") {
+      programmeHold(root, min);
+    } else {
+      holdBraid(root, "0061", { words: "mine", who: "coordinator", waitsFor: null, thread: "other-thread-1", at: later(min) });
+    }
+    for (const m of [min + 0.5, min + 1, min + 12]) {
+      await tick(later(m));
+      const on = (await boardOf(root, t3, later(m))).holdAll.on;
+      assert.deepEqual([on.state, on.still.map((x: any) => x.thread)], ["working", ["child-1"]], `${how} +${m - min}`);
+    }
+  }
+});
+
+test("a hold's `sending` left by a board that stopped mid-send, or by a holder that joined mid-send, doesn't stick", async () => {
+  // The board stops while the texts go out: its record keeps `sending`; the next board sends again to who hasn't answered.
+  let root = project();
+  let t3 = snapshot("a", ["co-a", "work-a"]);
+  await press(root, t3, { all: true, words: "stop" });
+  const stuck = { ...record(root, "0061"), targets: [{ thread: "co-a", kind: "coordinator", item: "0061" }, { thread: "work-a", kind: "worker", item: "0061/A" }], replies: { sent: NOW.toISOString(), outcome: "pausing", answered: 0, total: 2, got: [], failed: [], noAnswer: [], reason: null, sending: true } };
+  writeFileSync(pausesFile(root), JSON.stringify([stuck]));
+  t3 = snapshot("a", []);
+  assert.notEqual((await boardOf(root, t3, later(1))).holdAll.on.state, "held");
+  const next = board([{ name: "a", root, t3: () => t3 }]);
+  await next.tick(later(2));
+  assert.deepEqual(next.t3.sends.map((s) => s.thread).sort(), ["co-a", "work-a"]);
+  assert.equal(record(root, "0061").replies.sending, undefined);
+  assert.equal((await boardOf(root, t3, later(3))).holdAll.on.state, "held");
+  // A programme Hold arrives while the sends go out, then its Go: every thread is told and the mark goes.
+  root = project();
+  withPlan(root);
+  let running = snapshot("a", ["co-a", "work-a", "rev-a"]);
+  let once = true;
+  const b = board([{ name: "a", root, t3: () => running }], { shown: HELD_LINE, onSend: () => { if (once) { once = false; programmeHold(root, 0.1); } } });
+  await press(root, running, { all: true, words: "stop" });
+  await b.tick(later(0));
+  await b.tick(later(1));
+  goProgramme(root, "p", later(2));
+  running = snapshot("a", []);
+  await b.tick(later(3));
+  for (const thread of ["co-a", "work-a", "rev-a"]) {
+    assert.ok(b.t3.sends.some((s) => s.thread === thread && s.input.startsWith("Hold from")), thread);
+  }
+  assert.equal(record(root, "0061").replies.sending, undefined);
+  assert.equal((await boardOf(root, running, later(30))).holdAll.on.state, "held");
+});
+
 test("Go all releases only what Hold all held, puts a limit pause back and sends the go texts", async () => {
   const root = project();
   holdBraid(root, "0064", { words: "older", who: "user", waitsFor: null, thread: "", at: later(-60) });
@@ -353,7 +478,7 @@ test("braid pause --all records the holds the board would and braid resume --all
   const out = await pauseAllCommand(root, ["--all", "--hold", "restart", "--waits-for", "T3"], opts);
   assert.match(out, /warning: T3 isn't read/);
   assert.match(out, /Hold all: held 0061 \(“restart”; waits for T3\)/);
-  assert.match(out, /already held, left as they are: 0062/);
+  assert.match(out, /already held, they keep their own hold and Hold all holds them too: 0062/);
   assert.equal(record(root, "0061").who, "user");
   assert.equal(record(root, "0061").all, NOW.toISOString());
   await assert.rejects(pauseAllCommand(root, ["--all"], opts), /usage: braid pause --all/);
@@ -400,7 +525,7 @@ test("an unreadable hold file: Go, Go all, the resumes and Hold all refuse and c
     const marked = await boardOf(root, snapshot("a"));
     assert.ok(marked.braids.filter((c: any) => c.lane !== "Done").every((c: any) => typeof c.holdFile === "string"), "every open card says so");
     assert.equal(marked.braids.find((c: any) => c.id === "0064").start.reason, "the hold file is unreadable");
-    assert.deepEqual(marked.holdAll, { braids: [], threads: 0, held: [], on: null });
+    assert.deepEqual(marked.holdAll, { braids: [], threads: 0, held: [], under: [], on: null });
     assert.ok(marked.pausesNote);
     const b = board([{ name: "a", root, t3: () => snapshot("a") }]);
     await b.tick();
@@ -478,7 +603,7 @@ for (const kind of ["Hold all", "a card's Hold"] as const) {
 }
 
 test("Start off: only while Hold all is on or the file can't be read", () => {
-  const none = { braids: [], threads: 0, held: [], on: null };
+  const none = { braids: [], threads: 0, held: [], under: [], on: null };
   assert.equal(startOff(none, null), null);
   assert.match(startOff({ ...none, on: {} }, null), /Hold all is on/);
   assert.match(startOff(none, "bad"), /unreadable/);

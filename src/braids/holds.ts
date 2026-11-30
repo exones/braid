@@ -133,17 +133,36 @@ export function holdRecord(braid: string, h: HoldInput, programme?: string): Pau
 /** The limit pause a hold over `old` keeps under it (0086/E): a limit record itself, or the one an earlier hold kept. */
 const limitUnder = (old: Pause | undefined): Pause | undefined => (old === undefined ? undefined : reasonOf(old) === "limit" ? old : old.limit);
 
-/** The Hold all hold a later hold over `old` keeps under it (0086/F): that record itself, or the one an earlier later hold kept. */
-const allUnder = (old: Pause | undefined): Pause | undefined => (old === undefined || reasonOf(old) !== "hold" ? undefined : old.all !== undefined ? old : old.heldAll);
+// One record per braid (0086/F). While Hold all is among its holders there may be two: the record's own fields name one, `heldAll`
+// the Hold all. What the board did for the braid (whom it told, who answered, what still runs) and a kept limit pause are the
+// record's, so they stay whichever holder comes or goes, and the go texts go when the last one is lifted.
+
+/** What belongs to the braid's record whoever holds it. */
+const delivery = (p: Pause): Partial<Pause> => ({
+  ...(p.targets === undefined ? {} : { targets: p.targets }),
+  ...(p.replies === undefined ? {} : { replies: p.replies }),
+  ...(p.stop === undefined ? {} : { stop: p.stop }),
+  ...(p.live === undefined ? {} : { live: p.live }),
+  ...(p.limit === undefined ? {} : { limit: p.limit }),
+});
+
+/** A holder: who holds the braid and why, without the record's delivery state. */
+function holderIn(p: Pause): Pause {
+  const { targets: _targets, replies: _replies, stop: _stop, live: _live, limit: _limit, heldAll: _heldAll, ...holder } = p;
+  return holder;
+}
+
+/** The Hold all among `old`'s holders, or none. */
+const allIn = (old: Pause | undefined): Pause | undefined => (old === undefined || reasonOf(old) !== "hold" ? undefined : old.all !== undefined ? holderIn(old) : old.heldAll);
 
 /**
- * A hold record with what it replaces kept under it: a Hold all hold (which keeps its own limit pause), so neither Go lifts both
- * holds, else the limit pause.
+ * A hold given over `old`. Where Hold all holds it, the new holder joins that record: Hold all stays a holder, and so does everything
+ * the board did. Otherwise it replaces the record, with a limit pause kept under it.
  */
 const over = (record: Pause, old: Pause | undefined): Pause => {
-  const heldAll = record.all === undefined ? allUnder(old) : undefined;
-  if (heldAll !== undefined) {
-    return { ...record, heldAll };
+  const heldAll = allIn(old);
+  if (old !== undefined && heldAll !== undefined) {
+    return { ...record, ...delivery(old), heldAll };
   }
   const limit = limitUnder(old);
   return limit === undefined ? record : { ...record, limit };
@@ -181,14 +200,19 @@ export function holdBraid(root: string, braid: string, h: HoldInput, o: { readon
 /** Whether no record is tagged with this programme any more; false while the hold file is unreadable (unknown is no release, 0086/F). */
 const noneLeft = (root: string, slug: string): boolean => knownPauses(root).pauses?.some((p) => p.programme === slug) === false;
 
-/** The list with these holds taken out, and what each kept under it (a Hold all hold, else a limit pause) put back in its place. */
+/**
+ * The list with the first holder of each of these records lifted: where Hold all holds it too, Hold all is the holder that stays;
+ * else the record goes, and a limit pause it kept is put back in its place.
+ */
 function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
   return list.flatMap((p) => {
     if (!gone.includes(p)) {
       return [p];
     }
-    const under = p.heldAll ?? p.limit;
-    return under === undefined ? [] : [under];
+    if (p.heldAll !== undefined) {
+      return [{ ...p.heldAll, ...delivery(p) }];
+    }
+    return p.limit === undefined ? [] : [p.limit];
   });
 }
 
@@ -213,31 +237,35 @@ export function goBraid(root: string, braid: string, at: Date = new Date()): Pau
 }
 
 export interface AllHeld {
-  /** The braids Hold all holds now. */
+  /** The braids Hold all holds now that had no hold. */
   readonly held: readonly string[];
-  /** The braids that already had a hold, left as they are. */
-  readonly kept: readonly string[];
+  /** The braids that had a hold of their own: they keep it, and Hold all is their second holder. */
+  readonly joined: readonly string[];
 }
 
 /**
  * Hold all (0086/F, `braid pause --all`, the board's header button): one hold per braid, marked `all`, in one locked write. A braid
- * with a hold of its own keeps it; a limit record goes under the new hold, and Go all puts it back.
+ * with a hold of its own keeps it and gets Hold all as its second holder; a limit record goes under the new hold.
  */
 export function holdAll(root: string, braids: readonly string[], h: HoldInput): AllHeld {
   return editPauses<AllHeld>(root, (list) => {
     const held: string[] = [];
-    const kept: string[] = [];
+    const joined: string[] = [];
     let next = [...list];
     for (const braid of braids) {
       const old = next.find((p) => p.braid === braid);
+      const mine = { ...holdRecord(braid, h), all: h.at.toISOString() };
       if (old !== undefined && reasonOf(old) === "hold") {
-        kept.push(braid);
+        if (old.all === undefined && old.heldAll === undefined) {
+          next = next.map((p) => (p === old ? { ...old, heldAll: mine } : p));
+          joined.push(braid);
+        }
         continue;
       }
-      next = [...next.filter((p) => p.braid !== braid), over({ ...holdRecord(braid, h), all: h.at.toISOString() }, old)];
+      next = [...next.filter((p) => p.braid !== braid), over(mine, old)];
       held.push(braid);
     }
-    return { next: held.length === 0 ? null : next, out: { held, kept } };
+    return { next: held.length + joined.length === 0 ? null : next, out: { held, joined } };
   });
 }
 
@@ -248,13 +276,13 @@ export interface AllGone {
   readonly stays: readonly string[];
 }
 
-/** A later hold without the Hold all hold kept under it; the limit pause that one kept stays with the braid. */
+/** A record without Hold all as its second holder. */
 function withoutAll(p: Pause): Pause {
-  const { heldAll, ...rest } = p;
-  return heldAll?.limit === undefined ? rest : { ...rest, limit: heldAll.limit };
+  const { heldAll: _all, ...rest } = p;
+  return rest;
 }
 
-/** Go all (0086/F): clears the holds Hold all made, also one kept under a later hold, and no other hold or record. */
+/** Go all (0086/F): lifts Hold all as a holder, first or second, and no other holder or record. */
 export function goAll(root: string): AllGone {
   return editPauses<AllGone>(root, (list) => {
     const released = list.filter((p) => reasonOf(p) === "hold" && p.all !== undefined);
@@ -291,7 +319,7 @@ export function holdProgramme(root: string, slug: string, braids: readonly strin
     let next = [...list];
     for (const braid of braids) {
       const old = next.find((p) => p.braid === braid);
-      // A Hold all hold isn't "the braid's own": the programme's hold goes over it and keeps it under (0086/F).
+      // A Hold all hold isn't "the braid's own": the programme joins it as a holder (0086/F).
       if (old !== undefined && reasonOf(old) === "hold" && old.programme !== slug && old.all === undefined) {
         kept.push(old);
         continue;

@@ -227,7 +227,7 @@ const ALL_HOLDS_USAGE = "usage: braid resume --all-holds  (Go all: releases only
 
 /**
  * Hold all in this repository (0086/F): records one hold per braid the board would hold (`holdAllView`: the board's own read), marked
- * so Go all can release them. The running board sends the hold texts and counts the `Held:` replies, as for any hold.
+ * so Go all can release them; a braid with a hold of its own keeps it and gets Hold all as its second holder. The running board sends the hold texts and counts the `Held:` replies, as for any hold.
  */
 export async function pauseAllCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
   const { positionals, values } = parse("braid pause", args, { all: { type: "boolean" }, hold: { type: "string" }, "waits-for": { type: "string" }, thread: { type: "string" }, by: { type: "string" } });
@@ -255,13 +255,13 @@ export async function pauseAllCommand(root: string, args: readonly string[], opt
   });
   const view = deriveBoard(titleRepoName(root), read.braids, read.github, read.t3, read.sig, read.start).board.holdAll;
   const blind = read.t3.status.state === "ok" ? "" : `warning: T3 isn't read (${read.t3.status.reason}): a braid with a running thread and no started item is not held\n`;
-  const kept = (braids: readonly string[]): string => (braids.length === 0 ? "" : `already held, left as they are: ${braids.join(", ")}\n`);
-  if (view === undefined || view.braids.length === 0) {
-    return `${blind}Hold all: no braid to hold; nothing changed\n${kept(view?.held ?? [])}`;
+  const kept = (braids: readonly string[]): string => (braids.length === 0 ? "" : `already held, they keep their own hold and Hold all holds them too: ${braids.join(", ")}\n`);
+  const out = view === undefined ? { held: [], joined: [] } : holdAll(root, [...view.braids, ...view.under], { words, who, waitsFor, thread, at: options.now ?? new Date() });
+  if (out.held.length + out.joined.length === 0) {
+    return `${blind}Hold all: no braid to hold; nothing changed\n`;
   }
-  const out = holdAll(root, view.braids, { words, who, waitsFor, thread, at: options.now ?? new Date() });
   const held = out.held.length === 0 ? "Hold all: no braid newly held\n" : `Hold all: held ${out.held.join(", ")} (“${words}”${waitsFor === null ? "" : `; waits for ${waitsFor}`})\n`;
-  return `${blind}${held}${kept([...view.held, ...out.kept])}the running board tells their threads and counts the Held: replies; braid resume --all-holds releases these\n`;
+  return `${blind}${held}${kept(out.joined)}the running board tells their threads and counts the Held: replies; braid resume --all-holds releases these\n`;
 }
 
 /** Go all in this repository (0086/F): clears the holds Hold all made, no other record, and sends the go texts through the seam. */

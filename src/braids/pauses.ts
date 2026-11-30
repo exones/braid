@@ -120,7 +120,10 @@ export interface Pause {
   readonly programme?: string;
   /** A hold made by Hold all (0086/F): when it was pressed (ISO). Go all releases these and no other record. */
   readonly all?: string;
-  /** A later hold (a programme's, `braid pause --hold`) given over a Hold all hold: that record, kept under it (0086/F). Either Go leaves the other hold. */
+  /**
+   * The second holder of a braid that Hold all also holds (0086/F): who and why only. The record's own fields are the first holder;
+   * `targets`, `replies`, `stop`, `live` and `limit` belong to the braid, whoever holds it. Lifting one holder leaves the other.
+   */
   readonly heldAll?: Pause;
   /** A Hold all hold: the board's last look at T3's live list (signed in): its threads and their delegated children still running. */
   readonly live?: { readonly at: string; readonly still: readonly StopThread[] };

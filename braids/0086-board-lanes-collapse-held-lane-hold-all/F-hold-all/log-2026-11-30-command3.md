@@ -25,3 +25,9 @@ Decided by the PM: a thread that starts on a held braid after the hold texts wen
 Review of ffc7ec8e (comment 7272200636), blocking findings fixed: signed in, Hold all's records are looked up in T3's live list at every refresh (`live`), so a delegated child blocks "All held" however old the stop; failed or in-flight sends are never "All held"; a later hold over a Hold all hold keeps it underneath (`heldAll`).
 
 Decided: the programme Hold takes the record over and keeps Hold all's hold under it (as a limit pause is kept), instead of refusing it or storing two records per braid; so Go all and the later hold's release each leave the other. Applies to braid pause --hold too. Additive fields heldAll, live, replies.sending.
+
+## 2026-11-30 08:38Z
+
+Review of 10ac303d (comment 7272963565), second fix round: took the one-record shape. A braid has one record with one list of targets, replies and live looks; up to two holders (the record's own fields, and heldAll = Hold all's identity only); a release removes its holder, go texts go with the last. Hold all also joins braids already held, so both release orders behave alike. A leftover sending is resent at the next refresh.
+
+Decided: kept the approved fields (all, heldAll, live, replies.sending) rather than a holders list, as only two holders can exist; kept the sending flag rather than timestamps, as one board's ticks never overlap.

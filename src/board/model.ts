@@ -1108,7 +1108,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const tags = programmeOfBraid(programmes);
   // Hold all (0086/F). An unreadable hold file is unknown: nothing is offered or counted, each open card says so and Start is off.
   const note = sig.pausesNote ?? null;
-  const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now) : { braids: [], threads: 0, held: [], on: null };
+  const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now) : { braids: [], threads: 0, held: [], under: [], on: null };
   const off = startOff(holdAll, note);
   const shown = cards.map((c) => ({
     ...c,

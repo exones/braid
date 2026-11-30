@@ -100,12 +100,11 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       if (view === undefined) {
         throw new UsageError("Hold all: the board has not read this project yet; try again");
       }
-      const braids = view.braids.filter((b) => !holds.has(b));
-      if (braids.length === 0) {
-        throw new UsageError("Hold all: no braid here to hold (none is started or running without a hold)");
+      const out = holdAll(root, [...view.braids, ...view.under], h);
+      if (out.held.length + out.joined.length === 0) {
+        throw new UsageError("Hold all: no braid here to hold (none is started or running, or Hold all holds them already)");
       }
-      const out = holdAll(root, braids, h);
-      return { ok: true, braids: out.held, kept: out.kept, limit: null };
+      return { ok: true, braids: out.held, kept: out.joined, limit: null };
     }
     if ("braid" in target) {
       const data = board === undefined ? null : await board();
