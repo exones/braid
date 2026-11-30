@@ -24,8 +24,8 @@ Expected size: about 60 lines in 4 files.
 - `README.md` line 54 ("a merge that is yours"): the same check, true to the presets and the PM (0089/A re-check, https://github.com/exones/braid/pull/419#issuecomment-7263178652).
 - `README.md`: a link to the site (`https://exones.github.io/braid/`), worded so it stays true while Pages is still off.
 - `docs/development.md`: `site/` (what it is, how to preview it locally, the self-containment check, the Pages workflow and the user's steps to publish).
-- `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; GSAP vendored locally for the animations; Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
-- `docs/development.md` also notes GSAP's licence (its own, not MIT) and where the vendored file and its notice live.
+- `docs/decisions.md`: the site's decisions (GitHub Pages, plain static page; CSS animations with no third-party script (GSAP chosen, then dropped once the main animation went: windy-lion-8zl1); Sponsors and Ko-fi; skeleton, mockups, then the build) with their reasons.
+- `docs/development.md` also names the fonts' licence (SIL OFL 1.1) and where their licence texts live.
 - `docs/roadmap.md`: the site's status, if the roadmap tracks such things.
 - `report.md`: each doc in BRAID.md `docs` checked, as updated or unchanged.
 

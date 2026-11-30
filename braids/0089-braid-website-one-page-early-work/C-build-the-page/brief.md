@@ -24,13 +24,13 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 - `site/index.html`, its CSS (a file or inline), inline SVG for the animations, `site/img/` for the logo, favicon and pictures (copied from `design/`, the demo board renders): the page as approved. Animations start when they scroll into view; with `prefers-reduced-motion` each is a still, readable sequence of frames. Light and dark by `prefers-color-scheme` by default; a small switch in the header overrides it, as drawn in the mockups, and the choice is remembered in localStorage (every read and write wrapped in try/catch); with no script the system setting still applies. Works opened straight from disk.
 - `site/.nojekyll`, so Pages serves the folder as it is.
 - `.github/FUNDING.yml`: `github:` and `ko_fi:` with placeholder values and a comment that the user replaces them once the accounts exist. The page's buttons are marked as placeholders, visibly and with a comment in the HTML.
-- `test/pester/Site.Tests.ps1`, run by the gate: every local reference in `site/` resolves; no script, style, font or image is loaded from another host (links out, such as GitHub, are fine; the local vendored GSAP file is allowed); the page has a `prefers-reduced-motion` rule.
+- `test/pester/Site.Tests.ps1`, run by the gate: every local reference in `site/` resolves; no script, style, font or image is loaded from another host (links out, such as GitHub, are fine); the page has a `prefers-reduced-motion` rule.
 
 ## Already decided
 
 - Everything in the braid's "Already decided"; the approved mockups and copy.
 - The design direction is Ledger, in light and dark (ancient-kitten-0coy). The user's addition with it (through the PM): "Switch would be nice": the light/dark switch above.
-- Plain HTML, CSS and SVG, animated with GSAP (tidy-button-zz4w): one local, vendored GSAP file under `site/` (with ScrollTrigger if useful) and its licence notice, timelines for the main schema and the scenes; the page stays whole without script. No framework, no build step, no npm dependency.
+- Plain HTML, CSS and SVG (windy-lion-8zl1, B: no GSAP): the moving crops are CSS animations (keyframes, looping with a short pause, paused with a Pause control and off with `prefers-reduced-motion`); the page's own small script only for the theme switch and, if needed, for starting a loop when it scrolls into view; the page stays whole without script. No third-party script, no framework, no build step, no npm dependency. No main animation (sleepy-magnet-i08y, A). The discipline heading is "Discipline, built in." with "Your agents work like a well-run team." (green-forest-675k, A).
 - The page's weight stays within the budget in the skeleton's animation note.
 
 ## Out of scope
@@ -41,8 +41,8 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 
 - [ ] `site/index.html` matches the approved mockups (polite-forest-v8ip) with the answers after them: the layout, the approved copy, every "A day with braid" row with its crop, including the nudge row
 - [ ] The crops are the demo board's, compressed to the picture budget; with reduced motion each moving crop is a still; the page reads well at 375 px and desktop width, light and dark (screenshots in the PR)
-- [ ] The page works opened from disk and loads nothing from another host (the GSAP file is local); the Pester suite checks it and runs in the gate
-- [ ] GSAP's licence notice ships next to the vendored file
+- [ ] The page works opened from disk and loads nothing from another host and ships no third-party script; the Pester suite checks it and runs in the gate
+- [ ] The fonts' licence texts (SIL OFL 1.1) ship next to the font files
 - [ ] The header's light/dark switch overrides the system setting and is remembered across visits; with script off, or storage blocked, the page follows the system setting
 - [ ] "Early preview" shows by the headline with its short note (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no line on the page claims stability or production readiness
 - [ ] `.github/FUNDING.yml` and the page's donation buttons exist, marked as placeholders
