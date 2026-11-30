@@ -84,3 +84,5 @@ WCAG 2.2, rounded down; AA needs 4.5:1 for text.
 | `muted` on `needs-bg` | 4.9:1 | 7.2:1 |
 | `needs` on `needs-bg` | 6.1:1 | 9.0:1 |
 | `btn-text` on `accent` | 5.9:1 | 5.4:1 |
+
+The recording near the top of the page (`site/img/demo.mp4`, about 15 s, with the still `demo-poster.webp`) was added after the mockups (0089/F). [site-recording.mjs](../source/build/site-recording.mjs) retakes both after `npm run build`: `node design/source/build/site-recording.mjs` (needs Chrome or Edge, and ffmpeg on PATH). It records the demo board at 390 by 640 while it taps and scrolls: what needs you, a question answered with one tap, a programme's plan. It adds a dot where each tap lands, the "(recommended)" of the first edit above, and the shortened provider name. Retake it, with the crops, when 0086 lands. Both scripts start the demo board through [demo-board.mjs](../source/build/demo-board.mjs).

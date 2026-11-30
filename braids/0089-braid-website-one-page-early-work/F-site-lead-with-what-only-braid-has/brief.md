@@ -37,6 +37,7 @@ Expected size: about 400 lines in 6 to 10 files, plus one short recording and it
 Wording for 8 and 9, the user: "you can call it a single-person dev machine, for now"; with "opinionated", for example "braid is an opinionated, single-person dev machine: one developer, many agents, one way of working." The worker may polish it, keeping both ideas and the "for now".
 
 10. The site's address is https://exones.io/braid/ (the braid's "Already decided"): add a canonical link and og:url with it, and use it wherever the page names its own address.
+11. The user's addition (through the PM, 2026-11-30): a Discord server, "Braid Agentic Development". "Join the Discord: tell us what works, what doesn't, what you'd want" in the footer and near the early-preview note, and a line in "Try the early preview". Every link points to `discord/`; the invite is written only in `site/discord/index.html`.
 
 For tone, the line the user quoted from Backlog.md: "The bottleneck is no longer writing code. It's your attention."
 
@@ -56,16 +57,23 @@ Then: screenshots at desktop and 375 px, light and dark, and with reduced motion
 
 ## Completion
 
-- [ ] The page leads with what only braid has (the five points above); "its own branch" no longer leads
-- [ ] A fair "versus a parallel runner like Conductor or Claude Squad" row or section
-- [ ] Tailscale and ntfy for the phone, the need for T3 Code and the named providers for limit pauses are said in headlines or lead lines, not only footnotes
-- [ ] The presets and the `AGENTS.md` line come before the free-running PM
-- [ ] The `braids/` folder is linked and the numbers are real, with how and when they were counted in report.md
-- [ ] A looping recording of the demo board near the top, with a poster for reduced motion, within the 850 KB page budget; its recording script is committed
-- [ ] Where it runs and what it costs sits higher on the page
-- [ ] The page says plainly that braid is an opinionated orchestrator with one way of working that you adopt
-- [ ] The page says it is built for one developer running many agents, not for teams yet, in the "what it isn't" lines and in the comparison
+- [x] The page leads with what only braid has (the five points above); "its own branch" no longer leads
+- [x] A fair "versus a parallel runner like Conductor or Claude Squad" row or section
+- [x] Tailscale and ntfy for the phone, the need for T3 Code and the named providers for limit pauses are said in headlines or lead lines, not only footnotes
+- [x] The presets and the `AGENTS.md` line come before the free-running PM
+- [x] The `braids/` folder is linked and the numbers are real, with how and when they were counted in report.md
+- [x] A looping recording of the demo board near the top, with a poster for reduced motion, within the 850 KB page budget; its recording script is committed
+- [x] Where it runs and what it costs sits higher on the page
+- [x] The page says plainly that braid is an opinionated orchestrator with one way of working that you adopt
+- [x] The page says it is built for one developer running many agents, not for teams yet, in the "what it isn't" lines and in the comparison
 - [ ] The user's verdicts are in the item's log, and the page matches the last one
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+1. Page order: hero (adds the opinionated single-person line and a facts line: free, MIT, your machine, needs T3 Code); the recording; "What braid adds to your agents" (five points) with real numbers; "Where it runs, what it costs"; "Discipline, built in." with the way of working and the presets before any "runs free"; A day with braid (Tailscale, ntfy, Claude and Codex named in lead lines); the Claude Code before/after, then "Next to a parallel runner"; try; what it isn't; footer.
+2. Recording: `design/source/build/site-recording.mjs` records `braid board --demo` at phone size to an H.264 MP4 and a WebP poster; the demo-board helpers it shares with `site-crops.mjs` move to `demo-board.mjs`. A `<video>` without autoplay: poster and controls without script or with reduced motion; `site.js` plays it otherwise, with a Pause button.
+3. Canonical link and og:url; `Site.Tests.ps1` allows that one address and checks the video has a poster and no autoplay.
+4. Screenshots, gate, draft PR, stop as a proposal.

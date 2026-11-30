@@ -65,6 +65,30 @@ section.tint { background: var(--surface); }
 .button { display: inline-block; font-weight: 600; text-decoration: none; color: var(--text); padding: 10px 22px; border: 1px solid var(--line); border-radius: 999px; }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--btn-text); }
 
+.stance { max-width: 52ch; margin: -14px auto 30px; }
+.facts { margin-top: 22px; }
+
+/* The recording */
+.demo { padding-top: 0; }
+.recording { margin: 0 auto; max-width: 360px; text-align: center; }
+.recording video { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.recording figcaption { margin-top: 10px; }
+.play-pause { margin-top: 12px; font: 600 13px/1.6 "bm-poppins", system-ui, sans-serif; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 3px 16px; cursor: pointer; }
+.play-pause[hidden] { display: none; }
+
+/* What braid adds, where it runs, and the numbers */
+.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 32px; }
+.cards li { flex: 1 1 300px; max-width: 360px; background: var(--card, var(--surface)); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; font-size: 15px; }
+.cards.four li { flex-basis: 220px; max-width: 268px; }
+.cards h3 { font-size: 17px; margin-bottom: 8px; }
+.proof { margin-top: 40px; text-align: center; }
+.proof ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 48px; margin: 12px 0; font-size: 17px; }
+.proof ul b { display: block; font-size: 40px; line-height: 1.2; color: var(--accent); }
+.stance-more { margin-top: 18px; }
+.say h3.merges { font-size: 19px; margin: 24px 0 8px; }
+.merges ~ p + p { margin-top: 10px; }
+.join { font-size: 15px; }
+
 /* 2. Before and after */
 .compare { margin: 28px 0 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg); }
 .compare .line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); border-top: 1px solid var(--line); }
@@ -73,6 +97,16 @@ section.tint { background: var(--surface); }
 .compare p:first-child { color: var(--muted); }
 .compare p + p { border-left: 3px solid var(--accent); }
 .compare .head p { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+
+/* The parallel runners and braid */
+.versus { margin: 28px 0 14px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--bg); }
+.versus .line { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.versus .line:first-child { border-top: 0; }
+.versus p { padding: 14px 18px; font-size: 14.5px; }
+.versus p:first-child { font-weight: 600; }
+.versus p:nth-child(2) { color: var(--muted); }
+.versus p:nth-child(3) { border-left: 3px solid var(--accent); }
+.versus .head p { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
 
 /* 3. The checkerboard */
 .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; margin-top: 72px; }
@@ -134,7 +168,7 @@ section.tint { background: var(--surface); }
 @keyframes second-dot { 0% { background: transparent; } 25% { background: var(--accent); } 62.5%, 100% { background: transparent; } }
 @keyframes third-dot { 0% { background: transparent; } 62.5%, 100% { background: var(--accent); } }
 
-.discipline .row { margin-top: 0; }
+.discipline .row { margin-top: 0; align-items: start; }
 .discipline h2 { margin-bottom: 4px; }
 .discipline .lead { margin-bottom: 14px; color: var(--accent); font-weight: 600; }
 .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; counter-reset: step; }
@@ -157,6 +191,7 @@ footer .logo { width: 220px; height: auto; }
   .row:nth-of-type(even) .say { order: 0; }
 }
 @media (max-width: 560px) {
+  .recording { max-width: 300px; }
   h1 { font-size: 32px; }
   h2 { font-size: 25px; }
   section { padding: 48px 0; }
@@ -167,6 +202,12 @@ footer .logo { width: 220px; height: auto; }
   .compare p { padding: 8px 14px; }
   .compare p:first-child { padding-top: 14px; }
   .compare p + p { padding-bottom: 14px; }
+  .versus .line { grid-template-columns: minmax(0, 1fr); padding: 6px 0; }
+  .versus p { padding: 5px 14px; }
+  .versus p:nth-child(2)::before { content: "Parallel runners: "; font-weight: 600; }
+  .versus p:nth-child(3)::before { content: "braid: "; color: var(--accent); font-weight: 600; }
+  .versus .head { display: none; }
+  .cards li, .cards.four li { flex-basis: 100%; max-width: none; }
   .compare .head { display: none; }
   .compare p:first-child::before { content: "On your own: "; font-weight: 600; }
   .compare p + p::before { content: "With braid: "; color: var(--accent); font-weight: 600; }

@@ -1,0 +1,3 @@
+## 2026-11-30 11:17Z
+
+User's addition to 0089/F (through the PM, passed on by the coordinator, 2026-11-30): the user created a Discord server, "Braid Agentic Development", and wants it on the site, inviting people to comment and give feedback. Invite https://discord.gg/mdW8j33jv (expires 2026-12-30; the user will replace it with a permanent one), so every link goes through one place: site/discord/index.html redirects to it and everything else links to discord/ (relative). On the page: "Join the Discord: tell us what works, what doesn't, what you'd want" in the footer and near the early-preview note, plus a line in Try the early preview. Site.Tests.ps1 accepts the redirect and checks the invite is only in that file. The README link is 0089/E's.
