@@ -41,14 +41,21 @@ Expected size: about 900 lines in 6 to 10 files, plus pictures.
 
 ## Completion
 
-- [ ] `site/index.html` matches the approved mockups (polite-forest-v8ip) with the answers after them: the layout, the approved copy, every "A day with braid" row with its crop, including the nudge row
-- [ ] The crops are the demo board's, compressed to the picture budget; with reduced motion each moving crop is a still; the page reads well at 375 px and desktop width, light and dark (screenshots in the PR)
-- [ ] The page works opened from disk and loads nothing from another host and ships no third-party script; the Pester suite checks it and runs in the gate
-- [ ] The fonts' licence texts (SIL OFL 1.1) ship next to the font files
-- [ ] The header's light/dark switch overrides the system setting and is remembered across visits; with script off, or storage blocked, the page follows the system setting
-- [ ] An "Early preview" badge shows by the headline, and its short note sits further down as in the approved mockups (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no line on the page claims stability or production readiness
-- [ ] `.github/FUNDING.yml` and the page's donation buttons exist, marked as placeholders
-- [ ] The board and phone pictures come from the demo board
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] `site/index.html` matches the approved mockups (polite-forest-v8ip) with the answers after them: the layout, the approved copy, every "A day with braid" row with its crop, including the nudge row
+- [x] The crops are the demo board's, compressed to the picture budget; with reduced motion each moving crop is a still; the page reads well at 375 px and desktop width, light and dark (screenshots in the PR)
+- [x] The page works opened from disk and loads nothing from another host and ships no third-party script; the Pester suite checks it and runs in the gate
+- [x] The fonts' licence texts (SIL OFL 1.1) ship next to the font files
+- [x] The header's light/dark switch overrides the system setting and is remembered across visits; with script off, or storage blocked, the page follows the system setting
+- [x] An "Early preview" badge shows by the headline, and its short note sits further down as in the approved mockups (it works and the author uses it daily; rough edges and changes; install from the repository, no npm release yet), and no line on the page claims stability or production readiness
+- [x] `.github/FUNDING.yml` and the page's donation buttons exist, marked as placeholders
+- [x] The board and phone pictures come from the demo board
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+- `site/`: `index.html` (the approved `page.html`, logo inline once), `style.css` (`ledger.css` plus the CSS loops), `site.js` (theme switch, start a loop when it scrolls into view), `fonts/` (Poppins subsets; Cascadia Code unmodified upstream, because its licence reserves the name), `img/` (WebP crops, favicons), `.nojekyll`.
+- `design/source/build/site-crops.mjs`: retakes the crops from `braid board --demo` into `site/img/`; the stalled card's age is set to one a real board can show.
+- `test/pester/Site.Tests.ps1` (references resolve, nothing from another host, only the page's own script, reduced-motion rule, licences, weight); `scripts/Verify.ps1` runs it in the quick gate too.
+- `.github/FUNDING.yml` with empty `github:` and `ko_fi:`; the mockups' Cascadia subset replaced; docs/development.md updated.

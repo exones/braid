@@ -2,7 +2,7 @@
 @font-face { font-family: "bm-poppins"; font-weight: 400; src: url("fonts/poppins-latin-400.woff2") format("woff2"); }
 @font-face { font-family: "bm-poppins"; font-weight: 600; src: url("fonts/poppins-latin-600.woff2") format("woff2"); }
 @font-face { font-family: "bm-poppins"; font-weight: 700; src: url("fonts/poppins-latin-700.woff2") format("woff2"); }
-@font-face { font-family: "bm-cascadia"; font-weight: 400; src: url("fonts/cascadia-code-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "bm-cascadia"; font-weight: 400; src: url("../../site/fonts/CascadiaCode-Regular.woff2") format("woff2"); }
 
 /* One set of tokens for both themes. The page follows the system; data-theme (the header switch) overrides it. */
 :root {

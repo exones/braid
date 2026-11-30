@@ -1,5 +1,6 @@
 # Pre-PR gate. Quick (npm run verify): tracked Markdown links and anchors,
-# tracked-text LF/trailing whitespace, typecheck, build, tests. -Full (npm run
+# tracked-text LF/trailing whitespace, the website's check (Pester,
+# test/pester/Site.Tests.ps1), typecheck, build, tests. -Full (npm run
 # verify:full, used by CI and releases) also runs the Pester suites under
 # test/pester (docs gate, install policy, Node toolchain, the release workflow's
 # trusted-publishing shape and the other tooling) and the packed-install proof.
@@ -93,6 +94,10 @@ Write-Host "verify: $(if ($Full) { 'full' } else { 'quick' })"
 Invoke-Script 'docs-gate: tracked Markdown links and tracked text' 'scripts/Test-DocsGate.ps1'
 if ($Full) {
   Invoke-Script 'pester: PowerShell suites under test/pester' 'scripts/Test-Pester.ps1'
+} else {
+  Write-Host 'site: site/ is self-contained'
+  Invoke-VerifiedNative -Executable 'pwsh' -Arguments @(
+    '-NoProfile', '-File', (Join-Path $repoRoot 'scripts/Test-Pester.ps1'), '-Path', (Join-Path $repoRoot 'test/pester/Site.Tests.ps1'))
 }
 
 Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'typecheck')

@@ -6,7 +6,7 @@ How to build, test and verify braid from a checkout. braid is a strict TypeScrip
 
 - Node.js `>=26.13.0 <27`.
 - PowerShell 7.6 or newer (`pwsh`).
-- Pester 5.5 or newer for the PowerShell tests: `Install-PSResource -Name Pester -Version 5.7.1 -Scope CurrentUser`. CI installs it when the runner lacks it.
+- Pester 5.5 or newer for the PowerShell tests, one of which `npm run verify` runs: `Install-PSResource -Name Pester -Version 5.7.1 -Scope CurrentUser`. CI installs it when the runner lacks it.
 
 `.tools/`, `node_modules/`, `dist/` and `.braid/` are gitignored. `.agents/` skills and `epics/` evidence stay tracked.
 
@@ -48,13 +48,14 @@ Both gates run `scripts/Verify.ps1`, which selects the toolchain first.
 
 1. Tracked Markdown relative links and heading anchors, using pinned `remark-cli` and `remark-validate-links`. The check runs with its working directory set to the repository being scanned. `inspiration/` and external URLs are excluded. Paths listed as frozen in `scripts/markdown-link-exclusions.json` (closed records kept as written) are not link-checked, but their text still is. A skill under `.agents/skills/<name>/` must not link outside its own folder, except to another braid skill.
 2. Tracked-text LF line endings and trailing whitespace, with `git grep` over index blobs and over the worktree, so a clean checkout and a local edit are both covered. Binary files and files whose `text` attribute is unset are skipped.
-3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and `npm run test` (`scripts/Test-Node.ps1`: `node --test --test-reporter spec test`, every suite under `test/`, with `--test-concurrency` at half the cores so a gate leaves room for the board; no cap when `CI` is set).
+3. The website check, `test/pester/Site.Tests.ps1`: every local reference in `site/` resolves (with case), nothing is loaded from another host, the only script is `site/site.js`, a `prefers-reduced-motion` rule is there, the fonts have their licence texts (Cascadia Code is the unmodified upstream file) and the folder stays within 850 KB.
+4. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and `npm run test` (`scripts/Test-Node.ps1`: `node --test --test-reporter spec test`, every suite under `test/`, with `--test-concurrency` at half the cores so a gate leaves room for the board; no cap when `CI` is set).
 
 On a machine where several gates may start at once, `braid gate` runs this gate with at most two at a time ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly.
 
 `npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It adds the tooling tests and the package proof:
 
-- `scripts/Test-Pester.ps1`, which runs the Pester suites under `test/pester/`. Among them:
+- `scripts/Test-Pester.ps1`, which runs the Pester suites under `test/pester/` (the website check included). Among them:
   - `Test-DocsGate.Tests.ps1`: a disposable repository that must fail for a broken link or anchor, a CR line ending, trailing whitespace and a skill linking outside its folder (a braid skill may link to another braid skill), and must pass for a broken link under a frozen path.
   - `Install-Policy.Tests.ps1`: real installs that `.npmrc` must refuse, with the scripted package under `test/fixtures/install-policy/`.
   - `Release-Workflow.Tests.ps1`: the trusted-publishing shape of `.github/workflows/release.yml` (see [npm distribution](npm-distribution.md)), with an edited copy per protected property that must fail and a missing or unreadable workflow that must fail too.

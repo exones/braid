@@ -120,6 +120,7 @@ Every SVG, PNG and the PDF are generated. The scripts are in [source/build/](sou
 | --- | --- |
 | [build.mjs](source/build/build.mjs) | Composes every SVG (lockups, app icons, favicon, social preview) from [logo-geometry.json](source/build/logo-geometry.json), the master geometry. |
 | [render.mjs](source/build/render.mjs) | Rasterizes every SVG to PNG and prints [brand-guidelines.html](source/brand-guidelines.html) to the PDF with headless Chrome or Edge. |
+| [site-crops.mjs](source/build/site-crops.mjs) | Retakes the website's board pictures in `site/img/` from the demo board, with headless Chrome or Edge, after `npm run build` ([site mockups](site-mockups/README.md#the-sites-pictures)). |
 
 ```sh
 node design/source/build/build.mjs
