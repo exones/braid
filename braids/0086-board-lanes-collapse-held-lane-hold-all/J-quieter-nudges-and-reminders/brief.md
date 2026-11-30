@@ -86,10 +86,10 @@ Lane and mark by state (a test walks this table; "long" is a turn of 60 minutes 
 
 ## Completion
 
-- [ ] A turn past 60 minutes, or past its declared runtime, shows a Long turn mark in Needs You with the thread and how long, and pushes once, with tests
-- [ ] A long run can be declared, and it holds the mark off until its time, with a test
-- [ ] A coordinator waiting on a PR it watches, or on its open handover, gets no idle nudge and reads not stalled; reminders come at growing gaps, with tests
-- [ ] Every push opens in ntfy with Board and Thread actions (Board only when there is no thread), no click link and no token, with tests
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] A turn past 60 minutes, or past its declared runtime, shows a Long turn mark in Needs You with the thread and how long, and pushes once, with tests
+- [x] A long run can be declared, and it holds the mark off until its time, with a test
+- [x] A coordinator waiting on a PR it watches, or on its open handover, gets no idle nudge and reads not stalled; reminders come at growing gaps, with tests
+- [x] Every push opens in ntfy with Board and Thread actions (Board only when there is no thread), no click link and no token, with tests
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
