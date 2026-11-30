@@ -28,6 +28,24 @@
       "at": "2026-11-30T00:37:21.724Z",
       "by": "pm",
       "text": "Security, so yours. PM leans to A: the address alone opens nothing (Tailscale and the board's owner check guard it), and without it the Board button can't work on your phone. The trade-off: on the public ntfy.sh server every push would carry your machine's Tailscale name, readable by anyone who knows your topic name. B avoids that if you ever self-host ntfy."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T00:45:37.162Z",
+      "by": "user",
+      "text": "C. No Board button"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T00:45:37.162Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T00:45:37.162Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
