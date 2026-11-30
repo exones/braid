@@ -19,6 +19,19 @@
       "event": "opened",
       "at": "2026-11-30T19:38:29.484Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T20:00:04.800Z",
+      "by": "pm",
+      "reason": "the user merged PR #430 (dc824c55) themselves"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T20:00:04.801Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
