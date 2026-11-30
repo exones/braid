@@ -124,7 +124,7 @@ A braid paused for a provider's usage limit, or held by you or the PM (`braid pa
 - **Resume was due:** 15 minutes past `resumeAt` with the record still there (T3 was down, or no board was running), the icon, line and box turn amber: "Paused: …; resume was due at 20:27", and "reads Stalled at 20:52 unless it resumes".
 - **Stalled after all:** 25 minutes past `resumeAt` a braid (a story or a goal) with no coordinator or agent of it at work reads Needs You `stalled` at once, whatever is open (nothing, a request with the PM, a wait on another braid, pending checks), and so does any item that asks you or meets the `stalled` condition, from that time (not after another ten minutes on the broke clock), with "Stalled: paused for <provider>; resume was due at <time> and nobody resumed it". A dead schedule can't hide a braid for good.
 
-A damaged `pauses.json` reads as no pauses, and the header says ".braid/pauses.json could not be read: no pauses shown" once (the full reason on hover). Times are local; a time on another day shows its date. Decision D86; the mockups are `design/board-mockups/paused.html` (`60-paused.png`).
+A damaged `pauses.json` is [unknown, never "no hold"](#an-unreadable-hold-file), and the header says ".braid/pauses.json could not be read: who is held is unknown" once (the full reason on hover). Times are local; a time on another day shows its date. Decision D86; the mockups are `design/board-mockups/paused.html` (`60-paused.png`).
 
 ![The demo board: 0025 paused and 0026 overdue in Working, 0027 stalled after a resume that never came](design/board-screenshots/91-paused-board.png)
 
@@ -145,6 +145,26 @@ You hold a braid or a programme from the board, with a reason, and let it go aga
 ![Held: 0001 holding, 1 of 4 answered, still working and not told; 0005 held with its programme](design/board-screenshots/100-held-holding.png)
 
 ![Go on a braid held with its programme: this braid only, or the programme's Go](design/board-screenshots/101-go-dialog.png)
+
+### Hold all
+
+One button in the header holds every working braid of the projects you tick, and Go all lets them go (0086/F, D0086.7; frame 6 of 0086/A's mockups). It is [Hold and Go](#hold-and-go) over many braids: the same record, the same texts through the same seam, the same `Held:` count. `braid pause --all --hold` does it for one repository from a terminal ([the CLI](cli.md#pauses)).
+
+- **Which braids:** each braid that isn't Done, has no hold (an older plan's own hold counts) and has an item In Progress or a running thread. A braid with a hold of its own keeps it; a braid paused for a limit is held, with the limit pause kept under the hold.
+- **The confirm:** a reason (required), what it waits for (optional) and the projects, each with how many braids and threads it would hold and how many are held already. The page sends one `hold` `{ project, all: true, words, waitsFor? }` per ticked project; each records its holds in one write, marked `all` with the time you pressed.
+- **While it is on:** a banner above the lanes ("Hold all since 14:41 · 6 of 8 threads held, 2 still working") with Show and Go all, and Start is off in that project ("Start: Hold all is on; Go all releases it"). The board never resumes, wakes, reminds or nudges a held braid, as for any hold.
+- **Progress** (Show): per project the threads asked, those that answered `Held:`, the threads of those braids T3 shows running now (with links), whether or not they were told or answered, and the sends that failed. **"All held"** shows only when T3 was read, every hold was sent and T3 shows no running thread of those braids in any project, whatever the replies say. A thread that started after the hold went out is listed while it runs, but isn't sent a hold text.
+- **Go all** asks once (what it releases, what stays held, how many threads it tells), then sends `go` `{ project, all: true }` per project: it clears only the holds Hold all made, puts back a limit pause kept under one, and sends each told thread, coordinator and PM its go text. A hold from before, a card's or a programme's Hold, and a limit pause stay.
+
+![Hold all: the confirm with the projects](design/board-screenshots/102-hold-all-confirm.png)
+
+![The progress: two threads still working](design/board-screenshots/103-hold-all-progress.png)
+
+![All held](design/board-screenshots/104-all-held.png)
+
+#### An unreadable hold file
+
+When `.braid/pauses.json` can't be read or parsed (or has a record that can't), who is held is **unknown**, never "no hold". The board sends no go or resume text, releases and overwrites nothing, and leaves that project alone: no limit pause, resume, wake, reminder or nudge. Hold, Go, Go all, Resume now and `braid pause` and `braid resume` refuse and say why. Each open card of the project is marked "Hold file unreadable", a red banner names the project, and Start is off there. Hold texts already going out go on. The next refresh that reads the file goes on as usual. Repair the file; deleting it releases every hold it held.
 ## Provider limits
 
 The header shows a chip per provider: every instance in `BRAID.md` `models` of the listed projects, and any provider a running thread uses (a worker, reviewer or coordinator; T3's `providerInstanceId`). A chip says on one line what is **left** of the session and the week (`S 85% · W 20%`), with a meter under each number that starts full and shrinks from right to left to a tick at its threshold (the percent left at which agents hold: session 10%, weekly 10% by default, [`limits`](cli.md#provider-limits) in `BRAID.md`), and a note by its state. Only the window concerned turns amber or red. Its hover text says, per window, `codex: 85% left of the session, holds at 3% left, resets 14:10`. The states:
@@ -485,7 +505,7 @@ Every braid on the board is already in `braids/`, so Start never plans: the bran
 
 After the launch the server reads the thread (`t3 thread show <id> --json`); a coordinator thread of a braid (running, titled `<emoji> <repo> <number> coordinator: …` in `t3 thread list`) also shows on its card, with its open button. The card warns, in the style of the Needs You notes, when the thread's provider or model differ from `BRAID.md`'s `models.coordinator`; the effort can't be read. The board can't read the project's default model before the launch either, so the confirmation names what `BRAID.md` expects, not what T3 will use.
 
-Start is off, and its tooltip reads `Start: <reason>`, when a coordinator thread for it is running, the braid isn't To Do, or T3 isn't reachable (checked in that order; a running coordinator lifts a To Do braid to Working, so it is checked first and keeps its own reason); and, when pressed, when `git fetch` fails or the branches can't be listed. A refused or failed launch shows its reason in the dialog. Starting a single strand and parallel runs are not part of it (0011).
+Start is off, and its tooltip reads `Start: <reason>`, in a project where [Hold all](#hold-all) is on or the hold file is [unreadable](#an-unreadable-hold-file), or when a coordinator thread for it is running, the braid isn't To Do, or T3 isn't reachable (checked in that order; a running coordinator lifts a To Do braid to Working, so it is checked first and keeps its own reason); and, when pressed, when `git fetch` fails or the branches can't be listed. A refused or failed launch shows its reason in the dialog. Starting a single strand and parallel runs are not part of it (0011).
 
 ![To Do braids: Start, a running coordinator, and the model warning](design/board-screenshots/44-start-and-coordinator-warning.png)
 

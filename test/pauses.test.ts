@@ -84,7 +84,7 @@ test("the store records, keeps the same pause unchanged, replaces another and cl
   assert.equal(readFileSync(join(root, ".braid", ".gitignore"), "utf8"), "*\n");
 });
 
-test("a damaged pauses file reads as no pauses with a note; bad records are left out; a pause rewrites it", () => {
+test("a damaged pauses file reads as no pauses with a note; bad records are left out; no pause overwrites it", () => {
   const root = project();
   const file = pausesFile(root);
   mkdirSync(dirname(file), { recursive: true });
@@ -99,8 +99,9 @@ test("a damaged pauses file reads as no pauses with a note; bad records are left
   assert.deepEqual(partly.pauses.map((p: { braid: string }) => p.braid), ["0061"]);
   assert.match(partly.note, /1 record not readable, left out/);
   writeFileSync(file, "garbage");
-  assert.equal(setPause(root, record()), "recorded");
-  assert.deepEqual(loadPauses(root), { pauses: [record()], note: null });
+  // 0086/F: writing over it would release every hold it held.
+  assert.throws(() => setPause(root, record()), /hold file is unreadable, so nothing changed/);
+  assert.equal(readFileSync(file, "utf8"), "garbage");
 });
 
 test("braid pause takes the window, usage and resume time from braid limits, and is idempotent", () => {

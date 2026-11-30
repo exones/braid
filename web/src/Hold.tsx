@@ -17,14 +17,14 @@ export const PauseIcon = () => (
     <rect x="14" y="4.5" width="4" height="15" rx="1" />
   </svg>
 );
-const PlayIcon = () => (
+export const PlayIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M7 4.5v15l13-7.5z" />
   </svg>
 );
 
 /** The small 24 px icon button with its words in the tooltip (and its label on a phone). */
-function IconButton({ tip, tone, children, label }: { tip: string; tone: string; children: ReactNode; label: string }) {
+export function IconButton({ tip, tone, children, label }: { tip: string; tone: string; children: ReactNode; label: string }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
@@ -42,7 +42,7 @@ function IconButton({ tip, tone, children, label }: { tip: string; tone: string;
   );
 }
 
-function Shell({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+export function Shell({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40" />
@@ -55,7 +55,7 @@ function Shell({ title, sub, children }: { title: string; sub: string; children:
   );
 }
 
-const Alert = ({ children }: { children: ReactNode }) => <p role="alert" className="mt-3 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2.5 py-1.5 text-[13px] text-red-900">{children}</p>;
+export const Alert = ({ children }: { children: ReactNode }) => <p role="alert" className="mt-3 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2.5 py-1.5 text-[13px] text-red-900">{children}</p>;
 
 /**
  * Hold (⏸): the form, then `hold` with `{ project, ...body, words, waitsFor }`. `tip` is the tooltip ("Hold: stop this braid's
@@ -209,7 +209,7 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt }:
   );
 }
 
-function ThreadLink({ t }: { t: HoldingThread }) {
+export function ThreadLink({ t }: { t: HoldingThread }) {
   const name = t.kind === "pm" ? "PM" : `${t.item} ${t.kind}`;
   return t.link === null ? (
     <span className="mr-1 inline-block rounded border border-slate-200 bg-white px-1.5 text-[11.5px] text-slate-700">{name}</span>

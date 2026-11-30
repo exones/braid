@@ -9,6 +9,7 @@ import { NO_INBOX, type InboxData } from "./inbox.js";
 import { actOf, age, askerOf, handleOf, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
+import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
 import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type HeldMark, type PauseView } from "./pause.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
 import { forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
@@ -199,6 +200,8 @@ export interface BraidCard {
   readonly asks: readonly Need[];
   /** The slug of the programme whose plan lists this braid (the 🧭 tag); null for none. */
   readonly programme: string | null;
+  /** The hold file can't be read (0086/F): whether this braid is held is unknown, and nothing is sent for it. */
+  readonly holdFile?: string;
   /** Open requests this braid's coordinator (or a strand's) put to another braid; they don't ask the user. */
   readonly waits: readonly RequestRow[];
   /** The long turns of the braid's own threads (a strand's are on the strand); none while held, paused or Done. */
@@ -228,6 +231,8 @@ export interface BoardData {
   readonly problems: readonly Problem[];
   /** Why `.braid/pauses.json` was read as no pauses (or some left out); null when it read cleanly or is missing. */
   readonly pausesNote: string | null;
+  /** Hold all (0086/F): what it would hold here, and how far the one that is on got; empty while the hold file is unreadable. */
+  readonly holdAll?: HoldAllView;
   /** Each provider's reading and chip state against its threshold (docs/board.md, "Provider limits"); null when not read. */
   readonly limits: LimitsView | null;
 }
@@ -1101,7 +1106,17 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => card);
   const programmes = toProgrammes(repo, sig.plans ?? [], cards, t3, full, gh, alarms);
   const tags = programmeOfBraid(programmes);
-  const board: BoardData = { repo, lanes: LANES, github: gh.status, t3: t3.status, braids: cards.map((c) => ({ ...c, programme: tags.get(c.id) ?? null })), programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, limits };
+  // Hold all (0086/F). An unreadable hold file is unknown: nothing is offered or counted, each open card says so and Start is off.
+  const note = sig.pausesNote ?? null;
+  const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now) : { braids: [], threads: 0, held: [], on: null };
+  const off = startOff(holdAll, note);
+  const shown = cards.map((c) => ({
+    ...c,
+    programme: tags.get(c.id) ?? null,
+    ...(note === null || c.lane === "Done" ? {} : { holdFile: note }),
+    ...(off === null || c.lane !== "To Do" ? {} : { start: { ...c.start, reason: off } }),
+  }));
+  const board: BoardData = { repo, lanes: LANES, github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, limits };
   return { board, alarms };
 }
 

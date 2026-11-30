@@ -20,7 +20,7 @@ import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { holdsOf, releasedIn } from "../braids/holds.js";
-import { byBoard, claimPauses, clearPause, holderOf, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
 import { limitReaches } from "./holding.js";
 import type { McpClient } from "../t3mcp/client.js";
@@ -542,18 +542,32 @@ ${c.pause.provider ?? ""}`;
     return pmsOf(p.braid, s.good.t3, pms, folder).map((t) => ({ ...t, item: p.braid }));
   };
 
-  /** Whether this hold is still recorded as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send. */
-  const stillHeld = (root: string, braid: string, sent: string | null): boolean =>
-    loadPauses(root).pauses.some((q) => q.braid === braid && isHold(q) && (q.replies?.sent ?? null) === sent);
+  /**
+   * Whether this hold is still recorded as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send.
+   * An unreadable hold file is no Go (0086/F): the hold texts go on.
+   */
+  const stillHeld = (root: string, braid: string, sent: string | null): boolean => {
+    const { pauses } = knownPauses(root);
+    return pauses === null || pauses.some((q) => q.braid === braid && isHold(q) && (q.replies?.sent ?? null) === sent);
+  };
+  /** The records a go text is decided on; null while the hold file is unreadable: then no go text goes (0086/F). */
+  const known = (root: string): readonly Pause[] | null => {
+    const { pauses, note } = knownPauses(root);
+    if (note !== null) {
+      warn(`the hold file is unreadable, so no go text is sent (${note})`, `no go ${root} ${note}`);
+    }
+    return pauses;
+  };
 
   /**
    * One rule after every hold send (0086/E): when it returns, the record is read again; if the braid has no hold any more (a Go came
    * while the send ran, or between its two tries), the thread gets its go text, so a hold text that arrived after the Go is never the
-   * last word. A limit pause the Go put back keeps its own threads waiting (`limitReaches`). With a newer hold recorded, nothing more.
+   * last word. A limit pause the Go put back keeps its own threads waiting (`limitReaches`). With a newer hold recorded, or an
+   * unreadable hold file (unknown, 0086/F), nothing more.
    */
   const goAfter = async (root: string, braid: string, t: PauseTarget): Promise<void> => {
-    const list = loadPauses(root).pauses.filter((q) => q.braid === braid);
-    if (list.some(isHold)) {
+    const list = known(root)?.filter((q) => q.braid === braid);
+    if (list === undefined || list.some(isHold)) {
       return;
     }
     const limit = list.find((q) => reasonOf(q) === "limit");
@@ -568,7 +582,10 @@ ${c.pause.provider ?? ""}`;
   /** The PM's hold text for these braids, then the rule above: one go text naming the braids whose hold went meanwhile. */
   const pmHoldSend = async (root: string, thread: string, braids: readonly string[], text: string): Promise<boolean> => {
     const ok = await send(root, thread, text);
-    const pauses = loadPauses(root).pauses;
+    const pauses = known(root);
+    if (pauses === null) {
+      return ok;
+    }
     const released = braids.filter((b) => !pauses.some((q) => q.braid === b && isHold(q)));
     if (released.length > 0) {
       const limited = released.flatMap((b) => {
@@ -813,20 +830,34 @@ ${c.pause.provider ?? ""}`;
       }
     }
     const at = now();
+    // A project whose hold file is unreadable is left alone this tick (0086/F): nothing there is resumed, released, paused, woken,
+    // reminded or nudged, as any braid of it may be held. The next refresh that reads the file goes on as usual.
+    const readable = seen.filter((s) => {
+      let note: string | null = null;
+      try {
+        ({ note } = loadPauses(s.project.root));
+      } catch {
+        // no repository to find the file in: each step that needs it says so itself
+      }
+      if (note !== null) {
+        warn(`the hold file of ${s.project.name} is unreadable; the project is left alone until it reads (${note})`, `unreadable ${s.project.root} ${note}`);
+      }
+      return note === null;
+    });
     // One MCP view per tick (0080/E): at most one live list, and a 401 turns the rest of the tick to the CLI.
     const mcp = tickMcp(opts.mcp?.() ?? null, warn, opts.live);
     try {
-      clearDone(seen, acts);
-      await count(seen, at, acts, repos);
-      await still(seen, at, acts, repos, mcp);
-      await resume(seen, at, acts);
-      await hold(seen, at, repos, mcp);
-      await pause(seen, at, acts, mcp);
+      clearDone(readable, acts);
+      await count(readable, at, acts, repos);
+      await still(readable, at, acts, repos, mcp);
+      await resume(readable, at, acts);
+      await hold(readable, at, repos, mcp);
+      await pause(readable, at, acts, mcp);
       blind(seen, at, acts);
     } catch (error) {
       warn(`the limits pause failed this refresh (${error instanceof Error ? error.message : String(error)})`, "tick");
     }
-    for (const s of opts.wake === undefined ? [] : seen.filter((x) => repos.has(x.project.root))) {
+    for (const s of opts.wake === undefined ? [] : readable.filter((x) => repos.has(x.project.root))) {
       try {
         // Read the clock again: the steps above may have taken a while.
         await opts.wake?.({ root: s.project.root, good: s.good }, now(), warn);

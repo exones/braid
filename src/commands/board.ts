@@ -23,7 +23,7 @@ import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
-import { coordinatorWarning, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
+import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -38,9 +38,9 @@ import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/reque
 import { openItemRequests } from "../board/record.js";
 import { boardAnswer, boardRequest } from "./requests.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
-import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
+import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
-import { goAction, holdAction } from "../board/holding.js";
+import { goAction, holdAction, recordsFor } from "../board/holding.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { holdsOf, releasedIn } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
@@ -239,11 +239,11 @@ export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRu
     }
     const id = normaliseId(raw);
     const { braids, github, t3: read, sig, start: ctx } = await readInputs(src);
-    const braid = braids.find((b) => b.number === id);
-    if (braid === undefined) {
+    // The board's card, not the braid's alone: Hold all turns Start off for the whole project (0086/F).
+    const card = deriveBoard(src.repo, braids, github, read, sig, ctx).board.braids.find((c) => c.id === id);
+    if (card === undefined) {
       throw new UsageError(`Start: no braid ${id}`);
     }
-    const card = toCard(braid, github, read, sig, ctx);
     if (card.start.reason !== null) {
       throw new UsageError(`Start: ${card.start.reason}`);
     }
@@ -525,7 +525,7 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
       throw new UsageError("resume needs { braid } (a braid number) or { programme } (a programme's slug)");
     }
     // Holds through the one reader (0086/C): a braid an older plan file still holds is held too, and its limit record waits with it.
-    const all = loadPauses(root).pauses;
+    const all = recordsFor(root, "Resume now");
     const holds = holdsOf(all, await readPlans(root).catch(() => []), now(), releasedIn(root));
     const records = all.filter((p) => braids.includes(p.braid) && (reasonOf(p) === "hold" || !holds.has(p.braid)));
     if (braids.length === 1 && holds.has(braids[0] ?? "")) {

@@ -224,7 +224,7 @@ export async function statusCommand(root: string, args: readonly string[], src: 
     return w;
   }
   const names = ciChecks(root);
-  const pauses = w.pausesNote === null ? [] : [`note: ${w.pausesNote}; read as no pauses`];
+  const pauses = w.pausesNote === null ? [] : [`note: ${w.pausesNote}; who is held is unknown until it is repaired`];
   const out = [...readiness(root, w.github).map(problemLine), ...pauses, ...line(names, w, w.card, null), ...w.card.strands.flatMap((s) => line(names, w, s, s.id.slice(5)).map((l) => `  ${l}`))];
   // Unreadable GitHub is already the `not ready:` line above (readiness), so no second note.
   if (w.t3.status.state !== "ok") {

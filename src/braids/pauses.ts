@@ -1,9 +1,11 @@
 // Pauses: braids held back for a provider's usage limit, kept in `.braid/pauses.json` of the main checkout
 // (found from any worktree), one record per braid. `braid pause` and `braid resume` write it, and the running board
-// for provider limits (`by: board`, 0064 and 0074/C: `claimPauses`, `patchPauses`, `clearPause`); the board and `braid status` read it. A missing file is no pauses; a damaged one also reads as no pauses, with a note.
+// for provider limits (`by: board`, 0064 and 0074/C: `claimPauses`, `patchPauses`, `clearPause`); the board and `braid status` read it. A missing file is no pauses. A damaged or unreadable one reads as no pauses with a note, for display
+// only: what decides a go text or a release reads `knownPauses` (the answer is then "unknown"), and no write ever overwrites such a file.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, mainCheckout } from "./requests.js";
+import { LockError } from "./state.js";
 
 export const PAUSERS = ["coordinator", "pm", "board"] as const;
 export type Pauser = (typeof PAUSERS)[number];
@@ -114,6 +116,8 @@ export interface Pause {
   readonly waitsFor?: string | null;
   /** A hold made for a programme (`braid pause --programme <slug>`): its slug; `braid resume --programme` clears only these. */
   readonly programme?: string;
+  /** A hold made by Hold all (0086/F): when it was pressed (ISO). Go all releases these and no other record. */
+  readonly all?: string;
   /** When it was paused (ISO). */
   readonly at: string;
   /** `by: board`: the threads it paused (the resume sends to each). */
@@ -193,6 +197,7 @@ function valid(v: unknown): v is Pause {
     isIso(p.at) &&
     (p.waitsFor === undefined || strOrNull(p.waitsFor)) &&
     (p.programme === undefined || (typeof p.programme === "string" && p.programme !== "")) &&
+    (p.all === undefined || isIso(p.all)) &&
     (p.targets === undefined || (Array.isArray(p.targets) && p.targets.every((t: unknown) => typeof t === "object" && t !== null && typeof (t as PauseTarget).thread === "string" && typeof (t as PauseTarget).item === "string"))) &&
     (p.steering === undefined || (typeof p.steering === "object" && p.steering !== null && typeof (p.steering as OldSteering).outcome === "string" && isIso((p.steering as OldSteering).started))) &&
     (p.replies === undefined || (typeof p.replies === "object" && p.replies !== null && typeof (p.replies as Replies).outcome === "string" && isIso((p.replies as Replies).sent)))
@@ -232,6 +237,47 @@ export function readPausesFile(file: string): PausesRead {
   return { pauses, note: bad === 0 ? null : `${file}: ${bad} record${bad === 1 ? "" : "s"} not readable, left out` };
 }
 
+/** The hold file can't be read or parsed (0086/F): nothing is released or overwritten. A `LockError`, so every command and action says it. */
+export class PausesError extends LockError {
+  constructor(note: string) {
+    super(`the hold file is unreadable, so nothing changed: ${note}. Repair the file, then try again`);
+  }
+}
+
+/** The records as stored, for a write over them: refused when anything of the file can't be read, as the write would drop it. */
+function stored(file: string): readonly Pause[] {
+  const { pauses, note } = readPausesFile(file);
+  if (note !== null) {
+    throw new PausesError(note);
+  }
+  return pauses;
+}
+
+export type KnownPauses = { readonly pauses: readonly Pause[]; readonly note: null } | { readonly pauses: null; readonly note: string };
+
+/**
+ * The records, for a decision to send a go text or to release (0086/F): read under the writers' lock, so no write is half done, and
+ * "unknown" (`pauses: null`, with why) when the file can't be read or parsed, in whole or in part. Never "no hold".
+ */
+export function knownPauses(root: string): KnownPauses {
+  try {
+    const file = pausesFile(root);
+    const { pauses, note } = locked(file, () => readPausesFile(file), "the pauses store");
+    return note === null ? { pauses, note } : { pauses: null, note };
+  } catch (error) {
+    return { pauses: null, note: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** `knownPauses`, refusing (`PausesError`) when unknown. */
+export function readablePauses(root: string): readonly Pause[] {
+  const known = knownPauses(root);
+  if (known.pauses === null) {
+    throw new PausesError(known.note);
+  }
+  return known.pauses;
+}
+
 function writePauses(file: string, list: readonly Pause[]): void {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`);
@@ -247,7 +293,7 @@ export function editPauses<T>(root: string, change: (list: readonly Pause[]) => 
   return locked(
     file,
     () => {
-      const { next, out } = change(readPausesFile(file).pauses);
+      const { next, out } = change(stored(file));
       if (next !== null) {
         writePauses(file, next);
       }
@@ -268,14 +314,14 @@ function same(a: Pause, b: Pause): boolean {
 
 /**
  * Records a braid's pause, replacing an earlier one of the same braid. `unchanged`: the same pause was already
- * recorded (the file is left alone). A damaged file is replaced by a list that holds only what could be read and this pause.
+ * recorded (the file is left alone). A damaged file is left as it is (`PausesError`).
  */
 export function setPause(root: string, pause: Pause): "recorded" | "updated" | "unchanged" {
   const file = pausesFile(root);
   return locked(
     file,
     () => {
-      const list = readPausesFile(file).pauses;
+      const list = stored(file);
       const old = list.find((p) => p.braid === pause.braid);
       if (old !== undefined && same(old, pause)) {
         return "unchanged";
@@ -299,7 +345,10 @@ export function claimPauses(root: string, records: readonly Pause[]): Pause[] {
   return locked(
     file,
     () => {
-      const list = readPausesFile(file).pauses;
+      const { pauses: list, note } = readPausesFile(file);
+      if (note !== null) {
+        return [];
+      }
       const added = records.filter((r) => !list.some((p) => p.braid === r.braid));
       if (added.length > 0) {
         writePauses(file, [...list, ...added]);
@@ -319,7 +368,10 @@ export function patchPauses(root: string, braids: readonly string[], change: (p:
   return locked(
     file,
     () => {
-      const list = readPausesFile(file).pauses;
+      const { pauses: list, note } = readPausesFile(file);
+      if (note !== null) {
+        return [];
+      }
       const out: Pause[] = [];
       const next = list.map((p) => {
         if (!which(p) || !braids.includes(p.braid)) {
@@ -396,7 +448,10 @@ export function patchPause(root: string, braid: string, change: (p: Pause) => Pa
   return locked(
     file,
     () => {
-      const list = readPausesFile(file).pauses;
+      const { pauses: list, note } = readPausesFile(file);
+      if (note !== null) {
+        return null;
+      }
       const old = list.find((p) => p.braid === braid && reasonOf(p) === "limit");
       if (old === undefined) {
         return null;
@@ -421,7 +476,10 @@ export function clearPause(root: string, braid: string, only: (p: Pause) => bool
   return locked(
     file,
     () => {
-      const list = readPausesFile(file).pauses;
+      const { pauses: list, note } = readPausesFile(file);
+      if (note !== null) {
+        return null;
+      }
       const found = list.find((p) => p.braid === braid) ?? null;
       const old = found !== null && only(found) ? found : null;
       if (old !== null) {

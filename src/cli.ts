@@ -30,7 +30,7 @@ import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand,
 import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
 import { autonomyCommand } from "./commands/autonomy.js";
 import { limitsCommand } from "./commands/limits.js";
-import { pauseCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
+import { pauseAllCommand, pauseCommand, resumeAllHoldsCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
 import { decisionsCommand } from "./commands/decisions.js";
 import { editItem, newBraid, newStrand, setBriefSection } from "./commands/edit.js";
 import { readVersion } from "./version.js";
@@ -54,8 +54,9 @@ export function helpText(version: string): string {
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
     "  pause <number> --provider <instance> --thread <id>  Record that a braid waits for a provider's usage window in .braid/pauses.json: window, usage and resume time from braid limits (without --until refused unless its verdict is pause, with --window too; --window <id> only picks the window, --until <iso> sets the resume time and pauses anyway), --task <id> the scheduled resume task, --by coordinator|pm|board; refused on a held braid. The board and status show it",
     "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--waits-for \"<what>\": what it waits for; --by user|pm|coordinator: who held it); the running board sends the braid's threads (not --thread's), its coordinator and its PM the hold text and counts their Held: replies, signed in to T3 stopping the working threads first; a limit pause it replaces comes back with braid resume",
+    "  pause --all --hold \"<words>\"  Hold all in this repository: one hold per braid that is not Done, has no hold and has a started item or a running thread, marked for Go all (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
     "  pause --programme <slug> --hold \"<words>\"  Hold a programme: one hold record per open braid of its plan, tagged with the programme; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
-    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; --programme <slug>: clear the holds made for that programme, leaving a braid's own hold",
+    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; --programme <slug>: clear the holds made for that programme, leaving a braid's own hold; --all-holds (Go all): clear only the holds Hold all made and send their threads the go text, leaving other holds and limit pauses; every resume is refused while .braid/pauses.json is unreadable",
     "  brief <id> <section>       Set a section of brief.md from --file <path>, --file - or --text",
     "  log <id> <text>             Append an entry to this thread's log and git add it (--thread, --checkpoint, --file)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
@@ -463,10 +464,11 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
-  if (argv[0] === "resume" && argv.includes("--limit")) {
-    // The board's resume path (0074/D): it sends by `t3`, so it runs here, not in the synchronous dispatch.
+  // The board's resume path (0074/D), Hold all and Go all (0086/F) read T3 or send by `t3`: they run here, not in the synchronous dispatch.
+  const sending = argv[0] === "pause" && argv.includes("--all") ? pauseAllCommand : argv[0] === "resume" && argv.includes("--all-holds") ? resumeAllHoldsCommand : argv[0] === "resume" && argv.includes("--limit") ? resumeLimitCommand : null;
+  if (sending !== null) {
     try {
-      process.stdout.write(await resumeLimitCommand(findRoot(process.cwd()), argv.slice(1)));
+      process.stdout.write(await sending(findRoot(process.cwd()), argv.slice(1)));
     } catch (error) {
       if (error instanceof UsageError || error instanceof GitError || error instanceof LockError) {
         process.stderr.write(`error: ${error.message}
