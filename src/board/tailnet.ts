@@ -76,14 +76,15 @@ export async function readTailnet(run: TailscaleRunner = runTailscale): Promise<
     notReady(`Tailscale isn't available (${firstLine(r)})`);
   }
   const status = parse(r.stdout);
-  const self = obj(status?.["Self"]);
-  if (status === null || self === null) {
+  if (status === null) {
     refuse("tailscale status --json gave no readable answer");
   }
+  // The state first: right after a boot tailscaled answers NoState, Starting or NeedsLogin with no Self (or a null one).
   const state = status?.["BackendState"];
   if (typeof state === "string" && state !== "Running") {
     notReady(`Tailscale is ${state}, not Running; connect it first`);
   }
+  const self = obj(status?.["Self"]);
   const ips = Array.isArray(self?.["TailscaleIPs"]) ? (self["TailscaleIPs"] as unknown[]).filter((ip): ip is string => typeof ip === "string" && isIP(ip) !== 0) : [];
   if (ips.length === 0) {
     notReady("this machine has no Tailscale address; connect Tailscale first");

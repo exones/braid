@@ -116,6 +116,11 @@ test("--host refuses when Tailscale is missing, down, logged out, has no address
   await assert.rejects(tn.readTailnet(async () => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" })), notReady(/Tailscale isn't available/));
   await assert.rejects(tn.readTailnet(async () => ({ status: 0, stdout: "{oops", stderr: "" })), final(/no readable answer/));
   await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, BackendState: "NeedsLogin" })), notReady(/NeedsLogin, not Running/));
+  // What tailscaled answers right after a boot: the state, with no Self or a null one.
+  await assert.rejects(tn.readTailnet(statusRunner({ BackendState: "NoState", Self: null })), notReady(/Tailscale is NoState, not Running/));
+  await assert.rejects(tn.readTailnet(statusRunner({ BackendState: "Starting" })), notReady(/Tailscale is Starting, not Running/));
+  await assert.rejects(tn.readTailnet(statusRunner({ BackendState: "NeedsLogin", Self: null })), notReady(/Tailscale is NeedsLogin, not Running/));
+  await assert.rejects(tn.readTailnet(statusRunner({ BackendState: "Running", Self: null })), notReady(/no Tailscale address/));
   await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, Self: { ...STATUS.Self, TailscaleIPs: [] } })), notReady(/no Tailscale address/));
   await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, Self: { ...STATUS.Self, Tags: ["tag:server"] } })), final(/tagged node/));
   await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, User: {} })), final(/which user owns/));
@@ -134,6 +139,9 @@ test("the service's run waits for a Tailscale not yet connected after a boot, lo
   const answers = [
     async (): Promise<Result> => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" }),
     async (): Promise<Result> => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" }),
+    async (): Promise<Result> => ok({ BackendState: "NoState", Self: null }),
+    async (): Promise<Result> => ok({ BackendState: "Starting" }),
+    async (): Promise<Result> => ok({ BackendState: "NeedsLogin", Self: null }),
     async (): Promise<Result> => ok({ ...STATUS, BackendState: "Stopped" }),
     async (): Promise<Result> => ok(STATUS),
   ];
@@ -146,12 +154,15 @@ test("the service's run waits for a Tailscale not yet connected after a boot, lo
   const wait = { sleep: async (ms: number) => void slept.push(ms), say: (l: string) => void said.push(l), watch: () => (watching++, () => void unwatched++) };
   const t = await board.tailnetWhenReady("tailscale", run, wait);
   assert.deepEqual([t.address, t.name, t.owner], ["100.64.0.7", NAME, OWNER]);
-  assert.deepEqual(slept, [board.TAILNET_RETRY_MS, board.TAILNET_RETRY_MS, board.TAILNET_RETRY_MS], "asked again until Running");
+  assert.deepEqual(slept, Array(6).fill(board.TAILNET_RETRY_MS), "asked again until Running");
   assert.equal(board.TAILNET_RETRY_MS, 10_000);
   assert.deepEqual(
     said,
     [
       "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale isn't available (failed to connect to local tailscaled)\n",
+      "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale is NoState, not Running; connect it first\n",
+      "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale is Starting, not Running; connect it first\n",
+      "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale is NeedsLogin, not Running; connect it first\n",
       "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale is Stopped, not Running; connect it first\n",
       "braid board: Tailscale is ready\n",
     ],
