@@ -3,7 +3,7 @@ id: '0089/E'
 title: "Docs: braid website: one page, early work"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0089/A', '0089/B', '0089/C', '0089/D']
+dependencies: ['0089/A', '0089/B', '0089/C', '0089/D', '0089/F']
 order: 50
 ---
 
