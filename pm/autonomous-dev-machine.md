@@ -187,6 +187,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-11-30: power outage (boot 20:58 UTC): the board didn't come back (its task starts it on the Tailscale address before Tailscale had connected, so it refused). Fixed outside braid at the user's request ("try to fix in a sub-agent"): PR #433, an Opus subagent as author and a separate Sonnet reviewer, 3 review rounds to "ready to merge"; then the user asked for the Tailscale ranges as commented constants. The user chose to keep it out of braid with this log line (A). Merge is the user's; idea 2026-11-30-7mfm open until then.
 - 2026-11-30: user merged #431 via the board (bright-castle-gerf A; the PM merged, a177224e). User: run 0090 and 0091, each one story without strands. 0090's coordinator launched (Opus, medium); 0091 follows after 0090 merges. Programme running again for these two only; 0085-0089 stay held for usage limits (Claude weekly 69% of 90%).
 - 2026-11-30: user narrowed P42 · 0091 to the brief and report checks only (PR #431, the user's merge).
 - 2026-11-30: user: 0090's evidence block goes near the start of the skills (a cornerstone); 0090 and 0091 should be quick, the research being done.
