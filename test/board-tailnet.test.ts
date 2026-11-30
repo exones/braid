@@ -50,7 +50,7 @@ interface TailnetModule {
 interface BoardModule {
   startBoardWith(src: Sources, web: string, refreshMs?: number, token?: string, tailnet?: TailnetListen, port?: number): Promise<Started>;
   demoSources(): Sources;
-  runBoard(root: string, args: readonly string[], tailscale?: Runner): Promise<void>;
+  runBoard(root: string, args: readonly string[], tailscale?: Runner, run?: { tailnetWait?: object; serviceHome?: string }): Promise<void>;
   tailnetWhenReady(
     host: string,
     tailscale: Runner,
@@ -108,13 +108,17 @@ test("--host refuses 0.0.0.0, ::, a LAN address, a public one and another name, 
   assert.throws(() => tn.tailnetAddress("127.0.0.1", t), /not this machine's Tailscale address/);
 });
 
-test("--host refuses when Tailscale is down, logged out, has no address, or this machine is tagged", async () => {
-  await assert.rejects(tn.readTailnet(async () => ({ status: null, stdout: "", stderr: "spawn tailscale ENOENT" })), /Tailscale isn't available \(spawn tailscale ENOENT\)/);
-  await assert.rejects(tn.readTailnet(async () => ({ status: 0, stdout: "{oops", stderr: "" })), /no readable answer/);
-  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, BackendState: "NeedsLogin" })), /NeedsLogin, not Running/);
-  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, Self: { ...STATUS.Self, TailscaleIPs: [] } })), /no Tailscale address/);
-  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, Self: { ...STATUS.Self, Tags: ["tag:server"] } })), /tagged node/);
-  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, User: {} })), /which user owns/);
+test("--host refuses when Tailscale is missing, down, logged out, has no address, or this machine is tagged; only what may pass by itself is not ready", async () => {
+  const notReady = (reason: RegExp) => (e: unknown) => e instanceof Error && e.name === "TailscaleNotReady" && reason.test(e.message);
+  const final = (reason: RegExp) => (e: unknown) => e instanceof Error && e.name === "UsageError" && reason.test(e.message);
+  await assert.rejects(tn.readTailnet(async () => ({ status: null, stdout: "", stderr: "spawn tailscale ENOENT" })), final(/Tailscale isn't installed \(spawn tailscale ENOENT\)/));
+  await assert.rejects(tn.readTailnet(async () => ({ status: null, stdout: "", stderr: "Command failed: tailscale status --json (timed out)" })), notReady(/Tailscale isn't available/));
+  await assert.rejects(tn.readTailnet(async () => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" })), notReady(/Tailscale isn't available/));
+  await assert.rejects(tn.readTailnet(async () => ({ status: 0, stdout: "{oops", stderr: "" })), final(/no readable answer/));
+  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, BackendState: "NeedsLogin" })), notReady(/NeedsLogin, not Running/));
+  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, Self: { ...STATUS.Self, TailscaleIPs: [] } })), notReady(/no Tailscale address/));
+  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, Self: { ...STATUS.Self, Tags: ["tag:server"] } })), final(/tagged node/));
+  await assert.rejects(tn.readTailnet(statusRunner({ ...STATUS, User: {} })), final(/which user owns/));
 });
 
 test("braid board --host with a wrong address starts nothing", async () => {
@@ -125,9 +129,10 @@ test("braid board --host with a wrong address starts nothing", async () => {
   await assert.rejects(board.runBoard(scratch, ["--demo", "--no-open", "--host", "tailscale"], async () => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" })), /Tailscale isn't available/);
 });
 
-test("the service's run waits for a Tailscale not yet connected after a boot, says so once, and watches its console only while waiting", async () => {
+test("the service's run waits for a Tailscale not yet connected after a boot, logs each new reason, and watches its console only while waiting", async () => {
   // After the power cut: tailscaled not reachable, then Stopped until the tray app connects it, then Running.
   const answers = [
+    async (): Promise<Result> => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" }),
     async (): Promise<Result> => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" }),
     async (): Promise<Result> => ok({ ...STATUS, BackendState: "Stopped" }),
     async (): Promise<Result> => ok(STATUS),
@@ -141,17 +146,75 @@ test("the service's run waits for a Tailscale not yet connected after a boot, sa
   const wait = { sleep: async (ms: number) => void slept.push(ms), say: (l: string) => void said.push(l), watch: () => (watching++, () => void unwatched++) };
   const t = await board.tailnetWhenReady("tailscale", run, wait);
   assert.deepEqual([t.address, t.name, t.owner], ["100.64.0.7", NAME, OWNER]);
-  assert.deepEqual(slept, [board.TAILNET_RETRY_MS, board.TAILNET_RETRY_MS], "asked again until Running");
+  assert.deepEqual(slept, [board.TAILNET_RETRY_MS, board.TAILNET_RETRY_MS, board.TAILNET_RETRY_MS], "asked again until Running");
   assert.equal(board.TAILNET_RETRY_MS, 10_000);
-  assert.deepEqual(said, ["braid board: waiting for Tailscale (Tailscale isn't available (failed to connect to local tailscaled)); asking again every 10 s\n", "braid board: Tailscale is ready\n"]);
+  assert.deepEqual(
+    said,
+    [
+      "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale isn't available (failed to connect to local tailscaled)\n",
+      "braid board: Tailscale isn't ready, waiting for it (asking every 10 s): Tailscale is Stopped, not Running; connect it first\n",
+      "braid board: Tailscale is ready\n",
+    ],
+    "the same reason twice is logged once; a new one again",
+  );
   assert.deepEqual([watching, unwatched], [1, 1], "a stopped task ends the wait; once ready the console watch is undone");
   // Ready at once: no wait, no line, no watch.
   const quiet: string[] = [];
   let watched = false;
   await board.tailnetWhenReady("tailscale", statusRunner(), { sleep: async () => assert.fail("no wait"), say: (l) => void quiet.push(l), watch: () => ((watched = true), () => {}) });
   assert.deepEqual([quiet, watched], [[], false]);
-  // An address that isn't this machine's still refuses at once.
-  await assert.rejects(board.tailnetWhenReady("192.168.1.20", statusRunner(), { sleep: async () => assert.fail("no wait") }), /not this machine's Tailscale address/);
+  // An address that isn't this machine's still refuses at once, once Tailscale answers.
+  await assert.rejects(board.tailnetWhenReady("100.64.0.8", statusRunner(), { sleep: async () => assert.fail("no wait") }), /not this machine's Tailscale address/);
+});
+
+test("the service's run refuses at once, also with Tailscale down, what waiting can't change", async () => {
+  const down: Runner = async () => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" });
+  const never = { sleep: async () => assert.fail("no wait"), say: (l: string) => assert.fail(`no line: ${l}`), watch: () => assert.fail("no watch") };
+  for (const host of ["0.0.0.0", "::", "[::]", "", "192.168.1.20", "8.8.8.8", "127.0.0.1", "fe80::1"]) {
+    await assert.rejects(board.tailnetWhenReady(host, down, never), /--host: .*(every network|not a Tailscale address)/, host);
+  }
+  const answering = (r: Result): Runner => async () => r;
+  await assert.rejects(board.tailnetWhenReady("tailscale", answering({ status: null, stdout: "", stderr: "spawn tailscale ENOENT" }), never), /Tailscale isn't installed/);
+  await assert.rejects(board.tailnetWhenReady("tailscale", answering({ status: 0, stdout: "{oops", stderr: "" }), never), /no readable answer/);
+  await assert.rejects(board.tailnetWhenReady("tailscale", statusRunner({ ...STATUS, Self: { ...STATUS.Self, Tags: ["tag:server"] } }), never), /tagged node/);
+  await assert.rejects(board.tailnetWhenReady("tailscale", statusRunner({ ...STATUS, User: {} }), never), /which user owns/);
+  // A permanent refusal after a wait still ends it, and the console watch is undone.
+  let asked = 0;
+  let unwatched = 0;
+  const later: Runner = async () => (asked++ === 0 ? { status: 1, stdout: "", stderr: "failed to connect to local tailscaled" } : ok({ ...STATUS, Self: { ...STATUS.Self, Tags: ["tag:server"] } }));
+  await assert.rejects(board.tailnetWhenReady("tailscale", later, { sleep: async () => {}, say: () => {}, watch: () => () => void unwatched++ }), /tagged node/);
+  assert.equal(unwatched, 1);
+});
+
+test("braid board --service --host waits for Tailscale; the same run by hand refuses at once", async () => {
+  // Down at the first ask, Running at the second. The demo writes no address file; its log goes to a scratch home.
+  let asked = 0;
+  const late: Runner = async (args) => (args[0] !== "status" ? { status: 1, stdout: "", stderr: "no" } : asked++ === 0 ? { status: 1, stdout: "", stderr: "failed to connect to local tailscaled" } : ok(STATUS));
+  const said: string[] = [];
+  // The service log stays open in this process (the real run exits), so its folder is apart from scratch and removed best-effort.
+  const serviceHome = mkdtempSync(join(tmpdir(), "braid-tailnet-service-"));
+  after(() => {
+    try {
+      rmSync(serviceHome, { recursive: true, force: true });
+    } catch {
+      // the open log keeps it on Windows; it is in the temp folder
+    }
+  });
+  const run = { tailnetWait: { sleep: async () => {}, say: (l: string) => void said.push(l), watch: () => () => {} }, serviceHome };
+  const port = await new Promise<number>((done) => {
+    const s = createServer();
+    s.listen(0, "127.0.0.1", () => {
+      const p = (s.address() as AddressInfo).port;
+      s.close(() => done(p));
+    });
+  });
+  // Once ready, the run goes on to listen on the (fake) Tailscale address, which this machine doesn't have: that refusal shows it got past the wait.
+  await assert.rejects(board.runBoard(scratch, ["--demo", "--no-open", "--service", "--port", String(port), "--host", "tailscale"], late, run), /100\.64\.0\.7/);
+  assert.equal(asked, 2, "asked again after the wait");
+  assert.match(said[0] ?? "", /^braid board: Tailscale isn't ready, waiting for it/);
+  asked = 0;
+  await assert.rejects(board.runBoard(scratch, ["--demo", "--no-open", "--host", "tailscale"], late, run), /Tailscale isn't available/);
+  assert.equal(asked, 1, "a run by hand doesn't wait");
 });
 
 // --- the whois gate

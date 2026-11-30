@@ -42,7 +42,7 @@ import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../br
 import { resumeMode } from "../board/pause.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
-import { readTailnet, runTailscale, tailnetAddress, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
+import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./braids.js";
 import { notifyLine } from "./notify.js";
 import { readConfig, tokenOf } from "../notify/config.js";
@@ -1339,28 +1339,35 @@ export interface TailnetWait {
 /**
  * `tailnetListen` for `--service` (the task's run): right after a boot or a logon Tailscale is often not connected yet
  * (on Windows, without unattended mode, tailscaled connects only once its tray app starts, minutes after the logon), and
- * a refused run would leave the board down until the task's next 5-minute start. So while Tailscale isn't ready the run
- * waits for it, asking again every `retryMs` and saying so once in its log; a stopped task still ends the wait. An
- * address that isn't this machine's still refuses at once.
+ * a refused run would leave the board down until the task's next 5-minute start. So while Tailscale isn't ready
+ * (`TailscaleNotReady`: tailscaled not answering, not Running, no address yet) the run waits for it, asking again every
+ * `retryMs` and logging the reason at the start and at each change; a stopped task still ends the wait. It waits with
+ * no deadline: the board without its `--host` isn't what the task was installed for. What waiting can't change refuses
+ * at once, as before: an address that can never be this machine's (`tailnetHostPlausible`), no `tailscale` command, an
+ * unreadable answer, a tagged node, no owner; and, once Tailscale answers, another machine's address or name.
  */
 export async function tailnetWhenReady(host: string, tailscale: TailscaleRunner = runTailscale, wait: TailnetWait = {}): Promise<TailnetListen & { readonly owner: string }> {
   const sleep = wait.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const say = wait.say ?? ((line: string) => void process.stderr.write(line));
   const retryMs = wait.retryMs ?? TAILNET_RETRY_MS;
+  tailnetHostPlausible(host);
   let unwatch: (() => void) | undefined;
+  let reason: string | undefined;
   try {
     for (;;) {
       let tailnet: Tailnet;
       try {
         tailnet = await readTailnet(tailscale);
       } catch (e) {
-        if (!(e instanceof UsageError)) {
+        if (!(e instanceof TailscaleNotReady)) {
           throw e;
         }
-        if (unwatch === undefined) {
-          say(`braid board: waiting for Tailscale (${e.message.replace(/^--host: /, "")}); asking again every ${retryMs / 1000} s\n`);
-          unwatch = (wait.watch ?? (() => stopWithConsole(() => process.exit(0))))();
+        if (e.reason !== reason) {
+          reason = e.reason;
+          say(`braid board: Tailscale isn't ready, waiting for it (asking every ${retryMs / 1000} s): ${reason}\n`);
         }
+        // The task's console going away (the task stopped) ends the wait; undone once it is over, so a later refusal still exits.
+        unwatch ??= (wait.watch ?? (() => stopWithConsole(() => process.exit(0))))();
         await sleep(retryMs);
         continue;
       }
@@ -1386,6 +1393,10 @@ export interface Runners {
   readonly acting?: ActingBoard;
   /** The board's T3 sign-in; null for none. Unless given, a real run reads the OS secret store, and a run with an injected `t3` (tests) has none. */
   readonly signin?: BoardSignIn | null;
+  /** `--service`: the seams of the wait for Tailscale (`tailnetWhenReady`). */
+  readonly tailnetWait?: TailnetWait;
+  /** `--service`: the folder of its log; `~/.braid` unless given. */
+  readonly serviceHome?: string;
 }
 
 /** Sends a T3 sign-in push through `braid notify`'s settings; with notifications off or not set up there is nothing to send. */
@@ -1473,7 +1484,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
     throw new UsageError("--service needs --port <n>: its log and its address file are per port");
   }
   if (service) {
-    serviceLog(fixedPort, boardVersion());
+    serviceLog(fixedPort, boardVersion(), run.serviceHome);
   }
   const t3Down = args.includes("--demo-t3-down");
   const notReady = args.includes("--demo-not-ready");
@@ -1490,7 +1501,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
     throw new UsageError(`--project: no project ${only} in the list (${names.join(", ")})`);
   }
   // Checked before anything listens: a wrong address starts nothing. The task's run waits for a Tailscale not yet connected (after a boot).
-  const tailnet = host === undefined ? undefined : service ? await tailnetWhenReady(host, tailscale) : await tailnetListen(host, tailscale);
+  const tailnet = host === undefined ? undefined : service ? await tailnetWhenReady(host, tailscale, run.tailnetWait) : await tailnetListen(host, tailscale);
   const webDir = defaultWebDir();
   if (!existsSync(join(webDir, "index.html"))) {
     throw new UsageError("the board page is not built; run npm run build");
@@ -1642,7 +1653,8 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // A real run also leaves its address in ~/.braid for a board with no console (D94); the demo writes nothing.
   const stopped = demo ? started : keepAddress(started, url);
   if (service) {
-    // The exit handler keepAddress set removes the address file.
+    // The exit handler keepAddress set removes the address file. Standard input may have been paused by the wait for
+    // Tailscale; this resumes it, and a console already gone still delivers its end then.
     stopWithConsole(() => process.exit(0));
   }
   process.stdout.write(`braid board${demo ? " (demo: sample data; nothing is read or written)" : ""}: ${url}\n`);
