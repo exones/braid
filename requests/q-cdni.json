@@ -1,0 +1,26 @@
+{
+  "code": "q-cdni",
+  "item": "0086/E",
+  "kind": "decision",
+  "text": "0086/E: holds now send their texts while the board is signed out of T3 (changes a 0080/E rule)",
+  "context": "Strand 0086/E (Hold and Go, PR #425). 0080 (The board talks to T3 directly) made a hold made while the board is signed out of T3 a record only: no texts, because the signed-in board would interrupt the threads first. 0086/E changes that: a hold sends its texts through the one delivery seam (today t3 thread send) whether signed in or not, without stopping any thread first, since a hold that tells nobody does not hold (idea b1yb). A braid pause --hold record the board has not acted on yet then gets its texts at the next refresh. When 0080/E lands, its interrupt replaces the seam body. This is a contract with braid 0080, so it is asked. A: approve: send while signed out (recommended: it is what makes Hold work today, and 0080 keeps its seam). B: keep 0080/E rule: a signed-out hold is a record only until the board is signed in.",
+  "options": [
+    "Approve, send while signed out",
+    "Keep 0080/E: record only when signed out"
+  ],
+  "words": "tiny rocket",
+  "key": "architecture",
+  "by": "coordinator",
+  "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T03:57:23.497Z",
+      "by": "coordinator"
+    }
+  ]
+}
