@@ -6,7 +6,7 @@
 // programme (`goProgramme`, or the release of its last tagged hold) stamps `programme:<slug>` in `.braid/resumed.json`: from then
 // on the plan's hold reads again only when its `hold:` time is newer, so a stale plan hold never comes back.
 import type { Plan } from "./plan.js";
-import { clearPause, editPauses, loadPauses, markResumed, reasonOf, resumedAt, setPause, type Holder, type Pause } from "./pauses.js";
+import { editPauses, loadPauses, markResumed, reasonOf, resumedAt, type Holder, type Pause } from "./pauses.js";
 
 /** When a programme's hold was last let go (ms), or 0: the plan fallback reads only a plan hold newer than this. */
 export type Released = (slug: string) => number;
@@ -46,7 +46,7 @@ export const planSaysHeld = (plan: Plan): boolean => (plan.hold !== null || plan
 
 /** The hold an older plan's `hold:` / `state: held` puts on one of its braids: by the PM, for the programme. */
 function planHold(slug: string, plan: Plan, braid: string, now: Date): Pause {
-  return { braid, reason: "hold", words: plan.hold?.words ?? null, provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: plan.thread ?? "", by: "pm", who: "pm", programme: slug, at: plan.hold?.since ?? now.toISOString() };
+  return { braid, reason: "hold", words: plan.hold?.words ?? null, provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: plan.thread ?? "", by: "pm", who: "pm", programme: slug, at: plan.hold?.since ?? now.toISOString(), fromPlan: true };
 }
 
 /**
@@ -126,24 +126,62 @@ export function holdRecord(braid: string, h: HoldInput, programme?: string): Pau
   };
 }
 
-/** Holds one braid (`braid pause <n> --hold`, the board's card Hold): replaces any record of it, a limit pause too. */
-export function holdBraid(root: string, braid: string, h: HoldInput): { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" } {
-  const record = holdRecord(braid, h);
-  const old = loadPauses(root).pauses.find((p) => p.braid === braid)?.programme;
-  const done = setPause(root, record);
+/** The limit pause a hold over `old` keeps under it (0086/E): a limit record itself, or the one an earlier hold kept. */
+const limitUnder = (old: Pause | undefined): Pause | undefined => (old === undefined ? undefined : reasonOf(old) === "limit" ? old : old.limit);
+
+/** A hold record with the limit pause it replaces kept under it. */
+const over = (record: Pause, old: Pause | undefined): Pause => {
+  const limit = limitUnder(old);
+  return limit === undefined ? record : { ...record, limit };
+};
+
+/** The same hold, as its recorder gave it: words, who, what it waits for, the thread and the programme (not when, nor the board's parts). */
+const sameHold = (a: Pause, b: Pause): boolean =>
+  reasonOf(a) === "hold" && reasonOf(b) === "hold" && a.words === b.words && a.who === b.who && (a.waitsFor ?? null) === (b.waitsFor ?? null) && a.thread === b.thread && a.by === b.by && a.programme === b.programme;
+
+/**
+ * Holds one braid (`braid pause <n> --hold`, the board's card Hold): replaces any record of it, in one locked write. A limit pause it
+ * replaces is kept under the hold (`limit`), so the braid's Go puts it back and the limit's own resume still reaches its agents. The
+ * same hold again is `unchanged` and keeps the board's targets and replies (nothing is sent twice). `refuseHeld` (the board's Hold):
+ * a braid that already has a hold is left as it is and `held` returned, so two Holds at once can't overwrite each other.
+ */
+export function holdBraid(root: string, braid: string, h: HoldInput, o: { readonly refuseHeld?: boolean } = {}): { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held" } {
+  type Out = { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held"; readonly old: string | undefined };
+  const out = editPauses<Out>(root, (list) => {
+    const prior = list.find((p) => p.braid === braid);
+    if (prior !== undefined && reasonOf(prior) === "hold" && o.refuseHeld === true) {
+      return { next: null, out: { record: prior, done: "held" as const, old: undefined } };
+    }
+    const record = over(holdRecord(braid, h), prior);
+    if (prior !== undefined && sameHold(prior, record)) {
+      return { next: null, out: { record: prior, done: "unchanged" as const, old: undefined } };
+    }
+    return { next: [...list.filter((p) => p.braid !== braid), record], out: { record, done: prior === undefined ? ("recorded" as const) : ("updated" as const), old: prior?.programme } };
+  });
   // Replacing a programme's last tagged hold is its release too: the plan's older hold must not come back.
-  if (old !== undefined && !loadPauses(root).pauses.some((p) => p.programme === old)) {
-    markReleased(root, old, h.at);
+  if (out.old !== undefined && !loadPauses(root).pauses.some((p) => p.programme === out.old)) {
+    markReleased(root, out.old, h.at);
   }
-  return { record, done };
+  return { record: out.record, done: out.done };
+}
+/** The list with these holds taken out and the limit pause each kept put back in its place. */
+function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
+  return list.flatMap((p) => (gone.includes(p) ? (p.limit === undefined ? [] : [p.limit]) : [p]));
 }
 
 /**
- * Lifts one braid's hold (`braid resume <n>`, the board's card Go); null when it has none (a limit pause is left alone). The release
- * of a programme's last tagged hold counts as the programme's Go, so its plan's older hold doesn't hold every braid again.
+ * Lifts one braid's hold (`braid resume <n>`, the board's card Go); null when it has none (a limit pause is left alone). A limit
+ * pause the hold kept goes back in the same write. The release of a programme's last tagged hold counts as the programme's Go, so its
+ * plan's older hold doesn't hold every braid again.
  */
 export function goBraid(root: string, braid: string, at: Date = new Date()): Pause | null {
-  const gone = clearPause(root, braid, (p) => reasonOf(p) === "hold");
+  if (!loadPauses(root).pauses.some((p) => p.braid === braid && reasonOf(p) === "hold")) {
+    return null;
+  }
+  const gone = editPauses(root, (list) => {
+    const old = list.find((p) => p.braid === braid && reasonOf(p) === "hold");
+    return { next: old === undefined ? null : release(list, [old]), out: old ?? null };
+  });
   const slug = gone?.programme;
   if (slug !== undefined && !loadPauses(root).pauses.some((p) => p.programme === slug)) {
     markReleased(root, slug, at);
@@ -158,16 +196,20 @@ export interface ProgrammeHeld {
   readonly unchanged: readonly string[];
   /** The braids that keep a hold of their own (or another programme's), left alone. */
   readonly kept: readonly Pause[];
+  /** `refuseHeld`: the programme already had a hold, so nothing was written. */
+  readonly already?: boolean;
 }
-
-const sameHold = (a: Pause, b: Pause): boolean => JSON.stringify({ ...a, at: "" }) === JSON.stringify({ ...b, at: "" });
 
 /**
  * Holds a programme (`braid pause --programme`, the board's programme Hold): one hold record per open braid of its plan, tagged with
- * the programme, in one locked write. A braid's own hold stays as it is; a limit record is replaced (a hold outlives a limit).
+ * the programme, in one locked write. A braid's own hold stays as it is; a limit record is kept under the hold (`limit`, put back by
+ * its Go). `refuseHeld` (the board's Hold): a programme that already has a tagged hold is left as it is (`already`).
  */
-export function holdProgramme(root: string, slug: string, braids: readonly string[], h: HoldInput): ProgrammeHeld {
-  return editPauses(root, (list) => {
+export function holdProgramme(root: string, slug: string, braids: readonly string[], h: HoldInput, o: { readonly refuseHeld?: boolean } = {}): ProgrammeHeld {
+  return editPauses<ProgrammeHeld>(root, (list) => {
+    if (o.refuseHeld === true && list.some((p) => reasonOf(p) === "hold" && p.programme === slug)) {
+      return { next: null, out: { held: [], unchanged: [], kept: [], already: true } };
+    }
     const held: string[] = [];
     const unchanged: string[] = [];
     const kept: Pause[] = [];
@@ -178,7 +220,7 @@ export function holdProgramme(root: string, slug: string, braids: readonly strin
         kept.push(old);
         continue;
       }
-      const record = holdRecord(braid, h, slug);
+      const record = over(holdRecord(braid, h, slug), old);
       if (old !== undefined && sameHold(old, record)) {
         unchanged.push(braid);
         continue;
@@ -198,7 +240,7 @@ export function holdProgramme(root: string, slug: string, braids: readonly strin
 export function goProgramme(root: string, slug: string, at: Date = new Date(), planHeld = false): Pause[] {
   const gone = editPauses(root, (list) => {
     const out = list.filter((p) => reasonOf(p) === "hold" && p.programme === slug);
-    return { next: out.length === 0 ? null : list.filter((p) => !out.includes(p)), out };
+    return { next: out.length === 0 ? null : release(list, out), out };
   });
   if (gone.length > 0 || planHeld) {
     markReleased(root, slug, at);

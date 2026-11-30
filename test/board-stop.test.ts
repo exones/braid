@@ -1,6 +1,6 @@
 // 0080/E: signed in to T3, the board stops a braid's working top-level threads with `stop: true` before its pause or hold text
 // (children stop with their parent), shows the threads still working and the refused stops on the card, pushes once at 2 minutes,
-// and falls back to the CLI on a 401; signed out it sends exactly as before and a hold stays a record. The MCP side is the mock T3
+// and falls back to the CLI on a 401; signed out it sends exactly as before, a hold its texts with no stop (0086/E). The MCP side is the mock T3
 // (test/fixtures/t3-mcp-mock.ts), the CLI side a fake runner; no test reaches a real T3.
 import assert from "node:assert/strict";
 import childProcess, { spawnSync } from "node:child_process";
@@ -197,7 +197,7 @@ test("signed out, the pause sends exactly as before and nothing reaches the MCP 
 
 test("signed in, a hold stops the working threads once, sends each the hold text, and counts its Held: replies", async () => {
   let answered = false;
-  const x = await setup({ shown: () => (answered ? { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the board: braid 0070 is held" }, { role: "assistant", text: "Committed.\n\nHeld: 0070/A" }] } : { thread: { status: "running" }, messages: [] }) });
+  const x = await setup({ shown: () => (answered ? { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the PM: braid 0070 is held" }, { role: "assistant", text: "Committed.\n\nHeld: 0070/A" }] } : { thread: { status: "running" }, messages: [] }) });
   cache(x.caches, 10);
   x.mock.switches.threads = LIVE;
   setPause(x.root, holdOf());
@@ -205,7 +205,8 @@ test("signed in, a hold stops the working threads once, sends each the hold text
   assert.deepEqual(x.interrupts().map((a) => [a.threadId, a.stop]), [[COORD, true], [REV, true]]);
   assert.deepEqual(x.t3.sends.map((s) => s.thread), [COORD, WORK, REV], "the pausing PM thread isn't one of them");
   assert.ok(x.t3.sends.every((s) => s.mcpBefore === 3));
-  assert.match(x.t3.sends[0]?.input ?? "", /^Hold from the board: braid 0070 is held \(“Freeze for the release”\)\. .*start nothing, and don't restart your stopped tasks until a resume message\. End your turn with the line `Held: <id>`/);
+  assert.match(x.t3.sends[0]?.input ?? "", /^Hold from the PM: braid 0070 is held \(“Freeze for the release”\)\. The board stopped your running turn and tasks: don't restart them until Go\. .*End the turn with the line `Held: 0070`/);
+  assert.match(x.t3.sends[1]?.input ?? "", /^Hold from the PM: braid 0070 is held \(“Freeze for the release”\)\. .*commit and push, log a checkpoint, start nothing new, and end the turn with the line `Held: 0070\/A <head>`/);
   let r = x.record();
   assert.deepEqual([r.reason, r.by, r.replies.outcome, r.replies.total, r.stop.stopped], ["hold", "pm", "pausing", 3, [COORD, REV]]);
   assert.match(pauseView(r, NOW).note, /^held by the PM since \d\d:\d\d · 0 of 3 agents answered so far$/);
@@ -219,14 +220,15 @@ test("signed in, a hold stops the working threads once, sends each the hold text
   assert.match(pauseView(r, later(1)).note, /· held 3\/3$/);
 });
 
-test("signed out, a hold stays a record only", async () => {
+test("signed out, a hold sends its texts with no stop (0086/E), and nothing reaches the MCP endpoint", async () => {
   const x = await setup({ signedIn: false });
   cache(x.caches, 10);
   setPause(x.root, holdOf());
   await x.tick();
-  assert.equal(x.t3.sends.length, 0);
+  assert.deepEqual(x.t3.sends.map((s) => s.thread), [COORD, WORK, REV]);
+  assert.ok(x.t3.sends.every((s) => !/stopped your running turn/.test(s.input)), "nothing was stopped, so the text says nothing of it");
   assert.equal(x.mock.requests.length, 0);
-  assert.equal(x.record().replies, undefined);
+  assert.deepEqual([x.record().replies.outcome, x.record().replies.total, x.record().stop], ["pausing", 3, undefined]);
 });
 
 test("threads still working 2 minutes after a stop show on the card and push once", async () => {

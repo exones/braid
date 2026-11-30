@@ -4,6 +4,7 @@
 // `braid resume <number> --limit`, in its order. A send that fails stays pending on the record (`resuming.failedSince`), and the
 // acting board retries it at each refresh until it is delivered: there is no give-up. A hold is never touched.
 import { clearPause, patchPause, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
+import { deliver } from "./deliver.js";
 import { resumeAsk, resumeMessage } from "./steer.js";
 import type { T3Runner } from "./t3.js";
 
@@ -38,7 +39,6 @@ export interface ResumeOutcome {
   readonly sent: ReadonlyMap<string, readonly string[]>;
 }
 
-const firstLine = (r: { stderr: string; error?: Error | undefined }): string => (r.stderr.trim().split("\n")[0] ?? "") || r.error?.message || "t3 failed";
 
 /** The threads an ask goes to: a board record's PM threads (not archived), or the coordinator or PM that ran `braid pause`. */
 function askTo(p: Pause, archived: (thread: string) => boolean): string[] {
@@ -58,13 +58,10 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
       o.warn?.(line);
     }
   };
-  const send = async (root: string, args: readonly string[], input?: string): Promise<string | null> => {
-    try {
-      const r = await o.t3(root, args, input);
-      return r.error === undefined && r.status === 0 ? null : firstLine(r);
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
+  // Every resume text goes through the one delivery seam (src/board/deliver.ts), once per refresh: a failure is retried at the next.
+  const send = async (root: string, thread: string, text: string): Promise<string | null> => {
+    const out = await deliver(o.t3, root, thread, text, 1);
+    return out.ok ? null : out.reason;
   };
   // Holds are never resumed here; a record without an agent to send to and nobody to ask is resumed directly (cleared).
   const live = items.filter((i) => reasonOf(i.pause) === "limit");
@@ -107,7 +104,7 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
       o.usage?.(first) ?? null,
       first.by !== "board",
     );
-    const error = await send(e.root, ["thread", "send", thread, "-"], text);
+    const error = await send(e.root, thread, text);
     if (error !== null) {
       warn(`the resume ask to ${thread.slice(0, 8)} failed (${error}); retrying at each refresh`);
       for (const i of e.items) {
@@ -134,7 +131,7 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
         got.push(t.thread);
         continue;
       }
-      const why = failed.get(t.thread) ?? (await send(i.root, ["thread", "send", t.thread, resumeMessage(t, p.provider ?? "the provider")]));
+      const why = failed.get(t.thread) ?? (await send(i.root, t.thread, resumeMessage(t, p.provider ?? "the provider")));
       if (why === null) {
         reached.add(t.thread);
         got.push(t.thread);

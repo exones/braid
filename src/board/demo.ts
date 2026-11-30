@@ -3,7 +3,7 @@
 import { loadTree, type Braid, type Tree } from "../braids/store.js";
 import { GITHUB_TODO, type Problem } from "../braids/readiness.js";
 import { ACKNOWLEDGED, DISMISSED, newRecord, type NewRequest, type Request } from "../braids/requests.js";
-import type { Pause } from "../braids/pauses.js";
+import type { Pause, PauseTarget } from "../braids/pauses.js";
 import type { InboxData } from "./inbox.js";
 import type { Github } from "./github.js";
 import type { ReadSignals } from "./signals.js";
@@ -249,9 +249,20 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   // its programme. 0025 (above) is paused for a limit.
   const cookie = newRecord({ id: "0001/B", kind: "decision", text: "Keep the session in a cookie or in the database?", at: at(40), thread: "demo-coordinator", code: "q-f003", to: "pm", pm: "demo-pm-1" });
   const held: Request = { ...cookie, to: "user", forwarded: at(38), events: [...cookie.events, { event: "forwarded", at: at(38), by: "pm" }] };
-  const mine = holdRecord("0001", { words: "Freeze for the T3 restart: nothing may write", who: "user", waitsFor: "the T3 restart", thread: "demo-coordinator-thread", at: new Date(at(100)) });
+  const mine = holdRecord("0001", { words: "Freeze for the T3 restart: nothing may write", who: "user", waitsFor: "the T3 restart", thread: "demo-coordinator-thread", at: new Date(at(3)) });
   const theirs = holdRecord("0005", { words: "iOS beta waits until the App Store account is approved", who: "pm", waitsFor: "the App Store account", thread: "demo-pm-3", at: new Date(at(235)) }, "ios-beta");
-  const pauses = new Map([...(sig.pauses ?? []), [mine.braid, { ...mine, replies: { sent: at(100), outcome: "paused" as const, answered: 3, total: 3, got: ["a", "b", "c"], failed: [], noAnswer: [], reason: null } }], [theirs.braid, theirs]]);
+  // 0001's hold is being counted (0086/E, frame 4c): the reviewer answered Held, the worker and the coordinator still work, and the
+  // PM was told; the hold text to a researcher didn't go.
+  const link = (id: string): string => `https://app.t3.codes/threads/demo/${id}`;
+  const targets: PauseTarget[] = [
+    { thread: "demo-coordinator", kind: "coordinator", item: "0001", link: link("demo-coordinator") },
+    { thread: "demo-worker-1b", kind: "worker", item: "0001/B", link: link("demo-worker-1b") },
+    { thread: "demo-reviewer-1a", kind: "reviewer", item: "0001/A", link: link("demo-reviewer-1a") },
+    { thread: "demo-researcher-1b", kind: "researcher", item: "0001/B", link: null },
+    { thread: "demo-pm-1", kind: "pm", item: "0001", link: null },
+  ];
+  const counting = { sent: at(2), outcome: "pausing" as const, answered: 0, total: 4, got: ["demo-reviewer-1a"], failed: ["demo-researcher-1b"], noAnswer: [], reason: null };
+  const pauses = new Map([...(sig.pauses ?? []), [mine.braid, { ...mine, targets, replies: counting }], [theirs.braid, { ...theirs, targets: [{ thread: "demo-coordinator-5", kind: "coordinator" as const, item: "0005", link: null }, { thread: "demo-worker-5a", kind: "worker" as const, item: "0005/A", link: null }], replies: { sent: at(234), outcome: "paused" as const, answered: 2, total: 2, got: ["demo-coordinator-5", "demo-worker-5a"], failed: [], noAnswer: [], reason: null } }]]);
   // 0010's PR is handed over, so To Review keeps a card of its own now that 0001 is held.
   const handover = newRecord({ id: "0010/A", kind: "review", text: "review PR #19 at 0000019", pr: 19, head: demoHead(19), at: at(50), thread: "demo-coordinator", code: "q-f004" });
   return { ...sig, pauses, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover], closed: [unsent, ...(sig.closed ?? [])] };

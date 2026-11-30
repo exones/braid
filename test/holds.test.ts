@@ -122,7 +122,7 @@ test("a programme's hold is one record per open braid, tagged; a braid's own hol
   assert.match(resumeCommand(root, ["--programme", "p"]), /^p resumed: cleared the holds of 0061; a braid's own hold stays\.\n$/);
   assert.deepEqual([...byBraid(root).keys()], ["0062"], "the braid's own hold survives the programme's go");
   assert.match(resumeCommand(root, ["--programme", "p"]), /^p: no hold recorded for it; nothing changed/);
-  // A limit record is replaced by the programme's hold: a hold outlives a limit pause.
+  // A limit record is replaced by the programme's hold (kept under it, 0086/E): a hold outlives a limit pause.
   setPause(root, { braid: "0061", provider: "claude", window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: NOW.toISOString(), task: null, thread: CO, by: "board", at: NOW.toISOString() });
   const again = holdProgramme(root, "p", ["0061", "0062"], { words: "again", who: "pm", waitsFor: null, thread: PM, at: NOW });
   assert.deepEqual([again.held, again.kept.map((k: any) => k.braid)], [["0061"], ["0062"]]);

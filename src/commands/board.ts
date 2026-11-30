@@ -40,6 +40,7 @@ import { boardAnswer, boardRequest } from "./requests.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
+import { goAction, holdAction } from "../board/holding.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { holdsOf, releasedIn } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
@@ -627,7 +628,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), go: goAction(root, t3, () => lastT3), answer: answerAction(() => lastT3?.states, root, t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, t3, undefined, () => lastT3) };
   return src;
 }
 
@@ -646,10 +647,10 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
           const repo = repoLease(root);
           return { ...view, acting: leases.lines([{ key: repo.key, label: own.repo }, ...view.providers.map((p) => ({ key: providerKey(p.instanceId), label: p.instanceId }))]) };
         };
-  // Resume now goes out at once: the steerer is poked after the action marks the records (it acts only for the providers it holds).
+  // Resume now and Hold go out at once: the steerer is poked after the action writes the records (it acts only for the keys it holds).
   const action = (name: string): Action | undefined => {
     const a = own.action(name);
-    return a === undefined || name !== "resume"
+    return a === undefined || (name !== "resume" && name !== "hold")
       ? a
       : async (body, board) => {
           const out = await a(body, board);
