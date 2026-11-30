@@ -24,6 +24,25 @@
       "at": "2026-11-30T23:14:59.384Z",
       "by": "pm",
       "text": "PM: live check passed at c8144350 (gate 1004/0 fail, markers work with the built CLI, facts/recap read the report with the new headings); the four wording fixes are in at a9c0f871, light re-check not blocking, CI green. Recommend A: merge. It changes the skills, so it's your merge."
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T23:34:10.717Z",
+      "by": "user",
+      "text": "Merge #432 at a9c0f871 from the board (the user's merge request)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T23:34:10.718Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T23:34:10.718Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
