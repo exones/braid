@@ -192,7 +192,7 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
           return reply({ result: { isError: true, structuredContent: failure, content: text(failure) } });
         }
         const view = (args as { view?: string }).view;
-        return done({ thread: detailOf(t), recentRuns: t.runs ?? [], items: view === "activity" ? (t.activity ?? []) : [] });
+        return done({ thread: detailOf(t), recentRuns: (t.runs ?? []).slice(0, (args as { runLimit?: number }).runLimit), items: view === "activity" ? (t.activity ?? []) : [] });
       }
       if (p["name"] === "t3_thread_list") {
         return done({ projectId: "p1", currentThreadId: null, threads: switches.threads ?? [{ threadId: "t1", title: "one", status: "running" }], nextCursor: null });

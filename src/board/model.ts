@@ -53,7 +53,7 @@ export interface Need {
   readonly via?: Via;
   /** `pm`: the programme manager asks the user itself (`braid ask … --by pm`, or a programme request). */
   readonly by?: "pm";
-  /** The T3 link of the thread a push for this need opens: the PM's thread for a PM request or a forwarded one, else the asking thread; null when T3 doesn't list it. Set on a request's need and the PM's; absent on a broke alarm. */
+  /** The T3 link of the thread behind the Thread button of this need's push: the PM's thread for a PM request or a forwarded one, else the asking thread; null when T3 doesn't list it. Set on a request's need and the PM's; absent on a broke alarm. */
   readonly link?: string | null;
   /** The request's code (`q-7f3k`), to name it in any thread; absent on a broke alarm. */
   readonly code?: string;
@@ -975,10 +975,13 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     long = longsOf(braid.number, t3, sig, alarms, done);
     own = withLong(own, long, sig.now);
   }
-  const candidates = [
+  const found = [
     ...(own?.need == null ? [] : [{ lane: own.lane, reason: own.reason, need: own.need, who: null as string | null }]),
     ...strands.flatMap((s) => (s.need === null ? [] : [{ lane: s.lane, reason: s.reason, need: s.need, who: s.id as string | null }])),
   ];
+  // Beside a long turn, a question left open on a Done strand asks as one of Needs You: it stays the headline.
+  const ran = found.some((c) => c.need.kind === "long turn");
+  const candidates = found.map((c) => (ran && c.lane === "Done" && c.need.verb === "asked" && c.need.kind !== "review" ? { ...c, lane: "Waiting" as const, reason: c.need.kind as Reason } : c));
   // In Held a question comes before a PR to merge, as Needs You comes before To Review. A long turn comes after every other
   // need of Needs You, whoever's it is: a question stays the headline.
   const rank = (c: (typeof candidates)[number]): number => URGENCY.indexOf(c.lane) * 2 + (c.need?.kind === "long turn" || (c.lane === "Held" && c.need?.kind === "review") ? 1 : 0);

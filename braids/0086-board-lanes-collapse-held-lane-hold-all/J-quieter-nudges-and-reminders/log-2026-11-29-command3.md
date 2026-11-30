@@ -16,3 +16,7 @@ The user answered grumpy-cactus-095h with C, 'No Board button' (sent by the coor
 ## 2026-11-30 01:37Z
 
 The review at 59d1c4bc: fixed. Decided: on a goal card a long turn ranks below every other Needs You need and shows under the headline; a Done braid's unfinished strand gets no mark. The docs were wrong about PR watches: T3 shows them and a watching thread counts as running.
+
+## 2026-11-30 02:23Z
+
+The re-check at 46594942: fixed. Decided: a question left open on a Done strand stays the headline over a long turn, as one of Needs You would. The t3-thread link worry is not real (an outside client like the board gets https links); the leftover is dropped.

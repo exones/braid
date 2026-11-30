@@ -83,8 +83,9 @@ Lane and mark by state (a test walks this table; "long" is a turn of 60 minutes 
 | 25 | goal | coordinator, long | strand agent question | no | Needs You | question, long turn under | yes |
 | 26 | goal | strand A worker, long | strand B agent question | no | Needs You | question, long turn under | yes |
 | 27 | Done braid, a strand not Done | strand worker, long | nothing | no | Done | none | no |
+| 28 | goal | coordinator, long | question on a Done strand | no | Needs You | question, long turn under | yes |
 
-On a goal card a long turn ranks below every other need of Needs You, its own or a strand's.
+On a goal card a long turn ranks below every other need of Needs You, its own or a strand's, and below a question left open on a Done strand.
 
 **Waiting on a PR.** Braid-wide: while an item PR or planning PR of the braid has checks running, or a coordinator's review request of it is open, no stall clock of the braid runs (no nudge, not Stalled). Pause alarms and broken waits are as before. A thread watching a PR already counts as running (T3 gives it a pending background task), so it is not nudged.
 

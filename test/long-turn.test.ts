@@ -107,13 +107,14 @@ const TABLE: readonly Row[] = [
   { n: 25, card: goal(["In Progress"], strandsT3([["0001/A", "asks", 1]], { coordinator: true, turns: [turn("coordinator", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
   { n: 26, card: goal(two, strandsT3([["0001/A", "worker", 0], ["0001/B", "asks", 1]], { turns: [turn("worker", 72)] })), lane: "Waiting", need: "question", marks: 1, more: 0 },
   { n: 27, card: () => model.toCard(braid("Done", ["In Progress"]), gh(), t3({ worker: "0001/A", turns: [turn("worker", 72)] }), sig()), lane: "Done", need: null, marks: 0 },
+  { n: 28, card: goal(["Done", "In Progress"], longCoordinator(), sig([question("0001/A")])), lane: "Waiting", need: "question", marks: 1, more: 0 },
 ];
 
 /** Every need of a card or strand, the ones under it too. */
 const kinds = (need: any): string[] => (need == null ? [] : [need.kind, ...kinds(need.also)]);
 
 test("the lane table: who works, what is open, held or not, by story, goal and wrap-up", () => {
-  assert.equal(TABLE.length, 27);
+  assert.equal(TABLE.length, 28);
   for (const row of TABLE) {
     const card = row.card();
     const marks = [card, ...card.strands].flatMap((i: any) => i.long);
@@ -132,6 +133,12 @@ test("the lane table: who works, what is open, held or not, by story, goal and w
   assert.equal(TABLE[4]!.card().merge.pr, 7, "row 5: Merge stays");
   assert.equal(TABLE[17]!.card().merge.pr, 7, "row 18: Merge stays");
   assert.match(TABLE[6]!.card().pm.text, /./, "row 7: the PM line stays");
+});
+
+test("a question left on a Done strand keeps the headline over a long turn", () => {
+  const card = goal(["Done", "In Progress"], longCoordinator(), sig([question("0001/A")]))();
+  assert.equal(card.strands[0].lane, "Done");
+  assert.deepEqual([card.need.who, card.need.kind, card.need.also?.kind], ["0001/A", "question", "long turn"]);
 });
 
 test("the mark names the thread, how long and its link; it goes when the turn ends", () => {

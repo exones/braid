@@ -1,5 +1,6 @@
-// What a board snapshot calls for: one push per open request that asks the user, the programme stall, and one per
-// Done braid no programme runs. `forUser` is the one place that says whether a need pushes and which thread it opens.
+// What a board snapshot calls for: one push per open request that asks the user, the programme stall, one per long turn
+// and one per Done braid no programme runs. `forUser` is the one place that says whether a need pushes and which thread
+// its Thread button opens.
 // A push carries only the repo, item id, lane, title, need line, what it blocks, tag, priority and thread link (a forwarded
 // merge also its short head and the PM's note):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
@@ -57,7 +58,7 @@ export const sequenceOf = (repo: string, id: string): string => `braid-${repo}-$
 export type PushKind = "request" | "forward" | "pm-ask" | "stall";
 
 /**
- * The one rule: whether a need pushes the user, and which thread it opens. A request addressed to the user (no `to`, or
+ * The one rule: whether a need pushes the user, and which thread its Thread button opens ("opens" below). A request addressed to the user (no `to`, or
  * `to: user`, any kind) or escalated opens its asking thread (the braid's coordinator when it names none); a request the PM
  * forwarded opens the PM's thread; the PM's own request and a programme's stall open the PM's thread. Nothing else pushes:
  * a request the PM handles (it is no need), a broke alarm, an agent's pending question, a Done waiting for its merge with no request.
@@ -114,7 +115,7 @@ function pmAskPush(repo: string, id: string, title: string, need: Need, link: st
   };
 }
 
-/** A programme's stall: `<repo> <slug>: Needs You`, high, ⏳, opening the PM thread. */
+/** A programme's stall: `<repo> <slug>: Needs You`, high, ⏳, its Thread button the PM thread. */
 function stallPush(repo: string, id: string, slug: string, need: Need, link: string | null): Push {
   const thread = clickOf(link);
   return {
@@ -157,7 +158,7 @@ function needPush(repo: string, id: string, title: string, lane: Lane, need: Nee
 
 /**
  * The merges the PM forwarded to the user, one push per PM thread: `<repo>: <n> merges wait for you` (one: `<repo> <id>: merge PR #<n>`),
- * per PR its handle, braid and title, head and what it blocks, and the PM's note; high, 👀, opening the PM's thread. Its key holds the set of PRs and their heads and its sequence ID is the PM thread's,
+ * per PR its handle, braid and title, head and what it blocks, and the PM's note; high, 👀, its Thread button the PM's thread. Its key holds the set of PRs and their heads and its sequence ID is the PM thread's,
  * so a merge joining or leaving (or a moved head) sends it again in place of the old one (quiet when merges only left, `shrankFrom`); when none is left the notifier clears it.
  */
 function mergesPush(repo: string, pm: string, items: readonly Forward[], link: string | null): Push {
@@ -202,7 +203,7 @@ export function shrankFrom(newer: string, older: string): boolean {
 /** Every long turn's key starts with this; the notifier keeps them a week, so one turn pushes once. */
 export const LONG_KEY = "long:";
 
-/** The push of a long turn: once per thread and run, opening that thread. A later turn of the thread pushes again. */
+/** The push of a long turn: once per thread and run, its Thread button that thread. A later turn of the thread pushes again. */
 function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
   const thread = clickOf(t.link);
   return {

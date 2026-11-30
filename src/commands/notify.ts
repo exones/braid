@@ -25,7 +25,7 @@ export const SEND_MAX = 200;
 
 /**
  * `braid notify send "<line>" --thread <id> [--programme <slug>]`: the PM's own push with no board item (its digest, "nothing can
- * run until you act"), sent at once without the board: `<repo> pm/<slug>: the PM`, the line, 🧭, high, opening the thread. One
+ * run until you act"), sent at once without the board: `<repo> pm/<slug>: the PM`, the line, 🧭, high, with a Thread button for the thread. One
  * sequence ID per programme, so a newer line replaces the older. Off, not set up or a failed send print why and return: a PM never
  * fails on it. The output names the server's host, never the topic or the token.
  */
