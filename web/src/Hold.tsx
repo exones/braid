@@ -272,7 +272,7 @@ export function GoSentLine({ sent }: { sent: GoSent }) {
       <b>Go sent</b> at {at} to {sent.told} thread{sent.told === 1 ? "" : "s"}
       {sent.failed.length > 0 && <div>Not told: {sent.failed.join(", ")}: tell them from their threads</div>}
       {sent.limits.length > 0 && <div>Still paused for {sent.limits.join(", ")} until its resume</div>}
-      <small className="mt-px block text-[11px] text-slate-500">the line goes when a thread starts working</small>
+      <small className="mt-px block text-[11px] text-slate-500">{sent.failed.length > 0 ? "the line stays an hour" : "the line goes when a thread starts working"}</small>
     </div>
   );
 }

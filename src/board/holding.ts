@@ -121,7 +121,7 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
 }
 
 /**
- * The threads a limit pause's own resume reaches (0086/E): a board record's agents (each gets its resume text, directly or after the
+ * The threads a limit pause's own resume will still reach (0086/E): a board record's agents not yet resumed (each gets its resume text, directly or after the
  * PM's `braid resume --limit`); a `braid pause --provider` record's pausing thread, which its resume asks. None without a limit.
  */
 export function limitReaches(limit: Pause | undefined): Set<string> {
@@ -131,7 +131,9 @@ export function limitReaches(limit: Pause | undefined): Set<string> {
   if (limit.by !== "board") {
     return new Set(limit.thread === "" ? [] : [limit.thread]);
   }
-  return new Set((limit.targets ?? []).filter((t) => t.kind !== "pm").map((t) => t.thread));
+  // An agent its resume already reached (`resumed`, a half-done resume still retried for the others) gets no second one.
+  const resumed = new Set(limit.resumed ?? []);
+  return new Set((limit.targets ?? []).filter((t) => t.kind !== "pm" && !resumed.has(t.thread)).map((t) => t.thread));
 }
 
 /** The PM threads of the board's programmes, for `pmsOf`. */

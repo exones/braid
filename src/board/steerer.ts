@@ -210,6 +210,14 @@ export function steerer(opts: SteererOptions): Steerer {
     return last !== undefined && (pausedLine(text) || heldLine(text)) ? "answered" : "no line";
   };
 
+  /** Whether a thread has a hold text and a `Held:` line after it (a retry's check: the send was reported failed but arrived). */
+  const heldAnswered = async (root: string, thread: string): Promise<boolean> => {
+    const shown = await opts.t3(root, ["thread", "show", thread, "--messages", "10", "--json"]);
+    const out = shown.error === undefined && shown.status === 0 ? jsonOf(shown.stdout) : null;
+    const messages = (Array.isArray(out?.["messages"]) ? (out["messages"] as unknown[]) : []).map(obj).filter((m): m is Json => m !== null);
+    const sentAt = messages.findLastIndex((m) => m["role"] === "user" && (str(m["text"]) ?? "").trimStart().startsWith(HOLD_HEAD));
+    return sentAt >= 0 && messages.slice(sentAt + 1).some((m) => m["role"] !== "user" && heldLine(str(m["text"]) ?? ""));
+  };
   /** A record's replies once counted: who answered, and why the others didn't. */
   const outcomeOf = (p: Pause, r: Replies, why: Map<string, NoAnswer["why"]>, reason: string | null): Replies => {
     const counted = (p.targets ?? []).filter((x) => x.kind !== "pm");
@@ -622,32 +630,69 @@ ${c.pause.provider ?? ""}`;
       }
     }
     // The sends that failed at an earlier refresh: tried again while the hold lasts (T3 down at the hold's refresh, an unknown thread).
+    // A thread leaves `failed` as its retry goes and comes back only if the send fails, so a Go pressed meanwhile counts it as told
+    // and sends it its go text. A thread whose `Held:` line came (a send reported failed that arrived after all) isn't sent again, and
+    // an archived one is dropped. The PM's retries are one text per PM thread, naming its braids, as the first send.
     const acted = new Set(todo.map((h) => `${h.at.project.root}\n${h.pause.braid}`));
+    const failedOf = (h: Held, sent: string, change: (failed: readonly string[]) => readonly string[], got: readonly string[] = []): void => {
+      patch([h], (q) => (q.replies?.sent !== sent ? q : { ...q, replies: { ...q.replies, failed: [...new Set(change(q.replies.failed))], got: [...new Set([...q.replies.got, ...got])] } }));
+    };
+    const pmRetries = new Map<string, { at: Seen; thread: string; programme: string | null; words: HoldWords; held: { h: Held; sent: string }[] }>();
+    const reopen: { h: Held; sent: string }[] = [];
     for (const h of records.filter((x) => (x.pause.replies?.failed.length ?? 0) > 0 && !acted.has(`${x.at.project.root}\n${x.pause.braid}`))) {
       const p = h.pause;
       const r = p.replies as Replies;
       const root = h.at.project.root;
       const words: HoldWords = { who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor };
+      const gone = r.failed.filter((x) => h.at.good.t3.states?.get(x) === "archived");
+      if (gone.length > 0) {
+        failedOf(h, r.sent, (f) => f.filter((x) => !gone.includes(x)));
+      }
       const reached: string[] = [];
-      for (const x of (p.targets ?? []).filter((y) => r.failed.includes(y.thread) && h.at.good.t3.states?.get(y.thread) !== "archived")) {
+      for (const x of (p.targets ?? []).filter((y) => r.failed.includes(y.thread) && !gone.includes(y.thread))) {
+        if (x.kind === "pm") {
+          const key = `${root}\n${x.thread}\n${p.programme ?? ""}`;
+          const e = pmRetries.get(key) ?? { at: h.at, thread: x.thread, programme: p.programme ?? null, words, held: [] };
+          e.held.push({ h, sent: r.sent });
+          pmRetries.set(key, e);
+          continue;
+        }
         if (!stillHeld(root, p.braid, r.sent)) {
           break;
         }
-        const text = x.kind === "pm" ? pmHoldText([p.braid], p.programme ?? null, words) : holdText(x, p.braid, words);
-        if (await send(root, x.thread, text)) {
+        if (await heldAnswered(root, x.thread)) {
+          failedOf(h, r.sent, (f) => f.filter((y) => y !== x.thread), [x.thread]);
+          continue;
+        }
+        failedOf(h, r.sent, (f) => f.filter((y) => y !== x.thread));
+        if (await send(root, x.thread, holdText(x, p.braid, words))) {
           reached.push(x.thread);
+        } else {
+          failedOf(h, r.sent, (f) => [...f, x.thread]);
         }
       }
-      if (reached.length === 0) {
+      if (reached.length > 0) {
+        reopen.push({ h, sent: r.sent });
+      }
+    }
+    for (const e of pmRetries.values()) {
+      const root = e.at.project.root;
+      const held = e.held.filter((x) => stillHeld(root, x.h.pause.braid, x.sent));
+      if (held.length === 0) {
         continue;
       }
-      // A counted thread reached now is counted from now: the count opens again for 10 minutes.
-      const counted = (p.targets ?? []).some((x) => x.kind !== "pm" && reached.includes(x.thread));
-      patch([h], (q) =>
-        q.replies?.sent !== r.sent
-          ? q
-          : { ...q, replies: { ...q.replies, failed: q.replies.failed.filter((x) => !reached.includes(x)), ...(counted ? { sent: at.toISOString(), outcome: "pausing" as const, reason: null } : {}) } },
-      );
+      for (const x of held) {
+        failedOf(x.h, x.sent, (f) => f.filter((y) => y !== e.thread));
+      }
+      if (!(await send(root, e.thread, pmHoldText(held.map((x) => x.h.pause.braid).sort(), e.programme, e.words)))) {
+        for (const x of held) {
+          failedOf(x.h, x.sent, (f) => [...f, e.thread]);
+        }
+      }
+    }
+    // A counted thread reached now is counted from now: the count opens again for 10 minutes (after the PM's retries, which match on it).
+    for (const { h, sent } of reopen) {
+      patch([h], (q) => (q.replies?.sent !== sent ? q : { ...q, replies: { ...q.replies, sent: at.toISOString(), outcome: "pausing" as const, reason: null } }));
     }
   };
   /**

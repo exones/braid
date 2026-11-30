@@ -431,7 +431,8 @@ test("two Holds at once: the second is refused under the lock, the first reason 
   const out = await Promise.allSettled([holdAction(x.root, () => NOW)({ braid: "0061", words: "first" }, slow), holdAction(x.root, () => NOW)({ braid: "0061", words: "second" }, slow)]);
   assert.deepEqual(out.map((o) => o.status).sort(), ["fulfilled", "rejected"]);
   assert.match(String((out.find((o) => o.status === "rejected") as PromiseRejectedResult).reason), /already held by you/);
-  assert.equal(x.record().words, "first");
+  // Whichever reached the lock first wins (on Windows it can be the second call); the refused one changed nothing.
+  assert.equal(x.record().words, out[0]?.status === "fulfilled" ? "first" : "second");
 
   const y = setup();
   const h = { words: "freeze", who: "pm", waitsFor: null, thread: "pm-thread", at: NOW };
@@ -442,4 +443,73 @@ test("two Holds at once: the second is refused under the lock, the first reason 
   await y.tick(later(1));
   assert.equal(y.t3.sends.length, sent, "nothing sent twice");
   assert.equal(y.record().replies.sent, NOW.toISOString());
+});
+
+test("Go during a retry: a thread whose retry is going out counts as told and gets its go text", async () => {
+  const fail = new Set([WORK, REV]);
+  let fired = false;
+  const box: { x?: ReturnType<typeof setup> } = {};
+  box.x = setup({
+    fail,
+    onSend: async (thread) => {
+      const x = box.x;
+      // The second refresh retries the worker, then the reviewer; Go is pressed while the reviewer's retry runs.
+      if (!fired && thread === REV && fail.size === 0 && x !== undefined) {
+        fired = true;
+        await goAction(x.root, x.t3.run, () => snapshot(), () => later(1.5))({ braid: "0061" }, board(x.root));
+      }
+    },
+  });
+  const x = box.x;
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  assert.deepEqual(x.record().replies.failed, [WORK, REV]);
+  fail.clear();
+  await x.tick(later(1));
+  assert.ok(fired);
+  assert.equal(x.record(), undefined);
+  const gos = x.t3.sends.filter((s) => s.input.startsWith("Go")).map((s) => s.thread);
+  for (const t of [WORK, REV]) {
+    assert.ok(gos.includes(t), `${t} got a hold text, so it gets a go text`);
+  }
+  await x.tick(later(2));
+  assert.equal(x.t3.sends.filter((s) => s.input.startsWith("Hold") && s.thread === WORK).length, 1, "no hold text after the record is gone");
+});
+
+test("Go over a half-done limit resume: agents the resume already reached get the plain go", async () => {
+  const limit = { braid: "0061", reason: "limit", provider: "claude", window: "five_hour", label: "Session", usedPercent: 98, resetsAt: iso(50), resumeAt: iso(-5), task: null, thread: "", by: "board", at: NOW.toISOString(), targets: [{ thread: CO, kind: "coordinator", item: "0061" }, { thread: WORK, kind: "worker", item: "0061/A" }], replies: { sent: NOW.toISOString(), outcome: "paused", answered: 2, total: 2, got: [CO, WORK], failed: [], noAnswer: [], reason: null }, resumed: [CO], resuming: { why: "timer", at: iso(-5), direct: true, askedAt: null, failedSince: iso(-5), lastTry: iso(-1), error: "unknown thread" } };
+  assert.deepEqual([...limitReaches(limit)], [WORK], "the coordinator was resumed already");
+  const x = setup();
+  setPause(x.root, limit);
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  x.t3.sends.length = 0;
+  await goAction(x.root, x.t3.run, () => snapshot(), () => later(1))({ braid: "0061" }, board(x.root));
+  const textOf = (thread: string) => x.t3.sends.find((s) => s.thread === thread)?.input ?? "";
+  assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. Go on where you left off.");
+  assert.match(textOf(WORK), /stays paused for claude until its resume message/);
+});
+
+test("a retry isn't sent to a thread whose Held: line came, though its send was reported failed; the PM's retry is one text for its braids", async () => {
+  const arrived = { thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid 0061 is held (“freeze”)." }, { role: "assistant", text: "Held: 0061/A 1a2b3c4" }] };
+  const fail = new Set([WORK]);
+  const x = setup({ fail, shown: (t) => (t === WORK ? arrived : { thread: { status: "running" }, messages: [] }) });
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  for (let i = 1; i <= 5; i++) {
+    await x.tick(later(i));
+  }
+  const r = x.record();
+  assert.deepEqual([r.replies.failed, r.replies.got.includes(WORK)], [[], true], "counted, not retried");
+
+  const pmDown = new Set([PM]);
+  const y = setup({ fail: pmDown });
+  await holdAction(y.root, () => NOW)({ programme: "p", words: "freeze" }, board(y.root));
+  await y.tick();
+  pmDown.clear();
+  await y.tick(later(1));
+  const pm = y.t3.sends.filter((s) => s.thread === PM);
+  assert.equal(pm.length, 1, "one text");
+  assert.match(pm[0]?.input ?? "", /^Hold from the user: programme p and braids 0061, 0062 are held/);
+  assert.deepEqual(loadPauses(y.root).pauses.map((p: any) => p.replies.failed), [[], []]);
 });
