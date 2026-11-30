@@ -123,11 +123,34 @@ export function tailnetAddress(host: string, tailnet: Tailnet): string {
   return refuse(`${host} is not this machine's Tailscale address; use one of ${allowed}`);
 }
 
-/** Tailscale's address ranges: 100.64.0.0/10 and fd7a:115c:a1e0::/48. */
+/** An address range: its first address and its prefix length (`address/prefix`). */
+export interface AddressRange {
+  readonly address: string;
+  readonly prefix: number;
+}
+
+/**
+ * The range every Tailscale node's IPv4 address comes from: 100.64.0.0/10, the shared address space of RFC 6598
+ * (carrier-grade NAT), which isn't routed on the public internet. Tailscale assigns from it in every tailnet, so it is
+ * safe to hard-code: an IPv4 address outside it is never this machine's Tailscale address.
+ * See https://tailscale.com/kb/1015/100.x-addresses.
+ */
+export const TAILSCALE_IPV4_RANGE: AddressRange = { address: "100.64.0.0", prefix: 10 };
+
+/**
+ * The range every Tailscale node's IPv6 address comes from: fd7a:115c:a1e0::/48, a unique local address prefix that
+ * Tailscale uses, fixed, for every tailnet, so it is safe to hard-code too.
+ * See https://tailscale.com/kb/1033/ip-and-dns-addresses.
+ */
+export const TAILSCALE_IPV6_RANGE: AddressRange = { address: "fd7a:115c:a1e0::", prefix: 48 };
+
+const cidr = (r: AddressRange): string => `${r.address}/${r.prefix}`;
+
+/** Both ranges, for checking an address. */
 const TAILSCALE_RANGES = (() => {
   const b = new BlockList();
-  b.addSubnet("100.64.0.0", 10, "ipv4");
-  b.addSubnet("fd7a:115c:a1e0::", 48, "ipv6");
+  b.addSubnet(TAILSCALE_IPV4_RANGE.address, TAILSCALE_IPV4_RANGE.prefix, "ipv4");
+  b.addSubnet(TAILSCALE_IPV6_RANGE.address, TAILSCALE_IPV6_RANGE.prefix, "ipv6");
   return b;
 })();
 
@@ -143,7 +166,7 @@ export function tailnetHostPlausible(host: string): void {
   }
   const kind = isIP(h);
   if (kind !== 0 && !TAILSCALE_RANGES.check(h, kind === 4 ? "ipv4" : "ipv6")) {
-    refuse(`${host} is not a Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48); use tailscale, this machine's Tailscale IP or its MagicDNS name`);
+    refuse(`${host} is not a Tailscale address (${cidr(TAILSCALE_IPV4_RANGE)} or ${cidr(TAILSCALE_IPV6_RANGE)}); use tailscale, this machine's Tailscale IP or its MagicDNS name`);
   }
 }
 
