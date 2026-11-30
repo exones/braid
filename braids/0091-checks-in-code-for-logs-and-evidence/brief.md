@@ -9,20 +9,23 @@ delivery: epic
 
 ## Goal
 
-Programme pm/autonomous-dev-machine, row P42, from the user (2026-11-30). Follows 0090 (P41): what discipline alone won't hold, braid checks in code. The evidence research behind 0090 found that lightweight detectors caught agents' false success claims 4 to 8 times better than LLM judges (arXiv 2606.09863), and everix's gate fix #1729 (a test-results backstop after a gate went green with failing tests) is a working example.
+Programme pm/autonomous-dev-machine, row P42, from the user (2026-11-30). Follows 0090 (P41). Kept to the minimum on purpose: braid checks only what it can check deterministically, which is the shape of the brief and the report. Whether a claim is true can't be proved by code; that stays with 0090's rules, the reviewer and the PM live check.
 
-Candidates, to be planned with the user (each optional per project, in BRAID.md):
+The user, 2026-11-30: "this report lint is really fuzzy and it's not proving anything. Stale log is interesting but it can be misleading because it could be just not pushed. So I would really reduce to the minimum ... the only one worth doing is checking the report and the brief, which contains the definition of done as well as how to prove it."
 
-1. `braid accept` refuses a final report without the Verified and Assumed / not checked sections that 0090 introduces, or whose Verified entries cite no log line or `run/` file.
-2. A lint over `report.md` flags state words ("passes", "deployed", "on disk", "faster") with no `Measured:` or `Found:` entry behind them.
-3. The gate wrapper fails on zero or missing test counts, and on a check that couldn't run.
-4. Measurement scripts in `run/` emit a setup fingerprint (storage and mounts, limits, versions or digests, indexes, data, build sha), and a compare refuses a verdict when the two sides differ, as everix's 0021F-timings.ps1 does.
-5. The board shows a stale log on a long-running item: no entry for N hours while its thread works.
+What braid checks:
 
-Background and sources: [0090's background.md](../0090-agents-keep-a-running-log-and-back-their/background.md), sections "Evidence" and "What code could check".
+1. **The brief:** each Completion box (the definition of done) of a braid and a strand has its proof line, as 0090 defines it (one line for simple code, such as "the gate and non-regression pass"; the full proof design for comparisons, measurements, setups and spikes). `braid check` reports a box without one; the planning PR can't pass with one missing.
+2. **The report:** at acceptance, `braid accept` refuses a `report.md` without the Verified and Assumed / not checked sections 0090 introduces, naming what is missing. An empty Assumed section is allowed ("none").
 
-This is an outline: its coordinator plans it fully when its turn comes, after 0090 has run for a while, so the checks follow what agents actually write.
+Dropped, with the user's reasons: a lint over report words (fuzzy, proves nothing); a stale-log flag on the board (a log may simply not be pushed yet); the gate failing on zero tests and setup fingerprints in `run/` scripts (each project's own scripts, not braid's; 0090's evidence rule covers them as practice).
+
+The exact markers (how a proof line and the two report sections are written) come from 0090's final skill text; this braid reads them, it doesn't invent them. Older briefs and reports, written before 0090, are not failed retroactively.
+
+Background: [0090's background.md](../0090-agents-keep-a-running-log-and-back-their/background.md).
+
+This is an outline: its coordinator plans it when its turn comes, after 0090 is merged. Small: likely one story.
 
 ## Working at the end
 
-A report that claims something without evidence, a gate that ran no tests, and a comparison of two different setups are each refused by braid with a message saying what is missing, instead of reaching the user.
+A plan whose Completion box says nothing about how it will be proved, and a final report that doesn't separate what was verified from what was assumed, are each refused by braid with a message naming what is missing.
