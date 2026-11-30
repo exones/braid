@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-11-30T10:12:05.505Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T10:13:36.123Z",
+      "by": "pm",
+      "text": "A. Third small round",
+      "reason": "A Go all that frees a braid the PM's plan holds is exactly the lost-hold case 0086 exists to stop; the fix is small (leave plan-only holds out of Hold all), with a test, and the help, docs and confirm dialog must say what really happens."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T10:13:36.124Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
