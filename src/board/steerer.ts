@@ -19,7 +19,8 @@ import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
-import { holdsOf, releasedIn } from "../braids/holds.js";
+import { holdsOf, planHeldOf, releasedIn } from "../braids/holds.js";
+import { readPlans } from "./plans.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
 import { limitReaches } from "./holding.js";
@@ -559,6 +560,8 @@ ${c.pause.provider ?? ""}`;
     return pauses;
   };
 
+  /** The braids a plan holds with no record of their own: they are told no go (0086/F). */
+  const planHeld = async (root: string, records: readonly Pause[]): Promise<Set<string>> => planHeldOf(records, await readPlans(root).catch(() => []), now(), releasedIn(root));
   /**
    * One rule after every hold send (0086/E): when it returns, the record is read again; if the braid has no hold any more (a Go came
    * while the send ran, or between its two tries), the thread gets its go text, so a hold text that arrived after the Go is never the
@@ -566,8 +569,9 @@ ${c.pause.provider ?? ""}`;
    * unreadable hold file (unknown, 0086/F), nothing more.
    */
   const goAfter = async (root: string, braid: string, t: PauseTarget): Promise<void> => {
-    const list = known(root)?.filter((q) => q.braid === braid);
-    if (list === undefined || list.some(isHold)) {
+    const all = known(root);
+    const list = all?.filter((q) => q.braid === braid);
+    if (all === null || list === undefined || list.some(isHold) || (await planHeld(root, all)).has(braid)) {
       return;
     }
     const limit = list.find((q) => reasonOf(q) === "limit");
@@ -586,7 +590,8 @@ ${c.pause.provider ?? ""}`;
     if (pauses === null) {
       return ok;
     }
-    const released = braids.filter((b) => !pauses.some((q) => q.braid === b && isHold(q)));
+    const byPlan = await planHeld(root, pauses);
+    const released = braids.filter((b) => !byPlan.has(b) && !pauses.some((q) => q.braid === b && isHold(q)));
     if (released.length > 0) {
       const limited = released.flatMap((b) => {
         const l = pauses.find((q) => q.braid === b && reasonOf(q) === "limit");
@@ -686,7 +691,9 @@ ${c.pause.provider ?? ""}`;
           settleHolds([fresh(held)], new Map(), "every send failed");
         }
       } catch (error) {
-        warn(`the hold of ${p.braid} failed after its record was written (${error instanceof Error ? error.message : String(error)}); the count settles it`, `hold ${p.braid} ${at.toISOString()}`);
+        // Some targets may be neither sent nor in `failed`: `sending` stays, so the next refresh sends to every unanswered one.
+        inFlight.splice(inFlight.indexOf(held), 1);
+        warn(`the hold of ${p.braid} failed after its record was written (${error instanceof Error ? error.message : String(error)}); the next refresh sends again`, `hold ${p.braid} ${at.toISOString()}`);
       }
     }
     // Each PM: one text for its braids still held (a programme's hold names the programme). A failed send shows on each card.

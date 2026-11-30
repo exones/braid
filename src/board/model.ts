@@ -338,6 +338,8 @@ export interface Signals {
   readonly pauses?: ReadonlyMap<string, Pause>;
   /** Why the pauses file was read as no pauses; null or absent when it read cleanly. */
   readonly pausesNote?: string | null;
+  /** The braids an older plan's own hold holds, a Hold all record or not (`planHeldOf`). Absent: none. */
+  readonly planHeld?: ReadonlySet<string>;
   /** When the board first saw this run of a thread (ISO), from the alarm clock. Absent: never. */
   readonly turnSeen?: (thread: string, run: string) => string | null;
   /** The declared long runs by thread (`braid long`). Absent: none. */
@@ -1108,7 +1110,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const tags = programmeOfBraid(programmes);
   // Hold all (0086/F). An unreadable hold file is unknown: nothing is offered or counted, each open card says so and Start is off.
   const note = sig.pausesNote ?? null;
-  const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now) : { braids: [], threads: 0, held: [], under: [], on: null };
+  const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now, sig.planHeld) : { braids: [], threads: 0, held: [], under: [], on: null };
   const off = startOff(holdAll, note);
   const shown = cards.map((c) => ({
     ...c,

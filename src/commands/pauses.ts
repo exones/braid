@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
 import { threadShort } from "../braids/logs.js";
-import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsAt, openBraids, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
+import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsAt, openBraids, planHeldOf, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
 import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { readGithub, runGh, type GhRunner } from "../board/github.js";
 import { sendGo } from "../board/holding.js";
@@ -222,7 +222,7 @@ function holdProgrammeCommand(root: string, slug: string, positionals: readonly 
   return `${lines.join("\n")}\n`;
 }
 
-const PAUSE_ALL_USAGE = 'usage: braid pause --all --hold "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan is left alone)';
+const PAUSE_ALL_USAGE = 'usage: braid pause --all --hold "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan has its threads told too, but the plan\'s hold stays and Go all doesn\'t release it)';
 const ALL_HOLDS_USAGE = "usage: braid resume --all-holds  (Go all: releases only the holds Hold all made, and sends their threads the go text)";
 
 /**
@@ -261,7 +261,9 @@ export async function pauseAllCommand(root: string, args: readonly string[], opt
     return `${blind}Hold all: no braid to hold; nothing changed\n`;
   }
   const held = out.held.length === 0 ? "Hold all: no braid newly held\n" : `Hold all: held ${out.held.join(", ")} (“${words}”${waitsFor === null ? "" : `; waits for ${waitsFor}`})\n`;
-  return `${blind}${held}${kept(out.joined)}the running board tells their threads and counts the Held: replies; braid resume --all-holds releases these\n`;
+  const planned = out.held.filter((b) => read.sig.planHeld?.has(b));
+  const plan = planned.length === 0 ? "" : `held by their plan too: ${planned.join(", ")}: their threads are told, the plan's hold stays and Go all doesn't release it\n`;
+  return `${blind}${held}${plan}${kept(out.joined)}the running board tells their threads and counts the Held: replies; braid resume --all-holds releases these\n`;
 }
 
 /** Go all in this repository (0086/F): clears the holds Hold all made, no other record, and sends the go texts through the seam. */
@@ -278,9 +280,13 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
   if (gone.length + stays.length === 0) {
     return "no hold made by Hold all; nothing changed\n";
   }
-  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, stays);
+  const byPlan = planHeldOf(readablePauses(root), readPlansSync(root), options.now ?? new Date(), releasedIn(root));
+  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, stays, byPlan);
+  const free = out.braids.filter((b) => !out.stillHeld.includes(b));
+  const planned = out.braids.filter((b) => byPlan.has(b));
   const lines = [
-    `released: ${out.braids.length === 0 ? "none" : out.braids.join(", ")}`,
+    `released: ${free.length === 0 ? "none" : free.join(", ")}`,
+    ...(planned.length === 0 ? [] : [`stays held by its plan, nothing sent: ${planned.join(", ")}`]),
     ...(stays.length === 0 ? [] : [`stays held by another hold: ${stays.join(", ")}`]),
     `sent the go text to ${out.told.length} thread${out.told.length === 1 ? "" : "s"}`,
     ...out.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}`),

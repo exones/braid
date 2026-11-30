@@ -86,7 +86,7 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
       <IconButton tip="Hold all: hold every working braid" tone="cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-600" label="Hold all">
         <HoldAllIcon />
       </IconButton>
-      <Shell title="Hold all?" sub="Working threads of the ticked projects are told to stop, by code. A braid already held keeps its own hold and Hold all holds it too, but its threads already told get no new text. A braid held only by a plan is left alone.">
+      <Shell title="Hold all?" sub="Working threads of the ticked projects are told to stop, by code. A braid already held keeps its own hold and Hold all holds it too, but its threads already told get no new text. A braid held only by a plan has its threads told too, but the plan's hold stays: Go all doesn't release it.">
         <label className="mt-1 block text-xs font-semibold" htmlFor="hold-all-words">Reason (required)</label>
         <input id="hold-all-words" autoFocus value={words} maxLength={500} onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} className="mt-1 w-full rounded-md border border-slate-200 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none max-md:min-h-11" placeholder="e.g. T3 restarts at 15:00: stop writing" />
         <label className="mt-2.5 block text-xs font-semibold" htmlFor="hold-all-waits">Waits for (optional)</label>
@@ -125,8 +125,8 @@ function GoAllButton({ infos }: { infos: readonly ProjectInfo[] }) {
   const names = on.map((p) => p.info.name);
   const per = (f: (p: (typeof on)[number]) => string): string => on.map(f).filter((s) => s !== "").join("; ");
   const stays = per(({ info, on: o }) => {
-    const also = o.also.length === 0 ? "" : `${o.also.join(", ")} (${info.name}) by a hold given since`;
-    const others = (info.holdAll?.held ?? []).filter((b) => !o.braids.includes(b));
+    const also = [o.also.length === 0 ? "" : `${o.also.join(", ")} (${info.name}) by a hold given since`, o.planHeld.length === 0 ? "" : `${o.planHeld.join(", ")} (${info.name}) by the plan`].filter((s) => s !== "").join("; ");
+    const others = (info.holdAll?.held ?? []).filter((b) => !o.braids.includes(b) && !o.planHeld.includes(b));
     return [also, others.length === 0 ? "" : `${others.join(", ")} (${info.name}), held before`, o.limited.length === 0 ? "" : `${o.limited.join(", ")} (${info.name}) waits for its limit`].filter((s) => s !== "").join("; ");
   });
   const told = on.reduce((n, p) => n + p.on.told, 0);
@@ -154,7 +154,7 @@ function GoAllButton({ infos }: { infos: readonly ProjectInfo[] }) {
       <Shell title="Go all?" sub="Releases the holds Hold all made">
         <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
           <dt className="text-slate-500">Releases</dt>
-          <dd className="break-words">{per(({ info, on: o }) => { const free = o.braids.filter((b) => !o.also.includes(b)); return free.length === 0 ? "" : `${free.join(", ")} (${info.name})`; }) || "nothing"}</dd>
+          <dd className="break-words">{per(({ info, on: o }) => { const free = o.braids.filter((b) => !o.also.includes(b) && !o.planHeld.includes(b)); return free.length === 0 ? "" : `${free.join(", ")} (${info.name})`; }) || "nothing"}</dd>
           <dt className="text-slate-500">Stays held</dt>
           <dd className="break-words">{stays === "" ? "nothing else is held" : stays}</dd>
           <dt className="text-slate-500">Sends to</dt>
@@ -213,6 +213,7 @@ function Progress({ infos, onClose }: { infos: readonly ProjectInfo[]; onClose: 
               <span className={`rounded px-1.5 text-[11.5px] font-semibold ${on.state === "held" ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-900"}`}>{STATE[on.state]}</span>
             </div>
             <div className="mt-0.5 text-xs text-slate-500">{on.braids.join(", ")}{info.readAt === null ? "" : ` · T3 read at ${time(info.readAt)}`}</div>
+            {on.planHeld.length > 0 && <div className="mt-1 text-xs">Held by the plan: {on.planHeld.join(", ")} (threads told; Go all doesn’t release it)</div>}
             {on.still.length > 0 && <div className="mt-1">Still working: {on.still.map((t) => <ThreadLink key={t.thread} t={t} />)}</div>}
             {on.failed.length > 0 && <div className="mt-1">Not told (tried again at each refresh): {on.failed.map((t) => <ThreadLink key={t.thread} t={t} />)}</div>}
           </div>

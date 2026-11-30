@@ -425,33 +425,85 @@ test("a hold's `sending` left by a board that stopped mid-send, or by a holder t
 });
 
 for (const how of ["the board", "braid pause --all"] as const) {
-  test(`${how}: a braid held only by a plan is left alone, so Go all sends it no go text`, async () => {
+  test(`${how}: a braid held only by a plan has its threads told and counted, keeps the plan's hold and gets no go text`, async () => {
     const root = withPlan(project(), "state: held");
-    const t3 = snapshot("a");
-    const view = (await boardOf(root, t3)).holdAll;
-    assert.deepEqual([view.braids, view.under, view.held], [["0062"], [], ["0061"]]);
+    let t3 = snapshot("a");
+    assert.deepEqual((await boardOf(root, t3)).holdAll.braids, ["0061", "0062"]);
     const run = fakeT3();
     if (how === "the board") {
-      assert.deepEqual((await press(root, t3, { all: true, words: "restart" })).braids, ["0062"]);
+      await press(root, t3, { all: true, words: "restart" });
     } else {
-      const down = { gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), t3: run.run, now: NOW };
-      assert.match(await pauseAllCommand(root, ["--all", "--hold", "restart"], down), /held 0062 /);
+      const out = await pauseAllCommand(root, ["--all", "--hold", "restart"], { gh: () => ({ status: 1, stdout: "", stderr: "no gh" }), t3: run.run, now: NOW });
+      assert.match(out, /held by their plan too: 0061: their threads are told, the plan's hold stays/);
     }
-    assert.equal(record(root, "0061"), undefined, "no record takes the plan's hold over");
-    // A board view from before the plan said held takes it over neither.
-    await holdAction(root, () => later(1))({ all: true, words: "again" }, async () => ({ holdAll: { ...view, braids: ["0061"] } })).catch((e: Error) => assert.match(e.message, /no braid here to hold/));
-    assert.equal(record(root, "0061"), undefined);
-    const b = board([{ name: "a", root, t3: () => t3 }]);
+    const answered = new Set<string>();
+    const b = board([{ name: "a", root, t3: () => t3 }], { shown: (thread) => (answered.has(thread) ? HELD_LINE() : { thread: { status: "running" }, messages: [] }) });
+    await b.tick(later(1));
+    for (const thread of ["co-a", "work-a", "rev-a"]) {
+      assert.ok(b.t3.sends.some((s) => s.thread === thread && s.input.startsWith("Hold from")), `${thread} is told`);
+    }
+    let on = (await boardOf(root, t3, later(1))).holdAll.on;
+    assert.deepEqual([on.braids, on.planHeld, on.asked, on.state], [["0061", "0062"], ["0061"], 4, "working"], "counted, and All held waits for them");
+    for (const thread of ["co-a", "work-a", "rev-a", "co2-a"]) {
+      answered.add(thread);
+    }
     await b.tick(later(2));
+    t3 = snapshot("a", []);
+    on = (await boardOf(root, t3, later(3))).holdAll.on;
+    assert.deepEqual([on.answered, on.state, on.told], [4, "held", 1], "only 0062's coordinator would get a go");
     if (how === "the board") {
-      await goAction(root, run.run, () => t3)({ all: true }, () => boardOf(root, t3));
+      const out = await goAction(root, run.run, () => t3)({ all: true }, () => boardOf(root, t3));
+      assert.deepEqual((out as any).stillHeld, ["0061"]);
     } else {
-      await resumeAllHoldsCommand(root, ["--all-holds"], { t3: run.run });
+      const out = await resumeAllHoldsCommand(root, ["--all-holds"], { t3: run.run });
+      assert.match(out, /released: 0062\nstays held by its plan, nothing sent: 0061\n/);
     }
-    assert.deepEqual([...b.t3.sends, ...run.sends].filter((s) => ["co-a", "work-a", "rev-a", "pm-a"].includes(s.thread)), [], "nothing to 0061's threads");
+    assert.deepEqual(run.sends.filter((s) => ["co-a", "work-a", "rev-a", "pm-a"].includes(s.thread)), [], "nothing to 0061's threads");
+    assert.equal(record(root, "0061"), undefined);
     assert.equal(holdsOf(loadPauses(root).pauses, await readPlans(root), NOW).get("0061")?.fromPlan, true, "the plan still holds it");
   });
 }
+
+test("a card's Go or a Go during a send tells a plan-held braid nothing either", async () => {
+  const root = withPlan(project(), "state: held");
+  const t3 = snapshot("a");
+  await press(root, t3, { all: true, words: "restart" });
+  let once = true;
+  const b = board([{ name: "a", root, t3: () => t3 }], { onSend: () => { if (once) { once = false; goAll(root); } } });
+  await b.tick(later(1));
+  assert.deepEqual(b.t3.sends.filter((s) => s.input.startsWith("Go from") && ["co-a", "work-a", "rev-a", "pm-a"].includes(s.thread)), []);
+  await press(root, t3, { all: true, words: "again" }, later(2));
+  const run = fakeT3();
+  await goAction(root, run.run, () => t3)({ braid: "0061" }, () => boardOf(root, t3));
+  assert.deepEqual(run.sends, []);
+});
+
+test("a hold-file write that fails during the first send leaves nobody untold: the next refresh sends again", async () => {
+  const root = withPlan(project());
+  const t3 = snapshot("a", ["co-a"]);
+  const blocker = () => `${pausesFile(root)}.${process.pid}.tmp`;
+  const fail = new Set(["co-a"]);
+  const b = board([{ name: "a", root, t3: () => t3 }], {
+    fail,
+    onSend: (thread) => {
+      // The write of the `failed` list after co-a's send fails; the folder is gone again before the refresh ends.
+      if (thread === "co-a" && fail.has(thread)) {
+        mkdirSync(blocker(), { recursive: true });
+      } else if (thread === "pm-a") {
+        rmSync(blocker(), { recursive: true, force: true });
+      }
+    },
+  });
+  holdAll(root, ["0061"], { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
+  await b.tick(later(1));
+  assert.ok(b.warned.some((w) => w.includes("the next refresh sends again")), b.warned.join("; "));
+  assert.equal(record(root, "0061").replies.sending, true);
+  assert.notEqual((await boardOf(root, snapshot("a", []), later(1))).holdAll.on.state, "held");
+  fail.clear();
+  await b.tick(later(2));
+  assert.ok(b.t3.sends.some((s) => s.thread === "co-a" && s.input.startsWith("Hold from")), "co-a gets its hold text");
+  assert.equal(record(root, "0061").replies.sending, undefined);
+});
 
 test("Go all releases only what Hold all held, puts a limit pause back and sends the go texts", async () => {
   const root = project();

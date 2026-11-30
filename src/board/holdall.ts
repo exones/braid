@@ -35,6 +35,8 @@ export interface HoldAllOn {
   readonly failed: readonly HoldingThread[];
   /** The braids another hold keeps held after Go all (a programme's, or `braid pause --hold`, given while Hold all was on). */
   readonly also: readonly string[];
+  /** The braids a plan holds too: their threads are told, and Go all sends them nothing (the plan's hold stays). */
+  readonly planHeld: readonly string[];
   /** The threads a Go all would send a go text: those told of a hold it releases. */
   readonly told: number;
   readonly state: HoldAllState;
@@ -42,13 +44,13 @@ export interface HoldAllOn {
 
 /** A project as Hold all sees it. */
 export interface HoldAllView {
-  /** The braids a Hold all would hold now: not Done, no hold, with a started item or a running thread. */
+  /** The braids a Hold all would tell now: not Done, no recorded hold (a plan's own counts as none), started or running. */
   readonly braids: readonly string[];
   /** The threads it would tell: their running threads and their coordinators, even idle. */
   readonly threads: number;
   /** The braids that already have a hold (any); they keep it. */
   readonly held: readonly string[];
-  /** Of those, the ones a Hold all would also hold, as their second holder: eligible, a recorded hold (not a plan's only) and not under Hold all yet. */
+  /** Of those, the ones a Hold all would also hold, as their second holder: eligible, a recorded hold and not under Hold all yet. */
   readonly under: readonly string[];
   readonly on: HoldAllOn | null;
 }
@@ -97,24 +99,25 @@ const unique = <T extends { readonly thread: string }>(xs: readonly T[]): T[] =>
  * The Hold all view of one project. `cards` are the board's (a merged PR reads Done), `pauses` the records with every hold over them
  * (`withHolds`), `t3` the board's read.
  */
-export function holdAllView(cards: readonly BraidCard[], pauses: ReadonlyMap<string, Pause>, t3: T3, now: Date): HoldAllView {
+export function holdAllView(cards: readonly BraidCard[], pauses: ReadonlyMap<string, Pause>, t3: T3, now: Date, planHeld: ReadonlySet<string> = new Set()): HoldAllView {
   const open = cards.filter((c) => !done(c));
   const holdOf = (c: BraidCard): Pause | undefined => {
     const p = pauses.get(c.id);
     return p?.reason === "hold" ? p : undefined;
   };
   const eligible = (c: BraidCard): boolean => c.status === "In Progress" || c.strands.some((s) => s.status === "In Progress") || runningOf(c.id, t3).length > 0;
-  const braids = open.filter((c) => holdOf(c) === undefined && eligible(c)).map((c) => c.id);
+  // A braid only its plan holds is told too: Hold all records whom it tells, and the plan's hold stays (`planHeldOf`).
+  const braids = open.filter((c) => (holdOf(c) === undefined || holdOf(c)?.fromPlan === true) && eligible(c)).map((c) => c.id);
   return {
     braids,
     under: open.filter((c) => { const p = holdOf(c); return p !== undefined && p.fromPlan !== true && p.all === undefined && p.heldAll === undefined && eligible(c); }).map((c) => c.id),
     threads: new Set(braids.flatMap((b) => toldBy(b, t3))).size,
     held: open.filter((c) => holdOf(c) !== undefined).map((c) => c.id),
-    on: onOf(open.flatMap((c) => { const p = holdOf(c); return p === undefined || (p.all === undefined && p.heldAll === undefined) ? [] : [p]; }), t3, now),
+    on: onOf(open.flatMap((c) => { const p = holdOf(c); return p === undefined || (p.all === undefined && p.heldAll === undefined) ? [] : [p]; }), t3, now, planHeld),
   };
 }
 
-function onOf(records: readonly Pause[], t3: T3, now: Date): HoldAllOn | null {
+function onOf(records: readonly Pause[], t3: T3, now: Date, planHeld: ReadonlySet<string>): HoldAllOn | null {
   // The Hold all hold of each record: itself, or the one a later hold keeps under it. Who is told and who answered is the record's.
   const allOf = (p: Pause): Pause => p.heldAll ?? p;
   const sorted = [...records].sort((a, b) => (allOf(a).all as string).localeCompare(allOf(b).all as string));
@@ -136,7 +139,7 @@ function onOf(records: readonly Pause[], t3: T3, now: Date): HoldAllOn | null {
   // Unknown: a look that saw threads and wasn't renewed, or the board stopped threads and hasn't looked since.
   const blind = sorted.some((p) => (stale(p) && seen(p).length > 0) || (p.stop !== undefined && p.live === undefined));
   const sending = sorted.some((p) => p.replies === undefined || p.replies.sending === true);
-  const released = sorted.filter((p) => p.heldAll === undefined);
+  const released = sorted.filter((p) => p.heldAll === undefined && !planHeld.has(p.braid));
   const releasedThreads = unique(released.flatMap((p) => (p.targets ?? []).filter((t) => t.kind !== "pm")));
   return {
     since: first.all as string,
@@ -150,6 +153,7 @@ function onOf(records: readonly Pause[], t3: T3, now: Date): HoldAllOn | null {
     answered: counted.filter((t) => got.has(t.thread)).length,
     still,
     failed,
+    planHeld: sorted.flatMap((p) => (planHeld.has(p.braid) ? [p.braid] : [])).sort(),
     told: releasedThreads.filter((t) => !unreached.has(t.thread)).length,
     state: t3.status.state !== "ok" ? "unknown" : running.length > 0 ? "working" : blind ? "unknown" : sending || failed.length > 0 ? "sending" : "held",
   };

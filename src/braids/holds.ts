@@ -74,6 +74,15 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
   return out;
 }
 
+/**
+ * The braids an older plan's own hold holds, whatever Hold all recorded for them (0086/F): Hold all tells their threads but isn't
+ * their holder, so nothing tells them to go while the plan still holds them.
+ */
+export function planHeldOf(pauses: readonly Pause[], plans: readonly PlanSource[], now: Date = new Date(), released: Released = none): Set<string> {
+  const others = pauses.filter((p) => p.fromPlan !== true && p.all === undefined);
+  return new Set([...holdsOf(others, plans, now, released)].flatMap(([braid, p]) => (p.fromPlan === true ? [braid] : [])));
+}
+
 /** `holdsOf` on the records as `.braid/pauses.json` holds them now. */
 export function holdsAt(root: string, plans: readonly PlanSource[], now: Date = new Date()): Map<string, Pause> {
   return holdsOf(loadPauses(root).pauses, plans, now, releasedIn(root));

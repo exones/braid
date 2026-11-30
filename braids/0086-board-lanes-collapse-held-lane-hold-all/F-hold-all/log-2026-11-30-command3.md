@@ -37,3 +37,11 @@ Decided: kept the approved fields (all, heldAll, live, replies.sending) rather t
 Decided by the PM (tiny-lantern-elq4, A): a third small fix round after the review of 7a9ea4c2 is allowed.
 
 Round three (comment 7275245165): plan-only holds are no longer taken over by Hold all, so Go all never frees them; the CLI help, docs and confirm dialog say what Hold all does with braids already held; report.md's reason for the sending flag is corrected (two boards can act at once; the harm is duplicate hold texts).
+
+## 2026-11-30 14:10Z
+
+Decided by the PM (polite-potato-ig9w, A): a fourth small fix round after the review of 7022b08b is allowed.
+
+Decided by the PM: a braid held only by its plan stays left alone as a holder (Hold all neither takes it over nor releases it, Go all sends it nothing), but its running threads are told Hold all's text, counted, waited for by "All held", and shown as held by the plan.
+
+Built that with no new stored field: Hold all writes its record to track whom it told; whether the plan still holds the braid is worked out when read, and no go text goes to a braid a plan holds. A throw during the first send keeps `sending`, so the next refresh sends again.
