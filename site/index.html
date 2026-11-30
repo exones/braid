@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>braid: your own dev team</title>
-<meta name="description" content="Your own dev team that comes to you only when it really needs you. An early preview.">
+<meta name="description" content="Your own dev team that comes to you only when it really needs you. For one developer running many agents. An early preview.">
+<link rel="canonical" href="https://exones.io/braid/">
+<meta property="og:url" content="https://exones.io/braid/">
 <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
@@ -37,29 +39,64 @@
     <p><span class="badge">Early preview</span></p>
     <h1>Your own dev team that comes to you only when it really needs you.</h1>
     <p class="sub">Give it a goal. Agents do the work and ask you only what matters.</p>
+    <p class="stance"><b>An opinionated, single-person dev machine, for now:</b> one developer, many agents, one way of working.</p>
     <p class="buttons"><a class="button primary" href="https://github.com/exones/braid">View on GitHub</a><a class="button" href="#day">See a day with braid</a></p>
+    <p class="facts small">Free and MIT · Runs on your machine, on your accounts · Needs T3 Code</p>
   </div>
 </section>
 
-<!-- 2. Why add braid -->
-<section class="tint">
-  <div class="wrap narrow">
-    <h2>Already use Claude Code or T3 Code?</h2>
-    <p class="lead">Keep them. braid runs on top of them, not instead: Claude Code or another agent writes the code, T3 Code runs the agents, and braid makes them work as a team and tells you when you are needed.</p>
-    <div class="compare" role="table" aria-label="Agents on your own, and with braid">
-      <div class="line head" role="row"><p role="columnheader">Agents on your own</p><p role="columnheader">With braid on top</p></div>
-      <div class="line" role="row"><p role="cell">You start and steer each chat yourself.</p><p role="cell"><b>You give a goal.</b> A team plans it, builds it and checks it.</p></div>
-      <div class="line" role="row"><p role="cell">You look through the threads to see who is stuck.</p><p role="cell"><b>One board</b> puts what needs you first.</p></div>
-      <div class="line" role="row"><p role="cell">A question waits somewhere in a long chat.</p><p role="cell"><b>The question comes to you,</b> on your phone too, with answers to tap.</p></div>
-      <div class="line" role="row"><p role="cell">Plans and reasons live in your head and in old chats.</p><p role="cell"><b>Plans, logs and reports stay in Git,</b> next to your code.</p></div>
-      <div class="line" role="row"><p role="cell">A usage limit cuts agents off in the middle of a task.</p><p role="cell"><b>Agents save their work and pause</b> before the limit, then go on after the reset.¹</p></div>
+<!-- 2. The board, recorded from `braid board --demo` by design/source/build/site-recording.mjs. -->
+<section class="demo">
+  <div class="wrap">
+    <figure class="recording">
+      <!-- No autoplay: site.js plays it where motion is welcome. Otherwise the poster stays, with the player's own controls. -->
+      <video width="390" height="640" muted loop playsinline preload="none" controls poster="img/demo-poster.webp" aria-label="A recording of the demo board on a phone: what needs you, a question answered with one tap, and a programme's plan">
+        <source src="img/demo.mp4" type="video/mp4">
+      </video>
+      <p><button type="button" class="play-pause" hidden>Play</button></p>
+      <figcaption class="small">The real board on its demo data, with made-up projects: what needs you, a question answered with one tap, a programme's plan.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 3. What braid adds -->
+<section class="tint" id="adds">
+  <div class="wrap">
+    <h2 class="centre">What braid adds to your agents</h2>
+    <p class="lead centre">braid runs on top of Claude Code and your other agents, not instead, and needs T3 Code, which runs them. braid makes them work as a team and comes to you when it needs you.</p>
+    <ul class="cards">
+      <li><h3>A manager over several pieces of work</h3><p>Give a programme manager a goal. It splits it into pieces, runs a few at once and keeps one plan.</p></li>
+      <li><h3>A second pair of eyes</h3><p>A separate reviewer checks medium and large changes. A programme manager also has the result built and run before it goes into <code>main</code>.</p></li>
+      <li><h3>Questions you tap</h3><p>An agent's question is a request on the board, with its likely answers. Tap one, and the work goes on.</p></li>
+      <li><h3>Pauses before Claude and Codex limits</h3><p>Agents save their work and pause before the usage limit, then go on after the reset, while <code>braid board</code> runs.</p></li>
+      <li><h3>Nudges for stalled agents</h3><p>An agent that stops with the work unfinished doesn't stay unnoticed: while <code>braid board</code> runs, it nudges the agent in charge, then shows you.</p></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 4. Where it runs, what it costs, and that it is used -->
+<section>
+  <div class="wrap">
+    <h2 class="centre">Free, and on your machine</h2>
+    <ul class="cards four">
+      <li><h3>Free, MIT</h3><p>The agents run on your own accounts, so you pay your providers, not braid.</p></li>
+      <li><h3>Your machine</h3><p>A CLI, agent skills and a board that runs locally. No hosted service.</p></li>
+      <li><h3>Needs T3 Code</h3><p>It runs the agents (Claude, Codex, Cursor). You also need Node.js 26, PowerShell 7.6+, Git and the GitHub CLI.</p></li>
+      <li><h3>Your phone, if you like</h3><p>Through Tailscale, with pushes over ntfy. You set up both.</p></li>
+    </ul>
+    <div class="proof">
+      <p><b>braid is planned and built with braid.</b> In its own repository:</p>
+      <ul>
+        <li><b>69</b> braids done</li>
+        <li><b>418</b> pull requests merged</li>
+      </ul>
+      <p class="small">A braid is one story or goal. The pull requests are every merged one in the repository, including each step's pull request into its braid branch. Counted on 30 November 2026. <a href="https://github.com/exones/braid/tree/main/braids">Read them in <code>braids/</code></a></p>
     </div>
-    <p class="small">braid needs T3 Code to run its agents. ¹ While <code>braid board</code> runs, for providers whose usage T3 Code reports.</p>
   </div>
 </section>
 
-<!-- Discipline: the same steps every time -->
-<section class="discipline">
+<!-- 5. Discipline: one way of working, and who merges -->
+<section class="tint discipline">
   <div class="wrap">
     <div class="row">
       <div class="say">
@@ -67,12 +104,16 @@
         <p class="lead">Your agents work like a well-run team.</p>
         <p>The same steps every time, from goal to pull request: a written brief, a branch of its own, the project's checks, a pull request, and an independent review of it for medium and large changes. What gets decided, by whom and why, is written down in Git.</p>
         <ol class="steps"><li>Brief</li><li>Own branch</li><li>Checks</li><li>Pull request</li><li>Review</li></ol>
+        <p class="stance-more"><b>braid is opinionated.</b> It has one way of working, and you adopt it: it is not a blank canvas.</p>
+        <h3 class="merges">You choose who merges</h3>
+        <p>Each braid runs on an autonomy preset. <b>careful</b>, the default, leaves every merge to you. <b>steady</b> lets agents merge the parts of a goal into its own branch, and <code>main</code> stays yours. <b>free</b> lets them merge and decide by themselves, and log it. One line in <code>AGENTS.md</code> keeps <code>main</code> yours, whatever the preset.</p>
+        <p>Without that line, a programme manager runs free: it merges after review, green CI and its own live check.</p>
       </div>
       <figure class="crop"><img src="img/decided.webp" alt="The board's decided list: one question answered by the programme manager with its reason, one answered by you" width="390" height="263"></figure>
     </div>
   </div>
 </section>
-<!-- 3. A day with braid: the checkerboard. Pictures are crops of the real board on its demo data. -->
+<!-- 6. A day with braid: the checkerboard. Pictures are crops of the real board on its demo data. -->
 <section id="day">
   <div class="wrap">
     <h2 class="centre">A day with braid</h2>
@@ -91,17 +132,16 @@
       <div class="say">
         <p class="step">You go do something else</p>
         <h3>“Which one is stuck on me?”</h3>
-        <p>The board answers that. On your phone, what needs you is open in front of you, and everything that is getting on by itself is just a number.</p>
+        <p>The board answers that. On your phone, through Tailscale, what needs you is open in front of you, and everything that is getting on by itself is just a number.</p>
       </div>
       <figure class="crop"><img src="img/lanes.webp" alt="The board on a phone: Needs you is open, with six items; Review, Working, To Do and Done are counts" width="390" height="416"></figure>
     </div>
 
     <div class="row">
       <div class="say">
-        <p class="step">Your phone shows one question</p>
+        <p class="step">Your phone shows one question · needs Tailscale and ntfy</p>
         <h3>“I only find out when I'm back at my desk.”</h3>
-        <p>A push tells you when something needs you, and what is waiting on it. Open the board on your phone and your requests are there.²</p>
-        <p class="small">² The phone reaches the board through Tailscale, and pushes go through ntfy. Both are yours to set up.</p>
+        <p>With Tailscale and ntfy, which you set up, a push tells you when something needs you, and what is waiting on it. Open the board on your phone and your requests are there.</p>
       </div>
       <figure class="crop moving push-loop">
         <div class="frames">
@@ -136,9 +176,9 @@
 
     <div class="row">
       <div class="say">
-        <p class="step">Meanwhile</p>
+        <p class="step">Meanwhile · Claude and Codex limits</p>
         <h3>“A usage limit stopped everything while I was out.”</h3>
-        <p>Near the limit, braid asks the agents to save their work and pause. After the reset it sets them going again, without you.¹</p>
+        <p>Near a Claude or Codex limit, braid asks the agents to save their work and pause. After the reset it sets them going again, without you. It does this while <code>braid board</code> runs.</p>
         <p class="small">Need to stop everything yourself? Tell your programme manager “hold”, and it starts nothing new until you say go.</p>
       </div>
       <figure class="crop"><img src="img/limit-card.webp" alt="A card on the board: paused for a usage limit at 97 percent, with the time it resumes; both agents answered" width="390" height="195"></figure>
@@ -148,8 +188,8 @@
       <div class="say">
         <p class="step">When something stops</p>
         <h3>“An agent just stopped and nobody noticed.”</h3>
-        <p>The board notices. When an agent stops, or ends its turn with the work unfinished, and nothing is running or asked, it waits ten minutes and tells the agent in charge to go on. If it is still stopped ten minutes later, you see it on the board, so work under way doesn't silently stop.³</p>
-        <p class="small">³ While <code>braid board</code> runs. Work you paused or put on hold is left alone.</p>
+        <p>The board notices. When an agent stops, or ends its turn with the work unfinished, and nothing is running or asked, it waits ten minutes and tells the agent in charge to go on. If it is still stopped ten minutes later, you see it on the board, so work under way doesn't silently stop.</p>
+        <p class="small">While <code>braid board</code> runs. Work you paused or put on hold is left alone.</p>
       </div>
       <figure class="crop">
         <div class="message"><p class="from">The board's nudge, after ten minutes</p><p>Nudge from the board: the PM of inbox-sweep looks idle: no braid running, no open request, no hold. Go on with the next step, or open a request or wait and end your turn.</p></div>
@@ -163,18 +203,36 @@
         <p class="step">You come back to a pull request</p>
         <h3>“Did anyone check this code?”</h3>
         <p>It reaches you after the project's checks pass. Medium and large changes get an independent review first. Merge it from the board.</p>
-        <p class="small">A programme manager runs free: it merges after review, green CI and its own live check. Or keep <code>main</code> yours with one line in <code>AGENTS.md</code>, and merge every pull request into it yourself.</p>
+        <p class="small">Or the agents merge it: that is the preset you choose. One line in <code>AGENTS.md</code> keeps <code>main</code> yours.</p>
       </div>
       <figure class="crop"><img src="img/review.webp" alt="A request on the board: Merge pull request 12, with its link and a Merge button" width="390" height="195"></figure>
     </div>
   </div>
 </section>
 
-<!-- 4. Try it -->
+<!-- 7. Next to a parallel runner. Claims about the others are only what their own pages say. -->
+<section class="tint" id="versus">
+  <div class="wrap">
+    <h2>Next to a parallel runner like Conductor or Claude Squad</h2>
+    <p class="lead">Both give each task its own workspace, and so does braid. The difference is what happens around the agents.</p>
+    <div class="versus" role="table" aria-label="A parallel runner and braid">
+      <div class="line head" role="row"><p role="columnheader"></p><p role="columnheader">Conductor, Claude Squad</p><p role="columnheader">braid</p></div>
+      <div class="line" role="row"><p role="rowheader">What it is</p><p role="cell">Conductor: “Conductor lets you run Claude Code, Codex, Cursor, and OpenCode in parallel.” Claude Squad: “a terminal app” that manages several agents “in separate workspaces”.</p><p role="cell">A goal run as a team: a programme manager, workers and reviewers, with one board for what needs you.</p></div>
+      <div class="line" role="row"><p role="rowheader">Each task</p><p role="cell">An isolated, git-backed workspace.</p><p role="cell">A branch of its own too, with a written brief, your checks and a pull request.</p></div>
+      <div class="line" role="row"><p role="rowheader">Review and merge</p><p role="cell">Conductor: a diff viewer, an agent review, checks, pull requests and merging in the app. Claude Squad: review the changes, then commit and push the branch.</p><p role="cell">A separate reviewer for medium and large changes. You merge, or your preset lets the agents.</p></div>
+      <div class="line" role="row"><p role="rowheader">To start</p><p role="cell">Conductor: a Mac app, with cloud workspaces. Claude Squad: a terminal app that needs tmux and <code>gh</code>.</p><p role="cell">More to set up: T3 Code and an install from the repository, plus Tailscale and ntfy for the phone.</p></div>
+      <div class="line" role="row"><p role="rowheader">Pick it when</p><p role="cell">As we see it: you want agents side by side, each in its own workspace.</p><p role="cell">You are one developer who wants to hand over goals. It is not for teams, for now.</p></div>
+    </div>
+    <p class="small">Conductor and Claude Squad as their own pages describe them on 30 November 2026: Conductor's docs (<a href="https://www.conductor.build/docs">introduction</a>, <a href="https://www.conductor.build/docs/cloud">cloud</a>, <a href="https://www.conductor.build/docs/concepts/workspaces-and-branches">workspaces</a>, <a href="https://www.conductor.build/docs/concepts/workflow">workflow</a>) and <a href="https://github.com/smtg-ai/claude-squad">Claude Squad's README</a>.</p>
+  </div>
+</section>
+
+<!-- 8. Try it -->
 <section class="tint">
   <div class="wrap narrow stack">
     <h2>Try the early preview</h2>
     <p class="preview-note"><b>This is an early preview.</b> It works, and its author uses it daily. Expect rough edges and changes. You install it from the repository: there is no npm release of it yet.</p>
+    <p class="join"><a href="discord/">Join the Discord</a>: tell us what works, what doesn't, what you'd want.</p>
     <div class="git-line">
       <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-label="Git"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="17" r="2.5"/><circle cx="16" cy="8" r="2.5"/><path d="M6 7.5v7M16 10.5c0 4-6 3-8.5 5"/></svg>
       <div><p><b>Everything lives in Git. No database.</b> Plans, logs, reports and questions are plain files in your repository.</p>
@@ -188,25 +246,28 @@ pwsh -NoProfile -File ./scripts/Install-Skills.ps1</pre>
     <p class="small">The <code>@exones/braid</code> package on npm is an older CLI, so don't <code>npm install</code> it.</p>
     <p>Then add a <code>BRAID.md</code> to your repository and start a thread: <code>braid: add dark mode</code>. <a href="https://github.com/exones/braid/blob/main/docs/getting-started.md">Getting started</a></p>
     <p class="small">Open the board with <code>braid board</code>, or try it on sample data: <code>braid board --demo</code>.</p>
+    <p class="small">Stuck, or something looks odd? <a href="discord/">Ask in the Discord</a>.</p>
   </div>
 </section>
 
-<!-- 5. What it isn't -->
+<!-- 9. What it isn't -->
 <section>
   <div class="wrap narrow">
     <h2>Your agents, your keys, your machine.</h2>
     <ul class="isnt">
+      <li><b>Not for teams, for now.</b> braid is built for one developer running many agents.</li>
+      <li><b>Not a blank canvas.</b> It is opinionated: one way of working, and you adopt it.</li>
       <li><b>Not a hosted service.</b> braid is a CLI and a set of agent skills. The board runs on your machine.</li>
       <li><b>Not a model or an agent host.</b> T3 Code runs the agents (Claude, Codex, Cursor) on your own accounts.</li>
       <li><b>Not another database.</b> Plans, logs and reports are plain files in your Git repository.</li>
-      <li><b>You choose who merges.</b> A programme manager runs free: it merges after review, green CI and its own live check. Or keep <code>main</code> yours with one line in <code>AGENTS.md</code>, and merge every pull request into it yourself.</li>
+      <li><b>You choose who merges.</b> The default preset leaves every merge to you, and one line in <code>AGENTS.md</code> keeps <code>main</code> yours on any preset. Without it, a programme manager runs free: it merges after review, green CI and its own live check.</li>
       <li><b>Not finished.</b> This is an early preview: expect rough edges and changes.</li>
     </ul>
     <p class="small">Your agents still talk to their providers, and braid uses GitHub for pull requests.</p>
   </div>
 </section>
 
-<!-- 6. Footer -->
+<!-- 10. Footer -->
 <footer>
   <div class="wrap narrow stack">
     <div>
@@ -214,6 +275,7 @@ pwsh -NoProfile -File ./scripts/Install-Skills.ps1</pre>
     </div>
     <p><b>Orchestrates agents. Keeps the ledger. Braids the work.</b></p>
     <p class="muted">braid is an early preview, planned and built with braid.</p>
+    <p class="join"><a href="discord/">Join the Discord</a>: tell us what works, what doesn't, what you'd want.</p>
     <!-- The two donation buttons are placeholders until the accounts exist: they are not links. When they do,
          make them links and fill in .github/FUNDING.yml. -->
     <p class="buttons">

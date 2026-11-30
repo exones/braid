@@ -11,6 +11,12 @@ BeforeAll {
   # font's name for unmodified copies, so a subset or a re-compressed file may not ship under it.
   $script:CascadiaSha256 = '55e460d6c9345a4769ed28fc9f01ecc2160a10e95080523f3d340a0d208288c8'
 
+  # The address GitHub Pages serves the site at: the one address the page names as its own.
+  $script:Address = 'https://exones.io/braid/'
+  # The Discord invite expires and gets replaced, so only the redirect page may name it.
+  $script:RedirectPage = 'discord/index.html'
+  $script:InvitePattern = '(?:https?://)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/[\w-]+'
+
   function Get-SiteFindings {
     param([Parameter(Mandatory = $true)][string]$Root)
 
@@ -36,6 +42,8 @@ BeforeAll {
         return
       }
       $path = [uri]::UnescapeDataString(($Target -split '[#?]', 2)[0])
+      # A link to a folder opens its index.html, as Pages serves it.
+      if (-not $Loads -and $path.EndsWith('/')) { $path += 'index.html' }
       $base = Split-Path -Parent (Join-Path $Root $From)
       $relative = [System.IO.Path]::GetRelativePath($Root, [System.IO.Path]::GetFullPath((Join-Path $base $path))).Replace('\', '/')
       # Compared with case, as Pages and Linux do.
@@ -54,6 +62,14 @@ BeforeAll {
     $reducedMotion = $false
     foreach ($file in $files) {
       $full = Join-Path $Root $file
+      if ($file -match '\.(html|css|js)$') {
+        $invites = @([regex]::Matches((Get-Content -LiteralPath $full -Raw), $script:InvitePattern) | ForEach-Object { $_.Value })
+        if ($file -cne $script:RedirectPage) {
+          if ($invites) { $findings.Add("${file}: the Discord invite belongs in $($script:RedirectPage) alone; link to discord/") }
+        } elseif ($invites.Count -lt 2 -or @($invites | Sort-Object -Unique -CaseSensitive).Count -ne 1) {
+          $findings.Add("${file}: the redirect and its link must name one invite")
+        }
+      }
       switch -Regex ($file) {
         '\.html$' {
           $html = (Get-Content -LiteralPath $full -Raw) -replace '(?s)<!--.*?-->', ''
@@ -67,12 +83,26 @@ BeforeAll {
           foreach ($tag in [regex]::Matches($html, '<([a-zA-Z][\w:-]*)((?:\s+[^\s=<>/"'']+(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s>"'']+))?)*)\s*/?>')) {
             $name = $tag.Groups[1].Value.ToLowerInvariant()
             if ($name -in 'base', 'iframe', 'object', 'embed') { $findings.Add("${file}: <$name> is not used on this site") }
+            # No autoplay, so reduced motion and a page without script show the poster.
+            if ($name -eq 'video') {
+              if ($tag.Groups[2].Value -match '\sautoplay\b') { $findings.Add("${file}: a video with autoplay") }
+              if ($tag.Groups[2].Value -notmatch '\sposter="') { $findings.Add("${file}: a video without a poster") }
+            }
             foreach ($attribute in [regex]::Matches($tag.Groups[2].Value, '\s+([^\s=<>/"'']+)(?:\s*=\s*(?:"([^"]*)"|''([^'']*)''|([^\s>"'']+)))?')) {
               $key = $attribute.Groups[1].Value.ToLowerInvariant()
               $value = $attribute.Groups[2].Value + $attribute.Groups[3].Value + $attribute.Groups[4].Value
               if ($key -like 'on*') { $findings.Add("${file}: an inline $key handler") }
               elseif ($key -eq 'style') { Test-Css -From $file -Css $value }
-              elseif ($key -eq 'http-equiv' -and $value -eq 'refresh') { $findings.Add("${file}: a refresh redirect") }
+              elseif ($key -eq 'http-equiv' -and $value -eq 'refresh') {
+                # A link out, not a loaded resource: only the Discord page redirects, and only to an invite.
+                if ($file -cne $script:RedirectPage -or $tag.Value -cnotmatch 'content="0; url=https://discord\.gg/[\w-]+"') {
+                  $findings.Add("${file}: a refresh redirect")
+                }
+              }
+              # The canonical link names the page's address; the browser fetches nothing for it.
+              elseif ($key -eq 'href' -and $name -eq 'link' -and $tag.Value -match '\srel="canonical"') {
+                if ($value -cne $script:Address) { $findings.Add("${file}: the canonical address is not $($script:Address): $value") }
+              }
               elseif ($key -in 'src', 'poster', 'data') { Test-Reference -From $file -Target $value -Loads -Ids $ids }
               elseif ($key -eq 'srcset') {
                 foreach ($candidate in ($value -split ',')) { Test-Reference -From $file -Target (($candidate.Trim() -split '\s+')[0]) -Loads }
@@ -110,7 +140,13 @@ BeforeAll {
       }
     }
     if (-not $reducedMotion) { $findings.Add('no prefers-reduced-motion rule in the CSS') }
-    foreach ($required in 'index.html', '.nojekyll') {
+    if ($files -ccontains 'index.html') {
+      $index = Get-Content -LiteralPath (Join-Path $Root 'index.html') -Raw
+      foreach ($tag in "<link rel=`"canonical`" href=`"$($script:Address)`">", "<meta property=`"og:url`" content=`"$($script:Address)`">") {
+        if (-not $index.Contains($tag)) { $findings.Add("index.html: missing $tag") }
+      }
+    }
+    foreach ($required in 'index.html', '.nojekyll', $script:RedirectPage) {
       if ($files -cnotcontains $required) { $findings.Add("missing $required") }
     }
     # The weight budget of the whole site, uncompressed (0089/A, skeleton.md).
@@ -143,6 +179,16 @@ Describe 'site/' {
     @{ name = 'a jump to nowhere'; file = 'index.html'; from = 'href="#day"'; to = 'href="#night"'; finding = '*no element with the id*' }
     @{ name = 'a path from the root'; file = 'index.html'; from = 'src="site.js"'; to = 'src="/site.js"'; finding = "*from the host's root*" }
     @{ name = 'a request from the script'; file = 'site.js'; from = "const KEY = 'braid-theme';"; to = "const KEY = 'braid-theme'; fetch('x');"; finding = '*load or send*' }
+    @{ name = 'another canonical address'; file = 'index.html'; from = 'rel="canonical" href="https://exones.io/braid/"'; to = 'rel="canonical" href="https://exones.github.io/braid/"'; finding = '*canonical address is not*' }
+    @{ name = 'no og:url'; file = 'index.html'; from = 'property="og:url"'; to = 'property="og:other"'; finding = '*missing <meta property="og:url"*' }
+    @{ name = 'a video with autoplay'; file = 'index.html'; from = ' muted loop'; to = ' autoplay muted loop'; finding = '*video with autoplay*' }
+    @{ name = 'a video without a poster'; file = 'index.html'; from = 'poster="img/demo-poster.webp"'; to = ''; finding = '*without a poster*' }
+    @{ name = 'a missing recording'; file = 'index.html'; from = 'src="img/demo.mp4"'; to = 'src="img/gone.mp4"'; finding = '*no such file*' }
+    @{ name = 'the invite on the page'; file = 'index.html'; from = 'href="discord/"'; to = 'href="https://discord.gg/mdW8j33jv"'; finding = '*belongs in discord/index.html alone*' }
+    @{ name = 'two different invites'; file = 'discord/index.html'; from = 'href="https://discord.gg/mdW8j33jv"'; to = 'href="https://discord.gg/other"'; finding = '*must name one invite*' }
+    @{ name = 'a redirect elsewhere'; file = 'discord/index.html'; from = 'url=https://discord.gg/mdW8j33jv'; to = 'url=https://example.com/'; finding = '*a refresh redirect*' }
+    @{ name = 'a redirect on the page'; file = 'index.html'; from = '<meta charset="utf-8">'; to = '<meta charset="utf-8"><meta http-equiv="refresh" content="0; url=https://discord.gg/x">'; finding = '*a refresh redirect*' }
+    @{ name = 'a link to a folder with no page'; file = 'index.html'; from = 'href="discord/"'; to = 'href="chat/"'; finding = '*no such file*' }
     @{ name = 'no reduced-motion rule'; file = 'style.css'; from = '(prefers-reduced-motion: no-preference)'; to = '(min-width: 1px)'; finding = '*no prefers-reduced-motion rule*' }
   ) {
     $copy = Copy-Site

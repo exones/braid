@@ -1,4 +1,5 @@
-// The page's only script: the header's theme switch, and starting each moving crop when it scrolls into view.
+// The page's only script: the header's theme switch, playing the recording, and starting each moving crop
+// when it scrolls into view.
 // The page is whole without it.
 (() => {
   const KEY = 'braid-theme';
@@ -31,6 +32,34 @@
     });
 
     if (!('IntersectionObserver' in window)) return;
+
+    // The recording plays while it is in view, unless motion is reduced: then its poster and own controls stay.
+    const video = document.querySelector('video');
+    if (video && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const toggle = document.querySelector('.play-pause');
+      const label = () => { toggle.textContent = video.paused ? 'Play' : 'Pause'; };
+      let stopped = false;
+      // A browser may refuse to start it; the player's own controls come back then.
+      const play = () => video.play().catch((error) => {
+        if (error.name !== 'NotAllowedError') return;
+        video.controls = true;
+        toggle.hidden = true;
+      });
+      video.controls = false;
+      toggle.hidden = false;
+      video.addEventListener('play', label);
+      video.addEventListener('pause', label);
+      toggle.addEventListener('click', () => {
+        stopped = !video.paused;
+        if (stopped) video.pause();
+        else play();
+      });
+      new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) video.pause();
+        else if (!stopped) play();
+      }, { threshold: 0.4 }).observe(video);
+    }
+
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
