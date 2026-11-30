@@ -51,6 +51,12 @@ interface BoardModule {
   startBoardWith(src: Sources, web: string, refreshMs?: number, token?: string, tailnet?: TailnetListen, port?: number): Promise<Started>;
   demoSources(): Sources;
   runBoard(root: string, args: readonly string[], tailscale?: Runner): Promise<void>;
+  tailnetWhenReady(
+    host: string,
+    tailscale: Runner,
+    wait: { sleep?: (ms: number) => Promise<void>; say?: (line: string) => void; watch?: () => () => void; retryMs?: number },
+  ): Promise<{ address: string; name: string | null; owner: string }>;
+  TAILNET_RETRY_MS: number;
 }
 // A computed specifier keeps the compiled modules out of the typecheck, which runs before the build.
 const load = async <T>(rel: string): Promise<T> => (await import(pathToFileURL(fileURLToPath(new URL(rel, import.meta.url))).href)) as T;
@@ -117,6 +123,35 @@ test("braid board --host with a wrong address starts nothing", async () => {
   }
   await assert.rejects(board.runBoard(scratch, ["--demo", "--no-open", "--host"], statusRunner()), /--host needs an address/);
   await assert.rejects(board.runBoard(scratch, ["--demo", "--no-open", "--host", "tailscale"], async () => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" })), /Tailscale isn't available/);
+});
+
+test("the service's run waits for a Tailscale not yet connected after a boot, says so once, and watches its console only while waiting", async () => {
+  // After the power cut: tailscaled not reachable, then Stopped until the tray app connects it, then Running.
+  const answers = [
+    async (): Promise<Result> => ({ status: 1, stdout: "", stderr: "failed to connect to local tailscaled" }),
+    async (): Promise<Result> => ok({ ...STATUS, BackendState: "Stopped" }),
+    async (): Promise<Result> => ok(STATUS),
+  ];
+  let asked = 0;
+  const run: Runner = async (args) => (args[0] === "status" ? (answers[Math.min(asked++, answers.length - 1)] as () => Promise<Result>)() : { status: 1, stdout: "", stderr: "no" });
+  const slept: number[] = [];
+  const said: string[] = [];
+  let watching = 0;
+  let unwatched = 0;
+  const wait = { sleep: async (ms: number) => void slept.push(ms), say: (l: string) => void said.push(l), watch: () => (watching++, () => void unwatched++) };
+  const t = await board.tailnetWhenReady("tailscale", run, wait);
+  assert.deepEqual([t.address, t.name, t.owner], ["100.64.0.7", NAME, OWNER]);
+  assert.deepEqual(slept, [board.TAILNET_RETRY_MS, board.TAILNET_RETRY_MS], "asked again until Running");
+  assert.equal(board.TAILNET_RETRY_MS, 10_000);
+  assert.deepEqual(said, ["braid board: waiting for Tailscale (Tailscale isn't available (failed to connect to local tailscaled)); asking again every 10 s\n", "braid board: Tailscale is ready\n"]);
+  assert.deepEqual([watching, unwatched], [1, 1], "a stopped task ends the wait; once ready the console watch is undone");
+  // Ready at once: no wait, no line, no watch.
+  const quiet: string[] = [];
+  let watched = false;
+  await board.tailnetWhenReady("tailscale", statusRunner(), { sleep: async () => assert.fail("no wait"), say: (l) => void quiet.push(l), watch: () => ((watched = true), () => {}) });
+  assert.deepEqual([quiet, watched], [[], false]);
+  // An address that isn't this machine's still refuses at once.
+  await assert.rejects(board.tailnetWhenReady("192.168.1.20", statusRunner(), { sleep: async () => assert.fail("no wait") }), /not this machine's Tailscale address/);
 });
 
 // --- the whois gate

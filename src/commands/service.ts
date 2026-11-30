@@ -499,8 +499,11 @@ export function serviceLog(port: number, version: string, home: string = braidHo
   };
 }
 
-/** Calls `stop` once when `input` ends or breaks: under the task, its headless console going away when the task is stopped. */
-export function stopWithConsole(stop: () => void, input: NodeJS.ReadableStream = process.stdin): void {
+/**
+ * Calls `stop` once when `input` ends or breaks: under the task, its headless console going away when the task is stopped.
+ * Returns the undo: the listeners off and `input` paused, so it no longer keeps the process alive.
+ */
+export function stopWithConsole(stop: () => void, input: NodeJS.ReadableStream = process.stdin): () => void {
   let done = false;
   const once = (): void => {
     if (!done) {
@@ -512,4 +515,10 @@ export function stopWithConsole(stop: () => void, input: NodeJS.ReadableStream =
   input.on("close", once);
   input.on("error", once);
   input.resume();
+  return () => {
+    input.off("end", once);
+    input.off("close", once);
+    input.off("error", once);
+    input.pause();
+  };
 }

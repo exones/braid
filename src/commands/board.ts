@@ -42,7 +42,7 @@ import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../br
 import { resumeMode } from "../board/pause.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
-import { readTailnet, runTailscale, tailnetAddress, tailnetHosts, whoisGate, type Gate, type TailscaleRunner } from "../board/tailnet.js";
+import { readTailnet, runTailscale, tailnetAddress, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./braids.js";
 import { notifyLine } from "./notify.js";
 import { readConfig, tokenOf } from "../notify/config.js";
@@ -1315,9 +1315,63 @@ export function openBrowser(url: string): void {
 
 /** `--host <address>`'s Tailscale listener: the address checked against `tailscale status`, refused (UsageError) before anything listens. */
 export async function tailnetListen(host: string, tailscale: TailscaleRunner = runTailscale): Promise<TailnetListen & { readonly owner: string }> {
-  const tailnet = await readTailnet(tailscale);
+  return listenOn(host, await readTailnet(tailscale), tailscale);
+}
+
+function listenOn(host: string, tailnet: Tailnet, tailscale: TailscaleRunner): TailnetListen & { readonly owner: string } {
   const address = tailnetAddress(host, tailnet);
   return { address, name: tailnet.name, owner: tailnet.owner, gate: whoisGate(tailnet.owner, tailscale) };
+}
+
+/** How often the service's run asks Tailscale again while it isn't ready. */
+export const TAILNET_RETRY_MS = 10_000;
+
+/** The seams of `tailnetWhenReady`; tests pass their own. */
+export interface TailnetWait {
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** A line for the log (the service's standard error). */
+  readonly say?: (line: string) => void;
+  /** Ends the process when the task's console goes away; returns its undo. */
+  readonly watch?: () => () => void;
+  readonly retryMs?: number;
+}
+
+/**
+ * `tailnetListen` for `--service` (the task's run): right after a boot or a logon Tailscale is often not connected yet
+ * (on Windows, without unattended mode, tailscaled connects only once its tray app starts, minutes after the logon), and
+ * a refused run would leave the board down until the task's next 5-minute start. So while Tailscale isn't ready the run
+ * waits for it, asking again every `retryMs` and saying so once in its log; a stopped task still ends the wait. An
+ * address that isn't this machine's still refuses at once.
+ */
+export async function tailnetWhenReady(host: string, tailscale: TailscaleRunner = runTailscale, wait: TailnetWait = {}): Promise<TailnetListen & { readonly owner: string }> {
+  const sleep = wait.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const say = wait.say ?? ((line: string) => void process.stderr.write(line));
+  const retryMs = wait.retryMs ?? TAILNET_RETRY_MS;
+  let unwatch: (() => void) | undefined;
+  try {
+    for (;;) {
+      let tailnet: Tailnet;
+      try {
+        tailnet = await readTailnet(tailscale);
+      } catch (e) {
+        if (!(e instanceof UsageError)) {
+          throw e;
+        }
+        if (unwatch === undefined) {
+          say(`braid board: waiting for Tailscale (${e.message.replace(/^--host: /, "")}); asking again every ${retryMs / 1000} s\n`);
+          unwatch = (wait.watch ?? (() => stopWithConsole(() => process.exit(0))))();
+        }
+        await sleep(retryMs);
+        continue;
+      }
+      if (unwatch !== undefined) {
+        say("braid board: Tailscale is ready\n");
+      }
+      return listenOn(host, tailnet, tailscale);
+    }
+  } finally {
+    unwatch?.();
+  }
 }
 
 /** `gh`, `t3`, the project list and the notifiers as `braid board` runs them; tests pass stubs. */
@@ -1435,8 +1489,8 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   if (only !== undefined && !names.includes(only)) {
     throw new UsageError(`--project: no project ${only} in the list (${names.join(", ")})`);
   }
-  // Checked before anything listens: a wrong address starts nothing.
-  const tailnet = host === undefined ? undefined : await tailnetListen(host, tailscale);
+  // Checked before anything listens: a wrong address starts nothing. The task's run waits for a Tailscale not yet connected (after a boot).
+  const tailnet = host === undefined ? undefined : service ? await tailnetWhenReady(host, tailscale) : await tailnetListen(host, tailscale);
   const webDir = defaultWebDir();
   if (!existsSync(join(webDir, "index.html"))) {
     throw new UsageError("the board page is not built; run npm run build");

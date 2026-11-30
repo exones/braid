@@ -319,6 +319,17 @@ test("the board stops once when its console's input ends or breaks", async () =>
     await new Promise((done) => setImmediate(done));
     assert.equal(stops, 1);
   }
+  // Undone (the wait for Tailscale is over): the end no longer stops it, and the input is paused.
+  const input = new PassThrough();
+  let stops = 0;
+  const undo = svc.stopWithConsole(() => stops++, input);
+  undo();
+  assert.equal(input.isPaused(), true);
+  input.end();
+  input.resume();
+  await new Promise((done) => setImmediate(done));
+  await new Promise((done) => setImmediate(done));
+  assert.equal(stops, 0);
 });
 
 const freePort = (): Promise<number> =>
