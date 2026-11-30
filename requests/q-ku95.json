@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-11-30T09:25:44.547Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-11-30T09:26:39.540Z",
+      "by": "pm",
+      "text": "A. Merge it, nothing goes out",
+      "reason": "Merging into the braid branch publishes nothing: manual trigger, Pages off. Every outward act (turning Pages on, limiting the environment, running the workflow) stays the user's, after the final PR reaches main."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-11-30T09:26:39.541Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
