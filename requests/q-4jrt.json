@@ -1,0 +1,24 @@
+{
+  "code": "q-4jrt",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Merge PR #430: outline braids 0090 (running logs and evidence) and 0091 (checks in code)?",
+  "context": "Project agento (braid), programme autonomous-dev-machine (held for usage limits).\nWhat: PR #430 adds two outline braids, only files under braids/, no code:\n- 0090 (row P41) Agents keep a running log and back their claims: the stand-up log rule, committing the log with real commits, and the evidence rule (measured or marked assumed; a readiness table before each run or comparison; a check can be wrong too; Verified and Assumed sections in reports). Its background.md keeps the full rule drafts, examples and evidence (everix Explain logs, everix initiatives, the SFIL v5 slips such as Mongo on tmpfs claimed on disk, outside research).\n- 0091 (row P42) Checks in code for logs and evidence, after 0090.\nWhy: you asked for outlines so the detail is kept in briefs instead of one plan table row.\nChecked: braid check passes (86 braids). CI on the PR: see its checks before merging.\nUnblocks: 0090 can be planned first when the programme resumes. Merging into main is your call.",
+  "options": [
+    "A: merge it (the PM merges once CI is green)",
+    "B: not yet"
+  ],
+  "words": "smooth planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:430",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-11-30T19:38:29.484Z",
+      "by": "pm"
+    }
+  ]
+}
