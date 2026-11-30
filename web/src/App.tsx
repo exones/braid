@@ -10,7 +10,8 @@ import { LANE_LABEL, ageText, cardMarks, leadOf, questionsIn, splitId, strandMar
 import { closeMode, hashFor, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks } from "../../src/board/model.ts";
-import { askWho, clock as clockAt, pauseBox, resumeMode, resumeOnCard, usage,type PauseView } from "../../src/board/pause.ts";
+import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
+import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
 import type { ProgrammeResume } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
@@ -948,6 +949,49 @@ function BraidResume({ id, pause }: { id: string; pause: PauseView }) {
   );
 }
 
+/**
+ * Hold and Go on a braid's card (0086/E, frame 4): Hold on a braid with a thread that isn't held; Go on a held one. On a braid held
+ * with its programme, Go says it releases this braid only and offers the programme's Go.
+ */
+function BraidHoldGo({ braid }: { braid: TaggedCard }) {
+  const p = braid.pause;
+  const hold = p?.hold;
+  const threaded = (braid.coordinator?.link ?? braid.thread) !== null;
+  if (hold === undefined || p === null) {
+    return holdOnCard(p, braid.lane, threaded) ? (
+      <HoldButton
+        project={braid.project}
+        tip="Hold: stop this braid's threads"
+        title={`Hold ${braid.id}?`}
+        sub={`${braid.title} · sent to its coordinator and every working thread${braid.programme === null ? "" : ", and the PM of " + braid.programme}. A busy thread gets it at its next turn.`}
+        body={{ braid: braid.id }}
+      />
+    ) : null;
+  }
+  const record = p.record;
+  // The threads besides the coordinator and the PM that were told of the hold: a thread whose send failed gets no go text.
+  const told = (record.targets ?? []).filter((t) => t.kind !== "pm" && t.kind !== "coordinator" && !(record.replies?.failed ?? []).includes(t.thread)).length;
+  const rows: [string, ReactNode][] = [
+    ["Reason", hold.words === null ? "the plan says held" : `“${hold.words}”`],
+    ...(hold.waitsFor === null ? [] : [["Waits for", hold.waitsFor] as [string, ReactNode]]),
+    ...(record.programme === undefined ? [] : [["Programme", `held with ${record.programme}: this Go releases ${braid.id} only`] as [string, ReactNode]]),
+    ["Sends to", `the coordinator${told > 0 ? ` and ${told} thread${told === 1 ? "" : "s"}` : ""}${hold.holding.pm || braid.programme !== null ? ", and the PM" : ""}: a go text`],
+    ["Then", `the hold record is cleared and the card returns to its lane${hold.holding.limit === null ? "" : `; the pause for ${hold.holding.limit} stays until its own resume`}`],
+  ];
+  return (
+    <GoButton
+      project={braid.project}
+      sentKey={`${braid.project}/${braid.id}`}
+      tip={record.programme === undefined ? "Go: release the hold" : "Go: release this braid only"}
+      title={`Release ${braid.id}?`}
+      sub={`Held by ${hold.who} since ${hold.since}`}
+      rows={rows}
+      body={{ braid: braid.id }}
+      {...(record.programme === undefined ? {} : { alt: { label: `Go for ${record.programme}`, body: { programme: record.programme }, key: `${braid.project}/programme/${record.programme}` } })}
+    />
+  );
+}
+
 /** A paused programme's Resume now: one message asks the PM to resume its braids in its order. */
 function ProgrammeResumeButton({ slug, resume }: { slug: string; resume: ProgrammeResume }) {
   const tip = resume.pending ? "Retry the resume now" : resume.askedAt !== null ? "Ask the PM again to resume" : "Ask the PM to resume";
@@ -1017,6 +1061,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
   const asking = doneAsks(braid);
   const asksDone = (who: string | null) => asking.some((s) => s.id === who);
   const stale = scope.projects.get(braid.project)?.info.failure != null;
+  const sent = goSentOf(`${braid.project}/${braid.id}`, braid.lane !== "Held" && cardMarks(braid, true).activities.some((a) => a.kind === "agent"));
   return (
     <ProjectContext value={braid.project}>
     <div
@@ -1062,6 +1107,8 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
         </div>
       )}
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} />}
+      {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
+      {sent !== null && <GoSentLine sent={sent} />}
       {details && !open && (braid.lane === "Waiting" || braid.lane === "In Review" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
       {!open && asking.map((s) => (
         <div key={s.id}>
@@ -1100,6 +1147,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       )}
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
       <div className="mt-2 flex min-h-6 items-center justify-end gap-1.5">
+        <span onClick={(e) => e.stopPropagation()} className="contents"><BraidHoldGo braid={braid} /></span>
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
         <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" ? braid.start : null} onLaunched={setLaunched} />
       </div>
@@ -2291,6 +2339,41 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
   return p.hold !== null ? <span title="Held" className="flex size-5 flex-none items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold text-white">⏸</span> : null;
 }
 
+/**
+ * Hold and Go on a programme's card (0086/E, frame 5): Hold on a programme that runs and has braids, Go on one with its own hold.
+ * Go releases the programme and the braids this hold stopped; a braid held on its own stays held.
+ */
+function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
+  if (p.held === null) {
+    return p.section === null || p.braids.length === 0 ? null : (
+      <HoldButton
+        project={p.project}
+        tip="Hold: stop the PM and its open braids"
+        title={`Hold programme ${p.slug}?`}
+        sub="Sent to the PM and every working thread of its open braids. Planned rows don't start. A busy thread gets it at its next turn."
+        body={{ programme: p.slug }}
+      />
+    );
+  }
+  const h = p.held;
+  return (
+    <GoButton
+      project={p.project}
+      sentKey={`${p.project}/programme/${p.slug}`}
+      tip="Go: release the programme and the braids it held"
+      title={`Release ${p.slug}?`}
+      sub={`Held by ${h.who} since ${clockAt(h.since, new Date())}`}
+      rows={[
+        ["Reason", h.words === null ? "the plan says held" : `“${h.words}”`],
+        ["Releases", `the programme and ${h.braids.join(", ")}`],
+        ["Stays held", "braids held on their own"],
+        ["Sends to", "the PM and the held threads: a go text"],
+      ]}
+      body={{ programme: p.slug }}
+    />
+  );
+}
+
 /** One programme in the panel. */
 function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const scope = useContext(ScopeContext);
@@ -2298,6 +2381,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const dim = filter.key !== null && filter.key !== p.key;
   const on = filter.key === p.key;
   const tone = p.section === "needs" ? "border-amber-400 bg-amber-50/40" : "border-slate-200 bg-white";
+  const programmeSent = goSentOf(`${p.project}/programme/${p.slug}`, p.held === null && p.running > 0);
   return (
     <div data-programme={p.key} className={`mb-2 rounded-lg border p-2.5 shadow-sm ${tone} ${on ? "ring-2 ring-teal-600" : ""} ${dim ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-1.5">
@@ -2329,18 +2413,17 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.error === null && p.hold === null && <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>}
+      {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
+      {programmeSent !== null && <GoSentLine sent={programmeSent} />}
       <div className="mt-2 flex flex-wrap gap-1">
         <PmThread p={p} />
         <OnlyThese p={p} />
         <button type="button" data-opens-details aria-label={`Plan of ${p.slug}`} title="Plan: open the programme's details" onClick={() => goProgramme(p.key)} className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[12.5px] text-slate-700 hover:border-blue-600 max-md:min-h-11">
           <span aria-hidden>≡</span> <span className="md:hidden">Plan</span>
         </button>
-        {p.error === null && p.resume !== null && (
-          <>
-            <span className="flex-1" />
-            <ProgrammeResumeButton slug={p.slug} resume={p.resume} />
-          </>
-        )}
+        {p.error === null && (p.resume !== null || p.held !== null || (p.section !== null && p.braids.length > 0)) && <span className="flex-1" />}
+        {p.error === null && <ProgrammeHoldGo p={p} />}
+        {p.error === null && p.resume !== null && <ProgrammeResumeButton slug={p.slug} resume={p.resume} />}
       </div>
     </div>
   );

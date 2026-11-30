@@ -14,20 +14,21 @@
 // No LLM sits in the path and no thread is started (0074/C). With several boards on one machine, a tick acts only for the keys whose
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
-// `braid-requests` are written, and only `t3 thread send` and `t3 thread show` are called.
+// `braid-requests` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
 import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { holdsOf, releasedIn } from "../braids/holds.js";
-import { byBoard, claimPauses, clearPause, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type Replies, type Stop } from "../braids/pauses.js";
+import { byBoard, claimPauses, clearPause, holderOf, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { deliver, DELIVER_TRIES } from "./deliver.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { failureOf } from "./failure.js";
 import type { Good } from "./feed.js";
 import { blindReason } from "./limits-view.js";
 import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
-import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdText, limitPush, overWindow, pausedLine, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
+import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
 import { working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -37,7 +38,7 @@ export const COUNT_MS = 10 * 60_000;
 /** A resume this late is reported as missed ("was due …"): no board ran at the time. */
 export const MISSED_MS = 5 * 60_000;
 /** A pause text is sent at most this many times to one thread in one refresh; failing them all is a failed send (0074/C). */
-export const PAUSE_TRIES = 2;
+export const PAUSE_TRIES = DELIVER_TRIES;
 
 /** One served project as the steerer sees it. */
 export interface SteerProject {
@@ -93,7 +94,6 @@ const jsonOf = (text: string): Json | null => {
     return null;
   }
 };
-const firstLine = (r: { stderr: string; error?: Error | undefined }): string => (r.stderr.trim().split("\n")[0] ?? "") || r.error?.message || "t3 failed";
 
 interface Seen {
   readonly project: SteerProject;
@@ -178,20 +178,13 @@ export function steerer(opts: SteererOptions): Steerer {
   /** The record as the file holds it now. */
   const fresh = (h: Held): Held => ({ at: h.at, pause: loadPauses(h.at.project.root).pauses.find((p) => p.braid === h.pause.braid && kindOf(h.pause)(p)) ?? h.pause });
 
-  /** Sends `text` to a thread by code (on standard input: no shell quoting), up to PAUSE_TRIES times; whether it went through. */
+  /** Sends `text` to a thread through the one delivery seam (src/board/deliver.ts); whether it went through. */
   const send = async (root: string, thread: string, text: string): Promise<boolean> => {
-    for (let i = 0; i < PAUSE_TRIES; i++) {
-      try {
-        const r = await opts.t3(root, ["thread", "send", thread, "-"], text);
-        if (r.error === undefined && r.status === 0) {
-          return true;
-        }
-        warn(`a pause send to ${thread.slice(0, 8)} failed (${firstLine(r)})`, `pause send ${thread} ${i}`);
-      } catch (error) {
-        warn(`a pause send to ${thread.slice(0, 8)} failed (${error instanceof Error ? error.message : String(error)})`, `pause send ${thread} ${i}`);
-      }
+    const out = await deliver(opts.t3, root, thread, text);
+    if (!out.ok) {
+      warn(`a send to ${thread.slice(0, 8)} failed (${out.reason})`, `send ${thread} ${out.reason}`);
     }
-    return false;
+    return out.ok;
   };
 
   /** One target's thread as the count reads it: answered (stopped, with its `Paused:` line after the board's text), still working, stopped without the line, or unread. */
@@ -221,7 +214,9 @@ export function steerer(opts: SteererOptions): Steerer {
   const outcomeOf = (p: Pause, r: Replies, why: Map<string, NoAnswer["why"]>, reason: string | null): Replies => {
     const counted = (p.targets ?? []).filter((x) => x.kind !== "pm");
     const noAnswer = counted.filter((x) => !r.got.includes(x.thread)).map((x): NoAnswer => ({ item: x.item, thread: x.thread, link: x.link ?? null, why: r.failed.includes(x.thread) ? "send failed" : (why.get(x.thread) ?? "working") }));
-    const outcome: Replies["outcome"] = noAnswer.length === 0 ? "paused" : r.got.length === 0 && r.failed.length === counted.length ? "failed" : "partial";
+    // A PM's failed send is kept in `failed` to show (0086/E), but the PM is told, not counted.
+    const failed = counted.filter((x) => r.failed.includes(x.thread)).length;
+    const outcome: Replies["outcome"] = noAnswer.length === 0 ? "paused" : r.got.length === 0 && failed === counted.length ? "failed" : "partial";
     return { ...r, outcome, answered: counted.length - noAnswer.length, total: counted.length, noAnswer, reason: outcome === "failed" ? (reason ?? "every send failed") : null };
   };
 
@@ -535,44 +530,81 @@ ${c.pause.provider ?? ""}`;
     }
   };
 
+  /** The PM a hold tells (0086/E): a programme's hold its programme's PM; a braid's hold the PM whose plan lists it (Q6). */
+  const pmsOfHold = (s: Seen, p: Pause): PauseTarget[] => {
+    const folder = s.project.folder();
+    if (p.programme !== undefined) {
+      const prog = s.good.board.programmes.find((x) => x.slug === p.programme && x.thread !== null);
+      return prog === undefined || prog.thread === null || s.good.t3.states?.get(prog.thread) === "archived" ? [] : [{ thread: prog.thread, kind: "pm", item: p.braid, project: folder, link: prog.link ?? s.good.t3.links?.get(prog.thread) ?? null }];
+    }
+    const pms: PmThread[] = s.good.board.programmes.flatMap((x) => (x.thread === null || x.section === null ? [] : [{ thread: x.thread, braids: x.braids }]));
+    return pmsOf(p.braid, s.good.t3, pms, folder).map((t) => ({ ...t, item: p.braid }));
+  };
+
   /**
-   * 2b. Holds (0080/E): signed in, a hold the board hasn't acted on (no replies yet) in a repository it acts for gets the braid's
-   * working threads (every provider) as its targets; they are stopped, then each gets the hold text, and the replies are counted as a
-   * pause's. The thread that ran `braid pause --hold` is left alone. Signed out, a hold stays a record only.
+   * 2b. Holds (0080/E, 0086/E): a hold the board hasn't acted on (no replies yet) in a repository it acts for gets its targets: the
+   * braid's working threads on every provider and its coordinator even when idle, and its PM, told but not counted. The thread that
+   * recorded the hold is left alone. Signed in, the working threads are stopped first; signed out, they get the texts only. Each gets
+   * its hold text through the seam and the `Held:` replies are counted as a pause's; each PM gets one text for its braids. A send that
+   * fails is kept in the record's `failed`, so the card says who wasn't told.
    */
   const hold = async (seen: readonly Seen[], at: Date, repos: ReadonlySet<string>, mcp: TickMcp): Promise<void> => {
-    for (const h of holdRecords(seen, repos).filter((x) => x.pause.replies === undefined)) {
-      const b = h.at.good.braids.find((x) => x.number === h.pause.braid);
-      if (b === undefined || isDone(h.at, b)) {
-        continue;
-      }
-      // Signed out (also by a 401 this tick), or the live threads not known: tried at a later refresh.
-      if (!mcp.signedIn() || (await mcp.live()) === null) {
-        return;
-      }
-      const targets = targetsOf(h.pause.braid, null, h.at.good.t3, h.at.project.folder()).filter((t) => t.thread !== h.pause.thread);
+    const todo = holdRecords(seen, repos).filter((x) => {
+      const b = x.at.good.braids.find((y) => y.number === x.pause.braid);
+      return x.pause.replies === undefined && b !== undefined && !isDone(x.at, b);
+    });
+    if (todo.length === 0) {
+      return;
+    }
+    // Signed in but the live threads not known (the list failed): tried at a later refresh, so the stop comes before the text.
+    if (mcp.signedIn() && (await mcp.live()) === null) {
+      return;
+    }
+    const pmTexts = new Map<string, { at: Seen; thread: string; programme: string | null; words: HoldWords; held: Held[] }>();
+    for (const h of todo) {
+      const p = h.pause;
+      const targets = holdTargets(p.braid, h.at.good.t3, h.at.project.folder()).filter((t) => t.thread !== p.thread);
+      const pms = pmsOfHold(h.at, p).filter((t) => t.thread !== p.thread);
       const replies: Replies = { sent: at.toISOString(), outcome: targets.length === 0 ? "paused" : "pausing", answered: 0, total: targets.length, got: [], failed: [], noAnswer: [], reason: null };
-      const mine = patch([h], (p) => (p.replies !== undefined ? p : { ...p, targets, replies })).find((p) => p.replies === replies || p.replies?.sent === replies.sent);
-      if (mine === undefined || targets.length === 0) {
+      const mine = patch([h], (q) => (q.replies !== undefined ? q : { ...q, targets: [...targets, ...pms], replies })).find((q) => q.replies?.sent === replies.sent);
+      if (mine === undefined) {
         continue;
       }
       const held: Held = { at: h.at, pause: mine };
+      const words: HoldWords = { who: holderOf(p), words: p.words ?? "", waitsFor: p.waitsFor };
+      for (const pm of pms) {
+        const key = `${h.at.project.root}\n${pm.thread}\n${p.programme ?? ""}`;
+        const e = pmTexts.get(key) ?? { at: h.at, thread: pm.thread, programme: p.programme ?? null, words, held: [] };
+        e.held.push(held);
+        pmTexts.set(key, e);
+      }
+      if (targets.length === 0) {
+        continue;
+      }
       try {
-        await stopAll([held], at, `braid board: hold of braid ${h.pause.braid}`, mcp);
+        await stopAll([held], at, `braid board: hold of braid ${p.braid}`, mcp);
+        const stopped = new Set(fresh(held).pause.stop?.stopped ?? []);
         const failed: string[] = [];
         for (const x of targets) {
-          if (!(await send(h.at.project.root, x.thread, holdText(h.pause.braid, h.pause.words ?? "")))) {
+          if (!(await send(h.at.project.root, x.thread, holdText(x, p.braid, words, stopped.has(x.thread))))) {
             failed.push(x.thread);
           }
         }
         if (failed.length > 0) {
-          patch([held], (p) => (p.replies === undefined ? p : { ...p, replies: { ...p.replies, failed } }));
+          patch([held], (q) => (q.replies === undefined ? q : { ...q, replies: { ...q.replies, failed: [...new Set([...q.replies.failed, ...failed])] } }));
         }
         if (failed.length === targets.length) {
           settleHolds([fresh(held)], new Map(), "every send failed");
         }
       } catch (error) {
-        warn(`the hold of ${h.pause.braid} failed after its record was written (${error instanceof Error ? error.message : String(error)}); the count settles it`, `hold ${h.pause.braid} ${at.toISOString()}`);
+        warn(`the hold of ${p.braid} failed after its record was written (${error instanceof Error ? error.message : String(error)}); the count settles it`, `hold ${p.braid} ${at.toISOString()}`);
+      }
+    }
+    // Each PM: one text for its braids held this refresh (a programme's hold names the programme). A failed send shows on each card.
+    for (const e of pmTexts.values()) {
+      const braids = e.held.map((h) => h.pause.braid).sort();
+      if (!(await send(e.at.project.root, e.thread, pmHoldText(braids, e.programme, e.words)))) {
+        patch(e.held, (q) => (q.replies === undefined ? q : { ...q, replies: { ...q.replies, failed: [...new Set([...q.replies.failed, e.thread])] } }));
       }
     }
   };

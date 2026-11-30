@@ -76,15 +76,73 @@ export function pmSummary(braids: readonly string[], provider: string, window: s
   return `Direct pause: the board paused braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")} on ${provider} (${window}) until ${resume}, messaging each working agent and coordinator itself. Launch nothing on ${provider} until the resume. No reply is needed.`;
 }
 
-/** Every hold text starts so; the count reads replies only after it. */
-export const HOLD_HEAD = "Hold from the board";
+/** Every hold text starts so (`Hold from the user: …`); the count reads replies only after the last one. */
+export const HOLD_HEAD = "Hold from ";
+
+/** Who a hold or Go text says it comes from. */
+export const fromWho = (who: string | undefined): string => (who === "pm" ? "the PM" : who === "coordinator" ? "the coordinator" : "the user");
+
+/** What a hold text says of the hold itself: its words and what it waits for. */
+export interface HoldWords {
+  readonly who: string | undefined;
+  readonly words: string;
+  readonly waitsFor: string | null | undefined;
+}
+
+const heldFor = (h: HoldWords): string => `(“${h.words}”${h.waitsFor == null || h.waitsFor === "" ? "" : `; waits for ${h.waitsFor}`})`;
+const STOPPED = " The board stopped your running turn and tasks: don't restart them until Go.";
 
 /**
- * A hold's text (0080/E), the same for every thread of the braid: the hold's words, then what to do. The board stopped the thread's
- * running tasks first, and T3 invites a stopped parent to restart them, so the text says not to.
+ * A hold's text (0086/E) for one thread of the braid, self-contained like the pause texts: who holds, the words, then what to do and
+ * the `Held:` line the board counts. `stopped`: signed in, the board stopped the thread first (0080/E), and T3 invites a stopped
+ * parent to restart its tasks, so the text says not to.
  */
-export function holdText(braid: string, words: string): string {
-  return `${HOLD_HEAD}: braid ${braid} is held (“${words}”). The board stopped your running turn and tasks. Stop at a clean point: commit or note where you are, start nothing, and don't restart your stopped tasks until a resume message. End your turn with the line \`Held: <id>\` (your item id, or ${braid} for the coordinator) as the last line of your message; the board reads it in this thread.`;
+export function holdText(t: Pick<PauseTarget, "kind" | "item">, braid: string, h: HoldWords, stopped = false): string {
+  const head = `${HOLD_HEAD}${fromWho(h.who)}: braid ${braid} is held ${heldFor(h)}.${stopped ? STOPPED : ""}`;
+  if (t.kind === "coordinator") {
+    return `${head} The board has told the braid's working threads itself. Start, launch and merge nothing, schedule nothing and run no \`braid resume\`: Go comes from the board. End the turn with the line \`Held: ${braid}\` as the last line of your message. Until Go, note any wake and end the turn.`;
+  }
+  return `${head} Stop at a clean point: finish or undo the current step, commit and push, log a checkpoint, start nothing new, and end the turn with the line \`Held: ${t.item} <head>\` (your head commit) as the last line of your message. Until Go, note any wake and end the turn.`;
+}
+
+/** The PM's one hold text for its braids held in one refresh (and the programme, when the hold is the programme's). It needs no reply. */
+export function pmHoldText(braids: readonly string[], programme: string | null, h: HoldWords): string {
+  const what = `${programme === null ? "" : `programme ${programme} and `}braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")}`;
+  return `${HOLD_HEAD}${fromWho(h.who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} held ${heldFor(h)}. The board has told their working threads and coordinators itself. Start, launch and merge nothing for them${programme === null ? "" : " and start no planned row"} until Go; Go comes from the board. No reply is needed.`;
+}
+
+/** Every Go text starts so. */
+export const GO_HEAD = "Go from ";
+
+/**
+ * A Go's text for one thread that was told of the hold (0086/E). `limit`: the provider a limit pause under the hold still waits for;
+ * the thread stays paused until that pause's own resume message.
+ */
+export function goText(t: Pick<PauseTarget, "kind" | "item">, braid: string, who: string | undefined, limit: string | null = null): string {
+  const head = `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released.`;
+  if (limit !== null) {
+    return `${head} It stays paused for ${limit} until its resume message; start nothing yet.`;
+  }
+  return t.kind === "coordinator" ? `${head} Go on where you left off.` : `${head} Continue ${t.item} from your checkpoint.`;
+}
+
+/** The PM's one Go text for its braids released at once (and the programme). It needs no reply. */
+export function pmGoText(braids: readonly string[], programme: string | null, who: string | undefined): string {
+  const what = `${programme === null ? "" : `programme ${programme} and `}braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")}`;
+  return `${GO_HEAD}${fromWho(who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} released from the hold; the board has told their threads. Go on with them in your order. No reply is needed.`;
+}
+
+/**
+ * The threads a hold reaches (0086/E): `targetsOf` on every provider, and the braid's coordinator even when it is idle and nothing
+ * else of the braid works (it would launch new work). Archived threads never.
+ */
+export function holdTargets(braid: string, t3: T3, project: string): PauseTarget[] {
+  const out = targetsOf(braid, null, t3, project);
+  const idle = t3.idleCoordinators?.get(braid);
+  if (out.length === 0 && idle !== undefined && t3.states?.get(idle.id) !== "archived") {
+    out.push({ thread: idle.id, kind: "coordinator", item: braid, project, link: idle.link });
+  }
+  return out;
 }
 
 /** Whether a message holds a `Held:` line (a hold's reply), as `pausedLine` reads `Paused:`. */

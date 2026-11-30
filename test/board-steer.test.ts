@@ -476,7 +476,8 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   setPause(root, hold);
   const t3 = fakeT3();
   await board(root, caches, t3, { now: NOW }).tick();
-  assert.equal(t3.calls.length, 0, "a held braid's agents are already stopped: no target");
+  // 0086/E: the hold step tells the held braid's threads its hold text; the limit pause adds no text and no record of its own.
+  assert.ok(t3.texts().length > 0 && t3.texts().every((c: { input?: string }) => /^Hold from the PM: /.test(c.input ?? "")), "only the hold's own texts");
   assert.deepEqual(records(root).map((p: { reason: string }) => p.reason), ["hold"]);
   assert.throws(() => pauseCommand(root, ["0070", "--provider", "claude", "--thread", "coordinator-1"], { caches, now: NOW }), /it is held .* a hold outlives a limit pause/);
   assert.match(resumeCommand(root, ["0070", "--limit"]), /is held, not paused for a limit; --limit leaves the hold/);
@@ -527,7 +528,7 @@ test("0086/C (yd2t): a hold set only in the plan file stops the board's limit pa
   holdProgramme(other.root, "p", ["0070"], { words: "freeze", who: "user", waitsFor: "the user's go", thread: "pm-1", at: NOW });
   const t3b = fakeT3();
   await board(other.root, other.caches, t3b, { now: NOW }).tick();
-  assert.equal(t3b.calls.length, 0);
+  assert.ok(t3b.texts().every((c: { input?: string }) => /^Hold from the user: /.test(c.input ?? "")), "the hold's texts, no pause text");
   assert.equal(goProgramme(other.root, "p").length, 1);
   await board(other.root, other.caches, t3b, { now: later(1) }).tick();
   assert.ok(t3b.texts().length > 0, "after the go the board pauses it");

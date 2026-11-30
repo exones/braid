@@ -5,7 +5,7 @@ import { age, askerOf, type Request } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
 import type { Hold, PlanRow, PlanState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
-import { clock as hhmmOf, pauseView, usage } from "./pause.js";
+import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
@@ -36,6 +36,10 @@ export interface Programme {
   readonly pmState: string | null;
   /** The plan's hold, or the pause of every braid not Done; null when it isn't held. */
   readonly hold: Hold | null;
+  /** The programme's own hold (0086/E): its tagged hold records, or an older plan's hold that still reads; null when none. Go releases it. */
+  readonly held: ProgrammeHold | null;
+  /** How that hold reaches the threads of its braids (0086/E); null when it isn't held. */
+  readonly holding: Holding | null;
   /** True when every braid of it that isn't Done is paused (a limit or a hold). */
   readonly paused: boolean;
   /** Resume now on its card (0074/D): when every open braid is paused for a limit (none held), those braids and the card's small line; null otherwise. */
@@ -68,6 +72,17 @@ export interface Programme {
   readonly seen: string | null;
   /** `plan unreadable: line 4: …`; null when the plan parsed. */
   readonly error: string | null;
+}
+
+/** A programme's own hold as its card and Go dialog show it. */
+export interface ProgrammeHold {
+  readonly who: string;
+  /** When it was held (ISO). */
+  readonly since: string;
+  readonly words: string | null;
+  readonly waitsFor: string | null;
+  /** The braids it holds. */
+  readonly braids: readonly string[];
 }
 
 export interface ProgrammeResume {
@@ -174,7 +189,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     raise(clock, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
-      hold: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, running: 0, need: asked, long: null, asks, forwards: [], requests: [],
+      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, running: 0, need: asked, long: null, asks, forwards: [], requests: [],
       status: `plan unreadable: ${read.error ?? "unknown"}`, handling: [], seen: null, error: `plan unreadable: ${read.error ?? "unknown"}`,
     };
   }
@@ -197,6 +212,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const hold = plan.hold ?? (paused ? holdOfPauses(open, sig) : null);
   const held = plan.state === "held" || plan.hold !== null || paused;
   const over = plan.state === "done" || plan.state === "stopped";
+  // The programme's own hold: the records tagged with it (an older plan's hold reads as such records too, 0086/C), oldest first.
+  const tagged = over ? [] : [...(sig.pauses?.values() ?? [])].filter((p) => reasonOf(p) === "hold" && p.programme === read.slug).sort((a, b) => (a.at < b.at ? -1 : 1));
   const checking = checkerOf(t3.pmChecks ?? [], read.slug, braids, only);
   // The stall: neither the PM nor any braid of it runs. Unknown (T3 or GitHub unread) neither starts nor stops the clock.
   // What the PM forwarded to the user from its braids: the PM asks you, whoever's braid it was.
@@ -243,6 +260,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     link,
     pmState,
     hold,
+    held: tagged.length === 0 ? null : { who: holderOf(tagged[0] as Pause), since: (tagged[0] as Pause).at, words: (tagged[0] as Pause).words ?? null, waitsFor: (tagged[0] as Pause).waitsFor ?? null, braids: tagged.map((p) => p.braid) },
+    holding: holdingSum(tagged.filter((p) => p.fromPlan !== true).map(holdingOf)),
     paused,
     resume: plan.state === "held" || plan.hold !== null || !paused ? null : resumeOf(open, sig),
     next: plan.next,

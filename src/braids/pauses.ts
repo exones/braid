@@ -126,6 +126,10 @@ export interface Pause {
   readonly resuming?: Resuming;
   /** The board's stop of the braid's working threads through T3's MCP (0080/E); absent when it stopped nothing (signed out). */
   readonly stop?: Stop;
+  /** A hold placed over a limit pause (0086/E): that limit record, kept under the hold and put back by its Go. */
+  readonly limit?: Pause;
+  /** In memory only: a hold read from an older plan's `hold:` / `state: held` (`holdsOf`), with no record the board could act on. */
+  readonly fromPlan?: true;
 }
 
 /** A thread of a braid as the stop names it on the card. */
