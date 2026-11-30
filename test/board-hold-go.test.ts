@@ -4,7 +4,7 @@
 // back) and sends go texts to those told, the coordinator and the PM. No test reaches a real T3: the `t3` command line is faked.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -17,7 +17,7 @@ const { loadPauses, setPause }: any = await load("../dist/braids/pauses.js");
 const { holdBraid, goBraid, holdsOf, releasedIn }: any = await load("../dist/braids/holds.js");
 const { holdTargets, holdText, pmHoldText, goText, pmGoText }: any = await load("../dist/board/steer.js");
 const { holdingOf, holdingSum, holdOnCard, pauseView }: any = await load("../dist/board/pause.js");
-const { holdAction, goAction }: any = await load("../dist/board/holding.js");
+const { holdAction, goAction, limitReaches }: any = await load("../dist/board/holding.js");
 const { readPlans }: any = await load("../dist/board/plans.js");
 const { resumeCommand }: any = await load("../dist/commands/pauses.js");
 
@@ -81,12 +81,14 @@ const braids = () =>
   ["0061", "0062"].map((n) => ({ number: n, folder: `braids/${n}-x`, brief: { id: n, title: `T ${n}`, status: "In Progress", labels: [], dependencies: [], body: "" }, strands: [], source: null, logs: [], hasReport: false }));
 const programmes = (pm = true) => (pm ? [{ slug: "p", thread: PM, link: "https://t3/pm-1", section: "working", braids: ["0061", "0062"] }] : []);
 
-function good(pm = true) {
-  return { braids: braids(), t3: snapshot(), board: { braids: [], limits: null, programmes: programmes(pm) }, sig: {} };
+function good(pm = true, down = false) {
+  // T3 down (0086/E review): the board's read is still good, with T3 unavailable and no threads.
+  const t3 = down ? { status: { state: "unavailable", reason: "T3 is not running" }, threads: new Map() } : snapshot();
+  return { braids: braids(), t3, board: { braids: [], limits: null, programmes: programmes(pm) }, sig: {} };
 }
 
-/** A fake `t3` command line: `show` answers `shown(thread)`; sends to `fail` threads fail. */
-function fakeT3(o: { shown?: (thread: string) => unknown; fail?: Set<string> } = {}) {
+/** A fake `t3` command line: `show` answers `shown(thread)`; sends to `fail` threads fail; `onSend` runs before each send goes. */
+function fakeT3(o: { shown?: (thread: string) => unknown; fail?: Set<string>; onSend?: (thread: string) => Promise<void> } = {}) {
   const sends: { thread: string; input: string }[] = [];
   const shows: string[] = [];
   const run = async (_root: string, args: string[], input?: string) => {
@@ -95,6 +97,7 @@ function fakeT3(o: { shown?: (thread: string) => unknown; fail?: Set<string> } =
       return { status: 0, stdout: JSON.stringify(o.shown?.(args[2] ?? "") ?? { thread: { status: "running" }, messages: [] }), stderr: "" };
     }
     if (args[1] === "send") {
+      await o.onSend?.(args[2] ?? "");
       if (o.fail?.has(args[2] ?? "") === true) {
         return { status: 1, stdout: "", stderr: "unknown thread" };
       }
@@ -106,14 +109,14 @@ function fakeT3(o: { shown?: (thread: string) => unknown; fail?: Set<string> } =
   return { run, sends, shows };
 }
 
-function setup(o: { shown?: (thread: string) => unknown; fail?: Set<string>; pm?: boolean } = {}) {
+function setup(o: { shown?: (thread: string) => unknown; fail?: Set<string>; pm?: boolean; onSend?: (thread: string) => Promise<void> } = {}) {
   const root = project();
   const t3 = fakeT3(o);
   const clock = { now: NOW };
   const s = steerer({ t3: t3.run, now: () => clock.now, caches: join(root, "caches"), warn: () => {} });
-  const tick = async (at: Date = clock.now) => {
+  const tick = async (at: Date = clock.now, down = false) => {
     clock.now = at;
-    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(o.pm ?? true));
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(o.pm ?? true, down));
     await s.idle();
   };
   const record = (braid = "0061") => loadPauses(root).pauses.find((p: any) => p.braid === braid);
@@ -239,6 +242,8 @@ test("a hold over a limit pause keeps it under the hold; Go clears the hold only
   const x = setup();
   setPause(x.root, limit);
   await holdAction(x.root, () => later(1))({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick(later(1));
+  x.t3.sends.length = 0;
   let r = x.record();
   assert.deepEqual([r.reason, r.limit?.reason, r.limit?.provider, r.limit?.resumeAt], ["hold", "limit", "claude", limit.resumeAt]);
   assert.equal(holdingOf(r).limit, "claude");
@@ -248,7 +253,14 @@ test("a hold over a limit pause keeps it under the hold; Go clears the hold only
   r = x.record();
   assert.deepEqual([r.reason, r.provider, r.resumeAt, r.by], ["limit", "claude", limit.resumeAt, "board"], "the limit pause is back, as it was");
   assert.deepEqual(out.limits, ["claude"]);
-  assert.ok(x.t3.sends.filter((s) => s.thread === WORK).every((s) => /stays paused for claude until its resume message/.test(s.input)));
+  // Only the thread the limit's own resume reaches waits for it; the coordinator (claude, not in the limit's targets) and the cursor
+  // reviewer go on, or they would wait for a resume message that never comes (review of 0086/E).
+  const textOf = (thread: string) => x.t3.sends.find((s) => s.thread === thread)?.input ?? "";
+  assert.match(textOf(WORK), /stays paused for claude until its resume message/);
+  assert.equal(textOf(CO), "Go from the user: braid 0061's hold is released. Go on where you left off.");
+  assert.equal(textOf(REV), "Go from the user: braid 0061's hold is released. Continue 0061/A from your checkpoint.");
+  assert.match(textOf(PM), /0061 stays paused for claude until its resume\./);
+  assert.deepEqual([...limitReaches({ ...limit, by: "coordinator", thread: "co-x", targets: undefined })], ["co-x"], "a braid pause --provider record: its pausing thread");
 
   // braid resume lifts the hold the same way.
   const y = setup();
@@ -328,12 +340,106 @@ test("Hold on a card: braids with a thread in Needs You, To Review and Working, 
   assert.equal(holdingSum([]), null);
 });
 
-test("the seam is the only sender of hold and go texts", () => {
-  const src = (f: string) => readFileSync(fileURLToPath(new URL(`../src/board/${f}`, import.meta.url)), "utf8");
-  for (const f of ["steerer.ts", "holding.ts", "steer.ts"]) {
-    assert.doesNotMatch(src(f), /"thread",\s*"send"/, `${f} sends only through deliver`);
+test("the seam is the only sender of hold, go, pause and limit-resume texts: every `thread send` in src/ is named", () => {
+  // Every caller of `t3 thread send` in the product code. Only deliver.ts sends a hold, go, pause or limit-resume text; the others
+  // send other messages (a merge asked from the board, a request's wake, a reminder, a nudge). A new sender fails here until named.
+  const allowed: Record<string, string> = {
+    "board/deliver.ts": "the seam itself",
+    "commands/board.ts": "Merge on request: the merge message to a coordinator",
+    "board/wake.ts": "a request's wake",
+    "board/remind.ts": "a reminder",
+    "board/nudge.ts": "a nudge",
+  };
+  const root = fileURLToPath(new URL("../src/", import.meta.url));
+  const found: string[] = [];
+  const walk = (dir: string): void => {
+    for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
+      const rel = dir === "" ? e.name : `${dir}/${e.name}`;
+      if (e.isDirectory()) {
+        walk(rel);
+      } else if (/\.tsx?$/.test(e.name) && /"thread",\s*"send"/.test(readFileSync(join(root, rel), "utf8"))) {
+        found.push(rel);
+      }
+    }
+  };
+  walk("");
+  assert.deepEqual(found.sort(), Object.keys(allowed).sort());
+  const src = (f: string) => readFileSync(join(root, f), "utf8");
+  for (const f of ["board/steerer.ts", "board/holding.ts", "board/resume.ts"]) {
+    assert.match(src(f), /await deliver\(/, `${f} sends through deliver`);
   }
-  assert.match(src("deliver.ts"), /\["thread", "send", thread, "-"\]/);
-  assert.match(src("steerer.ts"), /await deliver\(/);
-  assert.match(src("holding.ts"), /await deliver\(/);
+});
+
+test("T3 down at the board's refresh: the hold stays unacted and says so, and goes out at the first refresh that reads T3", async () => {
+  const x = setup({ pm: false });
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick(NOW, true);
+  assert.equal(x.t3.sends.length, 0);
+  assert.equal(x.record().replies, undefined, "not marked as handled");
+  assert.equal(holdingOf(x.record()).sent, null, "the card says no thread is told yet");
+  await x.tick(later(1));
+  assert.deepEqual(x.t3.sends.map((s) => s.thread), [CO, WORK, REV]);
+  assert.equal(x.record().replies.outcome, "pausing");
+});
+
+test("a send that failed is tried again at each refresh while the hold lasts; a thread reached late is counted", async () => {
+  const fail = new Set([WORK, CO, REV, PM]);
+  const x = setup({ fail });
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  assert.deepEqual([x.record().replies.outcome, holdingOf(x.record()).untold.length], ["failed", 4]);
+  await x.tick(later(1));
+  assert.equal(x.t3.sends.length, 0, "still failing");
+  fail.clear();
+  await x.tick(later(2));
+  assert.deepEqual(x.t3.sends.map((s) => s.thread).sort(), [CO, PM, REV, WORK].sort(), "each told once it can be");
+  const r = x.record();
+  assert.deepEqual([r.replies.failed, r.replies.outcome, r.replies.sent], [[], "pausing", iso(2)], "the count opens again from the late send");
+  assert.match(x.t3.sends.find((s) => s.thread === PM)?.input ?? "", /^Hold from the user: braid 0061 is held/);
+  await x.tick(later(3));
+  assert.equal(x.t3.sends.length, 4, "nothing sent twice");
+});
+
+test("Go while the hold texts are still going out: no hold text after the Go, the PM's neither", async () => {
+  let fired = false;
+  const box: { x?: ReturnType<typeof setup> } = {};
+  box.x = setup({
+    onSend: async (thread) => {
+      const x = box.x;
+      if (!fired && thread === CO && x !== undefined) {
+        fired = true;
+        await goAction(x.root, x.t3.run, () => snapshot(), () => later(0.1))({ braid: "0061" }, board(x.root));
+      }
+    },
+  });
+  const x = box.x;
+  await holdAction(x.root, () => NOW)({ braid: "0061", words: "freeze" }, board(x.root));
+  await x.tick();
+  assert.equal(x.record(), undefined);
+  // Go came while the coordinator's hold text was on its way (that one send can't be called back); no other hold text went after it.
+  const holds = x.t3.sends.filter((s) => s.input.startsWith("Hold")).map((s) => s.thread);
+  assert.deepEqual(holds, [CO], "the worker, the reviewer and the PM get no hold text after the Go");
+  assert.deepEqual(x.t3.sends.filter((s) => s.input.startsWith("Go")).map((s) => s.thread), [CO, WORK, REV, PM], "a go text to each target: one not told yet only hears it's free");
+});
+
+test("two Holds at once: the second is refused under the lock, the first reason stays; the same hold again keeps what the board sent", async () => {
+  const x = setup();
+  const slow = async () => {
+    await new Promise((r) => setTimeout(r, 30));
+    return board(x.root)();
+  };
+  const out = await Promise.allSettled([holdAction(x.root, () => NOW)({ braid: "0061", words: "first" }, slow), holdAction(x.root, () => NOW)({ braid: "0061", words: "second" }, slow)]);
+  assert.deepEqual(out.map((o) => o.status).sort(), ["fulfilled", "rejected"]);
+  assert.match(String((out.find((o) => o.status === "rejected") as PromiseRejectedResult).reason), /already held by you/);
+  assert.equal(x.record().words, "first");
+
+  const y = setup();
+  const h = { words: "freeze", who: "pm", waitsFor: null, thread: "pm-thread", at: NOW };
+  holdBraid(y.root, "0061", h);
+  await y.tick();
+  const sent = y.t3.sends.length;
+  assert.equal(holdBraid(y.root, "0061", { ...h, at: later(1) }).done, "unchanged");
+  await y.tick(later(1));
+  assert.equal(y.t3.sends.length, sent, "nothing sent twice");
+  assert.equal(y.record().replies.sent, NOW.toISOString());
 });

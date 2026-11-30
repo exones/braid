@@ -85,7 +85,9 @@ function fakeT3(line: () => string = () => "") {
     return { status: 0, stdout: "{}", stderr: "" };
   };
   const sends = () => calls.filter((c) => c.args[1] === "send");
-  return { run, sends, resumes: () => sends().filter((c) => c.args[3] !== "-"), texts: () => sends().filter((c) => c.args[3] === "-"), starts: () => calls.filter((c) => c.args[1] === "start") };
+  // A resume text ("Resume: …") goes through the seam on standard input like every other text (0086/E); told apart by its words.
+  const isResume = (c: { args: string[]; input?: string }) => /^Resume: /.test(c.input ?? "");
+  return { run, sends, resumes: () => sends().filter(isResume), texts: () => sends().filter((c) => !isResume(c)), starts: () => calls.filter((c) => c.args[1] === "start") };
 }
 
 /** A paused record of 0070 on claude, due at `due`, with the two threads of `prefix` as targets. */

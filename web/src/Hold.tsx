@@ -69,6 +69,9 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hold = async () => {
+    if (busy) {
+      return;
+    }
     if (words.trim() === "") {
       setError("Give a reason: the threads are told it.");
       return;
@@ -124,13 +127,16 @@ export interface GoSent {
 const goSent = new Map<string, GoSent>();
 /** How long "Go sent" stays at most when no thread starts working. */
 const GO_SENT_MS = 15 * 60_000;
+/** How long a Go with failed sends stays on the card. */
+const GO_FAILED_MS = 60 * 60_000;
 
 export function goSentOf(key: string, working: boolean): GoSent | null {
   const g = goSent.get(key);
   if (g === undefined) {
     return null;
   }
-  if (working || Date.now() - g.at > GO_SENT_MS) {
+  // A Go whose sends failed stays until it is old: a failed send is never hidden by a thread that works again.
+  if ((working && g.failed.length === 0) || Date.now() - g.at > (g.failed.length === 0 ? GO_SENT_MS : GO_FAILED_MS)) {
     goSent.delete(key);
     return null;
   }
@@ -230,7 +236,7 @@ export function HoldingBox({ holding }: { holding: Holding }) {
     return (
       <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] leading-snug text-amber-900">
         <b>Holding:</b> not sent yet
-        <small className="mt-px block text-[11px] text-slate-500">the acting board tells the threads at its next refresh</small>
+        <small className="mt-px block text-[11px] text-slate-500">no thread told yet: the acting board tells them at a refresh that reads T3</small>
       </div>
     );
   }
@@ -248,7 +254,7 @@ export function HoldingBox({ holding }: { holding: Holding }) {
       )}
       {holding.untold.length > 0 && (
         <div className="mt-0.5">
-          Not told (send failed): {holding.untold.map((t) => <ThreadLink key={t.thread} t={t} />)}
+          Not told (send failed, tried again at each refresh): {holding.untold.map((t) => <ThreadLink key={t.thread} t={t} />)}
         </div>
       )}
       <small className="mt-px block text-[11px] text-slate-500">
@@ -264,7 +270,7 @@ export function GoSentLine({ sent }: { sent: GoSent }) {
   return (
     <div className={`mt-1.5 rounded-md border-l-[3px] px-1.5 py-1 text-[12.5px] leading-snug ${sent.failed.length > 0 ? "border-amber-500 bg-amber-50 text-amber-900" : "border-sky-600 bg-sky-50 text-sky-900"}`}>
       <b>Go sent</b> at {at} to {sent.told} thread{sent.told === 1 ? "" : "s"}
-      {sent.failed.length > 0 && <div>Not told: {sent.failed.join(", ")}</div>}
+      {sent.failed.length > 0 && <div>Not told: {sent.failed.join(", ")}: tell them from their threads</div>}
       {sent.limits.length > 0 && <div>Still paused for {sent.limits.join(", ")} until its resume</div>}
       <small className="mt-px block text-[11px] text-slate-500">the line goes when a thread starts working</small>
     </div>

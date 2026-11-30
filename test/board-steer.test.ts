@@ -118,14 +118,16 @@ function fakeT3(o: { shown?: (thread: string) => unknown; failSend?: Set<string>
     return { status: 1, stdout: "", stderr: "unexpected" };
   };
   const sends = () => calls.filter((c) => c.args[1] === "send");
+  const isResume = (c: Call) => /^Resume: /.test(c.input ?? "");
   return {
     run,
     calls,
     starts: () => calls.filter((c) => c.args[1] === "start"),
     sends,
     /** The pause texts and other messages sent by code (on standard input). */
-    texts: () => sends().filter((c) => c.args[3] === "-"),
-    resumes: () => sends().filter((c) => c.args[3] !== "-"),
+    texts: () => sends().filter((c) => !isResume(c)),
+    /** The resume texts ("Resume: …"), through the seam on standard input (0086/E); `args[3]` holds the text, as it did before. */
+    resumes: () => sends().filter(isResume).map((c) => ({ ...c, args: [...c.args.slice(0, 3), c.input ?? ""] })),
   };
 }
 

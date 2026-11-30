@@ -93,7 +93,11 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       if (old !== undefined) {
         throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(old)}; Go releases it`);
       }
-      const { record } = holdBraid(root, target.braid, h);
+      // Refused under the pauses lock too: two Holds at once can't overwrite each other.
+      const { record, done } = holdBraid(root, target.braid, h, { refuseHeld: true });
+      if (done === "held") {
+        throw new UsageError(`Hold: ${target.braid} is already held by ${holderOf(record)}; Go releases it`);
+      }
       return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null };
     }
     const slug = target.programme;
@@ -105,12 +109,29 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
     if (open.length === 0) {
       throw new UsageError(`Hold: programme ${slug} has no open braid to hold`);
     }
-    const out = holdProgramme(root, slug, open, h);
+    const out = holdProgramme(root, slug, open, h, { refuseHeld: true });
+    if (out.already === true) {
+      throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
+    }
     if (out.held.length === 0 && out.unchanged.length === 0) {
       throw new UsageError(`Hold: every open braid of ${slug} already has a hold of its own (${out.kept.map((p) => p.braid).join(", ")})`);
     }
     return { ok: true, braids: [...out.held, ...out.unchanged], kept: out.kept.map((p) => p.braid), limit: null };
   };
+}
+
+/**
+ * The threads a limit pause's own resume reaches (0086/E): a board record's agents (each gets its resume text, directly or after the
+ * PM's `braid resume --limit`); a `braid pause --provider` record's pausing thread, which its resume asks. None without a limit.
+ */
+export function limitReaches(limit: Pause | undefined): Set<string> {
+  if (limit === undefined) {
+    return new Set();
+  }
+  if (limit.by !== "board") {
+    return new Set(limit.thread === "" ? [] : [limit.thread]);
+  }
+  return new Set((limit.targets ?? []).filter((t) => t.kind !== "pm").map((t) => t.thread));
 }
 
 /** The PM threads of the board's programmes, for `pmsOf`. */
@@ -140,11 +161,12 @@ export async function sendGo(t3: T3Runner, root: string, gone: readonly Pause[],
     if (coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
       threads.unshift({ thread: coordinator.id, kind: "coordinator", item: p.braid });
     }
-    const limit = p.limit?.provider ?? null;
+    // A limit pause kept under the hold stays: only the threads its own resume reaches are told to wait for it; the others go on.
+    const waits = limitReaches(p.limit);
     for (const t of threads) {
       if (!done.has(t.thread)) {
         done.add(t.thread);
-        await send({ item: t.item, kind: t.kind, thread: t.thread }, goText(t, p.braid, "user", limit));
+        await send({ item: t.item, kind: t.kind, thread: t.thread }, goText(t, p.braid, "user", waits.has(t.thread) ? (p.limit?.provider ?? null) : null));
       }
     }
     const theirs = [
@@ -157,7 +179,9 @@ export async function sendGo(t3: T3Runner, root: string, gone: readonly Pause[],
     }
   }
   for (const [pm, braids] of pms) {
-    await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText([...new Set(braids)].sort(), programme, "user"));
+    const all = [...new Set(braids)].sort();
+    const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
+    await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText(all, programme, "user", limited));
   }
   return { ok: true, braids: gone.map((p) => p.braid), told, failed, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }

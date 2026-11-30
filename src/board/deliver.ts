@@ -1,4 +1,4 @@
-// The one delivery seam (0086/E): every text the board sends a thread for a hold, a Go or a limit pause goes through `deliver`.
+// The one delivery seam (0086/E): every text the board sends a thread for a hold, a Go, a limit pause or its resume goes through `deliver`.
 // Today it is `t3 thread send` on standard input (no shell quoting); a send to a busy thread queues behind its turn. 0080 replaces
 // this body by an interrupt through T3's API; nothing else in the hold and go paths calls `t3 thread send`.
 import type { T3Runner } from "./t3.js";
@@ -8,10 +8,10 @@ export const DELIVER_TRIES = 2;
 
 export type Delivered = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
-/** Delivers `text` to `thread`: up to DELIVER_TRIES sends; the last failure's first line when none went through. */
-export async function deliver(t3: T3Runner, root: string, thread: string, text: string): Promise<Delivered> {
+/** Delivers `text` to `thread`: up to `tries` sends (DELIVER_TRIES by default); the last failure's first line when none went through. */
+export async function deliver(t3: T3Runner, root: string, thread: string, text: string, tries: number = DELIVER_TRIES): Promise<Delivered> {
   let reason = "t3 failed";
-  for (let i = 0; i < DELIVER_TRIES; i++) {
+  for (let i = 0; i < tries; i++) {
     try {
       const r = await t3(root, ["thread", "send", thread, "-"], text);
       if (r.error === undefined && r.status === 0) {

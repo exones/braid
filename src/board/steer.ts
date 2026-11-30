@@ -127,9 +127,10 @@ export function goText(t: Pick<PauseTarget, "kind" | "item">, braid: string, who
 }
 
 /** The PM's one Go text for its braids released at once (and the programme). It needs no reply. */
-export function pmGoText(braids: readonly string[], programme: string | null, who: string | undefined): string {
+export function pmGoText(braids: readonly string[], programme: string | null, who: string | undefined, limited: readonly { readonly braid: string; readonly provider: string }[] = []): string {
   const what = `${programme === null ? "" : `programme ${programme} and `}braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")}`;
-  return `${GO_HEAD}${fromWho(who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} released from the hold; the board has told their threads. Go on with them in your order. No reply is needed.`;
+  const stays = limited.map((l) => ` ${l.braid} stays paused for ${l.provider} until its resume.`).join("");
+  return `${GO_HEAD}${fromWho(who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} released from the hold; the board has told their threads.${stays} Go on with them in your order. No reply is needed.`;
 }
 
 /**

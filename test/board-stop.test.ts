@@ -1,6 +1,6 @@
 // 0080/E: signed in to T3, the board stops a braid's working top-level threads with `stop: true` before its pause or hold text
 // (children stop with their parent), shows the threads still working and the refused stops on the card, pushes once at 2 minutes,
-// and falls back to the CLI on a 401; signed out it sends exactly as before and a hold stays a record. The MCP side is the mock T3
+// and falls back to the CLI on a 401; signed out it sends exactly as before, a hold its texts with no stop (0086/E). The MCP side is the mock T3
 // (test/fixtures/t3-mcp-mock.ts), the CLI side a fake runner; no test reaches a real T3.
 import assert from "node:assert/strict";
 import childProcess, { spawnSync } from "node:child_process";
