@@ -33,3 +33,23 @@ Decided: directions.html, its PNGs and the fonts of Logbook and Control room are
 ## 2026-11-29 22:56Z
 
 User's addition, through the coordinator (from the PM), in the user's words: "for the site let's be honest that it's an early preview". The coordinator's reading: say "Early preview" clearly near the top (badge or line by the headline), one short plain note on what it means (it works and the author uses it daily; expect rough edges and changes; install from the repository, no npm release yet), and no claim of stability or production readiness anywhere on the page.
+
+## 2026-11-29 23:35Z
+
+User's verdict on the mockups (busy-tiger-llo6, B: change it), through the coordinator; the full answer is in `braid decisions 0089/B`. In short: a much calmer hero; far fewer diagrams, replaced by a checkerboard of short text and zoomed-in crops of the real board UI, told from the visitor's side as their day with braid; the worker proposes whether one main animation stays; everything else stands. The board-pictures question (gentle-guitar-04qi) is withdrawn as superseded.
+
+## 2026-11-29 23:35Z
+
+User's addition, through the coordinator (from the PM), in the user's words: "it should be very clear what it gives to the user compared to just working with Claude Code or with T3." The coordinator's reading: answer early "I already use Claude Code or T3 Code; why add braid?" with a fair before and after (braid runs on top of them, not instead), plain and in the visitor's voice. The user expects a few rounds, then polishing.
+
+## 2026-11-29 23:42Z
+
+User's addition, through the coordinator (from the PM), in the user's words: braid "introduces discipline and makes a stable development framework". The coordinator's reading: agents work inside a fixed process (own branch, brief, gate, independent review, PR, decisions in Git); give it a visible place with real UI; show the PM's pick of wording ("Discipline, built in." / "Your agents work like a well-run team.") and list the others; avoid "stable" and claim nothing about braid's own maturity.
+
+## 2026-11-29 23:45Z
+
+Decided: for the revision, the before and after sits right under the hero, then "Discipline, built in." as one row of its own (crop: the board's decided list), then the day with braid in six rows ordered as the visitor's day. The hero loses the large strand symbol, to be calm. Proposed to the user, not decided: no separate main animation; the slim four-step strip is drawn in frames.html only.
+
+## 2026-11-29 23:45Z
+
+Found while writing the comparison: T3 Code has its own auto-resume after a usage limit (docs/board.md, "Provider limits"), so the page doesn't claim that only braid resumes; it says braid pauses agents before the limit.

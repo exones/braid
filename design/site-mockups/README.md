@@ -1,17 +1,29 @@
 # Website mockups
 
-Drafts of the one-page braid website, in the direction the user picked, **A "Ledger"**, light and dark. They are not the site: the build goes into `site/`. Structure, copy and storyboards come from the approved skeleton, [0089/A's skeleton.md](../../braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md). Open the HTML files from a checkout; nothing is loaded from another host.
+Drafts of the one-page braid website, in the direction the user picked, **A "Ledger"**, light and dark. They are not the site: the build goes into `site/`. They started from the approved skeleton, [0089/A's skeleton.md](../../braids/0089-braid-website-one-page-early-work/A-skeleton-structure-copy-and-storyboards/skeleton.md); the user's later verdicts replaced its diagrams with rows of text and real board crops, and the strand's report lists the new copy. Open the HTML files from a checkout; nothing is loaded from another host.
 
 | File | What it shows |
 | --- | --- |
-| [page.html](page.html) | The whole page. The animations step through their key frames as a sample of the rhythm; there is no tweening. `?still` pins one frame of each, as in the renders. |
-| [frames.html](frames.html) | Every key frame with a caption, the main animation's reduced-motion still, and the states of the theme switch. |
-| `ledger.css`, `stages.js`, `theme.js` | Colours and layout; the frame drawings; the theme switch. |
+| [page.html](page.html) | The whole page: a calm top, "why add braid", the discipline row, a day with braid as alternating text and crops, then try it. Two crops loop; `?still` pins one frame of each, as in the renders. |
+| [frames.html](frames.html), [frames.png](frames.png) | The frames of the two moving crops, the optional day strip (not on the page), and the theme switch states. |
+| `ledger.css`, `moving.js`, `theme.js` | Colours and layout; the loops (the site uses GSAP); the theme switch. |
+| `crops/` | Zoomed-in crops of the real board, see below. |
 | [page-desktop-light.png](page-desktop-light.png), [page-desktop-dark.png](page-desktop-dark.png) | The page at 1280 px. |
 | [page-phone-light.png](page-phone-light.png), [page-phone-dark.png](page-phone-dark.png) | The page at 390 px. |
-| [frames-main.png](frames-main.png), [frames-scenes.png](frames-scenes.png), [switch.png](switch.png) | The main animation's frames and still; the scenes' frames; the switch. |
 
-The board pictures on the page are [docs/images/board.png](../../docs/images/board.png) and `board-phone.png`, taken from the demo board. The real board has no dark theme, so they stay light in the dark page. Links to GitHub and "Getting started" are placeholders.
+## Crops
+
+Screenshots of `braid board --demo` at 390 px wide and 2x, one project (`?projects=demo`), never a real board. Two things are added to what the board shows: "(recommended)" on one option of the sample question (agents write it into the option; the demo's text has none), and the push notification, which is drawn in HTML with the title and text the board's push has. The board has no dark theme, so the crops stay light in the dark page.
+
+| Crop | What it is | Retake when 0086 lands |
+| --- | --- | --- |
+| `plan.png` | A programme's details: the goal and the plan | no |
+| `lanes.png` | The phone's lanes, Needs You open | yes: lanes and their counts change (Held lane) |
+| `requests.png` | The phone's Requests view | check: held requests change there |
+| `question-1.png` to `question-3.png` | A question, opened, then sent | no |
+| `limit-card.png` | A card paused for a usage limit | yes: paused cards and the Held lane |
+| `review.png` | The To Review lane with a merge waiting | yes: the lane tabs are in it |
+| `decided.png` | Two decided questions | no |
 
 ## Theme
 
