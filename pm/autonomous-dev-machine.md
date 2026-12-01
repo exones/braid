@@ -192,6 +192,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-01: user chose A on muddy-mitten-beg2: PR #436 merged (f09933e0), outlines 0094-0103 on main.
 - 2026-12-01: user: 'please always do outline braid if it's already clear what to do'. Outlines 0094-0103 for P36, P37, P38, P34, P14, P26, P18, P19, P40, P11 (PR #436 into main, only braids/; the user's merge); braid columns filled for P41-P43 too. P9, P12, P13 stay rows (the user: define later).
 - 2026-12-01: P44 is braid 0093 (the coordinator's brief, held); the PM added background.md and included epics 008 (the coordinator's open question). User: always outline a braid once it's clear what to do.
 - 2026-12-01: user: 'hold it until reset': P44 coordinator held (sent Hold from the user); resumes on the user's Go after 2026-12-03 07:00.
