@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-01T14:30:22.859Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-01T14:33:02.769Z",
+      "by": "user",
+      "text": "A. merge it (the PM merges)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-01T14:33:02.769Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
