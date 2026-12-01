@@ -4,8 +4,9 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: running
-next: "0091 running (coordinator mcp:d3fdf0df-8f0e-4042-9595-a43615564f26, one story, no strands); still held for usage limits until the user's Go: 0085, 0086, 0087, 0088, 0089; planned P36, P37, P38, P40; P34 parked"
+state: held
+hold: "2026-12-01 the user: held for usage limits (Claude weekly, reset 2026-12-03 07:00); 0090 and 0091 ran on the user's go and are done"
+next: "held for usage limits until the user's Go (reset 2026-12-03 07:00): 0086 (K, G, H, I, final PR), 0089 (E docs, final PR); held before: 0085, 0087, 0088; planned P36, P37, P38, P40; P34 parked"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -50,7 +51,7 @@ rows:
   - P39 | 0089 | A one-page website for braid | running
   - P40 | - | Release candidate | planned
   - P41 | 0090 | Agents keep a running log and back their claims | done
-  - P42 | 0091 | Checks in code for logs and evidence | running
+  - P42 | 0091 | Checks in code for logs and evidence | done
 ---
 # PM plan: Autonomous dev machine
 
@@ -187,6 +188,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-01: 0091 merged on the user's A (#434, 1df4a78f; the coordinator merged), installed. P41 and P42 done. Programme held again for usage limits; 0085-0089 stay held. Leftover 2026-12-01-tl8o (three nits from the live check).
 - 2026-12-01: 0090 merged by the user's word (#432, b625430; the coordinator merged), installed; every coordinator of this programme (0085-0089, held) and the SFIL v5 PM told to reread (0085, 0086 confirmed so far). 0091 launched as one story. Also merged on the user's A: #433 (board waits for Tailscale after a reboot, d55452e5), installed.
 - 2026-11-30: power outage (boot 20:58 UTC): the board didn't come back (its task starts it on the Tailscale address before Tailscale had connected, so it refused). Fixed outside braid at the user's request ("try to fix in a sub-agent"): PR #433, an Opus subagent as author and a separate Sonnet reviewer, 3 review rounds to "ready to merge"; then the user asked for the Tailscale ranges as commented constants. The user chose to keep it out of braid with this log line (A). Merge is the user's; idea 2026-11-30-7mfm open until then.
 - 2026-11-30: user merged #431 via the board (bright-castle-gerf A; the PM merged, a177224e). User: run 0090 and 0091, each one story without strands. 0090's coordinator launched (Opus, medium); 0091 follows after 0090 merges. Programme running again for these two only; 0085-0089 stay held for usage limits (Claude weekly 69% of 90%).
