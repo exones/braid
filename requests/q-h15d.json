@@ -15,6 +15,18 @@
       "event": "opened",
       "at": "2026-12-01T11:13:48.440Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-01T14:20:24.675Z",
+      "by": "user",
+      "text": "its fact-forcing gate -- what is this? what is self-evaluation AND auto-written skills?"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-01T14:20:24.675Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
