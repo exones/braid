@@ -24,6 +24,25 @@
       "at": "2026-12-01T01:37:24.419Z",
       "by": "pm",
       "text": "PM: live check passed at 2cb7857 (gate 1017/0 fail; both checks behave as designed incl. CRLF, fences, strands, evidence-from; braid view identical to main on all 308 braids). No project on this machine is past 0091, so nothing breaks on update. Three small nits captured as a leftover. Recommend A: merge."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-01T11:03:40.457Z",
+      "by": "user",
+      "text": "A: merge it (from the board: Merge #434 at 2cb7857bec62ec9047450a7f757d905a4523d3e9)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-01T11:03:40.458Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-01T11:03:40.458Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
