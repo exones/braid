@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-01T00:47:36.706Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-01T01:37:24.419Z",
+      "by": "pm",
+      "text": "PM: live check passed at 2cb7857 (gate 1017/0 fail; both checks behave as designed incl. CRLF, fences, strands, evidence-from; braid view identical to main on all 308 braids). No project on this machine is past 0091, so nothing breaks on update. Three small nits captured as a leftover. Recommend A: merge."
     }
   ]
 }
