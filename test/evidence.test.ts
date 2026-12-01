@@ -51,6 +51,14 @@ test("only boxes under ## Completion are checked, and a box in a code fence is a
   assert.deepEqual(check({ "braids/0091-new/brief.md": brief("0091", "To Do", body) }), []);
 });
 
+test("an indented fence is a fence; inline backticks and a longer fence holding a shorter one don't hide a section", () => {
+  const at = (body: string) => check({ "braids/0091-new/brief.md": brief("0091", "To Do", body) }).length;
+  assert.equal(at(completion("- [ ] a", "  Proof: x.", "", "  ```markdown", "  - [ ] an example", "  ```")), 0);
+  assert.equal(at(completion("- [ ] a", "  Proof: x.", "", "    ~~~", "    - [ ] an example", "    ~~~", "- [ ] bare")), 1);
+  assert.equal(at(`\n\n\`\`\`npm test\`\`\` passes.\n${completion("- [ ] bare")}`), 1);
+  assert.equal(at(`\n\n\`\`\`\`markdown\n\`\`\`\n\`\`\`\`\n${completion("- [ ] bare")}`), 1);
+});
+
 test("a strand goes by its braid's number", () => {
   const files = (number: string) => ({
     [`braids/${number}-x/brief.md`]: brief(number, "In Progress"),

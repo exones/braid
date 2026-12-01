@@ -10,7 +10,7 @@ export const REPORT_SECTIONS = ["Verified", "Assumed or not checked"] as const;
 
 /** The cutoff of this project; `error` says why BRAID.md's `evidence-from` can't be used (`from` is then the default). */
 export function evidenceFrom(tree: Tree): { readonly from: string; readonly error: string | null } {
-  const front = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(tree.read("BRAID.md") ?? "")?.[1] ?? "";
+  const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(tree.read("BRAID.md") ?? "")?.[1] ?? "";
   const raw = /^evidence-from:[ \t]*(.*?)[ \t\r]*$/m.exec(front)?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
   if (raw === undefined) {
     return { from: EVIDENCE_FROM, error: null };
@@ -45,7 +45,7 @@ export function missingProofs(brief: string): { line: number; box: string }[] {
 
 /** What a report lacks of its two evidence sections, like `lacks ## Verified`, or null. */
 export function reportProblem(report: string): string | null {
-  const sections = parseSections(report.replace(/^﻿/, ""));
+  const sections = parseSections(report.replace(/^\uFEFF/, ""));
   const lacks: string[] = [];
   const empty: string[] = [];
   for (const title of REPORT_SECTIONS) {

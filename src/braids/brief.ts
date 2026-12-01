@@ -43,17 +43,27 @@ export interface SectionLine {
   readonly section: string | null;
   /** True for a heading line itself. */
   readonly heading: boolean;
-  /** Inside a code fence, its opening line included. */
+  /** Inside a code fence (indented or not), its opening line included. */
   readonly fenced: boolean;
 }
 
 /** Every line of a Markdown text with the section it is in; headings inside code fences don't count. */
 export function sectionLines(body: string): SectionLine[] {
   let section: string | null = null;
-  let fence = false;
+  // The marker of the open fence; it closes at a line of the same character, at least as long, with nothing after it.
+  let open: string | null = null;
   return body.split(/\r?\n/).map((text) => {
-    if (/^(```|~~~)/.test(text)) {
-      fence = !fence;
+    // A backtick fence's info string holds no backtick: such a line is inline code, not a fence.
+    const [, marker, rest = ""] = /^[ \t]*(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(text) ?? [];
+    let fence = open !== null;
+    if (marker !== undefined) {
+      if (open === null) {
+        open = marker;
+        fence = true;
+      } else if (marker.startsWith(open) && rest.trim() === "") {
+        open = null;
+        fence = false;
+      }
     }
     const heading = fence ? null : /^## +(.+?)\s*$/.exec(text);
     if (heading) {
