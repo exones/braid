@@ -1,0 +1,25 @@
+{
+  "code": "q-ox2p",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Nothing personal in what agents publish (P44): run it now, or after the usage reset?",
+  "context": "The user asked that the reviewer check that what agents publish (logs, reports, test and experiment output) holds no personal data about the user, their machine or network, and for a scan of the repo.\n\nScan of main and all remote branches, done today:\n- The current tree on main has a machine name and account, a phone's private network address, the user's real name, and local home paths in about 25 braid and epic files. No tokens or keys were found.\n- Git history keeps them: 62 commits on main, and 4 on the requests branch (already removed from its tree).\n\nProposed story P44: the reviewer treats such data as Blocking, worker and coordinator rules point to it, and the current files are cleaned. A skill change, so the user merges it. Rewriting history needs a force-push of main, which is the user's decision.",
+  "options": [
+    "A: run now as one story: reviewer rule plus cleaning the current tree",
+    "B: hold until the reset like the rest",
+    "C: also rewrite git history (force-push, your call)"
+  ],
+  "words": "spicy ladder",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-01T14:08:14.183Z",
+      "by": "pm"
+    }
+  ]
+}
