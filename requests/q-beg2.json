@@ -1,0 +1,25 @@
+{
+  "code": "q-beg2",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Merge PR #436 (outline briefs 0094-0103 for the plan rows without braids)?",
+  "context": "The user asked that a braid be outlined as soon as it is clear what to do. PR #436 adds ten outline briefs into main, made from the plan rows and the user's recorded decisions: 0094 Repeated agent steps done by code, 0095 A run wrapper that wakes its thread, 0096 Question groups, 0097 The board never waits on git or t3 (parked), 0098 Board and CLI polish, 0099 The machine stays healthy, 0100 braid init and skills install, 0101 The update story, 0102 Release candidate, 0103 Reports that say where we are. It changes only braids/, and braid check passes. Three rows stay rows (per-programme say settings, evidence before the work, learnings), because the user said to define them later.",
+  "options": [
+    "merge it (the PM merges)",
+    "you'll merge it yourself",
+    "change something first"
+  ],
+  "words": "muddy mitten",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:436",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-01T14:30:22.859Z",
+      "by": "pm"
+    }
+  ]
+}
