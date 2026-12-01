@@ -1,0 +1,20 @@
+{
+  "code": "q-h15d",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "look",
+  "text": "FYI: ECC research is in: braid's skills are 3-6x denser than ECC's; 6 things worth borrowing",
+  "context": "Project agento (braid), programme autonomous-dev-machine. FYI, nothing waits on you.\nWhat: the research you asked for on ECC (ecc.tools, github.com/affaan-m/ECC, MIT, ~314k stars checked): a Claude Code plugin of 328 skills, 72 agents, rules and hooks for one developer's session; its orchestration is shallower than braid's.\nMain finding: braid's skills are long and dense. The coordinator skill is 6,533 words (it was 1,903 on 2026-11-11), more than ECC's largest skill; a coordinator loads about 11,700 words with its references; median bullet 31 words against ECC's 9.\nTop things to borrow: (1) short one-rule bullets and a small core skill with phase references loaded on demand, plus a length check in the gate; (2) move prose rules into CLI checks or hooks (thread titles, end markers, no local paths in asks, context required, moved-head merges; ECC's config-protection hook); (3) a light path for small items (gate plus a short report); (4) reviewer rules against invented findings (\"zero findings is fine\"); (5) one tier table that decides the ceremony; (6) measure skill changes by turns and tokens.\nNot worth borrowing: ECC's breadth, its fact-forcing gate (45% more turns, no benefit by its own measurement), self-evaluation, auto-written skills.\nThe full rundown, with ECC's quoted reasons and numbers, is in the PM's chat and in the PM's research notes.",
+  "words": "sleepy monkey",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-01T11:13:48.440Z",
+      "by": "pm"
+    }
+  ]
+}
