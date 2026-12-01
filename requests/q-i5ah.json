@@ -1,0 +1,23 @@
+{
+  "code": "q-i5ah",
+  "item": "0091",
+  "kind": "review",
+  "text": "review PR #434 at 2cb7857",
+  "context": "Project braid (the braid CLI and skills), programme pm/autonomous-dev-machine, row P42. Braid 0091 \"Checks in code for logs and evidence\" is one story (one PR into main, no strands). It adds two deterministic checks for the markers 0090 introduced: braid check reports a Completion box without its \"Proof:\" line on the next line, and braid accept refuses a report.md without non-empty \"## Verified\" and \"## Assumed or not checked\" sections. Older items are exempt: both checks apply to braids numbered 0091 and up and their strands, overridable per project by an optional BRAID.md key evidence-from. Checked: CI green on Ubuntu and Windows at the head; an independent review found nothing blocking and its five suggestions were fixed; the section parser gives the same headings as before on 989 Markdown files; braid check passes on the repository; the PR's own build accepted 0091 with the new report check. Needs: the PM's live check, then the user's merge into main. One architecture point for the user: another project already numbered past 0091 gets these errors after updating the CLI until it adds proof lines or sets evidence-from (kept as decided, cheap to reverse).",
+  "words": "warm donkey",
+  "by": "coordinator",
+  "thread": "mcp:d3fdf0df-8f0e-4042-9595-a43615564f26",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:434",
+  "pr": 434,
+  "head": "2cb7857bec62ec9047450a7f757d905a4523d3e9",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-01T00:47:36.706Z",
+      "by": "coordinator"
+    }
+  ]
+}
