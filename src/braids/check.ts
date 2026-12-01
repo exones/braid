@@ -2,6 +2,7 @@ import { loadKnownBraids } from "./branches.js";
 import { availablePresets, delegatedGuarded, parsePreset, projectDefault, projectPresetFiles, PRESET_NAME, type Preset } from "./autonomy.js";
 import { SHIPPED_PRESETS } from "./presets.js";
 import { parseBrief } from "./brief.js";
+import { checkedFrom, evidenceFrom, isChecked, missingProofs } from "./evidence.js";
 import { FormatError } from "./frontmatter.js";
 import { BRAID_FOLDER, fsTree, STRAND_FOLDER, type WorkingFiles } from "./store.js";
 
@@ -20,13 +21,16 @@ interface Checked {
   readonly autonomy: string | null;
 }
 
-/** Validates one brief; returns its file name, `related` ids and preset, or null when it fails. */
-function checkBrief(tree: WorkingFiles, dir: string, id: string, errors: string[]): Checked | null {
+/** Validates one brief; returns its file name, `related` ids and preset, or null when it fails. From `proofsFrom` on, each Completion box needs its Proof: line. */
+function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: string, errors: string[]): Checked | null {
   const name = `${dir}/brief.md`;
   const text = tree.read(name);
   if (text === null) {
     errors.push(`${name}: file is missing`);
     return null;
+  }
+  if (isChecked(id, proofsFrom)) {
+    errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line: "${box}" ${checkedFrom(proofsFrom)}`));
   }
   try {
     const brief = parseBrief(text, name, id);
@@ -76,9 +80,11 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
   const links: Checked[] = [];
   let braids = 0;
   let strands = 0;
+  const evidence = evidenceFrom(tree);
+  const evidenceProblems = evidence.error === null ? [] : [evidence.error];
   if (!tree.exists("braids")) {
     const presets = presetProblems(root, tree, links);
-    return { errors: presets.errors, warnings: presets.warnings, braids, strands };
+    return { errors: [...presets.errors, ...evidenceProblems], warnings: presets.warnings, braids, strands };
   }
   const numbers = new Map<string, string>();
   for (const { name: entry, isDir } of tree.list("braids")) {
@@ -99,7 +105,7 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
     }
     numbers.set(number, entry);
     braids += 1;
-    const link = checkBrief(tree, dir, number, errors);
+    const link = checkBrief(tree, dir, number, evidence.from, errors);
     if (link !== null) {
       links.push(link);
     }
@@ -118,12 +124,12 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
       }
       letters.set(letter, sub.name);
       strands += 1;
-      checkBrief(tree, strandDir, `${number}/${letter}`, errors);
+      checkBrief(tree, strandDir, `${number}/${letter}`, evidence.from, errors);
     }
   }
   const presets = presetProblems(root, tree, links);
   const warnings = related ? relatedWarnings(root, links) : [];
-  return { errors: [...errors, ...presets.errors, ...docsProblems(tree)], warnings: [...warnings, ...presets.warnings], braids, strands };
+  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...presets.warnings], braids, strands };
 }
 
 /**

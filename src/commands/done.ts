@@ -5,6 +5,7 @@
 // and nothing is written before all checks pass.
 import { gitSync } from "../braids/gitio.js";
 import { join } from "node:path";
+import { checkedFrom, evidenceFrom, isChecked, reportProblem } from "../braids/evidence.js";
 import { judgedPreset, parsePreset, resolvePreset, type ResolvedPreset } from "../braids/autonomy.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
@@ -12,7 +13,7 @@ import { fetchBranch } from "../braids/gitbranch.js";
 import { loadPauses } from "../braids/pauses.js";
 import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
-import { loadBraids } from "../braids/store.js";
+import { fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
 import { UsageError } from "./braids.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
@@ -266,8 +267,17 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
   if (open.length > 0) {
     fail(`unticked boxes at ${pr.headRefOid.slice(0, 7)}: ${open.join("; ")}`);
   }
-  if (at(`${t.folder}/report.md`).status !== 0) {
+  const report = at(`${t.folder}/report.md`);
+  if (report.status !== 0) {
     fail(`no report.md at ${pr.headRefOid.slice(0, 7)}`);
+  }
+  const evidence = evidenceFrom(fsTree(root));
+  if (evidence.error !== null) {
+    fail(evidence.error);
+  }
+  const problem = isChecked(t.id, evidence.from) ? reportProblem(report.stdout) : null;
+  if (problem !== null) {
+    fail(`report.md at ${pr.headRefOid.slice(0, 7)} ${problem} ${checkedFrom(evidence.from)}`);
   }
   if (t.letter === null) {
     // A strand is Done once its PR merged (or by an older stored Done), as every reader sees it.
