@@ -11,6 +11,8 @@ autonomy: free
 
 ## Goal
 
+The user's words, the PM's scan and the history-rewrite analysis are in [background.md](background.md).
+
 braid is a public repository, and everything its agents write into it (briefs, logs, reports, `run/` files, mockups, screenshots, tests) is published. This story adds one rule to the skills, so personal or private data of the user, their machine and their network stays out of what agents publish, and cleans the current tree on `main` of what is already there. Programme pm/autonomous-dev-machine, plan row P44.
 
 Expected size: about 15 lines in 3 skill files, plus one-word or one-phrase replacements in about 40 files under `braids/`, one file under `epics/reports/`, one docs mockup and two test files.
@@ -30,6 +32,7 @@ Expected size: about 15 lines in 3 skill files, plus one-word or one-phrase repl
   - a phone's tailnet address in braid 0084's strand C (log and report);
   - local home paths in braid files (0065, 0067/C, 0071/G, 0074/H, 0079, 0083 brief and sources) and in `epics/reports/run-001-chinese-trainer.md`;
   - the user's real name and the note about their work email in `epics/reports/run-001-chinese-trainer.md`;
+  - the private project name in `epics/braid/008-braid-backlog/epic.md` (three mentions; the PM's decision, see background.md);
   - the private project and employer name (any case, alone or with a digit suffix as a project folder name) in about 27 braid files (0073, 0074, 0075, 0077, 0078, 0083, 0084, 0090 and others), in `docs/design/board-mockups/resume-now.html`, and in comments and test names of `test/board-no-false-stalls.test.ts` and `test/board-steer.test.ts` (wording only, no behaviour).
 
 ## Already decided
@@ -47,7 +50,7 @@ Expected size: about 15 lines in 3 skill files, plus one-word or one-phrase repl
 
 - `BRAID.md`, `AGENTS.md`, `CLAUDE.md`, and the provider name.
 - A code check (a pattern scan in `braid check`): 0092 or later.
-- `epics/` beyond `epics/reports/run-001-chinese-trainer.md`: `epics/braid/008-braid-backlog/epic.md` mentions the private project name three times and stays unless the user decides otherwise (an open question in the plan).
+- `epics/` beyond `run-001` and `008`.
 - Rewriting Git history.
 
 ## Completion
