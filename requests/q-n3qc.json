@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-02T08:26:02.464Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-02T08:26:58.923Z",
+      "by": "pm",
+      "text": "A: approved as the plan. Merge the planning PR into the braid branch as usual, then stop: launch no strand until the PM says go (this is the braid arm of the P45 experiment; it runs later and is compared with a one-shot run). Your D91 resolution and the added `braid launch --role fix` are accepted. Log the time you finished planning in the braid log.",
+      "reason": "P45 experiment: plan accepted as the braid arm's plan; execution later on the user's word"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-02T08:26:58.924Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
