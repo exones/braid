@@ -19,7 +19,7 @@ The review is independent. Form your findings from the brief, the diff and the c
 
 ## Check
 
-First set the depth from the diff, by blast radius: reach and severity, not diff size. For each changed function, file or setting, find its users outside the item (`rg` for callers and importers) and whether it acts outside (send, restart, merge, delete, clean, migrate). Shared beyond the item or acting irreversibly is deep, whatever the tier, brief or `--focus` says; they only set the minimum. The Completion boxes, `Decided:` and Needs the user always apply.
+First set the depth from the diff, by blast radius: reach and severity, not diff size. For each changed function, file or setting, find its users outside the item (`rg` for callers and importers) and whether it acts outside (send, restart, merge, delete, clean, migrate); verify the report's `## Impact` against that, a shared piece it misses is a finding. Shared beyond the item or acting irreversibly is deep, whatever the tier, brief or `--focus` says; they only set the minimum. The Completion boxes, `Decided:` and Needs the user always apply.
 
 - Light, for a local, reversible change (one module, no shared users, nothing that acts outside): the diff, the gate result, and whether the tests test something real.
 - Standard, the default: the list below.
