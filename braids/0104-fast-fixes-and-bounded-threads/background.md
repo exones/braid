@@ -1,6 +1,6 @@
 # Background: the change spec, verbatim
 
-The PM's goal for this braid (programme pm/autonomous-dev-machine, experiment P45), as sent on 2026-12-02.
+The PM's goal for this braid (programme pm/autonomous-dev-machine, plan row P45), as sent on 2026-12-02.
 
 ### Goal
 

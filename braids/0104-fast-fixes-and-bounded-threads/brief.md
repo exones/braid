@@ -11,7 +11,7 @@ autonomy: free
 
 ## Goal
 
-Programme pm/autonomous-dev-machine, experiment P45. Small, already-diagnosed fixes get a fast lane (a fix coordinator subagent runs worker, reviewer and CI wait, and hands the PM one ready-to-merge message), CI is waited for by one blocking command instead of polling in a turn, long coordinator and PM threads are bounded by a size valve on the board, and per-item times (launch, PR, merge) can be read from braid's records. For the user and the PMs who run braid's projects. The PM's spec, verbatim, is [background.md](background.md); the user decided it (humble-island-46us B: the package, no redesign; funny-planet-rc3e: fast lane into this, per-strand resets replaced by the size valve).
+Programme pm/autonomous-dev-machine, plan row P45. Small, already-diagnosed fixes get a fast lane (a fix coordinator subagent runs worker, reviewer and CI wait, and hands the PM one ready-to-merge message), CI is waited for by one blocking command instead of polling in a turn, long coordinator and PM threads are bounded by a size valve on the board, and per-item times (launch, PR, merge) can be read from braid's records. For the user and the PMs who run braid's projects. The PM's spec, verbatim, is [background.md](background.md); the user decided it (humble-island-46us B: the package, no redesign; funny-planet-rc3e: fast lane into this, per-strand resets replaced by the size valve).
 
 Expected size: about 1,500 lines in 30 files, over six strands.
 
