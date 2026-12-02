@@ -23,7 +23,7 @@ Set the depth by blast radius: reach (who else uses the changed code) and severi
 
 - Light, for a local, reversible change (one module, no shared users, nothing that acts outside): the diff, the gate result, and whether the tests test something real.
 - Standard, the default: the list below.
-- Deep, for shared code (common libraries, defaults, config, CI, the skills, the board's state) or an action hard to undo (send, restart, merge, delete, clean, migrate): the list, and for such an action require a test that it does not fire when it shouldn't.
+- Deep, for shared code (common libraries, defaults, config, CI, the skills, the board's state) or an action hard to undo (send, restart, merge, delete, clean, migrate): the list, with the Blast radius bullet done in full for every changed shared piece (its users beyond the item counted, edge cases compared against the old code), and for such an action a required test that it does not fire when it shouldn't.
 
 The list:
 
@@ -49,11 +49,11 @@ The list:
 
 ## Re-check
 
-After Start, the whole PR is judged as above; the delta only comes first:
+In a re-check, judge the whole PR as above, and do these first:
 
 1. Blind pass: read the commits since `<sha>` and look for new problems before reading any opinion.
 2. Check each earlier finding against the code, whatever the worker said; only then read its replies and the PR comments.
-3. In the PR comment, list each earlier finding as fixed or not fixed (any not fixed is blocking), and mark new findings "(blind pass)".
+3. Mark each earlier finding fixed, not fixed (blocking) or withdrawn (wrong, with one line why), and new findings "(blind pass)".
 
 ## Report
 
@@ -64,10 +64,11 @@ After Start, the whole PR is judged as above; the delta only comes first:
 
    **Blocking:** numbered findings, each with file, line and what must change; or "None".
    **Suggestions:** optional improvements; or "None".
+   **Earlier findings:** re-check only, e.g. `1 fixed, 2 not fixed, 3 withdrawn: <why>`.
    **Needs the user:** `none`, or per case `<key>: <what it is about, what is needed, the evidence>`.
    **Blind first:** yes, or what you read before your own findings.
    ```
 
-2. End with your report as your last chat message: blocking or not, the Needs the user line, the Blind first line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
+2. End with your report as your last chat message: blocking or not, the not-fixed earlier findings' numbers, the Needs the user line, the Blind first line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
 
 Never commit, push, edit, merge or approve.
