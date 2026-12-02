@@ -1,0 +1,25 @@
+{
+  "code": "q-f5fi",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Disk: how to free about 300 GB of old worktrees, and widen braid clean (0085)?",
+  "context": "The user asked (2026-12-03) what can be cleaned on the system drive and for a `braid clean` that only removes what is safe: merged, and not tied to unfinished braids.\n\nScan (read-only, no deletions), one project with submodules, 151 worktrees, about 390 GB:\n- Safe to remove: 38 strand checkouts whose commits are already in their braid branch (~155 GB), and 66 detached checkouts (reviewers, live checks) older than 2 days whose commit is pushed (~171 GB). No uncommitted changes in either group.\n- Keep: 10 strands not yet in their braid branch (~69 GB), 24 with uncommitted changes (~46 GB), 2 never pushed (~6 GB), 12 detached checkouts from the last 2 days (~47 GB).\n- The .git/worktrees folder (~122 GB) holds one submodule clone per worktree (0.7 to 1.1 GB each) and is freed when its worktree is removed.\n- braid's own worktrees: 36, about 3 GB.\nNot checked: changes inside submodules, ignored files, and whether a running thread still uses a checkout.\n\nbraid 0085 (planned, held) already builds a safe `braid clean`. It checks merged, no uncommitted or unpushed work in the worktree and its submodules, keeps the rest with a reason, and asks on the board about anything it can't remove. Its brief leaves out checkouts braid didn't record (T3 subagents' own worktrees), and those hold most of the space.",
+  "options": [
+    "Both: the other project's PM cleans the safe groups now; 0085 widened to T3 checkouts in the worktree folder, with a running-thread check",
+    "Only widen 0085 and wait for it",
+    "Only the cleanup now"
+  ],
+  "words": "shiny lantern",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-02T23:59:04.664Z",
+      "by": "pm"
+    }
+  ]
+}
