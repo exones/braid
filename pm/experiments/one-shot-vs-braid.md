@@ -7,7 +7,12 @@ The user, 2026-12-02: "could we try doing it one shot for a change? Make a brief
 - **One-shot.** One Opus subagent (T3 `delegate_task`, own worktree) gets the change spec below as a plain task, without braid process words (no braid id, no braid-worker skill, no strands). It implements, runs the gate and opens one PR into main. The PM then runs one independent review (reviewer subagent) and records the findings.
 - **Braid.** A coordinator thread plans the same spec as a braid with strands (`braid new`, briefs, the plan request to the PM) and stops before any worker. It is executed later, on the user's word, and compared.
 
-Both get the same spec text. Launched at the usage reset (2026-12-03 07:05), since Claude weekly is at its 90% threshold now.
+Both get the same spec text. Launched 2026-12-02 at 08:20Z, at Claude weekly 90%: the user dismissed the threshold ("it resets tomorrow, and I'm using this remaining usage for this task").
+
+## Log
+
+- 08:20Z one-shot launched: delegate_task thread:delegated-task:command%3Amcp%3A67e76bbf-60f1-46fd-a7f1-8e82d2c8fbec%3Adelegate-task%3A53791a3f-d0ba-4599-8865-482d398d01f1 (Opus 5.5, effort high, own worktree).
+- 08:21Z braid arm launched: coordinator mcp:launch:f15ae16e2b0b5a194a5eb55fafbdad180d52b238a29e73e225778697e344339c (Opus 5.5, effort medium), plan only.
 
 ## Measures
 
