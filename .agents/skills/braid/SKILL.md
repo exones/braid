@@ -117,7 +117,7 @@ A worker that finds more work stops and sends you one proposal: **absorb** it (s
 
 When the item PR's checks are green:
 
-1. **Review** by tier (workflow, "Tiers"), none for S and M items the review bots reviewed under `reviewer-with-bots: L-only` (`BRAID.md`).
+1. **Review** by tier (workflow, "Tiers"). One exception: under `reviewer-with-bots: L-only` (`BRAID.md`, D104), an S or M item the review bots reviewed gets no braid reviewer; the bots' review is its independent review.
    - Launch an independent reviewer ("Launch a subagent", `--role review --pr <n> --focus "<what matters most>"`). The focus may name a minimum depth (light, standard or deep); the reviewer decides the depth from the diff.
    - No result, an empty one, or a failed run: read the PR's newest review comment at that head (`gh pr view <pr> --comments`). Without one, start one fresh task with the same model and settings; if that fails too, `braid ask <id> "<what is needed>" --key quality`, naming the error (stop-case options).
    - Where a reviewer ran, after each blocking fix round: a fresh reviewer task, never the old thread, adding `Re-check: review the commits since <reviewed head sha>.` and the blocking findings still open from all earlier rounds as a numbered list to its `task`; not the worker's replies or explanations.
