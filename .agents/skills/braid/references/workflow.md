@@ -71,6 +71,7 @@ Every item has one `tier:` label; pick the lowest that fits. The tier decides th
 | Tier | Typical work | Review |
 | --- | --- | --- |
 | S | Small script, doc, config, or contained fix | Coordinator reads the diff |
+| S, fast lane | A fix with a known cause: one PR in named files, about a day or less, no user decision; the PM's subagent runs it ([fast lane](fast-lane.md)) | Independent reviewer subagent; still blocking after two fix rounds, it leaves the fast lane |
 | M | Normal feature | Independent reviewer comments on the PR |
 | L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, again after fixes that substantially change failure or recovery behavior; the brief lists failure modes and required regression tests |
 
@@ -84,7 +85,7 @@ The user merges, whatever the tier. The coordinator merges in three cases only:
 
 ## Checks and reports
 
-- The `gate` from `BRAID.md` passes before every PR. CI evidence is `gh pr checks` green on the PR's latest commit, limited to the `ci` names if listed; a required check that never reports isn't green. The worker ends its run at an open PR; the coordinator watches the PR while its CI runs and sends a red result back to the worker (D117). With `ci: none` the gate run is the evidence.
+- The `gate` from `BRAID.md` passes before every PR. CI evidence is `gh pr checks` green on the PR's latest commit, limited to the `ci` names if listed; a required check that never reports isn't green. The worker ends its run at an open PR; the coordinator watches the PR while its CI runs and sends a red result back to the worker (D117). Nobody polls CI in a turn (a sleep loop, repeated `gh pr checks`): a thread that can't watch, such as a fix coordinator, waits with `braid pr wait <pr> --head <sha> --timeout 9`, called again on exit 3. With `ci: none` the gate run is the evidence.
 - The PR description says what changed, why, how it was checked and what is open. The worker's `report.md`, its final chat report and the coordinator's recap say the same. `report.md` keeps measured and unmeasured claims apart under `## Verified` and `## Assumed or not checked`.
 - **Logs.** Every role's log follows the worker's rule (braid-worker, "The log"): labelled entries, one event each, nothing routine. The coordinator logs holds, resumes and relayed messages as one line each, and never pastes standing rules, ids or addresses. The one exception is the fixed-format merge entry of a strand's `braid accept` (the brief template, "Work on it").
 - **Converge loop.** A `ui` item, or one whose brief says the user chooses the shape (design, names, wording), starts with a proposal on realistic test data, and the worker stops. Each verdict of the user goes into the item's log at once; rounds repeat until the user approves; only then is it built.
@@ -102,4 +103,5 @@ The user merges, whatever the tier. The coordinator merges in three cases only:
 | A worker proposes growth beyond the mandate | The skill, "Grow and adjust". |
 | CI is red on a braid branch or a final PR | The skill, "Fixes". |
 | A PR's head moved after its recap or review | The skill, "Merge on request"; under a preset, [autonomy](autonomy.md). |
+| A coordinator or PM thread passes `limits.thread-items` in `BRAID.md` (default 3000 T3 items) | The board marks its card and, at a safe moment, asks for a handover, then restarts the thread in a fresh context that starts from it: the skill, "Handover"; the PM's, "Handover". |
 | A provider crosses its usage threshold | [Provider limits](limits.md): the board pauses that provider's agents at a clean point and resumes them; you follow its messages. |

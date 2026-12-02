@@ -21,6 +21,7 @@ Read these too; this skill names their rules without repeating them:
 - [The brief template](assets/brief.md): fields and the exact commands.
 - [Stop cases](references/stop-cases.md): when braid may need the user, and who decides by the braid's preset.
 - [Provider limits](references/limits.md): a launch on a paused provider, and what to do on the board's pause and resume messages when a provider nears its usage limit.
+- [Fast lane](references/fast-lane.md): only when a PM launched you as the fix coordinator of one small fix; it replaces the rest of this skill's steps for that item.
 
 If `braid --version` fails, the project has `backlog/` and no `braids/`, or `BRAID.md` is missing, follow [setup problems](references/setup.md) before anything else.
 
@@ -94,12 +95,16 @@ One implementation worker at a time. The next item is under "Starting the next i
    - A wake you didn't start (the user typed in the worker's thread): check `gh pr checks` and `braid status`, and act only on a change.
 4. **Coordinator habits.**
    - After a wake or a resume, check the state first (branches, worker children, `braid next`), then act.
-   - **The board's messages:** `Wake:` your wait or handover is met and closed; go on. `Gentle hourly reminder`: another braid waits on yours; do it, or estimate as it says (`braid eta <code> 2h "<why>"`). `Nudge from the board`: you look idle with nothing open; go on, or open a request or wait and end your turn. A pause: [provider limits](references/limits.md).
+   - **The board's messages:** `Wake:` your wait or handover is met and closed; go on. `Gentle hourly reminder`: another braid waits on yours; do it, or estimate as it says (`braid eta <code> 2h "<why>"`). `Nudge from the board`: you look idle with nothing open; go on, or open a request or wait and end your turn. `From the board: your thread is long`: "Handover". A pause: [provider limits](references/limits.md).
    - A "STOP" result is an incoming message, not the user: read it, never say "as you asked".
    - After "session ended", re-check before retrying; `braid launch` is safe to run again.
-   - **Watch rule:** watch every PR you wait on (`watch_pull_request`): an item PR while its CI runs, the planning PR (continues at "Plan", step 7), the final PR (at "Finish"). A wake is never a merge decision. Unwatch it at the handover, because T3 keeps a watched thread out of the user's inbox, or after you merge it; then the user's "merged", the board's wake or `gh pr list --state all` decides.
+   - **Watch rule:** watch every PR you wait on (`watch_pull_request`): an item PR while its CI runs, the planning PR (continues at "Plan", step 7), the final PR (at "Finish"). A wake is never a merge decision. Never poll CI in a turn (a sleep loop, repeated `gh pr checks`); where you can't watch, `braid pr wait <pr> --head <sha> --timeout 9` waits in one call (exit 0 green, 1 failed, 3 call again, 4 the head moved). Unwatch it at the handover, because T3 keeps a watched thread out of the user's inbox, or after you merge it; then the user's "merged", the board's wake or `gh pr list --state all` decides.
 5. Answer the worker's questions. If the brief must change, tell the worker; it applies the change on its branch.
 6. **Converge loop** (workflow, "Checks and reports"): when the worker stops with a proposal, show it to the user (`braid ask <id> "<what is needed>" --kind decision`, decision options) and send each verdict to the worker. When the user approves, tell the worker to build.
+
+## Handover
+
+A long thread wakes slowly and spends the provider's window on every wake. When the board says your thread is long (past `limits.thread-items` in `BRAID.md`, default 3000 T3 items; it asks only while you are idle with no child running and nothing open), write your handover at once: one checkpoint log entry on the braid (`braid log <number> --checkpoint --thread <your thread id> --file -`), committed and pushed on the branch you hold, with what is done, what runs (children, PRs and their heads), what waits on whom (requests and their handles) and the next step. Holding no branch (a story whose worker owns it), write no entry: `braid status`, the PR and the requests carry your state. Then end your turn. The board restarts your thread in a fresh context, or the user does; that session does [resuming](references/resuming.md) from the checkpoint, and nothing in the old conversation is needed.
 
 ## Grow and adjust
 
