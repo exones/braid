@@ -1,0 +1,25 @@
+{
+  "code": "q-cwfg",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Merge PR #439 (reviewer: depth by blast radius, blind first, re-check after fixes)?",
+  "context": "PR #439 into main changes the braid-reviewer skill and the coordinator's braid skill (and two references), at the user's request on 2026-12-02. Head 943eaa8b; both CI checks green.\n- Review depth by blast radius: light, standard or deep, from reach and how hard a failure is to undo, not diff size; deep does the blast-radius check in full and, for a hard-to-undo action, requires a test that it doesn't fire when it shouldn't; the focus may name a depth, the reviewer may raise it, never lower it.\n- Blind first: the reviewer forms its own findings from the brief, git diff and code before reading comments, bots or the worker's replies; reviews say \"Blind first: yes\".\n- Re-check after each blocking fix round (M and L): a fresh reviewer with the commits since the reviewed head and the findings still open; blind pass first, then each finding fixed, not fixed or withdrawn.\n- Reviewers rely on CI for the full suite and run tests only to check a specific claim.\n- Also: one whitespace line in 0092's background.md that breaks main's docs check.\nReviewed independently (blind), one fix round, a blind re-check (all five findings fixed, nothing blocking), then a last small round checked by the PM. About 490 words added to the skills.",
+  "options": [
+    "merge it (the PM merges)",
+    "you'll merge it yourself",
+    "change something first"
+  ],
+  "words": "round window",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:439",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-02T10:48:17.257Z",
+      "by": "pm"
+    }
+  ]
+}
