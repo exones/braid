@@ -82,7 +82,7 @@ braid report 0012/A --file <path>             # or write report.md directly (tem
 # coordinator, on plan/ or the braid branch, for items that haven't started
 braid edit 0012/B --dep 0012/A --order 20     # --dep and --labels replace the list: repeat the others; `none` clears one
 
-# coordinator: accept an item; <link>: the review comment (not for tier S); never commits on the PR's branch
+# coordinator: accept an item; <link>: the review comment; never commits on the PR's branch
 braid accept 0012/A --review <link> --thread <your thread id> --log -
                                               # strand merged: on the braid branch; pulls, commits the log entry, pushes
 braid accept 0012/A --head <reviewed sha> --review <link> --thread <your thread id> --merge --log -

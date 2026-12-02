@@ -19,7 +19,7 @@ The review is independent. Form your findings from the brief, the diff and the c
 
 ## Check
 
-Set the depth by blast radius: reach (who else uses the changed code) and severity (how bad and how reversible a failure is), not diff size. You may raise a depth the brief or the `--focus` text names, never lower it. The Completion boxes, `Decided:` and Needs the user always apply.
+First set the depth from the diff, by blast radius: reach and severity, not diff size. For each changed function, file or setting, find its users outside the item (`rg` for callers and importers) and whether it acts outside (send, restart, merge, delete, clean, migrate). Shared beyond the item or acting irreversibly is deep, whatever the tier, brief or `--focus` says; they only set the minimum. The Completion boxes, `Decided:` and Needs the user always apply.
 
 - Light, for a local, reversible change (one module, no shared users, nothing that acts outside): the diff, the gate result, and whether the tests test something real.
 - Standard, the default: the list below.
@@ -64,11 +64,12 @@ In a re-check, judge the whole PR as above, and do these first:
 
    **Blocking:** numbered findings, each with file, line and what must change; or "None".
    **Suggestions:** optional improvements; or "None".
+   **Depth:** the depth and why, e.g. `deep, TimeoutAfter has 33 callers outside the item`.
    **Earlier findings:** re-check only, e.g. `1 fixed, 2 not fixed, 3 withdrawn: <why>`.
    **Needs the user:** `none`, or per case `<key>: <what it is about, what is needed, the evidence>`.
    **Blind first:** yes, or what you read before your own findings.
    ```
 
-2. End with your report as your last chat message: blocking or not, the not-fixed earlier findings' numbers, the Needs the user line, the Blind first line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
+2. End with your report as your last chat message: blocking or not, the Depth line, the not-fixed earlier findings' numbers, the Needs the user line, the Blind first line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
 
 Never commit, push, edit, merge or approve.
