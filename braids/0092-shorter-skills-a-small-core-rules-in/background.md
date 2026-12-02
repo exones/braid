@@ -51,7 +51,7 @@ ECC is a Claude Code plugin, now running on 7 harnesses, that bundles agents, sk
   - Plan step 6 is about 220 words in one bullet;
   - "Talking to the user" packs 8 sub-rules into about 200 words;
   - 1.5–1.8 negations per 100 words.
-
+  
   ECC's orchestration skills ([orch-pipeline](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/orch-pipeline/SKILL.md), [team-agent-orchestration](https://github.com/affaan-m/ECC/blob/4adeee6732a12d1540f49a4d50a38ce8c97f9a53/skills/team-agent-orchestration/SKILL.md)) have no cross-references and median bullets of 9–12 words.
 - **What slows agents** [R]:
   - exception chains are re-read every run;
