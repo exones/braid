@@ -194,6 +194,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-02: user: change the reviewer skill now, in a subagent ('reviews save a lot of time in the long run'): review depth by blast radius (light, standard, deep; set at planning, raised never lowered) plus the other project's three lines (idea qzjn: blast radius, late work after cleanup, other reviews read last). Subagent launched, PR into main for the user's merge. Ideas 1h8v (coordinator record after a thread handover) and qzjn noted.
 - 2026-12-02: user answered humble-island-46us (B as the package) and funny-planet-rc3e; asked for an experiment: the whole change one-shot by one subagent vs a braid planned by a coordinator. P45 added; spec in pm/experiments/one-shot-vs-braid.md; launch at the reset (Claude weekly at 90%). Nesting test: subagents can launch subagents; no PR watch in subagents.
 - 2026-12-01: user chose A on muddy-mitten-beg2: PR #436 merged (f09933e0), outlines 0094-0103 on main.
 - 2026-12-01: user: 'please always do outline braid if it's already clear what to do'. Outlines 0094-0103 for P36, P37, P38, P34, P14, P26, P18, P19, P40, P11 (PR #436 into main, only braids/; the user's merge); braid columns filled for P41-P43 too. P9, P12, P13 stay rows (the user: define later).
