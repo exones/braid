@@ -74,7 +74,7 @@ If `braid --version` fails, the project has `backlog/` and no `braids/`, or `BRA
 Workers, reviewers and researchers are T3 subagents, all launched the same way:
 
 1. `braid launch <id> --role worker|review|research --thread <your thread id>`; a reviewer adds `--pr <n> --focus "<what matters most>"`, a researcher `--question "<one question>"`. For a worker it also creates and pushes the item branch and records the start; it is safe to run again. Exit 3: the provider is paused; launch nothing ([provider limits](references/limits.md), "Check before launch").
-2. `delegate_task` with the JSON it printed; add to its `task` only what the role needs (a re-check line, a research question's decision and time box).
+2. `delegate_task` with the JSON it printed; add to its `task` only what the role needs (a re-check line with the earlier findings, a research question's decision and time box).
 3. `braid launch <id> --role <role> --child <child thread id>`: the board then shows the child, and `braid clean` removes its checkout after the merge. For a reviewer, then `link_pull_request` with the PR URL and `threadId` the child.
 4. End your turn; the task's result wakes you (as its `next` says). Never poll it. Fixes, answers and verdicts go to a worker's child with `t3_thread_send`, even after its run ended; a reviewer or researcher gets a fresh task instead.
 
@@ -121,7 +121,7 @@ When the item PR's checks are green:
    - S: read the diff yourself.
    - M and L: launch an independent reviewer ("Launch a subagent", `--role review --pr <n> --focus "<what matters most>"`).
    - No result, an empty one, or a failed run: read the PR's newest review comment at that head (`gh pr view <pr> --comments`). Without one, start one fresh task with the same model and settings; if that fails too, `braid ask <id> "<what is needed>" --key quality`, naming the error (stop-case options).
-   - M and L, after each blocking fix round: a fresh reviewer task, never the old thread, adding `Re-check: review the commits since <reviewed head sha>.` and the earlier blocking findings as a numbered list to its `task`; not the worker's replies or explanations.
+   - M and L, where a reviewer ran, after each blocking fix round: a fresh reviewer task, never the old thread, adding `Re-check: review the commits since <reviewed head sha>.` and the earlier blocking findings as a numbered list to its `task`; not the worker's replies or explanations.
    - Send blocking findings, and small factual errors in docs, to the same worker to fix on the same PR; route non-blocking ones by the table (workflow, "Gaps and the inbox").
    - Still blocking after two fix rounds: add the `ask:quality` label to the item (`braid edit <id> --labels`, repeating the others).
 2. **Facts.** When nothing blocking remains, run `braid facts <pr>` and judge its facts against the [stop cases](references/stop-cases.md) and the braid's preset.

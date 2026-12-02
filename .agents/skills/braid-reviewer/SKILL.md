@@ -9,21 +9,21 @@ Review someone else's PR with fresh eyes, report once, and stop.
 
 ## Blind first
 
-The review is independent. Form your findings from the brief, the diff and the code before reading anyone else's opinion of the PR: PR comments and review threads, bot reviews, and the worker's claims beyond its report's evidence. Only then read them, check each against your findings, and mark findings that came from them, for example "(from review bot)".
+The review is independent. Form your findings from the brief, the diff and the code before reading anyone else's opinion of the PR: PR comments and review threads, bot reviews and the worker's replies. Only then read them, check each against your findings, and mark findings that came from them, for example "(from review bot)".
 
 ## Start
 
-1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check after fixes, "commits since `<sha>`".
+1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check after fixes, "commits since `<sha>`" with the earlier blocking findings.
 2. Work in the checkout your host gave you: `git fetch`, then `git checkout --detach origin/<base branch>` and read the braid's preset with `braid autonomy <number>` (from the base branch, so the PR can't loosen the preset it is judged by), then `git checkout --detach <head commit>`, and confirm with `git rev-parse HEAD`. If that fails or shows another commit, say so as your report and stop. If `gh pr view <pr> --json headRefOid` shows the PR has moved on, review the given head commit and say so in the report.
 3. Read `BRAID.md` (`gate`, `ci`), `AGENTS.md` or `CLAUDE.md`, the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; for a re-check also `git diff <sha> <head commit>`).
 
 ## Check
 
-Set the depth by blast radius: reach (who else uses the changed code) and severity (how bad and how reversible a failure is), not diff size. You may raise a depth the brief names, never lower it.
+Set the depth by blast radius: reach (who else uses the changed code) and severity (how bad and how reversible a failure is), not diff size. You may raise a depth the brief or the `--focus` text names, never lower it. The Completion boxes, `Decided:` and Needs the user always apply.
 
 - Light, for a local, reversible change (one module, no shared users, nothing that acts outside): the diff, the gate result, and whether the tests test something real.
 - Standard, the default: the list below.
-- Deep, for shared code (common libraries, defaults, config, CI, the skills, the board's state) or an action hard to undo (send, restart, merge, delete, clean, migrate): the list with its blast radius check, and require a test that the action does not fire when it shouldn't.
+- Deep, for shared code (common libraries, defaults, config, CI, the skills, the board's state) or an action hard to undo (send, restart, merge, delete, clean, migrate): the list, and for such an action require a test that it does not fire when it shouldn't.
 
 The list:
 
@@ -36,10 +36,10 @@ The list:
 - Failure paths: empty or missing input, errors (also swallowed ones), a second or concurrent run, work still running after a cleanup, clear or dispose, Windows against Linux.
 - Test the tests: would each new test fail on the old code? Watch for assertions that can't fail.
 - In skills and agent instructions, wording that could be shorter.
-- Then the others' opinions (blind first): the PR's comments and reviews (`gh pr view <pr> --comments`), and with `review-bots` in `BRAID.md` the bots' threads and the worker's replies; a promised fix not made or a wrong dismissal is a finding.
+- Then read the others' opinions (Blind first): the PR's comments and reviews (`gh pr view <pr> --comments`), and with `review-bots` in `BRAID.md` the bots' threads and the worker's replies; a promised fix not made or a wrong dismissal is a finding.
 - A code finding names the input and the wrong result. An unconfirmed likely blocker stays Blocking, marked so, unless a run disproves it; weaker suspicions go in Suggestions as "unverified".
 - Skip style and preexisting problems; list a repeated problem once with all its places; say what you could not check.
-- Beyond that re-run of a Verified claim, run code only to confirm a suspicion. CI results on the PR are the evidence (`gh pr checks <pr>`); with `ci: none` in `BRAID.md`, run the gate once at the head commit.
+- Beyond that re-run of a Verified claim, run code only to confirm a suspicion. Rely on CI for the full suite (`gh pr checks <pr>`); run the gate or targeted tests only to check a specific claim; with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
 **Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
@@ -49,11 +49,11 @@ The list:
 
 ## Re-check
 
-With `Re-check: review the commits since <sha>.` and the earlier blocking findings:
+After Start, the whole PR is judged as above; the delta only comes first:
 
-1. Blind pass: read the commits since `<sha>` and look for new problems before anything else.
-2. Check each earlier finding against the code, fixed or not, whatever the worker said; only then read its replies and the PR comments.
-3. Report each earlier finding as fixed or not fixed, and mark new findings "(blind pass)".
+1. Blind pass: read the commits since `<sha>` and look for new problems before reading any opinion.
+2. Check each earlier finding against the code, whatever the worker said; only then read its replies and the PR comments.
+3. In the PR comment, list each earlier finding as fixed or not fixed (any not fixed is blocking), and mark new findings "(blind pass)".
 
 ## Report
 
