@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-02T07:01:49.811Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-02T08:18:35.125Z",
+      "by": "user",
+      "text": "Fast lane into 0092 as a fix-coordinator subagent; the per-strand reset replaced by a size valve (in the package). Both inside the experiment below."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-02T08:18:35.126Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
