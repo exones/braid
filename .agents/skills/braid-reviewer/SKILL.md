@@ -15,13 +15,22 @@ Review someone else's PR with fresh eyes, report once, and stop.
 
 ## Check
 
+Set the depth by blast radius: reach (who else uses the changed code) and severity (how bad and how reversible a failure is), not diff size. You may raise a depth the brief names, never lower it.
+
+- Light, for a local, reversible change (one module, no shared users, nothing that acts outside): the diff, the gate result, and whether the tests test something real.
+- Standard, the default: the list below.
+- Deep, for shared code (common libraries, defaults, config, CI, the skills, the board's state) or an action hard to undo (send, restart, merge, delete, clean, migrate): the list with its blast radius check, and require a test that the action does not fire when it shouldn't.
+
+The list:
+
 - Each Completion box: met or not, and where in the diff, judged against its `Proof:` line (a brief written before proof lines: against the box): the evidence must be what the line names, not just present.
 - Evidence: re-run at least one claim under the report's `## Verified` yourself; treat anything under `## Assumed or not checked` as open.
-- Review bots (`review-bots` in `BRAID.md`): read their threads and the worker's replies (`gh pr view <pr> --comments`); a promised fix not made or a wrong dismissal is a finding.
+- Review bots (`review-bots` in `BRAID.md`): read their threads and the worker's replies (`gh pr view <pr> --comments`); a promised fix not made or a wrong dismissal is a finding. Read them, and any existing review, after forming your own findings, and mark findings that came from them.
 - Focus first: correctness, unsafe behavior, missing tests on risky paths, tests weakened or deleted, and scope creep.
 - Read around the diff: whole changed functions, their callers, docs and decisions made stale.
+- Blast radius: for each changed piece other code shares (a common library, cache, base class or default), count its users outside the item, compare old and new behaviour on edge cases (zero, infinite, cancelled, finished, failed) against the old code, and say what changes for those users: results, errors, cancellation, timing, threads, memory, speed. A wide change with no measured benefit for the item's goal is scope: ask to split it.
 - Docs: check the docs from `docs` in `BRAID.md` (without it, `README.md` and `docs/`); with the brief's docs box, a doc the PR leaves untrue or incomplete fails it.
-- Failure paths: empty or missing input, errors (also swallowed ones), a second or concurrent run, Windows against Linux.
+- Failure paths: empty or missing input, errors (also swallowed ones), a second or concurrent run, work still running after a cleanup, clear or dispose, Windows against Linux.
 - Test the tests: would each new test fail on the old code? Watch for assertions that can't fail.
 - In skills and agent instructions, wording that could be shorter.
 - A code finding names the input and the wrong result. An unconfirmed likely blocker stays Blocking, marked so, unless a run disproves it; weaker suspicions go in Suggestions as "unverified".
