@@ -47,6 +47,14 @@ The list:
 
 **Needs the user:** judge the change against the [stop cases](../braid/references/stop-cases.md) yourself, not from the worker's report, and give the evidence (file and line, or command output) for each case you name. The user reads this line without the rest of the review: say what it is about, then what is needed.
 
+## Re-check
+
+With `Re-check: review the commits since <sha>.` and the earlier blocking findings:
+
+1. Blind pass: read the commits since `<sha>` and look for new problems before anything else.
+2. Check each earlier finding against the code, fixed or not, whatever the worker said; only then read its replies and the PR comments.
+3. Report each earlier finding as fixed or not fixed, and mark new findings "(blind pass)".
+
 ## Report
 
 1. Post one PR comment with `gh pr comment <pr> --body-file <file>`; keep the file in `~/.braid/artifacts/<repo>/<braid number>/`, never in the repository:

@@ -71,8 +71,8 @@ Every item has one `tier:` label; pick the lowest that fits. The tier decides th
 | Tier | Typical work | Review |
 | --- | --- | --- |
 | S | Small script, doc, config, or contained fix | Coordinator reads the diff |
-| M | Normal feature | Independent reviewer comments on the PR |
-| L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, again after fixes that substantially change failure or recovery behavior; the brief lists failure modes and required regression tests |
+| M | Normal feature | Independent reviewer comments on the PR; a fresh one re-checks after blocking fixes |
+| L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, and a fresh one re-checks after blocking fixes; the brief lists failure modes and required regression tests |
 
 ## Who merges
 
