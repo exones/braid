@@ -7,11 +7,15 @@ description: Review one braid item's PR independently - check it against its bra
 
 Review someone else's PR with fresh eyes, report once, and stop.
 
+## Blind first
+
+The review is independent. Form your findings from the brief, the diff and the code before reading anyone else's opinion of the PR: PR comments and review threads, bot reviews, and the worker's claims beyond its report's evidence. Only then read them, check each against your findings, and mark findings that came from them, for example "(from review bot)".
+
 ## Start
 
 1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check after fixes, "commits since `<sha>`".
 2. Work in the checkout your host gave you: `git fetch`, then `git checkout --detach origin/<base branch>` and read the braid's preset with `braid autonomy <number>` (from the base branch, so the PR can't loosen the preset it is judged by), then `git checkout --detach <head commit>`, and confirm with `git rev-parse HEAD`. If that fails or shows another commit, say so as your report and stop. If `gh pr view <pr> --json headRefOid` shows the PR has moved on, review the given head commit and say so in the report.
-3. Read `BRAID.md` (`gate`, `ci`), `AGENTS.md` or `CLAUDE.md`, the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff (`gh pr diff <pr>`; for a re-check also `git diff <sha> <head commit>`).
+3. Read `BRAID.md` (`gate`, `ci`), `AGENTS.md` or `CLAUDE.md`, the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; for a re-check also `git diff <sha> <head commit>`).
 
 ## Check
 
@@ -25,7 +29,6 @@ The list:
 
 - Each Completion box: met or not, and where in the diff, judged against its `Proof:` line (a brief written before proof lines: against the box): the evidence must be what the line names, not just present.
 - Evidence: re-run at least one claim under the report's `## Verified` yourself; treat anything under `## Assumed or not checked` as open.
-- Review bots (`review-bots` in `BRAID.md`): read their threads and the worker's replies (`gh pr view <pr> --comments`); a promised fix not made or a wrong dismissal is a finding. Read them, and any existing review, after forming your own findings, and mark findings that came from them.
 - Focus first: correctness, unsafe behavior, missing tests on risky paths, tests weakened or deleted, and scope creep.
 - Read around the diff: whole changed functions, their callers, docs and decisions made stale.
 - Blast radius: for each changed piece other code shares (a common library, cache, base class or default), count its users outside the item, compare old and new behaviour on edge cases (zero, infinite, cancelled, finished, failed) against the old code, and say what changes for those users: results, errors, cancellation, timing, threads, memory, speed. A wide change with no measured benefit for the item's goal is scope: ask to split it.
@@ -33,6 +36,7 @@ The list:
 - Failure paths: empty or missing input, errors (also swallowed ones), a second or concurrent run, work still running after a cleanup, clear or dispose, Windows against Linux.
 - Test the tests: would each new test fail on the old code? Watch for assertions that can't fail.
 - In skills and agent instructions, wording that could be shorter.
+- Then the others' opinions (blind first): the PR's comments and reviews (`gh pr view <pr> --comments`), and with `review-bots` in `BRAID.md` the bots' threads and the worker's replies; a promised fix not made or a wrong dismissal is a finding.
 - A code finding names the input and the wrong result. An unconfirmed likely blocker stays Blocking, marked so, unless a run disproves it; weaker suspicions go in Suggestions as "unverified".
 - Skip style and preexisting problems; list a repeated problem once with all its places; say what you could not check.
 - Beyond that re-run of a Verified claim, run code only to confirm a suspicion. CI results on the PR are the evidence (`gh pr checks <pr>`); with `ci: none` in `BRAID.md`, run the gate once at the head commit.
@@ -53,8 +57,9 @@ The list:
    **Blocking:** numbered findings, each with file, line and what must change; or "None".
    **Suggestions:** optional improvements; or "None".
    **Needs the user:** `none`, or per case `<key>: <what it is about, what is needed, the evidence>`.
+   **Blind first:** yes, or what you read before your own findings.
    ```
 
-2. End with your report as your last chat message: blocking or not, the Needs the user line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
+2. End with your report as your last chat message: blocking or not, the Needs the user line, the Blind first line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
 
 Never commit, push, edit, merge or approve.
