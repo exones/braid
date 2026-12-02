@@ -1,0 +1,25 @@
+{
+  "code": "q-rc3e",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Speed ideas from the other project's PM (inbox atuc): where do they go?",
+  "context": "Another project's PM observed that small, already-diagnosed fixes run as plain subagent PRs land in hours, while comparable fixes through braids took days. Causes it names (inferred): handoff layers, two merges and CI rounds, review rounds per strand, paperwork per step, huge coordinator contexts (one coordinator thread of about 1,400 items; slow wakes that burned the weekly usage, and the limit pauses that followed stopped all braids for a day or more), one worker at a time.\nIdea A: a PM fast lane, where a small diagnosed fix (one PR, under a day, files named) goes to a subagent with a PR into main plus one independent review, marked not checked live.\nIdea B: a fresh coordinator thread at each strand boundary, starting from the brief, report and log.\nThe PM recommends option B: A is the same direction as 0092's light path for small items; B is a separate change to how coordinators run, and likely the bigger saving on usage.",
+  "options": [
+    "both into 0092 (shorter skills), outlined there now",
+    "A into 0092, B as its own new outline braid",
+    "just keep them in the inbox for now"
+  ],
+  "words": "funny planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-02T07:01:49.811Z",
+      "by": "pm"
+    }
+  ]
+}
