@@ -1,0 +1,25 @@
+{
+  "code": "q-46us",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Change direction: the board drives, short fresh agent sessions decide?",
+  "context": "After web research on long-running agent work, the PM's view: braid's parts are mostly right (briefs as specs, an independent reviewer, logs and checkpoints as handoffs, the board as durable state, the user deciding), but it runs them as long-lived agent threads. The coordinator and PM threads live for days or weeks, reload a growing history on every wake, relay messages and wait on things code could do. The proposal: the board (code) becomes the orchestrator and holds the loop (what's next, waits for CI, routes questions to the user directly, merges on green where the preset allows, hold and resume). Coordinator and PM become roles played by short fresh sessions, started by the board at each decision point (plan, accept a strand, answer a question, check live), from the brief, report, log and plan file. Small, already-diagnosed fixes take a fast lane: one subagent PR plus one review. Steps: fast lane and a fresh coordinator per strand first (cheap, measurable), then move the loop into the board (0094 already starts that), measuring time and tokens per item before and after.",
+  "options": [
+    "outline it now, starting with a design spike",
+    "only idea B first (fresh coordinator per strand), then decide",
+    "talk it through more first"
+  ],
+  "words": "humble island",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-02T07:19:00.146Z",
+      "by": "pm"
+    }
+  ]
+}
