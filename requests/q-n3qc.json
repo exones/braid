@@ -1,0 +1,26 @@
+{
+  "code": "q-n3qc",
+  "item": "0104",
+  "kind": "plan",
+  "text": "Approve the plan of 0104 Fast fixes and bounded threads",
+  "context": "Project braid, programme pm/autonomous-dev-machine, experiment P45. Braid 0104 \"Fast fixes and bounded threads\" is the PM's change spec as a goal with six strands, planned only (no worker starts until the PM's go): A `braid pr wait <n>` (block until a head's checks finish; exits 0 green, 1 failed, 2 no answer, 3 timeout, 4 moved head; tier M), B fast lane launch (`braid launch --role fix`, a cap of 3 per PM, the board shows a subagent fix coordinator; M), C size valve on the board (mark threads past limits.thread-items, default 3000; one handover message at a safe moment; fresh session through T3 if allowed; L), D item times (launch, PR, merge per item from existing records; M), E skills (fast-lane reference, PM section, tier row, CI wait lines, handover text; L), F docs (S). A to D are independent and run in that order; E depends on A to C; F last. Preset free with the PM-run exception line. Decisions taken in the plan: `braid pr wait` replaces sleep-and-poll loops for agents that cannot watch a PR (fix coordinators, workers); top-level coordinators keep PR watches (D91), default timeout 20 minutes; the fast lane is a tier S story labelled `fast`. Related: 0092 (its light path overlaps the fast lane; 0092 later shortens around it), 0094 (CI wait by command is not the board waiting). Planning branch plan/fast-lane-and-bounded-threads, head 2940be9e. The answer unblocks the planning PR's merge and, on a later go, strand A.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "thirsty river",
+  "by": "coordinator",
+  "thread": "mcp:launch:f15ae16e2b0b5a194a5eb55fafbdad180d52b238a29e73e225778697e344339c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-02T08:26:02.464Z",
+      "by": "coordinator"
+    }
+  ]
+}
