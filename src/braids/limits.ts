@@ -7,15 +7,17 @@ import { percent } from "./percent.js";
 
 export type Verdict = "ok" | "pause" | "unknown";
 
-/** Thresholds (percent used) and times (minutes) from BRAID.md's `limits:` key. */
+/** Thresholds (percent used) and times (minutes) from BRAID.md's `limits:` key, and the size valve's thread size (`thread-items`). */
 export interface Limits {
   readonly session: number;
   readonly weekly: number;
   readonly buffer: number;
   readonly stale: number;
+  /** `thread-items`: the T3 item count past which the board marks a coordinator or PM thread and asks it for a handover (src/board/valve.ts). */
+  readonly threadItems: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10 };
+export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10, threadItems: 3000 };
 
 /** Models billed under Cursor's "Cursor Models" (auto) pool; every other Cursor model is billed under "Other Models" (API). */
 const CURSOR_POOL = /grok|composer|auto/;
@@ -85,13 +87,14 @@ export function readLimits(root: string): Limits {
     return result;
   }
   if (found.inline !== "") {
-    throw new LimitsError(`BRAID.md: limits must be a nested key with session, weekly, buffer and stale; got: ${found.inline}`);
+    throw new LimitsError(`BRAID.md: limits must be a nested key with session, weekly, buffer, stale and thread-items; got: ${found.inline}`);
   }
-  const rules: Record<keyof Limits, { min: number; max: number; what: string }> = {
-    session: { min: 1, max: 100, what: "a percentage from 1 to 100" },
-    weekly: { min: 1, max: 100, what: "a percentage from 1 to 100" },
-    buffer: { min: 0, max: Infinity, what: "minutes, 0 or more" },
-    stale: { min: 1, max: Infinity, what: "minutes, 1 or more" },
+  const rules: Record<string, { key: keyof Limits; min: number; max: number; what: string }> = {
+    session: { key: "session", min: 1, max: 100, what: "a percentage from 1 to 100" },
+    weekly: { key: "weekly", min: 1, max: 100, what: "a percentage from 1 to 100" },
+    buffer: { key: "buffer", min: 0, max: Infinity, what: "minutes, 0 or more" },
+    stale: { key: "stale", min: 1, max: Infinity, what: "minutes, 1 or more" },
+    "thread-items": { key: "threadItems", min: 100, max: Infinity, what: "a whole number of T3 items, 100 or more" },
   };
   const mutable: Record<string, number> = result;
   for (const line of found.lines) {
@@ -101,15 +104,15 @@ export function readLimits(root: string): Limits {
     const m = /^[ \t]+([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$/.exec(line);
     const key = m?.[1] ?? "";
     if (!Object.hasOwn(rules, key)) {
-      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (session, weekly, buffer, stale)`);
+      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (session, weekly, buffer, stale, thread-items)`);
     }
     const raw = unquote((m?.[2] ?? "").replace(/[ \t]+#.*$/, ""));
-    const rule = rules[key as keyof Limits];
+    const rule = rules[key] as { key: keyof Limits; min: number; max: number; what: string };
     const value = raw === "" ? Number.NaN : Number(raw);
-    if (!Number.isFinite(value) || value < rule.min || value > rule.max) {
+    if (!Number.isFinite(value) || value < rule.min || value > rule.max || (rule.key === "threadItems" && !Number.isInteger(value))) {
       throw new LimitsError(`BRAID.md: limits.${key} must be ${rule.what}; got: ${raw === "" ? "nothing" : raw}`);
     }
-    mutable[key] = value;
+    mutable[rule.key] = value;
   }
   return result;
 }

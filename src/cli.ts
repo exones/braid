@@ -24,6 +24,8 @@ import { checkThread, ThreadRefusal } from "./commands/thread-check.js";
 import { launchCommand } from "./commands/launch.js";
 import { acceptCommand } from "./commands/done.js";
 import { waitCommand } from "./commands/wait.js";
+import { prWaitCommand } from "./commands/pr-wait.js";
+import { timesCommand } from "./commands/times.js";
 import { factsCommand, recapCommand } from "./commands/facts.js";
 import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand, requestsCommand, reviewCommand, withdrawCommand } from "./commands/requests.js";
 import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
@@ -67,6 +69,8 @@ export function helpText(version: string): string {
     "  decisions <id> [--since <date, ISO time or sha>]  List the Decided: log entries of a braid and its strands (or of one strand) and their requests, waits aside, answered by you or the PM (from braid-requests), oldest first; --since <YYYY-MM-DD> keeps that day and later, a time (2026-11-20T14:00Z) or a commit only what came after",
     "  accept <id> [--head <sha>] [--merge [--preset]]  Accept an item after checks: records the acceptance on braid-requests and commits nothing on the PR's branch; the item is Done once its PR merged. A strand after its merge (--merge merges the reviewed head first; --preset makes it a merge under the braid's autonomy preset, refused unless the preset's merge value allows this PR; the BRAID.md merge-gate command, if any, runs last and a non-zero exit refuses the merge; --log adds a braid log entry on the braid branch), a story or final PR at its reviewed head (--merge merges that head; --review <url> names the review comment; the acceptance is also posted on the PR). From braid 0091 (BRAID.md evidence-from) refused when report.md lacks ## Verified or ## Assumed or not checked, or either is empty. Refused, naming them, while a request the user can see is open on the item (asked of the user, forwarded or asked by the PM); withdraw a stale one with its reason",
     "  wait <number> [--timeout <minutes> | --once]  Wait for the braid branch's CI (reads only): each check is answered by the newest commit from the tip down to the newest one outside braids/ and epics/ that has a run for it (else a merge commit's second parent), and a cancelled run stays pending while a newer commit may still run it: exit 0 green, 1 a ci check failed (as soon as one is seen), 2 no run within 5 minutes or an error, with ci: all every reported check is waited for after a 2-minute start grace, 3 still running when --timeout (minutes, default 30) is up: call again; --once reads once and never waits",
+    "  pr wait <number> [--head <sha>] [--timeout <minutes>]  Wait for every check on a PR's head to finish, in one call instead of a sleep-and-poll loop (reads only, by gh, every 15 s; prints one line per check, the BRAID.md ci names first): exit 0 all passed, 1 one failed, 2 no answer (an error, a closed PR, no check within 5 minutes), 3 still running when --timeout (minutes, default 30) is up: call again, 4 the head moved (or is not --head, the reviewed head)",
+    "  times [<number>]            How long each item took, from the records braid keeps: its start (braid start or braid launch --role worker, on braid-requests), its PR opened and merged (GitHub) and its acceptance, as spans from the start, with the medians; a braid number keeps that braid and its strands (reads only)",
     "  gate [--no-wait]            Run BRAID.md's gate command in this checkout, at most two at once on this machine: with both slots held it says who holds them and waits (--no-wait: exit 75 instead); exits with the command's code",
     "  facts <pr>                  The stop-case diff facts of a PR (dependency, process, deleted tests, skip markers, size), each with its case, and the BRAID.md merge-gate, if any, with whether it runs on this PR's merge",
     "  recap <id>                  A draft recap and braid log line from report.md, the Decided: entries and answered requests, the PR (head, checks) and the facts, to edit",
@@ -86,7 +90,7 @@ export function helpText(version: string): string {
     "  inbox drop <entry>... --why <reason>  Drop entries with a reason",
     "  inbox reopen <entry>        Bring a dropped or taken entry back to open (why and into removed, passed 0)",
     "  clean [<number>|<id>] [--yes]  Remove worktrees and local branches of merged items (a dry run without --yes; forces only a recorded subagent's t3/ branch whose tip is the PR head or on origin; keeps what the main checkout, this one or a running thread uses)",
-    "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders and nudges; --demo: sample data, never pauses, --demo-not-ready: a project with problems; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
+    "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders, nudges and the long-thread handover asks; --demo: sample data, never pauses, --demo-not-ready: a project with problems; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
     "  board service <sub>         Windows: the board as a Task Scheduler task of yours, started at logon, again every 5 minutes if it stopped, no window: install [--port <n>, default 8765] [--host tailscale] (from your checkout), remove, stop (disables the task, so it stays stopped) and start (enables and runs it), restart [stop, start and restart take --if-installed: nothing when no task], status (state, last result (the previous run's while it runs, shown as previous run:), port, address, the running board's version against this one or busy, the acting leases it and other boards hold, its log ~/.braid/board-<port>.log); elsewhere it points to the systemd recipe in docs/board.md",
     "  notify [setup|test|off]     Phone pushes from the running board over ntfy: setup [--topic <t>] [--server <url>] [--new-topic] once per machine, test sends a push, then one it clears, off stops them; alone: the state (token only from BRAID_NTFY_TOKEN)",
     "  notify send <line> --thread <id>  The PM's own push, sent at once without the board: the line (200 characters at most), opening the thread (--programme <slug>; a newer line of a programme replaces the older; off, not set up or a failed send: says why, exit 0)",
@@ -349,6 +353,26 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
+  if (argv[0] === "pr") {
+    // As `braid wait`: the exit code is the answer, so an error is 2 (no answer), never 1 (a check failed).
+    try {
+      if (argv[1] !== "wait") {
+        throw new UsageError("usage: braid pr wait <number> [--head <sha>] [--timeout <minutes>]");
+      }
+      const out = await prWaitCommand(findRoot(process.cwd()), argv.slice(2));
+      process.stdout.write(out.stdout);
+      process.exitCode = out.code;
+    } catch (error) {
+      if (error instanceof UsageError || error instanceof FormatError) {
+        process.stderr.write(`error: ${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}
+`);
+        process.exitCode = 2;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
   if (argv[0] === "gate") {
     try {
       process.exitCode = await gateCommand(findRoot(process.cwd()), argv.slice(1));
@@ -424,9 +448,9 @@ async function main(argv: readonly string[]): Promise<void> {
     }
     return;
   }
-  if (argv[0] === "status" || argv[0] === "next" || argv[0] === "start" || argv[0] === "clean" || argv[0] === "accept" || argv[0] === "facts" || argv[0] === "recap" || argv[0] === "handover" || argv[0] === "review") {
+  if (argv[0] === "status" || argv[0] === "next" || argv[0] === "start" || argv[0] === "clean" || argv[0] === "accept" || argv[0] === "facts" || argv[0] === "recap" || argv[0] === "handover" || argv[0] === "review" || argv[0] === "times") {
     try {
-      const run = argv[0] === "status" ? statusCommand : argv[0] === "next" ? nextCommand : argv[0] === "start" ? startCommand : argv[0] === "accept" ? acceptCommand : argv[0] === "facts" ? factsCommand : argv[0] === "recap" ? recapCommand : argv[0] === "handover" ? handoverCommand : argv[0] === "review" ? reviewCommand : cleanCommand;
+      const run = argv[0] === "times" ? async (root: string, args: readonly string[]) => timesCommand(root, args) : argv[0] === "status" ? statusCommand : argv[0] === "next" ? nextCommand : argv[0] === "start" ? startCommand : argv[0] === "accept" ? acceptCommand : argv[0] === "facts" ? factsCommand : argv[0] === "recap" ? recapCommand : argv[0] === "handover" ? handoverCommand : argv[0] === "review" ? reviewCommand : cleanCommand;
       process.stdout.write(await run(findRoot(process.cwd()), argv.slice(1)));
     } catch (error) {
       if (error instanceof UsageError || error instanceof GitError) {

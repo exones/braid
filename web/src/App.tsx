@@ -699,6 +699,15 @@ function Warn({ children }: { children: ReactNode }) {
   return <div role="status" className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] leading-snug text-amber-900">{children}</div>;
 }
 
+/** The size valve's mark (docs/board.md, "Long threads"): the coordinator's or PM's thread is past `limits.thread-items`. */
+function LongThread({ text }: { text: string }) {
+  return (
+    <div role="status" data-long-thread title="The board asks this thread for its handover at a safe moment, then starts it again in a fresh context" className="mt-1.5 rounded-md border-l-[3px] border-violet-500 bg-violet-50 px-1.5 py-1 text-[12.5px] leading-snug text-violet-900">
+      <span aria-hidden>🧵</span> {text}
+    </div>
+  );
+}
+
 interface Launched {
   readonly link: string | null;
   readonly warning: string | null;
@@ -1054,6 +1063,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
         </div>
       )}
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
+      {(braid.long ?? null) !== null && <LongThread text={braid.long ?? ""} />}
       <div className="mt-2 flex min-h-6 items-center justify-end gap-1.5">
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
         <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" ? braid.start : null} onLaunched={setLaunched} />
@@ -2227,6 +2237,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.error === null && p.hold === null && <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>}
+      {(p.long ?? null) !== null && <LongThread text={p.long ?? ""} />}
       <div className="mt-2 flex flex-wrap gap-1">
         <PmThread p={p} />
         <OnlyThese p={p} />

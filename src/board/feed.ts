@@ -6,6 +6,7 @@ import type { Sources } from "../commands/board.js";
 import type { Github } from "./github.js";
 import { deriveBoard, type BoardData, type StartContext } from "./model.js";
 import { readInputs } from "./inputs.js";
+import { markLong } from "./valve.js";
 import type { ReadSignals } from "./signals.js";
 import type { T3 } from "./t3.js";
 
@@ -43,7 +44,8 @@ export async function readSnapshot(src: Sources, fetch: boolean): Promise<Snapsh
       const limits = src.limits?.(threads, sig.pauses ?? new Map()) ?? null;
       const { board: b, alarms } = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits);
       sig.commit(alarms);
-      return b;
+      const sizes = src.valve?.() ?? null;
+      return sizes === null ? b : markLong(b, threads, sizes.limit, sizes.records);
     });
     return { ok: true, braids, github: gh, t3: threads, sig, start, board };
   } catch (error) {

@@ -20,6 +20,7 @@ import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard 
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { nudger } from "../board/nudge.js";
 import { reminder } from "../board/remind.js";
+import { readValve, valve, type ValveRecords } from "../board/valve.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
@@ -38,6 +39,7 @@ import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/reque
 import { openItemRequests } from "../board/record.js";
 import { boardAnswer, boardRequest } from "./requests.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
+import { readLimits } from "../braids/limits.js";
 import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
@@ -104,6 +106,8 @@ export interface Sources {
   readonly live?: { stale(): void; subscribe(refresh: () => void): () => void };
   /** What BRAID.md says about the main branch and the coordinator's model. */
   start(): StartContext;
+  /** The size valve's limit (`limits.thread-items`) and records (`.braid/threads.json`), for the long-thread marks; absent: no marks. */
+  valve?(): { readonly limit: number; readonly records: ValveRecords } | null;
   /** The providers' usage against their thresholds, from T3's caches (no `t3` call); absent: not shown. */
   limits?(t3: T3, pauses: ReadonlyMap<string, Pause>): LimitsView | null;
   /** The open inbox entries; `fetch` (the Refresh button) fetches `braid-inbox` from origin first. */
@@ -614,6 +618,13 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
     limits: (threads, pauses) => readLimitsView(root, threads, pauses),
+    valve: () => {
+      try {
+        return { limit: readLimits(root).threadItems, records: readValve(root) };
+      } catch {
+        return null; // a BRAID.md limits error is shown by the limits view
+      }
+    },
     // An item page is asked for only after a good read, so the working tree's files are there already.
     tree: (item) => (item.source === null && seen !== undefined ? seen : treeOf(root, item)),
     watch: join(root, "braids"),
@@ -662,9 +673,9 @@ export function limitsLine(mode: "demo" | "off" | "on"): string {
     return "Limits: shown only (demo: nothing is paused)";
   }
   if (mode === "off") {
-    return "Limits: shown only (--no-pause: the board pauses and resumes nothing, and sends no wake, reminder or nudge)";
+    return "Limits: shown only (--no-pause: the board pauses and resumes nothing, and sends no wake, reminder, nudge or handover ask)";
   }
-  return "Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders and nudges)";
+  return "Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and handover asks)";
 }
 
 export function boardNotifier(root: string): (board: BoardData) => void {
@@ -1530,7 +1541,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         t3,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(waker(t3), reminder(t3), nudger(t3)),
+        wake: steps(waker(t3), reminder(t3), nudger(t3), valve({ t3, mcp: () => signedIn?.client() ?? null, limit: (root) => readLimits(root).threadItems })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {

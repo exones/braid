@@ -65,6 +65,8 @@ export interface Programme {
   readonly seen: string | null;
   /** `plan unreadable: line 4: …`; null when the plan parsed. */
   readonly error: string | null;
+  /** The size valve's mark when the PM thread is past `limits.thread-items` (src/board/valve.ts); absent otherwise. */
+  readonly long?: string | null;
 }
 
 export interface ProgrammeResume {
