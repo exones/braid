@@ -67,7 +67,7 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 
    The `## Autonomy` line doesn't change the preset's `merge:`; the front-matter key does. So every ask reaches you first and strands merge without the user; stories and final PRs merge once your live check passed, unless the project's `AGENTS.md` keeps `main` the user's: then they stay `ready to merge` for the digest, and your go is never a merge into `main`.
 5. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
-6. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread.
+6. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop).
 7. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
 
 ## Answering coordinators: you are the user's proxy
