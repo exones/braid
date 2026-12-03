@@ -1,0 +1,24 @@
+{
+  "code": "q-f4j0",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Start F10 (worker pre-PR self-check) as a fast lane?",
+  "context": "Worker pre-PR self-check (proposed fast lane F10). An analysis of 169 blocking review findings across 80 recent PRs (braid and the other project) found that most fall into a few kinds a worker could catch itself before opening a PR:\n- claims in the report not supported by their source: 37%;\n- docs or skills left untrue: 14%;\n- Completion boxes not proven: 9%;\n- untested failure paths: 7%;\n- contradicting an earlier decision: 5%.\n\nPRs average about one blocking round, about 45 minutes each, and one research braid needed 21 rounds across 8 strands.\n\nProposal: a 7-line self-check in the braid-worker skill, which replaces the scattered existing lines rather than adding to them:\n1. re-open every source you cite;\n2. search for every changed term;\n3. prove each Completion box;\n4. list the failure inputs and test each one;\n5. check every caller and older version;\n6. read the decisions for the area;\n7. run the gate from a clean worktree and scan the diff for private data.\n\nThe reviewer stays exactly as strict. We measure blocking rounds per PR before and after. It's a skill change, so the user merges it.",
+  "options": [
+    "Yes, start it",
+    "Not now"
+  ],
+  "words": "jolly planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T14:41:23.271Z",
+      "by": "pm"
+    }
+  ]
+}
