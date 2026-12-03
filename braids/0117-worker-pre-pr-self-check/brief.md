@@ -1,5 +1,5 @@
 ---
-id: '0116'
+id: '0117'
 title: "Worker pre-PR self-check"
 status: To Do
 labels: ["kind:story", "tier:S", "fast"]
@@ -9,7 +9,7 @@ delivery: epic
 
 ## Goal
 
-Workers catch most blocking review findings themselves, before the PR: one short pre-PR self-check in the braid-worker skill, run before opening or updating the PR. The user, 2026-12-03, approved this for all projects. Every worker in every project that runs braid reads this skill, so it must stay short: the checklist replaces the scattered lines that cover parts of it, and the skill ends up no longer than today (2790 words, `wc -w` on `main` at 6486d02b), ideally shorter.
+Workers catch most blocking review findings themselves, before the PR: one short pre-PR self-check in the braid-worker skill, run before opening or updating the PR. The user, 2026-12-03, approved this for all projects. Every worker in every project that runs braid reads this skill, so it must stay short: the checklist replaces the scattered lines that cover parts of it, and the skill ends up no longer than today (2804 words, `wc -w` on `main` at 6486d02b), ideally shorter.
 
 Expected size: about 40 to 90 changed lines in 4 to 6 files, all skills and docs.
 
@@ -50,7 +50,7 @@ PRs average about one blocking round of about 45 minutes; one research braid nee
 2. **Replace, don't add.** Lines that already cover parts of 1, 3, 5 and 7 (the **Evidence** rule, the proof lines, **Impact**, the gate line, "Deliver" step 0, the follow-ups) shrink to what the checklist doesn't say, and point to it from where they were. Keep what only those lines carry (the `Measured:`/`Found:` log labels, the `Proof:` line format, readiness tables, report.md's `## Verified` / `## Assumed or not checked` headings, which `braid accept` and `braid check` read). Report the skill's word count (`wc -w`) before and after; after must not exceed before.
 3. **Every pointer stays true.** Other skills and docs that name a worker-skill rule by its place (for example braid-pm's "the evidence rule (braid-worker, "Work")") still find it.
 4. `.agents/skills/braid-reviewer/SKILL.md`: one line: the worker has run the pre-PR self-check; the reviewer still checks everything, with no lighter bar.
-5. `docs/decisions.md`: a `D0116.1` row per the Numbering paragraph (the checklist, replacing the scattered lines, the reviewer keeps its full bar), with the analysis numbers as the reason, and its dated line in `docs/decisions-history.md`'s decision log.
+5. `docs/decisions.md`: a `D0117.1` row per the Numbering paragraph (the checklist, replacing the scattered lines, the reviewer keeps its full bar), with the analysis numbers as the reason, and its dated line in `docs/decisions-history.md`'s decision log.
 
 ## Already decided
 
@@ -74,7 +74,7 @@ PRs average about one blocking round of about 45 minutes; one research braid nee
   Proof: `wc -w .agents/skills/braid-worker/SKILL.md` on `main` (6486d02b) and on the PR head, both numbers in report.md's Verified section.
 - [x] The braid-reviewer skill says the worker ran the self-check and the reviewer still checks everything
   Proof: the one-line diff of `.agents/skills/braid-reviewer/SKILL.md`.
-- [x] `D0116.1` is in `docs/decisions.md` with the analysis numbers as its reason, and its line in the decision-history log
+- [x] `D0117.1` is in `docs/decisions.md` with the analysis numbers as its reason, and its line in the decision-history log
   Proof: the diff of both files.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
@@ -85,4 +85,4 @@ PRs average about one blocking round of about 45 minutes; one research braid nee
 
 ## Plan
 
-Add the seven-point self-check to the braid-worker skill, shrink the lines it covers (Impact removed, Evidence, proof line, gate line, step 0), add one reviewer line, add D0116.1 and its log line; check word count and docs gate.
+Add the seven-point self-check to the braid-worker skill, shrink the lines it covers (Impact removed, Evidence, proof line, gate line, step 0), add one reviewer line, add D0117.1 and its log line; check word count and docs gate.

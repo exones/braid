@@ -1,4 +1,4 @@
-# Report: Worker pre-PR self-check (0116)
+# Report: Worker pre-PR self-check (0117)
 
 ## What changed
 
@@ -8,7 +8,7 @@
   - **Evidence**, the proof line, the gate line, step 0 and the follow-ups: shortened or pointed to the self-check, keeping `Measured:`/`Found:`, the `Proof:` format, readiness tables and the `## Verified` / `## Assumed or not checked` headings.
   - A few unrelated sentences were tightened (the polling, output and log lines, one stand-up sentence, the `Tried:` log example, the "Trust what you checked" habit) to pay for the checklist's words.
 - `.agents/skills/braid-reviewer/SKILL.md`: one line, the worker has run the self-check, the reviewer still checks everything.
-- `docs/decisions.md` D0116.1 and `docs/decisions-history.md` decision-log line, with the analysis numbers as the reason.
+- `docs/decisions.md` D0117.1 and `docs/decisions-history.md` decision-log line, with the analysis numbers as the reason.
 
 ## Why
 
@@ -29,7 +29,7 @@ Every worker in every project reads the skill: the checklist adds one pass befor
 
 ## Verified
 
-- Word count: `wc -w` of the worker skill on `main` (6486d02b) is 2804 here (the coordinator's 2790 came from a different counter); on the PR head 2804, so not longer.
+- Word count: `wc -w` of the worker skill on `main` (6486d02b) is 2804 here (the brief's first 2790 was measured on the earlier `main` 2f185e4c); on the PR head 2804, so not longer.
 - `braid check`: `braids OK: 107 braids, 222 strands`.
 - `pwsh -NoProfile -File scripts/Test-DocsGate.ps1`: exit 0, `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=1669`.
 - Diff: `git diff main -- .agents docs` shows the checklist, the reviewer line and both decision files.
@@ -38,6 +38,6 @@ Every worker in every project reads the skill: the checklist adds one pass befor
 
 - assumed: the full gate (`npm run verify`) was not run on purpose in this fast lane; CI runs it.
 - assumed: the 169 findings and percentages are the brief's analysis; I did not redo them.
-- Found: braid number 0116 is used by two braids (see the log), so `braid view 0116` shows the other one.
+- Found: braid number 0116 was also taken by an earlier braid (PM context reset as a BRAID.md setting), so `braid view 0116` showed the other one. The coordinator renumbered this braid to 0117 (branch, folder, decision D0117.1).
 
-Needs the user: one of the two 0116 braids needs a new number.
+Needs the user: none.
