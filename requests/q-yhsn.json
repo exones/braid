@@ -1,0 +1,23 @@
+{
+  "code": "q-yhsn",
+  "item": "0087/D",
+  "kind": "review",
+  "text": "review PR #463 at 5079060",
+  "context": "Project: braid (the braid CLI and its agent skills), programme autonomous-dev-machine, braid 0087 (Lighter local gates: a step runs only its tests).\nItem: 0087/D (Docs: Lighter local gates: a step runs only its tests), the braid's last strand. BRAID.md's single gate line becomes a gate section with two keys: worker (the targeted tests a worker runs before any PR it opens) and braid (what runs before the braid's PR into main; here none, relying on CI). BRAID.md also says CI checks are waited on for every PR before review results are acted on and before any merge. braid gate reads both the old single line and the new section; braid gate --braid with none runs nothing and exits 0. The braid and braid-worker skills gain one rule for waiting on long commands: wait once, about twice the usual time, no polling, report a hang. The project docs describe the quick and full gates as they now are.\nPR #463 goes into the braid branch, not main. It changes BRAID.md and two skills, so per the project's rules the user merges it rather than the coordinator under the preset.\nChecked: cursor / grok-4.6 review, deep at the first head and three re-checks, none blocking; all four suggestions fixed except a stale quote in the strand's own report, which the coordinator corrects on the braid branch after the merge. CI green on both checks at this head. The PR diff is only 0087/D's own changes (24 files, +201/-34) after main was merged into the braid branch.\nUnblocks: the braid's final PR into main (Finish), which also waits for the PM's go and the user's merge.",
+  "words": "bright panda",
+  "by": "coordinator",
+  "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:463",
+  "pr": 463,
+  "head": "507906010e96c7f75b8322cf9fcd6d351d3b97c5",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T23:11:33.709Z",
+      "by": "coordinator"
+    }
+  ]
+}
