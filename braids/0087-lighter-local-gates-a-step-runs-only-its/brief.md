@@ -56,9 +56,9 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
   Proof: 0087/B's leak check passes in CI's full suite and fails on a deliberately leaking test; a targeted local run with global fsmonitor on adds no folders and no daemons.
 - [x] The fixtures start measurably fewer git processes, before and after in the final report
   Proof: 0087/C's count on a fixed sample of the heaviest test files, same files and same machine state before and after, plus the CI test job times before and after.
-- [ ] BRAID.md has `gate: worker` (targeted tests before any PR a worker opens) and `gate: braid` (before the braid's PR into main; here none, relying on CI) in place of `gate:`, and says CI checks are waited on for every PR before review results are acted on and before any merge (merged by the user)
+- [x] BRAID.md has `gate: worker` (targeted tests before any PR a worker opens) and `gate: braid` (before the braid's PR into main; here none, relying on CI) in place of `gate:`, and says CI checks are waited on for every PR before review results are acted on and before any merge (merged by the user)
   Proof: BRAID.md in the final PR, merged by the user; the braid CLI and skills that read `gate` still find it (0087/D's report).
-- [ ] The braid-worker and braid skills say how to wait for a long command: once, with a time limit, no polling (merged by the user)
+- [x] The braid-worker and braid skills say how to wait for a long command: once, with a time limit, no polling (merged by the user)
   Proof: the two skills in the final PR, merged by the user.
 - [x] The docs from BRAID.md `docs` describe the quick and full gates as they now are
   Proof: 0087/D's report lists each doc checked as updated or unchanged.

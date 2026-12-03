@@ -31,8 +31,14 @@ On the ten heaviest test files, the same files and the same script before and af
 - Box 3 (minutes): ticked, with the hub caveat above.
 - Box 4 (no leaks): ticked. 0087/B: with global `core.fsmonitor=true`, two heavy files run directly added +6 folders and +7 daemons before and +0/+0 after. A deliberately leaking test makes the leak check exit 1.
 - Box 5 (fewer git processes): ticked, numbers above.
-- Box 6 (BRAID.md `gate.worker` / `gate.braid` and the CI waiting rule) and box 7 (the wait-once rule in both skills): left open. Both are in place on the braid branch (PR #463), but each box says "merged by the user", and that happens with this braid's PR into main.
+- Box 6 (BRAID.md `gate.worker` / `gate.braid` and the CI waiting rule) and box 7 (the wait-once rule in both skills): ticked. Both are in this PR (0087/D, #463), and each box says "merged by the user": they hold once the user merges this PR into main, which is the only way they reach main.
 - Box 8 (docs): ticked. 0087/D's report lists each doc in BRAID.md `docs` as updated or unchanged.
+
+## Impact
+
+- Shared: `scripts/Verify.ps1` (every `npm run verify`, `verify:full`, CI and release run), `scripts/Select-Tests.ps1` (called by `Verify.ps1`), `scripts/Test-Node.ps1` (every Node test run).
+- Shared: `test/support/git-pin.ts` (imported by 64 test files and the git-setup, start and done fixtures), `test/support/done-fixtures.ts` and `start-fixtures.ts` (`world()`, `repo()`: about 29 test files).
+- Shared: `src/commands/gate.ts` (`braid gate`), `BRAID.md` and the braid and braid-worker skills, read by every braid agent here and, through the installed skills, in other projects.
 
 ## Verified
 
@@ -56,6 +62,6 @@ See `braid decisions 0087`. Main ones: run only the affected tests locally, pick
 
 ## Open
 
-- Boxes 6 and 7 close when the user merges this braid's PR into main.
+- Boxes 6 and 7 hold once the user merges this braid's PR into main.
 - Leftovers: 2026-12-03-300z and 2026-12-03-93ar (0087/C review), 2026-12-03-tl0c (0087/D).
 - The next real cut in test time is the CLI calling git less (out of scope here).
