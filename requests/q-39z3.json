@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-03T08:12:28.588Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T08:13:12.995Z",
+      "by": "pm",
+      "text": "A. Keep, measure after C",
+      "reason": "Cheap to reverse; keeps local coverage; the box gets measured after 0087/C on a quiet machine and the hub limit is written in the report, then the wording can follow the numbers"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T08:13:12.996Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
