@@ -1,0 +1,25 @@
+{
+  "code": "q-r8ak",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #461 at 7355db98 (0121 Project know-how lives in AGENTS.md)?",
+  "context": "Project braid, programme autonomous-dev-machine. Fast lane F15, braid 0121 (Project know-how lives in AGENTS.md). Why: BRAID.md had setup:, test: and shell: keys and the worker skill said to run setup first, so every worker ran it whatever its task. The user decided that how to build and test a project is project knowledge that belongs in AGENTS.md (agents read it anyway), that BRAID.md holds only what the braid system needs, and that nothing should be mandatory. The PR removes setup:, test: and shell: from BRAID.md and the BRAID.md template, adds one line to AGENTS.md (npm scripts in package.json, how one Node test file and the Pester suites run, setup details in the development doc), makes the worker skill read AGENTS.md for how to build and test and run nothing up front (old projects' keys still read as guidance), and records the decision. Checked: deep review on cursor, nothing blocking; CI green on Ubuntu and Windows at the current head; not checked live. It changes skills, AGENTS.md and BRAID.md, so the user merges it.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "tiny lion",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:461",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T21:24:19.347Z",
+      "by": "pm"
+    }
+  ]
+}
