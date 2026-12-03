@@ -1,0 +1,11 @@
+{
+  "id": "0108",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T09:45:10.987Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "branch": "braid/0108-quiet-resumes-staggered-no-wakes-for"
+    }
+  ]
+}
