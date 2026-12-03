@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-03T23:11:33.709Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-03T23:13:03.335Z",
+      "by": "pm",
+      "text": "PM recommends A: merge #463 at 50790601 into the 0087 braid branch; four review rounds not blocking, CI green; skills+BRAID.md so it's the user's merge; the final PR into main follows"
     }
   ]
 }
