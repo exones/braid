@@ -29,7 +29,7 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 ## Already decided
 
 - The user: "why do we have such heavy tests? surprising for such slim tool"; "I like 3" (run only the affected tests locally); "A" (a new braid); 2026-11-28: performance is the priority, start now rather than after 0077.
-- The user, 2026-12-02 (through the PM; box changes approved as shiny-piano-cocm): each strand behaves as if merging to main. Workers run only the quick gate (affected tests) and targeted runs locally; CI runs the full suite (`verify:full`) on every PR, the final PR included; `verify:full` stays for releases and on request. Green CI still gates every merge (D104). A test the picker misses is caught by CI, not locally.
+- The user, 2026-12-02 (through the PM; box changes approved as shiny-piano-cocm): each strand behaves as if merging to main. Strands into the braid branch run only the quick gate (affected tests) and targeted runs locally and rely on CI. Corrected by the user, 2026-12-03 ("Main gate can run before braid PR though."): a braid's final PR into main keeps its full local gate (`verify:full`), as do releases. CI runs the full suite on every PR. Green CI still gates every merge (D104). A test the picker misses is caught by CI, not locally.
 - BRAID.md says which gate a worker runs when. That is a BRAID.md change, so the user merges it (AGENTS.md): 0087/D is handed over, not merged under the preset.
 - The PM folded its CPU findings (2026-11-28) into this goal: strands B and C.
 - The user added, 2026-11-28 ("I agree with your propositions", through the PM): a rule in the braid-worker and braid skills on waiting for long commands, to cut tiny turns (each makes T3 take a git snapshot). In 0087/D, which the user merges.
