@@ -6,6 +6,13 @@
       "at": "2026-11-28T09:02:35.398Z",
       "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587",
       "branch": "braid/0087/A-the-quick-gate-runs-only-the-affected"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-03T19:22:05.797Z",
+      "head": "20b23692f5062664edbda74f755541c778fa12e7",
+      "review": "https://github.com/exones/braid/pull/442#issuecomment-7389247277",
+      "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587"
     }
   ]
 }
