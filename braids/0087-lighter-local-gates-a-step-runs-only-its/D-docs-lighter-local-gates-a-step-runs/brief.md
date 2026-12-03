@@ -38,6 +38,7 @@ Expected size: about 80 lines in 6 to 8 files.
 - This strand edits BRAID.md and two skills, which agents read: tier L, and it is handed over to the PM and the user for the merge, not merged under the preset (AGENTS.md).
 - The user decided the waiting rule (2026-11-28, through the PM: "I agree with your propositions"); its four points above are settled, only the wording and placement are the worker's.
 - No change to other skills, AGENTS.md or CLAUDE.md.
+- Skills are self-contained (#459, merged 2026-12-03): the waiting rule and any other skill text this strand adds name no braid-repository paths and no decision ids; the docs gate's skill-text rule checks it in CI on every PR touching skills, and the quick gate runs it locally. Those references go in docs/ and the decisions record instead.
 
 ## Out of scope
 
