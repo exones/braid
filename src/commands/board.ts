@@ -624,7 +624,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, notices?.run ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.run ?? t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
   return src;
 }
 

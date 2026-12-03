@@ -73,8 +73,10 @@ test("a combined send that fails records nothing and is sent, once, at the next 
   }
   await gate.flush(at(0));
   assert.deepEqual([t3.sent, warnings.length], [[], 1]);
-  const first = await gate.run("r", ["thread", "send", "th-1", "a"]);
-  assert.equal(first.queued, true, "still not delivered: not answered as sent");
+  for (const text of ["a", "b"]) {
+    assert.equal((await gate.run("r", ["thread", "send", "th-1", text])).status, 1, "told of the failure");
+  }
+  await gate.run("r", ["thread", "send", "th-1", "a"]);
   await gate.run("r", ["thread", "send", "th-1", "b"]);
   await gate.flush(at(1));
   assert.deepEqual(t3.sent, ["th-1: a | b"]);
@@ -130,4 +132,69 @@ test("a held braid's answers send nothing; after braid resume each thread gets o
     const r = Rec.loadRecord(w.root).requests.find((x: any) => x.code === code);
     assert.deepEqual([Rec.answerWoken(r), Rec.answerWoken(r, "follower")], [true, true], "recorded as delivered only after the combined message went");
   }
+});
+
+test("a failed combined send is told to every sender in it, at its next ask, then they queue again", async () => {
+  const t3 = fake();
+  const gate = noticeGate(t3.run, { flushAfterMs: 0 });
+  t3.failNext(1);
+  for (const text of ["a", "b"]) {
+    await gate.run("r", ["thread", "send", "th-1", text]);
+  }
+  await gate.flush(at(0));
+  for (const text of ["a", "b"]) {
+    const told = await gate.run("r", ["thread", "send", "th-1", text]);
+    assert.deepEqual([told.status, told.queued, told.stderr], [1, undefined, "t3 is down"], "the failure itself, not 'held'");
+  }
+  assert.equal((await gate.run("r", ["thread", "send", "th-1", "a"])).queued, true, "the ask after the failure queues again");
+});
+
+test("direct sends at once, outside the window, and counts as the thread's last message; the fallback and end-of-refresh flushes send one message", async () => {
+  const t3 = fake();
+  const gate = noticeGate(t3.run, { flushAfterMs: 0, now: () => T0 });
+  assert.equal((await gate.direct("r", ["thread", "send", "th-1", "page answer"])).status, 0);
+  assert.deepEqual(t3.sent, ["th-1: page answer"]);
+  await gate.run("r", ["thread", "send", "th-1", "wake"]);
+  await gate.flush(at(1));
+  assert.equal(t3.sent.length, 1, "inside the window after the page's message: held");
+  await gate.run("r", ["thread", "send", "th-1", "wake"]);
+  await Promise.all([gate.flush(at(2)), gate.flush(at(2))]);
+  assert.deepEqual(t3.sent, ["th-1: page answer", "th-1: wake"], "two flushes together: one message");
+});
+
+test("a notice that differs only in a percentage is the same notice (the resume ask's usage reading)", async () => {
+  const t3 = fake();
+  const gate = noticeGate(t3.run, { flushAfterMs: 0 });
+  await gate.run("r", ["thread", "send", "pm", "-"], "Resume: claude reads Session 98%. Paused braid: 0070.");
+  await gate.flush(at(0));
+  assert.equal((await gate.run("r", ["thread", "send", "pm", "-"], "Resume: claude reads Session 41%. Paused braid: 0070.")).status, 0, "told it went; not sent twice");
+  assert.equal(t3.sent.length, 1);
+});
+
+test("through the gate: a wake whose combined send failed is recorded as not delivered, retried, and delivered once", async () => {
+  const w = world();
+  writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${PM}): security always ask.\n`));
+  const t3 = fake();
+  const gate = noticeGate(t3.run, { flushAfterMs: 0 });
+  const good: any = { sig: { pauses: new Map() }, start: { main: "main", expected: null }, github: { status: { state: "ok" }, prs: new Map() }, t3: { states: new Map() } };
+  const out = Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Which rounding rule?", "--thread", ASKER], w.opts);
+  const code = `q-${/^[a-z]+-[a-z]+-([a-z0-9]{4,})\b/.exec(out)?.[1]}`;
+  Cmd.answerCommand(w.root, w.root, [code, "Half-up."], { ...w.opts, env: {} });
+  const record = (): any => Rec.loadRecord(w.root).requests.find((x: any) => x.code === code);
+  const reasons = (): string[] => record().events.filter((e: any) => e.text?.startsWith("answer not delivered")).map((e: any) => e.reason);
+  const refresh = async (min: number) => {
+    await waker(gate.run)({ root: w.root, good }, at(min), () => {});
+    await gate.flush(at(min));
+  };
+  t3.failNext(1);
+  await refresh(0);
+  assert.deepEqual([t3.sent.length, reasons()], [0, []], "the flush failed; the sender hasn't heard yet");
+  await refresh(1);
+  assert.deepEqual(reasons(), ["send failed"], "told of the failure: recorded as not delivered, so the card can show it");
+  await refresh(2);
+  assert.equal(t3.sent.length, 1, "retried and sent");
+  await refresh(3);
+  assert.equal(Rec.answerWoken(record()), true, "marked woken once it went");
+  await refresh(4);
+  assert.equal(t3.sent.length, 1, "delivered once");
 });
