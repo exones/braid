@@ -1,0 +1,11 @@
+{
+  "id": "0112",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T12:39:27.264Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A66aa776b-fbd5-4a31-8886-50c77fdbe521%3Adelegate-task%3Abeff9448-f585-4725-8746-10789af256e3",
+      "branch": "braid/0112-plan-only-prs-run-a-docs-check-only"
+    }
+  ]
+}
