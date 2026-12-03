@@ -52,6 +52,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-03, user (0106): a fresh session at every strand border, from a hand-off file and a request, and a new task always gets a fresh worker. Adopted D0106.1, because about 85% of usage was re-reading long contexts.
 - 2026-11-30, user (0091, programme pm/autonomous-dev-machine): code checks only what it can check deterministically, the brief's proof lines and the report's two sections; no lint over report words and no stale-log flag. Coordinator, logged in 0091: the cutoff is braid 0091, moved by `evidence-from` (a cutoff by date, a new brief key and checking only unfinished items were rejected). Adopted D0091.1.
 - 2026-11-30, user (0090, programme pm/autonomous-dev-machine): claims are measured or marked assumed or inferred, Completion boxes carry `Proof:` lines designed at planning, reports keep Verified and Assumed or not checked apart, logs hold labelled entries; adopted D0090.1. Documented in the braid skills and [the braids format](braids-format.md).
 - 2026-11-30, user (request tidy-violin-tjyj): every request and handover carries context, except a wait. Adopted D-request-context; D119 and D127 updated.

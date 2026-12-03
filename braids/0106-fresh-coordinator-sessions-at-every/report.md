@@ -7,7 +7,14 @@ Skill and docs change, no CLI change.
 - New `.agents/skills/braid/references/handoff.md`: when a hand-off is written (strand border, daily; the PM's daily note), the fresh-session message, and the fields, written once so a later trigger (the size valve) can point at it.
 - braid skill: "After the merge" step 7 writes the hand-off before the next worker launches; "Launch a subagent" step 4 and "Fixes" say a new strand or new work gets a fresh worker and only fix rounds on the same PR go to the same one. `references/resuming.md` reads `handoff.md` first.
 - braid-pm skill: new step "Hand-offs" (fresh-session message with `freshContext: true` to coordinators; daily self-restart, to be tried live); the plan template has a `## Resuming` note.
-- Docs: `docs/braids-format.md` lists `handoff.md`; `docs/decisions.md` has D0106.1 with the measured cause. README, getting-started, cli, board, autonomy, development, roadmap and npm-distribution: unchanged (none describe coordinator sessions).
+- Docs: `docs/braids-format.md` lists `handoff.md`; `docs/decisions.md` has D0106.1 with the measured cause and `docs/decisions-history.md` its dated log line. README, getting-started, cli, board, autonomy, development, roadmap and npm-distribution: unchanged (none describe coordinator sessions).
+
+## Review round 1
+
+- Added the decision-log line and `Updated:` date.
+- `handoff.md` now has the PM's own restart message, naming `pm/<slug>`; braid-pm "Resuming" takes the branch from the message and skips the "moved to thread" notice on a same-thread restart.
+- The coordinator opens a request (`braid ask <n> … --kind action --to pm`, to the user without a PM) before ending its turn; the fresh session withdraws it.
+- Non-blocking: "same item" wording, `braid status`/`braid next` check, no hand-off after the last strand, one definition of "a day", the "Launched by a PM" bullet, "untested" said once, Launch step 4 split.
 
 ## Verified
 

@@ -66,7 +66,7 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
    ```
 
    The `## Autonomy` line doesn't change the preset's `merge:`; the front-matter key does. So every ask reaches you first and strands merge without the user; stories and final PRs merge once your live check passed, unless the project's `AGENTS.md` keeps `main` the user's: then they stay `ready to merge` for the digest, and your go is never a merge into `main`.
-5. **Hand-offs.** A coordinator that reports `hand-off written at <commit> (<n> <title>)` gets the fresh-session message from [the hand-off](../braid/references/handoff.md), queued with `freshContext: true`. Once a day, at a quiet moment, update the plan file's `## Resuming` note and the plan, push, and restart yourself the same way; this is untested, so try it live.
+5. **Hand-offs.** A coordinator that reports `hand-off written at <commit> (<n> <title>)` gets the fresh-session message from [the hand-off](../braid/references/handoff.md), queued with `freshContext: true`. Once a day, at a quiet moment, update the plan file's `## Resuming` note and the plan, push, and restart yourself as that reference says.
 6. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
 7. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread.
 8. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
@@ -143,9 +143,9 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 
 ## Resuming
 
-1. Find the plan: `git fetch origin`, then the `pm/*` branch the user names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file.
+1. Find the plan: `git fetch origin`, then the `pm/*` branch the user or the restart message names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file.
 2. Compare it with `braid list --open` and the coordinator threads, found by title (`🧠 <repo> <number> coordinator`, with `t3_thread_list` or `t3_thread_search`); read each one's last messages.
-3. Send each running coordinator: `The PM moved to thread <your thread id>; send requests and reports there.`
+3. Unless this is your own restart in the same thread, send each running coordinator: `The PM moved to thread <your thread id>; send requests and reports there.`
 4. Set the front matter's `thread` to your thread id, log the resume in the plan file, push, and continue from its "Next".
 
 ## Titles
