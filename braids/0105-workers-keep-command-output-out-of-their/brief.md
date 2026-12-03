@@ -58,4 +58,4 @@ Expected size: a few lines in 3 to 5 skill files, plus a decision row.
 
 ## Plan
 
-Add the three rules once in braid-worker "Work" (output to a file, no polling, known sequences as one script); braid-reviewer and braid-researcher point to them; braid and braid-pm get only the missing call names and a pointer; decision row D131; no CLI change.
+Add the three rules once in braid-worker "Work" (output to a file, no polling, known sequences as one script); braid-reviewer and braid-researcher point to them; braid and braid-pm get only the missing call names and a pointer; decision row D0105.1; no CLI change.
