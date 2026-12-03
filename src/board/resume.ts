@@ -34,9 +34,14 @@ export interface ResumeOutcome {
   readonly asked: readonly ResumeItem[];
   /** Records with a send still pending, retried at the next refresh. */
   readonly pending: readonly ResumeItem[];
+  /** Records with a send waiting for its thread's notice window (src/board/notices.ts): untouched, asked again at the next refresh. */
+  readonly queued: readonly ResumeItem[];
   /** Per braid, the agents (`0074/D (mcp:7c1e09d2)`) that got their text in this call. */
   readonly sent: ReadonlyMap<string, readonly string[]>;
 }
+
+/** What `send` gives for a send the notice gate holds: not a failure. */
+const WAITING = Symbol("waiting");
 
 const firstLine = (r: { stderr: string; error?: Error | undefined }): string => (r.stderr.trim().split("\n")[0] ?? "") || r.error?.message || "t3 failed";
 
@@ -58,9 +63,12 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
       o.warn?.(line);
     }
   };
-  const send = async (root: string, args: readonly string[], input?: string): Promise<string | null> => {
+  const send = async (root: string, args: readonly string[], input?: string): Promise<string | null | typeof WAITING> => {
     try {
       const r = await o.t3(root, args, input);
+      if (r.queued === true) {
+        return WAITING;
+      }
       return r.error === undefined && r.status === 0 ? null : firstLine(r);
     } catch (error) {
       return error instanceof Error ? error.message : String(error);
@@ -72,6 +80,7 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
   const cleared: ResumeItem[] = [];
   const asked: ResumeItem[] = [];
   const pending: ResumeItem[] = [];
+  const queued: ResumeItem[] = [];
   const sent = new Map<string, string[]>();
   const mark = (i: ResumeItem, change: (p: Pause) => Pause): void => void patchPause(i.root, i.pause.braid, (p) => (p.by === i.pause.by ? change(p) : p));
   const under = (p: Pause, d: boolean, ok: boolean, error: string | null, extra: Partial<Pause> = {}): Pause => ({
@@ -98,6 +107,7 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
     }
   }
   const askFailed = new Map<string, string>();
+  const askWaiting = new Set<string>();
   for (const [thread, e] of asks) {
     const first = e.items[0]?.pause as Pause;
     const text = resumeAsk(
@@ -108,7 +118,9 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
       first.by !== "board",
     );
     const error = await send(e.root, ["thread", "send", thread, "-"], text);
-    if (error !== null) {
+    if (error === WAITING) {
+      e.items.forEach((i) => askWaiting.add(i.pause.braid));
+    } else if (error !== null) {
       warn(`the resume ask to ${thread.slice(0, 8)} failed (${error}); retrying at each refresh`);
       for (const i of e.items) {
         askFailed.set(i.pause.braid, error);
@@ -116,6 +128,10 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
     }
   }
   for (const i of live.filter((x) => !direct(x.pause))) {
+    if (askWaiting.has(i.pause.braid)) {
+      queued.push(i);
+      continue;
+    }
     const error = askFailed.get(i.pause.braid) ?? null;
     mark(i, (p) => under(p, false, error === null, error));
     (error === null ? asked : pending).push(i);
@@ -129,13 +145,16 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
     const agents = (p.targets ?? []).filter((t: PauseTarget) => t.kind !== "pm");
     const got: string[] = [];
     let error: string | null = null;
+    let waiting = false;
     for (const t of agents) {
       if ((p.resumed ?? []).includes(t.thread) || archived(t.thread) || reached.has(t.thread)) {
         got.push(t.thread);
         continue;
       }
       const why = failed.get(t.thread) ?? (await send(i.root, ["thread", "send", t.thread, resumeMessage(t, p.provider ?? "the provider")]));
-      if (why === null) {
+      if (why === WAITING) {
+        waiting = true;
+      } else if (why === null) {
         reached.add(t.thread);
         got.push(t.thread);
         sent.set(p.braid, [...(sent.get(p.braid) ?? []), `${t.item} ${t.kind} (${t.thread})`]);
@@ -145,7 +164,10 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
         warn(`a resume send to ${t.item} (thread ${t.thread.slice(0, 8)}) failed (${why}); retrying at each refresh`);
       }
     }
-    if (error === null) {
+    if (error === null && waiting) {
+      // Some agent's text waits for its thread's window: nothing recorded now (the others that went are remembered by the gate).
+      queued.push(i);
+    } else if (error === null) {
       // Only the same pauser's limit record: a hold (or another pauser's record) that took its place is never cleared here.
       const c = clearPause(i.root, p.braid, (q) => q.by === p.by && reasonOf(q) === "limit");
       if (c !== null) {
@@ -156,5 +178,5 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
       pending.push(i);
     }
   }
-  return { cleared, asked, pending, sent };
+  return { cleared, asked, pending, queued, sent };
 }

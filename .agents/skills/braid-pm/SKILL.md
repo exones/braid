@@ -11,7 +11,7 @@ You are the programme manager (PM for short) of one project. The user, acting as
 
 ## Project facts
 
-Read `BRAID.md` (`gate`, `main`, `ci`, `run`, `models`), the project's agent instructions (`AGENTS.md` or `CLAUDE.md`), and these parts of the [braid skill](../braid/SKILL.md): "Plan" step 0 (how a coordinator thread is launched), "Talking to the user" (asking in chat, the option sets, the end markers), "Autonomy" and "Launched by a PM". The cases you judge are the [stop cases](../braid/references/stop-cases.md); merging under a preset is in [autonomy](../braid/references/autonomy.md).
+Read `BRAID.md` (`gate`, `main`, `ci`, `run`, `models`) and these parts of the [braid skill](../braid/SKILL.md): "Plan" step 0 (how a coordinator thread is launched), "Talking to the user" (asking in chat, the option sets, the end markers), "Autonomy" and "Launched by a PM". The cases you judge are the [stop cases](../braid/references/stop-cases.md); merging under a preset is in [autonomy](../braid/references/autonomy.md).
 
 Models: coordinators and the live checker use `models.coordinator` from `BRAID.md`, with its exact provider, model and options. If it is unavailable, tell the user; never substitute.
 
@@ -29,16 +29,17 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 1. **Each braid leaves `main` usable and demoable.** A user can try what it adds, and the live check can test it. It is a step in the product, not a layer of it.
 2. **The first braid is a thin end-to-end path.** It takes the riskiest path through the whole system at the smallest size; later braids widen it.
 3. **Slice vertically.** A braid cuts through every layer its feature needs; never "parser braid, then UI braid".
-4. **Strands may be technical steps.** Only the braid's final PR into `main` has to be an increment; strands land on the braid branch.
+4. **A strand may be a technical step** only at a real boundary (item 9). Only the braid's final PR into `main` has to be an increment; strands land on the braid branch.
 5. **Tooling and cleanup braids are allowed** (CI, sweeps). Their increment is for the team, and the plan says so.
 6. **Order by risk, then value.** Unproven technology first, then what users need most; polish and packaging last.
 7. **Shape contracts in the braid that creates them.** A CLI, file format or API that later braids will build on is designed for those uses from the start (for example machine-readable output, one gate point for licensing), so it doesn't have to break later.
 8. **Leftovers:** route each to the planned braid that owns its area (note it in that row). When several without an owner share a theme that would make a demoable increment, add a braid for them instead of a sweep; sweep only the small, unrelated rest. When a row collects so many that the braid would outgrow one goal, tell its coordinator to split it when it plans.
+9. **A braid whose work is one strand is a story** (a braid with no strands): one worker, one PR into `main`. Strands are for two or more, each sized like a normal developer's PR, split only at a real boundary (one must merge first, a separate area or owner, risk worth isolating, a user decision in between), never per file, layer or step; two strands that always change together become one.
 
 ## The plan file
 
 - `pm/<slug>.md` on the branch `pm/<slug>`, cut from `origin/main` in a worktree of its own (`git worktree add <path> -b pm/<slug> origin/main`); never switch branches in a checkout someone else uses. The template is [assets/plan.md](assets/plan.md).
-- Its **front matter** is what the board reads (the programmes panel, the 🧭 tag, the stall and hold); the fields are in the project's `docs/braids-format.md`, "Plan files". Keep it true at every commit: `state` (`running`, `held`, `done` when every row is done or dropped, `stopped` when the user ends the programme), `limit`, `hold`, `next`, `digest`, and one `rows` line per sketch, `P<n> | <braid number or -> | <title> | <state>`. Set `thread` to your thread id, again after "Resuming".
+- Its **front matter** is what the board reads (the programmes panel, the 🧭 tag, the stall and hold); the fields are in [the plan format](references/plan-format.md). Keep it true at every commit: `state` (`running`, `held`, `done` when every row is done or dropped, `stopped` when the user ends the programme), `limit`, `hold`, `next`, `digest`, and one `rows` line per sketch, `P<n> | <braid number or -> | <title> | <state>`. Set `thread` to your thread id, again after "Resuming".
 - The body holds the goal in the user's words, the user's decisions, the braids in order with their coordinator thread and dependencies, and a dated change log. Name a braid by its row and number together ("P4 · 0007"), in the plan and in chat.
 - Only you write it. Before every push, run `braid check --plan pm/<slug>.md` and fix what it reports. Commit every change (`docs(pm): <slug> <what>`) and push at once. It is never merged.
 - A row's state is one of `planned`, `running`, `waiting on user`, `ready to merge` (into `main`, the user's merge), `done`, `stopped`, `dropped`.
@@ -66,9 +67,10 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
    ```
 
    The `## Autonomy` line doesn't change the preset's `merge:`; the front-matter key does. So every ask reaches you first and strands merge without the user; stories and final PRs merge once your live check passed, unless the project's `AGENTS.md` keeps `main` the user's: then they stay `ready to merge` for the digest, and your go is never a merge into `main`.
-5. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
-6. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread.
-7. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
+5. **Context resets.** A coordinator that reports `hand-off written at <commit> on <braid branch> (<n> <title>): <file>` is resetting its context: send it the fresh-session message from [the hand-off](../braid/references/handoff.md), queued with `freshContext: true`; leave its hand-off request open, the fresh coordinator closes it. Reset your own context every `pm.context-reset` hours (read it from `BRAID.md` front matter, for example `pm:` then `  context-reset: 12h`; `24h` if absent), counted from your last hand-off's commit (from your session start, with none), at the first quiet moment after that time: write a hand-off file, update the plan file's `## Resuming` note (it names that file) and the plan, push, and restart yourself as that reference says.
+6. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
+7. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop). Long output to a file and known command sequences as one script follow [braid-worker](../braid-worker/SKILL.md), "Work".
+8. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
 
 ## Answering coordinators: you are the user's proxy
 
@@ -90,6 +92,8 @@ Either way, the `braid ask` text is the board's one-line short version and never
 
 Send a digest in chat, and push what waits in one line (no repository details: the topic may be public) with `braid notify send "<line>" --thread <your thread id> --programme <slug>`, when three braids finished since the last, after five of your decisions, or when nothing can run until the user acts; never one per braid. It holds: braids done, running and next; your decisions since the last (one line each, with the braid); live checks that couldn't run; and, where `main` is the user's, the PRs ready to merge and those not fully checked, with their heads. Its summary goes in the plan's `digest` (`<HH:MM> · <n> done · <n> running · <n> PM decisions`); the board shows it. When the user says to merge, send each coordinator `The user asks: merge #<n> at <head>.` quoting the user: the user's merge on request, your only way to pass on a merge into a `main` the user keeps.
 
+Run `braid usage --since 12h` about every 12 hours, whatever `pm.context-reset` is, and after a surprising jump in usage.
+
 ## Checking the result live
 
 Reports are not enough. Before a story's or a final PR's merge into `main` (when its coordinator sends you the PR and head), launch a checker: `delegate_task` with `isolation: worktree`, `mode: async`, the coordinator model as `target`, title `🧭 <repo> pm check: <number> <title>`, and this task; then `braid review pm/<slug> --thread <child id>`, so the board sees it run:
@@ -103,7 +107,7 @@ Report: what works and what doesn't, each with evidence (commands and output, sc
 If something can't be run live (no `run` in BRAID.md, no display), say why and what you checked instead.
 ```
 
-- **After a braid's merge into `main`** (a story's PR or a goal's final PR; never a strand's merge into its braid branch): the check on `main` is its `ci` run on the merge commit, waited for in the background, with no agent. Launch the checker again on `main` only when `main` moved between the pre-merge check and the merge and brought in code the checker didn't run.
+- **After a braid's merge into `main`** (a story's PR or a goal's final PR; never a strand's merge into its braid branch): the check on `main` is its `ci` run on the merge commit. Nothing waits on it today: check it yourself when you next work on the braid. Launch the checker again on `main` only when `main` moved between the pre-merge check and the merge and brought in code the checker didn't run.
 - **Pass:** tell the coordinator to merge (or, where `main` is the user's, mark the braid `ready to merge` for the digest and `braid forward <handle> --note "live check passed · merge PR #<n> at <head>"` its handover, so it waits in the user's To Review; tell the coordinator the handover is now with the user, so it leaves it open).
 - **Failure before the merge:** send it to the coordinator as a fix, with the evidence. **After the merge** (a red `ci` run on the merge commit, or the checker's failure): `main` must stay green, so add a fix braid to the plan and run it next, ahead of the others.
 - **Expensive to reverse** (the failure shows the platform or the product's form is wrong): ask the user.
@@ -136,15 +140,16 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 "Hold" or "pause" from the user: launch nothing, send `Hold from the user: <their words>` to every running coordinator (each follows its "Hold"), and record it:
 
 - `braid pause <number> --hold "<their words>" --thread <your thread id> --by pm` for each running braid, so the board shows it held and nothing of it escalates or pushes;
+- any hold of your own, not only the user's, is recorded the same way, never only by a message to a coordinator, so the board knows and sends it nothing (no resume text, no notices) until `braid resume`;
 - in the plan file, `state: held`, `hold: <ISO time> <their words>`, and a change-log line.
 
 "Go" lifts it: `braid resume <number>` for each braid you held, `state: running` and an empty `hold`, then `Go from the user: <their words>` to the coordinators. A pause for a provider's usage limit is the board's, "Provider limits" instead.
 
 ## Resuming
 
-1. Find the plan: `git fetch origin`, then the `pm/*` branch the user names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file.
+1. Find the plan: `git fetch origin`, then the `pm/*` branch the user or the restart message names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file. After a restart with no message, the plan's `## Resuming` note names the hand-off to read.
 2. Compare it with `braid list --open` and the coordinator threads, found by title (`🧠 <repo> <number> coordinator`, with `t3_thread_list` or `t3_thread_search`); read each one's last messages.
-3. Send each running coordinator: `The PM moved to thread <your thread id>; send requests and reports there.`
+3. Unless this is your own restart in the same thread (the plan's front-matter `thread` equals your own thread id), send each running coordinator: `The PM moved to thread <your thread id>; send requests and reports there.`
 4. Set the front matter's `thread` to your thread id, log the resume in the plan file, push, and continue from its "Next".
 
 ## Titles

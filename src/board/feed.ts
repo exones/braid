@@ -41,7 +41,7 @@ export async function readSnapshot(src: Sources, fetch: boolean): Promise<Snapsh
     const problems = await timed("readiness", async () => (await src.readiness?.(gh)) ?? []);
     const board = await timed("board", () => {
       const limits = src.limits?.(threads, sig.pauses ?? new Map()) ?? null;
-      const { board: b, alarms } = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits);
+      const { board: b, alarms } = deriveBoard(src.repo, braids, gh, threads, sig, start, inbox, problems, limits, src.warnings?.() ?? []);
       sig.commit(alarms);
       return b;
     });

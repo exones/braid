@@ -4,13 +4,13 @@ How work is organized in a project that uses braid: what an item is, who writes 
 
 ## Items are braids
 
-- An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid without strands: one PR. A **goal** is a braid with strands (`0012/A`, `0012/B`), one PR each; a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
+- An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story). A **goal** is a braid with two or more strands (`0012/A`, `0012/B`), one PR each, each sized like a normal developer's PR (a coherent change, up to about a day, split only at a real boundary); a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
 - The braid's log has one entry per merged strand ([format](../assets/brief.md#work-on-it)); workers and a resuming coordinator read it.
 - Kinds: **story** (a usable outcome, one PR), **task** (technical support work), **spike** (a time-boxed question; the answer, evidence and proposed follow-ups are its report, and the coordinator turns the follow-ups into briefs).
 - Statuses are `Outline`, `To Do`, `In Progress`, `Done`. There is no `In Review`: an open PR is in review. Blocked means a dependency isn't Done, or the log says what it waits for.
 - An `Outline` holds only the goal, what works at the end, strand titles and open questions. It is never started as it is: the coordinator details it into a full brief when its turn comes.
 - Run order is `order`, then dependencies.
-- Docs: `docs.update` in `BRAID.md` decides who keeps the project's docs true, with the docs Completion box and a last **docs strand** in every goal that updates them as a whole: `strand` (every item's PR), `braid` (the default: a story's PR and the docs strand), `both`, or `on-demand` (neither). Details: the skill, "Plan" step 5.
+- Docs: `docs.update` in `BRAID.md` decides who keeps the project's docs true, with the docs Completion box and a last **docs strand** in every goal that updates them as a whole (it doesn't count toward the two strands: one work strand is a story whose brief carries the docs box): `strand` (every item's PR), `braid` (the default: a story's PR and the docs strand), `both`, or `on-demand` (neither). Details: the skill, "Plan" step 5.
 - A dropped strand gets a log entry on its braid saying why, and its folder is removed; its letter is never reused.
 
 ## One writer per branch
@@ -22,7 +22,7 @@ Each branch has one writer, and its copy of a brief is the truth on that branch.
 - The coordinator never commits to a branch a worker holds.
 - A change to a running item's brief goes to the worker as a message; the worker applies it, and merges the braid branch first if the change needs something the coordinator added there.
 - A goal's braid item is the coordinator's from the start: `In Progress` in the first commit after the planning merge.
-- **Acceptance** is the coordinator's, once, after review, fixes and green CI: `braid accept <id>` checks the PR (base, reviewed head, `ci` checks, mergeable, Completion boxes ticked, `report.md`, no running worker; a refusal names the condition and changes nothing) and records head, review link and thread on the record branch, never on the PR's branch. A strand's acceptance, after its merge, also commits the braid's log entry on the braid branch.
+- **Acceptance** is the coordinator's, once, after a non-blocking review and green CI on the same head, fixes included: `braid accept <id>` checks the PR (base, reviewed head, `ci` checks, mergeable, Completion boxes ticked, `report.md`, no running worker; a refusal names the condition and changes nothing) and records head, review link and thread on the record branch, never on the PR's branch. A strand's acceptance, after its merge, also commits the braid's log entry on the braid branch.
 - **Done** is read from the merged PR: a strand's into the braid branch, a story's or the final PR into `main`. So a brief changes on `main` only by merging a PR.
 - The exceptions are `braid-inbox` and the record `braid-requests` (requests, `braid start` and `braid accept`): only braid commands write them, each as one commit pushed at once, from any thread or worktree. Nobody commits to them by hand.
 
@@ -66,7 +66,7 @@ Goal: `braid next <number>` names the next ready strand or says why none is. One
 
 ## Tiers
 
-Every item has one `tier:` label; pick the lowest that fits. The tier decides the review, not who merges.
+Every item has one `tier:` label; pick the lowest that fits. The tier decides the review, not who merges. The review starts when the PR opens, alongside CI; acceptance needs both, on the same head.
 
 | Tier | Typical work | Review |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ The user merges, whatever the tier. The coordinator merges in three cases only:
 
 ## Checks and reports
 
-- The `gate` from `BRAID.md` passes before every PR. CI evidence is `gh pr checks` green on the PR's latest commit, limited to the `ci` names if listed; a required check that never reports isn't green. The worker ends its run at an open PR; the coordinator watches the PR while its CI runs and sends a red result back to the worker (D117). With `ci: none` the gate run is the evidence.
+- The `gate` from `BRAID.md` passes before every PR. CI evidence is `gh pr checks` green on the PR's latest commit, limited to the `ci` names if listed; a required check that never reports isn't green. The worker ends its run at an open PR; the coordinator starts the review at once, at that head, while CI runs, watches the PR while its CI runs and sends a red result back to the worker, together with any blocking findings. With `ci: none` the gate run is the evidence.
 - The PR description says what changed, why, how it was checked and what is open. The worker's `report.md`, its final chat report and the coordinator's recap say the same. `report.md` keeps measured and unmeasured claims apart under `## Verified` and `## Assumed or not checked`.
 - **Logs.** Every role's log follows the worker's rule (braid-worker, "The log"): labelled entries, one event each, nothing routine. The coordinator logs holds, resumes and relayed messages as one line each, and never pastes standing rules, ids or addresses. The one exception is the fixed-format merge entry of a strand's `braid accept` (the brief template, "Work on it").
 - **Converge loop.** A `ui` item, or one whose brief says the user chooses the shape (design, names, wording), starts with a proposal on realistic test data, and the worker stops. Each verdict of the user goes into the item's log at once; rounds repeat until the user approves; only then is it built.

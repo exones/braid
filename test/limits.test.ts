@@ -121,7 +121,7 @@ test("unknown, never pause: stale, disabled, unsupported and a missing cache say
 test("limits: in BRAID.md overrides the defaults, absent keys keep them, a bad value names its key", () => {
   assert.deepEqual(readLimits(project("none", MODELS)), DEFAULT_LIMITS);
   assert.deepEqual(readLimits(project("partial", `${MODELS}\nlimits:\n  session: 80\n  buffer: 2`)), { ...DEFAULT_LIMITS, session: 80, buffer: 2 });
-  assert.deepEqual(readLimits(project("full", `limits:\n  session: 70\n  weekly: 60 # lower\n  buffer: 0\n  stale: 3\n${MODELS}`)), { session: 70, weekly: 60, buffer: 0, stale: 3 });
+  assert.deepEqual(readLimits(project("full", `limits:\n  session: 70\n  weekly: 60 # lower\n  buffer: 0\n  stale: 3\n${MODELS}`)), { session: 70, weekly: 60, buffer: 0, stale: 3, resumeGap: 3 });
   assert.throws(() => readLimits(project("bad-weekly", "limits:\n  weekly: lots")), /limits\.weekly must be a percentage.*lots/);
   assert.throws(() => readLimits(project("bad-session", "limits:\n  session: 101")), /limits\.session/);
   assert.throws(() => readLimits(project("bad-buffer", "limits:\n  buffer: -1")), /limits\.buffer/);

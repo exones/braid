@@ -154,7 +154,8 @@ export function titleCommand(root: string, args: readonly string[]): string {
   }
   const id = normaliseId(rest[0] ?? "");
   const [number, letter] = id.split("/");
-  const braid = loadBraids(root).find((b) => b.number === number);
+  // As `braid view` reads: a braid that exists only on its braid branch (or a plan branch) has a title too.
+  const braid = loadKnownBraids(root, number).find((b) => b.number === number);
   const item = letter === undefined ? braid : braid?.strands.find((s) => s.letter === letter);
   if (item === undefined) {
     throw new UsageError(`no item ${id}`);
