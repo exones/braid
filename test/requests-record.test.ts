@@ -1,5 +1,6 @@
 // The request record on `braid-requests`: one file per request with a code and events that only grow,
 // written like the inbox (no checkout, pushed at once, a refused push redone, offline kept local).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

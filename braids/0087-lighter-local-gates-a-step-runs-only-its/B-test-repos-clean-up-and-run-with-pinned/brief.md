@@ -45,15 +45,21 @@ Expected size: about 200 lines across test/support and the test files that make 
 
 - [ ] A leak check in the test run fails when a test leaves a `braid-*` temp folder and passes in CI's full suite
   Proof: the check fails on a deliberately leaking test (run locally, not committed) and passes in this PR's CI checks.
-- [ ] A targeted local run of the changed test files leaves no new `braid-*` folders and no new `git fsmonitor--daemon` processes, also after a test that failed, on this machine with global fsmonitor on
+- [x] A targeted local run of the changed test files leaves no new `braid-*` folders and no new `git fsmonitor--daemon` processes, also after a test that failed, on this machine with global fsmonitor on
   Proof: a readiness table (global fsmonitor on, folder and daemon counts before), then the counts after the run and after a deliberately failing test, in the log.
-- [ ] The pinned settings apply when one test file is run directly
+- [x] The pinned settings apply when one test file is run directly
   Proof: `node --test test/<file>.test.ts` on one repo-making test; `git config --show-origin` (or the spawned env) inside its repo shows the pinned values.
-- [ ] report.md lists what that targeted run adds (folders, daemons) before and after this change, and how the check keeps it so
+- [x] report.md lists what that targeted run adds (folders, daemons) before and after this change, and how the check keeps it so
   Proof: report.md's Verified section, citing the Measured log entries.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists the docs checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the quick gate's output in report.md's Verified section, with the test counts; CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `test/support/git-pin.ts`: pins the five git settings through GIT_CONFIG_COUNT/KEY/VALUE for the process and its children, and removes `mkdtempSync` folders under the temp dir at process exit; imported first by every test file that makes temp dirs or runs git (so a direct `node --test test/<file>.test.ts` is pinned too).
+- `scripts/Test-Node.ps1`: each run gets its own temp folder (TEMP/TMP/TMPDIR); anything left in it fails the run (leak check); exit cleanup is switched off there so leaks show.
+- Fix the one test that left folders (`title.test.ts`); `test/git-pin.test.ts` pins the settings and checks every file imports the pin; docs/development.md.

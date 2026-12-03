@@ -1,6 +1,7 @@
 // 0071/A: the running board closes an open request whose "done when" holds (`pr:`, `braid:`, `time:`) on `braid-requests`
 // and wakes its asking thread once: across refreshes and a restart, after a failed send, a failed push or a failed record
 // write; never for a held or paused braid; and a board write racing a CLI write loses neither.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
