@@ -50,9 +50,17 @@ export function parseSince(text: string, now: Date): Date | null {
 export const weigh = (t: Tokens): number => t.cacheRead * WEIGHTS.cacheRead + t.cacheWrite * WEIGHTS.cacheWrite + t.input * WEIGHTS.input + t.output * WEIGHTS.output;
 
 const THREAD_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
-const BRAID_ID = /\bbraid[ /](\d{4}(?:\/[A-Z])?)(?![\w])|\bbraid\/(\d{4})-|\b(\d{4}\/[A-Z])(?![\w])/i;
+// Case matters: a strand letter is uppercase, so `2026/a` and `http://host/1234/a` are not strand ids.
+const BRAID_ID = /\b[Bb]raid[ /](\d{4}(?:\/[A-Z])?)(?![\w])|\b[Bb]raid\/(\d{4})-|(?<![\w/])(\d{4}\/[A-Z])(?![\w])/;
+const TITLE_MAX = 60;
 /** The first line T3 puts on a message one agent sends another: the sender is not the session's own thread. */
 const SENDER = /^\[T3 Code: the agent in T3 thread "([^"]+)" sent this message[^\n]*\n?/;
+
+/** A session title from Claude Code's `custom-title` row, cut to TITLE_MAX characters. */
+export const shortTitle = (title: string): string => {
+  const t = title.trim().replace(/\s+/g, " ");
+  return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1)}…` : t;
+};
 
 /**
  * What a session is, from its first user message: the braid or strand id it names (`braid 0012`, `0012/A`, a
@@ -92,16 +100,27 @@ interface Call {
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
+interface Label {
+  /** The first user message with text (a message of only tool results doesn't count). */
+  first: string | null;
+  /** The text of the latest `custom-title` row. */
+  title: string | null;
+}
+
 /**
- * Adds the file's calls to `calls` (unless `labelOnly`) and returns the first user message that has text, which
- * labels the session (a message of only tool results doesn't). `labelOnly` stops reading at that message.
+ * Adds the file's calls to `calls` (unless `labelOnly`) and returns what labels the session. With `labelOnly` the
+ * whole file is still streamed (the latest title can be anywhere) but a line is parsed only when it holds
+ * `custom-title`, or a `"user"` row while no message is found yet; no usage is counted.
  */
-async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: boolean, labelOnly = false): Promise<string | null> {
-  let first: string | null = null;
+async function readFile(file: string, calls: Map<string, Call>, wantLabel: boolean, labelOnly = false): Promise<Label> {
+  const label: Label = { first: null, title: null };
   const lines = createReadStream(file, { encoding: "utf8" });
   const rl = createInterface({ input: lines, crlfDelay: Infinity });
   for await (const line of rl) {
     if (line.trim() === "") {
+      continue;
+    }
+    if (labelOnly && !line.includes('"custom-title"') && !(label.first === null && line.includes('"user"'))) {
       continue;
     }
     let row: any;
@@ -113,12 +132,13 @@ async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: b
     if (row === null || typeof row !== "object") {
       continue;
     }
-    if (wantFirstUser && first === null && row.type === "user" && row.message?.role !== "assistant") {
+    if (wantLabel && row.type === "custom-title") {
+      const title = typeof row.customTitle === "string" ? row.customTitle : typeof row.title === "string" ? row.title : "";
+      label.title = title.trim() === "" ? label.title : shortTitle(title);
+    }
+    if (wantLabel && label.first === null && row.type === "user" && row.message?.role !== "assistant") {
       const text = firstText(row.message?.content);
-      first = text.trim() === "" ? null : text;
-      if (labelOnly && first !== null) {
-        break;
-      }
+      label.first = text.trim() === "" ? null : text;
     }
     if (labelOnly) {
       continue;
@@ -141,7 +161,7 @@ async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: b
   }
   rl.close();
   lines.destroy();
-  return first;
+  return label;
 }
 
 const dirs = (path: string) => readdirSync(path, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
@@ -167,16 +187,16 @@ export async function readUsage(configDir: string, since: Date, until: Date): Pr
     for (const session of [...sessions].sort()) {
       const calls = new Map<string, Call>();
       const main = join(pdir, `${session}.jsonl`);
-      let firstUser: string | null = null;
+      let label: Label = { first: null, title: null };
       const files = [main, ...jsonl(join(pdir, session, "subagents"))].filter((f) => existsSync(f));
       const recent = files.filter((f) => statSync(f).mtimeMs >= since.getTime());
       for (const file of recent) {
-        const first = await readFile(file, calls, file === main);
-        firstUser = file === main ? first : firstUser;
+        const read = await readFile(file, calls, file === main);
+        label = file === main ? read : label;
       }
-      // An old main file still names the session; read it only as far as its first message, counting nothing.
+      // An old main file still names the session: stream it, parsing only the lines that can label it, counting nothing.
       if (recent.length > 0 && !recent.includes(main) && existsSync(main)) {
-        firstUser = await readFile(main, calls, true, true);
+        label = await readFile(main, calls, true, true);
       }
       const inWindow = [...calls.values()].filter((c) => c.at >= since.getTime() && c.at <= until.getTime()).sort((a, b) => a.at - b.at);
       if (inWindow.length === 0) {
@@ -198,7 +218,7 @@ export async function readUsage(configDir: string, since: Date, until: Date): Pr
       out.push({
         session,
         project,
-        thread: firstUser === null ? null : threadOf(firstUser),
+        thread: label.title ?? (label.first === null ? null : threadOf(label.first)),
         model: last.model,
         calls: inWindow.length,
         tokens,

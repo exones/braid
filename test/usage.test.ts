@@ -114,7 +114,12 @@ write(join(proj2, "launched-braid.jsonl"), [user(`${header(SENDER)}Act as the wo
 write(join(proj2, "launched-plain.jsonl"), [user(`${header(SENDER)}Please look at the tests.`), call("l2", 11, 1, 1, 1, 1)]);
 write(join(proj2, "tool-first.jsonl"), [{ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "ok" }] } }, user("take braid 0200"), call("t1", 9, 1, 1, 1, 1)]);
 const OLD = new Date(NOW.getTime() - 3 * 86_400_000);
-write(join(proj2, "old-main.jsonl"), [user("run braid 0300"), call("om1", 3000, 9, 9, 9, 9)], OLD);
+const title = (text: string) => ({ type: "custom-title", customTitle: text });
+write(join(proj2, "titled.jsonl"), [title("first title"), user("take braid 0400"), call("ti1", 6, 1, 1, 1, 1), title("🧠 braid 0037 coordinator")]);
+write(join(proj2, "titled-old.jsonl"), [title("💻 demo 0014/G worker"), user("hello"), call("to1", 3000, 1, 1, 1, 1), title("💻 demo 0014/H worker")], OLD);
+write(join(proj2, "titled-old", "subagents", "agent-1.jsonl"), [call("to2", 5, 3, 3, 3, 3)]);
+write(join(proj2, "titled-long.jsonl"), [title(`${"x".repeat(100)}`), call("tl1", 4, 1, 1, 1, 1)]);
+write(join(proj2, "old-main.jsonl"), [user("run braid 0300"), call("om1", 7, 9, 9, 9, 9)], OLD); // a call inside the window, but the file is older than --since
 write(join(proj2, "old-main", "subagents", "agent-1.jsonl"), [call("om2", 8, 2, 2, 2, 2)]);
 
 test("a launched session is named by its braid or strand id, else by who launched it, never by the sender as its own thread", async () => {
@@ -130,7 +135,7 @@ test("the first user message with text names the session; an old main file still
   assert.equal(find("tool-first").thread, "braid 0200");
   const old = find("old-main");
   assert.equal(old.thread, "braid 0300");
-  assert.equal(old.calls, 1); // the subagent's call only; the old main file's call is outside the window
+  assert.equal(old.calls, 1); // the subagent's call only: the old main file's call is inside the window but must not count
   assert.deepEqual(old.tokens, { input: 2, cacheRead: 2, cacheWrite: 2, output: 2 });
 });
 
@@ -138,4 +143,21 @@ test("threadOf: a braid id beats a UUID, the sender header is never searched", (
   assert.equal(threadOf(`${header("sender-with-braid 9999")}no id here`), "launched by sender-with-braid 9999");
   assert.equal(threadOf(`braid 0012 and ${T3_ID}`), "braid 0012");
   assert.equal(threadOf("🧠 braid 0037 coordinator"), "braid 0037");
+});
+
+test("the latest custom-title wins and beats a braid id in the message, in a recent or an old main file; a long title is cut", async () => {
+  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW })).stdout);
+  const find = (name: string) => json.sessions.find((x: any) => x.session === name);
+  assert.equal(find("titled").thread, "🧠 braid 0037 coordinator"); // not the first title, not braid 0400
+  assert.equal(find("titled-old").thread, "💻 demo 0014/H worker");
+  assert.equal(find("titled-old").calls, 1);
+  assert.equal(find("titled-long").thread.length, 60);
+  assert.ok(find("titled-long").thread.endsWith("…"));
+});
+
+test("a strand letter must be uppercase and stand alone: dates and url paths are not braid ids", () => {
+  assert.equal(threadOf("see 2026/a and http://host/1234/a"), null);
+  assert.equal(threadOf("open http://host/1234/A now"), null);
+  assert.equal(threadOf("Act as the worker for 0014/G."), "braid 0014/G");
+  assert.equal(threadOf("Braid 0012 please"), "braid 0012");
 });
