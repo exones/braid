@@ -23,6 +23,7 @@ Expected size: about 300 lines across test/support and the heaviest test files.
 
 - Where cheap: one repo per suite instead of one per test (a template repo made once and copied, or `git clone --local`), `git -c user.name=… -c user.email=…` or `GIT_CONFIG_*` instead of separate `git config` runs, one `git commit` instead of several setup commits.
 - Shared: the fixtures in `test/support/` and `test/fixtures/`, used by most test files.
+- At the end, on a quiet machine (no other gate running), time the quick gate (`npm run verify`) for one-file changes to a narrowly imported module (`src/commands/launch.ts`) and to a hub (`src/braids/store.ts`), with the fixed-steps and tests split, against 0087/A's numbers (PM's answer bumpy-mango-39z3, 2026-12-03). This is the measurement for the braid's "minutes" box; write the hub limit in the report.
 - Stop when the next change would need a test rewritten around a new shape; list the rest in the report.
 
 ## Already decided
@@ -43,6 +44,8 @@ Expected size: about 300 lines across test/support and the heaviest test files.
   Proof: readiness tables for both sides (same files, same machine state, same counting method, number of runs and spread), the counts in Measured log entries; the CI times from this PR's checks against the braid branch's last run.
 - [ ] The count is lower; report.md names the files changed and the heavy spots left, with why each was left
   Proof: the before and after counts above; a check that the counter sees a known git call (it counts one `git status` as one).
+- [ ] report.md gives the quick gate's time on a quiet machine for a one-file change to `src/commands/launch.ts` and to `src/braids/store.ts`, split into fixed steps and tests, next to 0087/A's numbers, and states the hub limit
+  Proof: a readiness table (no other gate or test run on the machine, CPU idle before the run, same branch state for both), then the two runs' times in Measured log entries.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists the docs checked.
 - [ ] The gate command from BRAID.md passes
