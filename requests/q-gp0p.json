@@ -32,6 +32,12 @@
       "at": "2026-12-03T20:01:15.380Z",
       "by": "board",
       "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T20:01:29.134Z",
+      "by": "board",
+      "text": "answer sent to the asking thread"
     }
   ]
 }
