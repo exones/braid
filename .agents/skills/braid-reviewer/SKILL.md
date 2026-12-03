@@ -39,7 +39,7 @@ The list:
 - Then read the others' opinions (Blind first): the PR's comments and reviews (`gh pr view <pr> --comments`), and with `review-bots` in `BRAID.md` the bots' threads and the worker's replies; a promised fix not made or a wrong dismissal is a finding.
 - A code finding names the input and the wrong result. An unconfirmed likely blocker stays Blocking, marked so, unless a run disproves it; weaker suspicions go in Suggestions as "unverified".
 - Skip style and preexisting problems; list a repeated problem once with all its places; say what you could not check.
-- Command output and waiting follow the [braid-worker](../braid-worker/SKILL.md) rules "Keep command output out of your context", "Don't poll" and "Run a known sequence as one script": a gate or test run goes to a file and you read back the exit code, summary and failures.
+- Command output, waiting and scripted command sequences follow the [braid-worker](../braid-worker/SKILL.md) rules in "Work" (long output to a file, read back the exit code, summary and failures).
 - Beyond that re-run of a Verified claim, run code only to confirm a suspicion. Rely on CI for the full suite (`gh pr checks <pr>`); run the gate or targeted tests only to check a specific claim; with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
 **Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
