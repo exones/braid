@@ -4,13 +4,13 @@ How work is organized in a project that uses braid: what an item is, who writes 
 
 ## Items are braids
 
-- An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story). Fast lanes are stories. A **goal** is a braid with two or more strands (`0012/A`, `0012/B`), one PR each, each sized like a normal developer's PR (a coherent change, up to about a day, split only at a real boundary); a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
+- An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story). A **goal** is a braid with two or more strands (`0012/A`, `0012/B`), one PR each, each sized like a normal developer's PR (a coherent change, up to about a day, split only at a real boundary); a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
 - The braid's log has one entry per merged strand ([format](../assets/brief.md#work-on-it)); workers and a resuming coordinator read it.
 - Kinds: **story** (a usable outcome, one PR), **task** (technical support work), **spike** (a time-boxed question; the answer, evidence and proposed follow-ups are its report, and the coordinator turns the follow-ups into briefs).
 - Statuses are `Outline`, `To Do`, `In Progress`, `Done`. There is no `In Review`: an open PR is in review. Blocked means a dependency isn't Done, or the log says what it waits for.
 - An `Outline` holds only the goal, what works at the end, strand titles and open questions. It is never started as it is: the coordinator details it into a full brief when its turn comes.
 - Run order is `order`, then dependencies.
-- Docs: `docs.update` in `BRAID.md` decides who keeps the project's docs true, with the docs Completion box and a last **docs strand** in every goal that updates them as a whole: `strand` (every item's PR), `braid` (the default: a story's PR and the docs strand), `both`, or `on-demand` (neither). Details: the skill, "Plan" step 5.
+- Docs: `docs.update` in `BRAID.md` decides who keeps the project's docs true, with the docs Completion box and a last **docs strand** in every goal that updates them as a whole (it doesn't count toward the two strands: one work strand is a story whose brief carries the docs box): `strand` (every item's PR), `braid` (the default: a story's PR and the docs strand), `both`, or `on-demand` (neither). Details: the skill, "Plan" step 5.
 - A dropped strand gets a log entry on its braid saying why, and its folder is removed; its letter is never reused.
 
 ## One writer per branch
