@@ -31,6 +31,7 @@ import { readInputs, readStartContext } from "../board/inputs.js";
 
 export { readStartContext };
 import { t3codeUrl } from "../board/marks.js";
+import { claudeWaitWarnings } from "../braids/claude-settings.js";
 import { problemLine, readinessAsync, type Problem } from "../braids/readiness.js";
 import { ROLES, threadTitle, titleRepoName } from "../braids/title.js";
 import { readSignalsAsync, type ReadSignals } from "../board/signals.js";
@@ -113,6 +114,8 @@ export interface Sources {
   project(): string;
   /** What stops the folder from working as a braid project, given the GitHub read (null: GitHub unchecked); absent: nothing does (the demo shows its own). */
   readiness?(github: Github | null): Problem[] | Promise<Problem[]>;
+  /** Warnings for the board that leave the project ready (the Claude wait settings); absent: none. */
+  warnings?(): string[];
   /** The action registered under `name`, or undefined. `POST /api/action/<name>` runs it. */
   action(name: string): Action | undefined;
   /** Hands each complete snapshot to the notifier (docs/board.md, "Notifications"); returns at once. Absent: no pushes (the demo). */
@@ -622,6 +625,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     inbox: (fetch) => inboxOfAsync(root, fetch),
     project: () => mainCheckout(root),
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
+    warnings: () => claudeWaitWarnings(root),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
   const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };

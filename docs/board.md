@@ -368,6 +368,22 @@ T3 not running is not one of them: it keeps its own note in the header. T3 not k
 
 `braid projects add|list` print the same problems for each project in this machine's [project list](braids-format.md#the-project-list) (`~/.braid/projects.json`), with GitHub unchecked. With a list, the board shows each listed project's problems ([Several projects](#several-projects)), and startup prints them as `<name>: not ready: …`.
 
+## Claude wait settings
+
+When BRAID.md `models` names a Claude provider (an instance name or a model that starts with `claude`, any case, such as `Claude_Everix` or `claude-opus-5-5`), the board checks two Claude Code settings that decide what a long agent wait costs, and warns when either is lower than braid needs. Agents run the gate in the foreground for up to 30 minutes, which needs:
+
+- `BASH_MAX_TIMEOUT_MS` of at least `1800000` (Claude Code's default is `600000`). At the limit a foreground command moves to the background, and background-completion wakes have killed T3 sessions.
+- `subagentPromptCacheTtl` of `1h` (the default is `5m`). A subagent waiting longer than 5 minutes re-caches its whole context at full price.
+
+The warning is an amber note under the header (`warnings` in `/api/board` and in each project of `/api/all`; `src/braids/claude-settings.ts`). It names the setting, its current value and where that came from (a settings file path, `env` for the process environment, or `default`), what to set and one line of why. It is a warning, not a [problem](#not-ready): the project stays ready and nothing is written, the board never edits a settings file. A settings file that is missing is skipped; one that is unreadable, not a JSON object or has a non-object `env` is skipped with a short note in the warning's text. The board reads what a plain `claude` start in the project would use, so it can't see a value given to one thread by T3.
+
+The order read follows [Claude Code's settings docs](https://code.claude.com/docs/en/settings), highest first:
+
+1. For `BASH_MAX_TIMEOUT_MS`: the `env` block of `.claude/settings.local.json`, then `.claude/settings.json`, then the user's `settings.json` (in `$CLAUDE_CONFIG_DIR`, else `~/.claude`), then the process environment, then Claude Code's default. A settings `env` entry replaces the value a shell exported, so it ranks above the process environment.
+2. For the cache TTL: the variable `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` (found the same way: settings `env` blocks, then the process environment), then the `subagentPromptCacheTtl` key (local, then shared, then user file), then the default. The variable beats the key.
+
+Skipped: managed (enterprise) settings, `--settings` on the command line, `BASH_DEFAULT_TIMEOUT_MS` (Claude Code uses the larger of the two as the ceiling), `FORCE_PROMPT_CACHING_5M` and `ENABLE_PROMPT_CACHING_1H`, and the folder trust a project file's `env` waits for. Set them in a Claude Code `settings.json`; the warning says what.
+
 ## Several projects
 
 One `braid board` serves every project in this machine's [project list](braids-format.md#the-project-list) (`~/.braid/projects.json`, `braid projects add`), or only the one `--project <name>` names: one port, one token, one Tailscale listener and one process for the pushes (D78). In a folder with no list (no file, or an empty list) it serves that folder alone, as before. `--port` and `--host` work as for one project; a project's own `port` in the list isn't used here. The list is read at the start (a list braid can't read stops the start, exit 2) and again at each refresh: a project added shows up, a project removed disappears at the next read, and a read of it still under way stores nothing and sends no pushes. A list that turns unreadable while the board runs keeps the projects as they were and prints one line to standard error. Startup prints `Projects: <names>` and each project's [not ready](#not-ready) lines as `<name>: not ready: …`.
