@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold:
 
-next: "0087/C #462 merges into the braid branch, then 0087/D (Docs); held braids wait for the user's explicit go; #456 postponed (open)"
+next: "0087/D (Docs) then 0087's final PR (the user's merge); after 0087 is fully finished, hold the programme (the user, 2026-12-04)"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 01:25Z: the user: "After 87 is fully finished hold the programme." When P33 · 0087's final PR is merged into main (installed, coordinator done), the PM sets state: held with this hold, launches nothing; the six held braids stay held.
 - 2026-12-04 01:15Z: P33 · 0087/C merged into the braid branch (#462 at df2f56ec; git spawns -14.8% on the ten heaviest files; CI time unchanged: windows 18m12s -> 18m13s, ubuntu 2m38s -> 3m30s, one run each); leftovers 300z, 93ar. Hand-off 4325bf5d; fresh session started with braid handoff 0087 for 0087/D (Docs), which first merges main (~50 commits, conflicts). Inbox at 114 open leftovers: a sweep is due, the user's call.
 - 2026-12-04 01:00Z: the user's condition for tiny-lion-r8ak met (no skill tells agents to read AGENTS.md/CLAUDE.md, checked at 8f2cabd5; 10 rule mentions left); the PM merged #461 (F15 · 0121 Project know-how lives in AGENTS.md), merge commit 474f9728, CI green on that head. Installed, board restarted. Skill news to all seven coordinators (held stay held); the SFIL PM asked to do the same in its repository (AGENTS.md covers build/test, setup/test/shell out of its BRAID.md, a small PR the user merges). Leftover: dangling "Otherwise" in worker step 3 (idea).
 - 2026-12-04 00:50Z: P33 · 0087/C (fewer git processes in the test fixtures) PR #462 at bffcf8ad: git spawns on the ten heaviest files 13,275 -> 11,311 (-14.8%). PM answered tall-river-x9h8 with B: accept the quiet-machine timing caveat (machine shared by many agents, the claim doesn't depend on timing), CI job times are the like-for-like comparison, instead of waiting for an idle window.
