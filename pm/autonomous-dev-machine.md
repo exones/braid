@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03, PM: context reset on the user's go; hand-off pm/autonomous-dev-machine/handoffs/2026-12-03T1840Z-after-fast-lanes.md. #456 stays open for the user to look at later.
 - 2026-12-03: the user named the gate keys: gate: worker (before any PR a worker opens, a strand PR or a story's PR into main) and gate: braid (before the braid branch's PR into main), not strand/final; a story has no strand, so 'worker' covers it.
 - 2026-12-03: the user: F10 (worker pre-PR self-check) for all projects; a pm: context-reset: <hours> setting in BRAID.md (coordinators reset at strand or wave borders plus daily); 0087 next after all fast lanes merge and skills are refreshed, its plan extended with gate: strand/final. The other project's heavy local gate is its only strand evidence (ci: [], TeamCity only on PRs into main); fix after its hold: TeamCity on strand PRs plus a targeted strand gate.
 - 2026-12-03: the user's idea: the board paces work to the weekly usage limit (under, on or over pace), holds low-priority braids and narrows changes when over pace, and shows spend per braid. Outlined as 0115 (P47), PR #452; postponed. Also launched today as fast lanes: F8 review alongside CI (0113), F9 docs-only CI recipe for projects (0114); the analysis of blocking review findings across braid and the other project, feeding a worker pre-PR self-check.
@@ -475,4 +476,3 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
 - 2026-11-22 22:00Z: plan started as a draft, held while planning; notes file added.
-- 2026-12-03, PM: context reset on the user's go; hand-off pm/autonomous-dev-machine/handoffs/2026-12-03T1840Z-after-fast-lanes.md. #456 stays open for the user to look at later.
