@@ -25,13 +25,15 @@ Expected size: about 200 lines across test/support and the test files that make 
 
 - One place that pins git settings for every test and the git and CLI processes it spawns, for example GIT_CONFIG_COUNT/KEY/VALUE variables set before node runs the tests or in a helper every test loads: `core.fsmonitor=false`, `gc.auto=0`, `maintenance.auto=false`, `core.fscache=true`, `core.preloadindex=true`. It must also hold when one test file is run directly (`node --test test/<file>.test.ts`, the `test` line in BRAID.md).
 - Every test that makes a temp repo or dir removes it, even when it fails (`after`/`t.after` or `try/finally`), with retries where Windows holds a file briefly.
+- Shared: the test helpers in `test/support/` and the test runner (`scripts/Test-Node.ps1`), used by every test file and by CI's `verify:full`.
 - A check that keeps it so: for example a test run that compares the `braid-*` folders in the temp dir before and after, or a lint over `mkdtemp` without cleanup; your choice, kept cheap.
 
 ## Already decided
 
 - The settings come from the PM's investigation and 0057/A: no fsmonitor, no auto-gc or auto-maintenance, `core.fscache`, `core.preloadindex`.
+- Targeted runs only, as if merging to main (the user, 2026-12-02): the changed test files and the check; CI runs the full suite. No local `verify:full`.
 - Don't kill or clean up the existing leftover folders or daemons on the machine; this strand stops new ones.
-- The PM removed the machine's old leftovers on 2026-11-28 at about 09:55 (96 fsmonitor daemons, 1,754 `braid-*` folders; 10 newer ones kept), so the counts start near zero: measure what one full gate run adds (new folders, new daemons) before and after this change, not the totals.
+- The PM removed the machine's old leftovers on 2026-11-28 at about 09:55 (96 fsmonitor daemons, 1,754 `braid-*` folders; 10 newer ones kept), so the counts start near zero: measure what one targeted run adds (new folders, new daemons) before and after this change, not the totals.
 - Related to 0077 (edits test/support and the `test` script) and 0078/E (test/cli.test.ts, test/done-merge.test.ts): see the braid brief; merge main first if 0077 has landed, keep edits in shared files small.
 
 ## Out of scope
@@ -41,10 +43,17 @@ Expected size: about 200 lines across test/support and the test files that make 
 
 ## Completion
 
-- [ ] After `npm run verify:full` on this machine, the temp dir has no new `braid-*` folders, also after a test that failed (shown with a deliberately failing test, not committed)
-- [ ] After a gate run there are no new `git fsmonitor--daemon` processes, with a machine whose global git config turns fsmonitor on
+- [ ] A leak check in the test run fails when a test leaves a `braid-*` temp folder and passes in CI's full suite
+  Proof: the check fails on a deliberately leaking test (run locally, not committed) and passes in this PR's CI checks.
+- [ ] A targeted local run of the changed test files leaves no new `braid-*` folders and no new `git fsmonitor--daemon` processes, also after a test that failed, on this machine with global fsmonitor on
+  Proof: a readiness table (global fsmonitor on, folder and daemon counts before), then the counts after the run and after a deliberately failing test, in the log.
 - [ ] The pinned settings apply when one test file is run directly
-- [ ] report.md lists what one full gate run adds (folders, daemons) before and after this change, and how the check keeps it so
+  Proof: `node --test test/<file>.test.ts` on one repo-making test; `git config --show-origin` (or the spawned env) inside its repo shows the pinned values.
+- [ ] report.md lists what that targeted run adds (folders, daemons) before and after this change, and how the check keeps it so
+  Proof: report.md's Verified section, citing the Measured log entries.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists the docs checked.
 - [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+  Proof: the quick gate's output in report.md's Verified section, with the test counts; CI runs the full suite.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

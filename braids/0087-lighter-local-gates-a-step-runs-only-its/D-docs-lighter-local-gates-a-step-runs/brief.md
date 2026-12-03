@@ -21,7 +21,7 @@ Expected size: about 80 lines in 6 to 8 files.
 
 ## Change
 
-- `BRAID.md`: which gate a worker runs when: a strand's PR `npm run verify` (affected tests), a braid's final PR and a release `npm run verify:full`; how to run every test locally on request. The user asked for this change (the goal), and the user merges it.
+- `BRAID.md`: which gate a worker runs when: strands and a braid's final PR run `npm run verify` (affected tests) and targeted runs locally and rely on CI, which runs the full suite on every PR (the user, 2026-12-02); `npm run verify:full` for releases and on request; how to run every test locally on request. The user asked for this change (the goal), and the user merges it.
 - The docs from BRAID.md `docs`, as a whole: docs/development.md (the quick gate, the picker, what counts as shared, the pinned git settings), the decisions record (why the local gate runs only affected tests while CI runs all, citing D104), roadmap status, and any README or help text these changes make untrue.
 - `.agents/skills/braid-worker/` and `.agents/skills/braid/` (the coordinator), one rule on waiting for long commands (the gate, a test run, a build); each turn makes T3 take a git snapshot, so tiny turns cost:
   - Wait once: in the foreground, or with one wait on the command's finish, with a time limit of about twice the command's usual time (for the quick gate, from 0087/A's measured time).
@@ -29,6 +29,7 @@ Expected size: about 80 lines in 6 to 8 files.
   - When the limit passes: look once at what is running, stop it, and report "gate hung at …" to the coordinator (the coordinator: to the user or the PM). No retry loop.
   - A hold message may arrive only once the wait ends; that is accepted.
   Put it where each skill already talks about running the gate or waiting, in the skills' own style, without repeating it elsewhere.
+- Shared: BRAID.md and the two skills, read by every braid agent in this and other projects.
 - In report.md, list each doc checked as updated or unchanged.
 
 ## Already decided
@@ -44,7 +45,12 @@ Expected size: about 80 lines in 6 to 8 files.
 ## Completion
 
 - [ ] BRAID.md says which gate a worker runs when
+  Proof: BRAID.md in the PR: the quick gate for strands and the final PR, CI's full suite on every PR, `verify:full` for releases and on request.
 - [ ] The braid-worker and braid skills each carry the waiting rule: wait once with a limit of about twice the usual time, no progress polling, on timeout look once, stop and report "gate hung at …", a hold may arrive only after the wait
+  Proof: the two skill diffs in the PR, each point quoted in report.md with its file and section.
 - [ ] The docs from BRAID.md `docs` describe the quick and full gates, the picker and the pinned git settings as they now are; report.md lists each doc checked as updated or unchanged
+  Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+  Proof: the quick gate's output in report.md's Verified section; CI runs the full suite.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
