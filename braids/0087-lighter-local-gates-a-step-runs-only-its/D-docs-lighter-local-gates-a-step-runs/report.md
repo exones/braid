@@ -53,6 +53,7 @@ Needs the user: process: this PR changes `BRAID.md` and the braid and braid-work
 
 - Docs gate, typecheck, build, targeted tests pass: `scripts/Test-DocsGate.ps1` exit 0 (`docs-gate: passed`), `npm run typecheck` 0, `npm run build` 0, `node --test test/gate.test.ts test/readiness.test.ts test/merge-gate.test.ts test/coordinate.test.ts test/facts.test.ts test/help.test.ts`: tests 62, pass 61, fail 0, skipped 1 (the SIGTERM test, skipped on Windows); 96 s in all.
 - `braid gate --braid` on this repository: `node dist/cli.js gate --braid` printed "braid gate: the braid gate in BRAID.md is none; nothing to run", exit 0; `gate --bogus` gave the usage error, exit 1.
+- The five test files main added without the git pin (branch-only, check-changed, claude-settings, usage-t3, usage), which failed `test/git-pin.test.ts` in CI after the main merge, now import it; each already removes its scratch folder in `after`. `scripts/Test-Node.ps1` on git-pin and those five (with its leak check): tests 51, pass 51, fail 0, exit 0.
 - Skill text stays self-contained: the docs gate's skill-text rule passed on the changed skills.
 
 ## Assumed or not checked
