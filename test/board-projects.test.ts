@@ -1,5 +1,6 @@
 // One board for several projects (0049/C, docs/board.md "Several projects"): the combined board, boards per
 // project, actions by project name, pushes per project, and the failure modes the brief names.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request, type Server } from "node:http";

@@ -1,6 +1,7 @@
 // The board's limits pause (0064/C, 0074/C): the targets from T3's snapshot, the claim under the lock, the pause texts sent by code,
 // the replies counted from the threads, the escalation, the resume clock, the pushes and the hold rule, with a fake T3 runner and
 // cache files written here. No steering thread starts.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

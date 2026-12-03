@@ -1,4 +1,5 @@
 // The lock writers take turns with (src/braids/state.ts, 0078/L): a live holder keeps it however long it takes; a dead one loses it.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
