@@ -1,6 +1,6 @@
 # A braid brief
 
-An item is a braid (`0012`) or one of its strands (`0012/A`): a folder under `braids/` with a `brief.md` (front matter, then the brief), an optional `report.md` and one log file per thread. Who creates, owns and finishes an item is in [the workflow](../references/workflow.md). The format is `braid help` and the braid repository's `docs/braids-format.md`.
+An item is a braid (`0012`) or one of its strands (`0012/A`): a folder under `braids/` with a `brief.md` (front matter, then the brief), an optional `report.md` and one log file per thread. Who creates, owns and finishes an item is in [the workflow](../references/workflow.md). The template below is the format; `braid check` validates it.
 
 ## Fields
 
