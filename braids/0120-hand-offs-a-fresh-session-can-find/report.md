@@ -25,7 +25,7 @@ Not reproduced. On the main checkout of this repo (3566 refs), `braid next 0119`
 
 ## Docs checked
 
-Updated: `docs/cli.md`, the CLI help (`src/cli.ts`), `docs/decisions.md`. Unchanged: `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (none describe these commands or the hand-off message).
+Updated: `docs/cli.md`, the CLI help (`src/cli.ts`), `docs/decisions.md`, `docs/braids-format.md` (`braid next` for a story; review round 1). Unchanged: `README.md`, `docs/getting-started.md`, `docs/board.md`, `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md` (none describe these commands or the hand-off message).
 
 Fresh-session message now: `Fresh session for braid <n>. Reread your skills (braid), run braid view <n> and braid handoff <n> (prints the newest hand-off, <file>, from wherever the braid lives, so it works on the main checkout; only that one, not the older ones); continue from its next step; …`
 
