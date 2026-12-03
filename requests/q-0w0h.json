@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-03T08:29:26.101Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T08:37:44.777Z",
+      "by": "user",
+      "text": "B, adjusted: F1 to F4 as fast lanes (at most 3 at once), with F2 extended to a fresh session at every strand border plus a daily hand-off and F1 extended to known command sequences as one script; the braids (0104/C, 0095, 0092) decided later"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T08:37:44.778Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
