@@ -1,0 +1,25 @@
+{
+  "code": "q-3l7d",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#448 (braid usage reads T3 for all providers, temporary) is ready for your review and merge",
+  "context": "Fast lane F6, item 0110 (`braid usage` reads T3 for all providers, temporary). `braid usage` reads per-thread usage from T3's local database, read-only, for Claude, Codex and Cursor threads alike, and falls back to the Claude transcripts if T3's data is missing or changed. It's marked temporary everywhere, until T3 exposes usage officially (T3 idea #13073).\n\nThe PM live-checked it twice against the real database. The first check found 5 problems: context 0/0, missing titles, the row cap before the time filter, cached tokens counted twice, and whether T3's numbers cover a turn or only its last call. All are fixed. On the second check:\n- it ran in 1.1 s on the 3 GB file;\n- every thread showed its T3 title;\n- the real context sizes appeared (e.g. the PM at 436k);\n- per-turn totals were present for almost all threads, with only one thread marked \"[last call only]\";\n- the share is labelled an estimate.\n\nOne small leftover: the provider column shows \"unknown\" (the provider field isn't read yet); the model is shown correctly.\n\nReview: a fresh half-blind re-check found nothing blocking. CI is green at head 2fa49dfd. It changes one PM skill line (from #445), so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "smooth zebra",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:448",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T14:19:42.443Z",
+      "by": "pm"
+    }
+  ]
+}
