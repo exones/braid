@@ -3,10 +3,13 @@
 
 /**
  * What a question blocks, in the panel's order: escalated to the user; stops a braid or programme entirely; blocks several
- * items; blocks one; blocks nothing (an open question on a Done item); a look request or an FYI (the folded group).
+ * items; blocks one; blocks nothing (an open question on a Done item); an FYI (kind `look`, the folded group).
  */
 export const RANKS = ["escalated", "stops", "several", "one", "none", "look"] as const;
 export type Rank = (typeof RANKS)[number];
+
+/** How the user reads the stored kind `look` (D128): every such word comes from here. */
+export const FYI = "FYI";
 
 export const RANK_LABEL: Readonly<Record<Rank, string>> = {
   escalated: "Escalated to you",
@@ -14,8 +17,11 @@ export const RANK_LABEL: Readonly<Record<Rank, string>> = {
   several: "Blocks several items",
   one: "Blocks one item",
   none: "Blocks nothing",
-  look: "Look and FYI",
+  look: FYI,
 };
+
+/** The word the user reads for a request's kind: the stored kind, except `look`, which reads FYI. */
+export const kindWord = (kind: string): string => (kind === "look" ? FYI : kind);
 
 export interface Rankable {
   readonly rank: Rank;
@@ -36,7 +42,7 @@ export function rankQuestions<T extends Rankable>(questions: readonly T[]): T[] 
   );
 }
 
-/** The ranked list (what the rail counts) and the folded looks and FYIs, both in order. */
+/** The ranked list (what the rail counts) and the folded FYIs, both in order. */
 export function splitQuestions<T extends Rankable>(questions: readonly T[]): { readonly ranked: T[]; readonly looks: T[] } {
   const all = rankQuestions(questions);
   return { ranked: all.filter((q) => q.rank !== "look"), looks: all.filter((q) => q.rank === "look") };
@@ -50,3 +56,8 @@ export function nextAfter(order: readonly string[], answered: string): string | 
   const at = order.indexOf(answered);
   return order[at + 1] ?? order.find((k) => k !== answered) ?? null;
 }
+
+/** What Decided shows of a request the user closed without answering: who did what, and what the asker heard. */
+export const OUTCOME_LABEL = { acknowledged: "acknowledged by you", dismissed: "dismissed by you" } as const;
+export const outcomeText = (outcome: "acknowledged" | "dismissed", handle: string): string =>
+  outcome === "acknowledged" ? "Seen. Nobody was woken." : `No answer. The asking thread is told once: "${handle} dismissed by the user without an answer; if you still need it, ask again with what changed."`;

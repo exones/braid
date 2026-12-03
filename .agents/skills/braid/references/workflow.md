@@ -70,9 +70,9 @@ Every item has one `tier:` label; pick the lowest that fits. The tier decides th
 
 | Tier | Typical work | Review |
 | --- | --- | --- |
-| S | Small script, doc, config, or contained fix | Coordinator reads the diff |
-| M | Normal feature | Independent reviewer comments on the PR |
-| L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, again after fixes that substantially change failure or recovery behavior; the brief lists failure modes and required regression tests |
+| S | Small script, doc, config, or contained fix | Independent reviewer, light unless its triage finds more |
+| M | Normal feature | Independent reviewer comments on the PR; a fresh one re-checks after blocking fixes |
+| L | Persistent data formats, crash or recovery behavior, release or publishing, security, any change to agent instructions (skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`) | Independent reviewer, and a fresh one re-checks after blocking fixes; the brief lists failure modes and required regression tests |
 
 ## Who merges
 
@@ -85,7 +85,8 @@ The user merges, whatever the tier. The coordinator merges in three cases only:
 ## Checks and reports
 
 - The `gate` from `BRAID.md` passes before every PR. CI evidence is `gh pr checks` green on the PR's latest commit, limited to the `ci` names if listed; a required check that never reports isn't green. The worker ends its run at an open PR; the coordinator watches the PR while its CI runs and sends a red result back to the worker (D117). With `ci: none` the gate run is the evidence.
-- The PR description says what changed, why, how it was checked and what is open. The worker's `report.md`, its final chat report and the coordinator's recap say the same.
+- The PR description says what changed, why, how it was checked and what is open. The worker's `report.md`, its final chat report and the coordinator's recap say the same. `report.md` keeps measured and unmeasured claims apart under `## Verified` and `## Assumed or not checked`.
+- **Logs.** Every role's log follows the worker's rule (braid-worker, "The log"): labelled entries, one event each, nothing routine. The coordinator logs holds, resumes and relayed messages as one line each, and never pastes standing rules, ids or addresses. The one exception is the fixed-format merge entry of a strand's `braid accept` (the brief template, "Work on it").
 - **Converge loop.** A `ui` item, or one whose brief says the user chooses the shape (design, names, wording), starts with a proposal on realistic test data, and the worker stops. Each verdict of the user goes into the item's log at once; rounds repeat until the user approves; only then is it built.
 
 ## Failure modes

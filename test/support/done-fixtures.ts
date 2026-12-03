@@ -12,6 +12,8 @@ export const scratch = mkdtempSync(join(tmpdir(), "braid-done-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 // braid worktrees live in `<worktrees>/<repo>/<NNNN>[-<L>]`; a thread shown elsewhere is no worker of an item.
 process.env.BRAID_WORKTREES_DIR = join(scratch, "worktrees");
+// A run inside T3 names its thread; requests in tests name theirs, or none.
+delete process.env.T3CODE_THREAD_ID;
 
 export const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 export const { acceptCommand, openBoxes, hasBoxSection } = (await load("../../dist/commands/done.js")) as {

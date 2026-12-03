@@ -40,7 +40,7 @@ const boardOf = (root: string, gh: any, braids: any[] = [braid("0001", ["A"]), b
 
 test("an open request carries its code and its asking thread; the push leads with the code and opens that thread", () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0002", "Which rounding rule?", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Which rounding rule?", "--thread", ASKER]));
   const b = boardOf(w.root, github());
   const card = b.braids.find((c: any) => c.id === "0002");
   assert.equal(card.need.code, code);
@@ -60,27 +60,27 @@ test("a forwarded request keeps the asker's thread for the link and opens the PM
 
 PM-run (thread ${PM}): security always ask.
 `));
-  const fwd = codeOf(Cmd.askCommand(w.root, ["0001", "Merge it?", "--thread", ASKER, "--kind", "decision", "--to", "pm"]));
+  const fwd = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Merge it?", "--thread", ASKER, "--kind", "decision", "--to", "pm"]));
   Rec.forwardRequest(w.root, "0001", "2026-11-23T10:00:00Z", "your call");
-  const ask = codeOf(Cmd.askCommand(w.root, ["0001/A", "Install the runner", "--by", "pm", "--kind", "action", "--thread", PM]));
+  const ask = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Install the runner", "--by", "pm", "--kind", "action", "--thread", PM]));
   const b = boardOf(w.root, github());
   const pushes = message.pushesOf(b);
-  const forwarded = pushes.find((p: any) => p.item === "0001");
+  const forwarded = pushes.find((p: any) => p.item.startsWith("0001#"));
   assert.match(forwarded.body, new RegExp(`^[a-z-]*${fwd.slice(2)} · B0001\n`));
   assert.equal(forwarded.click, url(PM), "the push opens the PM's thread");
   const need = b.braids.find((c: any) => c.id === "0001").need;
   assert.deepEqual([need.code, need.link, need.asking], [fwd, base + PM, base + ASKER], "the link the page shows stays the coordinator's");
-  const byPm = pushes.find((p: any) => p.item.endsWith("#pm"));
+  const byPm = pushes.find((p: any) => p.item.startsWith("0001/A#"));
   assert.match(byPm.body, new RegExp(`^[a-z-]*${ask.slice(2)} · `));
 });
 
 test("an answered request is listed with who answered, the answer and the PM's reason, newest first", () => {
   const w = world();
-  const a = codeOf(Cmd.askCommand(w.root, ["0002", "Half-up or banker's?", "--thread", ASKER]));
+  const a = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Half-up or banker's?", "--thread", ASKER]));
   Cmd.answerCommand(w.root, w.root, [a, "--file", answerFile(w.root, "Half-up.")]);
-  const c = codeOf(Cmd.askCommand(w.root, ["0001", "Include refunds?", "--thread", ASKER]));
+  const c = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Include refunds?", "--thread", ASKER]));
   Cmd.answerCommand(w.root, w.root, [c, "--from", "pm", "--reason", "the goal says net", "--file", answerFile(w.root, "Yes, net.")]);
-  const d = codeOf(Cmd.askCommand(w.root, ["0001/A", "Which locale?"]));
+  const d = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which locale?"]));
   Cmd.withdrawCommand(w.root, [d, "--why", "the brief says en-GB"]);
   const sig = readSignals(w.root, github());
   const all = view.requestsOf(() => true, sig, t3);
@@ -116,8 +116,8 @@ test("a request to another braid shows on the asking braid's card with its done-
 
 test("a PR that merged or closed closes its waits for the board at once, as met or withdrawn (a closed PR is withdrawn)", () => {
   const w = world();
-  const wait = codeOf(Cmd.askCommand(w.root, ["0001", "Wait for PR 5", "--done-when", "pr:5"]));
-  const gone = codeOf(Cmd.askCommand(w.root, ["0002", "Wait for PR 6", "--done-when", "pr:6"]));
+  const wait = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Wait for PR 5", "--done-when", "pr:5"]));
+  const gone = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Wait for PR 6", "--done-when", "pr:6"]));
   const gh = github([pr(5, "merged"), pr(6, "closed")]);
   const sig = readSignals(w.root, gh);
   assert.deepEqual([...sig.requests.keys()], [], "neither is open for the board");
@@ -135,7 +135,7 @@ test("filterLive keeps the right request and a pr: wait whose PR closed unmerged
   assert.deepEqual(Rec.voidEnding({ kind: "question", doneWhen: "pr:5" }, { state: "MERGED", headRefOid: "x" }), { state: "met", who: "board", text: "PR #5 merged" });
   // Only the board's tick records it (test/board-wake.test.ts); `holding` reads and writes nothing.
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Wait for PR 5", "--done-when", "pr:5"]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Wait for PR 5", "--done-when", "pr:5"]));
   const ends = Rec.holding(Rec.loadRequests(w.root), () => closed());
   assert.deepEqual(ends.get(code), { state: "withdrawn", who: "board", text: "PR #5 closed" });
   assert.equal(Rec.loadRequests(w.root).length, 1, "still open");
@@ -143,8 +143,8 @@ test("filterLive keeps the right request and a pr: wait whose PR closed unmerged
 
 test("a withdrawn or met request takes its push off the phone, as an answered one does", async () => {
   const w = world();
-  const withdrawn = codeOf(Cmd.askCommand(w.root, ["0002", "Which rounding rule?", "--thread", ASKER]));
-  const met = codeOf(Cmd.askCommand(w.root, ["0001", "Merge when ready", "--kind", "decision", "--done-when", "pr:5", "--thread", ASKER]));
+  const withdrawn = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Which rounding rule?", "--thread", ASKER]));
+  const met = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Merge when ready", "--kind", "decision", "--done-when", "pr:5", "--thread", ASKER]));
   const dir = join(scratch, `n${Math.random().toString(36).slice(2)}`);
   mkdirSync(dir, { recursive: true });
   const sent: any[] = [];
