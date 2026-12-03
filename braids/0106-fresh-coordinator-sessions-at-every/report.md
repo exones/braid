@@ -5,7 +5,7 @@ Skill and docs change, no CLI change.
 ## What changed
 
 - New `.agents/skills/braid/references/handoff.md`: when a hand-off is written (strand border, daily; the PM's daily note), the fresh-session message, and the fields, written once so a later trigger (the size valve) can point at it.
-- braid skill: "After the merge" step 7 writes the hand-off before the next worker launches; "Launch a subagent" step 4 and "Fixes" say a new strand or new work gets a fresh worker and only fix rounds on the same PR go to the same one. `references/resuming.md` reads `handoff.md` first.
+- braid skill: "After the merge" step 7 writes the hand-off before the next worker launches; "Launch a subagent" step 4 and "Fixes" say a new strand or new work gets a fresh worker and only fix rounds on the same PR go to the same one. `references/resuming.md` reads the named hand-off in `handoffs/` first.
 - braid-pm skill: new step "Hand-offs" (fresh-session message with `freshContext: true` to coordinators; daily self-restart, to be tried live); the plan template has a `## Resuming` note.
 - Docs: `docs/braids-format.md` lists the `handoffs/` folder; `docs/decisions.md` has D0106.1 with the measured cause and `docs/decisions-history.md` its dated log line. README, getting-started, cli, board, autonomy, development, roadmap and npm-distribution: unchanged (none describe coordinator sessions).
 

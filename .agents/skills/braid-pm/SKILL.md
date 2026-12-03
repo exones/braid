@@ -143,7 +143,7 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 
 ## Resuming
 
-1. Find the plan: `git fetch origin`, then the `pm/*` branch the user or the restart message names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file.
+1. Find the plan: `git fetch origin`, then the `pm/*` branch the user or the restart message names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file. After a restart with no message, the plan's `## Resuming` note names the hand-off to read.
 2. Compare it with `braid list --open` and the coordinator threads, found by title (`🧠 <repo> <number> coordinator`, with `t3_thread_list` or `t3_thread_search`); read each one's last messages.
 3. Unless this is your own restart in the same thread (the plan's front-matter `thread` equals your own thread id), send each running coordinator: `The PM moved to thread <your thread id>; send requests and reports there.`
 4. Set the front matter's `thread` to your thread id, log the resume in the plan file, push, and continue from its "Next".

@@ -257,6 +257,8 @@ When an item was started and accepted (D105) is kept on the same branch, `braid-
 
 A programme manager (the `braid-pm` agent) keeps its programme in `pm/<slug>.md` on the branch `pm/<slug>`. Its front matter is what [the board](board.md#programmes) reads; the body (the goal in full, decisions, change log) is for people and is never read. The front matter uses the brief's YAML subset (`key: value`, quoted or plain strings, lists), read by `parsePlan` in `src/braids/plan.ts`:
 
+The PM's hand-offs (`.agents/skills/braid/references/handoff.md`) are files in `pm/<slug>/handoffs/` on the same branch, one per hand-off, named `<UTC time>-<moment>.md`; the plan file is never read from that folder.
+
 ```markdown
 ---
 programme: working-product
