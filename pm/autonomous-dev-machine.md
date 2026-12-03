@@ -4,9 +4,10 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: running
+state: held
+hold: "2026-12-03 the user: hold all for emergency work on reducing usage; only the usage fast lanes run"
 
-next: "0104 (A merged, B running) and 0087 running; then 0093, 0086 and 0089 one at a time as slots free (the user, wooden-bucket-xqox A), then 0085 (widened); waiting for the other project's PM to report the worktree cleanup"
+next: "emergency usage work (the user, rainy-pillow-0w0h): fast lanes F1 (output to files, no polling, known sequences as one script), F2 (fresh coordinator sessions at every strand border, daily hand-offs), F3 (braid usage) running; F4 (staggered resume, held braids never woken) starts when one finishes. All braids held, here and in the other project"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -194,6 +195,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03: the user held everything for emergency usage work: fast lanes F1 to F4 (rainy-pillow-0w0h, adjusted); 0104/C, 0095 and 0092 decided later. Log writes measured at under 1% of the cost; the cost is re-reading long contexts.
 - 2026-12-03: usage check (4% of the weekly window from 07:00 to 09:00): about 85% from the other project's agents, mainly coordinators carrying 470k-840k tokens that re-cache on every wake (held ones too), one old worker reused at 670k, and workers growing to 300k from command output and polling. The user: the other PM does hand-offs and fresh sessions for its big coordinators, sends no new work to old workers, and staggers resumes; a fast-lane fix (first trial by hand) makes workers keep command output in files and stop polling.
 - 2026-12-03: 0104 resumed after the weekly reset; 0104/A merged into its braid branch (#440). The user: run 0087 first, then 0093, 0086 and 0089 one at a time as slots free (wooden-bucket-xqox A); 0087 resumed with the user's targeted-runs-and-rely-on-CI direction. Disk: about 300 GB of the other project's old worktrees to be removed by its PM after per-worktree checks; 0085 widened to T3 subagent checkouts in the worktree folder, with a running-thread check, merged meaning merged into the braid branch (shiny-lantern-f5fi A); 0085 runs after 0087.
 - 2026-12-02: user chose A on sticky-river-cspd: PR #439 merged (b921c8f4) and installed: review depth by blast radius with a triage first, Blind first, fresh half-blind re-checks, every tier reviewed (S light), reviewers rely on CI, worker impact assessment (## Impact, Shared:). Skill news sent to coordinators 0085, 0086, 0087, 0088, 0089, 0093, 0104 and the everix PM (reread, stay held). Ideas qzjn dropped (built). Fast-lane review of the other project sent to its PM.
