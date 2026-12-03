@@ -34,7 +34,24 @@ export function ciValue(front: string): string | null {
   if (at < 0) {
     return null;
   }
-  const clean = (v: string): string => v.replace(/\s+#.*$/, "").trim();
+  // A list keeps everything up to its closing `]` outside quotes (a check name may hold ` #`); only what follows may be a comment.
+  const clean = (v: string): string => {
+    const value = v.trim();
+    if (value.startsWith("[")) {
+      let quote = "";
+      for (let i = 1; i < value.length; i += 1) {
+        const c = value[i] ?? "";
+        if (quote !== "") {
+          quote = c === quote ? "" : quote;
+        } else if (c === "\"" || c === "'") {
+          quote = c;
+        } else if (c === "]") {
+          return value.slice(0, i + 1);
+        }
+      }
+    }
+    return value.replace(/\s+#.*$/, "").trim();
+  };
   const inline = clean((lines[at] ?? "").slice(3));
   if (inline !== "") {
     return inline;

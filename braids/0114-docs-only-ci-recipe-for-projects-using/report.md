@@ -32,7 +32,8 @@
 
 - `ciChecks`/`ciAll` (`wait`, `done`, `facts`, `requests`, `accept --merge --preset`): same results for every old form (`rg` found no other reader of `ci`); they now also take the section form.
 - `src/cli.ts` `check`: before, any argument was a usage error; now `--changed <base>` is accepted. Users of `braid check` without arguments or with `--plan` are unchanged (`rg "braid check"` found only docs and the board's own call of `checkBraids`, which is untouched).
-- The braid skill's step 6 and `BRAID.md` template: projects without `ci-docs-only:` see one extra note with each plan; no code reads the key.
+- The braid skill's step 6 and `BRAID.md` template: projects without `ci:` → `braids-only:` see one extra note with each plan; no code reads the key.
+- After the re-check (coordinator): `ciValue` no longer cuts a list at a ` #` inside a quoted check name (`ci: ["Test (node #1)", b]` read as none at eb5fc925); a comment is dropped only after the list's closing `]`. Three cases added to the readiness test.
 
-For later items: a board or `braid facts` feature reading `ci-docs-only` (out of scope here); a recipe for other CI systems.
+For later items: a board or `braid facts` feature reading `braids-only` (out of scope here); a recipe for other CI systems.
 Needs the user: none.

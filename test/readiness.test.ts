@@ -231,6 +231,9 @@ test("ci in BRAID.md reads in the old single-line forms and in the section form 
   assert.deepEqual(read("ci: all"), { names: [], all: true });
   assert.deepEqual(read("ci: none"), { names: [], all: false });
   assert.deepEqual(read("ci: []"), { names: [], all: false });
+  assert.deepEqual(read("ci: [\"Test (node #1)\", b]"), { names: ["Test (node #1)", "b"], all: false });
+  assert.deepEqual(read("ci: [\"Test (node #1)\", b] # required"), { names: ["Test (node #1)", "b"], all: false });
+  assert.deepEqual(read("ci:\n  checks: [\"Test (node #1)\"] # required"), { names: ["Test (node #1)"], all: false });
   assert.deepEqual(read("ci:\n  checks: [a (x), b]\n  braids-only: .github/workflows/ci.yml"), { names: ["a (x)", "b"], all: false });
   assert.deepEqual(read("ci:\n  braids-only: none\n  checks: [a] # required"), { names: ["a"], all: false });
   assert.deepEqual(read("ci:\n  checks: all\n  braids-only: none"), { names: [], all: true });

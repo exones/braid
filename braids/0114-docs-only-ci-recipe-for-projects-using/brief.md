@@ -80,9 +80,9 @@ Expected size: about 150 to 250 lines in 6 to 9 files.
   Proof: the diff; the docs gate's link check passes on it (CI run link in report.md).
 - [x] The recipe's GitHub Actions detection step is correct
   Proof: its detection script run locally against this repository at two diffs (a `braids/`-only range such as `32c50136...a4f653fa` and one with a code change such as `73e606f3...2f185e4c`), output in the log showing plan-only true and false.
-- [x] BRAID.md template documents the optional `ci-docs-only:` key and braid's own `BRAID.md` sets it
+- [x] BRAID.md template documents the optional plan-only key (now `ci:` → `braids-only:`, round 1) and braid's own `BRAID.md` sets it
   Proof: the diff of `.agents/skills/braid/assets/braid-md.md` and `BRAID.md`.
-- [x] The braid skill tells the user once, at planning, when `ci-docs-only:` is absent, linking the recipe
+- [x] The braid skill tells the user once, at planning, when the plan-only key (now `ci:` → `braids-only:`) is absent, linking the recipe
   Proof: the diff of `.agents/skills/braid/SKILL.md` (one line, plus the step 6 pointer).
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
