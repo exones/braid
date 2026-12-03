@@ -4,9 +4,9 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: held
-hold: "2026-12-01 the user: held for usage limits (Claude weekly, reset 2026-12-03 07:00); 0090 and 0091 ran on the user's go and are done"
-next: "held for usage limits until the user's Go (reset 2026-12-03 07:00): 0086 (K, G, H, I, final PR), 0089 (E docs, final PR), P44 (coordinator held on the user's word, resumes after the reset); held before: 0085, 0087, 0088; planned P36, P37, P38, P40; P34 parked"
+state: running
+
+next: "0104 (A merged, B running) and 0087 running; then 0093, 0086 and 0089 one at a time as slots free (the user, wooden-bucket-xqox A), then 0085 (widened); waiting for the other project's PM to report the worktree cleanup"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
