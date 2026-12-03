@@ -38,7 +38,7 @@ Row states: planned, running, waiting on user, ready to merge, done, stopped, dr
 
 ## Resuming
 
-<what a fresh PM session needs beyond this plan: coordinator threads, waits, anything not written above; updated daily>
+<what a fresh PM session needs beyond this plan: coordinator threads, waits, anything not written above; updated at each context reset>
 
 ## Next
 

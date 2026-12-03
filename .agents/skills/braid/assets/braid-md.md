@@ -9,6 +9,8 @@ reviewer-with-bots: "<optional: always (the default) or L-only>"
 merge-gate: "<optional: for example python gate.py --pr <pr> --sha <sha>>"
 merge-gate-on: "<optional: [strand, main] (default), [main] or [strand]>"
 autonomy: "<optional: the preset braids run on; careful if absent>"
+pm:
+  context-reset: "<optional: hours between the PM's context resets, for example 12h; 24h if absent>"
 shell: "pwsh 7 or bash; <optional: other shell facts>"
 setup: "<optional: run first in a new worktree, for example npm ci; set NUGET_PACKAGES to a folder in the worktree>"
 test: "<optional: focused test command, for example npx vitest run <file>>"
@@ -46,6 +48,7 @@ models:
 - Path stops go in `AGENTS.md`, for example "`billing/**`: ask before merging".
 - `autonomy`: the [preset](../references/autonomy.md) braids run on: `careful` (the default), `steady`, `free` or the project's own; a merging preset needs `ci` a list or `all`.
 - `docs`: the docs braid keeps true, `public` and `internal` (default `README.md`, `docs/`); `update`: `strand`, `braid` (default), `both` or `on-demand`.
+- `pm` is a section with one key, `context-reset`: the hours, written as a whole number with `h` (`12h`; anything else counts as `24h`), after which the PM resets its context, at its first quiet moment, by [a hand-off](../references/handoff.md); `24h` if the section or key is absent. It is for the PM only; coordinators reset at their own borders.
 - `run`: how agents start the app; leave it out if there is none.
 - `models`: `provider / model-id / key=value, ...`, with the IDs and options the host lists (in T3: `orchestrator_capabilities`). A tier key (`S`, `M`, `L`) wins over a kind key (`story`, `task`, `spike`), then the plain `<role>`. `skill <name>` names a skill to use.
 - Real user data: <where the app keeps it>; agents never touch it.
