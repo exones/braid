@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-03T21:51:09.494Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T21:51:51.967Z",
+      "by": "pm",
+      "text": "B: Accept the caveat. The report states the load (40-99% CPU from other programs), that the spread is unmeasured, and uses this PR's CI job times against the braid branch's last run as the controlled comparison.",
+      "reason": "accept the caveat, because this machine runs many agents across two projects and won't be idle soon, the strand's own claim (fewer git spawns, measured 13,275 -> 11,311 on the same files) doesn't depend on timing, and CI job times give a like-for-like comparison, instead of holding the merge for an idle window"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T21:51:51.968Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
