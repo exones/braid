@@ -13,9 +13,11 @@ export interface Limits {
   readonly weekly: number;
   readonly buffer: number;
   readonly stale: number;
+  /** Minutes between two agents' resumes when a window reopens (the board's timer; 0108). */
+  readonly resumeGap: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10 };
+export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10, resumeGap: 3 };
 
 /** Models billed under Cursor's "Cursor Models" (auto) pool; every other Cursor model is billed under "Other Models" (API). */
 const CURSOR_POOL = /grok|composer|auto/;
@@ -92,6 +94,7 @@ export function readLimits(root: string): Limits {
     weekly: { min: 1, max: 100, what: "a percentage from 1 to 100" },
     buffer: { min: 0, max: Infinity, what: "minutes, 0 or more" },
     stale: { min: 1, max: Infinity, what: "minutes, 1 or more" },
+    resumeGap: { min: 0, max: Infinity, what: "minutes, 0 or more" },
   };
   const mutable: Record<string, number> = result;
   for (const line of found.lines) {
@@ -101,7 +104,7 @@ export function readLimits(root: string): Limits {
     const m = /^[ \t]+([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$/.exec(line);
     const key = m?.[1] ?? "";
     if (!Object.hasOwn(rules, key)) {
-      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (session, weekly, buffer, stale)`);
+      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (session, weekly, buffer, stale, resumeGap)`);
     }
     const raw = unquote((m?.[2] ?? "").replace(/[ \t]+#.*$/, ""));
     const rule = rules[key as keyof Limits];

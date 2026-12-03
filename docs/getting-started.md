@@ -48,7 +48,7 @@ A target repository needs a `BRAID.md` at its root with the facts the skills rea
 - optional `evidence-from`: the first braid number whose briefs need [proof lines](braids-format.md#completion-boxes-and-proof-lines) and whose reports need the two evidence sections (`0091` if absent). `braid check` and `braid accept` refuse what is missing from that braid on, so a project already past 0091 sets it to its next braid number;
 - optional `docs`: the project's docs in two lists, `public` (for its users: README, guides, help text) and `internal` (for its developers: development notes, the decisions record, format references), and `update`, when braid keeps them true (below). Without the lists, agents take `README.md` and `docs/`;
 - `models`: the provider, model and options for each role, with optional overrides per tier (`worker.L`) or kind (`worker.spike`). The tier key wins over the kind key, then the plain role. A role may name a skill, such as `braid-reviewer` for the reviewer and `braid-researcher` for the researcher.
-- `limits`: optional usage thresholds for `braid limits`: `session` (default 90, percent), `weekly` (90), `buffer` (5, minutes added to a window's reset for the resume time) and `stale` (10, minutes after which a provider's cache counts as unknown). See [the CLI](cli.md#provider-limits).
+- `limits`: optional usage thresholds for `braid limits`: `session` (default 90, percent), `weekly` (90), `buffer` (5, minutes added to a window's reset for the resume time) and `stale` (10, minutes after which a provider's cache counts as unknown) and `resumeGap` (3, minutes between two agents' resumes when a window reopens). See [the CLI](cli.md#provider-limits).
 
 `docs.update` takes one of four values:
 
@@ -96,6 +96,15 @@ setup: "git submodule update --init; set NUGET_PACKAGES to a folder in the workt
 4. Commit on `main` and push, add the repository as a T3 project and start a thread there with `braid`.
 
 Why braid keeps items in `braids/` is decision D33 in [decisions](decisions.md); the files are described in [the braids/ format](braids-format.md).
+
+## Claude Code settings for agent threads
+
+Check two settings in the Claude user settings (`~/.claude/settings.json`) on the machine that runs the agents:
+
+- `BASH_MAX_TIMEOUT_MS` of at least `1800000` (in the `env` block). Agents run the gate and other long commands in the foreground with a tool timeout of up to 30 minutes; the default limit is shorter, and a command past it moves to the background, which breaks agent sessions.
+- `subagentPromptCacheTtl` of `"1h"` (or the env var `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL`). Subagents keep the prompt cache for 5 minutes by default, so any longer wait re-caches the whole context at full price.
+
+Why: decision D0105.1 in [decisions](decisions.md).
 
 ## Merging and autonomy presets
 

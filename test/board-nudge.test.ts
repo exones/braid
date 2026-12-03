@@ -317,3 +317,41 @@ test("the limit clash (0080/E): a coordinator whose last run failed on a usage l
   await step({ root: w.root, good: { sig: r.sig } }, at(10), warn);
   assert.equal(s.sent.length, 1, "without the limit failure it is nudged as before");
 });
+
+// 0108: through the notice gate (src/board/notices.ts): sent at the flush, written to the clock file at the next refresh; a failed
+// send reaches the sender (warned, nothing written) and is sent again, once.
+test("through the gate: the nudge is sent at the flush and recorded at the next refresh, once; a failed send is retried", async () => {
+  const { noticeGate }: any = await load("../../dist/board/notices.js");
+  const w = world();
+  const sent: string[] = [];
+  let fail = 1;
+  const gate = noticeGate(
+    (_root: string, args: readonly string[], input?: string) => {
+      if (fail > 0) {
+        fail--;
+        return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
+      }
+      sent.push(`${args[2]}: ${input}`);
+      return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+    },
+    { flushAfterMs: 0 },
+  );
+  const step = nudger(gate.run);
+  const t3 = T3();
+  const run = async (m: number) => {
+    const r = refresh(w.root, at(m), lone, t3);
+    await step({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    await gate.flush(at(m));
+  };
+  await run(0);
+  await run(10);
+  assert.equal(sent.length, 0, "the first combined send failed");
+  await run(11);
+  assert.equal(brokeOf(w.root)["0007 stalled nudged"], undefined, "told of the failure: nothing written");
+  await run(12);
+  assert.deepEqual(sent, [`${CO7}: ${NUDGE}`]);
+  await run(13);
+  assert.equal(brokeOf(w.root)["0007 stalled nudged"], at(13).toISOString(), "written after the message went");
+  await run(14);
+  assert.equal(sent.length, 1);
+});
