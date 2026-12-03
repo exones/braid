@@ -16,6 +16,10 @@ Skill and docs change, no CLI change.
 - The coordinator opens a request (`braid ask <n> … --kind action --to pm`, to the user without a PM) before ending its turn; the fresh session withdraws it.
 - Non-blocking: "same item" wording, `braid status`/`braid next` check, no hand-off after the last strand, one definition of "a day", the "Launched by a PM" bullet, "untested" said once, Launch step 4 split.
 
+## Review round 2
+
+- D0106.1 says "to be tried live"; braid-pm leaves the hand-off request open for the fresh coordinator to close, and `handoff.md` says to go on if it is already closed; braid-pm "Resuming" says a same-thread restart means the plan's `thread` equals the PM's own id. Text only; `main` had not moved, so no gate re-run.
+
 ## Verified
 
 - Pointers to the hand-off: `rg -n -i "handoff" .agents/skills` shows `braid/SKILL.md` (After the merge, step 7), `braid/references/resuming.md:7`, `braid-pm/SKILL.md` (step 5, Hand-offs) and the reference itself.
