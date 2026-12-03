@@ -56,19 +56,19 @@ Expected size: about 150 to 250 lines in 6 to 9 files.
 
 ## Completion
 
-- [ ] `braid check --changed <base>` checks every brief plus the relative links of the Markdown changed under `braids/`, and fails naming a broken one
+- [x] `braid check --changed <base>` checks every brief plus the relative links of the Markdown changed under `braids/`, and fails naming a broken one
   Proof: the new node tests' run output (command and pass counts) in report.md's Verified section, covering the cases listed under Change.
-- [ ] The recipe `docs/ci-plan-only.md` exists with the GitHub Actions pattern, the `paths-ignore` trap, the CI install of braid and the other-systems line, and is linked from `docs/getting-started.md` and `references/setup.md`
+- [x] The recipe `docs/ci-plan-only.md` exists with the GitHub Actions pattern, the `paths-ignore` trap, the CI install of braid and the other-systems line, and is linked from `docs/getting-started.md` and `references/setup.md`
   Proof: the diff; the docs gate's link check passes on it (CI run link in report.md).
-- [ ] The recipe's GitHub Actions detection step is correct
+- [x] The recipe's GitHub Actions detection step is correct
   Proof: its detection script run locally against this repository at two diffs (a `braids/`-only range such as `32c50136...a4f653fa` and one with a code change such as `73e606f3...2f185e4c`), output in the log showing plan-only true and false.
-- [ ] BRAID.md template documents the optional `ci-docs-only:` key and braid's own `BRAID.md` sets it
+- [x] BRAID.md template documents the optional `ci-docs-only:` key and braid's own `BRAID.md` sets it
   Proof: the diff of `.agents/skills/braid/assets/braid-md.md` and `BRAID.md`.
-- [ ] The braid skill tells the user once, at planning, when `ci-docs-only:` is absent, linking the recipe
+- [x] The braid skill tells the user once, at planning, when `ci-docs-only:` is absent, linking the recipe
   Proof: the diff of `.agents/skills/braid/SKILL.md` (one line, plus the step 6 pointer).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The gate command from BRAID.md passes
   Proof: the full CI run on this PR's last commit (both `verify` checks, test counts) in report.md's Verified section; locally the worker runs only the targeted tests and `braid check`.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

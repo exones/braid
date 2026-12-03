@@ -1,6 +1,7 @@
 ---
 gate: npm run verify
 main: main
+ci-docs-only: .github/workflows/ci.yml
 ci: [verify (ubuntu-latest), verify (windows-latest)]
 autonomy: steady
 shell: pwsh 7.6+

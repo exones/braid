@@ -5,6 +5,7 @@ import { parsePlan } from "./braids/plan.js";
 import { FormatError } from "./braids/frontmatter.js";
 import { findRoot } from "./braids/store.js";
 import { checkBraids } from "./braids/check.js";
+import { checkChangedLinks } from "./braids/links.js";
 import { boardUrl, runBoard } from "./commands/board.js";
 import { serviceCommand } from "./commands/service.js";
 import { notifyCommand } from "./commands/notify.js";
@@ -60,7 +61,7 @@ export function helpText(version: string): string {
     "  log <id> <text>             Append an entry to this thread's log and git add it (--thread, --checkpoint, --file)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
     "  import-backlog              Turn backlog/ tasks into braids/ (--dry-run: print only; backlog/ is never touched)",
-    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error. --plan <file>: check a programme's plan file (pm/<slug>.md) instead; an error names its line",
+    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error. --plan <file>: check a programme's plan file (pm/<slug>.md) instead; an error names its line. --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
     "  status <number>             One line per strand: status, lane (as the board shows it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch)",
     "  next <number>               The next strand to run, or why none is ready",
     "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
@@ -168,13 +169,19 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
         return `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}
 `;
       }
-      if (args.length > 0) {
-        throw new UsageError(`braid check takes no arguments; got: ${args.join(" ")}`);
+      let linkErrors: readonly string[] = [];
+      if (args[0] === "--changed") {
+        if (args.length !== 2 || (args[1] ?? "").startsWith("-")) {
+          throw new UsageError("usage: braid check --changed <base> (the base is a commit or branch; --plan and --changed don't combine)");
+        }
+        linkErrors = checkChangedLinks(root, args[1] ?? "");
+      } else if (args.length > 0) {
+        throw new UsageError(`braid check takes no arguments, or --plan <file>, or --changed <base>; got: ${args.join(" ")}`);
       }
       const result = checkBraids(root);
       const warnings = result.warnings.map((w) => `warning: ${w}\n`).join("");
-      if (result.errors.length > 0) {
-        throw new CheckError(result.errors, warnings);
+      if (result.errors.length > 0 || linkErrors.length > 0) {
+        throw new CheckError([...result.errors, ...linkErrors], warnings);
       }
       return { stdout: `braids OK: ${result.braids} braids, ${result.strands} strands\n`, stderr: warnings };
     }

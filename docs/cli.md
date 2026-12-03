@@ -30,6 +30,7 @@ These are the commands `braid help` lists, in its order.
 | `braid report <id>` | Write `report.md` from `--file <path>`, `--file -` or `--text` (`--append` adds). |
 | `braid import-backlog` | Turn Backlog.md `backlog/` tasks into `braids/` (`--dry-run` prints only; `backlog/` is never touched). |
 | `braid check` | Check every brief under `braids/` the autonomy presets and the `docs` and `evidence-from` keys of `BRAID.md`; list each error with its file (exit 2 on any). From braid 0091 (or `evidence-from`) a Completion box without a `Proof:` line on the next line is an error ([the format](braids-format.md#completion-boxes-and-proof-lines)). |
+| `braid check --changed <base>` | `braid check` plus a relative-link check of the Markdown files under `braids/` that changed in `git diff <base>...HEAD` (deleted files skipped): each relative link must name a file or folder that exists, after stripping `#anchor` and `?query`; links in code spans and fenced code, URLs, `mailto:` and pure `#anchor` links are skipped, and anchors aren't checked. Errors read `<file>: line <n>: link target <target> does not exist` (exit 2). Needs nothing but the `braid` CLI, so a project's CI can run it on a plan-only PR ([the recipe](ci-plan-only.md)). Doesn't combine with `--plan`. |
 | `braid check --plan <file>` | Check a programme's plan file (`pm/<slug>.md`, [the format](braids-format.md#plan-files)) instead: prints `plan OK: pm/<slug>, <state>, <n> rows`, or the first error with its line (exit 2). The PM runs it before it pushes the plan. |
 | `braid status <number>` | One line per strand: status, lane (as the board shows it), `ask:<key>`, branch, PR, `ci` checks, T3 thread, and under it every open request of the item (waits and those still with the PM too), one line each with its name. Before the strand lines it prints a `not ready: …` line per problem of the project (no `braids/`, a bad `BRAID.md`, `braid check` errors, GitHub unreadable, said once, with what it hides; see [the board](board.md#not-ready)). Reads GitHub and T3, no fetch. |
 | `braid next <number>` | The next strand to run, or why none is ready. |
@@ -123,6 +124,7 @@ braid log 0002/A --checkpoint 'Paused after the parser'       # a checkpoint ent
 braid report 0002/A --file report.md                    # write report.md; --append adds to it
 braid import-backlog --dry-run   # list the braids a Backlog.md backlog/ would become; without --dry-run, write braids/
 braid check         # validate every brief under braids/; lists each error with its file, exit 2 on any
+braid check --changed origin/main   # the same, plus the relative links of the Markdown changed under braids/
 braid status 0008   # one braid's strands: status, lane, branch, PR, ci checks, T3 thread
 braid next 0008     # the next strand to run, or why none is ready
 braid gate          # BRAID.md's gate here, waiting while two others run on this machine

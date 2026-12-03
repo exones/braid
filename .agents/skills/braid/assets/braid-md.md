@@ -6,6 +6,7 @@ review-bots: "<optional: review bots, for example [coderabbitai]>"
 reviewer-with-bots: "<optional: always (the default) or L-only>"
 merge-gate: "<optional: for example python gate.py --pr <pr> --sha <sha>>"
 merge-gate-on: "<optional: [strand, main] (default), [main] or [strand]>"
+ci-docs-only: "<optional: the file or job holding the plan-only CI path (braid's docs/ci-plan-only.md), or none>"
 autonomy: "<optional: the preset braids run on; careful if absent>"
 shell: "pwsh 7 or bash; <optional: other shell facts>"
 setup: "<optional: run first in a new worktree, for example npm ci; set NUGET_PACKAGES to a folder in the worktree>"
@@ -36,6 +37,7 @@ models:
 
 - Items are braids in `braids/`, kept with the `braid` CLI. Edit briefs and reports, then run `braid check`. `.gitignore` holds `braids/**/temp/`.
 - `ci`: the checks that must be green: a list of names, `all` (every reported check) or `none` (no hosted CI; the gate is the evidence). Details: braid's `docs/getting-started.md`.
+- `ci-docs-only`: the file or job where plan-only PRs (changes only under `braids/`) run a docs check instead of the full CI, or `none` if this project chose not to; any value stops the skill's one-time note about it. Recipe: braid's `docs/ci-plan-only.md`.
 - Partial CI: say if braid-branch PRs get fewer checks, for example "Strand PRs get only path checks."
 - `review-bots`: their checks go in `ci`; the worker answers and resolves their comments once at green and never waits for a bot. `reviewer-with-bots`: `always` or `L-only`.
 - `merge-gate`: a command `braid accept --merge` runs before each merge (`<pr>`, `<sha>`); exit 0 merges. `merge-gate-on`: where it runs.
