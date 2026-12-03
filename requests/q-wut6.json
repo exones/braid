@@ -1,0 +1,25 @@
+{
+  "code": "q-wut6",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Five usage fast-lane PRs ready for your review and merge: #443 to #447",
+  "context": "The emergency usage work the user asked for on 2026-12-03 is done as five fast-lane PRs into main. Each had a worker, an independent \"Blind first\" reviewer (deep where shared skills or the board's delivery changed), and green CI on Ubuntu and Windows at the head named. Skill changes are the user's merge.\n\n- #443 (workers keep command output out of their context), head 71d091b4: long commands run in the foreground for up to 30 minutes with output to a file, no polling, known command sequences as one script; the two Claude settings (foreground limit, subagent cache TTL) are documented with why.\n- #444 (fresh coordinator sessions at every strand border), head 339f20f7: a hand-off file and a fresh session at every strand border and daily; a new task always gets a fresh worker; the PM's own daily hand-off.\n- #445 (braid usage), head a032913d: `braid usage` shows each Claude session's share, context size and title from the local transcripts; live-checked by the PM against real transcripts.\n- #446 (quiet resumes), head 302114b6: resumes after a limit go 3 minutes apart; held braids get no wakes until resumed; notices close together go as one.\n- #447 (the board warns when Claude wait settings are low), head de94f7d2: an amber note when the foreground limit is under 30 minutes or the subagent cache isn't 1 hour.\n\nMerge order: #443 first (the others point to its docs), then #444, #445, #446, #447, merging main into each and waiting for green CI between merges. Small leftover text nits from the reviews go into one follow-up PR after the merges.",
+  "options": [
+    "merge them (the PM merges, in order, green CI between merges)",
+    "I review and merge them myself",
+    "Changes first"
+  ],
+  "words": "calm bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T11:05:19.722Z",
+      "by": "pm"
+    }
+  ]
+}
