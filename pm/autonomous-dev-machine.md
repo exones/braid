@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold:
 
-next: "0087 runs its strands; F13 (self-contained skills) and F14 (hand-offs a fresh session can find) run; held braids wait for the user's explicit go; #456 postponed (open)"
+next: "0087 runs 0087/C; F14 #460 merges main; F15 project know-how in AGENTS.md; after F15 merges, the SFIL PM moves its setup to AGENTS.md; held braids wait for the user's explicit go"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03 23:50Z: the user: project knowledge lives in AGENTS.md, BRAID.md only holds what the braid system needs; F15 redirected: setup: and test: leave BRAID.md, AGENTS.md gets the non-standard bits (Node 26, per-file node tests after a build, Pester script), skills stop naming setup/test and read AGENTS.md as the task needs; nothing mandatory, no npm basics. After the merge: tell the SFIL PM to do the same in its repository (check its AGENTS.md, remove setup from its BRAID.md).
 - 2026-12-03 23:35Z: the user: setup is how to work with the project, prose, no front-matter key, "just a section". Fast lane F15 "How to build and test is prose in BRAID.md" launched: front-matter setup: removed, a BRAID.md body section, worker skill and template stop saying run setup first, old setup: still understood; user merges. 0087 told to leave setup alone.
 - 2026-12-03 23:20Z: the user merged #459 (F13 · 0119 Skills are self-contained, ce5cda60). Installed skills and CLI from main (board restarted), user checkout pulled. Skill news sent to the SFIL PM and to every coordinator (0087 running; 0085, 0086, 0088, 0089, 0093, 0104 reread and stay held) and F14. The three idle PMs (everix4 x2, dctl-studio) not woken: they reread skills on their next resume. The user on setup: prose, no dependency graph; npm ci for a clean checkout, npm install to update.
 - 2026-12-03 23:00Z: F13 · 0119 #459 (Skills are self-contained) ready at fcef2687 (re-check on cursor not blocking, CI green, not checked live); merge request wild-muffin-do1z to the user. npm ci survey (12 threads): 8 installed once each, about 10-30 s each (estimate); 5 needed it for build/tests, 3 only for the docs gate; Claude reviewers skipped it and left checks to CI; most agents installed only after a build failed. The user: setup should be named per purpose (deps, build, tests...), discussed; proposal: named setups with needs, run lazily, braid setup with a stamp; awaiting the user's choice.
