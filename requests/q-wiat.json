@@ -1,0 +1,21 @@
+{
+  "code": "q-wiat",
+  "item": "0089",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid (the CLI and board), programme pm/autonomous-dev-machine. Braid 0089 (braid website: one page, early work) is held by the user because of usage limits: strands A, B, C, D and F are merged into its braid branch, 0089/E (Docs) and the final PR into main are left. The coordinator wrote its hand-off at ffe218d9 on the braid branch (braids/0089-braid-website-one-page-early-work/handoffs/2026-12-03T1958Z-reset.md) for the context reset the user asked of every coordinator. A fresh coordinator session is needed; it stays held until the PM says Go, and its first step on Go is to add Proof lines to 0089/E and launch it.",
+  "words": "snowy bridge",
+  "by": "coordinator",
+  "thread": "mcp:f8c6f32d-34f4-4efc-9321-94a67d1b3976",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T19:59:09.088Z",
+      "by": "coordinator"
+    }
+  ]
+}
