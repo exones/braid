@@ -1,0 +1,11 @@
+{
+  "id": "0104/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T07:19:18.349Z",
+      "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+      "branch": "braid/0104/B-fast-lane-launch-a-fix-coordinator-cap"
+    }
+  ]
+}
