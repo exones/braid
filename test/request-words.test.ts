@@ -87,7 +87,7 @@ test("a record with words reads them; an unknown field is ignored; a record with
 
 test("new requests get words unique among the open ones, stored on the record; the CLI shows the handle", async () => {
   const w = world();
-  const out = Cmd.askCommand(w.root, ["0001/A", "Which name?", "--kind", "decision"]);
+  const out = Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?", "--kind", "decision"]);
   const handle = handleIn(out);
   assert.match(handle, HANDLE);
   const r = R.loadRecord(w.root).requests[0];
@@ -108,7 +108,7 @@ test("new requests get words unique among the open ones, stored on the record; t
 
 test("every command takes the name loosely; the words alone don't find a closed request, the words plus suffix do", async () => {
   const w = world();
-  const handle = handleIn(Cmd.askCommand(w.root, ["0001/A", "Which name?"]));
+  const handle = handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?"]));
   const words = handle.split("-").slice(0, 2).join(" ");
   const suffix = handle.split("-")[2] as string;
   assert.match(Cmd.etaCommand(w.root, [handle.replaceAll("-", ""), "2h"]), new RegExp(`^${handle} \\(0001/A\\): expected by`));
@@ -118,14 +118,14 @@ test("every command takes the name loosely; the words alone don't find a closed 
   assert.match((await Cmd.requestsCommand(w.root, [`${words}-${suffix}`], { gh: w.opts.gh })) as string, new RegExp(`^${handle} {2}0001/A {2}question {2}answered`));
   assert.throws(() => Cmd.answerCommand(w.root, w.root, [handle]), new RegExp(`braid answer: ${handle} \\(0001/A\\) is already answered`));
   // The item id still names the item's open request; the next one is withdrawn by its suffix.
-  const next = handleIn(Cmd.askCommand(w.root, ["0001/A", "Another?"]));
+  const next = handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Another?"]));
   assert.match(Cmd.withdrawCommand(w.root, [next.split("-")[2] as string, "--why", "no"]), new RegExp(`^${next} 0001/A: withdrawn: no`));
 });
 
 test("an ambiguous name is refused with its candidates and nothing changes; an old record shows and takes its q-code", async () => {
   const w = world();
-  Cmd.askCommand(w.root, ["0001/A", "One?"]);
-  Cmd.askCommand(w.root, ["0002", "Two?"]);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "One?"]);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Two?"]);
   const [a, b] = R.loadRequests(w.root);
   // As a race could leave it: two open requests with the same words.
   rewrite(w.root, { [b.code]: a.words });
@@ -162,4 +162,39 @@ for (let i = 0; i < 4; i++) openRequest(root, { id: "pm/" + prefix + i, by: "pm"
   const open = R.loadRequests(w.root);
   assert.equal(open.length, 8);
   assert.equal(new Set(open.map((r: any) => r.words)).size, 8, "eight requests, eight pairs of words");
+});
+
+test("a new code always holds a letter: an all-digit draw is drawn again", () => {
+  // The source draws four digits (index 31 is "5") first, then four letters.
+  const draws = [[31, 33, 29, 28], [0, 1, 2, 3]];
+  assert.equal(R.newCode(() => false, () => Uint8Array.from(draws.shift() ?? assert.fail("drew too often"))), "q-abcd");
+  assert.equal(draws.length, 0);
+});
+
+test("an old all-digit code still resolves by q-code, by name and, when no item has the number, bare", async () => {
+  const w = world();
+  const open = (item: string, code: string, words: string): void => {
+    B.lockedBranch(w.root, R.REQUESTS, () =>
+      B.writeBranchUnlocked(w.root, R.REQUESTS, () => {
+        const record = R.newRecord({ id: item, kind: "question", text: "Old?", at: new Date().toISOString(), thread: null, code, words });
+        const { code: _code, id, ...file } = record;
+        return { files: new Map([[`requests/${code}.json`, `${JSON.stringify({ code, item: id, ...file }, null, 2)}\n`]]), message: "test: old record" };
+      }),
+    );
+  };
+  open("0001/A", "q-5732", "yellow bear");
+  const shown = /^yellow-bear-5732 {2}0001\/A {2}question {2}open/;
+  for (const given of ["q-5732", "yellow-bear-5732", "yellow bear", "5732"]) {
+    assert.match((await Cmd.requestsCommand(w.root, [given], { gh: w.opts.gh })) as string, shown, given);
+  }
+  assert.match(Cmd.etaCommand(w.root, ["5732", "2h"]), /^yellow-bear-5732 \(0001\/A\): expected by/);
+  assert.match(Cmd.answerCommand(w.root, w.root, ["q-5732", "yes"]), /^yellow-bear-5732 0001\/A: answered/);
+  open("0001/A", "q-9902", "purple chair");
+  assert.match(Cmd.withdrawCommand(w.root, ["purple-chair-9902", "--why", "no"]), /^purple-chair-9902 0001\/A: withdrawn/);
+  open("0001/A", "q-4411", "green lamp");
+  assert.match(Cmd.answerCommand(w.root, w.root, ["4411", "yes"]), /^green-lamp-4411 0001\/A: answered/);
+  // A number a braid has keeps meaning the braid.
+  open("0001/A", "q-0002", "calm otter");
+  assert.throws(() => Cmd.etaCommand(w.root, ["0002", "2h"]), /0002 is an item/);
+  assert.match(Cmd.withdrawCommand(w.root, ["0002", "--why", "no"]), /^0002: no open request/);
 });

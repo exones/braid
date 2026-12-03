@@ -2,6 +2,7 @@
 // a PR to review, the activity icon (an agent, a review or CI running), the tick for Done, and the
 // line saying what is needed. Pure, so tests can check them on the demo data; the page only draws them.
 import { ROLES } from "../braids/roles.js";
+import { FYI } from "./question-list.js";
 import type { Activity, BraidCard, Lane, Need, StrandCard, ThreadRole } from "./model.js";
 
 /** The words the board shows for each lane; the stored statuses and internal lanes keep their names. */
@@ -13,12 +14,14 @@ export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   Done: "Done",
 };
 
-export type ReasonKind = "question" | "checks" | "stalled" | "ask" | "plan" | "look" | "limit";
+export type ReasonKind = "question" | "checks" | "stalled" | "ask" | "plan" | "look" | "limit" | `failed-${NonNullable<Need["failure"]>["kind"]}`;
 
 export interface ReasonIcon {
   readonly kind: ReasonKind;
-  /** The hover text and the aria-label. */
+  /** The hover text and the aria-label; several open questions are one line each. */
   readonly tooltip: string;
+  /** How many questions the icon stands for, with Details off and more than one open. */
+  readonly count?: number;
 }
 
 export interface ActivityIcon {
@@ -61,7 +64,7 @@ export function leadOf(need: Pick<Need, "text" | "by">): { readonly lead: string
 
 /** "asked 35 min ago" for a request, "for 14 min" for a broke alarm; empty when the time isn't known. */
 export function ageText(need: Need): string {
-  return need.age === null ? "" : need.verb === "asked" ? `asked ${span(need.age)} ago` : `for ${span(need.age)}`;
+  return need.age === null ? "" : need.verb === "asked" ? `asked ${span(need.age)} ago` : `${need.failure === undefined ? "" : "stalled "}for ${span(need.age)}`;
 }
 
 /** The line `braid status` prints under an item: the text, with the strand and the age when known. */
@@ -91,7 +94,7 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
     return { kind: "ask", tooltip: key === null ? "Decision needed" : `Decision needed: ${key}` };
   }
   if (reason === "look") {
-    return { kind: "look", tooltip: "Look: for you to see; nothing waits on it" };
+    return { kind: "look", tooltip: `${FYI}: for you to see; nothing waits on it` };
   }
   if (reason === "action") {
     return { kind: "ask", tooltip: "The PM asks you to do something" };
@@ -110,7 +113,20 @@ export function askTooltip(key: string): string {
   return `Will need your decision: ${key}`;
 }
 
-export type Row = Pick<StrandCard, "lane" | "reason" | "need" | "ask" | "pr" | "activity" | "pause" | "pm">;
+export type Row = Pick<StrandCard, "lane" | "reason" | "need" | "ask" | "pr" | "activity" | "pause" | "pm"> & { readonly asks?: StrandCard["asks"] };
+
+/** The questions of the open requests, oldest first: what a card shows one of, beside any handover. */
+export const questionsIn = (asks: readonly Need[]): Need[] => asks.filter((n) => n.kind !== "review");
+
+/** With several questions open, the tooltip names each; a braid card ends with where they are. */
+function severalTip(row: Row, questions: readonly Need[], braid: boolean): string {
+  const lines = questions.map((n) => `${n.handle === undefined ? "" : `${n.handle} `}${n.text}${ageText(n) === "" ? "" : ` — ${ageText(n)}`}`);
+  const need = row.need;
+  if (braid && need !== null) {
+    lines.push(`${need.more > 0 ? `+${need.more} more in strands · ` : ""}${need.who === null ? "braid, no strand involved" : `strand ${need.who}`}`);
+  }
+  return lines.join("\n");
+}
 
 const pmTip = (pm: Row["pm"]): string | null => (pm === null ? null : `${pm.text} · to the PM ${pm.age} ago`);
 
@@ -129,12 +145,19 @@ function ofRow(row: Row, details: boolean, braid: boolean): { reasons: ReasonIco
   }
   let review = row.lane === "In Review" ? reviewTip(row) : null;
   if (!details && row.need !== null) {
-    const tip = needTip(row.need, braid);
+    const questions = questionsIn(row.asks ?? []);
+    const several = questions.length > 1;
+    const tip = several ? severalTip(row, questions, braid) : needTip(row.need, braid);
     if (reasons[0] !== undefined && row.reason !== null) {
-      reasons[0] = { ...reasons[0], tooltip: tip };
+      reasons[0] = { ...reasons[0], tooltip: tip, ...(several ? { count: questions.length } : {}) };
     } else if (review !== null) {
       review = tip;
     }
+  }
+  // A failed thread: the stall's icon is its reason's, and the tooltip T3's whole error.
+  const failure = row.need?.failure;
+  if (row.reason === "stalled" && failure !== undefined && reasons[0] !== undefined) {
+    reasons[0] = { kind: `failed-${failure.kind}`, tooltip: failure.full };
   }
   return { reasons, review };
 }
@@ -155,7 +178,7 @@ export function cardMarks(card: BraidCard, details = true): Marks {
   if ((card.lane === "Waiting" || card.lane === "In Review") && card.need !== null) {
     const who = card.need.who;
     const source: Row = who === null ? card : (card.strands.find((s) => s.id === who) ?? card);
-    const row: Row = { lane: card.lane, reason: card.reason, need: card.need, ask: null, pr: source.pr, activity: null, pause: null, pm: null };
+    const row: Row = { lane: card.lane, reason: card.reason, need: card.need, ask: null, pr: source.pr, activity: null, pause: null, pm: null, asks: source.asks ?? [] };
     const { reasons, review } = ofRow(row, details, true);
     return { reasons: reasons.slice(0, 1), paused: null, pm: null, review, activities: [], done: false };
   }

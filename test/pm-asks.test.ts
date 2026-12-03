@@ -27,7 +27,7 @@ const LINK = `http://127.0.0.1:3773/env1/${PM}`;
 const gh = (): any => ({ status: { state: "ok" }, prs: new Map() });
 const t3 = (): any => ({ status: { state: "ok" }, threads: new Map(), states: new Map([[PM, "idle"]]), links: new Map([[PM, LINK]]) });
 const req = (id: string, kind: string, minutes: number, extra: object = {}): any => ({ id, kind, text: `a ${kind} text`, at: ago(minutes), thread: null, ...extra });
-const ask = (id: string, kind: string, minutes: number, extra: object = {}): any => req(id, kind, minutes, { by: "pm", thread: PM, ...extra });
+const ask = (id: string, kind: string, minutes: number, extra: object = {}): any => req(id, kind, minutes, { by: "pm", thread: PM, code: `q-pm${minutes}`, ...extra });
 const board = (...braids: object[]): any => ({ repo: "agento", github: { state: "ok" }, t3: { state: "ok" }, braids });
 
 function sig(requests: any[], asks: any[] = [], programmes: any[] = []): any {
@@ -68,7 +68,7 @@ function project(): string {
 }
 const opts = { now: () => NOW };
 
-test("the store keys by item and asker: both open, each replaced and closed on its own, old records are the coordinator's", () => {
+test("the store keys by item and asker: all stay open, each asker's closed on its own, old records are the coordinator's", () => {
   const root = project();
   const old = { id: "0001", kind: "question", text: "old record", at: ago(5), thread: null };
   openRequest(root, old);
@@ -77,10 +77,10 @@ test("the store keys by item and asker: both open, each replaced and closed on i
   openRequest(root, ask("0001", "plan", 3));
   openRequest(root, { ...old, text: "newer coordinator" });
   const open = loadRequests(root);
-  assert.deepEqual(open.map((r: any) => [r.by ?? "coordinator", r.kind, r.text]).sort(), [["coordinator", "question", "newer coordinator"], ["pm", "plan", "a plan text"]]);
+  assert.deepEqual(open.map((r: any) => [r.by ?? "coordinator", r.kind, r.text]).sort(), [["coordinator", "question", "newer coordinator"], ["coordinator", "question", "old record"], ["pm", "decision", "a decision text"], ["pm", "plan", "a plan text"]]);
   assert.equal(closeRequest(root, "0001", "pm", { state: "answered", who: "pm" }).found, true);
   assert.equal(closeRequest(root, "0001", "pm", { state: "answered", who: "pm" }).found, false);
-  assert.equal(loadRequests(root).length, 1);
+  assert.equal(loadRequests(root).length, 2, "closing by asker closes all of that asker's");
   openRequest(root, ask("0001", "plan", 3));
   assert.equal(closeRequest(root, "0001", undefined, { state: "withdrawn", who: "coordinator" }).found, true, "without an asker both close (start and accept)");
   assert.equal(loadRequests(root).length, 0);
@@ -117,8 +117,8 @@ test("--kind action reads 'The PM asks you to: …' on the card, the push and th
   assert.match(push.body, /The PM asks you to: install the runner$/);
   assert.equal(push.title, "agento 0001: the PM asks");
   const root = project();
-  askCommand(root, ["0001", "install the runner", "--by", "pm", "--kind", "action", "--thread", PM], opts);
-  askCommand(root, ["0001", "which?"], opts);
+  askCommand(root, ["--context", "Why.", "0001", "install the runner", "--by", "pm", "--kind", "action", "--thread", PM], opts);
+  askCommand(root, ["--context", "Why.", "0001", "which?"], opts);
   const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
   const status = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;
   assert.match(status, /The PM asks you to: install the runner/);
@@ -146,10 +146,10 @@ test("a PM request is pushed under its braid at high priority with the compass t
 
 test("braid ask pm/<slug> opens a programme request; an unknown slug is refused; it shows in Needs You and is pushed", () => {
   const root = project();
-  assert.throws(() => askCommand(root, ["pm/nothing", "x"], opts), /pm\/nothing is not a programme of this project/);
-  assert.throws(() => askCommand(root, ["pm/working-product", "x", "--by", "coordinator"], opts), /is the PM's/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "pm/nothing", "x"], opts), /pm\/nothing is not a programme of this project/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "pm/working-product", "x", "--by", "coordinator"], opts), /is the PM's/);
   assert.equal(loadRequests(root).length, 0, "a refused ask opens nothing");
-  const out = askCommand(root, ["pm/working-product", "A. keep the plan\nB. cut a strand", "--thread", PM, "--kind", "decision"], opts);
+  const out = askCommand(root, ["--context", "Why.", "pm/working-product", "A. keep the plan\nB. cut a strand", "--thread", PM, "--kind", "decision"], opts);
   assert.match(out, /^[a-z]+-[a-z]+-[a-z0-9]{4} pm\/working-product: decision request from the PM opened: /);
   const [r] = loadRequests(root);
   assert.deepEqual([r.id, r.by, r.kind, r.thread], ["pm/working-product", "pm", "decision", PM]);
@@ -179,28 +179,30 @@ state: running
   assert.equal(pushes[0].priority, "high");
   assert.deepEqual(pushes[0].tags, ["compass"]);
   assert.equal(pushes[0].click, `t3code://threads/env1/${PM}`);
-  // A programme action reads "to:"; one request per programme: the new one replaces the old.
-  askCommand(root, ["pm/working-product", "protect main", "--kind", "action", "--thread", PM], opts);
-  assert.equal(loadRequests(root).length, 1);
+  // A second programme request leaves the first open; with it answered, the action reads "to:".
+  const first = loadRequests(root)[0].code;
+  askCommand(root, ["--context", "Why.", "pm/working-product", "protect main", "--kind", "action", "--thread", PM], opts);
+  assert.equal(loadRequests(root).length, 2);
+  answerCommand(root, root, [first]);
   const again = model.toBoard("agento", [], gh(), t3(), { ...signals.readSignals(root, gh(), NOW), now: NOW, plans: planned });
   assert.equal(again.programmes[0].need.text, "The PM asks you to: protect main");
 });
 
 test("--by pm: the thread falls back to the brief's PM-run line; --kind action and --to need the right asker", () => {
   const root = project();
-  askCommand(root, ["0001/A", "Q?", "--by", "pm"], opts);
+  askCommand(root, ["--context", "Why.", "0001/A", "Q?", "--by", "pm"], opts);
   assert.equal(loadRequests(root)[0].thread, PM);
-  assert.match(askCommand(root, ["0001", "Create the token", "--kind", "action"], opts), /action request opened/);
-  assert.throws(() => askCommand(root, ["0001", "x", "--by", "pm", "--to", "pm"], opts), /already the user's/);
-  assert.throws(() => askCommand(root, ["0001", "x", "--by", "me"], opts), /--by is coordinator or pm/);
+  assert.match(askCommand(root, ["--context", "Why.", "0001", "Create the token", "--kind", "action"], opts), /action request opened/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "0001", "x", "--by", "pm", "--to", "pm"], opts), /already the user's/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "0001", "x", "--by", "me"], opts), /--by is coordinator or pm/);
   assert.equal(loadRequests(root).length, 2);
 });
 
 test("braid requests and braid answer name which request; a forward touches only the coordinator's", async () => {
   const root = project();
-  askCommand(root, ["0001/A", "coordinator asks", "--to", "pm"], opts);
-  askCommand(root, ["0001/A", "PM asks", "--by", "pm", "--thread", PM], opts);
-  askCommand(root, ["pm/working-product", "programme asks", "--thread", PM], opts);
+  askCommand(root, ["--context", "Why.", "0001/A", "coordinator asks", "--to", "pm"], opts);
+  askCommand(root, ["--context", "Why.", "0001/A", "PM asks", "--by", "pm", "--thread", PM], opts);
+  askCommand(root, ["--context", "Why.", "pm/working-product", "programme asks", "--thread", PM], opts);
   const list = (await requestsCommand(root, [], opts)) as string;
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001\/A {2}question {2}0m {2}blocks 0001\/A · decide {2}to the PM {2}coordinator asks$/m);
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001\/A {2}question {2}0m {2}blocks 0001\/A · decide {2}from the PM {2}PM asks$/m);
@@ -211,9 +213,9 @@ test("braid requests and braid answer name which request; a forward touches only
   assert.equal(loadRequests(root).length, 2);
   assert.match(answerCommand(root, root, ["0001/A", "--by", "pm"]), /no open PM request/);
   assert.match(answerCommand(root, root, ["pm/working-product"]), /^[a-z]+-[a-z]+-[a-z0-9]{4} pm\/working-product: answered by the user/);
-  askCommand(root, ["0001/A", "again", "--by", "pm", "--thread", PM], opts);
+  askCommand(root, ["--context", "Why.", "0001/A", "again", "--by", "pm", "--thread", PM], opts);
   // Both askers have one open: the id alone names both codes and changes nothing.
-  assert.throws(() => answerCommand(root, root, ["0001/A"]), /0001\/A has 2 open requests: [a-z]+-[a-z]+-[a-z0-9]{4} \(the coordinator's\), [a-z]+-[a-z]+-[a-z0-9]{4} \(the PM's\); give the code, or --by coordinator\|pm; nothing changed/);
+  assert.throws(() => answerCommand(root, root, ["0001/A"]), /0001\/A has 2 open requests: [a-z]+-[a-z]+-[a-z0-9]{4} \(the coordinator's question\), [a-z]+-[a-z]+-[a-z0-9]{4} \(the PM's question\); give the name, or --by coordinator\|pm; nothing changed/);
   assert.equal(loadRequests(root).length, 2);
   assert.match(answerCommand(root, root, ["0001/A", "--by", "coordinator"]), /answered by the user/);
   assert.equal(loadRequests(root).length, 1, "the PM's stays open when the coordinator's is answered");

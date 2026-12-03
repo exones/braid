@@ -53,7 +53,7 @@ const warn = (line: string) => void warnings.push(line);
 test("a time: wait is met once its time comes: one wake, recorded as met by the board, not sent again on the next refresh", async () => {
   const w = world();
   const early = codeOf(Cmd.askCommand(w.root, ["0001", "Check the nightly run", "--to", "0002", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
-  const late = codeOf(Cmd.askCommand(w.root, ["0001/A", "Look again tomorrow", "--done-when", "time:2026-11-24T11:00:00Z", "--thread", ASKER]));
+  const late = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Look again tomorrow", "--done-when", "time:2026-11-24T11:00:00Z", "--thread", ASKER]));
   const s = sender();
   const wake = waker(s.t3);
   await wake({ root: w.root, good: good() }, NOW, warn);
@@ -67,9 +67,9 @@ test("a time: wait is met once its time comes: one wake, recorded as met by the 
 
 test("a pr: wait is woken when its PR merges; one whose PR closed unmerged is withdrawn without a wake; a request with no thread is closed without one", async () => {
   const w = world();
-  const merged = codeOf(Cmd.askCommand(w.root, ["0001", "Wait for PR 5", "--done-when", "pr:5", "--thread", ASKER]));
-  const closed = codeOf(Cmd.askCommand(w.root, ["0001/A", "Wait for PR 6", "--done-when", "pr:6", "--thread", ASKER]));
-  const quiet = codeOf(Cmd.askCommand(w.root, ["0002", "Wait for PR 7", "--done-when", "pr:7"]));
+  const merged = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Wait for PR 5", "--done-when", "pr:5", "--thread", ASKER]));
+  const closed = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Wait for PR 6", "--done-when", "pr:6", "--thread", ASKER]));
+  const quiet = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Wait for PR 7", "--done-when", "pr:7"]));
   const s = sender();
   await waker(s.t3)({ root: w.root, good: good({ prs: [{ number: 5, state: "MERGED" }, { number: 6, state: "CLOSED" }, { number: 7, state: "MERGED" }] }) }, NOW, warn);
   assert.deepEqual(s.sent.map((x) => x.text), [`Wake: ${nameOf(w.root, merged)} is met (PR #5 merged): Wait for PR 5. Go on where you left off.`]);
@@ -99,14 +99,14 @@ test("a braid: wait is woken once that braid is Done on origin's main, not befor
 
 test("`braid requests` lists a due braid: or time: request as open and records nothing when no board runs", () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   assert.match(Cmd.requestsCommand(w.root, [], { gh: w.opts.gh, now: () => NOW }), /condition holds: the board wakes the asker/);
   assert.equal(recordOf(w.root, code).state, "open");
 });
 
 test("a restarted board doesn't wake again: the met event is the memory", async () => {
   const w = world();
-  codeOf(Cmd.askCommand(w.root, ["0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   const s = sender();
   await waker(s.t3)({ root: w.root, good: good() }, NOW, warn);
   await waker(s.t3)({ root: w.root, good: good() }, NOW, warn);
@@ -115,7 +115,7 @@ test("a restarted board doesn't wake again: the met event is the memory", async 
 
 test("a failed send records nothing and is sent at the next refresh, once", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   const s = sender();
   const wake = waker(s.t3);
   s.failNext(1);
@@ -131,7 +131,7 @@ test("a failed send records nothing and is sent at the next refresh, once", asyn
 
 test("a failed push keeps the met on the local branch: no second wake, from this board or a restarted one", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   git(w.root, "remote", "set-url", "origin", join(scratch, "gone.git"));
   try {
     const s = sender();
@@ -143,13 +143,13 @@ test("a failed push keeps the met on the local branch: no second wake, from this
     git(w.root, "remote", "set-url", "origin", w.remote);
   }
   // The next write pushes it.
-  Cmd.askCommand(w.root, ["0002", "Anything", "--thread", ASKER]);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Anything", "--thread", ASKER]);
   assert.equal(JSON.parse(git(w.remote, "show", `braid-requests:requests/${code}.json`)).events.at(-1).event, "met");
 });
 
 test("a record write that fails after a delivered wake is retried without waking again", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   // A worktree on the record's branch makes every write refuse.
   const wt = join(mkdtempSync(join(scratch, "wt-")), "requests");
   git(w.root, "worktree", "add", "-q", wt, "braid-requests");
@@ -168,8 +168,8 @@ test("a record write that fails after a delivered wake is retried without waking
 
 test("a held or paused asking braid's requests are neither closed nor woken until it resumes; an archived asker is closed without a send", async () => {
   const w = world();
-  const held = codeOf(Cmd.askCommand(w.root, ["0001/A", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
-  const gone = codeOf(Cmd.askCommand(w.root, ["0002", "Later too", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", "archived-thread-1234"]));
+  const held = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const gone = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Later too", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", "archived-thread-1234"]));
   const s = sender();
   const wake = waker(s.t3);
   await wake({ root: w.root, good: good({ paused: ["0001"], archived: ["archived-thread-1234"] }) }, NOW, warn);
@@ -182,13 +182,13 @@ test("a held or paused asking braid's requests are neither closed nor woken unti
 
 test("a board write racing a CLI write from another clone: both land on origin", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   const s = sender();
   let other = "";
   // Between the board's send and its write, a coordinator elsewhere opens a request and pushes it first.
   s.onSend(() => {
     git(w.worker, "fetch", "-q", "origin");
-    other = codeOf(Cmd.askCommand(w.worker, ["0002", "Which rounding rule?", "--thread", ASKER]));
+    other = codeOf(Cmd.askCommand(w.worker, ["--context", "Why.", "0002", "Which rounding rule?", "--thread", ASKER]));
   });
   await waker(s.t3)({ root: w.root, good: good() }, NOW, warn);
   const onOrigin = (c: string) => JSON.parse(git(w.remote, "show", `braid-requests:requests/${c}.json`));
@@ -211,9 +211,9 @@ test("the wake message keeps shell characters out", () => {
 test("with a question and a wait open on one item, answer and withdraw by id refuse naming both codes, and forward hands on the question", () => {
   const w = world();
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${ASKER}): security always ask.\n`));
-  const question = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--thread", ASKER, "--to", "pm"]));
+  const question = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER, "--to", "pm"]));
   const wait = codeOf(Cmd.askCommand(w.root, ["0001", "Go on after 0002", "--thread", ASKER, "--to", "0002", "--done-when", "braid:0002"]));
-  const both = (e: Error) => e.message === `0001 has 2 open requests: ${nameOf(w.root, question)} (the coordinator's), ${nameOf(w.root, wait)} (the coordinator's, waiting on braid 0002); give the code; nothing changed`;
+  const both = (e: Error) => e.message === `0001 has 2 open requests: ${nameOf(w.root, question)} (the coordinator's question), ${nameOf(w.root, wait)} (the coordinator's, waiting on braid 0002); give the name; nothing changed`;
   assert.throws(() => Cmd.answerCommand(w.root, w.root, ["0001"]), both);
   assert.throws(() => Cmd.withdrawCommand(w.root, ["0001", "--why", "not needed"]), both);
   // `--by coordinator` can't tell them apart: both are the coordinator's.
@@ -249,7 +249,7 @@ const marks = (root: string, code: string): number => recordOf(root, code).event
 
 test("a PM's answer recorded with braid answer --from pm wakes the asking thread once, across refreshes and a restarted board", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER]));
   const file = join(mkdtempSync(join(scratch, "ans-")), "answer.txt");
   writeFileSync(file, "Half-up.\n");
   Cmd.answerCommand(w.root, w.root, [code, "--from", "pm", "--reason", 'the goal says "as the customer sees it"', "--file", file]);
@@ -269,7 +269,7 @@ test("a PM's answer recorded with braid answer --from pm wakes the asking thread
 
 test("a second board finds the first one's mark and sends nothing; a mark is written only once", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER]));
   answered(w.root, code, "pm", "Half-up.", "2026-11-27T11:00:00.000Z", "the goal");
   const a = sender();
   const b = sender();
@@ -285,7 +285,7 @@ test("a second board finds the first one's mark and sends nothing; a mark is wri
 
 test("a failed answer wake writes no mark and is sent at the next refresh, once", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER]));
   answered(w.root, code, "pm", "Half-up.", "2026-11-27T11:00:00.000Z", "the goal");
   const s = sender();
   const wake = waker(s.t3);
@@ -302,7 +302,7 @@ test("a failed answer wake writes no mark and is sent at the next refresh, once"
 
 test("a mark write that fails after a delivered answer wake is retried without waking again", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER]));
   answered(w.root, code, "pm", "Half-up.", "2026-11-27T11:00:00.000Z", "the goal");
   const wt = join(mkdtempSync(join(scratch, "wt-")), "requests");
   git(w.root, "worktree", "add", "-q", wt, "braid-requests");
@@ -321,8 +321,8 @@ test("a mark write that fails after a delivered answer wake is retried without w
 
 test("an answer to an archived asker is skipped; a held braid's answer waits until it resumes", async () => {
   const w = world();
-  const gone = codeOf(Cmd.askCommand(w.root, ["0002", "Later too", "--thread", "archived-thread-1234"]));
-  const held = codeOf(Cmd.askCommand(w.root, ["0001/A", "Which rounding rule?", "--thread", ASKER]));
+  const gone = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Later too", "--thread", "archived-thread-1234"]));
+  const held = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding rule?", "--thread", ASKER]));
   answered(w.root, gone, "pm", "Yes.", "2026-11-27T11:00:00.000Z", "the goal");
   answered(w.root, held, "pm", "Half-up.", "2026-11-27T11:00:00.000Z", "the goal");
   const s = sender();
@@ -338,13 +338,13 @@ test("an answer recorded in the asker's own thread wakes no one; the user's answ
   const w = world();
   writeFileSync(join(w.root, "braids", "0001-alpha", "brief.md"), brief("0001", "In Progress", `\n## Autonomy\n\nPM-run (thread ${ASKER}): security always ask.\n`));
   // The coordinator asked the user straight and recorded the user's answer itself.
-  const own = codeOf(Cmd.askCommand(w.root, ["0002", "Which tax table?", "--thread", ASKER]));
+  const own = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Which tax table?", "--thread", ASKER]));
   answered(w.root, own, "user", "B.", "2026-11-27T11:00:00.000Z");
   // The PM asked the user itself and recorded the user's answer.
-  const pms = codeOf(Cmd.askCommand(w.root, ["0001", "Merge now?", "--by", "pm", "--thread", "pm-thread-1"]));
+  const pms = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Merge now?", "--by", "pm", "--thread", "pm-thread-1"]));
   answered(w.root, pms, "user", "Yes.", "2026-11-27T11:00:00.000Z");
   // A coordinator's question to the PM, forwarded to the user, whose answer the PM records.
-  const fwd = codeOf(Cmd.askCommand(w.root, ["0001/A", "Which rounding rule?", "--thread", "coord-thread-1", "--to", "pm"]));
+  const fwd = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding rule?", "--thread", "coord-thread-1", "--to", "pm"]));
   Cmd.forwardCommand(w.root, ["0001/A", "--note", "your call"]);
   answered(w.root, fwd, "user", "Half-up.", "2026-11-27T11:00:00.000Z");
   const s = sender();
@@ -355,8 +355,8 @@ test("an answer recorded in the asker's own thread wakes no one; the user's answ
 
 test("old answers wake no one: before this version, or older than a day", async () => {
   const w = world();
-  const before = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--thread", ASKER]));
-  const stale = codeOf(Cmd.askCommand(w.root, ["0002", "Which tax table?", "--thread", ASKER]));
+  const before = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--thread", ASKER]));
+  const stale = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Which tax table?", "--thread", ASKER]));
   answered(w.root, before, "pm", "Half-up.", new Date(Date.parse(ANSWER_WAKES_FROM) - 60_000).toISOString(), "the goal");
   const s = sender();
   await waker(s.t3)({ root: w.root, good: good() }, new Date(Date.parse(ANSWER_WAKES_FROM) + 3600_000), warn);

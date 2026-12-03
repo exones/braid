@@ -158,7 +158,7 @@ test("the compass mark and the Merge button: a request the PM handles shows 🧭
 });
 
 const board = (card: object): any => ({ repo: "agento", github: { state: "ok" }, t3: { state: "ok" }, braids: [card] });
-const cardOf = (d: any): any => ({ id: "0001", title: "T", lane: d.lane, need: d.need, pm: d.pm, thread: null, pr: null, strands: [], coordinator: { link: "http://127.0.0.1:3773/env1/thread1" } });
+const cardOf = (d: any): any => ({ id: "0001", title: "T", lane: d.lane, need: d.need, asks: d.asks ?? [], pm: d.pm, thread: null, pr: null, strands: [], coordinator: { link: "http://127.0.0.1:3773/env1/thread1" } });
 
 test("a request the PM handles is never pushed; an escalation or forward is pushed once at high priority, a handover too", () => {
   const handled = derive("In Progress", gh(), t3(), sig([request("question", 3)]));
@@ -289,29 +289,29 @@ function project(pm: string = PM): string {
 
 test("braid ask --to pm stores the PM thread from the brief's PM-run line, and fails without one, opening nothing", () => {
   const root = project();
-  const out = askCommand(root, ["0001/A", "Which name?", "--to", "pm", "--kind", "decision"], { now: () => NOW });
+  const out = askCommand(root, ["--context", "Why.", "0001/A", "Which name?", "--to", "pm", "--kind", "decision"], { now: () => NOW });
   assert.match(out, /decision request to the PM opened/);
   const [r] = loadRequests(root);
   assert.equal(r.to, "pm");
   assert.equal(r.pm, PM);
-  assert.throws(() => askCommand(root, ["0002", "x", "--to", "pm"]), /needs braid 0002's brief to have a "PM-run \(thread <id>\)" line/);
-  assert.throws(() => askCommand(root, ["0001", "x", "--to", "nobody"]), /--to is user, pm or a braid number/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "0002", "x", "--to", "pm"]), /needs braid 0002's brief to have a "PM-run \(thread <id>\)" line/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "0001", "x", "--to", "nobody"]), /--to is user, pm or a braid number/);
   assert.equal(loadRequests(root).length, 1, "the refused ask opened nothing");
-  askCommand(root, ["0001", "for you", "--to", "user"], { now: () => NOW });
+  askCommand(root, ["--context", "Why.", "0001", "for you", "--to", "user"], { now: () => NOW });
   assert.equal(loadRequests(root).find((x: { id: string }) => x.id === "0001").to, undefined);
   // Real T3 ids carry `:`, `%` and `.`: any id up to the closing parenthesis is taken.
   for (const id of ["mcp:launch:aaaaaaaa11111111", "thread:delegated-task:command%3A7b2f.9", "mcp:8b23b4e6-161b-4f0c-ae32-37abd5c25d5f"]) {
     const p = project(id);
-    askCommand(p, ["0001", "x", "--to", "pm"], { now: () => NOW });
+    askCommand(p, ["--context", "Why.", "0001", "x", "--to", "pm"], { now: () => NOW });
     assert.equal(loadRequests(p)[0].pm, id);
   }
-  return assert.rejects(Promise.resolve().then(() => handoverCommand(root, ["0002", "--head", "abcdef0", "--to", "pm"], {})), /PM-run/);
+  return assert.rejects(Promise.resolve().then(() => handoverCommand(root, ["--context", "Why.", "0002", "--head", "abcdef0", "--to", "pm"], {})), /PM-run/);
 });
 
 test("braid requests shows the addressee; braid forward hands the request on once, with a note", async () => {
   const root = project();
-  askCommand(root, ["0001/A", "Which name?", "--to", "pm"], { now: () => NOW });
-  askCommand(root, ["0001", "Approve?", "--kind", "plan"], { now: () => NOW });
+  askCommand(root, ["--context", "Why.", "0001/A", "Which name?", "--to", "pm"], { now: () => NOW });
+  askCommand(root, ["--context", "Why.", "0001", "Approve?", "--kind", "plan"], { now: () => NOW });
   const list = (await requestsCommand(root, [], { now: () => NOW })) as string;
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001 {2}plan {2}0m {2}blocks 0001\/A · decide {2}Approve\?$/m);
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001\/A {2}question {2}0m {2}blocks 0001\/A · decide {2}to the PM {2}Which name\?$/m);
@@ -378,7 +378,7 @@ test("0061's limit records without `reason` still read as limits and go overdue 
 
 test("braid status shows a request to the PM and a hold", async () => {
   const root = project();
-  askCommand(root, ["0001/A", "Which name?", "--to", "pm"], { now: () => new Date(Date.now() - 3 * 60_000) });
+  askCommand(root, ["--context", "Why.", "0001/A", "Which name?", "--to", "pm"], { now: () => new Date(Date.now() - 3 * 60_000) });
   pauseCommand(root, ["0001", "--hold", "Freeze", "--thread", PM, "--by", "pm"], { now: new Date() });
   const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
   const out = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;
@@ -465,4 +465,19 @@ test("0075/B fix round: a strand stamped Done by an older CLI whose PR the looku
   assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["To Do", "In Review"]);
   // Without the request, the stored Done reads Done, as before.
   assert.equal(model.toCard(braid, gh(), t3(), sig([])).strands[0].lane, "Done");
+});
+
+test("0078/G: a stored Done whose PR the lookup missed, its review with the PM or forwarded under a programme: a braid with strands reads Working, a story To Do", () => {
+  const brief = (id: string, status: string) => ({ id, title: "T", status, labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] });
+  const goal: any = { number: "0001", folder: "braids/0001-x", source: null, brief: brief("0001", "Done"), strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: brief("0001/A", "Done") }] };
+  const story: any = { ...goal, strands: [] };
+  const withPm = request("review", 5, { id: "0001", pr: 7 });
+  const forwarded = { ...withPm, to: "user", forwarded: ago(1) };
+  const underProgramme = { ...sig([forwarded]), plans: [{ plan: { slug: "w", state: "active", rows: [{ braid: "0001" }] } }] };
+  for (const s of [sig([withPm]), underProgramme]) {
+    for (const [braid, lane] of [[goal, "In Progress"], [story, "To Do"]]) {
+      const card = model.toCard(braid, gh(), t3(), s);
+      assert.deepEqual([card.lane, card.need, card.pm !== null], [lane, null, true]);
+    }
+  }
 });
