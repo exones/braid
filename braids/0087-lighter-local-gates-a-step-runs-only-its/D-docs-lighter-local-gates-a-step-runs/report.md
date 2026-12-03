@@ -27,7 +27,7 @@ The user's plan extension (2026-12-03) and the PM: the local gate only has to ca
 ## Waiting rule, quoted
 
 - `.agents/skills/braid-worker/SKILL.md`, "Work", "Wait once for a long command": "wait in one call: in the foreground, or with one wait on the command's finish, with a time limit of about twice its usual time"; "Never watch its progress in repeated short turns: no progress monitors, no polling."; "When the limit passes, look once at what is running, stop it, and end your run reporting "gate hung at <step>" … to your coordinator; no retry loop."; "A hold or pause message may arrive only once the wait has ended; that is accepted."
-- `.agents/skills/braid/SKILL.md`, "Launch a subagent" step 4: "A long command of your own (a gate, a test run, a build) you wait for once, as that skill's "Wait once" says, with a limit of about twice its usual time and no progress polling; when it passes, look once, stop the command and tell the user or the PM "gate hung at <step>", with no retry loop." The hold point comes through the worker rule it points to.
+- `.agents/skills/braid/SKILL.md`, "Launch a subagent" step 4: "A long command of your own (a gate, a test run, a build) you wait for once, as that skill's "Wait once" says, with a limit of about twice its usual time and no progress polling; when it passes, look once, stop the command and tell the user or the PM "gate hung at <step>", with no retry loop." "A hold or pause message may arrive only once the wait has ended; that is accepted."
 
 ## Docs checked
 
