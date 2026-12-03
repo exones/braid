@@ -77,7 +77,7 @@ Workers, reviewers and researchers are T3 subagents, all launched the same way:
 1. `braid launch <id> --role worker|review|research --thread <your thread id>`; a reviewer adds `--pr <n> --focus "<what matters most>"`, a researcher `--question "<one question>"`. For a worker it also creates and pushes the item branch and records the start; it is safe to run again. Exit 3: the provider is paused; launch nothing ([provider limits](references/limits.md), "Check before launch").
 2. `delegate_task` with the JSON it printed; add to its `task` only what the role needs (a re-check line with the earlier findings, a research question's decision and time box).
 3. `braid launch <id> --role <role> --child <child thread id>`: the board then shows the child, and `braid clean` removes its checkout after the merge. For a reviewer, then `link_pull_request` with the PR URL and `threadId` the child.
-4. End your turn; the task's result wakes you (as its `next` says). Never poll it (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop), and run no background command yourself. Your own command output and known command sequences follow [braid-worker](../braid-worker/SKILL.md), "Work" (long output to a file, git steps as one script). Fixes, answers and verdicts go to a worker's child with `t3_thread_send`, even after its run ended; a reviewer or researcher gets a fresh task instead.
+4. End your turn; the task's result wakes you (as its `next` says). Never poll it (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop), and run no background command yourself. Your own command output and known command sequences follow [braid-worker](../braid-worker/SKILL.md), "Work" (long output to a file, git steps as one script). Fixes, answers and verdicts on the same item go to that worker's child with `t3_thread_send`, even after its run ended. A new strand, or new work for an old worker or spike thread, always gets a fresh worker; a reviewer or researcher always gets a fresh task.
 
 ## Run an item
 
@@ -138,7 +138,8 @@ When the worker reports the item PR open (CI is not awaited):
    4. Fix any item that hasn't started and that the entry makes wrong, as in "Adjusting the plan".
    5. After a spike, follow-ups that adjust briefs of this braid, or that this braid needs (strands by default, "Grow and adjust"), become or change briefs here; tell the user what the answer changed. A follow-up that becomes a separate braid is not planned here: launch its new coordinator thread now, after the merge ("Plan", step 0). The recap, which comes before the merge, may ask the user which follow-up to plan.
    6. If the next item is `Outline`, reread it, detail it into a full brief (`braid ask` for what it leaves open), set it `To Do` and commit.
-   7. Start the next item (with `continue: yes` without a go, "Autonomy"); after the last strand, finish.
+   7. For a strand with another strand left, before launching the next worker, write the [hand-off](references/handoff.md) and end your turn as it says; a fresh session continues from it. Also write one when a day has passed (the reference says from when).
+   8. Start the next item (with `continue: yes` without a go, "Autonomy"); after the last strand, finish.
 
 ## Capture
 
@@ -173,13 +174,14 @@ When your first message names a PM thread (a `braid-pm` programme manager launch
 - The PM's answer arrives already recorded, as the board's `Wake: <handle> answered by the PM: …` or the PM's message: it counts as the user's reply within the limits above; recap it in one line, then act. A reply from the user still wins. Never close a request the user still has to act on: one the PM forwarded (`braid forward`), or the PM's own (`--by pm`). The limits: the PM's go is never the user's merge request for a merge into `main` where the project's `AGENTS.md` keeps `main` the user's; only the user's own answer does, on the board or as the PM's relayed `The user asks: merge #<n> at <head>.` with the user's words quoted.
 - Your braid's `## Autonomy` exception line from the PM says which cases go to it and that a merge into `main` waits for its go (its live check).
 - What autonomy says to tell the user (the one line after a merge you made, "Telling") goes to the PM thread, for its digest, not to the user.
+- The hand-off ([hand-off](references/handoff.md)) goes to the PM as its message and a request addressed to it (`--to pm`).
 - A new braid ("Plan" step 0, a sweep, a separate follow-up) is a proposal to the PM, not a launch: the PM adds it to its plan.
 - Message the PM when your braid is Done or stopped, and when its PR into `main` waits for the user's merge.
 - **Provider limits:** the board pauses and resumes; over a threshold at a launch, tell the PM and launch nothing; follow the board's texts ([provider limits](references/limits.md)).
 
 ## Fixes
 
-- The worker that opened a PR fixes it: failed checks, review findings, anything else on that PR. Send the request to its child with `t3_thread_send`, even if its run has ended. Launch a new worker on the same item only if that child can't continue.
+- The worker that opened a PR fixes it: failed checks, review findings, anything else on that PR. Send the request to its child with `t3_thread_send`, even if its run has ended. Launch a new worker on the same item only if that child can't continue. New work is never sent to an old child.
 - CI failing on a braid branch itself, or on its final PR, and review findings on the final PR, belong to no worker, and you don't fix product code yourself. Add a tier S fix strand at the end of the braid, with no dependencies, and run it before the next item; a strand in review merges after it. A second red on the braid branch is a stop (`quality`).
 
 ## Finish
