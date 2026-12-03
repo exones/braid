@@ -1,0 +1,26 @@
+{
+  "code": "q-a7nt",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Other project's slow local gate (not CI): which fix to plan after the hold?",
+  "context": "Clarification of lucky-puppy-6wef, which asked about something different from review-alongside-CI.\n\n\"Review alongside CI\" (#451) is underway: in every project, the reviewer starts when the PR opens, while CI runs. In the other project its gain is small, because that project's CI takes only about 3 minutes.\n\nThe other project's slow part is its local gate, not CI. Before a worker opens a PR, it runs the full gate on the shared machine: a full build plus about 10,400 tests, 33-50 minutes per run. One lock covers the whole machine, so runs queue behind each other (sometimes behind 8-hour test runs), and a strand often runs the gate 2-4 times. That heavy suite isn't in its CI at all, so \"rely on CI\" can't help there today.\n\nThe proposal, after that project's hold lifts: its PM plans a braid with one of two shapes.\n(A) A scoped local gate: the worker builds and tests only the parts of the product it changed. The full gate runs once, before the final PR into main. Plus an environment check before a run is queued (free disk, database up, memory).\n(B) Move the heavy suite into CI runners, so workers run only targeted tests locally and CI does the rest, as in braid.\n\n(A) is cheaper to start. (B) is the longer-term fix, but needs CI capacity.",
+  "options": [
+    "Scoped local gate plus an environment check (A)",
+    "Move the heavy suite into CI (B)",
+    "Both: A now, B later",
+    "Not now"
+  ],
+  "words": "windy turtle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T14:45:05.325Z",
+      "by": "pm"
+    }
+  ]
+}
