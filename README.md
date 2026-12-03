@@ -33,7 +33,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 ## What braid does
 
 - **Plan a goal into reviewed pull requests:** a plan to approve, then one PR per part ([walk-through](#a-walk-through)).
-- **Review before it reaches you:** an independent reviewer on medium and large changes, the coordinator on small ones, review bots if you choose ([review bots](docs/getting-started.md#braid-on-a-large-repo)).
+- **Review before it reaches you:** an independent reviewer on every change, at a depth set by what the change can break, review bots if you choose ([review bots](docs/getting-started.md#braid-on-a-large-repo)).
 - **Questions and requests on the board:** a short line on the board, the full question in chat, saying what the answer unblocks and whether to decide, do or merge, or that it is only an FYI, with likely answers you can pick by letter, each with a name you can say aloud, `yellow-bear-7f3k` (two words and the four characters of its code `q-7f3k`), that `braid ask`, `braid answer` and `braid requests` read and write on a record branch, not in a chat ([questions and answers](docs/getting-started.md#questions-and-answers), [requests](docs/board.md#requests)).
 - **Autonomy presets:** a file per project or braid says what the coordinator merges and starts itself and, per stop case, what it decides and what it asks you; decisions it makes are logged ([autonomy](docs/autonomy.md)).
 - **Wakes, reminders and nudges:** a coordinator that waits ends its turn; the running board wakes it when the condition holds or when the PM records an answer for it, reminds whoever it waits for hourly (`braid eta` sets when), and nudges an agent that has gone quiet before it shows as stalled ([wakes](docs/board.md#wakes), [reminders](docs/board.md#reminders)).
@@ -51,7 +51,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 | The problem | What braid does |
 | --- | --- |
 | Agents lose context between sessions. | Plan, decisions and progress are files in Git (brief, per-thread logs, report), so a fresh agent reads them instead of guessing. |
-| Agent code goes in unreviewed. | One writer per branch, an independent reviewer on medium and large changes (the coordinator checks small ones), and a merge that is yours. |
+| Agent code goes in unreviewed. | One writer per branch, an independent reviewer on every change, and a merge that is yours. |
 | You can't tell what needs you. | The board puts what waits on you in its own lane, with the reason on each card; red only where something went wrong. |
 | The work is stuck in one chat. | Items, not conversations, are the unit: any thread can pick one up from its folder in `braids/`. |
 
@@ -68,7 +68,7 @@ You ask for dark mode. Here is what happens next.
    *Illustrative mock-up, not a real thread: the plan, and later the recap.*
 
 2. **A worker builds strand A** on its own branch, runs the project's gate and opens a PR; the coordinator waits for the PR's CI.
-3. **A reviewer checks the PR** against the brief (for a small strand, the coordinator reads the diff); findings go back to the worker.
+3. **A reviewer checks the PR** against the brief; findings go back to the worker.
 4. **You get a recap** and merge or ask for changes. Until then the board shows the item where you can act on it:
 
    <img src="docs/images/item-panel.png" alt="An item's details as a side panel over the board: a strand with its question for you, its fields and its brief" width="760">
@@ -95,7 +95,7 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 - **A programme manager** takes a business goal, slices it into braids and runs their coordinators for you.
 - **A coordinator** is the agent you talk to. It plans with you, launches the other agents and reports back.
 - **Workers** each do one item on their own branch, run the gate and open a PR. In T3 a worker is a subagent the coordinator launches with `braid launch`, and the coordinator, not the worker, waits for the PR's CI.
-- **Reviewers** check medium and large PRs independently before they reach you.
+- **Reviewers** check every PR independently before it reaches you, at a depth set by what it can break.
 - **Braids and strands:** a braid is a story or a goal; a goal is split into strands, its parts, which run in order.
 - **The ledger** is the `braids/` folder: one folder per braid and strand with its brief, logs and report, plain Markdown in Git, managed with the `braid` CLI.
 
