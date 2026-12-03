@@ -1,0 +1,11 @@
+{
+  "id": "0114",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T13:33:40.213Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "branch": "braid/0114-docs-only-ci-recipe-for-projects-using"
+    }
+  ]
+}
