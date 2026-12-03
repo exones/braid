@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-coordinate-"));
 // braid's worktrees are `<worktrees>/<repo>/<NNNN>[-<L>]`: that is where a worker of an item lives.
@@ -59,8 +60,7 @@ function repo(strands: Strand[], ci = "[verify (ubuntu-latest), verify (windows-
     put(`braids/0001-a/${s.letter}-s/brief.md`, brief(`0001/${s.letter}`, s.status, deps, `order: ${s.order}\n`, s.labels));
   }
   git(root, "init", "-q", "-b", "main");
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
+  configureRepo(root, { user: ["t", "t@example.com"] });
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "init");
   return root;

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
+import { configureRepo } from "./support/git-setup.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const W: any = await load("../../dist/braids/words.js");
@@ -147,8 +148,7 @@ test("two clones opening requests at once never get the same words", async () =>
   const w = world();
   const other = join(scratch, `other-${Math.random().toString(36).slice(2)}`);
   git(scratch, "clone", "-q", git(w.root, "remote", "get-url", "origin"), other);
-  git(other, "config", "user.email", "o@example.com");
-  git(other, "config", "user.name", "o");
+  configureRepo(other, { user: ["o", "o@example.com"] });
   const script = join(scratch, "open-words.mjs");
   writeFileSync(
     script,

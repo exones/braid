@@ -52,3 +52,10 @@ Expected size: about 300 lines across test/support and the heaviest test files.
   Proof: the quick gate's output in report.md's Verified section, with the test counts; CI runs the full suite.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Count: a `--import` preload (`NODE_OPTIONS`) wraps `child_process` spawn, spawnSync, execFile, execFileSync, exec and execSync and logs every `git` call; inherited by the CLI processes the tests spawn. Run per test file; the heaviest ten are the fixed sample.
+- Change (fixtures only): `test/support/git-setup.ts` writes a repo's identity and `origin` into `.git/config` (no `git config`, `git remote add` process); `done-fixtures` `world()` and `start-fixtures` `repo()` build their repos once per shape and copy them; two pushes become one; the same identity helper in the other test files that repeat the pattern.
+- Left: `git -c core.quotePath=false …` calls made by the product (`src/braids/gitio.ts`), out of scope.
+- Measure: sample before/after with the same counter and `-P 3`; quick gate for `launch.ts` and `store.ts` in a clone on a quiet machine.
