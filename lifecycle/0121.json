@@ -1,0 +1,11 @@
+{
+  "id": "0121",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T20:55:03.382Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A5d5658f0-c68c-4bcd-94cc-3709e75c9f33%3Adelegate-task%3Af7fbc0a9-23cd-4ad7-8c29-d8c177c71d57",
+      "branch": "braid/0121-how-to-build-and-test-is-prose-in-braid"
+    }
+  ]
+}
