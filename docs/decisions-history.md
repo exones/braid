@@ -54,6 +54,7 @@ Decisions that still hold in part, as their rows read before the current text re
 ## Decision log
 
 - 2026-12-03, user (0114): projects using braid get the plan-only CI path from a recipe and `braid check --changed <base>`, and the braid skill says once when `ci:` → `braids-only:` is absent; the user: starting a braid in any project shouldn't wait for that project's full CI, because a plan is only docs. Adopted D0114.1.
+- 2026-12-03, user (0118, A single-strand braid runs as a story): adopted D0118.1, a plan with one strand is a story, strands only for two or more and sized like a normal developer's PR. Reason: two PRs, two CI runs and two merges for one set of changes, and again per needless split.
 - 2026-12-03, user (0113, Review starts alongside CI): adopted D0113.1, the independent reviewer starts when the worker reports an open PR, alongside CI, instead of after green CI; acceptance needs both on the same head. Reason: saves one CI wait per review round, about 15 minutes.
 - 2026-12-03, user (0110): `braid usage` reads T3's local database read-only as a temporary solution for the usage of every provider, until T3 exposes it officially (<https://github.com/pingdotgg/t3code/discussions/13073>). Adopted D0110.1.
 - 2026-12-03, user (0106): a fresh session at every strand border, from a hand-off file and a request, and a new task always gets a fresh worker. Adopted D0106.1, because about 85% of usage was re-reading long contexts.

@@ -4,7 +4,7 @@ How work is organized in a project that uses braid: what an item is, who writes 
 
 ## Items are braids
 
-- An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid without strands: one PR. A **goal** is a braid with strands (`0012/A`, `0012/B`), one PR each; a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
+- An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story). Fast lanes are stories. A **goal** is a braid with two or more strands (`0012/A`, `0012/B`), one PR each, each sized like a normal developer's PR (a coherent change, up to about a day, split only at a real boundary); a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
 - The braid's log has one entry per merged strand ([format](../assets/brief.md#work-on-it)); workers and a resuming coordinator read it.
 - Kinds: **story** (a usable outcome, one PR), **task** (technical support work), **spike** (a time-boxed question; the answer, evidence and proposed follow-ups are its report, and the coordinator turns the follow-ups into briefs).
 - Statuses are `Outline`, `To Do`, `In Progress`, `Done`. There is no `In Review`: an open PR is in review. Blocked means a dependency isn't Done, or the log says what it waits for.
