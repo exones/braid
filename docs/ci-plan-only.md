@@ -66,4 +66,4 @@ The principle is the same: keep every required check reporting success, and cut 
 
 ## Tell braid
 
-Set `ci-docs-only:` in `BRAID.md` to the file or job that holds this path, or to `none` when the project chose not to have one. Without the key, the braid skill mentions this page once with each plan ([the template's notes](../.agents/skills/braid/assets/braid-md.md)).
+Set `braids-only:` under `ci:` in `BRAID.md` to the workflow file that holds this path, or to `none` when the project chose not to have one (`ci:` then has the section form: `checks: [...]` holds what `ci:` held before, and the old single-line form still works). Without `braids-only`, the braid skill mentions this page once with each plan ([the template's notes](../.agents/skills/braid/assets/braid-md.md)).

@@ -219,3 +219,23 @@ test("a BRAID.md with the nested docs key reads as before (0056)", async () => {
   const { readStartContext } = (await load("../dist/commands/board.js")) as { readStartContext: (root: string) => { main: string; expected: { provider: string; model: string } | null } };
   assert.deepEqual(readStartContext(root), { main: "main", expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } });
 });
+
+test("ci in BRAID.md reads in the old single-line forms and in the section form (0114)", async () => {
+  const { ciChecks, ciAll, ciValue } = (await load("../dist/commands/coordinate.js")) as { ciChecks: (root: string) => string[]; ciAll: (root: string) => boolean; ciValue: (front: string) => string | null };
+  const read = (ci: string) => {
+    const root = project({ "BRAID.md": `---\ngate: g\nmain: main\n${ci}\nmodels:\n  worker: x\n---\n`, "braids/0001-a/brief.md": BRIEF });
+    assert.deepEqual(readiness(root, OK), [], ci);
+    return { names: ciChecks(root), all: ciAll(root) };
+  };
+  assert.deepEqual(read("ci: [a (x), \"b\"]"), { names: ["a (x)", "b"], all: false });
+  assert.deepEqual(read("ci: all"), { names: [], all: true });
+  assert.deepEqual(read("ci: none"), { names: [], all: false });
+  assert.deepEqual(read("ci: []"), { names: [], all: false });
+  assert.deepEqual(read("ci:\n  checks: [a (x), b]\n  braids-only: .github/workflows/ci.yml"), { names: ["a (x)", "b"], all: false });
+  assert.deepEqual(read("ci:\n  braids-only: none\n  checks: [a] # required"), { names: ["a"], all: false });
+  assert.deepEqual(read("ci:\n  checks: all\n  braids-only: none"), { names: [], all: true });
+  assert.deepEqual(read("ci:\n  checks: none"), { names: [], all: false });
+  assert.deepEqual(read("ci:\n  braids-only: none"), { names: [], all: false });
+  assert.equal(ciValue("gate: g\nautonomy: steady"), null);
+  assert.equal(ciValue("ci:\n  checks: [a]\nmodels:\n  checks: [b]"), "[a]");
+});

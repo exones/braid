@@ -70,9 +70,9 @@ Expected size: about 150 to 250 lines in 6 to 9 files.
 
 ## Completion
 
-- [ ] `ci` in BRAID.md takes the section form with `checks` and `braids-only`, and every reader accepts both the old and the new form
+- [x] `ci` in BRAID.md takes the section form with `checks` and `braids-only`, and every reader accepts both the old and the new form
   Proof: the node tests for both forms per parser (command and pass counts) in report.md's Verified section, and `rg -n "ci-docs-only"` over the repository outside `braids/` returning nothing (output in the log).
-- [ ] The setup.md and SKILL.md lines say plainly what to notice and do, and record the outcome as `ci:` → `braids-only:`
+- [x] The setup.md and SKILL.md lines say plainly what to notice and do, and record the outcome as `ci:` → `braids-only:`
   Proof: the diff of both lines.
 - [x] `braid check --changed <base>` checks every brief plus the relative links of the Markdown changed under `braids/`, and fails naming a broken one
   Proof: the new node tests' run output (command and pass counts) in report.md's Verified section, covering the cases listed under Change.
