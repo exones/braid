@@ -1,6 +1,6 @@
 ## 2026-12-03 12:42Z
 
-Measured: scripts/Test-PlanDocs.ps1 -Base HEAD~1 on a braids/ file with the link [x](./nope.md) exits 1 naming it (Cannot find file nope.md); after removing the commit it exits 0 (braid check ok, links 1 files 0 problems).
+Measured: scripts/Test-PlanDocs.ps1 -Base HEAD~1 on a braids/ file with the link `[x](./nope.md)` exits 1 naming it (Cannot find file nope.md); after removing the commit it exits 0 (braid check ok, links 1 files 0 problems).
 
 ## 2026-12-03 12:42Z
 
