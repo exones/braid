@@ -1,0 +1,21 @@
+{
+  "code": "q-xle2",
+  "item": "0087",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Hand-off at 4325bf5d on the braid branch of 0087 (Lighter local gates: a step runs only its tests), after strand 0087/C (Fewer git processes in the test fixtures) merged; a fresh coordinator session is needed before 0087/D (Docs) starts.",
+  "words": "wooden rocket",
+  "by": "coordinator",
+  "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T22:15:51.516Z",
+      "by": "coordinator"
+    }
+  ]
+}
