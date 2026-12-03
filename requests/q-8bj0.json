@@ -16,6 +16,19 @@
       "event": "opened",
       "at": "2026-12-03T19:59:05.985Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T20:03:46.351Z",
+      "by": "user",
+      "text": "Fresh session started from the 2026-12-03T1958Z hand-off; 0093 stays held until the PM's go."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T20:03:46.351Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
