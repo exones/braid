@@ -53,17 +53,21 @@ Expected size: about 40 to 80 lines in 8 to 10 files.
 
 ## Completion
 
-- [ ] `BRAID.md` accepts an optional `pm:` section with `context-reset` and braid's commands don't reject it
+- [x] `BRAID.md` accepts an optional `pm:` section with `context-reset` and braid's commands don't reject it
   Proof: a test (or, if no code reads it, the log's measured check) that `braid check` and the readiness check pass on a BRAID.md with `pm:\n  context-reset: 12h`; with a code change, the new test fails before it and passes after.
-- [ ] The setting is documented in the BRAID.md template and in docs/getting-started.md's key list
+- [x] The setting is documented in the BRAID.md template and in docs/getting-started.md's key list
   Proof: the diff of both files; `braid check` and the docs link check pass.
-- [ ] braid-pm resets its context every `pm.context-reset` hours (default 24h); the coordinator at every strand or wave border plus daily; the hand-off reference, resuming, braids-format and D0106.1 use "context reset" for the event and "hand-off" for the file and method
+- [x] braid-pm resets its context every `pm.context-reset` hours (default 24h); the coordinator at every strand or wave border plus daily; the hand-off reference, resuming, braids-format and D0106.1 use "context reset" for the event and "hand-off" for the file and method
   Proof: `rg -n -i "hand-off|context reset" .agents/skills docs` output in the log, showing no place where "hand-off" names the event.
-- [ ] Decision D0116.1 added and D0106.1 reworded per the Numbering paragraph (former wording and a dated log line in the history)
+- [x] Decision D0116.1 added and D0106.1 reworded per the Numbering paragraph (former wording and a dated log line in the history)
   Proof: the diff of docs/decisions.md and docs/decisions-history.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: fast lane: the worker runs `braid check`, `pwsh -NoProfile -File scripts/Test-PlanDocs.ps1` and only the targeted tests for what it changed, with their output in report.md's Verified section; CI's `verify` checks run the full gate on the PR.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections; braid's own BRAID.md left unset or set, and why
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections; braid's own BRAID.md left unset or set, and why
   Proof: report.md in the PR.
+
+## Plan
+
+Edit the BRAID.md template and getting-started key list, the PM, braid and handoff skill texts, resuming and braids-format, D0106.1 and a new D0116.1 with the history. Add a readiness test for a `pm:` section; braid check, readiness and board code read BRAID.md by key, so no code change is expected. Leave braid's own BRAID.md unset.
