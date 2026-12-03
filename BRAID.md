@@ -1,7 +1,9 @@
 ---
 gate: npm run verify
 main: main
-ci: [verify (ubuntu-latest), verify (windows-latest)]
+ci:
+  checks: [verify (ubuntu-latest), verify (windows-latest)]
+  braids-only: .github/workflows/ci.yml
 autonomy: steady
 shell: pwsh 7.6+
 setup: npm ci, with Node.js 26 on PATH (docs/development.md)

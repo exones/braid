@@ -24,25 +24,64 @@ export interface Sources {
   readonly t3?: T3Runner;
 }
 
-/** The `ci` check names of BRAID.md; empty when it names none. */
-export function ciChecks(root: string): string[] {
-  const file = join(root, "BRAID.md");
-  if (!existsSync(file)) {
-    return [];
+/**
+ * The value of BRAID.md's `ci`: the inline form (`ci: [..]`, `ci: all`, `ci: none`) or, in the section form
+ * (`ci:` with indented keys), the value of its `checks:` key. Null when `ci` or `checks` is absent. A trailing ` # comment` is dropped.
+ */
+export function ciValue(front: string): string | null {
+  const lines = front.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^ci:/.test(l));
+  if (at < 0) {
+    return null;
   }
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "";
-  const list = /^ci:\s*\[(.*)\]\s*$/m.exec(front)?.[1];
+  // A list keeps everything up to its closing `]` outside quotes (a check name may hold ` #`); only what follows may be a comment.
+  const clean = (v: string): string => {
+    const value = v.trim();
+    if (value.startsWith("[")) {
+      let quote = "";
+      for (let i = 1; i < value.length; i += 1) {
+        const c = value[i] ?? "";
+        if (quote !== "") {
+          quote = c === quote ? "" : quote;
+        } else if (c === "\"" || c === "'") {
+          quote = c;
+        } else if (c === "]") {
+          return value.slice(0, i + 1);
+        }
+      }
+    }
+    return value.replace(/\s+#.*$/, "").trim();
+  };
+  const inline = clean((lines[at] ?? "").slice(3));
+  if (inline !== "") {
+    return inline;
+  }
+  for (const line of lines.slice(at + 1)) {
+    if (/^\S/.test(line)) {
+      break;
+    }
+    const checks = /^\s+checks:(.*)$/.exec(line);
+    if (checks !== null) {
+      return clean(checks[1] ?? "");
+    }
+  }
+  return null;
+}
+
+function braidMdFront(root: string): string {
+  const file = join(root, "BRAID.md");
+  return existsSync(file) ? (/^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "") : "";
+}
+
+/** The `ci` check names of BRAID.md, in the inline or the section form (`ci:` → `checks:`); empty when it names none. */
+export function ciChecks(root: string): string[] {
+  const list = /^\[(.*)\]$/.exec(ciValue(braidMdFront(root)) ?? "")?.[1];
   return list === undefined ? [] : list.split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter((s) => s !== "");
 }
 
-/** Whether `ci: all` is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then). */
+/** Whether `ci: all` (or `checks: all` in the section form) is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then). */
 export function ciAll(root: string): boolean {
-  const file = join(root, "BRAID.md");
-  if (!existsSync(file)) {
-    return false;
-  }
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "";
-  return /^ci:\s*["']?all["']?\s*$/m.test(front);
+  return /^["']?all["']?$/.test(ciValue(braidMdFront(root)) ?? "");
 }
 
 function braidNumber(args: readonly string[], command: string): string {
