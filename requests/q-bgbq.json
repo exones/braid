@@ -1,0 +1,25 @@
+{
+  "code": "q-bgbq",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #464 at 0b3989b4 (0122 Re-checks review only the delta)?",
+  "context": "Project braid, programme autonomous-dev-machine. Fast lane F16, braid 0122 (Re-checks review only the delta). Why: the coordinator skill asked review re-checks for the commits since the last reviewed head, but the reviewer skill told reviewers to judge the whole PR again, so each re-check cost about as much as a first review and repeated earlier suggestions; one re-check reviewed a merge with no file changes. The PR makes a re-check review only the delta plus whether earlier blocking findings are fixed, widening only where the delta touches shared code or code the earlier review relied on, with no repeated suggestions; a new head with no file changes since the reviewed head gets no reviewer (the coordinator records it and relies on CI); braid accept already allows that. Checked: deep review on cursor, not blocking; CI green on Ubuntu and Windows at the current head; not checked live. It changes skills, so the user merges it.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "windy feather",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:464",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T23:34:29.484Z",
+      "by": "pm"
+    }
+  ]
+}
