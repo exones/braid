@@ -1,0 +1,11 @@
+{
+  "id": "0107",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T08:40:13.673Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "branch": "braid/0107-braid-usage-shows-heavy-sessions"
+    }
+  ]
+}
