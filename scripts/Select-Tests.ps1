@@ -45,7 +45,7 @@ function Find-Base {
   return [pscustomobject]@{ Ref = 'refs/remotes/origin/main'; Why = $null }
 }
 
-# Changed paths, forward slashes. --no-renames keeps the old path of a moved file.
+# Changed paths, forward slashes, or $null when a git call fails. --no-renames keeps the old path of a moved file.
 function Get-ChangedFile {
   param([Parameter(Mandatory = $true)][string]$MergeBase)
   $changed = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::Ordinal)
@@ -55,18 +55,20 @@ function Get-ChangedFile {
       @('diff', '--name-only', '--no-renames', '-z'),
       @('ls-files', '--others', '--exclude-standard', '-z'))) {
     $result = Invoke-PickerGit $query
-    if ($result.Code -ne 0) { throw "git $($query -join ' ') exited $($result.Code)" }
+    if ($result.Code -ne 0) { return $null }
     foreach ($path in (($result.Lines -join "`n") -split "`0")) {
       if ($path) { [void]$changed.Add($path) }
     }
   }
-  return @($changed)
+  return ,@($changed)
 }
 
 function Get-Kind {
   param([Parameter(Mandatory = $true)][string]$Path)
   if ($Path -cmatch '^(src/cli\.ts|package\.json|package-lock\.json|(.*/)?tsconfig[^/]*\.json)$') { return 'shared' }
   if ($Path -cmatch '^(scripts|test/support|test/fixtures)/') { return 'shared' }
+  # test/readiness.test.ts reads and parses the root BRAID.md.
+  if ($Path -ceq 'BRAID.md') { return 'shared' }
   if ($Path -cmatch '\.md$' -or $Path -cmatch '^(braids|docs)/') { return 'docs' }
   if ($Path -cmatch '^src/.+\.ts$') { return 'module' }
   if ($Path -cmatch '^test/.+\.test\.ts$') { return 'test' }
@@ -95,14 +97,15 @@ function Resolve-Specifier {
   return $path
 }
 
-# What a file imports: `import`/`export … from`, `import "x"`, `load("x")`, `import("x")`
+# What a file imports: `import`/`export … from`, `import "x"`, `load("x")`, `load<Type>("x")`, `import("x")`
 # and `new URL("x", …)` of a source module. `import type` and `export type` are skipped:
 # they are gone at runtime, and the gate still typechecks everything. new URL of dist/cli.js is how tests spawn the
 # CLI, so it doesn't count.
 $importPatterns = @(
   '(?m)^\s*(?:import|export)(?!\s+type\b)\b[^''"`;()=]*?\bfrom\s*["'']([^"'']+)["'']',
   '(?m)^\s*import\s*["'']([^"'']+)["'']',
-  '\b(?:load|import)\(\s*["'']([^"'']+)["'']'
+  # load<Type>("x"): the type argument may span lines and hold parentheses.
+  '\b(?:load|import)(?:<[\s\S]{0,800}?(?<!=)>)?\(\s*["'']([^"'']+)["'']'
 )
 $urlPattern = 'new URL\(\s*["'']((?:\.\.?/)+(?:dist|src)/[^"'']+\.[jt]s)["'']'
 $imports = @{}
@@ -156,7 +159,9 @@ if (-not $base.Ref) { return New-Selection -Mode all -Why "every test: $($base.W
 $mergeBase = Invoke-PickerGit @('merge-base', 'HEAD', $base.Ref)
 if ($mergeBase.Code -ne 0) { return New-Selection -Mode all -Why "every test: no merge-base with $($base.Ref)" }
 
-$changed = @(Get-ChangedFile "$($mergeBase.Lines)")
+$changed = Get-ChangedFile "$($mergeBase.Lines)"
+if ($null -eq $changed) { return New-Selection -Mode all -Why 'every test: git could not list the changed files' }
+$changed = @($changed)
 Write-Host "select-tests: $($changed.Count) changed file(s) since $($base.Ref)"
 if (-not $changed.Count) { return New-Selection -Mode all -Why 'every test: nothing changed, so there is nothing to pick from' }
 

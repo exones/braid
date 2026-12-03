@@ -71,7 +71,7 @@ Both stop on the first native command with a nonzero exit code and return that c
 
 - Changed files are those committed since the merge-base with the base branch (the braid branch `braid/<number>-<slug>` for a strand branch `braid/<number>/<letter>-<slug>`, else `origin/main`), plus staged, unstaged and untracked files. It reads local refs and doesn't fetch.
 - A test is picked when it changed, or imports a changed file directly or through the modules it imports (`dist/<path>.js` stands for `src/<path>.ts`). `import type` lines don't count: the gate still typechecks everything. A test that reaches a module only by spawning `dist/cli.js` isn't picked for it; CI's full run catches that.
-- Every test runs when `src/cli.ts`, `package.json`, `package-lock.json`, a `tsconfig*.json`, `scripts/`, `test/support/` or `test/fixtures/` changed, when any other file it can't classify changed (such as `web/` or `.github/`), when nothing changed, or when the base can't be found.
+- Every test runs when `src/cli.ts`, `package.json`, `package-lock.json`, a `tsconfig*.json`, the root `BRAID.md` (a test parses it), `scripts/`, `test/support/` or `test/fixtures/` changed, when any other file it can't classify changed (such as `web/` or `.github/`), when nothing changed, or when the base can't be found.
 - When only Markdown, `braids/` or `docs/` changed, there is no typecheck, build or test; the docs gate still runs.
 
 ## Continuous integration

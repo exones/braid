@@ -41,6 +41,8 @@ Describe 'Select-Tests.ps1' {
     Write-RepoFile 'src/b.ts' "import { a } from `"./a.js`";`nexport const b = a;`n"
     Write-RepoFile 'src/c.ts' "export const c = 1;`n"
     Write-RepoFile 'src/cli.ts' "import `"./c.js`";`n"
+    Write-RepoFile 'src/d.ts' "export const d = 1;`n"
+    Write-RepoFile 'test/typed.test.ts' "const { d } = await load<{`n  f(a: string): void;`n  g: (n: number) => string;`n}>(`"../dist/d.js`");`n"
     Write-RepoFile 'test/direct.test.ts' "import {`n  a,`n} from `"../dist/a.js`";`n"
     Write-RepoFile 'test/transitive.test.ts' "const { b } = await load(`"../dist/b.js`");`n"
     Write-RepoFile 'test/dynamic.test.ts' "await import(new URL(`"../dist/b.js`", import.meta.url).href);`n"
@@ -75,6 +77,12 @@ Describe 'Select-Tests.ps1' {
     (Select-RepoTest).Tests | Should -Be @('test/other.test.ts', 'test/staged.test.ts', 'test/untracked.test.ts')
   }
 
+  It 'reads load<Type>("x"), the type argument over several lines' {
+    Write-RepoFile 'src/d.ts' "export const d = 2;`n"
+    Save-Commit
+    (Select-RepoTest).Tests | Should -Be @('test/typed.test.ts')
+  }
+
   It 'picks a changed test itself' {
     Write-RepoFile 'test/spawns.test.ts' "// changed`n"
     Save-Commit
@@ -90,6 +98,7 @@ Describe 'Select-Tests.ps1' {
   It 'runs everything when <Path> changed' -ForEach @(
     @{ Path = 'src/cli.ts' }
     @{ Path = 'package.json' }
+    @{ Path = 'BRAID.md' }
     @{ Path = 'package-lock.json' }
     @{ Path = 'tsconfig.build.json' }
     @{ Path = 'web/tsconfig.json' }
@@ -131,6 +140,14 @@ Describe 'Select-Tests.ps1' {
     $selection = Select-RepoTest
     $selection.Mode | Should -Be 'all'
     $selection.Why | Should -BeLike '*no braid branch*'
+  }
+
+  It 'runs everything when git cannot list the changes' {
+    Write-RepoFile 'src/c.ts' "export const c = 5;`n"
+    [System.IO.File]::WriteAllText((Join-Path $script:Repo '.git/index'), 'not an index')
+    $selection = Select-RepoTest
+    $selection.Mode | Should -Be 'all'
+    $selection.Why | Should -BeLike '*could not list*'
   }
 
   It 'runs everything when there is no origin/main' {
