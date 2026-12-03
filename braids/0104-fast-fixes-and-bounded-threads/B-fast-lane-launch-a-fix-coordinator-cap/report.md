@@ -33,7 +33,7 @@ Needs the user: none
 
 ## Verified
 
-- Gate: `pwsh -NoProfile -File scripts/Verify.ps1` exit 0; node tests 1044, pass 1043, fail 0, skipped 1 (the one skipped is not mine). One earlier run hit a Windows EPERM rename in an unrelated reviews test; it passed on rerun.
+- Gate: `pwsh -NoProfile -File scripts/Verify.ps1` exit 0; node tests 1046, pass 1045, fail 0, skipped 1 (the one skipped is not mine). One earlier run hit a Windows EPERM rename in an unrelated reviews test; it passed on rerun.
 - New tests pass: `node --test test/launch.test.ts test/board-fix-coordinator.test.ts` (launch 11/11).
 
 ## Assumed or not checked
