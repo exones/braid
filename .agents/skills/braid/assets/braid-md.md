@@ -1,5 +1,7 @@
 ---
-gate: <command that must pass before every PR, run from the repository root>
+gate:
+  worker: <command a worker runs before any PR it opens, from the repository root>
+  braid: <command run before a braid branch's PR into main, or none to rely on CI>
 main: main
 ci:
   checks: []
@@ -36,6 +38,7 @@ models:
 # <project> for braid agents
 
 - Items are braids in `braids/`, kept with the `braid` CLI. Edit briefs and reports, then run `braid check`. `.gitignore` holds `braids/**/temp/`.
+- `gate` is a section: `worker`, the gate a worker runs before every PR it opens (a strand's into its braid branch, a story's into `main`), and `braid`, the gate before a braid branch's PR into `main` (`none`: CI is the evidence). The old single line (`gate: <command>`) is both. Say in the body how long the worker gate usually takes, and how to run every test locally on request.
 - `ci.checks`: the checks that must be green: a list of names, `all` (every reported check) or `none` (no hosted CI; the gate is the evidence). Details: [getting started](https://github.com/exones/braid/blob/main/docs/getting-started.md).
 - `ci` is a section: `checks` as below, and `braids-only`: the workflow file where a PR that changes only `braids/` (a plan) runs a docs check instead of the full CI, or `none` if the project chose not to; any value stops the skill's one-time note about it. Recipe: [plan-only CI](https://github.com/exones/braid/blob/main/docs/ci-plan-only.md). The old single-line form (`ci: [..]`, `all`, `none`) still works.
 - Partial CI: say if braid-branch PRs get fewer checks, for example "Strand PRs get only path checks."
