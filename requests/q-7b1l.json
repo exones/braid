@@ -1,0 +1,25 @@
+{
+  "code": "q-7b1l",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#450 (plan-only PRs run a docs check only) is ready for your review and merge",
+  "context": "Fast lane F7, item 0112 (plan-only PRs run a docs check only), the user's request of 2026-12-03 to stop planning PRs from running the full CI.\n\nWhat it does: a PR that changes only braid docs (briefs, plans, logs, reports) runs a docs check instead of the full test suite. The check runs `braid check`, the links and the Proof: lines. The required check names stay, so merges aren't blocked. Coordinators run only the docs check on a plan, never the gate.\n\nMeasured on the PR itself:\n- braids-only pushes: 22 s / 51 s and 26 s / 48 s (Ubuntu / Windows), docs check only;\n- a code push: the full suite on both (about 4 min / 13 min, 1045 tests, 0 failed).\n\nThe docs check was shown failing on a broken link, a missing Proof: line and bad front matter.\n\nReview: not blocking, deep, Blind first. Three small leftovers are noted in the inbox (2026-12-03-47bh, -m34y, -18ji). CI is green at head a4f653fa. It changes CI and the braid skill, so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "yellow bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:450",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T13:12:56.333Z",
+      "by": "pm"
+    }
+  ]
+}
