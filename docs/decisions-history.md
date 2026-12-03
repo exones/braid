@@ -52,6 +52,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-03, user (0112): adopted D0112.1, a plan-only pull request (all changes under `braids/` or `epics/`) runs a docs check (`braid check` and the link check on the changed Markdown) instead of the full suite, in CI and locally; the user: "avoid CI and full local gate because plan is only a doc, so only a limited doc gate on the plan itself can run, like to see that it doesn't have any broken links".
 - 2026-12-03, user (through the PM; 0108): the board resumes paused agents one at a time, 3 minutes apart (`limits.resumeGap`), and sends a thread at most one notice message per 2 minutes, the first at once and followers together; a held braid hears nothing until it is resumed; the PM records every hold with `braid pause --hold`. D0108.1.
 - 2026-12-03, user (0105): agents keep command output in files, don't poll, and run known command sequences as one script; long commands run in the foreground with a tool timeout of up to 30 minutes, no background command. The user set `BASH_MAX_TIMEOUT_MS=1800000` and `subagentPromptCacheTtl: "1h"`. Adopted D0105.1.
 - 2026-11-30, user (0091, programme pm/autonomous-dev-machine): code checks only what it can check deterministically, the brief's proof lines and the report's two sections; no lint over report words and no stale-log flag. Coordinator, logged in 0091: the cutoff is braid 0091, moved by `evidence-from` (a cutoff by date, a new brief key and checking only unfinished items were rejected). Adopted D0091.1.
