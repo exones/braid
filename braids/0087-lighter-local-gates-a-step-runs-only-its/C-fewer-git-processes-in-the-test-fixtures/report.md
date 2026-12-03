@@ -41,7 +41,14 @@ How the sample was picked: the ten heaviest files of the "before" run over all 9
 | requests-several | 979 | 844 |
 | **Total** | **13275** | **11311 (-14.8%)** |
 
-CI test job (Verify step, the whole suite), before: the braid branch's last run, PR #458 at 64d8913d: windows-latest 18 min 12 s (job 18 min 54 s), ubuntu-latest 2 min 38 s. After: this PR's checks, read once at hand-off, pending; the numbers are in the PR checks.
+CI test job (Verify step, the whole suite), before: the braid branch's last run, PR #458 at 64d8913d: windows-latest 18 min 12 s (job 18 min 54 s), ubuntu-latest 2 min 38 s. After: this PR's run 47208813080 at bffcf8ad, same test counts (node 1020 tests, Pester 128 on windows and 126 on ubuntu):
+
+| Verify step | Before (#458, 64d8913d) | After (#462, bffcf8ad) | Node tests only, before / after |
+| --- | --- | --- | --- |
+| windows-latest | 18 min 12 s | 18 min 13 s | 15 min 23 s / 15 min 14 s |
+| ubuntu-latest | 2 min 38 s | 3 min 30 s | 1 min 35 s / 1 min 58 s |
+
+CI did not get faster: windows is the same within noise (−9 s of node tests), ubuntu was 52 s slower (one run each, a shared runner; no spread measured). The fixture change cuts about 15% of the git starts on the ten heaviest files, but those are a small part of the suite's time, and 84% of the starts left are the product's own calls.
 
 ## Heavy spots left
 
@@ -51,7 +58,7 @@ CI test job (Verify step, the whole suite), before: the braid branch's last run,
 
 ## Quick gate timings (one appended comment, in a clone)
 
-Not on a quiet machine: other programs kept the CPU at 40-99% during all runs (a UI demo script, the board service, editors); I could not stop them. The picker saw only the one changed file (the clone's braid base was set to the commit under test).
+Not on a quiet machine: the machine ran at 40-99% CPU from other programs during every timing (a UI demo script, the board service, editors); I could not stop them, and the spread is unmeasured. The PM accepted this caveat (tall-river-x9h8, B); the controlled comparison is CI's job times above. The picker saw only the one changed file (the clone's braid base was set to the commit under test).
 
 | Readiness | |
 | --- | --- |
@@ -94,7 +101,7 @@ Checked, none affected: README.md, docs/getting-started.md, docs/cli.md, docs/bo
 
 ## Assumed or not checked
 
-- assumed: the CI test job is faster after; the numbers come with this PR's checks (pending at hand-off).
+- inferred: CI is not faster; one run each of a shared runner, so a small difference is not told apart from noise.
 - assumed: the machine load (40-99% from other programs) explains the 177 s run; the repeat at 111 s matches the pre-change 108 s.
 - not checked: full-suite local run (decided by the PM: CI is the proof).
 - not checked: counts under a quiet machine; spread over repeated runs.

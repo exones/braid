@@ -40,7 +40,7 @@ Expected size: about 300 lines across test/support and the heaviest test files.
 
 ## Completion
 
-- [ ] report.md gives the git process count on a fixed sample of the heaviest test files before and after, measured the same way, and the CI test job times before and after
+- [x] report.md gives the git process count on a fixed sample of the heaviest test files before and after, measured the same way, and the CI test job times before and after
   Proof: readiness tables for both sides (same files, same machine state, same counting method, number of runs and spread), the counts in Measured log entries; the CI times from this PR's checks against the braid branch's last run.
 - [x] The count is lower; report.md names the files changed and the heavy spots left, with why each was left
   Proof: the before and after counts above; a check that the counter sees a known git call (it counts one `git status` as one).

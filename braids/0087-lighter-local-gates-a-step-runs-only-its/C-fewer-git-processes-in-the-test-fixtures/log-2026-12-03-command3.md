@@ -21,3 +21,11 @@ Measured: quick gate in a clone, one appended comment, CPU 40-99% from other pro
 ## 2026-12-03 21:37Z
 
 Found: Most of the git starts in the suite are the product's own (21784 of 30591 are `git -c core.quotePath=false ...` from src/braids/gitio.ts), so fixtures can cut at most about a fifth; the rest needs product code to call git less (out of scope here). Stopped at what batching removes cheaply: the next steps (one clone template for every file's own world(), batching add+commit) mean rewriting each test's setup.
+
+## 2026-12-03 21:58Z
+
+Decided: The quick-gate timings stay ticked on numbers measured under 40-99% CPU load from other programs (spread unmeasured); CI job times are the controlled comparison. The PM accepted the caveat (tall-river-x9h8, B). Why: the other programs could not be stopped.
+
+## 2026-12-03 21:58Z
+
+Measured: CI Verify step, run 47208813080 at bffcf8ad against #458 at 64d8913d (same 1020 node tests): windows 18m13s against 18m12s (node tests 15m14s against 15m23s), ubuntu 3m30s against 2m38s (node tests 1m58s against 1m35s). CI did not get faster: windows is the same within noise, ubuntu slower; one run each.
