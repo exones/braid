@@ -12,6 +12,8 @@ const { parseSince, threadOf } = await load("../dist/usage/transcripts.js");
 const scratch = mkdtempSync(join(tmpdir(), "braid-usage-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
+// The tests never open the real T3 database: this path does not exist, so `auto` falls back to the transcripts.
+const NO_T3 = join(scratch, "no-such-t3.sqlite");
 const NOW = new Date("2026-12-03T12:00:00.000Z");
 const T3_ID = "11111111-2222-3333-4444-555555555555";
 const iso = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000).toISOString();
@@ -40,18 +42,20 @@ write(join(proj, "mystery.jsonl"), [user("hello"), call("u1", 3000, 5, 5, 5, 5),
 // old file: mtime before --since, so it is skipped though its timestamps say otherwise.
 write(join(proj, "old.jsonl"), [call("o1", 10, 1, 1, 1, 1)], new Date(NOW.getTime() - 3 * 86_400_000));
 
-const run = (args: string[]) => usageCommand(args, { configDir: config, now: NOW });
+const run = (args: string[]) => usageCommand(args, { configDir: config, now: NOW, t3Db: NO_T3 });
 
 test("one line per session, heaviest first, the old file skipped, the total line last", async () => {
   const out = await run([]);
   assert.equal(out.code, 0);
   const lines = out.stdout.trimEnd().split("\n");
-  assert.equal(lines.length, 5); // header, 3 sessions, total
-  assert.match(lines[1], /^! .*context now 321k max 321k.*braid 0042\/B \(proj-a\)/);
-  assert.ok(lines[2].endsWith(`${T3_ID} (proj-a)`));
-  assert.match(lines[3], /unknown \(proj-a\)/);
-  assert.match(lines[4], /^total: 3 sessions, 6 calls, in 275 read 522k write 51k out \d+/);
-  assert.match(lines[4], /16\.7% of calls made while the context was over 300k/);
+  assert.equal(lines[0], "source: Claude Code transcripts");
+  assert.equal(out.stderr, "T3 usage unavailable: database file not found\n");
+  assert.equal(lines.length, 6); // source, header, 3 sessions, total
+  assert.match(lines[2], /^! .*context now 321k max 321k.*braid 0042\/B \(proj-a\)/);
+  assert.ok(lines[3].endsWith(`${T3_ID} (proj-a)`));
+  assert.match(lines[4], /unknown \(proj-a\)/);
+  assert.match(lines[5], /^total: 3 sessions, 6 calls, in 275 read 522k write 51k out \d+/);
+  assert.match(lines[5], /16\.7% of calls made while the context was over 300k/);
   assert.ok(!out.stdout.includes("old"));
 });
 
@@ -88,7 +92,7 @@ test("--top limits the lines and --since widens the window", async () => {
 test("bad options are usage errors, an empty window prints a total of zero", async () => {
   await assert.rejects(run(["--since", "soon"]), /usage: braid usage/);
   await assert.rejects(run(["--top", "0"]), /usage: braid usage/);
-  const empty = await usageCommand([], { configDir: join(scratch, "nothing"), now: NOW });
+  const empty = await usageCommand([], { configDir: join(scratch, "nothing"), now: NOW, t3Db: NO_T3 });
   assert.match(empty.stdout, /no sessions with calls/);
   assert.match(empty.stdout, /total: 0 sessions, 0 calls/);
 });
@@ -123,14 +127,14 @@ write(join(proj2, "old-main.jsonl"), [user("run braid 0300"), call("om1", 7, 9, 
 write(join(proj2, "old-main", "subagents", "agent-1.jsonl"), [call("om2", 8, 2, 2, 2, 2)]);
 
 test("a launched session is named by its braid or strand id, else by who launched it, never by the sender as its own thread", async () => {
-  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW })).stdout);
+  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW, t3Db: NO_T3 })).stdout);
   const thread = (name: string) => json.sessions.find((x: any) => x.session === name).thread;
   assert.equal(thread("launched-braid"), "braid 0014/G");
   assert.equal(thread("launched-plain"), `launched by ${SENDER}`);
 });
 
 test("the first user message with text names the session; an old main file still names it, counting nothing", async () => {
-  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW })).stdout);
+  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW, t3Db: NO_T3 })).stdout);
   const find = (name: string) => json.sessions.find((x: any) => x.session === name);
   assert.equal(find("tool-first").thread, "braid 0200");
   const old = find("old-main");
@@ -146,7 +150,7 @@ test("threadOf: a braid id beats a UUID, the sender header is never searched", (
 });
 
 test("the latest custom-title wins and beats a braid id in the message, in a recent or an old main file; a long title is cut", async () => {
-  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW })).stdout);
+  const json = JSON.parse((await usageCommand(["--json"], { configDir: config2, now: NOW, t3Db: NO_T3 })).stdout);
   const find = (name: string) => json.sessions.find((x: any) => x.session === name);
   assert.equal(find("titled").thread, "🧠 braid 0037 coordinator"); // not the first title, not braid 0400
   assert.equal(find("titled-old").thread, "💻 demo 0014/H worker");

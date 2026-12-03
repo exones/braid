@@ -38,7 +38,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 - **Autonomy presets:** a file per project or braid says what the coordinator merges and starts itself and, per stop case, what it decides and what it asks you; decisions it makes are logged ([autonomy](docs/autonomy.md)).
 - **Wakes, reminders and nudges:** a coordinator that waits ends its turn; the running board wakes it when the condition holds or when the PM records an answer for it, reminds whoever it waits for hourly (`braid eta` sets when), and nudges an agent that has gone quiet before it shows as stalled ([wakes](docs/board.md#wakes), [reminders](docs/board.md#reminders)).
 - **Pausing before provider limits:** `braid limits` reads each provider's usage; over a threshold the board pauses that provider's agents at a clean point by code and resumes them after the reset, early when usage drops, or on Resume now; a PM-run braid resumes through its PM ([provider limits](docs/board.md#provider-limits), [pauses](docs/cli.md#pauses)).
-- **Seeing heavy sessions:** `braid usage` reads Claude Code's session transcripts and lists the sessions that used the most in the last day, with their context size and thread ([CLI](docs/cli.md)); Codex and Cursor aren't covered.
+- **Seeing heavy sessions:** `braid usage` lists the threads that used the most in the last day, with their context size and cache state. By default it reads T3's local database, so Codex and Cursor agents show too (a temporary solution until T3 exposes usage; `--source claude` reads Claude Code's transcripts instead) ([CLI](docs/cli.md)).
 - **Gates that share the machine:** `braid gate` runs your gate command with at most two at once on a machine, so the board stays responsive ([the CLI reference](docs/cli.md#commands)).
 - **The merge gate and `ci: all`:** your own gate runs before every merge braid makes, and `ci: all` waits for every check a PR gets ([braid on a large repo](docs/getting-started.md#braid-on-a-large-repo)).
 - **Live checks by the PM:** it builds and runs a PR's head before the merge; after the merge the check is CI on the merge commit, and a live checker runs again only if `main` moved ([the PM skill](.agents/skills/braid-pm/SKILL.md)). A failure after the merge becomes a fix braid.
@@ -68,8 +68,8 @@ You ask for dark mode. Here is what happens next.
 
    *Illustrative mock-up, not a real thread: the plan, and later the recap.*
 
-2. **A worker builds strand A** on its own branch, runs the project's gate and opens a PR; the coordinator waits for the PR's CI.
-3. **A reviewer checks the PR** against the brief; findings go back to the worker.
+2. **A worker builds strand A** on its own branch, runs the project's gate and opens a PR; CI runs on it.
+3. **A reviewer checks the PR** against the brief, starting with CI rather than after it; findings and CI failures go back to the worker.
 4. **You get a recap** and merge or ask for changes. Until then the board shows the item where you can act on it:
 
    <img src="docs/images/item-panel.png" alt="An item's details as a side panel over the board: a strand with its question for you, its fields and its brief" width="760">
