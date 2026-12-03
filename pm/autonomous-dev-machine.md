@@ -56,6 +56,7 @@ rows:
   - P43 | 0092 | Shorter skills: a small core, rules in code, a light path | planned
   - P44 | 0093 | Nothing personal in what agents publish | running
   - P45 | 0104 | Fast fixes and bounded threads | running
+  - P46 | 0111 | Parallel independent strands | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -195,6 +196,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03: the user: F7 (plan-only PRs run a docs check only) as a fast lane; parallel independent strands outlined as 0111 (P46) and postponed; a coordinator's question to its PM goes straight to the PM's thread, not the board (added to 0094); outline PR #449.
 - 2026-12-03: the user on gates: workers run only targeted tests locally, coordinators run no gate, and a braid's final PR into main also relies on CI (verify:full on Ubuntu and Windows); no local verify:full before it. This replaces the morning's correction to 0087 (lighter local gates); tell 0087's coordinator at its resume. #443 merged by the user; #444 and #446 merging main to resolve conflicts.
 - 2026-12-03: the user held everything for emergency usage work: fast lanes F1 to F4 (rainy-pillow-0w0h, adjusted); 0104/C, 0095 and 0092 decided later. Log writes measured at under 1% of the cost; the cost is re-reading long contexts.
 - 2026-12-03: usage check (4% of the weekly window from 07:00 to 09:00): about 85% from the other project's agents, mainly coordinators carrying 470k-840k tokens that re-cache on every wake (held ones too), one old worker reused at 670k, and workers growing to 300k from command output and polling. The user: the other PM does hand-offs and fresh sessions for its big coordinators, sends no new work to old workers, and staggers resumes; a fast-lane fix (first trial by hand) makes workers keep command output in files and stop polling.
