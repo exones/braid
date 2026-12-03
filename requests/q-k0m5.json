@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-03T19:59:52.623Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T20:02:01.928Z",
+      "by": "user",
+      "text": "B. B: back to cursor grok-4.6 as BRAID.md says"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T20:02:01.928Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
