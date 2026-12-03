@@ -208,20 +208,39 @@ test("a fix launch refuses an item that isn't a tier S fast story, a strand, and
   await assert.rejects(run(strands.root, ["0001/B", "--role", "fix", "--thread", PM], strands.opts), /no fast-lane item/);
 });
 
-test("a fourth fast-lane fix in flight under one PM is refused naming the three; another PM, and a Done one, don't count", async () => {
-  const { root, opts } = fastProject();
+/** The gh answer for `pr list`: braid branches of fast stories `n`, merged or open (`braid/<number>-story`). */
+const prList = (...prs: [string, "MERGED" | "OPEN"][]) => () =>
+  ok(prs.map(([n, state], i) => ({ number: 50 + i, url: `https://github.com/x/y/pull/${50 + i}`, state, headRefName: `braid/${n}-story`, headRefOid: "abcdef0123", baseRefName: "main", mergedAt: state === "MERGED" ? "2026-11-20T10:00:00Z" : null, statusCheckRollup: [] })));
+
+async function threeInFlight() {
+  const p = fastProject();
   for (const n of ["0002", "0003", "0004"]) {
-    const out = await launchCommand(root, [n, "--role", "fix", "--thread", PM, "--child", `mcp:child:fix${n}`], { ...opts, t3: t3shows });
+    const out = await launchCommand(p.root, [n, "--role", "fix", "--thread", PM, "--child", `mcp:child:fix${n}`], { ...p.opts, t3: t3shows });
     assert.ok(out.stdout.includes(`${n}: fix thread mcp:child:fix${n} recorded (shared checkout`), out.stdout);
   }
+  return p;
+}
+
+test("a fourth fast-lane fix in flight under one PM is refused naming the three; another PM doesn't count", async () => {
+  const { root, opts } = await threeInFlight();
   assert.deepEqual(loadReviews(root).map((r) => [r.id, r.role, (r as { pm?: string }).pm]), [["0002", "fix", PM], ["0003", "fix", PM], ["0004", "fix", PM]]);
+  assert.equal((loadReviews(root)[0] as { kept?: { why: string } }).kept?.why, "a fix coordinator shares its parent's checkout");
   await assert.rejects(run(root, ["0005", "--role", "fix", "--thread", PM], opts), /3 fast-lane fixes are already in flight under this PM \(0002, 0003, 0004\)/);
-  const other = await run(root, ["0005", "--role", "fix", "--thread", "mcp:launch:otherpm99"], opts);
-  assert.equal(other.code, 0, "another PM has its own three");
-  // 0002 is Done: it no longer counts.
-  const dir = join(root, "braids/0002-story/brief.md");
-  writeFileSync(dir, readFileSync(dir, "utf8").replace("status: To Do", "status: Done"));
-  git(root, "commit", "-q", "-am", "0002 done");
-  const fourth = await run(root, ["0005", "--role", "fix", "--thread", PM], opts);
-  assert.equal(fourth.code, 0, "a Done fast-lane item frees a slot");
+  assert.equal((await run(root, ["0005", "--role", "fix", "--thread", "mcp:launch:otherpm99"], opts)).code, 0, "another PM has its own three");
+});
+
+test("Done is read as the board reads it: a merged PR frees a slot though the brief says To Do; a stored Done beside an open PR does not", async () => {
+  const { root, opts } = await threeInFlight();
+  const merged = await run(root, ["0005", "--role", "fix", "--thread", PM], { ...opts, gh: prList(["0002", "MERGED"]) });
+  assert.equal(merged.code, 0, "0002's PR merged, its brief still To Do");
+  const file = join(root, "braids/0003-story/brief.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("status: To Do", "status: Done"));
+  git(root, "commit", "-q", "-am", "0003 stored Done");
+  await assert.rejects(run(root, ["0005", "--role", "fix", "--thread", PM], { ...opts, gh: prList(["0003", "OPEN"]) }), /already in flight/);
+});
+
+test("a fix --child without --thread is refused and records nothing", async () => {
+  const { root, opts } = fastProject();
+  await assert.rejects(launchCommand(root, ["0002", "--role", "fix", "--child", "mcp:child:fix0002"], { ...opts, t3: t3shows }), /needs --thread/);
+  assert.deepEqual(loadReviews(root), []);
 });

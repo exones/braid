@@ -187,7 +187,7 @@ export async function recordChild(root: string, id: string, thread: string, role
   const where = await showThread(run, root, thread);
   const folder = pm ? null : (where?.worktreePath ?? null);
   const branch = where?.branch ?? null;
-  const why = folder === null ? null : shared ? "a research child shares its parent's checkout" : await notOwn(run, root, thread, where?.parent ?? null, folder, branch);
+  const why = folder === null ? null : shared ? `${role === "fix" ? "a fix coordinator" : "a research child"} shares its parent's checkout` : await notOwn(run, root, thread, where?.parent ?? null, folder, branch);
   const added = recordReview(root, id, thread, at.toISOString(), folder === null ? null : why === null ? { folder, branch } : { kept: { folder, why } }, role, opts.pmThread ?? null);
   let what: string;
   if (shared) {

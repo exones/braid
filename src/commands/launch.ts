@@ -3,11 +3,10 @@
 // records the child `delegate_task` returned. It prints; it never calls T3 to launch.
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
-import { loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { normaliseId, UsageError } from "./braids.js";
+import { live, normaliseId, UsageError } from "./braids.js";
 import { read, type Sources } from "./coordinate.js";
 import { view } from "./done.js";
 import { find, parse, str } from "./edit.js";
@@ -63,6 +62,9 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   const child = str(values, "child");
   if (child !== undefined) {
     const pmThread = role === "fix" ? str(values, "thread") : undefined;
+    if (role === "fix" && (pmThread === undefined || pmThread === "")) {
+      throw new UsageError("braid launch --role fix --child needs --thread <the PM's thread id> (the cap counts by it); nothing was recorded");
+    }
     return { stdout: await recordChild(root, itemId(root, positionals[0], "braid launch"), child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) }), stderr: "", code: 0 };
   }
 
@@ -73,7 +75,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
 
   // The fast lane: a story braid labelled `fast`, tier S, launched under a PM's thread, at most three in flight under it.
   if (role === "fix") {
-    fastLaneCheck(root, id, item.brief.labels, item.brief.title, str(values, "thread"));
+    fastLaneCheck(root, id, item.brief.labels, item.brief.title, str(values, "thread"), opts.gh ?? runGh);
   }
   const modelsKey = role === "fix" && readModelLines(root).some((l) => l.role === "fix" || l.role.startsWith("fix.")) ? "fix" : r.models;
 
@@ -148,7 +150,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
 }
 
 /** The fast lane's refusals: the item is a tier S `fast` story, `--thread` (the PM's) is given, and fewer than three fast-lane fixes are in flight under that PM. */
-function fastLaneCheck(root: string, id: string, labels: readonly string[], title: string, thread: string | undefined): void {
+function fastLaneCheck(root: string, id: string, labels: readonly string[], title: string, thread: string | undefined, gh: GhRunner): void {
   const has = (l: string) => labels.includes(l);
   if (id.includes("/") || !has("kind:story") || !has("tier:S") || !has("fast")) {
     throw new UsageError(`braid launch --role fix: ${id} (${title}) is no fast-lane item: it must be a story braid labelled kind:story, tier:S and fast; nothing was started`);
@@ -156,8 +158,8 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
   if (thread === undefined || thread === "") {
     throw new UsageError(`braid launch --role fix needs --thread <the PM's thread id>; nothing was started`);
   }
-  const life = loadLifecycle(root);
-  const braids = loadKnownBraids(root).map((b) => withStatuses(b, life, new Map()));
+  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone.
+  const braids = live(root, loadKnownBraids(root), gh);
   const inFlight = [
     ...new Set(
       loadReviews(root)
@@ -166,6 +168,6 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
     ),
   ].filter((fixId) => braids.find((b) => b.number === fixId)?.brief.status !== "Done");
   if (inFlight.length >= FAST_LANE_CAP) {
-    throw new UsageError(`braid launch --role fix: ${FAST_LANE_CAP} fast-lane fixes are already in flight under this PM (${inFlight.join(", ")}); finish one before starting ${id}; nothing was started`);
+    throw new UsageError(`braid launch --role fix: ${FAST_LANE_CAP} fast-lane fixes are already in flight under this PM (${inFlight.join(", ")}); finish one (merged, or Done) before starting ${id}; nothing was started`);
   }
 }
