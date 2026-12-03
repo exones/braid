@@ -66,21 +66,23 @@ PRs average about one blocking round of about 45 minutes; one research braid nee
 
 ## Completion
 
-- [ ] The seven-point pre-PR self-check is in the braid-worker skill, run before opening the PR and before each follow-up push
+- [x] The seven-point pre-PR self-check is in the braid-worker skill, run before opening the PR and before each follow-up push
   Proof: the diff of `.agents/skills/braid-worker/SKILL.md`, quoted section and line numbers in report.md.
-- [ ] The scattered lines it covers are replaced by it, pointing to it, and every pointer from other skills and docs still finds its target
+- [x] The scattered lines it covers are replaced by it, pointing to it, and every pointer from other skills and docs still finds its target
   Proof: report.md lists each replaced line (old text, new text) and each `rg` search for a moved rule's name, with its hits and what was done.
-- [ ] The worker skill is not longer than before
+- [x] The worker skill is not longer than before
   Proof: `wc -w .agents/skills/braid-worker/SKILL.md` on `main` (6486d02b) and on the PR head, both numbers in report.md's Verified section.
-- [ ] The braid-reviewer skill says the worker ran the self-check and the reviewer still checks everything
+- [x] The braid-reviewer skill says the worker ran the self-check and the reviewer still checks everything
   Proof: the one-line diff of `.agents/skills/braid-reviewer/SKILL.md`.
-- [ ] `D0116.1` is in `docs/decisions.md` with the analysis numbers as its reason, and its line in the decision-history log
+- [x] `D0116.1` is in `docs/decisions.md` with the analysis numbers as its reason, and its line in the decision-history log
   Proof: the diff of both files.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The docs check passes
+- [x] The docs check passes
   Proof: `pwsh -NoProfile -File scripts/Test-DocsGate.ps1` (or the docs part of the gate) and `braid check`, exit codes and summary lines in report.md's Verified section; CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
+
+Add the seven-point self-check to the braid-worker skill, shrink the lines it covers (Impact removed, Evidence, proof line, gate line, step 0), add one reviewer line, add D0116.1 and its log line; check word count and docs gate.

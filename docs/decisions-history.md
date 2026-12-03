@@ -53,6 +53,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-03, user (0116, Worker pre-PR self-check): adopted D0116.1, one seven-point pre-PR self-check in the braid-worker skill, replacing the scattered worker rules it covers, with the skill no longer than before; the reviewer keeps its full bar. Reason: an analysis of 169 blocking findings in 80 PRs found about two-thirds catchable before the PR, most often a claim unsupported by its source (37%).
 - 2026-12-03, user (0113, Review starts alongside CI): adopted D0113.1, the independent reviewer starts when the worker reports an open PR, alongside CI, instead of after green CI; acceptance needs both on the same head. Reason: saves one CI wait per review round, about 15 minutes.
 - 2026-12-03, user (0110): `braid usage` reads T3's local database read-only as a temporary solution for the usage of every provider, until T3 exposes it officially (<https://github.com/pingdotgg/t3code/discussions/13073>). Adopted D0110.1.
 - 2026-12-03, user (0106): a fresh session at every strand border, from a hand-off file and a request, and a new task always gets a fresh worker. Adopted D0106.1, because about 85% of usage was re-reading long contexts.
