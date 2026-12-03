@@ -29,11 +29,12 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 1. **Each braid leaves `main` usable and demoable.** A user can try what it adds, and the live check can test it. It is a step in the product, not a layer of it.
 2. **The first braid is a thin end-to-end path.** It takes the riskiest path through the whole system at the smallest size; later braids widen it.
 3. **Slice vertically.** A braid cuts through every layer its feature needs; never "parser braid, then UI braid".
-4. **Strands may be technical steps.** Only the braid's final PR into `main` has to be an increment; strands land on the braid branch.
+4. **A strand may be a technical step** only at a real boundary (item 9). Only the braid's final PR into `main` has to be an increment; strands land on the braid branch.
 5. **Tooling and cleanup braids are allowed** (CI, sweeps). Their increment is for the team, and the plan says so.
 6. **Order by risk, then value.** Unproven technology first, then what users need most; polish and packaging last.
 7. **Shape contracts in the braid that creates them.** A CLI, file format or API that later braids will build on is designed for those uses from the start (for example machine-readable output, one gate point for licensing), so it doesn't have to break later.
 8. **Leftovers:** route each to the planned braid that owns its area (note it in that row). When several without an owner share a theme that would make a demoable increment, add a braid for them instead of a sweep; sweep only the small, unrelated rest. When a row collects so many that the braid would outgrow one goal, tell its coordinator to split it when it plans.
+9. **A braid whose work is one strand is a story** (a braid with no strands): one worker, one PR into `main`. Strands are for two or more, each sized like a normal developer's PR, split only at a real boundary (one must merge first, a separate area or owner, risk worth isolating, a user decision in between), never per file, layer or step; two strands that always change together become one.
 
 ## The plan file
 
