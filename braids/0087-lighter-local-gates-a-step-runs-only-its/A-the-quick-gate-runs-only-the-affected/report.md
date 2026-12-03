@@ -74,7 +74,6 @@ The braid's goal says a one-file strand's quick gate takes minutes. That holds f
 - The picker's cases: `pwsh -NoProfile -File scripts/Test-Pester.ps1 -Path test/pester/Select-Tests.Tests.ps1` at 6643bfcf: `Tests Passed: 18, Failed: 0` in 28 s (log 2026-12-03, Measured). The cases are one changed module (direct and transitive importers, nothing else), staged/unstaged/untracked, a changed test, a removed module, each shared part, docs-only, a strand branch against its braid branch, no braid branch, no origin/main.
 - One-file change picks only its importers, with reasons printed: the quick gate for `src/commands/launch.ts` printed `select-tests: 4 of 78 test file(s) import the changed code` with each chain, and ran 47 tests (log 2026-11-28, Measured).
 - Docs-only skips typecheck, build and tests: the README-only quick gate printed `select-tests: no tests, typecheck or build: only docs changed` and took 95 s (log 2026-11-28, Measured).
-- The picker catches a wrong run: the Pester cases fail when a test outside the chain, or a removed module's importer, is missed or added (cases above); the sample picks were printed per changed file (log 2026-12-03, Measured).
 - `verify:full` runs every test as before: 853 tests, Pester 43 of 43 (log 2026-11-28, Measured).
 - The 3 failures in that full run are load, not the change: `board-async.test.ts:97`, `board-projects.test.ts:362` and `inbox.test.ts:70` each ran 85–141 s in that run; run alone, the three files passed 31 of 31 in 163 s (log 2026-11-28, Found). This branch changes no `src` or test `.ts` file.
 - The gate: `npm run verify` at 6643bfcf, exit 0, 698 s: `select-tests: every test: a shared or unclassified file changed`, then `ℹ tests 1017, pass 1016, fail 0, skipped 1`, tests 677 s (log 2026-12-03, Measured).
@@ -82,6 +81,7 @@ The braid's goal says a one-file strand's quick gate takes minutes. That holds f
 
 ## Assumed or not checked
 
+- assumed: the Pester cases fail on a wrong pick (an extra or a missed test). Their expected lists are exact (`Should -Be` on the whole list), but no deliberately broken picker was run against them.
 - assumed: `verify:full` and CI behave as on main. The local `verify:full` ran once before the merge with main of 12-02 (0078's lean quick gate, Pester suites under `-Full`); since then only `npm run verify` and the picker's Pester suite ran here. By the user's direction, CI's full suite is the check. The conflict in `Verify.ps1` was resolved by taking 0078's version and re-adding the picker lines.
 - inferred: the quick gate would take about 2 minutes for a leaf change on an idle machine (launch.ts: 4 files); measured only under load (979 s), and all 93 files took 677 s on 12-03.
 - not checked: running `npm run test -- <flag>` where the argument starts with `-`: `Test-Node.ps1` now takes remaining arguments as files, and PowerShell may reject an unknown `-flag`. It was ignored before.
