@@ -20,7 +20,7 @@ What a user can try at the end: a one-file strand's `npm run verify` takes minut
 - A: the quick gate (`npm run verify`) picks the test files that import the changed files, directly or through src modules, read from import lines; everything when shared parts change, no tests for docs-only changes; tests for the picker.
 - B: every test that makes a temp repo removes it, even when it fails; temp repos run with pinned git settings (no fsmonitor, no auto-gc, `core.fscache`/`core.preloadindex`).
 - C: fewer git processes in the fixtures where cheap: one repo per suite instead of per test, `git -c` instead of separate `git config` runs; measured.
-- D: docs, BRAID.md saying which gate a worker runs when, and the waiting rule for long commands in the braid-worker and braid skills.
+- D: docs, BRAID.md's two gate keys (`gate: worker`, `gate: braid`) and the CI waiting rule, and the waiting rule for long commands in the braid-worker and braid skills.
 
 ## Autonomy
 
@@ -30,7 +30,8 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 - The user: "why do we have such heavy tests? surprising for such slim tool"; "I like 3" (run only the affected tests locally); "A" (a new braid); 2026-11-28: performance is the priority, start now rather than after 0077.
 - The user, 2026-12-02 (through the PM; box changes approved as shiny-piano-cocm): each strand behaves as if merging to main. Strands into the braid branch run only the quick gate (affected tests) and targeted runs locally and rely on CI. Corrected by the user, 2026-12-03 ("Main gate can run before braid PR though."): a braid's final PR into main keeps its full local gate (`verify:full`), as do releases. CI runs the full suite on every PR. Green CI still gates every merge (D104). A test the picker misses is caught by CI, not locally.
-- BRAID.md says which gate a worker runs when. That is a BRAID.md change, so the user merges it (AGENTS.md): 0087/D is handed over, not merged under the preset.
+- The user, 2026-12-03 (plan extension through the PM; replaces the 2026-12-03 correction above for the final PR): BRAID.md's single `gate:` becomes two keys. `gate: worker` is the targeted tests a worker runs before any PR it opens (a strand PR into the braid branch, or a story's PR into main). `gate: braid` is what runs before a braid branch's PR into main: the full gate or none; in this repo none, relying on CI, so no local `npm run verify:full` before the final PR. The CI checks (`ci.checks`) are waited on for every PR before review results are acted on and before any merge. Every braid, strand, request and PR is named with its short title in parentheses.
+- BRAID.md says which gate a worker runs when. That is a BRAID.md change, in the braid's final PR into main, so the user merges it (AGENTS.md): 0087/D is handed over, not merged under the preset.
 - The PM folded its CPU findings (2026-11-28) into this goal: strands B and C.
 - The user added, 2026-11-28 ("I agree with your propositions", through the PM): a rule in the braid-worker and braid skills on waiting for long commands, to cut tiny turns (each makes T3 take a git snapshot). In 0087/D, which the user merges.
 - Keep the load light while working: one worker at a time.
@@ -55,8 +56,8 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
   Proof: 0087/B's leak check passes in CI's full suite and fails on a deliberately leaking test; a targeted local run with global fsmonitor on adds no folders and no daemons.
 - [ ] The fixtures start measurably fewer git processes, before and after in the final report
   Proof: 0087/C's count on a fixed sample of the heaviest test files, same files and same machine state before and after, plus the CI test job times before and after.
-- [ ] BRAID.md says which gate a worker runs when (merged by the user)
-  Proof: BRAID.md in the final PR, merged by the user.
+- [ ] BRAID.md has `gate: worker` (targeted tests before any PR a worker opens) and `gate: braid` (before the braid's PR into main; here none, relying on CI) in place of `gate:`, and says CI checks are waited on for every PR before review results are acted on and before any merge (merged by the user)
+  Proof: BRAID.md in the final PR, merged by the user; the braid CLI and skills that read `gate` still find it (0087/D's report).
 - [ ] The braid-worker and braid skills say how to wait for a long command: once, with a time limit, no polling (merged by the user)
   Proof: the two skills in the final PR, merged by the user.
 - [ ] The docs from BRAID.md `docs` describe the quick and full gates as they now are

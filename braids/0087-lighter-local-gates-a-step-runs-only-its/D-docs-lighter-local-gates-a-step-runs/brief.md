@@ -21,7 +21,8 @@ Expected size: about 80 lines in 6 to 8 files.
 
 ## Change
 
-- `BRAID.md`: which gate a worker runs when: a strand's PR into its braid branch runs `npm run verify` (affected tests) and targeted runs locally and relies on CI, which runs the full suite on every PR (the user, 2026-12-02); a braid's final PR into main and a release run `npm run verify:full` locally first (the user, 2026-12-03); how to run every test locally on request. The user asked for this change (the goal), and the user merges it.
+- `BRAID.md`: the single `gate:` becomes two keys (the user, 2026-12-03, plan extension): `gate: worker`, the targeted tests a worker runs before any PR it opens (a strand PR into its braid branch, or a story's PR into main): `npm run verify` (affected tests) plus targeted runs, relying on CI's full suite; `gate: braid`, what runs before a braid branch's PR into main: the full gate or none; here none, relying on CI (no local `npm run verify:full`). The body says CI checks (`ci.checks`) are waited on for every PR before review results are acted on and before any merge, and how to run every test locally on request (`npm run verify:full`, also before a release). The user asked for this change (the goal), and the user merges it in the braid's final PR into main.
+- Everything that reads `gate` from BRAID.md (the braid CLI, the skills, the brief template, docs/braids-format.md or wherever BRAID.md's keys are described): find each reader with `rg`, make it read the two keys (a project with the old single `gate:` keeps working as both), and list each in report.md. A reader in product code is a src change with its tests.
 - The docs from BRAID.md `docs`, as a whole: docs/development.md (the quick gate, the picker, what counts as shared, the pinned git settings), the decisions record (why the local gate runs only affected tests while CI runs all, citing D104), roadmap status, and any README or help text these changes make untrue.
 - `.agents/skills/braid-worker/` and `.agents/skills/braid/` (the coordinator), one rule on waiting for long commands (the gate, a test run, a build); each turn makes T3 take a git snapshot, so tiny turns cost:
   - Wait once: in the foreground, or with one wait on the command's finish, with a time limit of about twice the command's usual time (for the quick gate, from 0087/A's measured time).
@@ -44,8 +45,10 @@ Expected size: about 80 lines in 6 to 8 files.
 
 ## Completion
 
-- [ ] BRAID.md says which gate a worker runs when
-  Proof: BRAID.md in the PR: the quick gate for strand PRs, `verify:full` locally before a braid's final PR into main and a release, CI's full suite on every PR.
+- [ ] BRAID.md has `gate: worker` and `gate: braid` in place of `gate:`, and the CI waiting rule
+  Proof: BRAID.md in the PR: `gate: worker` the quick gate before any worker PR, `gate: braid` none here (CI), CI checks waited on for every PR before review results are acted on and before any merge.
+- [ ] Every reader of BRAID.md's `gate` handles the two keys, and a BRAID.md with the old single `gate:` still works
+  Proof: report.md lists each reader found with `rg` and how it changed; for product code, a test on each form.
 - [ ] The braid-worker and braid skills each carry the waiting rule: wait once with a limit of about twice the usual time, no progress polling, on timeout look once, stop and report "gate hung at …", a hold may arrive only after the wait
   Proof: the two skill diffs in the PR, each point quoted in report.md with its file and section.
 - [ ] The docs from BRAID.md `docs` describe the quick and full gates, the picker and the pinned git settings as they now are; report.md lists each doc checked as updated or unchanged
