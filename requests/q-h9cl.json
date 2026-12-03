@@ -1,0 +1,25 @@
+{
+  "code": "q-h9cl",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#457 (a single-strand braid runs as a story; strands sized like a developer's PR) is ready for your review and merge",
+  "context": "Fast lane F12, item 0118 (a single-strand braid runs as a story). Rules for every coordinator:\n- a plan with one set of work runs as a braid with no strands (a story): one worker PR straight into main, with no braid branch and no second PR;\n- a braid branch with strands is used only from two strands up, and the docs strand doesn't count toward the two;\n- strands are sized like the PR a normal developer would open (a coherent change a reviewer can take in one sitting); split only at a real boundary (a dependency, a separate area, isolated risk, a user decision point). Over-splitting is merged away at planning.\n\nNo code change was needed. Review: deep, not blocking after one fix round. CI is green at head fec65c34; the last commit is a report fix only, which got the light braids-only run, and the full suite passed at 72c03b10. It changes skills and decisions, so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "polite guitar",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:457",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T17:08:54.234Z",
+      "by": "pm"
+    }
+  ]
+}
