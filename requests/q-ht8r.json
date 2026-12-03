@@ -1,0 +1,25 @@
+{
+  "code": "q-ht8r",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#444 (fresh coordinator sessions at every strand border) is ready for your review and merge",
+  "context": "Fast lane F2, item 0106 (fresh coordinator sessions at every strand border), with the user's review comment applied: each hand-off is a new file, `braids/<n>/handoffs/<UTC time>-<moment>.md`. It is never overwritten, and its first lines give the time, the moment, the thread id and the previous file's name, so the hand-offs form a chain for tracing. The fresh-session message names the exact file, and the fresh session reads only that one. The PM's hand-offs go in `pm/<slug>/handoffs/`.\n\nWhat else it does:\n- a hand-off and fresh session at every strand border, plus once a day;\n- a new task always gets a fresh worker;\n- the PM does a daily hand-off and restarts itself.\n\nReview: a fresh half-blind re-check of the changed lines found nothing blocking. It also confirmed that braid commands ignore the `handoffs/` folders. main is merged in, with conflicts only in the decision files. CI is green at head ac59b5bc. It changes skills, so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "spicy helmet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:444",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T13:39:09.885Z",
+      "by": "pm"
+    }
+  ]
+}
