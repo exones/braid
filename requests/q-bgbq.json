@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-03T23:34:29.484Z",
       "by": "pm"
+    },
+    {
+      "event": "met",
+      "at": "2026-12-03T23:49:37.337Z",
+      "by": "board",
+      "text": "PR #464 merged"
     }
   ]
 }
