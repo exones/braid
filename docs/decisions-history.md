@@ -54,6 +54,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-03, user (0121): `BRAID.md` holds only braid's own settings; how to build and test a project is in `AGENTS.md`, not a `setup:` command every worker runs ("I don't want it to be mandatory. I just want workers to know how to do things, not be forced to do them"). Adopted D0121.1.
 - 2026-12-03, user (0116, PM context reset as a BRAID.md setting): the PM resets its context every `pm.context-reset` hours (`BRAID.md`, 24h if absent), and the words are fixed: the event is a context reset, the hand-off is the file and the method. Adopted D0116.1 and reworded D0106.1 in place (its former wording is above). Reason: a PM thread used about a quarter of one project's tokens with a median context of 377k; the user: "it's not hand-off, it's context reset. Hand-off is how we do it, not what we do."
 - 2026-12-03, user (0114): projects using braid get the plan-only CI path from a recipe and `braid check --changed <base>`, and the braid skill says once when `ci:` → `braids-only:` is absent; the user: starting a braid in any project shouldn't wait for that project's full CI, because a plan is only docs. Adopted D0114.1.
 - 2026-12-03, user (0119, Skills are self-contained): adopted D0119.1, an installed skill names no file that exists only in braid's repository; the docs gate checks it on every PR in CI. Reason: the skills are installed publicly into other projects, where coordinators were sent to `docs/braids-format.md` and couldn't read it.

@@ -1,6 +1,6 @@
 ---
 id: '0121'
-title: "How to build and test is prose in BRAID.md"
+title: "Project know-how lives in AGENTS.md"
 status: To Do
 labels: ["kind:story", "tier:S", "fast"]
 dependencies: []
@@ -9,9 +9,9 @@ delivery: epic
 
 ## Goal
 
-`BRAID.md` explains what is project-specific about working with it (runtime version, how the test suites run) as a few lines of reference prose in a section `## Working with this project`, not a `setup:` command that every worker runs first. The user, 2026-12-03: the prose should "just explain what should be done how, but not say: always run this"; "it's not really setup, it's really how to work with the project"; "I don't want it to be mandatory. I just want workers to know how to do things, not be forced to do them."
+Project know-how (how to build and test) lives in `AGENTS.md`, not in `BRAID.md`. User redirect, 2026-12-03: `BRAID.md` holds only what the braid system needs (gate, main, ci, run, models, docs, autonomy and so on); agents already read `AGENTS.md` and know how to work with a project. This replaces the first plan, a `## Working with this project` section in `BRAID.md`. Earlier words of the user: "I don't want it to be mandatory. I just want workers to know how to do things, not be forced to do them."
 
-Expected size: about 20 to 40 changed lines in 6 to 8 files: BRAID.md, two skill files, docs.
+Expected size: about 20 to 40 changed lines in 6 to 8 files: BRAID.md, AGENTS.md, two skill files, docs.
 
 ## Cause
 
@@ -32,21 +32,20 @@ Expected size: about 20 to 40 changed lines in 6 to 8 files: BRAID.md, two skill
 
 ## Change
 
-1. `BRAID.md`: drop the `setup:` key. Add `## Working with this project` to the body: a few lines at most, only what an agent can't guess from the ecosystem and `package.json`. Here: Node.js 26 on PATH; how the test suites differ (one Node test file: `npm run build`, then `node --test test/<file>`, since the tests run from `dist/`; the Pester suites through `scripts/Test-Pester.ps1`); pointers to the `package.json` scripts and [development](docs/development.md). No general npm knowledge (no `npm ci`/`npm install`/lock-file explanations). Leave `test:` in the front matter unless it plainly reads better in the section; say which in report.md.
-2. `.agents/skills/braid-worker/SKILL.md`: step 1 names the section instead of `setup`; step 3 says `BRAID.md` explains how to build and test the project (its `## Working with this project` section, or a `setup:` line in older projects) and the worker uses it as its task needs. No "first", "always" or "run".
-3. Any other skill line that tells agents to run `setup` (sweep all of `.agents/skills/`; none expected beyond the two files here).
-4. `.agents/skills/braid/assets/braid-md.md`: drop `setup:` from the front matter; add the section to the body with one short prompt: list only what is project-specific (runtime versions, how test suites differ, per-worktree cache folders, pointers to the build scripts and dev docs), not tool basics; the cache line points to the section.
-5. Docs: `docs/getting-started.md` (key list, the large-repo example moves its `setup:` content to a section snippet or a line saying it goes in the section, "Caches and disk"); D104's "in `setup`" gets a short note or the new line covers it; any other doc the sweep finds. Old `setup:` lines are still read as the same guidance.
-6. `D0121.1` in `docs/decisions.md` per the Numbering paragraph, with the reason, and its dated line in `docs/decisions-history.md`'s decision log if that is where the Numbering paragraph says it goes.
+1. `BRAID.md`: remove `setup:` and `test:` from the front matter, and add no section for them. Remove `shell:` too if it is only project knowledge (the worker's call; say which in report.md). Check with `rg` that nothing in `src/` reads these keys.
+2. `AGENTS.md` (the user asks for this change): add only what is missing, in a line or two, without explaining npm: the standard npm scripts are in `package.json`; Node tests run per file after a build (`npm run build`, then `node --test test/<file>`); Pester suites run through `scripts/Test-Pester.ps1`; setup details are in `docs/development.md`. It already names the Node and pwsh versions.
+3. Skills: the worker skill reads `AGENTS.md`/`CLAUDE.md` for how to build and test and uses it as its task needs; drop the `setup` and `test` key mentions (step 1's key list, step 3 and the focused-tests line). In an old project, a `setup:` or `test:` line in `BRAID.md` is read as the same kind of guidance. The template `braid/assets/braid-md.md` drops `setup` and `test`; its cache line and a short note say project how-to belongs in `AGENTS.md`. Sweep every skill for other lines naming these keys.
+4. Docs: `docs/getting-started.md` (key list, the large-repo example's `setup:` line moves to an `AGENTS.md` line, "Caches and disk"); D104's "per-worktree caches in `setup`"; anything else the sweep finds.
+5. `D0121.1` in `docs/decisions.md` per the Numbering paragraph, with its dated line in `docs/decisions-history.md`: `BRAID.md` is for braid's own settings, and how to build and test a project lives in `AGENTS.md`. Reason: agents read `AGENTS.md` anyway, it keeps one source, and nothing forces a setup run.
 
 ## Already decided
 
-- The user's words above; the section name `## Working with this project` is the user's pick (2026-12-03).
-- Only what is project-specific; no tool basics. Reference knowledge, not a procedure: each item says what a tool or step is for and when it becomes relevant ("`npm run build` writes dist/, which the tests and the CLI run from"); never what a checkout "needs", and no "needs", "must", "always", "first", "required" or step lists, in BRAID.md's section, the template prompts, the skill line, the docs and the decision line.
-- No new format, key or dependency graph, and no code: nothing in `src/` reads `setup`.
-- Skill text passes the docs gate's rule from #459 (no `docs/`, `src/`, `scripts/`, `test/`, `../../` paths and no decision ids in skill files). BRAID.md is the project's own file, so its links to `docs/` are fine.
-- This PR changes skills and BRAID.md at the user's request; the user merges it.
-- Nearby: braid 0087 (Lighter local gates) splits `gate:` and edits the worker skill's gate lines; braid 0120 (Hand-offs a fresh session can find) edits the hand-off reference. Change only the setup lines so merges stay easy; if either lands first, merge `main` and keep both. #456 (worker pre-PR self-check) is postponed: don't touch it.
+- The user's redirect above (2026-12-03): project knowledge belongs in `AGENTS.md`; `BRAID.md` holds only what the braid system needs. The section idea is dropped.
+- Small and descriptive; nothing mandatory: no "needs", "must", "always", "first" or "required" in the new `AGENTS.md` lines, the skill lines, the template text, the docs and the decision line.
+- No new format, key or code: nothing in `src/` reads these keys.
+- Skill text passes the docs gate's rule from #459 (no `docs/`, `src/`, `scripts/`, `test/`, `../../` paths and no decision ids in skill files).
+- This PR changes skills, `AGENTS.md` and `BRAID.md` at the user's request; the user merges it.
+- Nearby: braid 0087 edits the worker skill's gate lines; braid 0120 edits the hand-off reference. Change only the setup and test lines; if either lands first, merge `main` and keep both. #456 is postponed: don't touch it.
 - Nothing personal in any commit.
 
 ## Out of scope
@@ -56,13 +55,13 @@ Expected size: about 20 to 40 changed lines in 6 to 8 files: BRAID.md, two skill
 
 ## Completion
 
-- [ ] No skill or template tells agents to run setup first; the worker skill says BRAID.md explains how to build and test and to use it as the task needs, and an old `setup:` line is still understood as that guidance
-  Proof: `rg -n "setup" .agents/skills` before and after in report.md, with each remaining hit explained; the diff of the worker skill lines.
-- [ ] `BRAID.md` has `## Working with this project` in descriptive prose and no `setup:` key; the template has the section with short prompts and no `setup:` line
-  Proof: the diff of both files; `rg -n -i "need|must|always|first|required"` over the new section, the template prompts and the worker skill line empty, or each hit explained in report.md.
-- [ ] `D0121.1` is in `docs/decisions.md` with its reason, and docs from BRAID.md `docs` this makes untrue are updated or report.md says none are affected
+- [x] No skill or template tells agents to run setup or names `setup`/`test` as BRAID.md keys; the worker skill reads `AGENTS.md` for how to build and test and uses it as the task needs, and an old `setup:` or `test:` line is still read as that kind of guidance
+  Proof: `rg -n "setup|test:" .agents/skills` before and after in report.md, with each remaining hit explained; the diff of the worker skill lines.
+- [x] `BRAID.md` has no `setup:` or `test:` key and no new section; `AGENTS.md` has the few added lines; the template drops both keys and says project how-to belongs in `AGENTS.md`
+  Proof: the diff of the three files; `rg -n -i "need|must|always|first|required"` over the new `AGENTS.md` lines, the skill lines and the template text empty, or each hit explained in report.md.
+- [x] `D0121.1` is in `docs/decisions.md` with its reason, and docs from BRAID.md `docs` this makes untrue are updated or report.md says none are affected
   Proof: the diff, and report.md listing each doc checked as updated or unchanged.
-- [ ] The docs checks pass
+- [x] The docs checks pass
   Proof: output of `braid check`, `pwsh -NoProfile -File scripts/Test-DocsGate.ps1` and its Pester suite passing; CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
