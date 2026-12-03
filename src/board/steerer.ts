@@ -18,7 +18,7 @@
 import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
-import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
+import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { byBoard, claimPauses, clearPause, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type Replies, type Stop } from "../braids/pauses.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { failureOf } from "./failure.js";
@@ -51,6 +51,10 @@ export interface SteerProject {
 
 export interface SteererOptions {
   readonly t3: T3Runner;
+  /** The runner for notices (the limit resume, the wake, reminders, nudges): the notice gate's (src/board/notices.ts); absent: `t3`. */
+  readonly notices?: T3Runner;
+  /** Sends what the notice gate queued; called at the end of each tick. */
+  readonly flush?: (at: Date) => Promise<void>;
   readonly now?: () => Date;
   /** T3's caches folder; `$T3CODE_HOME/caches` unless given. */
   readonly caches?: string;
@@ -142,6 +146,15 @@ export function steerer(opts: SteererOptions): Steerer {
     }
   };
   const latest = new Map<string, Seen>();
+  /** When the last staggered resume went out (this board's life: after a restart the next one is not delayed). */
+  let lastResume: number | null = null;
+  const resumeGapMs = (root: string): number => {
+    try {
+      return readLimits(root).resumeGap * 60_000;
+    } catch {
+      return DEFAULT_LIMITS.resumeGap * 60_000;
+    }
+  };
   let running: Promise<void> = Promise.resolve();
   let pending = false;
 
@@ -397,13 +410,27 @@ ${h.pause.provider ?? ""}`;
       return w === undefined ? null : `${w.label} ${percent(w.usedPercent)}%`;
     };
     // One call per reason, so the ask names it; within it one message per thread.
+    // A timer, early or gone resume (the window reopened) is staggered: one record per limits.resumeGap across everything due, in the
+    // records' order; the rest stay due and are taken at later refreshes. Not held back: a resume asked for by hand (Resume now,
+    // braid resume --limit), and a send that failed (retried at each refresh, as before: it had its turn).
+    const staggered = (g: { why: string; held: Held }): boolean => (g.why === "timer" || g.why === "early" || g.why === "gone") && g.held.pause.resuming?.failedSince == null;
+    const gapMs = Math.max(...go.filter((g) => staggered(g)).map((g) => resumeGapMs(g.held.at.project.root)), 0);
+    const order = go
+      .filter((g) => staggered(g))
+      .sort((a, b) => (a.held.pause.resumeAt ?? "").localeCompare(b.held.pause.resumeAt ?? "") || a.held.pause.braid.localeCompare(b.held.pause.braid));
+    const turn = lastResume === null || at.getTime() - lastResume >= gapMs ? order.slice(0, 1) : [];
+    const take = new Set([...go.filter((g) => !staggered(g)), ...turn]);
+    go.splice(0, go.length, ...go.filter((g) => take.has(g)));
     const whys = [...new Set(go.map((g) => g.why))];
     for (const why of whys) {
       const batch = go.filter((g) => g.why === why);
       const out = await resumePauses(
         batch.map((g) => ({ root: g.held.at.project.root, pause: g.held.pause })),
-        { t3: opts.t3, now: at, why, archived, usage: (p) => usageOf(p, batch.find((g) => g.held.pause.braid === p.braid)?.held.at.project.root ?? ""), warn: (l) => warn(l, l) },
+        { t3: opts.notices ?? opts.t3, now: at, why, archived, usage: (p) => usageOf(p, batch.find((g) => g.held.pause.braid === p.braid)?.held.at.project.root ?? ""), warn: (l) => warn(l, l) },
       );
+      if (turn.some((g) => batch.includes(g)) && out.queued.length < batch.length) {
+        lastResume = at.getTime();
+      }
       // The resumed push, per project and provider: late ones say when they were due.
       const groups = new Map<string, { root: string; records: Pause[] }>();
       for (const c of out.cleared) {
@@ -685,6 +712,8 @@ ${c.pause.provider ?? ""}`;
         warn(`the wake of ${s.project.name} failed this refresh (${error instanceof Error ? error.message : String(error)})`, `wake ${s.project.name}`);
       }
     }
+    // The notices the steps queued go out now, one message per thread (src/board/notices.ts).
+    await opts.flush?.(now()).catch((error: unknown) => warn(`the notices failed this refresh (${error instanceof Error ? error.message : String(error)})`, "notices"));
   };
   return {
     observe(project, good) {
