@@ -179,16 +179,16 @@ async function notOwn(run: T3Runner, root: string, thread: string, parent: strin
 }
 
 /** Records a child thread of the item with its role and the checkout T3 gives for it (`braid review`, `braid launch --child`). */
-export async function recordChild(root: string, id: string, thread: string, role: ChildRole, pm: boolean, opts: RequestOptions & { readonly t3?: T3Runner } = {}): Promise<string> {
+export async function recordChild(root: string, id: string, thread: string, role: ChildRole, pm: boolean, opts: RequestOptions & { readonly t3?: T3Runner; readonly pmThread?: string } = {}): Promise<string> {
   const at = (opts.now ?? (() => new Date()))();
-  // A researcher is launched `shared`: T3 gives the parent's checkout as its folder, which is not the child's to remove.
-  const shared = role === "research";
+  // A researcher and a fix coordinator are launched `shared`: T3 gives the parent's checkout as its folder, which is not the child's to remove.
+  const shared = role === "research" || role === "fix";
   const run = opts.t3 ?? runT3;
   const where = await showThread(run, root, thread);
   const folder = pm ? null : (where?.worktreePath ?? null);
   const branch = where?.branch ?? null;
-  const why = folder === null ? null : shared ? "a research child shares its parent's checkout" : await notOwn(run, root, thread, where?.parent ?? null, folder, branch);
-  const added = recordReview(root, id, thread, at.toISOString(), folder === null ? null : why === null ? { folder, branch } : { kept: { folder, why } }, role);
+  const why = folder === null ? null : shared ? `${role === "fix" ? "a fix coordinator" : "a research child"} shares its parent's checkout` : await notOwn(run, root, thread, where?.parent ?? null, folder, branch);
+  const added = recordReview(root, id, thread, at.toISOString(), folder === null ? null : why === null ? { folder, branch } : { kept: { folder, why } }, role, opts.pmThread ?? null);
   let what: string;
   if (shared) {
     what = "shared checkout: no folder or branch recorded";

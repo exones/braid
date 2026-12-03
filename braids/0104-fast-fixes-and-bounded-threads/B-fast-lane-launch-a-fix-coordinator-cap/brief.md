@@ -43,15 +43,19 @@ Expected size: about 300 lines in 6 files.
 
 ## Completion
 
-- [ ] `braid launch <id> --role fix --thread <pm>` prints a fix coordinator launch on the coordinator model with a coordinator title, and refuses an item that isn't a tier S `fast` story, or has no `--thread`
+- [x] `braid launch <id> --role fix --thread <pm>` prints a fix coordinator launch on the coordinator model with a coordinator title, and refuses an item that isn't a tier S `fast` story, or has no `--thread`
   Proof: new launch tests for the output and each refusal; each fails if its refusal is removed.
-- [ ] A fourth fast-lane fix in flight under the same PM is refused, naming the three
+- [x] A fourth fast-lane fix in flight under the same PM is refused, naming the three
   Proof: a test with three recorded, not-Done fast-lane items under one PM thread and a fourth launch refused; a fourth under another PM thread is allowed.
-- [ ] The board shows a fast-lane item with its fix coordinator (a subagent) as its coordinator, and its worker under it
+- [x] The board shows a fast-lane item with its fix coordinator (a subagent) as its coordinator, and its worker under it
   Proof: a board model test with a fake T3 snapshot holding a subagent fix coordinator and its worker child.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Add `fix` to `ROLES` in `braid launch` (coordinator model or `models.fix`, shared, coordinator title) with the fast-lane refusals and the cap of three, counted from `--child` records that now keep the PM thread (`pm` on the record). The board reads a recorded `fix` child in `snapshotOf` as the item's running or idle coordinator, not as an agent. Tests, `docs/cli.md`, `docs/board.md`, `src/cli.ts` help.
