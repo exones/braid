@@ -1,0 +1,25 @@
+{
+  "code": "q-k0m5",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Reviewer model after today: keep Sonnet 5.5 high, or back to cursor grok-4.6?",
+  "context": "Project braid, programme autonomous-dev-machine. Reviewers are the independent agents that review each worker's PR. BRAID.md names cursor / grok-4.6 for them, but that subscription expired, so the user set a temporary override until 2026-12-03: reviews on Claude Sonnet 5.5 at high effort. That date is today. Coordinators (0087 running now, 0104 and the other held braids on their go, fast lane F13) need to know which reviewer to use from tomorrow. The answer unblocks their next review launches; until then they keep Sonnet.",
+  "options": [
+    "A: keep Claude Sonnet 5.5 high (extend the override)",
+    "B: back to cursor grok-4.6 as BRAID.md says",
+    "C: change BRAID.md's reviewer to Sonnet for good"
+  ],
+  "words": "yellow piano",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T19:59:52.623Z",
+      "by": "pm"
+    }
+  ]
+}
