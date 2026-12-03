@@ -26,7 +26,8 @@ interface Turn {
   cached: number;
   output: number;
   reasoning: number;
-  ttlMs?: number;
+  /** null: T3 gives no TTL and no expiry. */
+  ttlMs?: number | null;
   expiresInMin?: number;
 }
 
@@ -43,8 +44,7 @@ const turnPayload = (t: Turn) => ({
     cachedInputTokens: t.cached,
     outputTokens: t.output,
     reasoningOutputTokens: t.reasoning,
-    promptCacheTtlMs: t.ttlMs ?? 300_000,
-    promptCacheExpiresAt: iso(-(t.expiresInMin ?? 10)),
+    ...(t.ttlMs === null ? {} : { promptCacheTtlMs: t.ttlMs ?? 300_000, promptCacheExpiresAt: iso(-(t.expiresInMin ?? 10)) }),
     updatedAt: iso(t.minutesAgo),
   },
 });
@@ -91,8 +91,8 @@ test("the normal case: one line per T3 thread for every provider, the source fir
   const lines = out.stdout.trimEnd().split("\n");
   assert.equal(lines[0], "source: T3 local database (temporary until T3 exposes usage; may break with a T3 update)");
   assert.equal(lines.length, 5); // source, header, 2 threads (the old turn is outside the window), total
-  assert.match(lines[2], /^!\s+\d+\.\d%\s+1 turns\s+context now 405k \/ 1000k\s+in 5\.0k cached 400k out 1\.0k reasoning 800\s+cache ttl 5m cold\s+codex-test model-b\s+pt-codex$/);
-  assert.match(lines[3], /^ \s+\d+\.\d%\s+2 turns\s+context now 62k \/ 1000k\s+in 3\.0k cached 110k out 500 reasoning 50\s+cache ttl 5m warm\s+claude-test model-a\s+Made-up worker thread$/);
+  assert.match(lines[2], /^!\s+\d+\.\d%\s+1 turns\s+context now 405k \/ 1000k\s+in 5\.0k cached 400k out 1\.0k reasoning 800\s+cache ttl 5m cold\s+codex-test model-b\s+pt-codex\s+\[short cache: waits over 5m re-cache the whole context\]$/);
+  assert.match(lines[3], /^ \s+\d+\.\d%\s+2 turns\s+context now 62k \/ 1000k\s+in 3\.0k cached 110k out 500 reasoning 50\s+cache ttl 5m warm\s+claude-test model-a\s+Made-up worker thread\s+\[short cache: waits over 5m re-cache the whole context\]$/);
   assert.match(lines[4], /^total: 2 threads, 3 turns, in 8\.0k cached 510k out 1\.5k reasoning 850$/);
 });
 
@@ -182,4 +182,86 @@ test("BRAID_T3_DB names the database when no path is passed", async () => {
       process.env.BRAID_T3_DB = before;
     }
   }
+});
+
+test("the cache lifetime is shown for every thread: a short one is flagged, a 1h one is not, a missing one reads unknown and is never guessed", async () => {
+  const ttlTurns: Turn[] = [
+    { thread: "pt-short", app: "a1", model: "m", provider: "p1", minutesAgo: 10, input: 100, cached: 0, output: 10, reasoning: 0, ttlMs: 300_000 },
+    { thread: "pt-hour", app: "a2", model: "m", provider: "p2", minutesAgo: 9, input: 100, cached: 0, output: 10, reasoning: 0, ttlMs: 3_600_000 },
+    { thread: "pt-none", app: "a3", model: "m", provider: "p3", minutesAgo: 8, input: 100, cached: 0, output: 10, reasoning: 0, ttlMs: null },
+  ];
+  const db = build("ttl.sqlite", { turns: ttlTurns.map(turnPayload), threads: [] });
+  const out = await run([], db);
+  const line = (provider: string) => out.stdout.split("\n").find((l: string) => l.includes(` ${provider} m `)) as string;
+  assert.match(line("p1"), /cache ttl 5m warm .*\[short cache: waits over 5m re-cache the whole context\]$/);
+  assert.match(line("p2"), /cache ttl 1h warm {2}p2 m {2}pt-hour$/);
+  assert.match(line("p3"), /cache ttl unknown unknown {2}p3 m {2}pt-none$/);
+  const json = JSON.parse((await run(["--json"], db)).stdout);
+  const by = (p: string) => json.threads.find((x: any) => x.provider === p);
+  assert.deepEqual([by("p1").shortCache, by("p2").shortCache, by("p3").shortCache], [true, false, false]);
+  assert.equal(by("p3").cacheTtlMs, null);
+  assert.equal(by("p3").cacheWarm, null);
+});
+
+test("with no time column the row cap keeps the newest rows, and hitting the cap is said", async () => {
+  const file = join(scratch, "nocol.sqlite");
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE orchestration_v2_projection_provider_turns (turn_id TEXT, payload_json TEXT)");
+  db.exec("CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, payload_json TEXT)");
+  const ins = db.prepare("INSERT INTO orchestration_v2_projection_provider_turns VALUES (?, ?)");
+  db.exec("BEGIN");
+  for (let i = 0; i < 6000; i++) {
+    ins.run(`old-${i}`, JSON.stringify(turnPayload({ thread: "pt-old", app: "o", model: "m", provider: "old-p", minutesAgo: 3000, input: 1, cached: 0, output: 1, reasoning: 0 })));
+  }
+  for (let i = 0; i < 10; i++) {
+    ins.run(`new-${i}`, JSON.stringify(turnPayload({ thread: "pt-new", app: "n", model: "m", provider: "new-p", minutesAgo: 5, input: 10, cached: 0, output: 1, reasoning: 0 })));
+  }
+  db.exec("COMMIT");
+  db.close();
+  const out = await run(["--json"], file);
+  const json = JSON.parse(out.stdout);
+  assert.equal(json.threads.length, 1);
+  assert.equal(json.threads[0].provider, "new-p");
+  assert.equal(json.threads[0].turns, 10);
+  assert.equal(json.capped, true);
+  assert.match(out.stderr, /row cap \(5000 turns\) was reached/);
+  assert.match((await run([], file)).stdout, /row cap of 5000 turns reached: older turns not counted\)$/m);
+  assert.equal((await run([], good)).stderr, "");
+});
+
+test("a time column in epoch seconds or milliseconds is filtered in its own unit, not silently emptied", async () => {
+  for (const [name, unit] of [["secs", 1000], ["ms", 1]] as const) {
+    const file = join(scratch, `${name}.sqlite`);
+    const db = new DatabaseSync(file);
+    db.exec("CREATE TABLE orchestration_v2_projection_provider_turns (turn_id TEXT, updated_at INTEGER, payload_json TEXT)");
+    db.exec("CREATE TABLE orchestration_v2_projection_provider_threads (thread_id TEXT, updated_at INTEGER, payload_json TEXT)");
+    for (const [n, m] of [[1, 30], [2, 3000]] as const) {
+      const p = turnPayload({ thread: `pt-${n}`, app: `a${n}`, model: "m", provider: "p", minutesAgo: m, input: 1, cached: 0, output: 1, reasoning: 0 });
+      db.prepare("INSERT INTO orchestration_v2_projection_provider_turns VALUES (?, ?, ?)").run(`t${n}`, Math.floor((NOW.getTime() - m * 60_000) / unit), JSON.stringify(p));
+    }
+    db.close();
+    const json = JSON.parse((await run(["--json"], file)).stdout);
+    assert.deepEqual(json.threads.map((x: any) => x.id), ["pt-1"], name);
+  }
+});
+
+test("a WAL-mode database is read while another connection holds BEGIN IMMEDIATE", async () => {
+  const file = build("wal-locked.sqlite", { turns: turns.map(turnPayload), threads });
+  const holder = new DatabaseSync(file);
+  holder.exec("BEGIN IMMEDIATE");
+  try {
+    const out = await run([], file);
+    assert.equal(out.stderr, "");
+    assert.match(out.stdout, /^source: T3 local database/);
+  } finally {
+    holder.exec("ROLLBACK");
+    holder.close();
+  }
+});
+
+test("an empty window on a readable database stays on T3", async () => {
+  const out = await run(["--since", "1m"], good);
+  assert.match(out.stdout, /^source: T3 local database/);
+  assert.match(out.stdout, /no threads with turns in this window/);
+  assert.equal(out.stderr, "");
 });

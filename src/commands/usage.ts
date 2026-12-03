@@ -1,7 +1,7 @@
 // `braid usage [--since <iso|2h|30m|1d>] [--top <n>] [--json] [--source auto|t3|claude]`: which sessions used the most.
 // Read-only: reads T3's local database (TEMPORARY, src/usage/t3db.ts) or the Claude Code transcripts under CLAUDE_CONFIG_DIR (else ~/.claude); writes and sends nothing.
 import { claudeConfigDir, HEAVY_CONTEXT, parseSince, readUsage, weigh, type SessionUsage, type Tokens } from "../usage/transcripts.js";
-import { readT3Usage, T3_SOURCE_LABEL, t3DbPath, type T3Kinds, type T3Thread } from "../usage/t3db.js";
+import { readT3Usage, T3_SOURCE_LABEL, t3DbPath, T3_ROW_CAP, type T3Kinds, type T3Thread } from "../usage/t3db.js";
 import { parse, str } from "./edit.js";
 import { UsageError } from "./braids.js";
 
@@ -35,7 +35,8 @@ export async function usageCommand(args: readonly string[], options: UsageOption
   if (source !== "claude") {
     const t3 = readT3Usage(options.t3Db ?? t3DbPath(), since, now);
     if ("threads" in t3) {
-      return { stdout: renderT3(t3.threads, since, now, top, values.json === true), stderr, code: 0 };
+      const note = t3.capped ? `T3 usage: the row cap (${T3_ROW_CAP} turns) was reached; older turns in the window are not counted\n` : "";
+      return { stdout: renderT3(t3.threads, since, now, top, values.json === true, t3.capped), stderr: note, code: 0 };
     }
     stderr = `T3 usage unavailable: ${t3.unavailable}\n`;
     if (source === "t3") {
@@ -79,10 +80,10 @@ export async function usageCommand(args: readonly string[], options: UsageOption
   return { stdout: `${lines.join("\n")}\n`, stderr, code: 0 };
 }
 
-const ttl = (ms: number | null) => (ms === null ? "n/a" : ms >= 3_600_000 ? `${+(ms / 3_600_000).toFixed(1)}h` : `${Math.round(ms / 60_000)}m`);
+const ttl = (ms: number | null) => (ms === null ? "unknown" : ms >= 3_600_000 ? `${+(ms / 3_600_000).toFixed(1)}h` : `${Math.round(ms / 60_000)}m`);
 const t3kinds = (t: T3Kinds) => `in ${k(t.input)} cached ${k(t.cachedInput)} out ${k(t.output)} reasoning ${k(t.reasoning)}`;
 
-function renderT3(all: readonly T3Thread[], since: Date, now: Date, top: number, json: boolean): string {
+function renderT3(all: readonly T3Thread[], since: Date, now: Date, top: number, json: boolean, capped: boolean): string {
   const shown = all.slice(0, top);
   const total: T3Kinds = { input: 0, cachedInput: 0, output: 0, reasoning: 0 };
   let turns = 0;
@@ -97,18 +98,18 @@ function renderT3(all: readonly T3Thread[], since: Date, now: Date, top: number,
   }
   if (json) {
     const threads = shown.map((s) => ({ ...s, share: weighted === 0 ? 0 : s.weighted / weighted, heavy: s.contextNow > HEAVY_CONTEXT }));
-    const doc = { source: T3_SOURCE_LABEL, temporary: true, since: since.toISOString(), until: now.toISOString(), heavyContext: HEAVY_CONTEXT, threads, total: { threads: all.length, turns, tokens: total, weighted } };
+    const doc = { source: T3_SOURCE_LABEL, temporary: true, capped, since: since.toISOString(), until: now.toISOString(), heavyContext: HEAVY_CONTEXT, threads, total: { threads: all.length, turns, tokens: total, weighted } };
     return `${JSON.stringify(doc, null, 2)}\n`;
   }
   const lines = [`source: ${T3_SOURCE_LABEL}`, `T3 usage since ${since.toISOString()} (weights: cached 0.1, in 1, out and reasoning 5; "!" = context now over ${k(HEAVY_CONTEXT)})`];
   for (const s of shown) {
-    lines.push(`${s.contextNow > HEAVY_CONTEXT ? "!" : " "} ${pct(s.weighted, weighted).padStart(6)}  ${String(s.turns).padStart(4)} turns  context now ${k(s.contextNow)} / ${k(s.contextMax)}  ${t3kinds(s.tokens)}  cache ttl ${ttl(s.cacheTtlMs)} ${s.cacheWarm ? "warm" : "cold"}  ${s.provider} ${s.model}  ${s.title}`);
+    lines.push(`${s.contextNow > HEAVY_CONTEXT ? "!" : " "} ${pct(s.weighted, weighted).padStart(6)}  ${String(s.turns).padStart(4)} turns  context now ${k(s.contextNow)} / ${k(s.contextMax)}  ${t3kinds(s.tokens)}  cache ttl ${ttl(s.cacheTtlMs)} ${s.cacheWarm === null ? "unknown" : s.cacheWarm ? "warm" : "cold"}  ${s.provider} ${s.model}  ${s.title}${s.shortCache ? `  [short cache: waits over ${ttl(s.cacheTtlMs)} re-cache the whole context]` : ""}`);
   }
   if (all.length === 0) {
     lines.push("no threads with turns in this window");
   } else if (all.length > shown.length) {
     lines.push(`(${all.length - shown.length} more threads not shown; --top <n>)`);
   }
-  lines.push(`total: ${all.length} threads, ${turns} turns, ${t3kinds(total)}`);
+  lines.push(`total: ${all.length} threads, ${turns} turns, ${t3kinds(total)}${capped ? ` (row cap of ${T3_ROW_CAP} turns reached: older turns not counted)` : ""}`);
   return `${lines.join("\n")}\n`;
 }

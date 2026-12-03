@@ -13,10 +13,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+export const T3_ROW_CAP = 5000;
 export const T3_SOURCE_LABEL = "T3 local database (temporary until T3 exposes usage; may break with a T3 update)";
 const TURNS = "orchestration_v2_projection_provider_turns";
 const THREADS = "orchestration_v2_projection_provider_threads";
-const ROW_CAP = 5000;
+const ROW_CAP = T3_ROW_CAP;
 const BUSY_MS = 2000;
 
 export interface T3Kinds {
@@ -40,11 +41,14 @@ export interface T3Thread {
   readonly contextMax: number;
   /** Prompt-cache TTL of the newest turn in ms, or null. */
   readonly cacheTtlMs: number | null;
-  /** The newest turn's `promptCacheExpiresAt` is after now. */
-  readonly cacheWarm: boolean;
+  /** The newest turn's `promptCacheExpiresAt` is after now; null when T3 gives no expiry. */
+  readonly cacheWarm: boolean | null;
+  /** The newest turn ran on a prompt cache shorter than 1 hour (its TTL is known). */
+  readonly shortCache: boolean;
 }
 
-export type T3Result = { readonly threads: T3Thread[] } | { readonly unavailable: string };
+/** `capped`: the row cap was reached, so older turns in the window are not counted. */
+export type T3Result = { readonly threads: T3Thread[]; readonly capped: boolean } | { readonly unavailable: string };
 
 export function t3DbPath(): string {
   const set = process.env.BRAID_T3_DB;
@@ -58,6 +62,14 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/** The bound for the time column, in the unit it holds: ISO text, epoch ms or epoch seconds (a value under 1e11 is seconds). */
+function timeBound(sample: { t?: string; v?: unknown } | undefined, since: Date): string | number {
+  if (sample?.t === "integer" || sample?.t === "real") {
+    return typeof sample.v === "number" && Math.abs(sample.v) < 1e11 ? Math.floor(since.getTime() / 1000) : since.getTime();
+  }
+  return since.toISOString();
+}
+
 /** The column to filter and order by: the first one that looks like an update time. */
 function timeColumn(db: DatabaseSync, table: string): string | null {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -70,19 +82,23 @@ function timeColumn(db: DatabaseSync, table: string): string | null {
   return cols.find((c) => /^updated_?at$/i.test(c.name))?.name ?? null;
 }
 
-function payloads(db: DatabaseSync, table: string, since: Date): Record<string, unknown>[] {
+function payloads(db: DatabaseSync, table: string, since: Date): { rows: Record<string, unknown>[]; capped: boolean } {
   const col = timeColumn(db, table);
   let sql = `SELECT payload_json FROM ${table}`;
   const args: (string | number)[] = [];
   if (col !== null) {
-    const sample = db.prepare(`SELECT typeof(${col}) AS t FROM ${table} WHERE ${col} IS NOT NULL LIMIT 1`).get() as { t?: string } | undefined;
+    const sample = db.prepare(`SELECT typeof(${col}) AS t, ${col} AS v FROM ${table} WHERE ${col} IS NOT NULL LIMIT 1`).get() as { t?: string } | undefined;
     sql += ` WHERE ${col} >= ?`;
-    args.push(sample?.t === "integer" || sample?.t === "real" ? since.getTime() : since.toISOString());
+    args.push(timeBound(sample, since));
     sql += ` ORDER BY ${col} DESC`;
+  } else {
+    // No time column: the newest rows are the last written, so the cap must keep those.
+    sql += " ORDER BY rowid DESC";
   }
   sql += ` LIMIT ${ROW_CAP}`;
   const out: Record<string, unknown>[] = [];
-  for (const row of db.prepare(sql).all(...args) as { payload_json: unknown }[]) {
+  const found = db.prepare(sql).all(...args) as { payload_json: unknown }[];
+  for (const row of found) {
     try {
       const p: unknown = JSON.parse(String(row.payload_json));
       if (isObj(p)) {
@@ -92,7 +108,7 @@ function payloads(db: DatabaseSync, table: string, since: Date): Record<string, 
       // A payload that isn't JSON is skipped; if none parse, the caller reports the layout as changed.
     }
   }
-  return out;
+  return { rows: out, capped: found.length >= ROW_CAP };
 }
 
 const providerThreadOf = (p: Record<string, unknown>): string | null => text(p.providerThreadId);
@@ -110,8 +126,8 @@ export function readT3Usage(dbPath: string, since: Date, now: Date): T3Result {
   let db: DatabaseSync | null = null;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true, timeout: BUSY_MS });
-    const turns = payloads(db, TURNS, since);
-    const threadRows = payloads(db, THREADS, new Date(0));
+    const { rows: turns, capped } = payloads(db, TURNS, since);
+    const threadRows = payloads(db, THREADS, new Date(0)).rows;
     const contexts = new Map<string, { used: number; max: number }>();
     for (const t of threadRows) {
       const id = providerThreadOf(t);
@@ -167,10 +183,11 @@ export function readT3Usage(dbPath: string, since: Date, now: Date): T3Result {
         contextNow: ctx?.used ?? 0,
         contextMax: ctx?.max ?? 0,
         cacheTtlMs: g.ttl,
-        cacheWarm: g.expires !== null && g.expires > now.getTime(),
+        cacheWarm: g.expires === null ? null : g.expires > now.getTime(),
+        shortCache: g.ttl !== null && g.ttl < 3_600_000,
       };
     });
-    return { threads: threads.sort((a, b) => b.weighted - a.weighted) };
+    return { threads: threads.sort((a, b) => b.weighted - a.weighted), capped };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return { unavailable: reason.split("\n")[0] ?? "unreadable" };
@@ -197,7 +214,7 @@ function titleOf(titles: Map<string, string>, refs: string[]): string | undefine
 function titlesOf(db: DatabaseSync): Map<string, string> {
   const out = new Map<string, string>();
   try {
-    for (const t of payloads(db, "orchestration_v2_projection_threads", new Date(0))) {
+    for (const t of payloads(db, "orchestration_v2_projection_threads", new Date(0)).rows) {
       const id = text(t.threadId) ?? text(t.id);
       const title = text(t.title);
       if (id !== null && title !== null) {

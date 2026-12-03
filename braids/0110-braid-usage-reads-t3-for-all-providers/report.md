@@ -28,7 +28,7 @@ Needs the user: none.
   total: 2 threads, 2 turns, in 7.0k cached 460k out 1.3k reasoning 800
   ```
   With a missing database, `auto` printed `T3 usage unavailable: database file not found` on stderr and the transcript output (first line `source: Claude Code transcripts`); `--source t3` printed the same and exited 1.
-- The gate: `npm run verify` exit 0, `ℹ tests 1036, pass 1035, fail 0, skipped 1`, 7m33s.
+- The gate after fix round 1: `npm run verify` exit 0, `ℹ tests 1041, pass 1040, fail 0, skipped 1` (first run after the round failed typecheck on an untyped parameter in the new test; fixed, rerun green).
 
 ## Assumed or not checked
 
