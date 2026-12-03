@@ -42,15 +42,15 @@ Expected size: about 300 lines across test/support and the heaviest test files.
 
 - [ ] report.md gives the git process count on a fixed sample of the heaviest test files before and after, measured the same way, and the CI test job times before and after
   Proof: readiness tables for both sides (same files, same machine state, same counting method, number of runs and spread), the counts in Measured log entries; the CI times from this PR's checks against the braid branch's last run.
-- [ ] The count is lower; report.md names the files changed and the heavy spots left, with why each was left
+- [x] The count is lower; report.md names the files changed and the heavy spots left, with why each was left
   Proof: the before and after counts above; a check that the counter sees a known git call (it counts one `git status` as one).
-- [ ] report.md gives the quick gate's time on a quiet machine for a one-file change to `src/commands/launch.ts` and to `src/braids/store.ts`, split into fixed steps and tests, next to 0087/A's numbers, and states the hub limit
+- [x] report.md gives the quick gate's time on a quiet machine for a one-file change to `src/commands/launch.ts` and to `src/braids/store.ts`, split into fixed steps and tests, next to 0087/A's numbers, and states the hub limit
   Proof: a readiness table (no other gate or test run on the machine, CPU idle before the run, same branch state for both), then the two runs' times in Measured log entries.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists the docs checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the quick gate's output in report.md's Verified section, with the test counts; CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
