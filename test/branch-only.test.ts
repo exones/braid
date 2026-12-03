@@ -1,4 +1,5 @@
 // A braid whose folder exists only on its braid branch (0120): `braid title`, `braid next` and `braid handoff` from the main checkout.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

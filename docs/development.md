@@ -44,13 +44,13 @@ Focused tests: `npm run build && node --test test/<file>.test.ts`. Pester suites
 
 Both gates run `scripts/Verify.ps1`, which selects the toolchain first.
 
-`npm run verify` is the offline pre-PR gate and the `gate` in [BRAID.md](../BRAID.md):
+`npm run verify` is the offline quick gate, `gate.worker` in [BRAID.md](../BRAID.md): a worker runs it before every PR it opens and never runs the full suite locally. When a shared file makes it pick every test, the worker runs the tests of the files it changed and a few representative heavy users of the shared file instead, names them in its report, and leaves the rest to CI. `gate.braid` is `none`: a braid branch's PR into `main` runs no local gate, and CI runs the full suite on every PR (D0087.2). It runs:
 
 1. Tracked Markdown relative links and heading anchors, using pinned `remark-cli` and `remark-validate-links`. The check runs with its working directory set to the repository being scanned. `inspiration/` and external URLs are excluded. Paths listed as frozen in `scripts/markdown-link-exclusions.json` (closed records kept as written) are not link-checked, but their text still is. A skill under `.agents/skills/<name>/` must not link outside its own folder, except to another braid skill, and must not name a path starting with `docs/`, `src/`, `scripts/`, `test/` or `../../` in backticks (the bare `docs/` is allowed): it is installed without this repository (D0119.1).
 2. Tracked-text LF line endings and trailing whitespace, with `git grep` over index blobs and over the worktree, so a clean checkout and a local edit are both covered. Binary files and files whose `text` attribute is unset are skipped.
 3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and the tests [picked for the branch's changes](#which-tests-the-quick-gate-runs), run by `scripts/Test-Node.ps1` with `--test-concurrency` at half the cores so a gate leaves room for the board (no cap when `CI` is set). `npm run verify -- -All` runs every suite under `test/` instead.
 
-On a machine where several gates may start at once, `braid gate` runs this gate with at most two at a time ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly.
+On a machine where several gates may start at once, `braid gate` runs this gate with at most two at a time ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly. The quick gate takes about 2 minutes for a leaf module (4 test files) and 8 to 10 minutes for a hub such as `src/braids/store.ts` (79 of 94 test files), measured on a loaded machine (0087/C); an agent waits for it once, with a limit of about twice that.
 
 `npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It runs every suite under `test/` (`npm run test`: `scripts/Test-Node.ps1` running `node --test --test-reporter spec test`, with the same cap) and adds the tooling tests and the package proof:
 
@@ -61,7 +61,7 @@ On a machine where several gates may start at once, `braid gate` runs this gate 
   - `Install-NodeToolchain.Store.Tests.ps1`: PATH precedence, shared-store reuse, checksum and metadata failures, concurrency, lock timeout and interruption, in disposable roots without downloading Node.js.
 - `scripts/Test-Package.ps1`, which rebuilds, runs `npm pack --ignore-scripts`, installs that exact tarball in a temporary directory outside this checkout, and runs `braid --version` and `braid help` through the installed executable.
 
-Run `verify:full` locally when you change those tools, `.npmrc`, packaging or the release workflow. External skill validators are not part of either gate; run them when a change edits skill content.
+Run `verify:full` locally only on request or before a release, and when you change those tools, `.npmrc`, packaging or the release workflow. External skill validators are not part of either gate; run them when a change edits skill content.
 
 Both stop on the first native command with a nonzero exit code and return that code. Dependencies must already be installed with `npm ci`. A dirty worktree is a pre-commit probe. GitHub Actions sets `BRAID_REQUIRE_CLEAN=1`, so the hosted pack must come from a clean checkout. The tarball and its provenance file are written to `artifacts/package/` and are not committed.
 

@@ -38,7 +38,7 @@ The script copies `.agents/skills/braid` and `.agents/skills/braid-*` from that 
 
 A target repository needs a `BRAID.md` at its root with the facts the skills read:
 
-- the `gate` command, run before every PR; on a machine where several agents run it at once, [`braid gate`](cli.md#commands) runs it with at most two at a time (run by hand: the skills run the command itself, and the command must not be `braid gate`);
+- the `gate`: a section with `worker`, the command a worker runs before every PR it opens, and `braid`, the command run before a braid branch's PR into `main` (`none` leaves it to CI), or the old single line `gate: <command>`, which is both; on a machine where several agents run it at once, [`braid gate`](cli.md#commands) runs it with at most two at a time (run by hand: the skills run the command itself, and the command must not be `braid gate`);
 - the `main` branch;
 - `ci`, in one of two forms: the old single line (`ci: [..]`, `ci: all`, `ci: none`) or a section, `ci:` with `checks:` (the value the single line takes) and an optional `braids-only:` (the workflow file that holds the project's [plan-only CI path](ci-plan-only.md), where a pull request that changes only `braids/` runs a docs check in seconds instead of the full CI, or `none` when the project chose not to have one; only the `braid` skill reads it, and without it the skill mentions the recipe once with each plan). The `checks` are the required checks: a list of names means exactly those; `all` means every check reported on the commit (checks that vary with the paths a PR changes); `[]` and `none` name none, so there is nothing to wait for, reported checks must still pass, and no preset merges; `none` also says there is no hosted CI, so the gate is the evidence;
 - optional `merge-gate` and `merge-gate-on`: a command `braid accept --merge` runs before each merge it makes, under every preset, with `<pr>` and `<sha>` (the reviewed head) filled in, for nine minutes at most; it refuses the merge unless it exits 0, and a script that reports failure only in its output needs a wrapper or an exit-code flag; `merge-gate-on` says which merges run it (strands into the braid branch, PRs into `main`, or both, the default);
@@ -67,7 +67,9 @@ Start from the [`braid` template](../.agents/skills/braid/assets/braid-md.md). T
 A large polyglot monorepo, where a merge into `main` builds everything and deploys shared environments, needs a few more lines. Only the merge gate and `ci: all` are code; the rest are lines in `BRAID.md` and `AGENTS.md` that the agents read. An example:
 
 ```yaml
-gate: pwsh -File build/gate.ps1 -local
+gate:
+  worker: pwsh -File build/gate.ps1 -local
+  braid: none
 ci: all
 review-bots: [coderabbitai]
 reviewer-with-bots: always
@@ -75,6 +77,7 @@ merge-gate: python -I ci/gate.py --pr <pr> --sha <sha>
 merge-gate-on: [main]
 ```
 
+- **Two gates.** `gate.worker` is the quick local gate before every worker PR; `gate.braid: none` leaves the final PR into `main` to CI's full build. The single line `gate: <command>` still works and is both.
 - **CI that differs per PR.** When the checks a PR gets depend on its paths, `ci: all` makes `braid wait`, `braid accept`, `braid handover` and `braid recap` require every check reported on the commit. Only `braid wait` adds a 2-minute start grace for checks that start late; the others read once. A list of names would wait for a check that never runs or miss one that did.
 - **Partial CI on braid branches.** When the full build runs only for PRs into `main`, say so in the body of `BRAID.md`: "Strand PRs into a `braid/*` branch get only the path checks and the review bots; the full build runs on the final PR into `main`." The worker's local gate is then a strand's full evidence, and its report gives the gate's output summary and duration. The final PR's CI covers everything before it reaches `main`.
 - **Review bots.** List the bots' checks in `ci`, or use `ci: all`, so that green CI means the bots have reviewed. With `review-bots`, the worker reads the bots' threads once at green CI, when the coordinator asks, fixes each comment, answers why not, or marks it a nit; it pushes the fixes in one push, replies on each comment, resolves each thread itself, and lists them in its report; the coordinator then watches CI on the new head as usual. A named bot that posted nothing by then is `<bot>: no review` in the report: the worker never waits for a bot. `reviewer-with-bots: always` keeps the braid reviewer, which also reads the bots' threads and the worker's replies; `L-only` gives tier S and M items the bots reviewed no braid reviewer, and the bots' resolved review counts as the independent review for a merge under a preset.

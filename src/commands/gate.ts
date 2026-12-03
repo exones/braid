@@ -1,4 +1,4 @@
-// `braid gate`: BRAID.md's `gate` command under a machine-wide limit of two at once. Each running gate holds one
+// `braid gate`: BRAID.md's `gate` command (the worker gate, or with `--braid` the braid gate) under a machine-wide limit of two at once. Each running gate holds one
 // of two slot files in the braid home (`gate-1.lock`, `gate-2.lock`); a slot whose process is gone is taken over.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -28,8 +28,40 @@ function slotFile(home: string, slot: number): string {
   return join(home, `gate-${slot}.lock`);
 }
 
-/** The `gate` command of BRAID.md's front matter. */
-function gateCommandOf(root: string): string {
+/** Which gate: `worker` runs before any PR a worker opens, `braid` before a braid branch's PR into main. */
+export type GateKind = "worker" | "braid";
+
+/**
+ * The command BRAID.md's front matter names for the `kind` gate: the single-line form (`gate: <command>`) is both
+ * gates; the section form (`gate:` with indented `worker:` and `braid:`) names each. Surrounding quotes are dropped and
+ * `none` is returned as is. Null when it names none for `kind`.
+ */
+export function gateValue(front: string, kind: GateKind): string | null {
+  const clean = (v: string): string => v.trim().replace(/^(["'])(.*)\1$/, "$2");
+  const lines = front.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^gate:/.test(l));
+  if (at < 0) {
+    return null;
+  }
+  const inline = clean((lines[at] ?? "").slice("gate:".length));
+  if (inline !== "") {
+    return inline;
+  }
+  for (const line of lines.slice(at + 1)) {
+    if (/^\S/.test(line)) {
+      break;
+    }
+    const key = /^\s+(worker|braid):(.*)$/.exec(line);
+    if (key !== null && key[1] === kind) {
+      const value = clean(key[2] ?? "");
+      return value === "" ? null : value;
+    }
+  }
+  return null;
+}
+
+/** The `kind` gate command of BRAID.md's front matter; null when it is `none`. */
+function gateCommandOf(root: string, kind: GateKind): string | null {
   let text = "";
   try {
     text = readFileSync(join(root, "BRAID.md"), "utf8").replace(/^﻿/, "");
@@ -39,11 +71,11 @@ function gateCommandOf(root: string): string {
     }
   }
   const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
-  const command = (/^gate:[ \t]*(.*?)[ \t]*$/m.exec(front)?.[1] ?? "").replace(/^(["'])(.*)\1$/, "$2");
-  if (command === "") {
-    throw new UsageError(`braid gate: ${join(root, "BRAID.md")} names no gate in its front matter`);
+  const command = gateValue(front, kind);
+  if (command === null) {
+    throw new UsageError(`braid gate: ${join(root, "BRAID.md")} names no ${kind === "braid" ? "braid gate (gate: with braid:)" : "gate"} in its front matter`);
   }
-  return command;
+  return /^none$/i.test(command) ? null : command;
 }
 
 function readHolder(file: string): Holder | null {
@@ -175,10 +207,15 @@ function execute(command: string, root: string): Promise<number> {
 }
 
 export async function gateCommand(root: string, args: readonly string[], home: string = braidHome()): Promise<number> {
-  if (args.some((a) => a !== "--no-wait")) {
-    throw new UsageError("usage: braid gate [--no-wait]");
+  if (args.some((a) => a !== "--no-wait" && a !== "--braid")) {
+    throw new UsageError("usage: braid gate [--braid] [--no-wait]");
   }
-  const command = gateCommandOf(root);
+  const kind: GateKind = args.includes("--braid") ? "braid" : "worker";
+  const command = gateCommandOf(root, kind);
+  if (command === null) {
+    process.stdout.write(`braid gate: the ${kind} gate in BRAID.md is none; nothing to run\n`);
+    return 0;
+  }
   mkdirSync(home, { recursive: true });
   const me = { pid: process.pid, project: repoNameOf(root) ?? basename(root), worktree: root };
   const take = (): string | null => takeSlot(home, { ...me, since: new Date().toISOString() });

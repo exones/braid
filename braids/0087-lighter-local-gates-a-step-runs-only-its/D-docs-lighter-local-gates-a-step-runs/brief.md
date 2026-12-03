@@ -45,17 +45,25 @@ Expected size: about 80 lines in 6 to 8 files.
 
 - Any change to the gate's behaviour.
 
+## Plan
+
+1. Merge origin/main (both sides kept in docs/decisions.md).
+2. `gate` as a section (`worker:`, `braid:`), like `ci:`; the single line stays both. `braid gate` reads `worker`, `--braid` the braid gate, `none` runs nothing; tests on both forms in gate and readiness tests.
+3. BRAID.md, its template, the worker and coordinator skills, workflow.md and the brief template's gate box.
+4. Docs: development, getting-started, cli, decisions (D0087.2), roadmap, braids-format.
+5. Quick gate: BRAID.md and the CLI are shared, so targeted tests (gate, readiness, merge-gate, coordinate, facts) plus the docs gate, typecheck and build; CI the rest.
+
 ## Completion
 
-- [ ] BRAID.md has `gate: worker` and `gate: braid` in place of `gate:`, and the CI waiting rule
+- [x] BRAID.md has `gate: worker` and `gate: braid` in place of `gate:`, and the CI waiting rule
   Proof: BRAID.md in the PR: `gate: worker` the quick gate before any worker PR, saying a worker never runs the full suite (a shared-file fallback means targeted plus representative tests, CI for the rest), `gate: braid` none here (CI), CI checks waited on for every PR before review results are acted on and before any merge.
-- [ ] Every reader of BRAID.md's `gate` handles the two keys, and a BRAID.md with the old single `gate:` still works
+- [x] Every reader of BRAID.md's `gate` handles the two keys, and a BRAID.md with the old single `gate:` still works
   Proof: report.md lists each reader found with `rg` and how it changed; for product code, a test on each form.
-- [ ] The braid-worker and braid skills each carry the waiting rule: wait once with a limit of about twice the usual time, no progress polling, on timeout look once, stop and report "gate hung at …", a hold may arrive only after the wait
+- [x] The braid-worker and braid skills each carry the waiting rule: wait once with a limit of about twice the usual time, no progress polling, on timeout look once, stop and report "gate hung at …", a hold may arrive only after the wait
   Proof: the two skill diffs in the PR, each point quoted in report.md with its file and section.
-- [ ] The docs from BRAID.md `docs` describe the quick and full gates, the picker and the pinned git settings as they now are; report.md lists each doc checked as updated or unchanged
+- [x] The docs from BRAID.md `docs` describe the quick and full gates, the picker and the pinned git settings as they now are; report.md lists each doc checked as updated or unchanged
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the quick gate's output in report.md's Verified section; CI runs the full suite.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

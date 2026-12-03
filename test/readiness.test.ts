@@ -249,3 +249,10 @@ test("ci in BRAID.md reads in the old single-line forms and in the section form 
   assert.equal(ciValue("gate: g\nautonomy: steady"), null);
   assert.equal(ciValue("ci:\n  checks: [a]\nmodels:\n  checks: [b]"), "[a]");
 });
+
+test("gate in BRAID.md counts in the single-line form and in the section form (0087)", () => {
+  for (const gate of ["gate: npm run verify", "gate:\n  worker: npm run verify\n  braid: none"]) {
+    const root = project({ "BRAID.md": `---\n${gate}\nmain: main\nci: none\nmodels:\n  worker: x\n---\n`, "braids/0001-a/brief.md": BRIEF });
+    assert.deepEqual(readiness(root, OK), [], gate);
+  }
+});
