@@ -1,0 +1,11 @@
+{
+  "id": "0122",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T23:10:17.761Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A55b13a1c-c919-4391-b673-7ca494eb50aa%3Adelegate-task%3A998df442-fd0a-48bb-bc9d-224fcbb47b1f",
+      "branch": "braid/0122-re-checks-review-only-the-delta"
+    }
+  ]
+}
