@@ -49,11 +49,11 @@ Expected size: about 60 to 120 lines in 5 to 7 files.
 
 - [ ] A PR whose changes are all under `braids/` runs only the docs check, and both required checks pass quickly
   Proof: a commit on this PR's branch that touches only a `braids/` file (after the CI change is on the branch); the run links and both job durations in report.md, with the step list showing the docs check ran and `npm run verify:full` did not.
-- [ ] The docs check fails on a broken link
+- [x] The docs check fails on a broken link
   Proof: a local run of the CI's docs-check command on a `braids/` file with a broken relative link exits non-zero and names it (output in the log), and passes once fixed.
 - [ ] Any other change still runs the full suite
   Proof: a commit on this PR touching a file outside `braids/` (the workflow itself counts); the run links and durations in report.md, showing `npm run verify:full` ran on both systems.
-- [ ] The braid skill tells the coordinator a plan-only commit or PR needs only `braid check` and the link check, never the gate
+- [x] The braid skill tells the coordinator a plan-only commit or PR needs only `braid check` and the link check, never the gate
   Proof: the diff of `.agents/skills/braid/SKILL.md` (one or two lines).
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
@@ -61,3 +61,9 @@ Expected size: about 60 to 120 lines in 5 to 7 files.
   Proof: the full CI run on this PR's last code commit (`npm run verify:full` on both systems, which includes the gate), its links and test counts in report.md's Verified section; locally the worker runs only the targeted checks for what it changed.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- New `scripts/Test-PlanDocs.ps1` (-Base/-Head): `braid check` from the compiled CLI plus `scripts/check-markdown-links.mjs` on the changed `braids/`/`epics/` Markdown; exits 1 and names each problem. No new check code.
+- `ci.yml` fast path: three steps gated on `skip == 'true'` (setup-node with npm cache, `npm ci`, `tsc` then the script); the full-suite steps stay as they are. `src/cli.ts` can't run directly under Node 26 here (type syntax unsupported), so tsc builds the CLI; vite and the web build are left out.
+- Skill: one sentence at Plan step 6. Docs: `docs/development.md`, D0112.1 in `docs/decisions.md` and its history line.
