@@ -29,6 +29,7 @@ The list:
 
 - Each Completion box: met or not, and where in the diff, judged against its `Proof:` line (a brief written before proof lines: against the box): the evidence must be what the line names, not just present.
 - Evidence: re-run at least one claim under the report's `## Verified` yourself; treat anything under `## Assumed or not checked` as open.
+- The worker has run its pre-PR self-check; you still check everything, with no lighter bar.
 - Focus first: correctness, unsafe behavior, missing tests on risky paths, tests weakened or deleted, and scope creep.
 - Read around the diff: whole changed functions, their callers, docs and decisions made stale.
 - Blast radius: for each changed piece other code shares (a common library, cache, base class or default), count its users outside the item, compare old and new behaviour on edge cases (zero, infinite, cancelled, finished, failed) against the old code, and say what changes for those users: results, errors, cancellation, timing, threads, memory, speed. A wide change with no measured benefit for the item's goal is scope: ask to split it.
