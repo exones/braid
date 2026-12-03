@@ -7,7 +7,7 @@ Skill and docs change, no CLI change.
 - New `.agents/skills/braid/references/handoff.md`: when a hand-off is written (strand border, daily; the PM's daily note), the fresh-session message, and the fields, written once so a later trigger (the size valve) can point at it.
 - braid skill: "After the merge" step 7 writes the hand-off before the next worker launches; "Launch a subagent" step 4 and "Fixes" say a new strand or new work gets a fresh worker and only fix rounds on the same PR go to the same one. `references/resuming.md` reads `handoff.md` first.
 - braid-pm skill: new step "Hand-offs" (fresh-session message with `freshContext: true` to coordinators; daily self-restart, to be tried live); the plan template has a `## Resuming` note.
-- Docs: `docs/braids-format.md` lists `handoff.md`; `docs/decisions.md` has D0106.1 with the measured cause and `docs/decisions-history.md` its dated log line. README, getting-started, cli, board, autonomy, development, roadmap and npm-distribution: unchanged (none describe coordinator sessions).
+- Docs: `docs/braids-format.md` lists the `handoffs/` folder; `docs/decisions.md` has D0106.1 with the measured cause and `docs/decisions-history.md` its dated log line. README, getting-started, cli, board, autonomy, development, roadmap and npm-distribution: unchanged (none describe coordinator sessions).
 
 ## Review round 1
 
@@ -24,13 +24,17 @@ Skill and docs change, no CLI change.
 
 Merged `main` after braid 0105 (Workers keep command output out of their context) landed; three conflicts, resolved to keep both rules: braid and braid-pm step numbers, Launch step 4 and the decision log. Gate re-run on the merge.
 
+## Review round 3
+
+Each hand-off is now its own file (`braids/<n>/handoffs/<UTC time>-<moment>.md`, chained by a previous-file line) and the fresh-session message names it. Probe: a sample file in this braid's `handoffs/` left `braid check`, `braid list`, `braid status` and `braid view` unaffected; removed after. The PM's files go in `pm/<slug>/handoffs/`; plan files are read by the exact path `pm/<slug>.md` (`src/braids/plan.ts`), so that is inferred unaffected, not run.
+
 ## Verified
 
 - Pointers to the hand-off: `rg -n -i "handoff" .agents/skills` shows `braid/SKILL.md` (After the merge, step 7), `braid/references/resuming.md:7`, `braid-pm/SKILL.md` (step 5, Hand-offs) and the reference itself.
 - Fresh-worker rule, no contradiction: `rg -n -i "child|t3_thread_send"` on the braid skill. Launch step 4 and Fixes are changed. The other hits send fixes, a `continue` after a failed run, or a researcher's answer to the same item's worker, which is the same item's work and stays consistent.
 - PM message text matches Goal rule 1: quoted in `handoff.md` (the "Fresh session for braid <n>…" line); the PM skill points there.
 - Gate: `npm run verify` exit 0; tests 1017, pass 1016, fail 0, skipped 1 (about 22 min on a clean `npm ci`).
-- `braid check` accepts `handoff.md`: files other than the named ones are ignored inside a braid folder (`docs/braids-format.md`); `braid check` run below.
+- `braid check` accepts `handoffs/`: files other than the named ones are ignored inside a braid folder (`docs/braids-format.md`); `braid check` run below.
 
 ## Assumed or not checked
 

@@ -4,17 +4,19 @@ A long coordinator or PM thread re-reads its whole context on every call, which 
 
 | When | Who | Where |
 | --- | --- | --- |
-| A strand merged into the braid branch and another strand is left, before its worker launches | coordinator | `braids/<n>/handoff.md`, replacing the previous one |
-| A day since the last hand-off's commit (since the session start, with none), at the first safe moment: no worker running | coordinator | the same file |
-| The same day rule, at a quiet moment | PM | the plan file's `## Resuming` note |
+| A strand merged into the braid branch and another strand is left, before its worker launches | coordinator | a new file `braids/<n>/handoffs/<UTC time>-<moment>.md` |
+| A day since the last hand-off's commit (since the session start, with none), at the first safe moment: no worker running | coordinator | a new file, moment `daily` |
+| The same day rule, at a quiet moment | PM | a new file in `pm/<slug>/handoffs/` on the `pm/<slug>` branch (the plan is `pm/<slug>.md`), and the plan's `## Resuming` note names it |
 
 No hand-off after the last strand: finish instead.
 
+Each hand-off is a new file, never an overwrite, committed on its own; older ones stay for tracing. The name is `<UTC time>-<moment>.md`, for example `2026-12-03T1015Z-after-A.md` (after strand A merged), `…-daily.md` or `…-limit.md`; the time sorts. Its first lines: the UTC time, the moment, the thread id it was written from, and the previous hand-off's file name (`none` for the first), so they form a chain.
+
 Write it, commit and push it. Then open a request, so the braid isn't idle with nothing open: `braid ask <n> "Fresh session from the hand-off" --kind action --to pm --context "<hand-off at <commit>; a fresh session is needed>"`, or the same without `--to pm` where there is no PM (it is the user's then). Tell the PM `hand-off written at <commit> (<n> <title>)` and end the turn.
 
-The fresh session starts when the PM sends it, queued with `freshContext: true`: `Fresh session for braid <n>. Reread your skills (braid), run braid view <n> and read braids/<n>/handoff.md; continue from its next step; don't redo finished work; ask the PM if anything is unclear.` Without a PM the user starts it. The fresh session first closes that request, or goes on if it is already closed (`braid withdraw <name> --why "fresh session started"`; `braid requests` shows the name).
+The fresh session starts when the PM sends it, queued with `freshContext: true`: `Fresh session for braid <n>. Reread your skills (braid), run braid view <n> and read braids/<n>/handoffs/<file> (only that hand-off, not the older ones); continue from its next step; don't redo finished work; ask the PM if anything is unclear.` Without a PM the user starts it. The fresh session first closes that request, or goes on if it is already closed (`braid withdraw <name> --why "fresh session started"`; `braid requests` shows the name).
 
-The PM restarts itself the same way, with a queued `freshContext` send to its own thread: `Fresh session for programme <slug>. Reread your skills (braid-pm), check out the branch pm/<slug> in a worktree and do "Resuming" from its plan file's note; continue from its Next; don't redo finished work.` The branch is named, so it asks nothing. This self-restart is untested: the PM tries it live and says so if it doesn't work.
+The PM restarts itself the same way, with a queued `freshContext` send to its own thread: `Fresh session for programme <slug>. Reread your skills (braid-pm), check out the branch pm/<slug> in a worktree and do "Resuming" from its plan file and pm/<slug>/handoffs/<file> (only that one); continue from its Next; don't redo finished work.` The branch is named, so it asks nothing. This self-restart is untested: the PM tries it live and says so if it doesn't work.
 
 Fields (short, only what the brief, log and git can't tell):
 
