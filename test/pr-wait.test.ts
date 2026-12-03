@@ -127,3 +127,82 @@ test("a number is required, and a bad --timeout is refused", async () => {
   await assert.rejects(() => prWaitCommand(w.root, [], w.opts), /usage: braid pr wait/);
   await assert.rejects(() => prWaitCommand(w.root, ["7", "--timeout", "0"], w.opts), /--timeout/);
 });
+
+type Row = Record<string, string>;
+const run = (workflowName: string, name: string, status: string, conclusion: string, startedAt: string): Row => ({ workflowName, name, status, conclusion, startedAt, detailsUrl: `https://ci/${workflowName}/${name}` });
+const view = (rows: Row[]) => ({ statusCheckRollup: rows as unknown as Check[] });
+const T1 = "2026-12-03T10:00:00Z";
+const T2 = "2026-12-03T10:05:00Z";
+const ZERO = "0001-01-01T00:00:00Z";
+
+test("same check name in two workflows are two checks: a failing one next to a passing one is exit 1", async () => {
+  const w = world([view([run("ci", "test", "COMPLETED", "SUCCESS", T1), run("lint", "test", "COMPLETED", "FAILURE", T1)])], "all");
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 1);
+  assert.equal(r.stdout.split(/\r?\n/).filter((l) => l.startsWith("test:")).length, 2);
+});
+
+test("a queued re-run of a failed check wins over the old failure, and the wait goes on", async () => {
+  const w = world([
+    view([run("ci", "build", "COMPLETED", "FAILURE", T1), run("ci", "build", "QUEUED", "", ZERO)]),
+    view([run("ci", "build", "COMPLETED", "FAILURE", T1), run("ci", "build", "COMPLETED", "SUCCESS", T2)]),
+  ], "[build]");
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 0);
+  assert.equal(w.calls.length, 2);
+});
+
+test("a queued re-run listed before the old failure still wins", async () => {
+  const w = world([view([{ name: "build", status: "QUEUED", conclusion: "", detailsUrl: "" }, run("", "build", "COMPLETED", "FAILURE", T1)])], "[build]");
+  const r = await prWaitCommand(w.root, ["7", "--timeout", "1"], w.opts);
+  assert.equal(r.code, 3);
+  assert.match(r.stdout, /still running: build/);
+});
+
+test("check runs and commit statuses mix; a pending status holds the wait", async () => {
+  const w = world([
+    { statusCheckRollup: [run("ci", "build", "COMPLETED", "SUCCESS", T1), { context: "deploy", state: "PENDING", targetUrl: "https://s/1" }] as unknown as Check[] },
+    { statusCheckRollup: [run("ci", "build", "COMPLETED", "SUCCESS", T1), { context: "deploy", state: "FAILURE", targetUrl: "https://s/1" }] as unknown as Check[] },
+  ], "all");
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /deploy: failure https:\/\/s\/1/);
+  assert.equal(w.calls.length, 2);
+});
+
+test("with ci: all a finished set stays open to a late check for the 2-minute start grace", async () => {
+  const w = world([view([run("ci", "lint", "COMPLETED", "SUCCESS", T1)]), view([run("ci", "lint", "COMPLETED", "SUCCESS", T1)]), view([run("ci", "lint", "COMPLETED", "SUCCESS", T1), run("ci", "test", "IN_PROGRESS", "", T2)]), view([run("ci", "lint", "COMPLETED", "SUCCESS", T1), run("ci", "test", "COMPLETED", "SUCCESS", T2)])], "all");
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /test: success/);
+  assert.ok(w.calls.length >= 4);
+});
+
+test("with ci: all a green set is answered once the grace has passed", async () => {
+  const w = world([view([run("ci", "lint", "COMPLETED", "SUCCESS", T1)])], "all");
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 0);
+  assert.ok(w.minutes() >= 0);
+});
+
+test("malformed gh answers are exit 2, never a throw", async () => {
+  for (const out of ["{}", "null", "[]", "not json", JSON.stringify({ state: "OPEN" }), JSON.stringify({ state: "OPEN", headRefOid: H1, statusCheckRollup: "x" })]) {
+    const w = world([{ statusCheckRollup: [] }]);
+    const r = await prWaitCommand(w.root, ["7"], { ...w.opts, gh: () => ({ status: 0, stdout: out, stderr: "" }) });
+    assert.equal(r.code, 2, out);
+  }
+});
+
+test("with ci names only those checks count; an unrelated failing bot status changes nothing", async () => {
+  const w = world([{ statusCheckRollup: [...green, { context: "bot/size", state: "FAILURE", targetUrl: "" }] as unknown as Check[] }]);
+  const r = await prWaitCommand(w.root, ["7"], w.opts);
+  assert.equal(r.code, 0);
+  assert.ok(!r.stdout.includes("bot/size"));
+  const slow = world([{ statusCheckRollup: [...green, { context: "bot/size", state: "PENDING", targetUrl: "" }] as unknown as Check[] }]);
+  assert.equal((await prWaitCommand(slow.root, ["7"], slow.opts)).code, 0);
+});
+
+test("a cancelled check is a failure: exit 1", async () => {
+  const w = world([{ statusCheckRollup: [done(NAMES[0]!, "CANCELLED"), done(NAMES[1]!, "SUCCESS")] }]);
+  assert.equal((await prWaitCommand(w.root, ["7"], w.opts)).code, 1);
+});

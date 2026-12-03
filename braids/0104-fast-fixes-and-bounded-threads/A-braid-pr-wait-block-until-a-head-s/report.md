@@ -5,7 +5,10 @@
 - `braid pr wait <number> [--head <sha>] [--timeout <minutes>]` (`src/commands/pr-wait.ts`, wired in `src/cli.ts`): blocks until every check on the PR's head has finished, prints one line per check (name, conclusion, link), and exits 0 green, 1 a check failed (only after all finished), 2 no answer, 3 timeout (default 20 minutes; names what still runs), 4 head moved (both heads printed).
 - Exit 2 covers a closed or merged PR, a `gh` error, and a `ci` name from `BRAID.md` that never reports within 5 minutes (with `ci: all` or no names: no check at all within 5 minutes).
 - It reads with one `gh pr view --json state,headRefOid,statusCheckRollup` per 15 s poll; never merges, re-runs or comments. `braid pr` with another subcommand prints the usage.
-- `test/pr-wait.test.ts`: 12 tests with `gh` faked.
+- Checks are keyed by workflow and name (status contexts by context), so two workflows' `test` are two checks. The newest run of a check wins, a queued re-run (no or zero `startedAt`) counts as newest, so an old failure never ends the wait.
+- With `ci` names only those checks count; an unrelated bot status changes nothing. With `ci: all` or no names a finished set gets braid wait's 2-minute start grace before it reads as green (a failure is answered at once). A cancelled check counts as failed (exit 1), said in the help and docs row.
+- A malformed `gh` answer (`{}`, `null`, no `headRefOid`, bad rollup) is exit 2.
+- `test/pr-wait.test.ts`: 21 tests with `gh` faked.
 
 ## Why
 
@@ -20,7 +23,7 @@ Agents that can't watch a PR (fix coordinators, workers) slept and polled in a t
 
 ## Verified
 
-- Gate: `npm run verify` exit 0, 1029 tests, 1028 pass, 0 fail, 1 skipped (Windows, this checkout, after merging `origin/main`).
+- Gate (after review round 1): `npm run verify` exit 0, 1038 tests, 1037 pass, 0 fail, 1 skipped (Windows, this checkout, after merging `origin/main`).
 - New tests fail when wrong: with `code: failed ? 1 : 0` in the built file changed to always 0, `node --test test/pr-wait.test.ts` gave 11 pass, 1 fail (log: Measured, 2026-12-03); rebuilt, 12 pass.
 - Windows and Ubuntu: the PR's two `verify` CI jobs (see the PR checks).
 

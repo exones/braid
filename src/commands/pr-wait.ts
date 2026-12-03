@@ -11,6 +11,8 @@ import { parse, str } from "./edit.js";
 const POLL_MS = 15_000;
 /** How long a check named in `ci` may stay unreported before the wait gives up on it. */
 const START_MS = 5 * 60_000;
+/** With no `ci` names: how long after the first check started (or after a new one appeared) a finished set may still grow, as in `braid wait`. */
+const GRACE_MS = 2 * 60_000;
 const DEFAULT_MINUTES = 20;
 
 export interface PrWaitOptions {
@@ -31,6 +33,7 @@ const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 interface Rollup {
   readonly __typename?: string;
   readonly name?: string;
+  readonly workflowName?: string;
   readonly context?: string;
   readonly status?: string;
   readonly conclusion?: string;
@@ -52,22 +55,33 @@ interface Check {
   readonly url: string;
 }
 
-/** One entry per check name (the newest run when a name repeats), both check runs and commit statuses. */
+/** When a run started; a queued re-run has none (or GitHub's zero date), and counts as the newest. */
+function startedOf(r: Rollup): number {
+  const t = Date.parse(r.startedAt ?? "");
+  return Number.isNaN(t) || /^0001-/.test(r.startedAt ?? "") ? Number.POSITIVE_INFINITY : t;
+}
+
+/**
+ * One entry per check (workflow and name for a check run, the context for a commit status), the newest run when
+ * one repeats (a re-run replaces the older run, even while it is queued; on a tie the later entry). Both check runs and commit statuses.
+ */
 function checksOf(rollup: readonly Rollup[]): Check[] {
-  const byName = new Map<string, Rollup>();
+  const byKey = new Map<string, Rollup>();
   for (const r of rollup) {
     const name = r.name ?? r.context ?? "";
-    const old = byName.get(name);
-    if (name !== "" && (old === undefined || Date.parse(r.startedAt ?? "") >= Date.parse(old.startedAt ?? ""))) {
-      byName.set(name, r);
+    const key = r.context !== undefined && r.name === undefined ? `status/${r.context}` : `${r.workflowName ?? ""}/${name}`;
+    const old = byKey.get(key);
+    if (name !== "" && (old === undefined || startedOf(r) >= startedOf(old))) {
+      byKey.set(key, r);
     }
   }
-  return [...byName].map(([name, r]) => {
+  return [...byKey.values()].map((r) => {
+    const name = r.name ?? r.context ?? "";
     const url = r.detailsUrl ?? r.targetUrl ?? "";
     if (r.status === undefined && r.conclusion === undefined) {
       // A commit status: its state is the answer.
       const s = (r.state ?? "PENDING").toUpperCase();
-      return { name, url, shown: s, result: s === "PENDING" || s === "EXPECTED" ? "pending" : PASSED.has(s) ? "passing" : "failing" } as Check;
+      return { name, url, shown: s.toLowerCase(), result: s === "PENDING" || s === "EXPECTED" ? "pending" : PASSED.has(s) ? "passing" : "failing" } as Check;
     }
     if ((r.status ?? "COMPLETED").toUpperCase() !== "COMPLETED") {
       return { name, url, shown: (r.status ?? "").toLowerCase(), result: "pending" } as Check;
@@ -75,6 +89,25 @@ function checksOf(rollup: readonly Rollup[]): Check[] {
     const c = (r.conclusion ?? "").toUpperCase();
     return { name, url, shown: c.toLowerCase(), result: PASSED.has(c) ? "passing" : "failing" } as Check;
   });
+}
+
+/** The view `gh` gave, or null when it isn't the shape the wait reads. */
+function viewOf(text: string): View | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const o = v as Partial<View> | null;
+  if (typeof o !== "object" || o === null || typeof o.state !== "string" || typeof o.headRefOid !== "string" || o.headRefOid === "") {
+    return null;
+  }
+  const roll = o.statusCheckRollup;
+  if (roll !== null && roll !== undefined && !Array.isArray(roll)) {
+    return null;
+  }
+  return { state: o.state, headRefOid: o.headRefOid, statusCheckRollup: (roll ?? []).filter((r) => typeof r === "object" && r !== null) };
 }
 
 const line = (c: Check) => `${c.name}: ${c.shown}${c.url === "" ? "" : ` ${c.url}`}`;
@@ -103,17 +136,17 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
   const start = now();
   const until = start + minutes * 60_000;
   const same = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
+  const known = new Set<string>();
+  let grewAt = 0;
   for (;;) {
     const r = run(root, ["pr", "view", number, "--json", "state,headRefOid,statusCheckRollup"]);
     if (r.error !== undefined || r.status !== 0) {
       const why = (r.error?.message ?? r.stderr).trim().split("\n")[0] ?? "";
       return { code: 2, stdout: `no answer: gh could not read PR #${number}: ${why}\n` };
     }
-    let view: View;
-    try {
-      view = JSON.parse(r.stdout) as View;
-    } catch {
-      return { code: 2, stdout: `no answer: gh gave no JSON for PR #${number}\n` };
+    const view = viewOf(r.stdout);
+    if (view === null) {
+      return { code: 2, stdout: `no answer: gh gave no usable answer for PR #${number}\n` };
     }
     if (view.state !== "OPEN") {
       return { code: 2, stdout: `no answer: PR #${number} is ${view.state.toLowerCase()}\n` };
@@ -123,7 +156,16 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
     if (!same(head, pinned)) {
       return { code: 4, stdout: `head moved: waited on ${pinned}, PR #${number} is now at ${head}\n` };
     }
-    const checks = checksOf(view.statusCheckRollup ?? []);
+    // With `ci` names only those checks count (as in `braid wait` and `accept`); an unrelated bot status doesn't.
+    const checks = checksOf(view.statusCheckRollup ?? []).filter((c) => names.length === 0 || names.includes(c.name));
+    // Without names every reported check counts, so a green set stays open to a late check for the start grace.
+    const fresh = checks.map((c) => c.name).filter((n) => !known.has(n));
+    if (fresh.length > 0) {
+      const starts = (view.statusCheckRollup ?? []).map(startedOf).filter(Number.isFinite);
+      const first = starts.length === 0 ? Number.POSITIVE_INFINITY : Math.min(...starts);
+      grewAt = known.size === 0 && first <= now() ? first : now();
+      fresh.forEach((n) => known.add(n));
+    }
     const notReported = names.filter((n) => !checks.some((c) => c.name === n));
     const pending = checks.filter((c) => c.result === "pending");
     const t = now();
@@ -131,7 +173,8 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
       const what = notReported.length > 0 ? notReported.join(", ") : "any check";
       return { code: 2, stdout: `no answer: ${what} never reported on ${head.slice(0, 7)} within 5 minutes\n` };
     }
-    if (pending.length === 0 && notReported.length === 0 && checks.length > 0) {
+    const settled = names.length > 0 || t >= grewAt + GRACE_MS;
+    if (pending.length === 0 && notReported.length === 0 && checks.length > 0 && (settled || checks.some((c) => c.result === "failing"))) {
       const failed = checks.some((c) => c.result === "failing");
       return { code: failed ? 1 : 0, stdout: `${checks.map(line).join("\n")}\n${failed ? "failed" : "green"} at ${head.slice(0, 7)} on PR #${number}\n` };
     }
@@ -139,6 +182,7 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
       const parts = [
         pending.length > 0 ? `still running: ${pending.map((c) => c.name).join(", ")}` : "",
         notReported.length > 0 ? `not started: ${notReported.join(", ")}` : "",
+        pending.length === 0 && notReported.length === 0 && checks.length > 0 ? "waiting for more checks to appear (start grace)" : "",
         checks.length === 0 && notReported.length === 0 ? "no check yet" : "",
       ].filter((p) => p !== "");
       return { code: 3, stdout: `timeout after ${minutes} minutes at ${head.slice(0, 7)} on PR #${number}; ${parts.join("; ")}\n` };
