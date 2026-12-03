@@ -22,6 +22,22 @@ import { UsageError } from "./braids.js";
 export interface Sources {
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
+  /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
+  readonly t3Limit?: number;
+}
+
+/** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
+export const T3_LIMIT_MS = 60_000;
+
+/** `read`, or T3 as unavailable when it doesn't finish in `ms`. */
+function withinLimit(read: Promise<T3>, ms: number): Promise<T3> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<T3>((resolve) => {
+    timer = setTimeout(() => resolve({ status: { state: "unavailable", reason: `T3 didn't answer within ${ms / 1000} s` }, threads: new Map() }), ms);
+    timer.unref();
+  });
+  read.catch(() => {});
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -113,7 +129,7 @@ export async function read(root: string, number: string, command: string, src: S
     {
       braids: () => loadLiveBraids(root),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0),
-      t3: () => (reuse === undefined ? readT3(root, { run: src.t3 ?? runT3 }) : Promise.resolve(reuse.t3)),
+      t3: () => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3 ?? runT3 }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: (g) => readSignals(root, g),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
@@ -301,6 +317,13 @@ export function notReady(w: World, s: StrandCard): string | null {
 export async function nextCommand(root: string, args: readonly string[], src: Sources = {}): Promise<string> {
   const number = braidNumber(args, "next");
   const w = await read(root, number, "next", src);
+  if (w.card.strands.length === 0) {
+    // A story has no strands to start; it is the item itself, so say where it stands instead of "all strands done".
+    const pr = w.card.pr === null ? "no PR" : `PR #${w.card.pr.number} ${w.card.pr.state}`;
+    return `none: ${number} is a story (no strands); status ${w.card.status}, ${pr}
+${unreadable(w, true)}${freshness(root)}
+`;
+  }
   const notes: string[] = [];
   for (const s of w.card.strands) {
     if (s.lane === "Done") {
