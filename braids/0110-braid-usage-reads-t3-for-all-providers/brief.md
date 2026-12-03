@@ -54,14 +54,21 @@ Expected size: about 400 lines in 6-8 files, tests included.
 
 ## Completion
 
-- [ ] `braid usage` reads T3's per-thread usage for all providers (the official source if one exists, else the database read-only) and shows per thread: title, provider and model, turns, tokens by kind, context now and max, share, cache TTL and warm, the >300k flag; `--source auto|t3|claude` works and the first line names the source; a missing, changed or locked database falls back to the transcripts with `T3 usage unavailable: <reason>` and never crashes
+- [x] `braid usage` reads T3's per-thread usage for all providers (the official source if one exists, else the database read-only) and shows per thread: title, provider and model, turns, tokens by kind, context now and max, share, cache TTL and warm, the >300k flag; `--source auto|t3|claude` works and the first line names the source; a missing, changed or locked database falls back to the transcripts with `T3 usage unavailable: <reason>` and never crashes
   Proof: a test file (for example `test/usage-t3.test.ts`) with a fixture SQLite database built in a temp folder with the same tables and payload shape: the normal case, a changed or missing field, a missing table or file, and a locked or busy database (another connection holding a write lock); one run against the fixture, its output in report.md's Verified section.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, with the temporary marking in `--help`, `docs/cli.md`, the module comment and a `docs/decisions.md` entry, or report.md says why one is not affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, with the temporary marking in `--help`, `docs/cli.md`, the module comment and a `docs/decisions.md` entry, or report.md says why one is not affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections, and step 1's finding (official source or not) prominent; a surprises-only log in the same PR
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections, and step 1's finding (official source or not) prominent; a surprises-only log in the same PR
   Proof: report.md and the log in the PR.
+
+## Plan
+
+1. Official source: checked the T3 MCP tool list and schemas (thread list and read, environment read), braid's own T3 client and docs, and the `t3` CLI (not installed here). None exposes contextUsage or tokenUsage, so the database route.
+2. `src/usage/t3db.ts` (temporary, marked): read-only `node:sqlite`, 2 s busy timeout, row cap 5000, finds the time column with `PRAGMA table_info`, parses only the named payload fields, returns threads or an unavailable reason.
+3. `src/commands/usage.ts`: `--source auto|t3|claude`, the first line names the source, T3 rendering and `--json` (`source` field), fallback to transcripts with `T3 usage unavailable: <reason>` on stderr.
+4. Tests in `test/usage-t3.test.ts` on a temp fixture database; the existing usage tests point at a missing database. Docs: `docs/cli.md`, the help in `src/cli.ts`, `docs/decisions.md` (D0110.1) and its history line.
 
 ## Autonomy
 
