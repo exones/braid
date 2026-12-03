@@ -21,6 +21,8 @@ Also decided (curly-blanket-n836, A): a skill line saying the worker runs the ga
 
 Ideas 2026-11-29-bii6 (ask refuses local details) and 2026-11-29-d2ri (clean sweeps more) stay in the inbox. bii6 overlaps 0093 and 0092's rules-into-code step.
 
+Also decided (the user, 2026-12-03): **a question a coordinator puts to its PM goes straight to the PM's thread, not through the board.** The board is for the user. The record is still written by code for the trail, without a separate wake. Only questions that need the user go on the board; they are batched, and the user gets a notification. Today the PM's answers travel through board hops, and the waiting between hops is where the time goes.
+
 Order: after 0084 (done) and P31. This is an outline; its coordinator plans it when its turn comes.
 
 ## Working at the end
