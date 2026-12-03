@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-03T07:54:51.673Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T07:56:23.829Z",
+      "by": "pm",
+      "text": "A. Approve the changes",
+      "reason": "Follows the user's direction of 2026-12-02 (targeted runs locally, CI runs the full suite on every PR); the BRAID.md line in 0087/D stays the user's merge with the final PR"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T07:56:23.831Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
