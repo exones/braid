@@ -4,8 +4,8 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: held
-hold: "2026-12-03 the user: hold all for emergency work on reducing usage; only the usage fast lanes run"
+state: running
+hold:
 
 next: "0087 (lighter local gates) fresh session launches 0087/B; then 0093, 0086, 0089 one at a time on the user's go; #456 waits for the user"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03 20:00Z: the user: "unhold the program, just formally". Programme state running, hold cleared. The other braids keep their own board holds; each is resumed one at a time on the user's go (0093, 0086, 0089, 0085 next).
 - 2026-12-03 19:50Z: P33 · 0087: 0087/A (quick gate runs only the affected tests) merged into the braid branch (#442 at 20b23692, two review rounds, CI green); leftovers 9zvj, gspj, 7lav, jc5g. Hand-off at 1cc4f1e5; fresh coordinator session started; next 0087/B (test repos clean up, pinned git settings). Idea 4fur: the board shows 0087 under the programme hold line though it was resumed.
 - 2026-12-03 19:00Z: P33 · 0087 hand-off at 17be4025 (handoffs/2026-12-03T1842Z-resume.md); fresh coordinator session started with the plan extension (gate: worker / braid, CI waited on for every PR, BRAID.md change in the final PR for the user's merge). #442 (0087/A quick gate) green on both OSes at 4bb10979, review next.
 - 2026-12-03 18:50Z: PM resumed in its own thread with a fresh context from handoffs/2026-12-03T1840Z-after-fast-lanes.md (self-restart worked). Hold lifted for P33 · 0087 only (the user's go): `braid resume 0087`; its coordinator asked to write its hand-off now; the fresh session gets gate: worker / braid. The rest stays held; #456 waits for the user.
