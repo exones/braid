@@ -220,6 +220,8 @@ export interface BoardData {
   readonly problems: readonly Problem[];
   /** Why `.braid/pauses.json` was read as no pauses (or some left out); null when it read cleanly or is missing. */
   readonly pausesNote: string | null;
+  /** Warnings that do not make the project not ready (docs/board.md, "Claude wait settings"); empty when there are none. */
+  readonly warnings: readonly string[];
   /** Each provider's reading and chip state against its threshold (docs/board.md, "Provider limits"); null when not read. */
   readonly limits: LimitsView | null;
 }
@@ -955,7 +957,7 @@ export function withUnblocks(braids: readonly Braid[], gh: Github, sig: Signals)
   return { ...sig, unblocks: (r) => unblocksOf(r, facts, open) };
 }
 
-export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), ctx: StartContext = NO_START, inbox: InboxData = NO_INBOX, problems: readonly Problem[] = [], limits: LimitsView | null = null): { readonly board: BoardData; readonly alarms: readonly Alarm[] } {
+export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), ctx: StartContext = NO_START, inbox: InboxData = NO_INBOX, problems: readonly Problem[] = [], limits: LimitsView | null = null, warnings: readonly string[] = []): { readonly board: BoardData; readonly alarms: readonly Alarm[] } {
   const ideas = inbox.ideas.map((i) => {
     const c = ideaPlanning(t3, i.id);
     return c === null ? i : { ...i, planning: { link: c.link } };
@@ -966,7 +968,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const cards: BraidCard[] = carded.map(({ alarms: _seen, ...card }) => card);
   const programmes = toProgrammes(repo, sig.plans ?? [], cards, t3, full, gh, alarms);
   const tags = programmeOfBraid(programmes);
-  const board: BoardData = { repo, lanes: LANES, github: gh.status, t3: t3.status, braids: cards.map((c) => ({ ...c, programme: tags.get(c.id) ?? null })), programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, limits };
+  const board: BoardData = { repo, lanes: LANES, github: gh.status, t3: t3.status, braids: cards.map((c) => ({ ...c, programme: tags.get(c.id) ?? null })), programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
   return { board, alarms };
 }
 
