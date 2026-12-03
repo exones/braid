@@ -86,6 +86,7 @@ limits:
   weekly: 90    # pause at this percent of a weekly window
   buffer: 5     # minutes after the reset until work resumes
   stale: 10     # minutes after which a cache reading is unknown
+  resumeGap: 3  # minutes between two agents' resumes when a window reopens (the board's timer; 0 = no gap)
 ```
 
 ## Pauses

@@ -55,21 +55,27 @@ Expected size: about 300 to 450 lines in 6 to 9 files, most of it tests. If it t
 
 ## Completion
 
-- [ ] Staggered resume: due agents are resumed one per gap, first at once, the gap configurable, order kept across a restart
+- [x] Staggered resume: due agents are resumed one per gap, first at once, the gap configurable, order kept across a restart
   Proof: unit tests with a fake clock: three paused agents due at once get their texts at 0, 3 and 6 minutes and not before; a custom gap is honoured; a restart mid-queue doesn't resend or skip. They fail on today's code.
-- [ ] A held braid gets no resume text and no notices until `braid resume`, then exactly one combined message per thread
+- [x] A held braid gets no resume text and no notices until `braid resume`, then exactly one combined message per thread
   Proof: unit test: an ack, an answer recorded elsewhere and an FYI on a held braid send nothing; after resume the thread gets one message holding all three. Fails on today's code (separate sends).
-- [ ] Notices to one thread within the window go as one message; one with no recent message goes at once
+- [x] Notices to one thread within the window go as one message; one with no recent message goes at once
   Proof: unit tests with a fake clock: first notice sent at once; two more within 2 minutes sent together at the window's end; a notice after the window sent at once.
-- [ ] A send that fails stays pending and is retried, now also for a combined message
+- [x] A send that fails stays pending and is retried, now also for a combined message
   Proof: the existing pending and retry tests pass unchanged; a new test fails the combined send once and sees it delivered, once, on the next refresh.
-- [ ] The braid-pm skill says every PM hold is recorded with `braid pause --hold`
+- [x] The braid-pm skill says every PM hold is recorded with `braid pause --hold`
   Proof: the diff of `.agents/skills/braid-pm/SKILL.md`: one line in "Hold".
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, and `docs/decisions.md` has D0108.1
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, and `docs/decisions.md` has D0108.1
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written (Impact, Verified, Assumed or not checked), and a surprises-only log
+- [x] report.md written (Impact, Verified, Assumed or not checked), and a surprises-only log
   Proof: report.md and the log in the PR.
 
 Tests never touch port 7800, the real `~/.braid`, real T3 threads, the real `braid-requests` or `braid-inbox` branches, or drive F:.
+
+## Plan
+
+- `src/board/notices.ts`: a notice gate wrapping the T3 runner the notice senders use (wake, answers, reminders, nudges, limit resume, page answer/retry): a `thread send` is queued and answers `queued`; `flush` at the end of each refresh sends one combined message per thread whose 2-minute window is closed; the senders treat `queued` as "not yet" and ask again, then are answered "sent" for what the combined message carried.
+- `src/board/steerer.ts`: timer, early and gone resumes take one record per `limits.resumeGap` (new `limits:` key, default 3); failed-send retries and by-hand resumes are not gated.
+- Docs, D0108.1, the braid-pm Hold line, tests in `test/board-notices.test.ts` and `test/board-steer.test.ts`.

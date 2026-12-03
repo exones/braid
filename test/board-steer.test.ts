@@ -952,3 +952,113 @@ test("a braid that turns Done during a pause loses its board record with no send
   assert.match(t3.texts()[0]?.input ?? "", /Paused braid: 0071\./);
   assert.deepEqual(t3.resumes(), []);
 });
+
+// ---- 0108: the window reopens: the board's timer resumes one record per gap, not all at once.
+
+/** Three braids paused for claude, resume time passed at `late`, one worker each; the reading shows the window open again. */
+function queued(root: string, caches: string, gapLine = ""): string[] {
+  if (gapLine !== "") {
+    const file = join(root, "BRAID.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace("---\nmain: main\n", `---\nmain: main\nlimits:\n${gapLine}\n`));
+  }
+  cache(caches, "codex", 20, NOW);
+  const threadsOf = ["w-0070", "w-0071", "w-0072"];
+  ["0070", "0071", "0072"].forEach((braid, i) => boardRecord(root, braid, later(-60), [{ thread: threadsOf[i] as string, kind: "worker", item: braid }]));
+  return threadsOf;
+}
+const resumed = (t3: ReturnType<typeof fakeT3>) => t3.resumes().map((c) => c.args[2]);
+
+test("three agents due at once are resumed at 0, 3 and 6 minutes, one per gap, in the records' order; the rest stay paused", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches);
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false);
+  const step = async (min: number) => {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    cache(caches, "codex", 20, clock.now);
+    await bd.tick();
+    return resumed(t3);
+  };
+  assert.deepEqual(await step(0), [a], "the first at once");
+  assert.deepEqual(await step(1), [a]);
+  assert.deepEqual(await step(2.9), [a], "not before the gap");
+  assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0071", "0072"]);
+  assert.deepEqual(await step(3), [a, b]);
+  assert.deepEqual(await step(5), [a, b]);
+  assert.deepEqual(await step(6), [a, b, c]);
+  assert.deepEqual(records(root), []);
+});
+
+test("limits.resumeGap in BRAID.md sets the gap; 0 resumes one per refresh", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches, "  resumeGap: 1");
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false);
+  const step = async (min: number) => {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    await bd.tick();
+    return resumed(t3);
+  };
+  assert.deepEqual(await step(0), [a]);
+  assert.deepEqual(await step(0.5), [a]);
+  assert.deepEqual(await step(1), [a, b]);
+  assert.deepEqual(await step(2), [a, b, c]);
+});
+
+test("a restart mid-queue resends nothing and skips no one; the next record is taken at its first refresh", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches);
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  cache(caches, "claude", 40, clock.now);
+  await board(root, caches, t3, clock, threads, false).tick();
+  assert.deepEqual(resumed(t3), [a]);
+  clock.now = later(1);
+  cache(caches, "claude", 40, clock.now);
+  const after = board(root, caches, t3, clock, threads, false);
+  await after.tick();
+  assert.deepEqual(resumed(t3), [a, b], "a new board has no gap to wait for: the record's own order stays");
+  clock.now = later(4);
+  cache(caches, "claude", 40, clock.now);
+  await after.tick();
+  assert.deepEqual(resumed(t3), [a, b, c]);
+});
+
+test("a send that fails has had its turn: the next record is resumed after the gap, and the failed one is retried at each refresh", async () => {
+  const { root, caches } = project();
+  const [a, b] = queued(root, caches);
+  const t3 = fakeT3({ failSend: new Set([a as string]) });
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.equal(records(root).find((r: { braid: string }) => r.braid === "0070")?.resuming?.failedSince != null, true, "pending on the record");
+  clock.now = later(3);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.deepEqual(resumed(t3), [a, a, b], "the failed one retried, the next record after the gap");
+  clock.now = later(3.5);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.deepEqual(resumed(t3), [a, a, b, a], "the retry doesn't wait for the gap");
+});
+
+test("Resume now is not held back by the gap", async () => {
+  const { root, caches } = project();
+  const [a, b] = queued(root, caches);
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  cache(caches, "claude", 40, clock.now);
+  const bd = board(root, caches, t3, clock, threads, false);
+  await bd.tick();
+  await resumeAction(root, () => clock.now)({ braid: "0072" });
+  clock.now = later(1);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.deepEqual(resumed(t3), [a, "w-0072"]);
+  assert.ok(b);
+});

@@ -15,6 +15,7 @@ import { readWorkingTree } from "../braids/worktree.js";
 import { apiBraids, apiGithub, apiPanelSignals, apiPanelTree, apiPlans, apiSignals, apiT3, apiTree, DEMO_START, demoBraids, demoGithub, demoInbox, demoLimits, demoPlans, demoProblems, demoShown, demoT3, demoTree, EMPTY_INBOX, notesProblems } from "../board/demo.js";
 import { combine, projectInfo, projectsParam, tagProgrammes, type Held } from "../board/combined.js";
 import { feed, READ_TIMEOUT_MS, type Feed, type Good } from "../board/feed.js";
+import { noticeGate, type NoticeGate } from "../board/notices.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
@@ -591,7 +592,7 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
   };
 }
 
-export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub): Sources {
+export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
@@ -623,7 +624,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     readiness: (github) => readinessAsync(root, github, working ?? readTree()),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, notices?.run ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.run ?? t3, undefined, () => lastT3) };
   return src;
 }
 
@@ -1525,12 +1526,16 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // hold stop the braid's working threads first (0080/E). One hub: one live list per refresh, one set of event readers.
   let signedIn: BoardSignIn | undefined;
   const hub = boardT3({ client: () => signedIn?.client() ?? null, ready: () => signedIn?.read() ?? Promise.resolve() });
+  // The board's notices to one thread go out as one message per window (src/board/notices.ts).
+  const notices = noticeGate(t3, { warn: (l) => void process.stderr.write(`braid board: ${l}\n`) });
   const steer = pausing
     ? steerer({
         t3,
+        notices: notices.run,
+        flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(waker(t3), reminder(t3), nudger(t3)),
+        wake: steps(waker(notices.run), reminder(notices.run), nudger(notices.run)),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {
@@ -1555,7 +1560,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   };
   let served: Sources | Roster;
   if (!several) {
-    served = printing("", act(titleRepoName(root), root, { ...repoSources(root, gh, t3, hub), notify: notifierOf(root) }));
+    served = printing("", act(titleRepoName(root), root, { ...repoSources(root, gh, t3, hub, notices), notify: notifierOf(root) }));
   } else if (demo) {
     const members = demoMembers(t3Down, notReady).filter((m) => only === undefined || m.name === only).map((m) => ({ ...m, src: printing(m.name, m.src) }));
     served = () => members;
@@ -1585,7 +1590,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         .filter((p) => only === undefined || p.name === only)
         .map((p) => {
           const key = `${p.name}\0${p.path}`;
-          const member = cache.get(key) ?? { name: p.name, src: ((s: Sources) => (first ? printing(p.name, s) : s))(act(p.name, p.path, withNotify(p, repoSources(p.path, gh, t3, hub)))) };
+          const member = cache.get(key) ?? { name: p.name, src: ((s: Sources) => (first ? printing(p.name, s) : s))(act(p.name, p.path, withNotify(p, repoSources(p.path, gh, t3, hub, notices)))) };
           next.set(key, member);
           return member;
         });

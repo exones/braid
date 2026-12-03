@@ -52,6 +52,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-03, user (through the PM; 0108): the board resumes paused agents one at a time, 3 minutes apart (`limits.resumeGap`), and sends a thread at most one notice message per 2 minutes, the first at once and followers together; a held braid hears nothing until it is resumed; the PM records every hold with `braid pause --hold`. D0108.1.
 - 2026-11-30, user (0091, programme pm/autonomous-dev-machine): code checks only what it can check deterministically, the brief's proof lines and the report's two sections; no lint over report words and no stale-log flag. Coordinator, logged in 0091: the cutoff is braid 0091, moved by `evidence-from` (a cutoff by date, a new brief key and checking only unfinished items were rejected). Adopted D0091.1.
 - 2026-11-30, user (0090, programme pm/autonomous-dev-machine): claims are measured or marked assumed or inferred, Completion boxes carry `Proof:` lines designed at planning, reports keep Verified and Assumed or not checked apart, logs hold labelled entries; adopted D0090.1. Documented in the braid skills and [the braids format](braids-format.md).
 - 2026-11-30, user (request tidy-violin-tjyj): every request and handover carries context, except a wait. Adopted D-request-context; D119 and D127 updated.
