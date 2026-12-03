@@ -32,7 +32,7 @@ Expected size: about 300 lines in 6-8 files, tests included.
 - `src/cli.ts`: register the command and its usage line.
 - `test/usage.test.ts` (new): fixture transcripts written to a temp folder with `CLAUDE_CONFIG_DIR` pointing at it, never the real `~/.claude`. Cover: duplicate message ids counted once, a subagent file counted toward its session, an old file skipped by mtime (set with `fs.utimesSync`), a session over 300k marked, an unknown thread, and the total line. Made-up ids only.
 - `docs/cli.md` and `README.md`: the command where commands are listed.
-- `.agents/skills/braid-pm/SKILL.md`: exactly one line, such as "Run `braid usage --since 24h` once a day, with the daily hand-off, and after a surprising jump in usage." Nothing else in skills.
+- `.agents/skills/braid-pm/SKILL.md`: exactly one line, such as "Run `braid usage --since 12h` about every 12 hours, with the hand-off, and after a surprising jump in usage." (user decision of 2026-12-03, relayed by the PM: twice a day, not once; the command's default `--since` stays 24h) Nothing else in skills.
 
 ## Already decided
 

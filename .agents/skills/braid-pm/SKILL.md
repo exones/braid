@@ -90,7 +90,7 @@ Either way, the `braid ask` text is the board's one-line short version and never
 
 Send a digest in chat, and push what waits in one line (no repository details: the topic may be public) with `braid notify send "<line>" --thread <your thread id> --programme <slug>`, when three braids finished since the last, after five of your decisions, or when nothing can run until the user acts; never one per braid. It holds: braids done, running and next; your decisions since the last (one line each, with the braid); live checks that couldn't run; and, where `main` is the user's, the PRs ready to merge and those not fully checked, with their heads. Its summary goes in the plan's `digest` (`<HH:MM> · <n> done · <n> running · <n> PM decisions`); the board shows it. When the user says to merge, send each coordinator `The user asks: merge #<n> at <head>.` quoting the user: the user's merge on request, your only way to pass on a merge into a `main` the user keeps.
 
-Run `braid usage --since 24h` once a day, with the daily hand-off, and after a surprising jump in usage.
+Run `braid usage --since 12h` about every 12 hours, with the hand-off, and after a surprising jump in usage.
 
 ## Checking the result live
 
