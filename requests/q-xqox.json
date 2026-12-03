@@ -1,0 +1,25 @@
+{
+  "code": "q-xqox",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "After the reset: run 0087 first, then resume 0093, 0086 and 0089?",
+  "context": "The Claude weekly usage window reset on 2026-12-03 at 07:00. Before it, the user held braids 0093, 0086 and 0089 and kept 0087 (lighter local gates) for later; 0104 is running again.\n\n- 0087 (lighter local gates): a strand runs only targeted tests locally and relies on CI for the full suite; reviewers rely on CI too (that part merged in #439). Running it first makes every later strand's gate faster.\n- 0093 (nothing personal in what agents publish): cleans private identifiers out of files already in the repo and adds the rule to the skills. No history rewrite (recommended).\n- 0086 (board lanes, Held lane) and 0089 (braid website): planned, held.\n\nRunning 0104 and 0087 together is within the limit of braids in flight.",
+  "options": [
+    "0087 now; then 0093, 0086 and 0089 one at a time as slots free",
+    "0087, 0093, 0086 and 0089 all now",
+    "Keep them held"
+  ],
+  "words": "wooden bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T06:20:29.159Z",
+      "by": "pm"
+    }
+  ]
+}
