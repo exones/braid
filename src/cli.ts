@@ -15,6 +15,7 @@ import { projectsCommand } from "./commands/projects.js";
 import { ProjectsFileError } from "./projects/list.js";
 import { GitError } from "./braids/numbers.js";
 import { LockError } from "./braids/requests.js";
+import { handoffCommand } from "./commands/handoff.js";
 import { listBraids, listOpen, titleCommand, UsageError, viewItem } from "./commands/braids.js";
 import { ImportRefusal, importBacklog } from "./backlog/import.js";
 import { logEntry, reportItem } from "./commands/logs.js";
@@ -50,6 +51,7 @@ export function helpText(version: string): string {
     "  new <title>                 Create a braid with the next free number",
     "  strand new <braid> <title>  Create a strand with the next free letter",
     "  title <id> --role <role>    Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review or research)",
+    "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
     "  edit <id>                   Change --status, --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
@@ -123,7 +125,7 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "resume", "decisions", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "resume", "decisions", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
 
 function dispatch(command: string, args: readonly string[], cwd: string, root: string): string | Said {
   switch (command) {
@@ -222,6 +224,8 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
     }
     case "title":
       return titleCommand(root, args);
+    case "handoff":
+      return handoffCommand(root, args);
     case "edit":
       return editItem(root, args);
     case "log":

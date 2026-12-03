@@ -51,17 +51,17 @@ Expected size: about 150 lines in 6 to 8 files.
 
 ## Completion
 
-- [ ] `braid title <n> --role <role>` works for a braid whose folder exists only on its braid branch
+- [x] `braid title <n> --role <role>` works for a braid whose folder exists only on its braid branch
   Proof: a new test in a temporary repo with the braid folder only on `braid/<n>-<slug>` fails before the change (`no item`) and passes after.
-- [ ] `braid next <n>` finishes for a branch-only story and a branch-only goal, and says the right thing for a story
+- [x] `braid next <n>` finishes for a branch-only story and a branch-only goal, and says the right thing for a story
   Proof: new tests with a timeout on each; the hang's cause measured (per-phase timings, before and after, in report.md's Verified) or, if it doesn't reproduce, said so under Assumed or not checked with the bound added.
-- [ ] `braid handoff <n>` prints the newest hand-off of a branch-only braid from the main checkout
+- [x] `braid handoff <n>` prints the newest hand-off of a branch-only braid from the main checkout
   Proof: a new test with two hand-off files on the braid branch and none in the working tree prints the newer one and its branch; a run of the built CLI on this checkout for a braid with a hand-off (or the test's repo) in the log.
-- [ ] A fresh session can read its hand-off from the message alone on the main checkout
+- [x] A fresh session can read its hand-off from the message alone on the main checkout
   Proof: handoff.md's fresh-session message names only `braid handoff <n>` and the file name; the report shows the message text and the command's output for it.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged; `pwsh -NoProfile -File scripts/Test-DocsGate.ps1` passes.
-- [ ] The targeted tests pass (CI runs the full gate)
+- [x] The targeted tests pass (CI runs the full gate)
   Proof: the targeted test commands and their counts in report.md's Verified section; CI green on the PR head.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
