@@ -51,13 +51,13 @@ Wording only: change lines, don't add sections.
 
 ## Completion
 
-- [ ] The reviewer skill's re-check reviews only the delta since the reviewed head, checks earlier blocking findings against the code, repeats no earlier suggestions, widens only where the delta touches shared or relied-on code and says which and why; the blind pass and report lines stay consistent
+- [x] The reviewer skill's re-check reviews only the delta since the reviewed head, checks earlier blocking findings against the code, repeats no earlier suggestions, widens only where the delta touches shared or relied-on code and says which and why; the blind pass and report lines stay consistent
   Proof: the diff of the reviewer skill's re-check lines in report.md; `rg -n "judge the whole PR" .agents/skills` finds nothing.
-- [ ] The coordinator skill launches no reviewer for a new head with no file changes since the reviewed head, records that in the log and the handover, and says how `braid accept` takes that head
+- [x] The coordinator skill launches no reviewer for a new head with no file changes since the reviewed head, records that in the log and the handover, and says how `braid accept` takes that head
   Proof: the diff of the coordinator line; report.md cites the `done.ts` lines showing `--head` is compared only with the PR's current head (or a run showing it).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected; `D0122.1` is in `docs/decisions.md` with its history line
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected; `D0122.1` is in `docs/decisions.md` with its history line
   Proof: report.md lists each doc checked (from `rg -n -i "re-check" docs`) as updated or unchanged.
-- [ ] The docs gate and its Pester suite pass, and `braid check` prints `braids OK` (targeted checks; CI runs the full suite)
+- [x] The docs gate and its Pester suite pass, and `braid check` prints `braids OK` (targeted checks; CI runs the full suite)
   Proof: the commands and their summary lines in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
