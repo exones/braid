@@ -220,7 +220,7 @@ test("a BRAID.md with the nested docs key reads as before (0056)", async () => {
   assert.deepEqual(readStartContext(root), { main: "main", expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } });
 });
 
-test("an optional pm section with context-reset is accepted by readiness and braid check", () => {
+test("an optional pm section with context-reset is accepted by readiness (no problem)", () => {
   const withPm = GOOD.replace("models:", "pm:\n  context-reset: 12h\nmodels:");
   assert.notEqual(withPm, GOOD);
   assert.deepEqual(readiness(project({ ...ready(), "BRAID.md": withPm }), OK), []);

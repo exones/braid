@@ -3,10 +3,10 @@
 ## What changed
 
 - `BRAID.md` gets an optional `pm:` section with one key, `context-reset: <hours>h` (24h if absent), in the same section style as `ci:` (template and its note line) and in `docs/getting-started.md`'s key list.
-- braid-pm resets its context every `pm.context-reset` hours at its first quiet moment, by the hand-off method; `braid usage --since` follows the same rhythm. The coordinator resets at every strand border, or wave border with parallel strands (0011, planned), plus daily.
+- braid-pm resets its context every `pm.context-reset` hours at its first quiet moment, by the hand-off method; the value is whole hours with `h` (anything else counts as 24h); the PM's `braid usage --since 12h` check stays separate. The coordinator resets at every strand border, or wave border with parallel strands (0011, planned), plus daily.
 - Wording: the event is a context reset, the hand-off is the file and the method (`handoff.md`, `resuming.md`, `braids-format.md`, both SKILL.md files). File and folder names stay.
 - Decisions: D0116.1 added; D0106.1 reworded in place, its former row is in the history's "Former wording", with a dated decision-log line.
-- One test in `test/readiness.test.ts`: a BRAID.md with a `pm:` section passes readiness.
+- One test in `test/readiness.test.ts`: a BRAID.md with a `pm:` section raises no readiness problem (`braid check` itself was run by hand, see Verified).
 
 Why: one project's PM thread used about a quarter of its tokens (median context 377k) and wants a reset about every 12 hours; the daily rule was fixed.
 
