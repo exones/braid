@@ -15,10 +15,11 @@ Needs the user: none.
 ## Impact
 
 - `src/commands/usage.ts` and `braid usage` output: users are agents and the PM reading `braid usage`. The default `auto` now shows T3 threads when the database is readable, so the output format changes; `--source claude` keeps the old lines and adds a first `source:` line (and a `source` key in `--json`). `test/usage.test.ts` is updated for that line and passes a missing database path so it never reads a real one. No other code imports `usageCommand` except `src/cli.ts`, which only passes `process.stderr` through.
+- `.agents/skills/braid-pm/SKILL.md` (line 93): the PM runs `braid usage --since 12h` about every 12 hours; with the new default `auto` it now sees T3 threads of every provider, with a `source:` first line. The skill is not edited (skills change only on the user's request); its wording still holds.
 
 ## Verified
 
-- Targeted tests: `node --test test/usage-t3.test.ts test/usage.test.ts` gives 19 tests, 19 pass, 0 fail. The T3 file builds a temp SQLite fixture with the table names and payload shape and covers the normal case, `--json`, `--top`, `--since`, the source options, a changed field, a thread without context or title, a missing file, a missing table, a non-database file, a database held under `BEGIN EXCLUSIVE` by another connection, and `BRAID_T3_DB`.
+- Targeted tests: `node --test test/usage-t3.test.ts test/usage.test.ts` gave 19 tests, 19 pass, 0 fail at the first head; after fix round 1 it gives 24 tests, 24 pass, 0 fail (the reviewer's run at bb6c859c). The T3 file builds a temp SQLite fixture with the table names and payload shape and covers the normal case, `--json`, `--top`, `--since`, the source options, a changed field, a thread without context or title, a missing file, a missing table, a non-database file, a database held under `BEGIN EXCLUSIVE` by another connection, and `BRAID_T3_DB`.
 - One run on a fixture (made-up ids, Windows; never the real database), `BRAID_T3_DB=<fixture> braid usage`:
   ```
   source: T3 local database (temporary until T3 exposes usage; may break with a T3 update)

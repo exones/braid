@@ -138,6 +138,7 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 "Hold" or "pause" from the user: launch nothing, send `Hold from the user: <their words>` to every running coordinator (each follows its "Hold"), and record it:
 
 - `braid pause <number> --hold "<their words>" --thread <your thread id> --by pm` for each running braid, so the board shows it held and nothing of it escalates or pushes;
+- any hold of your own, not only the user's, is recorded the same way, never only by a message to a coordinator, so the board knows and sends it nothing (no resume text, no notices) until `braid resume`;
 - in the plan file, `state: held`, `hold: <ISO time> <their words>`, and a change-log line.
 
 "Go" lifts it: `braid resume <number>` for each braid you held, `state: running` and an empty `hold`, then `Go from the user: <their words>` to the coordinators. A pause for a provider's usage limit is the board's, "Provider limits" instead.
