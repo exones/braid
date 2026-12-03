@@ -2,7 +2,7 @@
 
 The coordinator now starts the independent reviewer when the worker reports an open PR, at that head, while CI runs. Acceptance needs a non-blocking review and green CI on the same head. A CI failure and blocking findings go to the worker at once, in one message and one fix round; the fix's head gets the usual re-check of the delta. Recorded as D0113.1.
 
-Changed: the braid skill ("Run an item" step 3, "Accept and hand over" steps 1 and 5), the workflow ("Tiers", "Checks and reports", Acceptance), braid-reviewer (CI may still run; don't wait), braid-worker (findings and failures in either order), getting-started and README, `docs/decisions.md` and the decision log. braid-pm had no review-after-green wording, so it is unchanged.
+Changed (round 1: D117 reworded, its former row in the history; every new head gets one re-check; the reviewer is launched once per head): the braid skill ("Run an item" step 3, "Accept and hand over" steps 1 and 5), the workflow ("Tiers", "Checks and reports", Acceptance), braid-reviewer (CI may still run; don't wait), braid-worker (findings and failures in either order), getting-started and README, `docs/decisions.md` and the decision log. braid-pm had no review-after-green wording, so it is unchanged.
 
 ## Impact
 
