@@ -42,6 +42,20 @@ Expected size: about 150 to 250 lines in 6 to 9 files.
 - **Tests:** `test/` node tests for `braid check --changed` on a fixture repository (temporary Git repo): a broken relative link in a changed brief fails naming it, a good one passes, an unchanged file with a broken link is not reported, a link inside a code span or fence is ignored, `--changed` without a base or with `--plan` is a usage error.
 - **Decisions:** a `D0114.1` row in `docs/decisions.md` per its Numbering paragraph, with its line in `docs/decisions-history.md`.
 
+## Change round 1 (the user's review, 2026-12-03)
+
+- **BRAID.md `ci` becomes a section; no separate `ci-docs-only:` key.** The user's sketch:
+  ```yaml
+  ci:
+    checks: [verify (ubuntu-latest), verify (windows-latest)]
+    braids-only: .github/workflows/ci.yml   # where the plan-only path lives, or none
+  ```
+  The name is `braids-only` because the light path is for PRs that change only `braids/`, not docs in general. `checks` takes what `ci:` takes today (a list, `all`, `[]` or `none`). An optional `doc-only` sub-item (PRs that change only `docs/`) goes in only if it is cheap and consistent; otherwise it is documented as a possible later extension and report.md says so.
+- **The old form keeps working.** `ci: [..]`, `ci: all`, `ci: []` and `ci: none` stay valid. Every reader accepts both forms: `ciChecks`/`ciAll` in `src/commands/coordinate.ts` and their callers (`done.ts`, `facts.ts`, `requests.ts`, `wait.ts`), `src/braids/readiness.ts` (`ci` a required key), the autonomy rule that a merging preset needs `ci` a list or `all`, and anything else that reads `ci` (search `src/` and `web/`). Node tests for both forms in each parser.
+- Replace `ci-docs-only:` everywhere with `ci:` → `braids-only:`: `BRAID.md` (braid's own, in the new section form), the template `.agents/skills/braid/assets/braid-md.md`, `docs/ci-plan-only.md`, `docs/getting-started.md` (the `ci` paragraph), `docs/braids-format.md` if it describes BRAID.md, D0114.1 and its history line, the braid skill.
+- **Rewrite the line in `.agents/skills/braid/references/setup.md`** so it says plainly what to notice and do, for example: "If the project's CI runs its full suite on PRs that change only `braids/` (a plan), planning waits for it every time. Point the user to the recipe, and record the outcome in `BRAID.md` as `ci:` → `braids-only:` (the workflow file) or `none`." Make the matching `.agents/skills/braid/SKILL.md` line consistent.
+- Merge `origin/main` first (it has moved and also changes `.agents/skills/braid/SKILL.md`); keep both sides.
+
 ## Already decided
 
 - Required check names stay and always report; never `paths-ignore` on a required check (D0112.1, #450).
@@ -56,6 +70,10 @@ Expected size: about 150 to 250 lines in 6 to 9 files.
 
 ## Completion
 
+- [ ] `ci` in BRAID.md takes the section form with `checks` and `braids-only`, and every reader accepts both the old and the new form
+  Proof: the node tests for both forms per parser (command and pass counts) in report.md's Verified section, and `rg -n "ci-docs-only"` over the repository outside `braids/` returning nothing (output in the log).
+- [ ] The setup.md and SKILL.md lines say plainly what to notice and do, and record the outcome as `ci:` → `braids-only:`
+  Proof: the diff of both lines.
 - [x] `braid check --changed <base>` checks every brief plus the relative links of the Markdown changed under `braids/`, and fails naming a broken one
   Proof: the new node tests' run output (command and pass counts) in report.md's Verified section, covering the cases listed under Change.
 - [x] The recipe `docs/ci-plan-only.md` exists with the GitHub Actions pattern, the `paths-ignore` trap, the CI install of braid and the other-systems line, and is linked from `docs/getting-started.md` and `references/setup.md`
