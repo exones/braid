@@ -4,9 +4,9 @@
 
 - `.agents/skills/braid-worker/SKILL.md`: a **Pre-PR self-check** bullet with the user's seven points (line 47), run before opening the PR and before each follow-up push. "Deliver" step 0 and the follow-ups paragraph now run it first; the gate line points to it.
 - Replaced lines (old, new):
-  - **Impact** bullet (find users with `rg`, compare edge cases, pin with a test, prefer unaffected): removed; point 5 covers callers, older versions and renames, and the proof-line and test rules cover the pin.
+  - **Impact** bullet (find users with `rg`, compare edge cases, pin with a test, prefer unaffected): removed; its three rules (compare old and new behaviour on the edge cases outside users rely on, with a test that pins it; prefer a change that leaves them unaffected) are folded into point 5, with callers, renames and older versions.
   - **Evidence**, the proof line, the gate line, step 0 and the follow-ups: shortened or pointed to the self-check, keeping `Measured:`/`Found:`, the `Proof:` format, readiness tables and the `## Verified` / `## Assumed or not checked` headings.
-  - A few unrelated sentences were tightened (the polling, output and log lines, one stand-up sentence, the `Tried:` log example, the "Trust what you checked" habit) to pay for the checklist's words.
+  - To pay for the checklist's words, unrelated sentences were tightened without dropping a rule (polling, output and log lines, the stand-up sentence, the `Fixed:` example shortened). Removed on purpose: the `Tried:` log example (the `Fixed:` one still shows the format) and the habit "Trust what you checked…" (generic advice, no rule). Restored after review: "unconfirmed proposals stay in `report.md`", "the gate and the non-regression tests pass" (matches the brief template) and "note it" in the pause habit.
 - `.agents/skills/braid-reviewer/SKILL.md`: one line, the worker has run the self-check, the reviewer still checks everything.
 - `docs/decisions.md` D0117.1 and `docs/decisions-history.md` decision-log line, with the analysis numbers as the reason.
 
@@ -29,7 +29,7 @@ Every worker in every project reads the skill: the checklist adds one pass befor
 
 ## Verified
 
-- Word count: `wc -w` of the worker skill on `main` (6486d02b) is 2804 here (the brief's first 2790 was measured on the earlier `main` 2f185e4c); on the PR head 2804, so not longer.
+- Word count: `wc -w` of the worker skill on `main` (6486d02b) is 2804 here (the brief's first 2790 was measured on the earlier `main` 2f185e4c); on the PR head 2802 (after review round 1), so not longer.
 - `braid check`: `braids OK: 107 braids, 222 strands`.
 - `pwsh -NoProfile -File scripts/Test-DocsGate.ps1`: exit 0, `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=1669`.
 - Diff: `git diff main -- .agents docs` shows the checklist, the reviewer line and both decision files.
