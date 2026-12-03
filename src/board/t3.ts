@@ -144,6 +144,8 @@ export interface Where {
   readonly parent: string | null;
   /** The provider instance the thread runs on. */
   readonly provider: string | null;
+  /** The model the thread runs on, when T3 says. */
+  readonly model?: string | null;
   /** T3's link to the thread (`<base>/<env>/<thread>`). */
   readonly link: string | null;
   /** The latest run's error once it ended without completing; null otherwise. */
@@ -180,6 +182,7 @@ export async function showThread(run: T3Runner, root: string, id: string): Promi
       relationshipToParent: str(t["relationshipToParent"]),
       parent: str(t["parentThreadId"]),
       provider: str(t["providerInstanceId"]),
+      model: str(t["model"]),
       link: str(t["link"]),
       error: str(top?.["error"]),
     };
@@ -405,14 +408,24 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   });
   // A recorded child thread is its item's reviewer (or its worker or researcher, by the record's role) while T3 says it runs; one that has ended, or that T3 doesn't know, counts for nothing.
   // One seen finished is skipped (`toShow`): a read's calls don't grow with the records a project has gathered.
-  const reviewing = await pool(reads.ask(reviews.filter((r) => !r.id.startsWith("pm/")), states), async (r) => {
+  // A fix coordinator (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
+  const fixCoordinators: { number: string; running: boolean; coordinator: T3Coordinator }[] = [];
+  const recorded = reviews.filter((r) => !r.id.startsWith("pm/"));
+  const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "fix"), states), ...recorded.filter((r) => childRole(r) === "fix")], async (r) => {
     const where = await reads.show(r.thread);
+    if (childRole(r) === "fix") {
+      const status = where?.status?.toLowerCase() ?? null;
+      if (where !== null && status !== "archived" && !r.id.includes("/")) {
+        fixCoordinators.push({ number: r.id, running: status === "running", coordinator: { id: r.thread, link: where.link, provider: where.provider, model: where.model ?? null } });
+      }
+      return null;
+    }
     reads.seen(r, where);
     if (where?.status !== "running") {
       return null;
     }
     occupied.push({ id: r.thread, folder: where.worktreePath, branch: where.branch });
-    const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r)];
+    const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r) as "worker" | "review" | "research"];
     return { key: r.id, running: true, thread: { id: r.thread, role, pending: where.pending, link: where.link, provider: where.provider } satisfies T3Thread };
   });
   const coordinators = new Map<string, T3Coordinator>();
@@ -423,6 +436,12 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     const into = running ? coordinators : idleCoordinators;
     if (number !== undefined && !into.has(number)) {
       into.set(number, { id, link: str(t["link"]), provider: str(t["providerInstanceId"]), model: str(t["model"]) });
+    }
+  }
+  for (const f of fixCoordinators) {
+    const into = f.running ? coordinators : idleCoordinators;
+    if (!into.has(f.number)) {
+      into.set(f.number, f.coordinator);
     }
   }
   const threads = new Map<string, T3Thread[]>();
