@@ -1,6 +1,6 @@
 # Provider limits
 
-How a braid's agents stop cleanly before a provider's usage limit and start again after the reset. The running board pauses and resumes by code: it sends each working agent on a provider over its threshold its own pause text, reads the `Paused:` replies in their threads, and resumes them after the reset, early when usage drops, or on the user's Resume now. Its texts are self-contained; do what they say. A busy agent gets the text at its next turn. Coordinators and PMs keep no limits check task, schedule no resume and run no `braid pause` for a limit. `braid help limits` and `braid help resume` describe `braid limits` and `braid resume --limit`.
+How a braid's agents stop cleanly before a provider's usage limit and start again after the reset. The running board pauses and resumes by code: it sends each working agent on a provider over its threshold its own pause text, reads the `Paused:` replies in their threads, and resumes them after the reset, early when usage drops, or on the user's Resume now. Its texts are self-contained; do what they say. A busy agent gets the text at its next turn. Coordinators and PMs keep no limits check task, schedule no resume and run no `braid pause` for a limit. `braid help` lists `braid limits` and `braid resume --limit`.
 
 ## Check before launch
 

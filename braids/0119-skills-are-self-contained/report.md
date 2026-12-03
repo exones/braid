@@ -12,6 +12,12 @@
   - `braid/assets/braid-md.md` (`docs/getting-started.md`, `docs/ci-plan-only.md`, three places): public GitHub links.
 - `D0119.1` in `docs/decisions.md` and its line in `docs/decisions-history.md`; `docs/development.md` describes the new check.
 
+## Fix round 1 (review of 9d95bdb8)
+
+- The gate also checks each word of a backticked span (so `braid/SKILL.md`'s command with `scripts/Test-PlanDocs.ps1` is caught; that clause is removed, `braid check --changed <base>` is the portable form) and flags decision ids (`D104`, `D0113.1`, `D117`, `D0118.1`) in skills; the ids are removed or replaced by their reason in a few words. Pester case added for both.
+- `braid/assets/brief.md` now says the template is the format and `braid check` validates it; `limits.md` says `braid help` lists the two commands.
+- Left as a leftover (suggestion 4 of the review, restated state values in `braid-pm/SKILL.md`, `braid-pm/assets/plan.md` and the `src/braids/plan.ts` comment), with the review's suggestion 3 ("Only these") untouched.
+
 ## Validation
 
 See Verified.
