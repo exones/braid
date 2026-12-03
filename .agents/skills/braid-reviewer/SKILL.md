@@ -15,7 +15,7 @@ The review is independent. Form your findings from the brief, the diff and the c
 
 1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check after fixes, "commits since `<sha>`" with the earlier blocking findings.
 2. Work in the checkout your host gave you: `git fetch`, then `git checkout --detach origin/<base branch>` and read the braid's preset with `braid autonomy <number>` (from the base branch, so the PR can't loosen the preset it is judged by), then `git checkout --detach <head commit>`, and confirm with `git rev-parse HEAD`. If that fails or shows another commit, say so as your report and stop. If `gh pr view <pr> --json headRefOid` shows the PR has moved on, review the given head commit and say so in the report.
-3. Read `BRAID.md` (`gate`, `ci`), the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; for a re-check also `git diff <sha> <head commit>`).
+3. Read `BRAID.md` (`gate`, `ci`), the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; a re-check reads `git diff <sha> <head commit>` instead).
 
 ## Check
 
@@ -50,11 +50,11 @@ The list:
 
 ## Re-check
 
-In a re-check, judge the whole PR as above, and do these first:
+A re-check reviews the delta, `git diff <sha> <head commit>`, not the whole PR; the first review judged the rest. Read beyond the delta only where it touches shared code, or code the earlier review relied on beyond the fixed lines, and say which and why in the Depth line. Do these in order:
 
 1. Blind pass: read the commits since `<sha>` and look for new problems before reading any opinion.
 2. Check each earlier finding against the code, whatever the worker said; only then read its replies and the PR comments.
-3. Mark each earlier finding fixed, not fixed (blocking) or withdrawn (wrong, with one line why), and new findings "(blind pass)".
+3. Mark each earlier blocking finding fixed, not fixed (blocking) or withdrawn (wrong, with one line why), and new findings "(blind pass)". Repeat no earlier non-blocking suggestion.
 
 ## Report
 
@@ -65,7 +65,7 @@ In a re-check, judge the whole PR as above, and do these first:
 
    **Blocking:** numbered findings, each with file, line and what must change; or "None".
    **Suggestions:** optional improvements; or "None".
-   **Depth:** the depth and why, e.g. `deep, TimeoutAfter has 33 callers outside the item`.
+   **Depth:** the depth and why, e.g. `deep, TimeoutAfter has 33 callers outside the item`; in a re-check it names the delta and any widening, e.g. `delta only` or `delta, widened to the callers of X: the fix changes it`.
    **Earlier findings:** re-check only, e.g. `1 fixed, 2 not fixed, 3 withdrawn: <why>`.
    **Needs the user:** `none`, or per case `<key>: <what it is about, what is needed, the evidence>`.
    **Blind first:** yes, or what you read before your own findings.
