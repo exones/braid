@@ -1,0 +1,11 @@
+{
+  "id": "0105",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T08:27:10.021Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A9a2aa770-c91f-4ff6-b50a-bf9f2eacb7e6%3Adelegate-task%3Abb394d22-ed56-40d2-9c6d-68cba3fd4c83",
+      "branch": "braid/0105-workers-keep-command-output-out-of-their"
+    }
+  ]
+}
