@@ -29,6 +29,7 @@ import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand,
 import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
 import { autonomyCommand } from "./commands/autonomy.js";
 import { limitsCommand } from "./commands/limits.js";
+import { usageCommand } from "./commands/usage.js";
 import { pauseCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
 import { decisionsCommand } from "./commands/decisions.js";
 import { editItem, newBraid, newStrand, setBriefSection } from "./commands/edit.js";
@@ -51,6 +52,7 @@ export function helpText(version: string): string {
     "  edit <id>                   Change --status, --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
+    "  usage [--since <iso|2h|30m|1d>] [--top <n>] [--json]  Which Claude Code sessions used the most, read-only from <CLAUDE_CONFIG_DIR or ~/.claude>/projects transcripts (subagents count toward their session): per session its share of the weighted total (cache read 0.1, write 1.25, input 1, output 5), calls, context now and largest, tokens by kind, model and thread (T3 thread id or braid id from its first message, else unknown); '!' marks a context over 300k; one total line. Default --since 24h, --top 10. Codex and Cursor transcripts are out of scope",
     "  pause <number> --provider <instance> --thread <id>  Record that a braid waits for a provider's usage window in .braid/pauses.json: window, usage and resume time from braid limits (without --until refused unless its verdict is pause, with --window too; --window <id> only picks the window, --until <iso> sets the resume time and pauses anyway), --task <id> the scheduled resume task, --by coordinator|pm|board; refused on a held braid. The board and status show it",
     "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--by coordinator|pm); a running board signed in to T3 stops the braid's working threads (not --thread's) and sends them the words",
     "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM",
@@ -401,6 +403,23 @@ async function main(argv: readonly string[]): Promise<void> {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = error instanceof ProjectsFileError ? 2 : 1;
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+  if (argv[0] === "usage") {
+    try {
+      const out = await usageCommand(argv.slice(1));
+      process.stdout.write(out.stdout);
+      process.stderr.write(out.stderr);
+      process.exitCode = out.code;
+    } catch (error) {
+      if (error instanceof UsageError) {
+        process.stderr.write(`error: ${error.message}
+`);
+        process.exitCode = 1;
         return;
       }
       throw error;
