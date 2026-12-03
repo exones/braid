@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-03T21:24:19.347Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T22:08:01.630Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges) — the user: merge if no skill tells agents to read AGENTS.md/CLAUDE.md; verified at 8f2cabd5"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T22:08:01.631Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
