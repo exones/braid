@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-03T14:45:05.325Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-03T14:45:48.823Z",
+      "by": "user",
+      "text": "dismissed by the user without an answer"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T14:45:48.824Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
