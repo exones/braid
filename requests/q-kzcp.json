@@ -1,0 +1,25 @@
+{
+  "code": "q-kzcp",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#455 (PM context reset as a BRAID.md setting) is ready for your review and merge",
+  "context": "Fast lane F11, item 0116 (PM context reset as a BRAID.md setting). BRAID.md gets an optional section, `pm:` with `context-reset: <hours>h` (e.g. `12h`); the default is 24h, and anything else counts as 24h. The PM resets its context (via a hand-off file and a fresh session) at that interval, at its first quiet moment. Coordinators reset at every strand border, or at the wave border when strands run in parallel, plus daily.\n\nThe wording is consistent everywhere: \"context reset\" is the event, the \"hand-off\" is the file and the method. The PM's `braid usage --since 12h` check stays about every 12 hours, independent of the setting.\n\nReview: not blocking, deep, Blind first; the text-only fix round wasn't re-reviewed. CI is green at head b023df82. It changes skills and the BRAID.md format, so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "clever lemon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:455",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T15:58:51.888Z",
+      "by": "pm"
+    }
+  ]
+}
