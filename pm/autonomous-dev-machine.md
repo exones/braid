@@ -7,7 +7,7 @@ limit: 3
 state: held
 hold: "2026-12-03 the user: hold all for emergency work on reducing usage; only the usage fast lanes run"
 
-next: "finish the emergency fast lanes (#448 and #453 to the user; F10 worker pre-PR self-check and F11 pm context-reset setting running), then install from main and refresh skills, then resume 0087 (lighter local gates) first, with a fresh coordinator session and its plan extended: BRAID.md gate becomes gate: worker / braid (worker = targeted tests before any PR a worker opens, strand or story; braid = full or none before the braid branch PR into main), ci checks waited on for every PR, and a braid final PR relying on CI (no local verify:full); the other project adopts it after its hold (TeamCity on strand PRs into braid/*, targeted strand gate)"
+next: "resume 0087 (lighter local gates) with a fresh coordinator session and gate: worker / braid; #456 waits for the user; see ## Resuming"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -64,6 +64,10 @@ rows:
 The front matter above is what the board reads; `braid check --plan pm/autonomous-dev-machine.md` checks it before every push.
 
 Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words in full, are in [autonomous-dev-machine-notes.md](autonomous-dev-machine-notes.md).
+
+## Resuming
+
+Read `pm/autonomous-dev-machine/handoffs/2026-12-03T1840Z-after-fast-lanes.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -471,3 +475,4 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
 - 2026-11-22 22:00Z: plan started as a draft, held while planning; notes file added.
+- 2026-12-03, PM: context reset on the user's go; hand-off pm/autonomous-dev-machine/handoffs/2026-12-03T1840Z-after-fast-lanes.md. #456 stays open for the user to look at later.
