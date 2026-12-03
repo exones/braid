@@ -45,13 +45,19 @@ Expected size: about 350 lines in 5 files (command, CLI wiring, tests, docs/cli.
 
 ## Completion
 
-- [ ] `braid pr wait` waits on one head's checks and answers 0 green, 1 failed, 2 no answer, 3 timeout, 4 moved head, printing one line per check
+- [x] `braid pr wait` waits on one head's checks and answers 0 green, 1 failed, 2 no answer, 3 timeout, 4 moved head, printing one line per check
   Proof: new tests with `gh` faked cover green, failed, timeout, moved head, no PR and a `ci` name that never reports; each fails if the exit code or the per-check lines are wrong (shown by breaking one on purpose once, noted in the log).
 - [ ] The command works the same on Windows and Ubuntu
   Proof: CI green on both `verify` jobs of the PR.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/cli.md, docs/decisions.md, the CLI help).
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- New `src/commands/pr-wait.ts`: poll `gh pr view <n> --json state,headRefOid,statusCheckRollup` every 15 s (injectable gh, sleep, clock); one call gives state, head and every check with its link.
+- `src/cli.ts`: `braid pr wait` dispatch (errors are exit 2) and a help line; `braid pr` with anything else prints the usage.
+- `test/pr-wait.test.ts` with `gh` faked; docs/cli.md row and decision D131 next to D91.

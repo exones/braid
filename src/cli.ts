@@ -24,6 +24,7 @@ import { checkThread, ThreadRefusal } from "./commands/thread-check.js";
 import { launchCommand } from "./commands/launch.js";
 import { acceptCommand } from "./commands/done.js";
 import { waitCommand } from "./commands/wait.js";
+import { prWaitCommand } from "./commands/pr-wait.js";
 import { factsCommand, recapCommand } from "./commands/facts.js";
 import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand, requestsCommand, reviewCommand, withdrawCommand } from "./commands/requests.js";
 import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
@@ -67,6 +68,7 @@ export function helpText(version: string): string {
     "  decisions <id> [--since <date, ISO time or sha>]  List the Decided: log entries of a braid and its strands (or of one strand) and their requests, waits aside, answered by you or the PM (from braid-requests), oldest first; --since <YYYY-MM-DD> keeps that day and later, a time (2026-11-20T14:00Z) or a commit only what came after",
     "  accept <id> [--head <sha>] [--merge [--preset]]  Accept an item after checks: records the acceptance on braid-requests and commits nothing on the PR's branch; the item is Done once its PR merged. A strand after its merge (--merge merges the reviewed head first; --preset makes it a merge under the braid's autonomy preset, refused unless the preset's merge value allows this PR; the BRAID.md merge-gate command, if any, runs last and a non-zero exit refuses the merge; --log adds a braid log entry on the braid branch), a story or final PR at its reviewed head (--merge merges that head; --review <url> names the review comment; the acceptance is also posted on the PR). From braid 0091 (BRAID.md evidence-from) refused when report.md lacks ## Verified or ## Assumed or not checked, or either is empty. Refused, naming them, while a request the user can see is open on the item (asked of the user, forwarded or asked by the PM); withdraw a stale one with its reason",
     "  wait <number> [--timeout <minutes> | --once]  Wait for the braid branch's CI (reads only): each check is answered by the newest commit from the tip down to the newest one outside braids/ and epics/ that has a run for it (else a merge commit's second parent), and a cancelled run stays pending while a newer commit may still run it: exit 0 green, 1 a ci check failed (as soon as one is seen), 2 no run within 5 minutes or an error, with ci: all every reported check is waited for after a 2-minute start grace, 3 still running when --timeout (minutes, default 30) is up: call again; --once reads once and never waits",
+    "  pr wait <number> [--head <sha>] [--timeout <minutes>]  Block until every check on a PR's head has finished, for agents that can't watch a PR (reads only): prints one line per check (name, conclusion, link); with ci names in BRAID.md each must also have reported, one that never does within 5 minutes is exit 2. Exit 0 all green, 1 a check failed, 2 no answer (closed or merged PR, gh error, a ci check never reported), 3 still running at --timeout (minutes, default 20), 4 the head moved away from --head (or the first head seen; both are printed)",
     "  gate [--no-wait]            Run BRAID.md's gate command in this checkout, at most two at once on this machine: with both slots held it says who holds them and waits (--no-wait: exit 75 instead); exits with the command's code",
     "  facts <pr>                  The stop-case diff facts of a PR (dependency, process, deleted tests, skip markers, size), each with its case, and the BRAID.md merge-gate, if any, with whether it runs on this PR's merge",
     "  recap <id>                  A draft recap and braid log line from report.md, the Decided: entries and answered requests, the PR (head, checks) and the facts, to edit",
@@ -331,6 +333,27 @@ async function main(argv: readonly string[]): Promise<void> {
       return;
     }
     throw error;
+  }
+  if (argv[0] === "pr" && argv[1] !== "wait") {
+    process.stderr.write("error: usage: braid pr wait <number> [--head <sha>] [--timeout <minutes>]\n");
+    process.exitCode = 2;
+    return;
+  }
+  if (argv[0] === "pr" && argv[1] === "wait") {
+    // Same answer-by-exit-code as `braid wait`: an error is 2 (no answer), never 1 (a check failed).
+    try {
+      const out = await prWaitCommand(findRoot(process.cwd()), argv.slice(2));
+      process.stdout.write(out.stdout);
+      process.exitCode = out.code;
+    } catch (error) {
+      if (error instanceof UsageError || error instanceof FormatError) {
+        process.stderr.write(`error: ${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}\n`);
+        process.exitCode = 2;
+        return;
+      }
+      throw error;
+    }
+    return;
   }
   if (argv[0] === "wait") {
     // The exit code is the answer, so an error is 2 (no answer), never 1 (CI failed).
