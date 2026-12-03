@@ -29,3 +29,15 @@ Quick gate time split, from the logs (total minus node --test duration): launch.
 
 next: on Go, no more test runs needed; tick the Completion boxes, write report.md (timings and split, pick counts, store.ts 65 of 78 as the scope point, For later items: name-based signal), open the PR into braid/0087-lighter-local-gates-a-step-runs-only-its (its 3 new commits are braids/ only).
 open: no report.md, no PR.
+
+## 2026-12-03 08:10Z
+
+Measured: 2026-11-28, on 0087/A merged with the braid branch (main with 0077), other braids loading the machine at 80-85% CPU. Quick gate for one appended comment: README.md only 95 s (no typecheck, build or tests); src/commands/launch.ts 979 s (4 of 78 test files, 47 tests: 104 s fixed steps, 875 s node --test); src/commands/requests.ts 2466 s (37 of 78 files, 424 tests, 2 load failures: 87 s fixed, 2379 s tests). One verify:full: 4654 s, Pester 43/43 in 619 s, node tests 853 (849 pass, 1 skipped, 3 fail) in 3726 s. The 3 failures were board-async.test.ts:97, board-projects.test.ts:362 and inbox.test.ts:70, each a timing check taking 85-141 s.
+
+## 2026-12-03 08:10Z
+
+Found: The 3 full-gate failures were load: the same three files re-run alone with scripts/Test-Node.ps1 passed 31 of 31 in 163 s (this branch changes no src or test .ts file).
+
+## 2026-12-03 08:10Z
+
+Measured: 2026-12-03, 6643bfcf (this branch merged with main as of 0cba09d5: 0078's leaner quick gate, the OIDC guard now in Pester under -Full). Picker Pester suite: 18 of 18 pass, 28 s. `npm run verify`: exit 0, 698 s, all 1017 tests (1016 pass, 1 skipped, 0 fail) because scripts/ changed. The same all-tests run took 3726 s under the heavier load of 11-28, so absolute times here depend on what else runs on the machine. Picks on a clone of this head, per one-file change (of 93 test files): start.ts 55, done.ts 53, requests.ts 44, commands/board.ts 28, board/tailnet.ts 28, sweep.ts 2, gate.ts 2, launch.ts 4, board/model.ts 65, braids/title.ts 72, braids/store.ts 77, test/title.test.ts 1, web/src/App.tsx all. 9 of 93 test files import no src module (6 spawn dist/cli.js); sweep.ts's own test (inbox-sweep.test.ts) and gate.ts's (gate.test.ts) are among them.
