@@ -1,0 +1,25 @@
+{
+  "code": "q-do1z",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #459 at fcef2687 (0119 Skills are self-contained)?",
+  "context": "Project braid, programme autonomous-dev-machine. Fast lane F13, braid 0119 (Skills are self-contained). Why: the braid skills are installed into other projects, but some skill text pointed at files that exist only in braid's own repository (for example docs/braids-format.md), so coordinators elsewhere could not read them. The PR replaces those pointers with text or a reference file inside the installed skills, adds a docs-gate rule (it runs in CI on every PR that touches skills) that fails on a repository-only path or a decision id in skill text, and records the rule as a decision. Checked: two review rounds (the second on cursor, deep, not blocking), CI green on Ubuntu and Windows at the current head; not checked live. Leftover: plan state values are still restated in three places. It changes skills, so the user merges it.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "wild muffin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:459",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T20:43:47.808Z",
+      "by": "pm"
+    }
+  ]
+}
