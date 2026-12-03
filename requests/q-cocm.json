@@ -1,0 +1,27 @@
+{
+  "code": "q-cocm",
+  "item": "0087",
+  "kind": "decision",
+  "text": "Approve the box changes for the user's direction: CI runs the full suite, workers run targeted tests",
+  "context": "Project braid (the braid CLI repository), programme pm/autonomous-dev-machine, braid 0087 \"Lighter local gates: a step runs only its tests\": the local pre-PR gate runs only the tests affected by a strand's change, tests clean up their temp repos and start fewer git processes, CI keeps the full suite.\nWhy now: the user's direction of 2026-12-02 says each strand behaves as if merging to main: workers run only targeted, smaller runs for what they changed and rely on CI for the full suite, never the heavy gates locally. Several of 0087's boxes still ask for a local full gate (npm run verify:full) as proof, so they change. 0087/A's boxes are unaffected; its timings are already measured.\nProposed changes:\n1. Braid, Already decided: workers run only the quick gate (affected tests) locally; CI runs the full suite on every PR, the final PR included; verify:full stays for releases and on request.\n2. Braid box \"After a gate run no new braid-* folders and no new fsmonitor daemons\": \"after a test run\", proved by 0087/B's leak check in CI's full suite and a targeted local run.\n3. Braid box \"fixtures start measurably fewer git processes per gate run\": on a fixed sample of the heaviest test files before and after, plus the CI test job time before and after.\n4. 0087/B boxes: a leak check in the test run fails on a test that leaves a braid-* folder (shown with a deliberately leaking test) and passes in CI; a targeted local run of the changed test files leaves no folders and no fsmonitor daemons, also after a failing test; the report gives what that targeted run adds before and after.\n5. 0087/C box: the git process count on a fixed sample of the heaviest test files, before and after, and the CI test job times, instead of a local verify:full.\n6. 0087/D: BRAID.md says strands and the final PR run the quick gate locally and rely on CI; verify:full for releases and on request.\nAlso, not a scope change: Proof: lines and Shared: lines added to the briefs of B, C and D under the new skill rules.\nUnblocks: 0087/B, 0087/C and 0087/D start on these boxes; 0087/A goes on meanwhile, its boxes unchanged.",
+  "options": [
+    "Approve the changes",
+    "Change something",
+    "Keep the boxes as they are"
+  ],
+  "words": "shiny piano",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T07:54:51.673Z",
+      "by": "coordinator"
+    }
+  ]
+}
