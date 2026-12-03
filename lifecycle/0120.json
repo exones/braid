@@ -1,0 +1,11 @@
+{
+  "id": "0120",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T20:12:46.477Z",
+      "thread": null,
+      "branch": "braid/0120-hand-offs-a-fresh-session-can-find"
+    }
+  ]
+}
