@@ -66,9 +66,10 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
    ```
 
    The `## Autonomy` line doesn't change the preset's `merge:`; the front-matter key does. So every ask reaches you first and strands merge without the user; stories and final PRs merge once your live check passed, unless the project's `AGENTS.md` keeps `main` the user's: then they stay `ready to merge` for the digest, and your go is never a merge into `main`.
-5. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
-6. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread.
-7. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
+5. **Hand-offs.** A coordinator that reports `hand-off written at <commit> (<n> <title>)` gets the fresh-session message from [the hand-off](../braid/references/handoff.md), queued with `freshContext: true`. Once a day, at a quiet moment, update the plan file's `## Resuming` note and the plan, push, and restart yourself the same way; this is untested, so try it live.
+6. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
+7. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread.
+8. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
 
 ## Answering coordinators: you are the user's proxy
 

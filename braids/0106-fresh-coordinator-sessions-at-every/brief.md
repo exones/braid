@@ -48,15 +48,19 @@ Keep it short: a few lines per skill, conditions in a table if needed, no new lo
 
 ## Completion
 
-- [ ] `.agents/skills/braid/references/handoff.md` lists the hand-off's fields and triggers (strand border, daily), and the braid skill says: write it at each strand border and daily, commit and push, tell the PM (or the user without a PM) and end the turn; a fresh session reads it
+- [x] `.agents/skills/braid/references/handoff.md` lists the hand-off's fields and triggers (strand border, daily), and the braid skill says: write it at each strand border and daily, commit and push, tell the PM (or the user without a PM) and end the turn; a fresh session reads it
   Proof: `rg -n "handoff" .agents/skills` in report.md showing each pointer; the reviewer reads them blind against rule 1 and rule 4 of the Goal.
-- [ ] The braid skill says a new strand or new work always gets a fresh worker, fix rounds on the same PR the same worker, with no contradicting text left
+- [x] The braid skill says a new strand or new work always gets a fresh worker, fix rounds on the same PR the same worker, with no contradicting text left
   Proof: `rg -n -i "child|t3_thread_send|fresh worker" .agents/skills/braid` in report.md, each hit judged consistent or changed.
-- [ ] The braid-pm skill has the daily self hand-off (plan "Resuming" note, push, queued `freshContext` send to its own thread, marked to be tried live) and the fresh-session message to coordinators after their hand-offs
+- [x] The braid-pm skill has the daily self hand-off (plan "Resuming" note, push, queued `freshContext` send to its own thread, marked to be tried live) and the fresh-session message to coordinators after their hand-offs
   Proof: the quoted lines in report.md; the reviewer checks the message text matches rule 1.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, with the decision row
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, with the decision row
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's exit code and summary lines in report.md's Verified section.
-- [ ] report.md written with Impact, Verified and Assumed or not checked sections; a surprises-only log
+- [x] report.md written with Impact, Verified and Assumed or not checked sections; a surprises-only log
   Proof: report.md and the log in the PR.
+
+## Plan
+
+Add the `handoff` reference; edit the braid and braid-pm skills (fresh worker per new task, hand-off at strand border and daily, PM message, plan "Resuming" note); update braids-format and decisions; run the gate.
