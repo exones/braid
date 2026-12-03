@@ -1,0 +1,25 @@
+{
+  "code": "q-0w0h",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Emergency usage work: run F1 to F4 as fast lanes, then 0104/C, 0095 and 0092?",
+  "context": "The user, 2026-12-03: hold all braids (done: 0104 and 0087 here; the other project's PM holds its braids) and do the planned usage-reduction work in fast lanes. A usage check found that most usage comes from coordinators carrying 470k to 840k tokens of context, which re-cache on every wake, plus workers growing to 300k from command output and polling.\n\nProposed fast lanes (one PR each, cause known, no decision needed):\n- F1 (running): workers, reviewers and researchers keep long command output in files and don't poll.\n- F2: coordinator skill: a new task always gets a fresh worker (fix rounds stay with the same worker). At a strand border, a coordinator whose context is past about 300k tokens writes braids/<n>/handoff.md, and the PM restarts it in a fresh session. This is the hand version of 0104/C.\n- F3: `braid usage`: per session, from the local transcripts, the context size now, the tokens since a time and the share of the total, so the PM sees the heavy threads. Read-only.\n- F4: the board's resume after a limit staggers its sends (a few minutes apart) and never wakes a held braid; first find why held coordinators woke at the reset.\n\nThen, as braids (several steps or decisions, not fast lanes): 0104/C (the automatic size valve), 0095 (a run wrapper that wakes its thread, ending polling on long runs), 0092 (shorter skills), and the foreground-gate part of 0094.",
+  "options": [
+    "F1 to F4 as fast lanes now, at most 3 at once; then 0104/C, 0095 and 0092 as braids",
+    "Only F1 to F4; decide the braids later",
+    "Change the list"
+  ],
+  "words": "rainy pillow",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T08:29:26.101Z",
+      "by": "pm"
+    }
+  ]
+}
