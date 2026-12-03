@@ -51,11 +51,15 @@ Expected size: about 20 to 60 changed lines in 6 to 10 files, skills, one test a
 
 ## Completion
 
-- [ ] No installed skill file refers to a braid-repository file outside the installed skills
+- [x] No installed skill file refers to a braid-repository file outside the installed skills
   Proof: report.md lists every hit of the sweep with its fix, and the sweep command with empty output after the change.
-- [ ] The docs gate runs the new check in CI on every PR; it passes, and fails on a planted bad link
+- [x] The docs gate runs the new check in CI on every PR; it passes, and fails on a planted bad link
   Proof: the gate's output passing, the Pester test's output (fail on a planted `docs/braids-format.md` link, pass on the fixed skills), and report.md naming the CI step that runs it.
-- [ ] `D0119.1` is in `docs/decisions.md` with its reason, and its line in the decision-history log
+- [x] `D0119.1` is in `docs/decisions.md` with its reason, and its line in the decision-history log
   Proof: the diff of both files.
-- [ ] The docs check passes, and docs from BRAID.md `docs` this makes untrue are updated or report.md says none are affected
+- [x] The docs check passes, and docs from BRAID.md `docs` this makes untrue are updated or report.md says none are affected
   Proof: output of `braid check`, `node scripts/check-markdown-links.mjs` (or its npm script) and `pwsh -NoProfile -File scripts/Test-PlanDocs.ps1` passing.
+
+## Plan
+
+Extend the docs gate with a backticked-path check, fix the seven hits (plan-file fields move into braid-pm/references/plan-format.md, the rest point to `braid help` or public URLs), add a Pester case, D0119.1 and docs.

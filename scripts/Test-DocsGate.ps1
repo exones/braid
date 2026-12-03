@@ -10,6 +10,10 @@
 # folder, because skills are installed elsewhere and used from other projects.
 # The braid skills (braid and braid-*) are installed together by
 # scripts/Install-Skills.ps1, so they may also link to each other.
+# A backticked path in a skill that starts with docs/, src/, scripts/, test/ or
+# ../../ names a file of this repository that the installed skill doesn't have,
+# so it is rejected too. The allow-list is the bare `docs/`, which means the
+# target project's own docs folder.
 # Text: `git grep` over index blobs and over the worktree. An empty
 # `git diff --check` is not this check; a clean checkout still has to fail when
 # a blob contains CR or trailing whitespace.
@@ -309,6 +313,12 @@ function Add-SkillContainmentFindings {
       }
       if (-not $inside) {
         $Findings.Add("skill link leaves its folder in $($file.Path): $target")
+      }
+    }
+    foreach ($match in [regex]::Matches($text, '`([^`\s]+)`')) {
+      $token = $match.Groups[1].Value
+      if ($token -cne 'docs/' -and $token -cmatch '^((docs|src|scripts|test)/|\.\./\.\./)') {
+        $Findings.Add("skill names a path outside the installed skills in $($file.Path): $token")
       }
     }
   }
