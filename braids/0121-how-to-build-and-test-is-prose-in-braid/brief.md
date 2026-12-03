@@ -9,7 +9,7 @@ delivery: epic
 
 ## Goal
 
-`BRAID.md` explains how to work with the project (dependencies, build, one test, what not to commit) as reference prose in a section `## Working with this project`, not a `setup:` command that every worker runs first. The user, 2026-12-03: the prose should "just explain what should be done how, but not say: always run this"; "it's not really setup, it's really how to work with the project"; "I don't want it to be mandatory. I just want workers to know how to do things, not be forced to do them."
+`BRAID.md` explains what is project-specific about working with it (runtime version, how the test suites run) as a few lines of reference prose in a section `## Working with this project`, not a `setup:` command that every worker runs first. The user, 2026-12-03: the prose should "just explain what should be done how, but not say: always run this"; "it's not really setup, it's really how to work with the project"; "I don't want it to be mandatory. I just want workers to know how to do things, not be forced to do them."
 
 Expected size: about 20 to 40 changed lines in 6 to 8 files: BRAID.md, two skill files, docs.
 
@@ -32,17 +32,17 @@ Expected size: about 20 to 40 changed lines in 6 to 8 files: BRAID.md, two skill
 
 ## Change
 
-1. `BRAID.md`: drop the `setup:` key. Add `## Working with this project` to the body, each item phrased as what a tool or step is for and when it becomes relevant, never what a checkout "needs". The user's example: "`npm ci` installs the dependencies from package-lock.json; the build, the tests and the docs gate use them. `npm install` updates them after package-lock.json changes (don't commit a lock-file change you didn't mean). `npm run build` writes dist/, which the tests and the CLI run from. One test: `node --test test/<file>`." Editing briefs, plans, reports or docs uses none of these. Node.js 26 on PATH; [development](docs/development.md) for the rest. Leave `test:` in the front matter unless it plainly reads better in the section; say which in report.md.
+1. `BRAID.md`: drop the `setup:` key. Add `## Working with this project` to the body: a few lines at most, only what an agent can't guess from the ecosystem and `package.json`. Here: Node.js 26 on PATH; how the test suites differ (one Node test file: `npm run build`, then `node --test test/<file>`, since the tests run from `dist/`; the Pester suites through `scripts/Test-Pester.ps1`); pointers to the `package.json` scripts and [development](docs/development.md). No general npm knowledge (no `npm ci`/`npm install`/lock-file explanations). Leave `test:` in the front matter unless it plainly reads better in the section; say which in report.md.
 2. `.agents/skills/braid-worker/SKILL.md`: step 1 names the section instead of `setup`; step 3 says `BRAID.md` explains how to build and test the project (its `## Working with this project` section, or a `setup:` line in older projects) and the worker uses it as its task needs. No "first", "always" or "run".
 3. Any other skill line that tells agents to run `setup` (sweep all of `.agents/skills/`; none expected beyond the two files here).
-4. `.agents/skills/braid/assets/braid-md.md`: drop `setup:` from the front matter; add the section to the body with short prompts (dependencies and when they are needed, build, one test, what not to commit, per-worktree cache folders); the cache line points to the section.
+4. `.agents/skills/braid/assets/braid-md.md`: drop `setup:` from the front matter; add the section to the body with one short prompt: list only what is project-specific (runtime versions, how test suites differ, per-worktree cache folders, pointers to the build scripts and dev docs), not tool basics; the cache line points to the section.
 5. Docs: `docs/getting-started.md` (key list, the large-repo example moves its `setup:` content to a section snippet or a line saying it goes in the section, "Caches and disk"); D104's "in `setup`" gets a short note or the new line covers it; any other doc the sweep finds. Old `setup:` lines are still read as the same guidance.
 6. `D0121.1` in `docs/decisions.md` per the Numbering paragraph, with the reason, and its dated line in `docs/decisions-history.md`'s decision log if that is where the Numbering paragraph says it goes.
 
 ## Already decided
 
 - The user's words above; the section name `## Working with this project` is the user's pick (2026-12-03).
-- Reference knowledge, not a procedure: each item says what a tool or step is for and when it becomes relevant ("`npm run build` writes dist/, which the tests and the CLI run from"); never what a checkout "needs", and no "needs", "must", "always", "first", "required" or step lists, in BRAID.md's section, the template prompts, the skill line, the docs and the decision line.
+- Only what is project-specific; no tool basics. Reference knowledge, not a procedure: each item says what a tool or step is for and when it becomes relevant ("`npm run build` writes dist/, which the tests and the CLI run from"); never what a checkout "needs", and no "needs", "must", "always", "first", "required" or step lists, in BRAID.md's section, the template prompts, the skill line, the docs and the decision line.
 - No new format, key or dependency graph, and no code: nothing in `src/` reads `setup`.
 - Skill text passes the docs gate's rule from #459 (no `docs/`, `src/`, `scripts/`, `test/`, `../../` paths and no decision ids in skill files). BRAID.md is the project's own file, so its links to `docs/` are fine.
 - This PR changes skills and BRAID.md at the user's request; the user merges it.
