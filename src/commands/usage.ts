@@ -57,6 +57,6 @@ export async function usageCommand(args: readonly string[], options: UsageOption
   } else if (all.length > shown.length) {
     lines.push(`(${all.length - shown.length} more sessions not shown; --top <n>)`);
   }
-  lines.push(`total: ${all.length} sessions, ${calls} calls, ${kinds(total)}; ${pct(heavyCalls, calls)} of calls made over ${k(HEAVY_CONTEXT)} context`);
+  lines.push(`total: ${all.length} sessions, ${calls} calls, ${kinds(total)}; ${pct(heavyCalls, calls)} of calls made while the context was over ${k(HEAVY_CONTEXT)}`);
   return { stdout: `${lines.join("\n")}\n`, stderr: "", code: 0 };
 }

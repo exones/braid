@@ -26,7 +26,7 @@ Expected size: about 300 lines in 6-8 files, tests included.
   - Default `--since` is 24h. Skip any file whose modification time is before `--since`. Read each file as a stream, line by line (`readline` over `createReadStream`); never load a whole file. Count only calls whose `timestamp` is inside the window. A subagent file counts toward its parent session.
   - Per session with calls in the window, one line, sorted by weighted total, the top `--top` (default 10): its share of the window's weighted total (weights: cache read 0.1, cache write 1.25, input 1, output 5); its calls; its context now (input + cache read + cache write of its last call) and its largest context; tokens by kind; the model; the thread. Mark a session whose context now is over 300k tokens (for example `!` or `>300k`).
   - **Thread:** a T3 thread id (a UUID) or a braid id (`0012` or `0012/A` in a braid context, such as "braid 0012" or a `braid/0012-` branch name) named in the session's first user message, plus the project dir; "unknown" when neither gives one. Keep the matching simple and documented.
-  - At the end, one total line: calls, tokens by kind, and the share of calls made by sessions over 300k.
+  - At the end, one total line: calls, tokens by kind, and the share of calls made while the context was over 300k (decided in fix round 1: per call, not per session).
   - `--json`: the same data as JSON.
   - `--help` and the usage line say Codex and Cursor transcripts are out of scope.
 - `src/cli.ts`: register the command and its usage line.

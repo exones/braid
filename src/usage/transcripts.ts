@@ -50,16 +50,28 @@ export function parseSince(text: string, now: Date): Date | null {
 export const weigh = (t: Tokens): number => t.cacheRead * WEIGHTS.cacheRead + t.cacheWrite * WEIGHTS.cacheWrite + t.input * WEIGHTS.input + t.output * WEIGHTS.output;
 
 const THREAD_ID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
-const BRAID_ID = /\bbraid[ /](\d{4}(?:\/[A-Z])?)(?![\w])|\bbraid\/(\d{4})-/i;
+const BRAID_ID = /\bbraid[ /](\d{4}(?:\/[A-Z])?)(?![\w])|\bbraid\/(\d{4})-|\b(\d{4}\/[A-Z])(?![\w])/i;
+/** The first line T3 puts on a message one agent sends another: the sender is not the session's own thread. */
+const SENDER = /^\[T3 Code: the agent in T3 thread "([^"]+)" sent this message[^\n]*\n?/;
 
-/** A UUID wins; else a braid id after "braid " or in a `braid/<number>-` branch name. */
+/**
+ * What a session is, from its first user message: the braid or strand id it names (`braid 0012`, `0012/A`, a
+ * `braid/0012-` branch name, a title like "braid 0012 coordinator"), else, for a message sent by another agent,
+ * `launched by <sender>` (the sender is never shown as the session's own thread), else a T3 thread id (UUID) in the
+ * text, else null. The sender header itself is not searched.
+ */
 export function threadOf(text: string): string | null {
-  const uuid = THREAD_ID.exec(text);
-  if (uuid !== null) {
-    return uuid[0].toLowerCase();
+  const sender = SENDER.exec(text);
+  const body = sender === null ? text : text.slice(sender[0].length);
+  const braid = BRAID_ID.exec(body);
+  if (braid !== null) {
+    return `braid ${braid[1] ?? braid[2] ?? braid[3] ?? ""}`;
   }
-  const braid = BRAID_ID.exec(text);
-  return braid === null ? null : `braid ${braid[1] ?? braid[2] ?? ""}`;
+  if (sender !== null) {
+    return `launched by ${sender[1]}`;
+  }
+  const uuid = THREAD_ID.exec(body);
+  return uuid === null ? null : uuid[0].toLowerCase();
 }
 
 function firstText(content: unknown): string {
@@ -80,7 +92,11 @@ interface Call {
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: boolean): Promise<string | null> {
+/**
+ * Adds the file's calls to `calls` (unless `labelOnly`) and returns the first user message that has text, which
+ * labels the session (a message of only tool results doesn't). `labelOnly` stops reading at that message.
+ */
+async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: boolean, labelOnly = false): Promise<string | null> {
   let first: string | null = null;
   const lines = createReadStream(file, { encoding: "utf8" });
   const rl = createInterface({ input: lines, crlfDelay: Infinity });
@@ -98,7 +114,14 @@ async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: b
       continue;
     }
     if (wantFirstUser && first === null && row.type === "user" && row.message?.role !== "assistant") {
-      first = firstText(row.message?.content);
+      const text = firstText(row.message?.content);
+      first = text.trim() === "" ? null : text;
+      if (labelOnly && first !== null) {
+        break;
+      }
+    }
+    if (labelOnly) {
+      continue;
     }
     const message = row.message;
     const usage = message?.usage;
@@ -116,6 +139,8 @@ async function readFile(file: string, calls: Map<string, Call>, wantFirstUser: b
       tokens: { input: num(usage.input_tokens), cacheRead: num(usage.cache_read_input_tokens), cacheWrite: num(usage.cache_creation_input_tokens), output: num(usage.output_tokens) },
     });
   }
+  rl.close();
+  lines.destroy();
   return first;
 }
 
@@ -144,12 +169,14 @@ export async function readUsage(configDir: string, since: Date, until: Date): Pr
       const main = join(pdir, `${session}.jsonl`);
       let firstUser: string | null = null;
       const files = [main, ...jsonl(join(pdir, session, "subagents"))].filter((f) => existsSync(f));
-      for (const file of files) {
-        if (statSync(file).mtimeMs < since.getTime()) {
-          continue;
-        }
+      const recent = files.filter((f) => statSync(f).mtimeMs >= since.getTime());
+      for (const file of recent) {
         const first = await readFile(file, calls, file === main);
         firstUser = file === main ? first : firstUser;
+      }
+      // An old main file still names the session; read it only as far as its first message, counting nothing.
+      if (recent.length > 0 && !recent.includes(main) && existsSync(main)) {
+        firstUser = await readFile(main, calls, true, true);
       }
       const inWindow = [...calls.values()].filter((c) => c.at >= since.getTime() && c.at <= until.getTime()).sort((a, b) => a.at - b.at);
       if (inWindow.length === 0) {
