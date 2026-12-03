@@ -46,19 +46,19 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] `npm run verify` on a branch that changed one src module runs only the test files that import it, directly or through src modules; on a change to a shared part it runs every test; on a docs-only change it runs none
+- [x] `npm run verify` on a branch that changed one src module runs only the test files that import it, directly or through src modules; on a change to a shared part it runs every test; on a docs-only change it runs none
   Proof: 0087/A's Pester suite for the picker, and its gate logs for one-module, shared and docs-only changes.
-- [ ] `npm run verify:full` runs everything, as before, and CI still runs it on every PR
+- [x] `npm run verify:full` runs everything, as before, and CI still runs it on every PR
   Proof: the final PR's CI checks run `verify:full`, with the full test count.
-- [ ] A one-file strand's quick gate takes minutes, measured on this machine and written in the final report against the full gate
+- [x] A one-file strand's quick gate takes minutes, measured on this machine and written in the final report against the full gate
   Proof: 0087/A's measured timings (under load, stated), with the fixed-steps and tests split.
-- [ ] After a test run %TEMP% has no new `braid-*` folders and no new `git fsmonitor--daemon` processes
+- [x] After a test run %TEMP% has no new `braid-*` folders and no new `git fsmonitor--daemon` processes
   Proof: 0087/B's leak check passes in CI's full suite and fails on a deliberately leaking test; a targeted local run with global fsmonitor on adds no folders and no daemons.
-- [ ] The fixtures start measurably fewer git processes, before and after in the final report
+- [x] The fixtures start measurably fewer git processes, before and after in the final report
   Proof: 0087/C's count on a fixed sample of the heaviest test files, same files and same machine state before and after, plus the CI test job times before and after.
 - [ ] BRAID.md has `gate: worker` (targeted tests before any PR a worker opens) and `gate: braid` (before the braid's PR into main; here none, relying on CI) in place of `gate:`, and says CI checks are waited on for every PR before review results are acted on and before any merge (merged by the user)
   Proof: BRAID.md in the final PR, merged by the user; the braid CLI and skills that read `gate` still find it (0087/D's report).
 - [ ] The braid-worker and braid skills say how to wait for a long command: once, with a time limit, no polling (merged by the user)
   Proof: the two skills in the final PR, merged by the user.
-- [ ] The docs from BRAID.md `docs` describe the quick and full gates as they now are
+- [x] The docs from BRAID.md `docs` describe the quick and full gates as they now are
   Proof: 0087/D's report lists each doc checked as updated or unchanged.
