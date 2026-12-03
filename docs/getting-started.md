@@ -67,7 +67,9 @@ Start from the [`braid` template](../.agents/skills/braid/assets/braid-md.md). T
 A large polyglot monorepo, where a merge into `main` builds everything and deploys shared environments, needs a few more lines. Only the merge gate and `ci: all` are code; the rest are lines in `BRAID.md` and `AGENTS.md` that the agents read. An example:
 
 ```yaml
-gate: pwsh -File build/gate.ps1 -local
+gate:
+  worker: pwsh -File build/gate.ps1 -local
+  braid: none
 ci: all
 review-bots: [coderabbitai]
 reviewer-with-bots: always
@@ -75,6 +77,7 @@ merge-gate: python -I ci/gate.py --pr <pr> --sha <sha>
 merge-gate-on: [main]
 ```
 
+- **Two gates.** `gate.worker` is the quick local gate before every worker PR; `gate.braid: none` leaves the final PR into `main` to CI's full build. The single line `gate: <command>` still works and is both.
 - **CI that differs per PR.** When the checks a PR gets depend on its paths, `ci: all` makes `braid wait`, `braid accept`, `braid handover` and `braid recap` require every check reported on the commit. Only `braid wait` adds a 2-minute start grace for checks that start late; the others read once. A list of names would wait for a check that never runs or miss one that did.
 - **Partial CI on braid branches.** When the full build runs only for PRs into `main`, say so in the body of `BRAID.md`: "Strand PRs into a `braid/*` branch get only the path checks and the review bots; the full build runs on the final PR into `main`." The worker's local gate is then a strand's full evidence, and its report gives the gate's output summary and duration. The final PR's CI covers everything before it reaches `main`.
 - **Review bots.** List the bots' checks in `ci`, or use `ci: all`, so that green CI means the bots have reviewed. With `review-bots`, the worker reads the bots' threads once at green CI, when the coordinator asks, fixes each comment, answers why not, or marks it a nit; it pushes the fixes in one push, replies on each comment, resolves each thread itself, and lists them in its report; the coordinator then watches CI on the new head as usual. A named bot that posted nothing by then is `<bot>: no review` in the report: the worker never waits for a bot. `reviewer-with-bots: always` keeps the braid reviewer, which also reads the bots' threads and the worker's replies; `L-only` gives tier S and M items the bots reviewed no braid reviewer, and the bots' resolved review counts as the independent review for a merge under a preset.

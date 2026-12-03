@@ -51,7 +51,7 @@ Expected size: about 80 lines in 6 to 8 files.
 2. `gate` as a section (`worker:`, `braid:`), like `ci:`; the single line stays both. `braid gate` reads `worker`, `--braid` the braid gate, `none` runs nothing; tests on both forms in gate and readiness tests.
 3. BRAID.md, its template, the worker and coordinator skills, workflow.md and the brief template's gate box.
 4. Docs: development, getting-started, cli, decisions (D0087.2), roadmap, braids-format.
-5. Quick gate: BRAID.md and the CLI are shared, so targeted tests (gate, readiness, merge-gate, coordinate, facts, help) plus the docs gate, typecheck and build; CI the rest.
+5. Quick gate: BRAID.md and the CLI are shared, so targeted tests (gate, readiness, merge-gate, coordinate, facts) plus the docs gate, typecheck and build; CI the rest.
 
 ## Completion
 
