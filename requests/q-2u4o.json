@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-03T14:41:55.981Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T15:09:15.461Z",
+      "by": "user",
+      "text": "Make it an explicit setting in a pm: section of BRAID.md, called a context reset (the hand-off is how it's done): pm: context-reset: <hours>. Coordinators keep strand borders, or wave borders when strands run in parallel, plus daily."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T15:09:15.462Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
