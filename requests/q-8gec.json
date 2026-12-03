@@ -1,0 +1,25 @@
+{
+  "code": "q-8gec",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fix the hand-off frictions as fast lane F14 (readable hand-off path, braid next/title on branch-only braids)?",
+  "context": "Project braid, programme autonomous-dev-machine. Today six held coordinators reset their context through hand-off files and fresh sessions. It worked: each session's context fell from 175-563k to 82-88k tokens, and each knew its braid's state. Three frictions showed up in most sessions: (1) the hand-off file is committed only on the braid branch, but coordinator threads sit on the main checkout, so the path in the fresh-session message doesn't resolve; every session had to find it with git show. (2) braid next <n> hung past 2 minutes on main for braids whose folder exists only on the braid branch (4 of 6). (3) braid title <n> --role coordinator failed there with \"no item\". braid view already reads the braid branch, so next and title can do the same. Proposed fix as one fast lane (F14): the hand-off reference and the fresh-session message name the branch and a git show path (and the coordinator's \"hand-off written\" line includes it); braid next and braid title read the braid branch like braid view; a test for each. It changes skills, so the user merges it.",
+  "options": [
+    "A: yes, run F14 now",
+    "B: later, after F13 merges",
+    "C: no, leave it"
+  ],
+  "words": "fancy chair",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T20:06:52.130Z",
+      "by": "pm"
+    }
+  ]
+}
