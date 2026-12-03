@@ -1,0 +1,25 @@
+{
+  "code": "q-gp0p",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#456 (worker pre-PR self-check) is ready for your review and merge",
+  "context": "Fast lane F10, item 0117 (worker pre-PR self-check), for all projects. Before opening a PR, the worker runs seven quick checks:\n1. re-open every cited source;\n2. search for every changed term;\n3. prove each Completion box;\n4. test the failure inputs;\n5. check every caller and older version;\n6. read the decisions for the area;\n7. run the targeted tests from a clean worktree and scan the diff for private data.\n\nThey come from an analysis of 169 blocking review findings across 80 PRs, which these checks would have caught about two-thirds of. The impact assessment the user asked for in #439 still happens before editing: the worker reads the affected code and its users first. The reviewer skill says the reviewer still checks everything.\n\nThe worker skill is 2,829 words (2,804 on main); the scattered older lines were folded into the checklist.\n\nReview: not blocking after one blocking round, which found lost rules (all restored). CI is green at head 50b1fa53. It changes skills, so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "calm parrot",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:456",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T15:58:03.321Z",
+      "by": "pm"
+    }
+  ]
+}
