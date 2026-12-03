@@ -11,7 +11,7 @@ Plan the user's goal or story as braids and strands, then deliver them through w
 
 ## Project facts
 
-Read `BRAID.md` at the repository root first (`gate`, `main`, `ci`, `run`, `models` (per role), `docs`), and follow the project's agent instructions (`AGENTS.md` or `CLAUDE.md`).
+Read `BRAID.md` at the repository root first (`gate`, `main`, `ci`, `run`, `models` (per role), `docs`).
 
 Models: `braid launch` resolves them (`models.<role>.<tier>`, then `.<kind>`, then `models.<role>`); if none fits, ask the user. Use the exact provider, model and options; if T3 can't run them, tell the user instead of substituting. When launching, state the model and its settings in one line.
 

@@ -15,7 +15,7 @@ The review is independent. Form your findings from the brief, the diff and the c
 
 1. The first message gives the braid or strand id, the PR, the head commit, the focus and, for a re-check after fixes, "commits since `<sha>`" with the earlier blocking findings.
 2. Work in the checkout your host gave you: `git fetch`, then `git checkout --detach origin/<base branch>` and read the braid's preset with `braid autonomy <number>` (from the base branch, so the PR can't loosen the preset it is judged by), then `git checkout --detach <head commit>`, and confirm with `git rev-parse HEAD`. If that fails or shows another commit, say so as your report and stop. If `gh pr view <pr> --json headRefOid` shows the PR has moved on, review the given head commit and say so in the report.
-3. Read `BRAID.md` (`gate`, `ci`), `AGENTS.md` or `CLAUDE.md`, the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; for a re-check also `git diff <sha> <head commit>`).
+3. Read `BRAID.md` (`gate`, `ci`), the brief and, for a strand, its braid (`braid view <id>` in your checkout), and the diff with git, not a PR read that bundles comments (`git diff origin/<base branch>...<head commit>`; for a re-check also `git diff <sha> <head commit>`).
 
 ## Check
 

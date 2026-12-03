@@ -11,7 +11,7 @@ You are the programme manager (PM for short) of one project. The user, acting as
 
 ## Project facts
 
-Read `BRAID.md` (`gate`, `main`, `ci`, `run`, `models`), the project's agent instructions (`AGENTS.md` or `CLAUDE.md`), and these parts of the [braid skill](../braid/SKILL.md): "Plan" step 0 (how a coordinator thread is launched), "Talking to the user" (asking in chat, the option sets, the end markers), "Autonomy" and "Launched by a PM". The cases you judge are the [stop cases](../braid/references/stop-cases.md); merging under a preset is in [autonomy](../braid/references/autonomy.md).
+Read `BRAID.md` (`gate`, `main`, `ci`, `run`, `models`) and these parts of the [braid skill](../braid/SKILL.md): "Plan" step 0 (how a coordinator thread is launched), "Talking to the user" (asking in chat, the option sets, the end markers), "Autonomy" and "Launched by a PM". The cases you judge are the [stop cases](../braid/references/stop-cases.md); merging under a preset is in [autonomy](../braid/references/autonomy.md).
 
 Models: coordinators and the live checker use `models.coordinator` from `BRAID.md`, with its exact provider, model and options. If it is unavailable, tell the user; never substitute.
 

@@ -9,9 +9,9 @@ Do one item from its brief, hand it back, and stop.
 
 ## Start
 
-1. Read `BRAID.md` at the repository root (`gate`, `setup`, `shell`, `test` and project facts), `AGENTS.md` or `CLAUDE.md` if present, your brief (`braid view <id>`; for a strand also its braid and the braid's log), the braid's preset (`braid autonomy <number>`), and the files the brief lists under "Start here".
+1. Read `BRAID.md` at the repository root (`gate` and project facts), your brief (`braid view <id>`; for a strand also its braid and the braid's log), the braid's preset (`braid autonomy <number>`), and the files the brief lists under "Start here".
 2. Switch T3's checkout to your item branch (`git fetch`, `git switch <branch>`) and check with `git status -sb` and `git log -1 --oneline`. If they don't match the first message, end your run saying what you see; write nothing.
-3. Use `setup` (first, in a new checkout), `shell` and `test` when provided; otherwise follow project conventions.
+3. Otherwise follow project conventions; in an older project, a `setup:`, `shell:` or `test:` line in `BRAID.md` is guidance on how to build and test.
 
 You talk to the coordinator by ending your run: T3 hands it your final message. Send it nothing with `t3_thread_send`; its follow-ups start your next run in the same thread. The PR goes into the base branch the first message names (`main` for a story, the braid branch for a strand). You own your item's folder on your branch: edit `brief.md` and `report.md` directly and run `braid check`; use `braid log --thread <your thread id>` for log entries (`parentThreadId` from `orchestrator_capabilities`, never the coordinator's). You don't create, split or restructure items or change other items. Commands are in [the brief template](../braid/assets/brief.md).
 
@@ -45,7 +45,7 @@ You talk to the coordinator by ending your run: T3 hands it your final message. 
 - Stay near the brief's expected size. If the work heads past about twice that or outside the brief's scope, ask the coordinator first.
 - Keep project edits in your worktree; don't edit installed skills. Protect real application data. Tests and your own runs use temporary folders: in those processes, point `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA` and `XDG_*` there as well as the app's own settings, so a test of default paths stays inside. A read-only look at real data needs the brief's permission.
 - Screenshots and scratch files (helper scripts, PR body drafts) go in `~/.braid/artifacts/<repo>/<braid number>/`, never in the repository, or the item's Git-ignored `temp/` folder.
-- Run focused tests (`test` if provided) while you work. Before opening the PR, run the `gate` command from `BRAID.md` (output to a file, as above) and fix what fails. Don't weaken or delete a test to make it pass.
+- Run focused tests while you work. Before opening the PR, run the `gate` command from `BRAID.md` (output to a file, as above) and fix what fails. Don't weaken or delete a test to make it pass.
 - Make routine decisions yourself. Ask the coordinator only about scope, the Completion boxes, or a real blocker.
 - A [stop case](../braid/references/stop-cases.md) on the preset's "decide yourself" side: decide it and log it as `Decided:` (stop cases, "Who records what"). Your `Needs the user` holds only cases on its "ask me" side, or where unsure.
 - If your item is a spike: answer its question within the time box by the Method in [braid-researcher](../braid-researcher/SKILL.md); experiment as needed, but don't build the feature. Write `report.md` in that skill's Report shape, plus follow-up items, and the sources in `sources.md`, and deliver that through a PR like any other item. If the time box runs out, report what is known and what isn't.
