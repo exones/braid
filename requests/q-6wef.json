@@ -1,0 +1,24 @@
+{
+  "code": "q-6wef",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Other project: plan a scoped gate and a pre-run environment check after the hold?",
+  "context": "An analysis of the other project's recent braids found that its local gate (a full build plus about 10,400 tests) takes 33-50 minutes per run. It runs under one machine-wide lock, often 2-4 times per strand, and sometimes queues behind other braids' 8-hour test runs. Reruns came from a full disk, out-of-memory errors and broken build configuration. In one strand, PR to merge took about 40 hours. Its CI, by contrast, takes about 3 minutes per strand.\n\nProposal, for when the hold on that project lifts: its PM plans a braid for\n(1) a gate scoped to the changed parts of the product instead of the full run every time, keeping the full run for the final PR, and\n(2) an environment check before a run is queued (free disk, database up, memory), so a run doesn't fail after waiting in the queue.\n\nThis is the other project's work, not braid's.",
+  "options": [
+    "Yes, plan it after the hold",
+    "Not now"
+  ],
+  "words": "lucky puppy",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T14:42:30.266Z",
+      "by": "pm"
+    }
+  ]
+}
