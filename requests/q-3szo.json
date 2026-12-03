@@ -1,0 +1,25 @@
+{
+  "code": "q-3szo",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #460 at 4321666b (0120 Hand-offs a fresh session can find)?",
+  "context": "Project braid, programme autonomous-dev-machine. Fast lane F14, braid 0120 (Hand-offs a fresh session can find). Why: today six coordinators reset their context; each fresh session had to dig its hand-off file out of its braid branch with git show, and braid next / braid title failed or seemed to hang on the main checkout for braids that exist only on their branch. The PR adds braid handoff <n> (prints a braid's newest hand-off from wherever it lives), makes the fresh-session message and the coordinator's report line use it and name the branch, makes braid title resolve branch-only braids, and makes braid next say when an item is a story. The hang did not reproduce: braid next takes about 30 s there (recorded as a leftover); the T3 read inside it is now capped at 60 s. Checked: deep review on cursor (one blocking doc fix), a re-check of the merge with main not blocking, CI green on Ubuntu and Windows at the current head; not checked live. It changes skills, so the user merges it.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "lucky planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:460",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T21:09:55.893Z",
+      "by": "pm"
+    }
+  ]
+}
