@@ -1,0 +1,21 @@
+{
+  "code": "q-chch",
+  "item": "0088",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0088 (braid tidies up after itself in T3), programme autonomous dev machine: the coordinator reset its context at the user's request. Its hand-off is committed on the braid branch at 8556a07b (handoffs/2026-12-03T1956Z-reset.md). A fresh coordinator session is needed; the braid stays held until the PM's Go. Strand 0088/A has local work not yet pushed; nothing else runs.",
+  "words": "wooden tomato",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T19:58:14.539Z",
+      "by": "coordinator"
+    }
+  ]
+}
