@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-02T23:59:04.664Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T07:53:20.717Z",
+      "by": "user",
+      "text": "A. Both: the other project's PM cleans the safe groups now; 0085 widened to T3 checkouts in the worktree folder, with a running-thread check"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T07:53:20.718Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
