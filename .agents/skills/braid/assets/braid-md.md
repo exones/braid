@@ -41,7 +41,7 @@ models:
 - Partial CI: say if braid-branch PRs get fewer checks, for example "Strand PRs get only path checks."
 - `review-bots`: their checks go in `ci`; the worker answers and resolves their comments once at green and never waits for a bot. `reviewer-with-bots`: `always` or `L-only`.
 - `merge-gate`: a command `braid accept --merge` runs before each merge (`<pr>`, `<sha>`); exit 0 merges. `merge-gate-on`: where it runs.
-- How to build and test the project (runtime version, focused test commands, a per-worktree folder for caches other builds clean, such as NuGet or Gradle) belongs in `AGENTS.md`, which agents read anyway; `BRAID.md` holds braid's own settings.
+- How to build and test the project (runtime version, focused test commands, a per-worktree folder for caches other builds clean, such as NuGet or Gradle) belongs in `AGENTS.md` (or `CLAUDE.md`), the file the agent's harness loads; `BRAID.md` holds braid's own settings.
 - Path stops go in `AGENTS.md`, for example "`billing/**`: ask before merging".
 - `autonomy`: the [preset](../references/autonomy.md) braids run on: `careful` (the default), `steady`, `free` or the project's own; a merging preset needs `ci` a list or `all`.
 - `docs`: the docs braid keeps true, `public` and `internal` (default `README.md`, `docs/`); `update`: `strand`, `braid` (default), `both` or `on-demand`.

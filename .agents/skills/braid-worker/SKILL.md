@@ -9,9 +9,9 @@ Do one item from its brief, hand it back, and stop.
 
 ## Start
 
-1. Read `BRAID.md` at the repository root (`gate` and project facts), `AGENTS.md` or `CLAUDE.md` if present, your brief (`braid view <id>`; for a strand also its braid and the braid's log), the braid's preset (`braid autonomy <number>`), and the files the brief lists under "Start here".
+1. Read `BRAID.md` at the repository root (`gate` and project facts), your brief (`braid view <id>`; for a strand also its braid and the braid's log), the braid's preset (`braid autonomy <number>`), and the files the brief lists under "Start here".
 2. Switch T3's checkout to your item branch (`git fetch`, `git switch <branch>`) and check with `git status -sb` and `git log -1 --oneline`. If they don't match the first message, end your run saying what you see; write nothing.
-3. `AGENTS.md` or `CLAUDE.md` explains how to build and test the project; use it where your task calls for it, and otherwise follow project conventions. In an older project, a `setup:`, `shell:` or `test:` line in `BRAID.md` is read as the same kind of guidance.
+3. Otherwise follow project conventions; in an older project, a `setup:`, `shell:` or `test:` line in `BRAID.md` is guidance on how to build and test.
 
 You talk to the coordinator by ending your run: T3 hands it your final message. Send it nothing with `t3_thread_send`; its follow-ups start your next run in the same thread. The PR goes into the base branch the first message names (`main` for a story, the braid branch for a strand). You own your item's folder on your branch: edit `brief.md` and `report.md` directly and run `braid check`; use `braid log --thread <your thread id>` for log entries (`parentThreadId` from `orchestrator_capabilities`, never the coordinator's). You don't create, split or restructure items or change other items. Commands are in [the brief template](../braid/assets/brief.md).
 

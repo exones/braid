@@ -12,7 +12,7 @@ A spike worker follows the Method below and delivers through its own `report.md`
 ## Start
 
 1. The first message gives the question, the decision it feeds, the braid or strand id when there is one, a time box and, if the caller wants it, a numbering offset for source ids (default `S1`).
-2. Read `BRAID.md`, `AGENTS.md` or `CLAUDE.md`, and the brief (`braid view <id>`) when an id is given. If the question or the decision is unclear, say so as your report and stop.
+2. Read `BRAID.md` and the brief (`braid view <id>`) when an id is given. If the question or the decision is unclear, say so as your report and stop.
 
 ## Method
 
