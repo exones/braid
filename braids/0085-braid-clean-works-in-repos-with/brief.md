@@ -29,12 +29,14 @@ After this braid, in any repository, with or without submodules:
 - Programme rules (the user): don't overblow skills, make things easier, no spaghetti states, lean to reliable calls such as requests. Strand C uses the request record as it is on `main`; it adds no new state file. One open cleanup request per project lists every kept folder (the PM, 2026-11-28, approving the plan), not one per folder.
 - Related to 0077 (The board stays fast under load, on `braid/0077-the-board-stays-fast-under-load`): 0077 changes `src/commands/clean.ts` (git through `gitSync`) and merges into `main` first; merge `main` into this braid branch before each strand once it has, and before the final PR.
 - Related to 0084 (P31, several open questions per item) and 0086 (P5, board lanes, Held lane), planned in parallel by the PM: strand C opens a request with today's record; 0084 changes the rule so questions on an item stop replacing each other (the PM, 2026-11-28); if it lands first, its rule applies; the coordinator tells the PM of any contact.
+- Scope widened by the user (request shiny-lantern-f5fi, answer A, 2026-12-03, via the PM): `braid clean` also removes T3 subagent checkouts in the braid worktree folder (`t3-*`, made by `delegate_task`), even when braid has no record of them, only when all of these hold: (1) the checkout's HEAD is contained in a remote branch; (2) its work is merged: a strand's commits are in its braid branch, and a detached checkout counts once its commit is pushed; (3) the worktree and every submodule have no uncommitted or unpushed work (0085/A's checks); (4) no running T3 thread uses it: T3 is asked for threads whose worktree is this path that are running or have running children; when T3 can't be read, the checkout is kept and the line says why. Measured by the PM the same day (read-only) in a project with submodules: 151 worktrees, about 390 GB, about 220 GB of it in `t3-*` checkouts; `.git/worktrees` holds one submodule clone per worktree (0.7 to 1.1 GB each), freed by `git worktree remove`.
+- "Merged" for a strand means merged into its braid branch, not into `main`; a braid or story is merged when its PR into `main` is.
 - Disk use on the board and sharing submodules between worktrees are P26, not here. Per-item caches under `~/.braid` (idea 2026-11-25-v2ub) are not here either.
 
 ## Out of scope
 
 - Disk use per project on the board; shared submodule checkouts (`--reference`, alternates); cache folders under `~/.braid`.
-- Worktrees braid has no record of and that are not in a braid worktree folder (a `delegate_task` live check outside `braid launch`): clean names them (strand B) but doesn't remove them.
+- Worktrees braid has no record of and that are outside the braid worktree folder: clean names them (0085/B) but doesn't remove them. Unrecorded T3 subagent checkouts inside the braid worktree folder are in scope (below).
 
 ## Completion
 
@@ -42,6 +44,8 @@ After this braid, in any repository, with or without submodules:
 - [ ] Every worktree clean keeps gets one line with its reason
 - [ ] A worktree clean should remove but can't shows as a request for the user on the board, naming folder, size and reason
 - [ ] `braid clean` without a number covers every finished item of the project
+- [ ] `braid clean` removes an unrecorded `t3-*` checkout in the braid worktree folder when its HEAD is on a remote branch, its work is merged (a strand's into its braid branch), it and its submodules have no uncommitted or unpushed work, and no running T3 thread uses it; it keeps it, with the reason, when any of these fails or T3 can't be read
+  Proof: 0085/B's tests on a temp repo with faked T3: one removed case and one kept case per failed condition, T3 unreadable included.
 - [ ] Docs from BRAID.md `docs` are up to date with the braid (docs strand)
 - [ ] report.md written: what changed, why, validation, anything open
 
