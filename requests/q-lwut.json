@@ -1,0 +1,21 @@
+{
+  "code": "q-lwut",
+  "item": "0087",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid (programme autonomous dev machine). Braid 0087 (Lighter local gates: a step runs only its tests): strand 0087/A (The quick gate runs only the affected tests) merged into the braid branch; before 0087/B (Test repos clean up and run with pinned git settings) the coordinator resets its context. The hand-off file braids/0087-lighter-local-gates-a-step-runs-only-its/handoffs/2026-12-03T1945Z-after-A.md is on the braid branch; a fresh coordinator session is needed to continue from it.",
+  "words": "quick dolphin",
+  "by": "coordinator",
+  "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T19:24:49.118Z",
+      "by": "coordinator"
+    }
+  ]
+}
