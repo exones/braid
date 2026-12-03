@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-lock-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -131,9 +132,7 @@ test("a branch write whose lock was taken over fails before it pushes or moves t
   };
   run(base, "init", "-q", "--bare", "remote.git");
   run(base, "init", "-q", "-b", "main", root);
-  run(root, "config", "user.email", "t@example.com");
-  run(root, "config", "user.name", "t");
-  run(root, "remote", "add", "origin", join(base, "remote.git"));
+  configureRepo(root, { user: ["t", "t@example.com"], origin: join(base, "remote.git") });
   run(root, "commit", "-q", "--allow-empty", "-m", "init");
   mkdirSync(join(root, ".braid"), { recursive: true });
   const spec = { branch: "data", folders: ["d"], lock: "data", what: "the data", noun: "entry" };

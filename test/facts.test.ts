@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-facts-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -35,8 +36,7 @@ function world(size: string, change: (put: (path: string, text: string) => void,
   git(base, "init", "-q", "--bare", "-b", "main", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
   for (const dir of [root]) {
-    git(dir, "config", "user.email", "t@example.com");
-    git(dir, "config", "user.name", "t");
+    configureRepo(dir, { user: ["t", "t@example.com"] });
   }
   const put = (dir: string) => (path: string, text: string) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -50,8 +50,7 @@ function world(size: string, change: (put: (path: string, text: string) => void,
   git(root, "remote", "add", "origin", join(base, "remote.git"));
   git(root, "push", "-q", "origin", "main");
   git(base, "clone", "-q", join(base, "remote.git"), "worker");
-  git(worker, "config", "user.email", "w@example.com");
-  git(worker, "config", "user.name", "w");
+  configureRepo(worker, { user: ["w", "w@example.com"] });
   git(worker, "checkout", "-q", "-b", "braid/0001-alpha");
   change(put(worker), (path) => rmSync(join(worker, path)));
   if (report !== "") {

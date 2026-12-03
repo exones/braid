@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-wait-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -42,9 +43,7 @@ function world(braidsOnlyTip = false, merged = false) {
   };
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", join(base, "remote.git"));
+  configureRepo(root, { user: ["t", "t@example.com"], origin: join(base, "remote.git") });
   put("BRAID.md", `---\nmain: main\nci: [${NAMES.join(", ")}]\n---\n`);
   put("braids/0001-alpha/brief.md", brief("0001"));
   git(root, "add", "-A");
