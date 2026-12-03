@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold:
 
-next: "0087 runs 0087/B; F13 (self-contained skills) runs; fresh-session reports from the six held coordinators; #456 postponed (open)"
+next: "0087 runs its strands; F13 (self-contained skills) and F14 (hand-offs a fresh session can find) run; held braids wait for the user's explicit go; #456 postponed (open)"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03 21:40Z: the user answered fancy-chair-8gec with A: fast lane F14 "Hand-offs a fresh session can find" launched alongside F13: hand-off path readable from the main checkout (branch named in the report and fresh-session message, or a braid command), braid next/title on branch-only braids (next hangs, title fails); user merges.
 - 2026-12-03 21:30Z: the user: (1) yes, Claude BASH_DEFAULT_TIMEOUT_MS set to 30 min (new sessions); (2) yes, finished coordinator threads settled (0077, 0080, 0083, 0084, the replaced first 0104 thread); (3) held braids get their Go only when the user explicitly says so.
 - 2026-12-03 21:20Z: reset observed (braid usage --since 1h, context per session): 0086 563k -> 87k, 0089 409k -> 82k, 0085 221k -> 84k, 0088 205k -> 88k, 0104 175k -> 85k. Fresh sessions read the skill, resuming/handoff refs, braid view/status/autonomy and only the newest hand-off. Found: hand-offs are only on braid branches while coordinators sit on main (read via git show); braid next and braid title fail or hang on main for branch-only braids (ideas 9bou, j56f). Reviewer correction sent to all six.
 - 2026-12-03 21:05Z: the user answered yellow-piano-k0m5 with B: reviewers back to BRAID.md's cursor / grok-4.6; Sonnet override ended. Told 0087 and F13 now; the six held coordinators (told Sonnet in their fresh-session message) get it with their Go.
