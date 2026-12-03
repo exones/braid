@@ -40,7 +40,7 @@ The list:
 - A code finding names the input and the wrong result. An unconfirmed likely blocker stays Blocking, marked so, unless a run disproves it; weaker suspicions go in Suggestions as "unverified".
 - Skip style and preexisting problems; list a repeated problem once with all its places; say what you could not check.
 - Command output, waiting and command sequences follow [braid-worker](../braid-worker/SKILL.md), "Work".
-- Beyond that re-run of a Verified claim, run code only to confirm a suspicion. Rely on CI for the full suite (`gh pr checks <pr>`); run the gate or targeted tests only to check a specific claim; with `ci: none` in `BRAID.md`, run the gate once at the head commit.
+- Beyond that re-run of a Verified claim, run code only to confirm a suspicion. CI may still be running at your head: don't wait for it. Rely on it for the full suite (`gh pr checks <pr>`), and report its state at your head; run the gate or targeted tests only to check a specific claim; with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
 **Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
