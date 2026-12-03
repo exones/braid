@@ -47,7 +47,7 @@ Expected size: about 350 lines in 5 files (command, CLI wiring, tests, docs/cli.
 
 - [x] `braid pr wait` waits on one head's checks and answers 0 green, 1 failed, 2 no answer, 3 timeout, 4 moved head, printing one line per check
   Proof: new tests with `gh` faked cover green, failed, timeout, moved head, no PR and a `ci` name that never reports; each fails if the exit code or the per-check lines are wrong (shown by breaking one on purpose once, noted in the log).
-- [ ] The command works the same on Windows and Ubuntu
+- [x] The command works the same on Windows and Ubuntu
   Proof: CI green on both `verify` jobs of the PR.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/cli.md, docs/decisions.md, the CLI help).

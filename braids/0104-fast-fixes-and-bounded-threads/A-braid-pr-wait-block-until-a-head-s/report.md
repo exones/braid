@@ -25,7 +25,7 @@ Agents that can't watch a PR (fix coordinators, workers) slept and polled in a t
 
 - Gate (after review round 1): `npm run verify` exit 0, 1038 tests, 1037 pass, 0 fail, 1 skipped (Windows, this checkout, after merging `origin/main`).
 - New tests fail when wrong: with `code: failed ? 1 : 0` in the built file changed to always 0, `node --test test/pr-wait.test.ts` gave 11 pass, 1 fail (log: Measured, 2026-12-03); rebuilt, 12 pass.
-- Windows and Ubuntu: the PR's two `verify` CI jobs (see the PR checks).
+- Windows and Ubuntu: both `verify` CI jobs green at 8af2ea6e (ubuntu 4m4s, windows 15m15s).
 
 ## Assumed or not checked
 
