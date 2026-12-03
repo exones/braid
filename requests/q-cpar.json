@@ -1,0 +1,25 @@
+{
+  "code": "q-cpar",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#451 (review starts alongside CI) is ready for your review and merge",
+  "context": "Fast lane F8, item 0113 (review starts alongside CI). The reviewer starts as soon as the worker's PR is open, at the same time as CI, instead of after green CI. Acceptance still needs a clean review and green CI on the same head. Every new head (a blocking fix, a CI fix or a review-bots push) gets a re-check of the commits since the reviewed head. This saves one CI wait per review round in projects whose CI is long. In the other project, strand CI takes about 3 minutes, so the gain there is small.\n\nReview: deep, Blind first, not blocking after one fix round. Round 1 found D117 still saying \"green goes to review\", and the re-check rule too narrow; both are fixed. `braid accept` needed no code change. This fix itself ran the new order in both rounds. CI is green at head 1548f877. It changes skills, so the user merges it. #444 (fresh coordinator sessions) touches the same skills, so whichever merges second needs main merged in.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "cheerful dolphin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:451",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T14:13:10.917Z",
+      "by": "pm"
+    }
+  ]
+}
