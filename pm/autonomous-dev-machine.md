@@ -57,6 +57,7 @@ rows:
   - P44 | 0093 | Nothing personal in what agents publish | running
   - P45 | 0104 | Fast fixes and bounded threads | running
   - P46 | 0011 | Parallel independent strands | planned
+  - P47 | 0115 | The board paces work to the weekly usage limit | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -196,6 +197,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03: the user's idea: the board paces work to the weekly usage limit (under, on or over pace), holds low-priority braids and narrows changes when over pace, and shows spend per braid. Outlined as 0115 (P47), PR #452; postponed. Also launched today as fast lanes: F8 review alongside CI (0113), F9 docs-only CI recipe for projects (0114); the analysis of blocking review findings across braid and the other project, feeding a worker pre-PR self-check.
 - 2026-12-03: the user: Codex background_terminal_max_timeout set to 30 min in the user's Codex config; the follow-up PR after the fast lanes adds a board check that warns when it is under 30 min and Codex is in BRAID.md models (with #443/#446 review leftovers and #447's ENABLE_PROMPT_CACHING_1H and per-project repeat nits). Cursor has no user setting; F6 shows each thread's actual cache lifetime for all providers.
 - 2026-12-03: the user: F7 (plan-only PRs run a docs check only) as a fast lane; parallel independent strands outlined in 0011 (P46; story 8 of the original plan, reworked) and postponed; a coordinator's question to its PM goes straight to the PM's thread, not the board (added to 0094); outline PR #449.
 - 2026-12-03: the user on gates: workers run only targeted tests locally, coordinators run no gate, and a braid's final PR into main also relies on CI (verify:full on Ubuntu and Windows); no local verify:full before it. This replaces the morning's correction to 0087 (lighter local gates); tell 0087's coordinator at its resume. #443 merged by the user; #444 and #446 merging main to resolve conflicts.
