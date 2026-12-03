@@ -1,0 +1,11 @@
+{
+  "id": "0118",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T16:26:08.945Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Ad8391ea4-3d1d-4759-84b8-4a53602e46a7%3Adelegate-task%3A6b43c53e-0574-4f04-a73a-45a38abc9e84",
+      "branch": "braid/0118-a-single-strand-braid-runs-as-a-story"
+    }
+  ]
+}
