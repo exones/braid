@@ -28,6 +28,7 @@ Expected size: about 300 lines in 6 files.
 - `--child` for role `fix` records the fix coordinator, and the board shows it as the braid's coordinator (running or idle) though it is a subagent; its own worker and reviewer children, recorded with `braid launch --child` as usual, show under the item.
 - Tests: launch output for `fix`; the refusals (not `fast`, not tier S, no `--thread`, a fourth in flight); the board model showing a subagent fix coordinator.
 - `docs/cli.md` (`braid launch` row) and `docs/board.md` ("Agents of an item").
+- Shared: `braid launch` (src/commands/launch.ts) and the launch records, used by every coordinator's worker, reviewer and researcher launches; the board's agent model (src/board/), used by every braid's card.
 
 ## Already decided
 

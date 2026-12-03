@@ -30,6 +30,7 @@ Expected size: about 450 lines in 8 files.
 - If T3 allows a fresh session: after the thread has answered the message and is idle again, the board starts it fresh through T3 with a first message to read its handover and resume. If not: nothing more; the report says what T3 allows.
 - Tests with a fake T3 runner only: the mark (below, at and past the limit; the default and a `BRAID.md` value; a bad value refused); the safe-moment rule (each condition alone withholds the send); once per crossing; a failed send records nothing.
 - `docs/board.md`: a section for the size valve; the place where `limits:` keys are documented.
+- Shared: the board's stall conditions and alarm-clock memory (src/board/nudge.ts), used by the stall nudges, wakes and reminders of every braid; the `limits:` parsing of `BRAID.md`, used by the provider pause.
 
 ## Already decided
 
