@@ -1,0 +1,11 @@
+{
+  "id": "0116",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T15:11:30.471Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Ad895b54a-41fb-4658-9e71-7cca96e2943f%3Adelegate-task%3A43e78f00-ad27-4569-a113-cd96762ed7e0",
+      "branch": "braid/0116-worker-pre-pr-self-check"
+    }
+  ]
+}
