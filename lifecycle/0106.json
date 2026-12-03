@@ -1,0 +1,11 @@
+{
+  "id": "0106",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T08:38:21.303Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A5dd8cf24-8c34-4009-990e-2840647479ba%3Adelegate-task%3A47bf63e9-a567-4f8d-9c4f-511e32b5ca6d",
+      "branch": "braid/0106-fresh-coordinator-sessions-at-every"
+    }
+  ]
+}
