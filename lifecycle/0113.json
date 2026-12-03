@@ -1,0 +1,11 @@
+{
+  "id": "0113",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-03T13:27:54.798Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A53fecab2-e5f9-43d2-87a9-9361b669b5b2%3Adelegate-task%3Ace8d66f7-2298-482f-8768-99f87035c8c1",
+      "branch": "braid/0113-review-starts-alongside-ci"
+    }
+  ]
+}
