@@ -97,6 +97,15 @@ setup: "git submodule update --init; set NUGET_PACKAGES to a folder in the workt
 
 Why braid keeps items in `braids/` is decision D33 in [decisions](decisions.md); the files are described in [the braids/ format](braids-format.md).
 
+## Claude Code settings for agent threads
+
+Check two settings in the Claude user settings (`~/.claude/settings.json`) on the machine that runs the agents:
+
+- `BASH_MAX_TIMEOUT_MS` of at least `1800000` (in the `env` block). Agents run the gate and other long commands in the foreground with a tool timeout of up to 30 minutes; the default limit is shorter, and a command past it moves to the background, which breaks agent sessions.
+- `subagentPromptCacheTtl` of `"1h"` (or the env var `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL`). Subagents keep the prompt cache for 5 minutes by default, so any longer wait re-caches the whole context at full price.
+
+Why: decision D0105.1 in [decisions](decisions.md).
+
 ## Merging and autonomy presets
 
 You merge every PR yourself, unless you tell `braid` to merge one ("merge it" after its recap, and it merges exactly the commit it showed you) or the braid's autonomy preset lets the coordinator merge it; a goal's planning PR `braid` merges under your approval of the plan (below).

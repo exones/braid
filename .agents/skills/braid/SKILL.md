@@ -77,7 +77,7 @@ Workers, reviewers and researchers are T3 subagents, all launched the same way:
 1. `braid launch <id> --role worker|review|research --thread <your thread id>`; a reviewer adds `--pr <n> --focus "<what matters most>"`, a researcher `--question "<one question>"`. For a worker it also creates and pushes the item branch and records the start; it is safe to run again. Exit 3: the provider is paused; launch nothing ([provider limits](references/limits.md), "Check before launch").
 2. `delegate_task` with the JSON it printed; add to its `task` only what the role needs (a re-check line with the earlier findings, a research question's decision and time box).
 3. `braid launch <id> --role <role> --child <child thread id>`: the board then shows the child, and `braid clean` removes its checkout after the merge. For a reviewer, then `link_pull_request` with the PR URL and `threadId` the child.
-4. End your turn; the task's result wakes you (as its `next` says). Never poll it. Fixes, answers and verdicts go to a worker's child with `t3_thread_send`, even after its run ended; a reviewer or researcher gets a fresh task instead.
+4. End your turn; the task's result wakes you (as its `next` says). Never poll it (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop), and run no background command yourself. Your own command output and known command sequences follow [braid-worker](../braid-worker/SKILL.md), "Work" (long output to a file, git steps as one script). Fixes, answers and verdicts go to a worker's child with `t3_thread_send`, even after its run ended; a reviewer or researcher gets a fresh task instead.
 
 ## Run an item
 
