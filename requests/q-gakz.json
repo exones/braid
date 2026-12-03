@@ -1,0 +1,25 @@
+{
+  "code": "q-gakz",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "#453 (docs-only CI recipe for projects using braid) is ready for your review and merge",
+  "context": "Fast lane F9, item 0114 (docs-only CI recipe for projects using braid). In any project using braid, a planning PR touches only `braids/` but has been running that project's whole CI.\n\nWhat it adds:\n- `braid check --changed <base>`: checks only the changed items and their links. It's portable, so any project can run it in CI.\n- A copyable GitHub Actions recipe in braid's setup docs. It detects a PR that changes only `braids/`, runs the docs check, keeps the project's required check names green (no paths-ignore trap), and falls back to the full CI when unsure.\n- An optional `ci-docs-only` line in BRAID.md.\n- In the braid skill: when a project's CI lacks this, the coordinator mentions the recipe once.\n\nReview: not blocking, standard depth, Blind first. The reviewer installed the recipe's CLI from a pinned commit in an empty directory, about 10 s. Six optional suggestions are open, such as pinning actions by SHA as braid's own CI does, and rare false positives in the link checker. CI is green at head 79a222ac. It changes skills and BRAID.md, so the user merges it.",
+  "options": [
+    "merge it (the PM merges)",
+    "I review and merge it myself",
+    "Changes first"
+  ],
+  "words": "grumpy cloud",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:453",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T13:57:00.495Z",
+      "by": "pm"
+    }
+  ]
+}
