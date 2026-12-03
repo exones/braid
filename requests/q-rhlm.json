@@ -1,0 +1,21 @@
+{
+  "code": "q-rhlm",
+  "item": "0104",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0104 (Fast fixes and bounded threads), programme autonomous-dev-machine: hand-off written at 0f619323 on the braid branch (braids/0104-fast-fixes-and-bounded-threads/handoffs/2026-12-03T1957Z-reset.md) for the user's context reset of every coordinator. 0104/A (braid pr wait) and 0104/B (fast lane) are merged into the braid branch; C to F not started; the braid is held. A fresh session is needed, started by the PM with freshContext.",
+  "words": "fancy dolphin",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T19:58:58.910Z",
+      "by": "coordinator"
+    }
+  ]
+}
