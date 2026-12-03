@@ -32,6 +32,10 @@ Each hand-off is now its own file (`braids/<n>/handoffs/<UTC time>-<moment>.md`,
 
 Merged `main` again (#445, #446, #447, #449 in); conflicts only in `docs/decisions.md` (D0106.1 and D0108.1 rows kept, in number order) and `docs/decisions-history.md` (both dated lines kept). Skill text merged cleanly. Gate re-run.
 
+## Third merge of main
+
+Merged `main` again (#450 and its decision-log tidy); conflicts only in the two decision files: took main's form and re-added D0106.1 and the 0106 log line. Gate re-run.
+
 ## Verified
 
 - Pointers to the hand-off: `rg -n -i "handoff" .agents/skills` shows `braid/SKILL.md` (After the merge, step 7), `braid/references/resuming.md:7`, `braid-pm/SKILL.md` (step 5, Hand-offs) and the reference itself.
