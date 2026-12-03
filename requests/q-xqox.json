@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-03T06:20:29.159Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T07:53:13.825Z",
+      "by": "user",
+      "text": "A. 0087 now; then 0093, 0086 and 0089 one at a time as slots free"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T07:53:13.826Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
