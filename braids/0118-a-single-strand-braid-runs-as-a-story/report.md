@@ -2,11 +2,14 @@
 
 ## What changed
 
-- Braid skill, Plan step 4: a story is "a braid with no strands: one set of work, one worker, one PR into `main`"; "A plan with exactly one strand is a story ... strands need two or more"; strand size is a normal developer's PR (a coherent change, up to about a day), split only at a real boundary, never per file, layer or step; before showing the plan, merge strands that always change together or are too small to review alone.
-- Workflow, first bullet: "A **story** is a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story). Fast lanes are stories."; "A **goal** is a braid with two or more strands ... each sized like a normal developer's PR".
-- braid-pm, "Slicing a goal into braids", new item 9: "A braid whose work is one strand is a story ... two strands that always change together become one."
-- `D0118.1` in `docs/decisions.md` and its dated line in `docs/decisions-history.md`; reason: two PRs, two CI runs and two merges for one set of changes, again per needless split.
+- Braid skill, Plan step 4: "work for one PR is a story (a braid with no strands: one set of work, one worker, one PR into `main`)"; "A plan with exactly one strand is a story ... strands need two or more (the docs strand below doesn't count)"; strands are sized "like the PR a normal developer would open (a coherent change, roughly up to a day), split only at a real boundary, never per file, layer or step (D0118.1 lists the boundaries)"; before the plan is shown, merge strands that always change together or are too small to review alone.
+- Braid skill, step 5 Docs: "A story has no docs strand, and the docs strand doesn't count as a strand: a plan with one work strand is a story whose brief carries the docs box." The workflow's Docs bullet says the same.
+- Workflow, first bullet: a story is "a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story)"; a goal is a braid with two or more strands, each sized like a normal developer's PR.
+- braid-pm, "Slicing a goal into braids": item 4 now says "A strand may be a technical step only at a real boundary (item 9)", keeping that only the final PR into `main` must be an increment; new item 9: a braid whose work is one strand is a story, strands only for two or more, never split per file, layer or step.
+- "Adjusting the plan": a goal whose strands drop or merge down to one stays a goal, since it already has its branch.
+- `D0118.1` in `docs/decisions.md` (with the docs-strand clause) and its dated line in `docs/decisions-history.md`; reason: two PRs, two CI runs and two merges for one set of changes, again per needless split.
 - Brief amended with the two additions (Goal, Change 6 and 7, two Completion boxes).
+- Review round 1 changes are all included above.
 
 ## Grow and adjust
 
