@@ -36,6 +36,7 @@ For a spike, or a story that includes research, add under Change: look at <how w
 ## Change
 
 - `<path>`: <what to add or change>
+- Shared: `<function, file or setting>`, used by <its users outside the item> (only when the item changes code others use)
 
 ## Already decided
 
@@ -65,7 +66,7 @@ Only what the worker can do and prove; none for the reviewer, coordinator or use
   Proof: `sources.md` in the PR, each source id cited in report.md.
 - [ ] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 ```
 
@@ -82,7 +83,7 @@ braid report 0012/A --file <path>             # or write report.md directly (tem
 # coordinator, on plan/ or the braid branch, for items that haven't started
 braid edit 0012/B --dep 0012/A --order 20     # --dep and --labels replace the list: repeat the others; `none` clears one
 
-# coordinator: accept an item; <link>: the review comment (not for tier S); never commits on the PR's branch
+# coordinator: accept an item; <link>: the review comment; never commits on the PR's branch
 braid accept 0012/A --review <link> --thread <your thread id> --log -
                                               # strand merged: on the braid branch; pulls, commits the log entry, pushes
 braid accept 0012/A --head <reviewed sha> --review <link> --thread <your thread id> --merge --log -
@@ -105,6 +106,10 @@ braid accept 0013 --head <reviewed sha> --review <link> --thread <your thread id
 Decisions: <the user's answers (`braid decisions`), then your own, or none>
 For later items: <for later strands: changed names or interfaces, deviations from the plan, new decisions; then gaps for a later item, each self-contained (what, where, why); or none>
 Needs the user: <none, or per stop case `<key>: <what it is about, then what is needed>`>
+
+## Impact
+
+- <shared piece changed>: <its users outside the item>; <what changes for them>, or the single line `none`
 
 ## Verified
 
