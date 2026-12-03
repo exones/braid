@@ -36,6 +36,10 @@ The user's decisions, quoted and dated, then the PM's own (one line each, with t
 
 Row states: planned, running, waiting on user, ready to merge, done, stopped, dropped. Keep each row's braid, title and state the same as its `rows` line.
 
+## Resuming
+
+<what a fresh PM session needs beyond this plan: coordinator threads, waits, anything not written above; updated daily>
+
 ## Next
 
 <which row starts next, and what it waits for>
