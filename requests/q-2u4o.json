@@ -1,0 +1,25 @@
+{
+  "code": "q-2u4o",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "PM hand-off and fresh session twice a day instead of daily?",
+  "context": "The other project's PM thread is the largest single consumer of usage: about 1.6 billion input tokens since 2026-11-20, a quarter of that project's total, with a median context of 377k and peaks near 967k. About 90% of its turns are short wakes, each re-reading that whole context.\n\n#444 (fresh coordinator sessions, merged) gives PMs a hand-off and a fresh session once a day. Proposal: for that PM, twice a day (about every 12 hours, at a quiet moment). It writes a hand-off file and restarts with a fresh context, which keeps its context small. That would be the PM's setting, not a skill change. This PM (the braid programme's) would do the same.",
+  "options": [
+    "Yes, twice a day for both PMs",
+    "Only for the other project's PM",
+    "Keep daily"
+  ],
+  "words": "rainy planet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-03T14:41:55.981Z",
+      "by": "pm"
+    }
+  ]
+}
