@@ -7,7 +7,7 @@ limit: 3
 state: held
 hold: "2026-12-03 the user: hold all for emergency work on reducing usage; only the usage fast lanes run"
 
-next: "emergency usage work (the user, rainy-pillow-0w0h): fast lanes F1 (output to files, no polling, known sequences as one script), F2 (fresh coordinator sessions at every strand border, daily hand-offs), F3 (braid usage) running; F4 (staggered resume, held braids never woken) starts when one finishes. All braids held, here and in the other project"
+next: "emergency usage fast lanes: F1 #443 (last round after the timeout test), F2 #444 ready, F3 #445 fix round, F4 building; F5 (the user, 2026-12-03: the board checks Claude settings BASH_MAX_TIMEOUT_MS >= 1800000 and subagentPromptCacheTtl 1h and warns when lower) starts when a slot frees; notify the user on the board when all are ready to review"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
