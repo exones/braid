@@ -45,13 +45,28 @@ Expected size: about 250 lines in 4 files (a picker script, its Pester suite, `s
 - BRAID.md and the docs strand's work: 0087/D.
 - Temp repo cleanup, git settings and fewer git calls: 0087/B and 0087/C.
 
+## Plan
+
+1. `scripts/Select-Tests.ps1`: base, changed files, classification, import graph over test and src files; returns all, picked or docs and prints why.
+2. `scripts/Verify.ps1`: quick gate uses it; `-All` and `-Full` run `npm run test`. 0077 is not in main, so picked files go to `node --test` directly.
+3. `test/pester/Select-Tests.Tests.ps1` on a temp repo.
+4. `docs/development.md`, a decisions record; time quick against full; report.
+
 ## Completion
 
-- [ ] On a branch that changed one src module, `npm run verify` runs only the test files that import it, directly or through src modules, and prints which and why
-- [ ] A change to a shared part runs every test; a docs-only change runs no tests, no typecheck and no build; a base that can't be found runs every test
-- [ ] `npm run verify:full` runs every test as before
-- [ ] A Pester suite under `test/pester/` covers the picker's cases above
-- [ ] report.md gives the quick gate's time for a one-file src change on this machine against the full gate, and how many test files a few typical one-file changes pick
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] On a branch that changed one src module, `npm run verify` runs only the test files that import it, directly or through src modules, and prints which and why
+  Proof: `Select-Tests.ps1` run on one changed module in the Pester suite (picks its direct and transitive importers and nothing else, prints the chain per file), and in a real quick gate for `src/commands/launch.ts` (4 of 78 test files, with reasons printed); it would fail if a test outside the import chain ran or an importer were missed.
+- [x] A change to a shared part runs every test; a docs-only change runs no tests, no typecheck and no build; a base that can't be found runs every test
+  Proof: Pester cases for each shared part, docs-only (mode `docs`, and a real `npm run verify` on a README-only change ran no typecheck, build or tests) and no base; `npm run verify` on this branch (scripts/ changed) ran all 1017 tests.
+- [x] `npm run verify:full` runs every test as before
+  Proof: `npm run verify:full` ran the unchanged `npm run test` path: 853 tests in 78 files, all of them; its code path in Verify.ps1 never reads the picker.
+- [x] A Pester suite under `test/pester/` covers the picker's cases above
+  Proof: `test/pester/Select-Tests.Tests.ps1`, 18 cases on a temp repo, 18 of 18 pass.
+- [x] report.md gives the quick gate's time for a one-file src change on this machine against the full gate, and how many test files a few typical one-file changes pick
+  Proof: report.md gives the times (measured under load, with the fixed-step split) and the pick counts, each backed by a log entry.
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists docs/development.md and docs/decisions.md (D0087.1) as updated and the rest as unchanged.
+- [x] The gate command from BRAID.md passes
+  Proof: `npm run verify` exit 0 at 6643bfcf; output and test counts in report.md's Verified section.
+- [x] report.md written: what changed, why, validation, anything open
+  Proof: report.md in the PR.
