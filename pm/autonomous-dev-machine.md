@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold:
 
-next: "0087 (lighter local gates) fresh session launches 0087/B; then 0093, 0086, 0089 one at a time on the user's go; #456 waits for the user"
+next: "0087 runs 0087/B; F13 (self-contained skills) runs; fresh-session reports from the six held coordinators; #456 postponed (open)"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-03 21:00Z: the user answered calm-parrot-gp0p: #456 (worker pre-PR self-check, 0117) merge postponed, PR stays open, not closed. All six held coordinators (0085, 0086, 0088, 0089, 0093, 0104) wrote hand-offs and got fresh sessions, still held. Reviewer model after today asked as yellow-piano-k0m5.
 - 2026-12-03 20:45Z: the user: every unsettled coordinator writes a hand-off by the new skill and resets, to observe that fresh sessions read only the hand-off. Asked 0085, 0086, 0088, 0089, 0093 and 0104 (all held; they stay held). 0087 skipped (fresh session at 19:25); 0077, 0080, 0083, 0084 and the old 0104 thread are finished braids, no reset.
 - 2026-12-03 20:30Z: the user: "skill has to be self-contained, shouldn't contain files from outside what's installed" (other project's coordinators couldn't read docs/braids-format.md, idea r0fv). Fast lane F13 "Skills are self-contained" launched: sweep skill links outside the installed skills, make them self-contained, add a check; user merges. Also the user: confirmations from the other project's coordinators arrive one by one (not a problem).
 - 2026-12-03 20:00Z: the user: "unhold the program, just formally". Programme state running, hold cleared. The other braids keep their own board holds; each is resumed one at a time on the user's go (0093, 0086, 0089, 0085 next).
