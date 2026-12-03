@@ -138,7 +138,7 @@ When the worker reports the item PR open (CI is not awaited):
    4. Fix any item that hasn't started and that the entry makes wrong, as in "Adjusting the plan".
    5. After a spike, follow-ups that adjust briefs of this braid, or that this braid needs (strands by default, "Grow and adjust"), become or change briefs here; tell the user what the answer changed. A follow-up that becomes a separate braid is not planned here: launch its new coordinator thread now, after the merge ("Plan", step 0). The recap, which comes before the merge, may ask the user which follow-up to plan.
    6. If the next item is `Outline`, reread it, detail it into a full brief (`braid ask` for what it leaves open), set it `To Do` and commit.
-   7. For a strand with another strand left, before launching the next worker, write the [hand-off](references/handoff.md) and end your turn as it says; a fresh session continues from it. Also write one when a day has passed (the reference says from when).
+   7. For a strand with another strand left, before launching the next worker, reset your context: write the [hand-off](references/handoff.md) and end your turn as it says; a fresh session continues from it. With strands running in parallel (0011, planned) the border is the wave: reset once when the strands of a wave have merged, before the next wave's workers. Reset also when a day has passed (the reference says from when).
    8. Start the next item (with `continue: yes` without a go, "Autonomy"); after the last strand, finish.
 
 ## Capture
@@ -174,7 +174,7 @@ When your first message names a PM thread (a `braid-pm` programme manager launch
 - The PM's answer arrives already recorded, as the board's `Wake: <handle> answered by the PM: …` or the PM's message: it counts as the user's reply within the limits above; recap it in one line, then act. A reply from the user still wins. Never close a request the user still has to act on: one the PM forwarded (`braid forward`), or the PM's own (`--by pm`). The limits: the PM's go is never the user's merge request for a merge into `main` where the project's `AGENTS.md` keeps `main` the user's; only the user's own answer does, on the board or as the PM's relayed `The user asks: merge #<n> at <head>.` with the user's words quoted.
 - Your braid's `## Autonomy` exception line from the PM says which cases go to it and that a merge into `main` waits for its go (its live check).
 - What autonomy says to tell the user (the one line after a merge you made, "Telling") goes to the PM thread, for its digest, not to the user.
-- The hand-off ([hand-off](references/handoff.md)) goes to the PM as its message and a request addressed to it (`--to pm`).
+- The hand-off ([hand-off](references/handoff.md)) for a context reset goes to the PM as its message and a request addressed to it (`--to pm`).
 - A new braid ("Plan" step 0, a sweep, a separate follow-up) is a proposal to the PM, not a launch: the PM adds it to its plan.
 - Message the PM when your braid is Done or stopped, and when its PR into `main` waits for the user's merge.
 - **Provider limits:** the board pauses and resumes; over a threshold at a launch, tell the PM and launch nothing; follow the board's texts ([provider limits](references/limits.md)).

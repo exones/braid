@@ -220,6 +220,12 @@ test("a BRAID.md with the nested docs key reads as before (0056)", async () => {
   assert.deepEqual(readStartContext(root), { main: "main", expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } });
 });
 
+test("an optional pm section with context-reset is accepted by readiness (no problem)", () => {
+  const withPm = GOOD.replace("models:", "pm:\n  context-reset: 12h\nmodels:");
+  assert.notEqual(withPm, GOOD);
+  assert.deepEqual(readiness(project({ ...ready(), "BRAID.md": withPm }), OK), []);
+});
+
 test("ci in BRAID.md reads in the old single-line forms and in the section form (0114)", async () => {
   const { ciChecks, ciAll, ciValue } = (await load("../dist/commands/coordinate.js")) as { ciChecks: (root: string) => string[]; ciAll: (root: string) => boolean; ciValue: (front: string) => string | null };
   const read = (ci: string) => {

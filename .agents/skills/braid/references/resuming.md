@@ -4,7 +4,7 @@ How to rebuild a braid's state when you don't have it in your own conversation; 
 
 Read `BRAID.md`, then:
 
-- The newest file in `braids/<number>/handoffs/`, or the one your first message names: [the hand-off](handoff.md) of the coordinator before you (not the older ones); confirm it against `braid status` and `braid next`, continue from its next step and don't redo finished work; close the hand-off's request first (see it).
+- The newest file in `braids/<number>/handoffs/`, or the one your first message names: [the hand-off](handoff.md) the coordinator before you wrote at its context reset (not the older ones); confirm it against `braid status` and `braid next`, continue from its next step and don't redo finished work; close the hand-off's request first (see it).
 - Run `braid status <number>` and `braid next <number>`, and `braid view <number>` on the braid branch for the plan and the braid's log. `git branch` shows local `plan/` and `braid/` branches not yet pushed.
 - A running item: read its branch's copy (`git show <branch>:<path of its brief.md>`, and its logs) and its thread before relaunching anything; a checkpoint entry says where it stopped.
 - A review that was running when the last coordinator was lost: its result won't reach you. Judge it by the PR's review comment at the head commit (`gh pr view <pr> --comments`); without one, start a fresh review task (the skill, "Accept and hand over" step 1). Never wait for a task you didn't start.

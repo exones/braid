@@ -1,14 +1,14 @@
-# Hand-off
+# Context reset and hand-off
 
-A long coordinator or PM thread re-reads its whole context on every call, which is where most of the usage goes. A hand-off lets a fresh session continue at the cost of its skills, the brief and this file. Any trigger (a strand border, the daily rule, a size valve) points here.
+A long coordinator or PM thread re-reads its whole context on every call, which is where most of the usage goes. A **context reset** (the event) lets a fresh session continue at the cost of its skills, the brief and the **hand-off** (the file, and the method that writes it and starts the fresh session, below). Any trigger (a strand or wave border, the time rule, a size valve) points here.
 
-| When | Who | Where |
+| When to reset | Who | Where the hand-off goes |
 | --- | --- | --- |
-| A strand merged into the braid branch and another strand is left, before its worker launches | coordinator | a new file `braids/<n>/handoffs/<UTC time>-<moment>.md` |
+| A strand merged into the braid branch and another strand is left, before its worker launches; with strands in parallel (0011, planned), a wave of strands merged and another is left, before the next wave's workers launch | coordinator | a new file `braids/<n>/handoffs/<UTC time>-<moment>.md` |
 | A day since the last hand-off's commit (since the session start, with none), at the first safe moment: no worker running | coordinator | a new file, moment `daily` |
-| The same day rule, at a quiet moment | PM | a new file in `pm/<slug>/handoffs/` on the `pm/<slug>` branch (the plan is `pm/<slug>.md`), and the plan's `## Resuming` note names it |
+| `pm.context-reset` hours (`BRAID.md`; 24 if absent) since the last hand-off's commit (since the session start, with none), at the first quiet moment after that | PM | a new file in `pm/<slug>/handoffs/` on the `pm/<slug>` branch (the plan is `pm/<slug>.md`), and the plan's `## Resuming` note names it |
 
-No hand-off after the last strand: finish instead.
+No context reset after the last strand: finish instead.
 
 Each hand-off is a new file, never an overwrite, committed on its own; older ones stay for tracing. The name is `<UTC time>-<moment>.md`, for example `2026-12-03T1015Z-after-A.md` (after strand A merged), `…-daily.md` or `…-limit.md`; the time sorts. Its first lines: the UTC time, the moment, the thread id it was written from, and the previous hand-off's file name (`none` for the first), so they form a chain.
 
@@ -16,7 +16,7 @@ Write it, commit and push it. Then open a request, so the braid isn't idle with 
 
 The fresh session starts when the PM sends it, queued with `freshContext: true`: `Fresh session for braid <n>. Reread your skills (braid), run braid view <n> and read braids/<n>/handoffs/<file> (only that hand-off, not the older ones); continue from its next step; don't redo finished work; ask the PM if anything is unclear.` Without a PM the user starts it. The fresh session first closes that request, or goes on if it is already closed (`braid withdraw <name> --why "fresh session started"`; `braid requests` shows the name).
 
-The PM restarts itself the same way, with a queued `freshContext` send to its own thread: `Fresh session for programme <slug>. Reread your skills (braid-pm), check out the branch pm/<slug> in a worktree and do "Resuming" from its plan file and pm/<slug>/handoffs/<file> (only that one); continue from its Next; don't redo finished work.` The branch is named, so it asks nothing. This self-restart is untested: the PM tries it live and says so if it doesn't work.
+The PM resets its context the same way, with a queued `freshContext` send to its own thread: `Fresh session for programme <slug>. Reread your skills (braid-pm), check out the branch pm/<slug> in a worktree and do "Resuming" from its plan file and pm/<slug>/handoffs/<file> (only that one); continue from its Next; don't redo finished work.` The branch is named, so it asks nothing. This self-restart is untested: the PM tries it live and says so if it doesn't work.
 
 Fields (short, only what the brief, log and git can't tell):
 

@@ -9,7 +9,7 @@ braids/
 ├── 0001-fresh-start/               # a braid without strands
 │   ├── brief.md                    # front matter and the brief
 │   ├── report.md                   # the report (optional)
-│   ├── handoffs/                   # one file per hand-off, <UTC time>-<moment>.md (optional)
+│   ├── handoffs/                   # one file per context reset (the hand-off), <UTC time>-<moment>.md (optional)
 │   ├── log-2026-11-13-2831f09b.md  # one log per thread (optional)
 │   ├── run/                        # experiment and measurement scripts (optional)
 │   └── temp/                       # scratch space, ignored by Git
