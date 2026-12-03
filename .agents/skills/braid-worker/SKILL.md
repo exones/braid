@@ -63,7 +63,7 @@ You talk to the coordinator by ending your run: T3 hands it your final message. 
 2. Open one PR into the base branch: `gh pr create --base <base branch> --title "<type>: <summary>" --body-file <file>`. Describe what changed, why, validation, and anything open. Then call `link_pull_request` with the PR URL.
 3. Stop any server or browser you started, read `gh pr checks <pr>` once, and end your run with the final report below. Don't watch the PR or wait for CI: the coordinator does, and sends you a red result.
 
-Follow-ups (failed checks: `gh run view <run-id> --log-failed`; review findings; the review bots' threads after green) are fixed on the same branch and PR in one push per round, after the gate. Per bot comment fix it, answer why not, or mark it a nit, then reply on it and resolve its thread (`gh api graphql`, `resolveReviewThread`); a silent named bot is `<bot>: no review`. Rewrite `report.md` so it describes the PR as it stands (history goes in your log, by "The log" above), and end the run as in step 3. No other commit after green.
+Follow-ups (failed checks: `gh run view <run-id> --log-failed`; review findings, which may arrive with a failed check in one message or in either order; the review bots' threads after green) are fixed on the same branch and PR in one push per round, after the gate. Per bot comment fix it, answer why not, or mark it a nit, then reply on it and resolve its thread (`gh api graphql`, `resolveReviewThread`); a silent named bot is `<bot>: no review`. Rewrite `report.md` so it describes the PR as it stands (history goes in your log, by "The log" above), and end the run as in step 3. No other commit after green.
 
 ## Final report
 

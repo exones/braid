@@ -55,15 +55,19 @@ Change the step order rather than adding sections; keep the text short.
 
 ## Completion
 
-- [ ] The braid skill launches the reviewer on the worker's PR result, alongside CI, and accepts only with a non-blocking review and green CI on the same head
+- [x] The braid skill launches the reviewer on the worker's PR result, alongside CI, and accepts only with a non-blocking review and green CI on the same head
   Proof: the diff of `.agents/skills/braid/SKILL.md` ("Run an item" step 3, "Accept and hand over").
-- [ ] A CI failure during review, and blocking findings before CI ends, go to the worker at once, combinable into one fix round with a re-check of the delta
+- [x] A CI failure during review, and blocking findings before CI ends, go to the worker at once, combinable into one fix round with a re-check of the delta
   Proof: the diff lines in the braid skill and the workflow.
-- [ ] braid-pm, the workflow, braid-reviewer, braid-worker and the docs say the same order, with no "review after green" left
+- [x] braid-pm, the workflow, braid-reviewer, braid-worker and the docs say the same order, with no "review after green" left
   Proof: an `rg` over `.agents/skills` and `docs` for the old order, its command and output in the log.
-- [ ] `braid accept` is checked for a review-after-CI assumption
+- [x] `braid accept` is checked for a review-after-CI assumption
   Proof: report.md names the code read (file and function) and the result; a code change, if any, with its targeted test.
-- [ ] Decision D0113.1 is recorded with its reason
+- [x] Decision D0113.1 is recorded with its reason
   Proof: the `docs/decisions.md` row and the decision-log line in the diff.
-- [ ] The docs check and the gate from BRAID.md pass
+- [x] The docs check and the gate from BRAID.md pass
   Proof: the gate's summary line in the log, and the PR's `ci` checks.
+
+## Plan
+
+Reorder the braid skill steps (Run an item step 3, Accept and hand over 1 and 5), then say the same in the workflow, reviewer, worker, getting-started and README; add D0113.1 and its log line; read braid accept.

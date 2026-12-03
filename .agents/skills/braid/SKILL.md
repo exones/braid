@@ -86,9 +86,9 @@ One implementation worker at a time. The next item is under "Starting the next i
 1. Launch the worker ("Launch a subagent", `--role worker`). It works in T3's checkout on its item branch and ends each run with its report, after an open PR with the last line `PR <url>, head <sha>, checks <state>`.
 2. Answer the user, the PM or the board at once while it runs.
 3. **On the worker's result** read its report and `gh pr checks <pr>` (the `ci` names); woken by the PR watch, the checks alone:
-   - Pending: `watch_pull_request` and end your turn; the CI wake brings you back here.
-   - Failed: send the failure to the worker's child and end your turn.
-   - Green, or `checks none` (`ci: none`: the gate run is the evidence): with `review-bots` in `BRAID.md`, once per head, first send the worker "CI green: handle the review bots' threads"; otherwise go to "Accept and hand over".
+   - Open PR (checks pending or green): start the review at once, at that head, without waiting for CI ("Accept and hand over" step 1); then, while CI is pending, `watch_pull_request` and end your turn; the CI wake brings you back here.
+   - Failed: send the failure to the worker's child, with any blocking findings already in (one message, one fix round), and end your turn.
+   - Green, or `checks none` (`ci: none`: the gate run is the evidence): with `review-bots` in `BRAID.md`, once per head, first send the worker "CI green: handle the review bots' threads"; otherwise go on in "Accept and hand over" (the review is already running or done).
    - Merged: "After the merge".
    - A question, proposal or blocker instead of a PR: steps 5 and 6, or "Grow and adjust". A research question: launch the researcher yourself and send its answer to the same child.
    - The run failed or was cancelled with no report: read its error, if any, and the item's `report.md`, log and PR. Send `continue` once to the same child (it checks `git status` and its checkpoint first; relaunch if it can't continue); if it fails again, `braid ask --key quality`, naming the error (stop-case options).
@@ -116,18 +116,18 @@ A worker that finds more work stops and sends you one proposal: **absorb** it (s
 
 ## Accept and hand over
 
-When the item PR's checks are green:
+When the worker reports the item PR open (CI is not awaited):
 
 1. **Review** by tier (workflow, "Tiers"). One exception: under `reviewer-with-bots: L-only` (`BRAID.md`, D104), an S or M item the review bots reviewed gets no braid reviewer; the bots' review is its independent review.
-   - Launch an independent reviewer ("Launch a subagent", `--role review --pr <n> --focus "<what matters most>"`). The focus may name a minimum depth (light, standard or deep), deep when the brief names a `Shared:` piece; the reviewer decides the depth from the diff.
+   - Launch an independent reviewer ("Launch a subagent", `--role review --pr <n> --focus "<what matters most>"`). The focus may name a minimum depth (light, standard or deep), deep when the brief names a `Shared:` piece; the reviewer decides the depth from the diff. It starts at the PR's head while CI runs; a finished review stays valid for what a CI fix doesn't touch.
    - No result, an empty one, or a failed run: read the PR's newest review comment at that head (`gh pr view <pr> --comments`). Without one, start one fresh task with the same model and settings; if that fails too, `braid ask <id> "<what is needed>" --key quality`, naming the error (stop-case options).
    - Where a reviewer ran, after each blocking fix round: a fresh reviewer task, never the old thread, adding `Re-check: review the commits since <reviewed head sha>.` and the blocking findings still open from all earlier rounds as a numbered list to its `task`; not the worker's replies or explanations.
-   - Send blocking findings, and small factual errors in docs, to the same worker to fix on the same PR; route non-blocking ones by the table (workflow, "Gaps and the inbox").
+   - Send blocking findings, and small factual errors in docs, to the same worker to fix on the same PR, at once, not after CI; a red CI result goes in the same message; route non-blocking ones by the table (workflow, "Gaps and the inbox").
    - Still blocking after two fix rounds: add the `ask:quality` label to the item (`braid edit <id> --labels`, repeating the others).
 2. **Facts.** When nothing blocking remains, run `braid facts <pr>` and judge its facts against the [stop cases](references/stop-cases.md) and the braid's preset.
 3. **Checks.** Read the PR's checks once with `gh pr checks <pr>`, limited to the `ci` names in `BRAID.md`. If one failed, send the PR back to its worker; if some are still running, watch the PR and end your turn. For a strand, also run `braid wait <number> --timeout 0.25` on the braid branch: exit 0 or 3 go on, 1 "Fixes", 2 `braid ask <number> "<the output>"`. You don't re-run the gate or download artifacts.
 4. **Evidence and capture.** Accept against each box's `Proof:` line (a brief written before proof lines: against the box itself): every entry under the report's `## Verified` points to a log line, a `run/` file, a check, or a command and its output; each item under `## Assumed or not checked` becomes an ask or a leftover. Capture before the handover, as leftovers ("Capture"): the non-blocking findings not fixed in the PR (`--from 'review <id>'`, `--ref` the review comment), and the report's unfinished bits and `For later items:` gaps (`--from <id>`, `--ref` the PR). Notes for the braid's later strands (names, interfaces) stay in the log line, which names the entry ids instead of repeating the text.
-5. **Hand over** when the checks are green on the latest commit.
+5. **Hand over** when the review at that head has nothing blocking and the checks are green on it (or the re-check covers the head CI passed on).
    - Run `braid handover <id> --head <sha> --thread <your thread id> --context-file -`, with the context on standard input ("Talking to the user"; a story or final PR: after `braid accept <id> --head <sha> --review <link> --thread <your thread id>`, which moves no head), edit the recap it prints, unwatch the PR, give it and ask with the handover options ("Talking to the user").
    - You merge an item only under "Merge on request", or instead of the handover where the braid's preset lets you ("Autonomy").
    - `braid accept` refuses while a request on the item waits on the user (your question to them, the PM's, anything the PM forwarded, your handover too, or a question escalated from the PM), naming it; your handover not forwarded doesn't count. Wait for its answer; withdraw a stale one of yours with `--why`; the PM's (asked or forwarded) is the PM's to withdraw: ask the PM. It withdraws your questions still with the PM, so don't accept while you wait for one.
