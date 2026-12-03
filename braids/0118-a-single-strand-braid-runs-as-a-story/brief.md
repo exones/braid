@@ -9,7 +9,7 @@ delivery: epic
 
 ## Goal
 
-A plan that comes out with exactly one strand is planned and run as a story: no braid branch, no strand folder, no braid PR, one worker PR into `main`. A braid branch with strands is used only for two or more strands. A story that grows into phases still becomes a braid with strands, as today. The user asked for this on 2026-12-03.
+A plan that comes out with exactly one strand is planned and run as a story: no braid branch, no strand folder, no braid PR, one worker PR into `main`. A braid branch with strands is used only for two or more strands. A story that grows into phases still becomes a braid with strands, as today. The user asked for this on 2026-12-03. Two additions (2026-12-03): where the meaning matters, "story" is made clear as "a braid with no strands (a story)": one set of work, one worker, one PR into `main` (fast lanes are exactly this; no global rename); and strands are sized like the PR a normal developer would open, split only at a real boundary, never per file, layer or step.
 
 Expected size: about 10 to 30 changed lines in 4 to 7 files, skills and docs only.
 
@@ -33,6 +33,8 @@ A braid planned with one strand makes two PRs for one set of changes: the worker
 3. **The PM.** In braid-pm, the same rule where it sketches braids and outlines: a braid whose work is one strand is a story. One line.
 4. **Code check.** Confirm whether `braid new`, `braid strand new`, `braid check` (including its rules on `kind:goal` / `kind:story` labels, if any), the board and the PM plan rules assume a goal always has a braid branch or refuse a story that was planned from one strand. Change code only if something would refuse or mis-show it; otherwise report "no code change needed" with the lines that show it.
 5. **Docs and decision.** `D0118.1` in `docs/decisions.md` per the Numbering paragraph, with the reason (two PRs, two CI runs and two merges for one set of changes), and its dated line in `docs/decisions-history.md`'s decision log. Update any doc from `BRAID.md` `docs` that the rule makes untrue (search for "strand", "goal", "one PR").
+6. **Story wording.** Where the skills and docs say "story" and the meaning matters, say it is a braid with no strands: one set of work, one worker, one PR into `main`. Not a global rename.
+7. **Strand size.** In the braid skill's step 4 and plan check, the braid-pm slicing rules and D0118.1: a strand is a coherent change a reviewer takes in one sitting, roughly up to a day; split only where one part must merge first, for a separate area or owner, for risk worth isolating, or at a user decision; never per file, layer or step. The plan check merges strands that always change together or are too small to review alone.
 
 ## Already decided
 
@@ -56,3 +58,7 @@ A braid planned with one strand makes two PRs for one set of changes: the worker
   Proof: the diff of both files.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged, and the output of `braid check` and `pwsh -NoProfile -File scripts/Test-PlanDocs.ps1` (the docs check) passing.
+- [ ] "A braid with no strands (a story)" is stated where the meaning matters, with no global rename
+  Proof: the diff, and report.md quoting each changed line.
+- [ ] The strand-size rule (normal developer's PR, real boundaries only, over-splitting merged at plan check) is in the braid skill, braid-pm and D0118.1
+  Proof: the diff of the three files, and report.md quoting each line.
