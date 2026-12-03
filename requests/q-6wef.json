@@ -19,6 +19,18 @@
       "event": "opened",
       "at": "2026-12-03T14:42:30.266Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-03T14:44:50.340Z",
+      "by": "user",
+      "text": "I didn't get it. So you propose to also only wait on CI and do review in parallel? I thought it's underway"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-03T14:44:50.340Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
