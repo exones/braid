@@ -28,6 +28,10 @@ Merged `main` after braid 0105 (Workers keep command output out of their context
 
 Each hand-off is now its own file (`braids/<n>/handoffs/<UTC time>-<moment>.md`, chained by a previous-file line) and the fresh-session message names it. Probe: a sample file in this braid's `handoffs/` left `braid check`, `braid list`, `braid status` and `braid view` unaffected; removed after. The PM's files go in `pm/<slug>/handoffs/`; plan files are read by the exact path `pm/<slug>.md` (`src/braids/plan.ts`), so that is inferred unaffected, not run.
 
+## Second merge of main
+
+Merged `main` again (#445, #446, #447, #449 in); conflicts only in `docs/decisions.md` (D0106.1 and D0108.1 rows kept, in number order) and `docs/decisions-history.md` (both dated lines kept). Skill text merged cleanly. Gate re-run.
+
 ## Verified
 
 - Pointers to the hand-off: `rg -n -i "handoff" .agents/skills` shows `braid/SKILL.md` (After the merge, step 7), `braid/references/resuming.md:7`, `braid-pm/SKILL.md` (step 5, Hand-offs) and the reference itself.

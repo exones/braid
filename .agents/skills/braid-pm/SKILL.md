@@ -91,6 +91,8 @@ Either way, the `braid ask` text is the board's one-line short version and never
 
 Send a digest in chat, and push what waits in one line (no repository details: the topic may be public) with `braid notify send "<line>" --thread <your thread id> --programme <slug>`, when three braids finished since the last, after five of your decisions, or when nothing can run until the user acts; never one per braid. It holds: braids done, running and next; your decisions since the last (one line each, with the braid); live checks that couldn't run; and, where `main` is the user's, the PRs ready to merge and those not fully checked, with their heads. Its summary goes in the plan's `digest` (`<HH:MM> · <n> done · <n> running · <n> PM decisions`); the board shows it. When the user says to merge, send each coordinator `The user asks: merge #<n> at <head>.` quoting the user: the user's merge on request, your only way to pass on a merge into a `main` the user keeps.
 
+Run `braid usage --since 12h` about every 12 hours, with the hand-off, and after a surprising jump in usage.
+
 ## Checking the result live
 
 Reports are not enough. Before a story's or a final PR's merge into `main` (when its coordinator sends you the PR and head), launch a checker: `delegate_task` with `isolation: worktree`, `mode: async`, the coordinator model as `target`, title `🧭 <repo> pm check: <number> <title>`, and this task; then `braid review pm/<slug> --thread <child id>`, so the board sees it run:
@@ -137,6 +139,7 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 "Hold" or "pause" from the user: launch nothing, send `Hold from the user: <their words>` to every running coordinator (each follows its "Hold"), and record it:
 
 - `braid pause <number> --hold "<their words>" --thread <your thread id> --by pm` for each running braid, so the board shows it held and nothing of it escalates or pushes;
+- any hold of your own, not only the user's, is recorded the same way, never only by a message to a coordinator, so the board knows and sends it nothing (no resume text, no notices) until `braid resume`;
 - in the plan file, `state: held`, `hold: <ISO time> <their words>`, and a change-log line.
 
 "Go" lifts it: `braid resume <number>` for each braid you held, `state: running` and an empty `hold`, then `Go from the user: <their words>` to the coordinators. A pause for a provider's usage limit is the board's, "Provider limits" instead.
