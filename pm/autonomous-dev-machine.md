@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold:
 
-next: "0087 runs 0087/C; F14 #460 merges main; F15 project know-how in AGENTS.md; after F15 merges, the SFIL PM moves its setup to AGENTS.md; held braids wait for the user's explicit go"
+next: "0087/C #462 merges into the braid branch, then 0087/D (Docs); held braids wait for the user's explicit go; #456 postponed (open)"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 01:00Z: the user's condition for tiny-lion-r8ak met (no skill tells agents to read AGENTS.md/CLAUDE.md, checked at 8f2cabd5; 10 rule mentions left); the PM merged #461 (F15 · 0121 Project know-how lives in AGENTS.md), merge commit 474f9728, CI green on that head. Installed, board restarted. Skill news to all seven coordinators (held stay held); the SFIL PM asked to do the same in its repository (AGENTS.md covers build/test, setup/test/shell out of its BRAID.md, a small PR the user merges). Leftover: dangling "Otherwise" in worker step 3 (idea).
 - 2026-12-04 00:50Z: P33 · 0087/C (fewer git processes in the test fixtures) PR #462 at bffcf8ad: git spawns on the ten heaviest files 13,275 -> 11,311 (-14.8%). PM answered tall-river-x9h8 with B: accept the quiet-machine timing caveat (machine shared by many agents, the claim doesn't depend on timing), CI job times are the like-for-like comparison, instead of waiting for an idle window.
 - 2026-12-04 00:40Z: #461 (F15 · 0121 Project know-how lives in AGENTS.md) ready at 7355db98, merge request tiny-lion-r8ak; the user: merge only if no skill tells agents to read AGENTS.md/CLAUDE.md ("AGENTS.md are read anyway!"). They did (five skills, plus the new worker step 3), so not merged; fix round sent: remove every read/follow-AGENTS.md instruction from all skills, keep rule mentions (never edit, merges kept by AGENTS.md).
 - 2026-12-04 00:05Z: the user answered lucky-planet-3szo with A; the PM merged #460 (F14 · 0120 Hand-offs a fresh session can find) at 4321666b (CI green on that head), merge commit 78ae4d5c. Installed skills and CLI from main, board restarted; braid handoff 0087 tried live from main: prints the after-B hand-off from the braid branch. Skill news to the SFIL PM, all seven coordinators (held stay held) and F15. Fresh-session messages from now on use braid handoff <n>.
