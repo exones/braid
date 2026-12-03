@@ -50,17 +50,17 @@ Expected size: about 200 lines in 4 to 6 files, with tests.
 
 ## Completion
 
-- [ ] The effective values are read in the documented order with their source, the env overriding files, project files before the user's, `CLAUDE_CONFIG_DIR` honoured
+- [x] The effective values are read in the documented order with their source, the env overriding files, project files before the user's, `CLAUDE_CONFIG_DIR` honoured
   Proof: unit tests for each level winning, env override, `CLAUDE_CONFIG_DIR`, and the default when nothing is set.
-- [ ] A missing file or invalid JSON gives a quiet note, never a crash
+- [x] A missing file or invalid JSON gives a quiet note, never a crash
   Proof: tests with a missing file, invalid JSON and a non-object `env`.
-- [ ] The board shows the warning text (setting, value, source, what to set, why) when a value is low, and nothing when both are fine or no Claude provider is in `models`
+- [x] The board shows the warning text (setting, value, source, what to set, why) when a value is low, and nothing when both are fine or no Claude provider is in `models`
   Proof: tests on the warning text and on the no-Claude-provider case; a board model test that carries the warning.
-- [ ] `docs/board.md` and the setup docs describe it
+- [x] `docs/board.md` and the setup docs describe it
   Proof: the diff; report.md lists each doc from BRAID.md `docs` as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's summary (test counts, duration) in report.md's Verified section.
-- [ ] report.md written with Impact, `## Verified` and `## Assumed or not checked`
+- [x] report.md written with Impact, `## Verified` and `## Assumed or not checked`
   Proof: report.md in the PR.
 
 ## Autonomy

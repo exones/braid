@@ -2689,6 +2689,13 @@ export function App() {
             </ul>
           </div>
         )}
+        {shown.some((i) => i.warnings.length > 0) && (
+          <div role="note" aria-label="Claude Code settings warning" className="border-b border-amber-300 bg-amber-50 px-5 py-2 text-xs text-amber-900">
+            <ul className="list-disc pl-5">
+              {shown.flatMap((i) => i.warnings.map((w) => <li key={`${i.name}:${w}`}>{several ? `${i.name}: ` : ""}{w}</li>))}
+            </ul>
+          </div>
+        )}
         {single !== undefined && single.failure !== null && (
           <div role="note" aria-label="The latest read failed" className="border-b border-red-300 bg-red-50 px-5 py-2 text-xs text-red-800">
             <b>The latest read failed:</b> {single.failure}. {single.readAt === null ? "No board has been read yet." : `This is the board read ${ageOf(single.ageMs)} ago.`}
