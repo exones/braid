@@ -63,6 +63,7 @@ rows:
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
+  - P53 | 0133 | Live checks in a clean subagent (sprinter) | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -205,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
+- 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
 - 2026-12-05 06:40Z: 0132 resumed: main merged into its branch; the user's communication addition in the brief (2e8c7f7b): messages table in 0132/A, collection and wake cost in 0132/D (700 -> 1000 lines), metrics in 0132/E; 0132/A worker (tier L) running. PM told it T3 thread messages carry senderThreadId (seen in thread reads). Idea akaa (PM moves to a new thread when its thread is too long). SFIL PM compaction at 22:41Z reviewed: reread SKILL.md and AGENTS.md via a hook, then correct work; it did not reread the reference files.
 - 2026-12-05 06:20Z: 0104 coordinator: Done and cleaned up (one old G worktree folder kept by braid clean, outside its folder). Leftovers q2sm, va3r, b4fs, m3xa, x7st, t0dh, p1z6, 319k, ideas zd1b, luud: for the sweep. Proposed BRAID.md lines are only the defaults written out (thread-items 3000, handoff-idle 45, border-reset-context 140000, models.sprinter = the coordinator model): nothing to change.
