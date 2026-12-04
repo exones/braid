@@ -20,6 +20,25 @@
       "event": "opened",
       "at": "2026-12-04T22:35:06.105Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T22:37:25.178Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges, then reinstalls braid)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T22:37:25.180Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T22:37:25.180Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
