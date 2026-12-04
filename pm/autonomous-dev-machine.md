@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
+- 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
