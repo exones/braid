@@ -3,11 +3,11 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 2
+limit: 1
 state: running
 hold: ""
 
-next: "Finish then hold (the user): 0132 holds after 0132/A merges; 0126 #487 merge after its conflict fix (the user said A); then the PM hand-off and reset; then state held until the user says go"
+next: "Finish then hold (the user): 0132 holds after 0132/A merges; 0126 merged; then state held until the user says go"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -59,7 +59,7 @@ rows:
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | planned
   - P48 | 0124 | Changes know their impact | planned
-  - P49 | 0126 | Experiment runner skill (braid-experimenter) | ready to merge
+  - P49 | 0126 | Experiment runner skill (braid-experimenter) | done
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 09:20Z: P49 · 0126 done: the PM merged #487 at c40809a8 on the user's A (main 26640807; delta since the checked head only main's #486/#488 and the decisions-history resolution, CI green); installed from main, board restarted; skill news to 0132. Limit back to 1.
 - 2026-12-05 09:10Z: PM hand-off on the board's size valve: handoffs/2026-12-05T0910Z-merge-0126-then-hold.md; ## Resuming names it.
 - 2026-12-05 09:05Z: the user: tiny-blanket-9ids A (the PM merges #487). #487 conflicts with main after #486 (docs/decisions-history.md only); coordinator merges main and resolves; the PM merges at the new head once CI is green and the delta is that file only.
 - 2026-12-05 08:55Z: P49 · 0126 live check PASS at 947c50f6 (experiment label reaches worker and reviewer launches only for labelled items; citations resolve; Pester 32/32; fail-before re-run). Handover tiny-blanket-9ids forwarded to the user: merge #487 at 947c50f6. Leftovers: oowx confirmed (sprinter gets the line), iyeu (strands don't inherit the label; launch --help).
