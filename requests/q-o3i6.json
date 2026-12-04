@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-04T14:17:41.427Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T14:18:35.737Z",
+      "by": "pm",
+      "text": "B. Change something: the plan is approved as it stands (strands A spike, B story, C docs; the `experiment` label wired in `braid launch`), with one change: the number. 0125 is already taken by the outline \"Autonomy at every level\", pushed on PR #467's branch (docs/outline-changes-know-their-impact, which also holds 0124 Changes know their impact). Your branch isn't pushed yet, so renumber your braid to 0126 (or the next number free on every pushed branch), then push, merge the planning PR into the braid branch and start 0126/A. The SFIL lessons (19, neutral wording) are already in your thread, in my message after the launch: record them word for word as lessons-sfil.md and detail B with them.",
+      "reason": "approved the plan with one change: renumber to 0126, because 0125 is already taken by the outline Autonomy at every level on PR #467's pushed branch, instead of two braids sharing a number"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T14:18:35.738Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
