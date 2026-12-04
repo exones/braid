@@ -5,7 +5,7 @@ An item is a braid (`0012`) or one of its strands (`0012/A`): a folder under `br
 ## Fields
 
 - `status`: `Outline`, `To Do`, `In Progress` or `Done` (workflow, "Items are braids").
-- `labels`: `kind:story|task|spike` and `tier:S|M|L` (workflow, "Tiers"), plus `ui` for new or noticeably changed user-facing UI, and `ask:<key>` for each [stop case](../references/stop-cases.md) the plan already shows.
+- `labels`: `kind:story|task|spike` and `tier:S|M|L` (workflow, "Tiers"), plus `ui` for new or noticeably changed user-facing UI, `experiment` for an item whose proof is a comparison or measurement (its worker and reviewer load braid-experimenter), and `ask:<key>` for each [stop case](../references/stop-cases.md) the plan already shows.
 - `dependencies`: real prerequisites only. `order`: run order among a braid's strands, 10, 20, 30, so one can slot in between.
 - `related`: braids only; set as the skill's "Plan" step 3 says. Each link also gets a line under "Already decided".
 - `autonomy`: braids only, and only at the user's request: the preset the braid runs on (`braid new|edit --autonomy <name>`); without it the project default applies. Its exceptions go in a `## Autonomy` section of free text.

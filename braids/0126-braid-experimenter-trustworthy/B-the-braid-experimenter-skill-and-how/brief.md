@@ -50,19 +50,28 @@ Expected size: about 150 to 250 lines in 8 to 10 files.
 - Docs beyond what the code change makes wrong (0126/C).
 - Any other rewording of the general skills.
 
+## Plan
+
+1. `.agents/skills/braid-experimenter/SKILL.md`: front matter, Start (when it applies, what the worker skill's Evidence rule already covers), the rules grouped as Setup, Noise and verdict, Equivalence checks, Running the experiment, The record, each citing `[S<n>]`, `[L<n>]` or `[U<n>]` (the user's six rules); the readiness table for both sides; the result shape with the four verdicts and the equivalence verdicts. `agents/openai.yaml` as braid-researcher's.
+2. `.agents/skills/braid-experimenter/references/sources.md`: one line per source id (title, link) and per field lesson, so the citations resolve where the skill is installed in another project (the research folder isn't installed). No quotes copied.
+3. `src/commands/launch.ts`: when the item's own labels include `experiment`, append the line to the worker and review tasks; research unchanged. Tests in `test/launch.test.ts`: labelled worker and review name it; the unlabelled ones don't; a labelled research launch doesn't. Run them before the change to see them fail.
+4. One pointer line each in `braid/SKILL.md` (Plan step 5, Done and its proof), `braid/assets/brief.md` (Fields, labels), `braid-worker/SKILL.md` (Evidence), `braid-reviewer/SKILL.md` (blocking bar).
+5. `test/pester/Install-Skills.Tests.ps1`: the expected list includes `braid-experimenter`.
+6. Merge `main`, run the worker gate from the picker's suggestion plus the Install-Skills and docs-gate suites, write report.md, PR into the braid branch.
+
 ## Completion
 
-- [ ] `.agents/skills/braid-experimenter/SKILL.md` holds the user's six rules and 0126/A's adopted rules, each citing its source (`[S<n>]` of 0126/A, `[L<n>]` or the user's rule), the readiness table for both sides and the result shape with "can't decide"
+- [x] `.agents/skills/braid-experimenter/SKILL.md` holds the user's six rules and 0126/A's adopted rules, each citing its source (`[S<n>]` of 0126/A, `[L<n>]` or the user's rule), the readiness table for both sides and the result shape with "can't decide"
   Proof: report.md maps each of the 15 Proposed rules and the six user rules to the skill line that holds it, or to a `Decided:` entry for a merge or change.
-- [ ] An item labelled `experiment` gets the skill named in its worker's and reviewer's launch task; an item without the label doesn't; research launches are unchanged
+- [x] An item labelled `experiment` gets the skill named in its worker's and reviewer's launch task; an item without the label doesn't; research launches are unchanged
   Proof: new tests in `test/launch.test.ts` fail before the change and pass after; `node dist/cli.js launch <id> --role worker` on a temporary labelled braid shows the line (output in report.md).
-- [ ] The general skills hold only a pointer: one line each in `braid/SKILL.md`, `braid/assets/brief.md`, `braid-worker/SKILL.md` and `braid-reviewer/SKILL.md`, no measurement rules copied
+- [x] The general skills hold only a pointer: one line each in `braid/SKILL.md`, `braid/assets/brief.md`, `braid-worker/SKILL.md` and `braid-reviewer/SKILL.md`, no measurement rules copied
   Proof: the diff of those four files, one added or changed line each, quoted in report.md.
-- [ ] The skill is installed with the others
+- [x] The skill is installed with the others
   Proof: `Install-Skills.Tests.ps1` names it and passes (Pester output in report.md).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
