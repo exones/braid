@@ -2,7 +2,7 @@
 id: '0112'
 title: "Plan-only PRs run a docs check only"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

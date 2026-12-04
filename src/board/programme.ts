@@ -65,6 +65,8 @@ export interface Programme {
   readonly seen: string | null;
   /** `plan unreadable: line 4: …`; null when the plan parsed. */
   readonly error: string | null;
+  /** The size valve's mark (src/board/valve.ts) when the PM's thread is long or its context large, or its hand-off is pending; absent otherwise. */
+  readonly long?: string | null;
 }
 
 export interface ProgrammeResume {

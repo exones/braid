@@ -2,7 +2,7 @@
 id: '0129'
 title: "braid new skips numbers used on unmerged branches"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

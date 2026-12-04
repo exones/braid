@@ -2,7 +2,7 @@
 id: '0120'
 title: "Hand-offs a fresh session can find"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

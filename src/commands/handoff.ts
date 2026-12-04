@@ -18,12 +18,21 @@ export function handoffCommand(root: string, args: readonly string[]): string {
   }
   const tree = treeOf(root, braid);
   const dir = `${braid.folder}/handoffs`;
-  // The names start with a UTC time, so the last in name order is the newest.
-  const names = tree.list(dir).filter((e) => !e.isDir && e.name.endsWith(".md")).map((e) => e.name).sort();
-  const newest = names.at(-1);
+  const newest = newestIn(tree.list(dir));
   if (newest === undefined) {
     throw new UsageError(`braid ${id} has no hand-off (${dir}/ on ${braid.source?.branch ?? "the working tree"})`);
   }
   const text = tree.read(`${dir}/${newest}`) ?? "";
   return `Read from: ${braid.source?.branch ?? "working tree"}  ${dir}/${newest}\n\n${text.endsWith("\n") ? text : `${text}\n`}`;
+}
+
+/** The newest hand-off's file name of a list of entries: the names start with a UTC time, so the last in name order is the newest. */
+function newestIn(entries: readonly { readonly name: string; readonly isDir: boolean }[]): string | undefined {
+  return entries.filter((e) => !e.isDir && e.name.endsWith(".md")).map((e) => e.name).sort().at(-1);
+}
+
+/** The file name of a braid's newest hand-off, where `braid handoff` finds it; null when it has none or isn't known. The board's size valve reads it. */
+export function newestHandoff(root: string, id: string): string | null {
+  const braid = loadKnownBraids(root, id).find((b) => b.number === id);
+  return braid === undefined ? null : (newestIn(treeOf(root, braid).list(`${braid.folder}/handoffs`)) ?? null);
 }

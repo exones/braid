@@ -121,12 +121,34 @@ test("unknown, never pause: stale, disabled, unsupported and a missing cache say
 test("limits: in BRAID.md overrides the defaults, absent keys keep them, a bad value names its key", () => {
   assert.deepEqual(readLimits(project("none", MODELS)), DEFAULT_LIMITS);
   assert.deepEqual(readLimits(project("partial", `${MODELS}\nlimits:\n  session: 80\n  buffer: 2`)), { ...DEFAULT_LIMITS, session: 80, buffer: 2 });
-  assert.deepEqual(readLimits(project("full", `limits:\n  session: 70\n  weekly: 60 # lower\n  buffer: 0\n  stale: 3\n${MODELS}`)), { session: 70, weekly: 60, buffer: 0, stale: 3, resumeGap: 3 });
+  assert.deepEqual(readLimits(project("full", `limits:\n  session: 70\n  weekly: 60 # lower\n  buffer: 0\n  stale: 3\n${MODELS}`)), { ...DEFAULT_LIMITS, session: 70, weekly: 60, buffer: 0, stale: 3 });
   assert.throws(() => readLimits(project("bad-weekly", "limits:\n  weekly: lots")), /limits\.weekly must be a percentage.*lots/);
   assert.throws(() => readLimits(project("bad-session", "limits:\n  session: 101")), /limits\.session/);
   assert.throws(() => readLimits(project("bad-buffer", "limits:\n  buffer: -1")), /limits\.buffer/);
   assert.throws(() => readLimits(project("bad-stale", "limits:\n  stale: 0")), /limits\.stale/);
   assert.throws(() => readLimits(project("bad-key", "limits:\n  daily: 80")), /limits\.daily is not a limits key/);
+});
+
+test("the size valve's limits: thread-items, handoff-context and handoff-idle default, take BRAID.md values and refuse a bad one by name", () => {
+  const none = readLimits(project("valve-none", MODELS));
+  assert.equal(none.threadItems, 3000);
+  assert.equal(none.handoffContext, 300000);
+  assert.equal(none.handoffIdle, 45);
+  const set = readLimits(project("valve-set", `limits:\n  thread-items: 2500\n  handoff-context: 400000\n  handoff-idle: 30\n${MODELS}`));
+  assert.deepEqual([set.threadItems, set.handoffContext, set.handoffIdle], [2500, 400000, 30]);
+  assert.throws(() => readLimits(project("bad-items", "limits:\n  thread-items: lots")), /limits\.thread-items must be a whole number of T3 items.*lots/);
+  assert.throws(() => readLimits(project("small-items", "limits:\n  thread-items: 50")), /limits\.thread-items/);
+  assert.throws(() => readLimits(project("frac-items", "limits:\n  thread-items: 2500.5")), /limits\.thread-items/);
+  assert.throws(() => readLimits(project("bad-context", "limits:\n  handoff-context: big")), /limits\.handoff-context must be a whole number of tokens.*big/);
+  assert.throws(() => readLimits(project("bad-idle", "limits:\n  handoff-idle: 60")), /limits\.handoff-idle must be minutes from 1 to 59.*60/);
+  assert.throws(() => readLimits(project("zero-idle", "limits:\n  handoff-idle: 0")), /limits\.handoff-idle/);
+});
+
+test("border-reset-context: default 140000, a BRAID.md value, a bad one refused by name", () => {
+  assert.equal(readLimits(project("border-none", MODELS)).borderResetContext, 140000);
+  assert.equal(readLimits(project("border-set", `limits:\n  border-reset-context: 120000\n${MODELS}`)).borderResetContext, 120000);
+  assert.throws(() => readLimits(project("border-bad", "limits:\n  border-reset-context: lots")), /limits\.border-reset-context must be a whole number of tokens.*lots/);
+  assert.throws(() => readLimits(project("border-small", "limits:\n  border-reset-context: 500")), /limits\.border-reset-context/);
 });
 
 test("models lines map to roles; tier, then kind, then the plain role", () => {

@@ -15,9 +15,17 @@ export interface Limits {
   readonly stale: number;
   /** Minutes between two agents' resumes when a window reopens (the board's timer; 0108). */
   readonly resumeGap: number;
+  /** `thread-items`: the T3 item count past which the board marks a coordinator or PM thread and asks for its hand-off (src/board/valve.ts). */
+  readonly threadItems: number;
+  /** `handoff-context`: the context size (tokens) at which an idle coordinator or PM thread with a warm prompt cache is asked for its hand-off. */
+  readonly handoffContext: number;
+  /** `handoff-idle`: minutes idle before that ask, below the prompt cache's 60-minute life. */
+  readonly handoffIdle: number;
+  /** `border-reset-context`: the context size (tokens) above which a coordinator resets its context at a strand or wave border (the hand-off reference). */
+  readonly borderResetContext: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10, resumeGap: 3 };
+export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10, resumeGap: 3, threadItems: 3000, handoffContext: 300_000, handoffIdle: 45, borderResetContext: 140_000 };
 
 /** Models billed under Cursor's "Cursor Models" (auto) pool; every other Cursor model is billed under "Other Models" (API). */
 const CURSOR_POOL = /grok|composer|auto/;
@@ -79,6 +87,29 @@ function block(front: string, key: string): { inline: string; lines: string[] } 
 
 const unquote = (v: string) => v.replace(/^(["'])(.*)\1$/, "$2");
 
+interface Rule {
+  readonly field: keyof Limits;
+  readonly min: number;
+  readonly max: number;
+  readonly whole?: boolean;
+  readonly what: string;
+}
+
+/** The `limits:` keys as BRAID.md spells them, and their ranges. */
+const RULES: Readonly<Record<string, Rule>> = {
+  session: { field: "session", min: 1, max: 100, what: "a percentage from 1 to 100" },
+  weekly: { field: "weekly", min: 1, max: 100, what: "a percentage from 1 to 100" },
+  buffer: { field: "buffer", min: 0, max: Infinity, what: "minutes, 0 or more" },
+  stale: { field: "stale", min: 1, max: Infinity, what: "minutes, 1 or more" },
+  resumeGap: { field: "resumeGap", min: 0, max: Infinity, what: "minutes, 0 or more" },
+  "thread-items": { field: "threadItems", min: 100, max: Infinity, whole: true, what: "a whole number of T3 items, 100 or more" },
+  "handoff-context": { field: "handoffContext", min: 1000, max: Infinity, whole: true, what: "a whole number of tokens, 1000 or more" },
+  // Below the prompt cache's 60-minute life: the ask must land while the cache is warm.
+  "handoff-idle": { field: "handoffIdle", min: 1, max: 59, what: "minutes from 1 to 59" },
+  "border-reset-context": { field: "borderResetContext", min: 1000, max: Infinity, whole: true, what: "a whole number of tokens, 1000 or more" },
+};
+const KEYS = Object.keys(RULES).join(", ");
+
 /** The `limits:` key of BRAID.md; absent or partial keys use the defaults, an invalid value is an error naming the key. */
 export function readLimits(root: string): Limits {
   const found = block(frontMatter(root), "limits");
@@ -87,15 +118,8 @@ export function readLimits(root: string): Limits {
     return result;
   }
   if (found.inline !== "") {
-    throw new LimitsError(`BRAID.md: limits must be a nested key with session, weekly, buffer and stale; got: ${found.inline}`);
+    throw new LimitsError(`BRAID.md: limits must be a nested key with ${KEYS}; got: ${found.inline}`);
   }
-  const rules: Record<keyof Limits, { min: number; max: number; what: string }> = {
-    session: { min: 1, max: 100, what: "a percentage from 1 to 100" },
-    weekly: { min: 1, max: 100, what: "a percentage from 1 to 100" },
-    buffer: { min: 0, max: Infinity, what: "minutes, 0 or more" },
-    stale: { min: 1, max: Infinity, what: "minutes, 1 or more" },
-    resumeGap: { min: 0, max: Infinity, what: "minutes, 0 or more" },
-  };
   const mutable: Record<string, number> = result;
   for (const line of found.lines) {
     if (line.trim() === "" || /^\s*#/.test(line)) {
@@ -103,16 +127,16 @@ export function readLimits(root: string): Limits {
     }
     const m = /^[ \t]+([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$/.exec(line);
     const key = m?.[1] ?? "";
-    if (!Object.hasOwn(rules, key)) {
-      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (session, weekly, buffer, stale, resumeGap)`);
+    if (!Object.hasOwn(RULES, key)) {
+      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (${KEYS})`);
     }
     const raw = unquote((m?.[2] ?? "").replace(/[ \t]+#.*$/, ""));
-    const rule = rules[key as keyof Limits];
+    const rule = RULES[key] as Rule;
     const value = raw === "" ? Number.NaN : Number(raw);
-    if (!Number.isFinite(value) || value < rule.min || value > rule.max) {
+    if (!Number.isFinite(value) || value < rule.min || value > rule.max || (rule.whole === true && !Number.isInteger(value))) {
       throw new LimitsError(`BRAID.md: limits.${key} must be ${rule.what}; got: ${raw === "" ? "nothing" : raw}`);
     }
-    mutable[key] = value;
+    mutable[rule.field] = value;
   }
   return result;
 }

@@ -2,7 +2,7 @@
 id: '0109'
 title: "The board warns when Claude wait settings are low"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: main
 ---

@@ -2,7 +2,7 @@
 id: '0108'
 title: "Quiet resumes: staggered, no wakes for held braids"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: main
 ---
