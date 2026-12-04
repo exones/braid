@@ -378,8 +378,8 @@ test("no stored value holds a local path or the user name in it; a path written 
   await launchCommand(root, ["0001/B", "--role", "worker", "--child", "mcp:child:w1"], { t3, traceHome: p.home });
   await traceCommand(["collect"], deps(p));
   assert.ok((query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n as number) > 0);
-  // Not the scratch folder itself: the fixture repository's origin is a local path, and its name (braid's, not the trace's) can carry it on Windows.
-  for (const needle of [USER, p.config]) {
+  // The whole temporary folder too: the fixture repository's origin is a local path there, and its name must not carry it.
+  for (const needle of [USER, p.config, scratch, tmpdir()]) {
     assert.deepEqual(holding(p.db, needle), [], needle);
   }
   // The known bad case: a folder name stored as a project is found.

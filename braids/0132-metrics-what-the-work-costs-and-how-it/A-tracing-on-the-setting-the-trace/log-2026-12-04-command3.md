@@ -29,3 +29,7 @@ Decided: (review of PR #489, blocking, the privacy rule) no local path is stored
 ## 2026-12-04 23:16Z
 
 Fixed: CI (ubuntu) failed at f57317e on git-pin.test.ts: every test file that makes temp dirs must import ./support/git-pin.ts itself; trace.test.ts got it only through start-fixtures. Added the import; git-pin.test.ts and trace.test.ts pass.
+
+## 2026-12-04 23:26Z
+
+Fixed: (second review round, blocking) on Windows a local origin such as C:\Users\<user>\...\remote.git made originRepoName return the whole path after 'C:', since its regex split only on '/' and ':'; titles and threads.project then carried the user name. The regex now splits on '\' too; title.test.ts pins GitHub HTTPS and SSH, POSIX and Windows paths, and the trace privacy test now also fails on the temporary folder and the system temp folder.
