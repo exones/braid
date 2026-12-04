@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "limit 1 (SFIL is the priority): 0104 runs (E, F, final PR); 0126 held at a clean point; then 0126, then P48 · 0124, P50 · 0125, P51 · 0130"
+next: "0104 last valve fix round, then live re-check and merge; then F22 (live checks in a clean subagent); queue: 0126 braid-experimenter, P52 · 0132 Metrics (plan only now), P48 · 0124, P50 · 0125, P51 · 0130"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-05 01:10Z: the user: F22 "Live checks in a clean subagent" yes, after 0104; merge #482 and start planning 0132 but no work; 0132 queued after 0126 (B). Merged #482 (4ef87e96). 0132 coordinator launched plan-only (thread mcp:launch:9f3a42b6). Outline 0132 stores roles too (the user). PM rule from now: every re-check is a new clean checker, never a continuation.
 - 2026-12-05 00:50Z: the user: tracing, not better output: braid writes stats to a local SQLite database when a setting is on, with analysis tools for effective usage including caching. Outline 0132 rewritten (PR #482): opt-in trace setting; tables events, threads, calls, limits, prices; collector with backfill; effective usage calibrated to % of the weekly window; metrics; `braid stats`; a board Metrics page (four dashboards: Overview, By braid, Thread trace, Control); baselines. Mockups on test data shown to the user (artifact ~/.braid/artifacts/agento/0132/metrics-mockups.html).
 - 2026-12-05 00:20Z: the user: compare usage with caching taken into account, collect raw data, observe a few days, charts by role/braid/time, metrics as a control for later changes. Outline P52 · 0132 "Metrics: what the work costs and how it flows" (PR #482); replaces the `braid usage --by` fast lane and the worker measure-first idea. Position in the queue: asked.
 - 2026-12-05 00:00Z: valve re-check of #480 at b89ca5f0: FAIL again: the ask goes through the notice gate (queued, then "sent" from memory a refresh later), so the baseline hand-off and `asked` are read after the thread wrote its hand-off; 0104/G's test had no gate. Second (last) fix round sent: baseline at first queue, kept across refreshes; a test through the real gate. Usage review for the user: last 24 h coordinators 32%, PMs and checks 28%, workers 22%, reviews 15%; the SFIL PM's earlier 888k session alone 19%.
