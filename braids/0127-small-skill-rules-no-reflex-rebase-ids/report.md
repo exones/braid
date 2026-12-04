@@ -21,7 +21,11 @@ Three short rules, in the skills and in the decisions record.
 
 ## Impact
 
-none: text-only changes to skills and decision rows; no code, CLI or CI touched.
+The braid and braid-pm skills are shared: they install into other projects, and coordinators and PMs read the three new rules. Otherwise text only: no code, CLI or CI touched.
+
+## Deviations
+
+One test fix, outside the brief: `test/pester/Select-Tests.Tests.ps1` asserted that `-List` output has no `typecheck` or `tsc` anywhere, which also matched the picker's own docs-only line "no tests, typecheck or build: only docs changed", so every docs-only PR failed `verify`. The assertion now matches only line-start step output (`docs-gate`, `test: `, `node `, `npm `, `> `, `tsc`).
 
 For later items: none
 Needs the user: none
