@@ -88,9 +88,11 @@ test("the store keys by item and asker: all stay open, each asker's closed on it
 });
 
 test("the board shows a PM request and the coordinator's on the same braid, both", () => {
-  const both = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)], [ask("0001", "decision", 4)]));
+  const both = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 4)], [ask("0001", "decision", 9)]));
   assert.equal(both.lane, "Waiting");
-  assert.equal(both.need.text, "a question text", "the coordinator's request is still the need");
+  assert.equal(both.need.text, "a question text", "the newer request, here the coordinator's, is the need");
+  const pmNewer = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)], [ask("0001", "decision", 4)]));
+  assert.equal(pmNewer.need.text, "The PM asks you: a decision text", "the newest wins whoever asked");
   assert.equal(both.pmAsk.text, "The PM asks you: a decision text");
   assert.equal(both.pmAsk.by, "pm");
   const only = model.toCard(braidOf(false), gh(), t3(), sig([], [ask("0001", "decision", 4)]));

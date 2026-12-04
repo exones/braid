@@ -51,15 +51,19 @@ Expected size: tier S, about 40 to 120 changed lines in 6 to 10 files. If it nee
 - A "last activity" order, a user-chosen sort, or changing the Decided list (already newest first).
 - The CLI's `braid requests` order.
 
+## Plan
+
+Reverse the four comparators (`rankQuestions`, `asksOf` in `model.ts`, `programme.ts` `requests`, the demo list) and the web sorts (`asked`, `programmeOrder`), fix the words, update the tests that pinned oldest first, add D0128.1, run the picked tests, check on the demo board.
+
 ## Completion
 
-- [ ] The Questions panel lists newest first inside each group
+- [x] The Questions panel lists newest first inside each group
   Proof: a test in `test/board-questions.test.ts` with at least three requests of different times in one group (and one in another group) asserting the order; it fails before the change.
-- [ ] A card's requests and its shown question are the newest; programme requests and the programmes panel's Needs you are newest first
+- [x] A card's requests and its shown question are the newest; programme requests and the programmes panel's Needs you are newest first
   Proof: model tests with three requests of different times asserting the needs order and the card's shown question, and a programme test with three requests; they fail before the change.
-- [ ] Docs and decision updated
+- [x] Docs and decision updated
   Proof: report.md lists each changed line in `docs/board.md`, `D0128.1` with its history line and the former wording of D118 and D124; the docs gate passes.
-- [ ] Checked live on a test board
+- [x] Checked live on a test board
   Proof: a screenshot path in report.md of a board started on a free test port (never 7800) with a temporary `.braid/` holding at least three test requests of different times (never the real `~/.braid` or real threads), showing the Questions panel newest first.
-- [ ] The chosen tests and the docs gate pass; `braid check` prints `braids OK`
+- [x] The chosen tests and the docs gate pass; `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md, with what was added to or dropped from the picker's suggestion and why.
