@@ -1,6 +1,7 @@
 // 0104/C: the size valve. A coordinator or PM thread past `limits.thread-items`, or with a large idle context and a warm prompt cache,
 // is marked on its card; at a safe moment the board asks it once per crossing for its hand-off, and starts it fresh only once a
 // newer hand-off is on record. Fake T3 runner, fake MCP client, fake usage source and hand-offs, a temporary repository's `.braid/`.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

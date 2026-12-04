@@ -30,6 +30,8 @@ Bounded coordinator and PM threads, and no large context re-read uncached after 
 
 The test suite was checked against a known bad case: with the restart's safety condition removed from the built `valve.js`, the restart test fails (1 of 18).
 
+Follow-up (CI): `test/git-pin.test.ts` (from `main`) requires every test file that makes temp folders or runs git to import `./support/git-pin.ts`. Three lacked it: `board-valve` (this strand), and `board-fix-coordinator` and `pr-wait` (from 0104/A and 0104/B, already on the braid branch). The coordinator had this PR take all three; each now imports the pin first. Gate for `git-pin`, `board-fix-coordinator`, `pr-wait` and `board-valve`: 44 pass, 0 fail, 60 s.
+
 ## Docs
 
 - Updated: `docs/board.md` (new "Long threads" section; the exceptions line), `docs/cli.md` (the `limits:` block; `--no-pause` turns off the hand-off asks too), `docs/getting-started.md` and `docs/braids-format.md` (the `limits` keys), `README.md` (a feature line), `docs/decisions.md` (D0104.3).
@@ -58,6 +60,7 @@ Needs the user: none
 - The safe moment (each condition alone withholds; an open request blocks the size trigger only; the PM's conditions), once per crossing, a failed send recording nothing, a second board skipping: `test/board-valve.test.ts`, the five tests from "the safe moment: …" to "a second board …".
 - No restart without a newer hand-off (mark says missing); the restart with one (`freshContext: true`, the resume text, once; a new crossing counts from it); the PM's restart; a failed restart; signed out; started fresh elsewhere: `test/board-valve.test.ts`, the five restart tests.
 - The suite catches a broken restart rule: the safety condition removed from the built `dist/board/valve.js` makes "the restart with a newer hand-off …" fail (17 pass, 1 fail); the build was then restored.
+- The git-pin rule: `npm run verify -- -Tests test/git-pin.test.ts,test/board-fix-coordinator.test.ts,test/pr-wait.test.ts,test/board-valve.test.ts` exit 0: `ℹ tests 44`, `ℹ pass 44`, `ℹ fail 0`.
 - The gate: `npm run verify -- -Tests …` (20 files) exit 0 in 248 s: `ℹ tests 241`, `ℹ pass 241`, `ℹ fail 0`, leak check clean.
 
 ## Assumed or not checked
@@ -75,3 +78,4 @@ Needs the user: none
 - `.braid/broke.json` (the alarm clock of the nudge, the wakes and the broke alarms): gains `valve <thread>` keys. The signals' commit writes the keys it read back unchanged, and the nudge reads only its own keys.
 - `src/commands/board.ts`: `repoSources` takes an optional usage source (default: none, so tests never read T3's database). `Runners.usage` is new: a real run reads T3's database, and a run with an injected `t3` reads nothing. `limitsLine` names the hand-off asks.
 - `src/commands/handoff.ts`: `braid handoff` behaves the same; `newestHandoff` is a new export.
+- `test/board-fix-coordinator.test.ts`, `test/pr-wait.test.ts` (0104/A and 0104/B): import the git pin. Their tests are unchanged.

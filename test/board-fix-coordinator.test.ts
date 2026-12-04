@@ -1,6 +1,7 @@
 // 0104/B: a fast-lane item's fix coordinator is a subagent of the PM (`thread list` leaves it out), recorded with
 // `braid launch <id> --role fix --child <thread> --thread <pm>`. The board shows it as the item's coordinator, running or idle,
 // and its worker child under the item.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
