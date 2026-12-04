@@ -7,6 +7,7 @@
 - **Size valve (0104/C, #471):** the running board marks coordinator and PM threads past `limits.thread-items` (3000) or idle `handoff-idle` (45 min) at or over `handoff-context` tokens, asks once for a hand-off at a safe moment, and restarts the thread with `freshContext` once a newer hand-off is on record (D0104.3).
 - **Item times (0104/D, #475):** `braid times [<id>] [--since]` reads launch, PR, first handover and merge from braid's records.
 - **Valve fix (0104/G, #481):** after the PM's live check of #480 failed (a hand-off written seconds after the ask became the baseline, so the thread was marked missing, not restarted), the valve reads the baseline hand-off and the `asked` time before the send.
+- **Valve fix across the notice gate (0104/H, #483):** the PM's second live check (at b89ca5f0) failed the same way through the board's notice gate (the first ask is queued, the record written only when a later refresh hears "sent"); the valve now keeps its first reading per thread from the first ask attempt until the record, a restart or 30 minutes, and asks again at a safe moment so the gate's "sent" is consumed.
 - **Docs and the border reset (0104/F, #479):** the docs as a whole; the context reset at a strand or wave border now happens only above `limits.border-reset-context` (default 140000), the agent reading its size from `braid usage --since 2h --top 1000 --json` by its thread id; braid's own `BRAID.md` sets `limits.handoff-context: 190000` (D0104.6; D0106.1 and D0116.1 reworded).
 
 Decisions: the user (through the PM, 2026-12-04): run 0104 to its end (E, then F); keep the strand-border reset only above 140000 tokens (replacing an earlier "drop it"); braid's own `BRAID.md` gets `handoff-context: 190000` because T3 now compacts idle Claude threads over 200k just before the cache expires. Own: the code default for `handoff-context` stays 300000 (0104/F); the process case of 0104/E and 0104/F (skills, `BRAID.md`) merged under the preset because each change was the user's decision; full list: `braid decisions 0104`.
@@ -43,10 +44,11 @@ models:
 - Box 5 (docs): 0104/F's report lists each doc in `docs` as updated or unchanged.
 - Box 6 (gate): `gate.braid` is `none`; CI on the final PR is the evidence. The size read was run on this braid's coordinator thread: 4 matching runs out of 44 threads, newest `contextNow` 128288 (0104/F report), re-run by the reviewer (132262).
 - The valve fix: 0104/G's regression test (a hand-off written during the send) fails before the fix and passes after; #481's CI green.
-- Every strand merged after an independent review with nothing blocking and green CI: #440, #441, #471, #475, #478, #479, #481.
+- The valve across the gate: 0104/H's seven tests through the real notice gate with live-like usage (size and cache triggers) fail on b89ca5f0 and a36674de and pass after; #483's CI green.
+- Every strand merged after an independent review with nothing blocking and green CI: #440, #441, #471, #475, #478, #479, #481, #483.
 
 ## Assumed or not checked
 
 - not checked: the fast lane end to end against a live PM, T3 and board; inferred: a fix coordinator, as a subagent, can launch its own worker and reviewer (delegate_task two levels deep, measured 2026-12-02).
-- The PM's live check of the valve (scratch repo, throwaway thread) failed at 89a50598 on the baseline order, fixed in 0104/G; its re-check is the PM's, before this PR merges.
+- The PM's live check of the valve (scratch repo, throwaway thread) failed at 89a50598 (fixed in 0104/G) and at b89ca5f0 through the notice gate (fixed in 0104/H); the next re-check is the PM's, before this PR merges. inferred: a delivery the gate loses for more than 10 minutes leads to a second ask (the gate's existing rule).
 - assumed: `statusCheckRollup` from `gh pr view` has the fields `braid pr wait` reads, as in GitHub's schema (tests fake `gh`).
