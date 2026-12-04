@@ -1,0 +1,25 @@
+{
+  "code": "q-qixu",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #476 at f29bbc96 (0131 Reread braid skills after a compaction)?",
+  "context": "Project: braid (the CLI and agent skills). Programme: autonomous dev machine. Fast lane F21, the user's go of 2026-12-04.\n\nWhat: one rule in braid's own AGENTS.md: after a context compaction, an agent working under a braid skill rereads that skill's SKILL.md and every reference file it names before its next action, and doesn't act on remembered rules. docs/getting-started.md recommends the same line to every project using braid. Decision D0131.1. Why: T3 can compact idle Claude threads before their cache expires; compaction summarizes skills read earlier into a paraphrase, while AGENTS.md is loaded again after it.\n\nChecked: independent review (cursor / grok-4.6, deep): not blocking. The only later commit merges main to resolve a conflict in the decisions history (both entries kept). CI green at f29bbc96 (ubuntu, windows). Wording only.\n\nWhy the user's merge: it changes AGENTS.md.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "quick acorn",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:476",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T16:22:35.077Z",
+      "by": "pm"
+    }
+  ]
+}
