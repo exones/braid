@@ -1,0 +1,43 @@
+---
+id: '0132/E'
+title: "The metrics in braid stats"
+status: To Do
+labels: ["kind:story", "tier:M"]
+dependencies: ['0132/B', '0132/C', '0132/D']
+order: 50
+---
+
+## Goal
+
+The metrics of the braid's Goal item 4, computed from the trace tables and printed by `braid stats`, per programme, braid, strand, role, model and time bucket.
+
+Expected size: about 800 lines in 10 files.
+
+## Start here
+
+- The braid's brief: Goal item 4, every metric listed there.
+- 0132/B, C and D's reports: the tables as filled, the units, the calibration.
+- 0104/D's item times (launch, PR, merge) and `src/braids/lifecycle.ts`: the flow times' sources; the review records (`src/braids/reviews.ts`) for reviews and fix rounds.
+
+## Change
+
+- `src/trace/metrics`: coordination ratio (PM + coordinators per unit of worker usage), cache hit rate, cold re-reads (a call after a gap past its cache TTL that re-wrote a context over a threshold; their share of usage), context tax (cost per call against context size), cost per merged strand by tier, cost per review and review yield (blocking findings per review, where the review record says), fix rounds, live-check failures, flow times (launch to PR, PR to merge, waiting on the user, CI wait, held), hand-off effect (context and cost per call before and after a reset), idle-wake cost, burn rate against the weekly pace.
+- `braid stats --metric <name>|--metrics` with the same filters and `--json`.
+
+## Already decided
+
+- A metric whose source is missing for a period prints "no data" with the reason, never zero.
+- Review yield counts what the review record holds; where a review left no count, the review is counted as "unknown yield", not as zero findings.
+
+## Completion
+
+- [ ] Each metric of Goal item 4 is computed and printed by `braid stats`, by the filters, with `--json`
+  Proof: per metric, a fixture test with a hand-computed expected value; a known bad case per family (a gap just under the TTL is not a cold re-read; a strand not merged doesn't count in cost per merged strand).
+- [ ] On the user's data, the metrics for the last 7 days of programme autonomous-dev-machine are plausible against a manual check
+  Proof: report.md lists each metric's value, and for coordination ratio and cache hit rate the same figure computed by `braid stats sql` by hand.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
