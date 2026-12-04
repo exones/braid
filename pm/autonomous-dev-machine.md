@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 18:15Z: the user merged #472 (F19 · 0128 The Questions panel shows newest first, 106bc325); installed from main, board restarted. Board code only: no skill news.
 - 2026-12-04 18:00Z: P49 · 0126/A (Research: how to compare runs you can trust) merged into the braid branch (#470): 15 proposed rules, result shape faster/slower/same/can't decide; the user's six rules kept (four sharpened), no SFIL lesson contradicted. Leftover hdpx (measurement-matrix helper). Coordinator hand-off at 42c67af8; fresh session sent; it launches 0126/B. Inbox at 119 open leftovers.
 - 2026-12-04 17:45Z: F19 · 0128 The Questions panel shows newest first: PR #472 at cede7c1f ready (review accepted, CI green, live demo screenshot); groups kept, newest first inside each; merge request to the user.
 - 2026-12-04 17:30Z: F18 · 0127 Small skill rules: PR #469 at 01f294a4 ready (review clear after 1 fix round, CI green); merge request to the user. Number collision again: F18 took 0127, the outline Planning and Moved statuses (PR #467) renumbered to 0130 (F19 and F20 hold 0128, 0129). F20 fixes the cause.
