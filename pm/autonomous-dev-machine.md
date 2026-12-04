@@ -64,6 +64,7 @@ rows:
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | running
+  - P54 | 0134 | Sprinters belong to their programme | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -205,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
