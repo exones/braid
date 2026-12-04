@@ -156,4 +156,65 @@ Describe 'Select-Tests.ps1' {
     $selection.Mode | Should -Be 'all'
     $selection.Why | Should -BeLike '*no merge-base*'
   }
+
+  It 'suggests no tests when nothing changed since the base' {
+    $selection = Select-RepoTest
+    $selection.Mode | Should -Be 'none'
+    $selection.Tests | Should -HaveCount 0
+    $selection.Why | Should -Be 'no tests: nothing changed since refs/remotes/origin/main'
+  }
+
+  It 'takes the base from -Base over the branch-name guess' {
+    Invoke-RepoGit @('switch', '-q', '-c', 'braid/0003-goal')
+    Write-RepoFile 'src/a.ts' "export const a = 7;`n"
+    Save-Commit
+    Invoke-RepoGit @('switch', '-q', '-c', 'other-name')
+    Write-RepoFile 'src/c.ts' "export const c = 7;`n"
+    Save-Commit
+    (Select-RepoTest).Tests | Should -Contain 'test/direct.test.ts'
+    $selection = & $script:Picker -RepositoryRoot $script:Repo -Base braid/0003-goal 6>$null
+    $selection.Tests | Should -Be @('test/other.test.ts')
+  }
+
+  It 'runs everything when -Base is not a ref' {
+    Write-RepoFile 'src/c.ts' "export const c = 8;`n"
+    $selection = & $script:Picker -RepositoryRoot $script:Repo -Base no-such-ref 6>$null
+    $selection.Mode | Should -Be 'all'
+    $selection.Why | Should -BeLike '*not a ref*'
+  }
+}
+
+Describe 'Verify.ps1 -List' {
+  BeforeAll {
+    $script:Verify = Join-Path $PSScriptRoot '../../scripts/Verify.ps1'
+    # verify:full (CI) runs this suite with the self-invocation guard set; the child must not inherit it.
+    function Invoke-VerifyChild {
+      param([string[]]$VerifyArguments)
+      $saved = $env:BRAID_VERIFY_DEPTH
+      $env:BRAID_VERIFY_DEPTH = $null
+      try { return (& pwsh -NoProfile -File $script:Verify @VerifyArguments 2>&1 | Out-String) }
+      finally { $env:BRAID_VERIFY_DEPTH = $saved }
+    }
+  }
+
+  It 'prints the suggestion with its reasons and runs no other step' {
+    $output = Invoke-VerifyChild @('-List')
+    $LASTEXITCODE | Should -Be 0
+    $output | Should -Match 'select-tests: '
+    $output | Should -Not -Match '(?m)^(docs-gate|test: |node |npm )|typecheck|tsc'
+  }
+
+  It 'fails on a missing test file before running anything' {
+    $output = Invoke-VerifyChild @('-Tests', 'test/nope.test.ts')
+    $LASTEXITCODE | Should -Not -Be 0
+    $output | Should -Match 'no such test file: test/nope.test.ts'
+    $output | Should -Not -Match 'docs-gate'
+  }
+
+  It 'rejects a space-separated test list instead of dropping files' {
+    $output = Invoke-VerifyChild @('-Tests', 'test/a.test.ts', 'test/b.test.ts')
+    $LASTEXITCODE | Should -Not -Be 0
+    $output | Should -Match 'Unexpected argument'
+    $output | Should -Not -Match 'docs-gate'
+  }
 }

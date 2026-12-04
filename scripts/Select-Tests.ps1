@@ -5,12 +5,17 @@
 # A test is picked when it changed, or imports a changed file directly or through the
 # modules it imports. A test that reaches a module only by spawning dist/cli.js is not
 # picked for it; the full run in CI covers that.
-# Prints the choice and the reasons, and returns one object: Mode `all` (every test),
-# `picked` (Tests, possibly none) or `docs` (only docs changed: nothing to build or test).
+# The base can be given with -Base <ref> (the worker reads it from its brief); without it
+# the branch-name guess above applies.
+# The pick is a suggestion: the worker decides which tests to run (npm run verify -- -Tests ...).
+# Prints the choice and the reasons, and returns one object: Mode `all` (every test, with the
+# shared file named), `picked` (Tests, possibly none), `docs` (only docs changed: nothing to
+# build or test) or `none` (nothing changed since the base: no tests).
 #Requires -Version 7.6
 [CmdletBinding()]
 param(
-  [string]$RepositoryRoot = (Split-Path -Parent $PSScriptRoot)
+  [string]$RepositoryRoot = (Split-Path -Parent $PSScriptRoot),
+  [string]$Base
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -32,6 +37,11 @@ function New-Selection {
 
 # The ref the branch started from, or $null with the reason it can't be told.
 function Find-Base {
+  if ($Base) {
+    $resolved = Invoke-PickerGit @('rev-parse', '--verify', '--quiet', "$Base^{commit}")
+    if ($resolved.Code -ne 0) { return [pscustomobject]@{ Ref = $null; Why = "base $Base is not a ref here" } }
+    return [pscustomobject]@{ Ref = $Base; Why = $null }
+  }
   $branch = "$((Invoke-PickerGit @('branch', '--show-current')).Lines)"
   if ($branch -match '^braid/(\d+)/') {
     $pattern = "braid/$($Matches[1])-*"
@@ -154,16 +164,16 @@ function Find-Chain {
   return $null
 }
 
-$base = Find-Base
-if (-not $base.Ref) { return New-Selection -Mode all -Why "every test: $($base.Why)" }
-$mergeBase = Invoke-PickerGit @('merge-base', 'HEAD', $base.Ref)
-if ($mergeBase.Code -ne 0) { return New-Selection -Mode all -Why "every test: no merge-base with $($base.Ref)" }
+$baseChoice = Find-Base
+if (-not $baseChoice.Ref) { return New-Selection -Mode all -Why "every test: $($baseChoice.Why)" }
+$mergeBase = Invoke-PickerGit @('merge-base', 'HEAD', $baseChoice.Ref)
+if ($mergeBase.Code -ne 0) { return New-Selection -Mode all -Why "every test: no merge-base with $($baseChoice.Ref)" }
 
 $changed = Get-ChangedFile "$($mergeBase.Lines)"
 if ($null -eq $changed) { return New-Selection -Mode all -Why 'every test: git could not list the changed files' }
 $changed = @($changed)
-Write-Host "select-tests: $($changed.Count) changed file(s) since $($base.Ref)"
-if (-not $changed.Count) { return New-Selection -Mode all -Why 'every test: nothing changed, so there is nothing to pick from' }
+Write-Host "select-tests: $($changed.Count) changed file(s) since $($baseChoice.Ref)"
+if (-not $changed.Count) { return New-Selection -Mode none -Why "no tests: nothing changed since $($baseChoice.Ref)" }
 
 $kinds = @{}
 foreach ($path in $changed) { $kinds[$path] = Get-Kind $path }
