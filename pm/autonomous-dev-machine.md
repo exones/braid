@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
+- 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
 - 2026-12-05 06:40Z: 0132 resumed: main merged into its branch; the user's communication addition in the brief (2e8c7f7b): messages table in 0132/A, collection and wake cost in 0132/D (700 -> 1000 lines), metrics in 0132/E; 0132/A worker (tier L) running. PM told it T3 thread messages carry senderThreadId (seen in thread reads). Idea akaa (PM moves to a new thread when its thread is too long). SFIL PM compaction at 22:41Z reviewed: reread SKILL.md and AGENTS.md via a hook, then correct work; it did not reread the reference files.
