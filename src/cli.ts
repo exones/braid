@@ -35,6 +35,7 @@ import { limitsCommand } from "./commands/limits.js";
 import { usageCommand } from "./commands/usage.js";
 import { pauseCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
 import { decisionsCommand } from "./commands/decisions.js";
+import { timesCommand } from "./commands/times.js";
 import { editItem, newBraid, newStrand, setBriefSection } from "./commands/edit.js";
 import { readVersion } from "./version.js";
 
@@ -70,6 +71,7 @@ export function helpText(version: string): string {
     "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
     "  launch <id> --role worker|review|research|fix  Prepare one subagent launch and print the delegate_task input as JSON: the role's limits check (exit 3 on pause, nothing started), for a worker the item branch pushed with no worktree and the start recorded, the model from BRAID.md models by tier and kind, the title and the first message (--thread: the coordinator's thread; review: --pr <n> [--focus <text>]; research: --question <text>; fix: a fast-lane fix coordinator for a tier S story labelled fast, shared checkout, on models.fix or else models.coordinator, needs --thread <the PM's thread> and is refused with a fourth fast-lane fix in flight under it). With --child <thread id> it records the child delegate_task returned, with its role, as braid review does",
     "  review <id> --thread <id>   Record a reviewer subagent's thread with the folder and branch T3 gives for it: the board and status show the review while it runs, clean removes that checkout after the merge. A checkout that is the main one, yours, the thread's parent's or another recorded thread's is not recorded: clean keeps it and says why",
+    "  times [<id>] [--since <date>]  How long each item took, read-only: launched (braid start or launch), PR opened, handover and merged (GitHub) as spans from the launch, a braid with its strands and a total; a time with no record is named",
     "  decisions <id> [--since <date, ISO time or sha>]  List the Decided: log entries of a braid and its strands (or of one strand) and their requests, waits aside, answered by you or the PM (from braid-requests), oldest first; --since <YYYY-MM-DD> keeps that day and later, a time (2026-11-20T14:00Z) or a commit only what came after",
     "  accept <id> [--head <sha>] [--merge [--preset]]  Accept an item after checks: records the acceptance on braid-requests and commits nothing on the PR's branch; the item is Done once its PR merged. A strand after its merge (--merge merges the reviewed head first; --preset makes it a merge under the braid's autonomy preset, refused unless the preset's merge value allows this PR; the BRAID.md merge-gate command, if any, runs last and a non-zero exit refuses the merge; --log adds a braid log entry on the braid branch), a story or final PR at its reviewed head (--merge merges that head; --review <url> names the review comment; the acceptance is also posted on the PR). From braid 0091 (BRAID.md evidence-from) refused when report.md lacks ## Verified or ## Assumed or not checked, or either is empty. Refused, naming them, while a request the user can see is open on the item (asked of the user, forwarded or asked by the PM); withdraw a stale one with its reason",
     "  wait <number> [--timeout <minutes> | --once]  Wait for the braid branch's CI (reads only): each check is answered by the newest commit from the tip down to the newest one outside braids/ and epics/ that has a run for it (else a merge commit's second parent), and a cancelled run stays pending while a newer commit may still run it: exit 0 green, 1 a ci check failed (as soon as one is seen), 2 no run within 5 minutes or an error, with ci: all every reported check is waited for after a 2-minute start grace, 3 still running when --timeout (minutes, default 30) is up: call again; --once reads once and never waits",
@@ -127,7 +129,7 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "resume", "decisions", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
 
 function dispatch(command: string, args: readonly string[], cwd: string, root: string): string | Said {
   switch (command) {
@@ -139,6 +141,8 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
       return pauseCommand(root, args);
     case "resume":
       return resumeCommand(root, args);
+    case "times":
+      return timesCommand(root, args);
     case "decisions":
       return decisionsCommand(root, args);
     case "note":
