@@ -1,0 +1,11 @@
+{
+  "id": "0132/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-04T22:48:08.492Z",
+      "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+      "branch": "braid/0132/A-tracing-on-the-setting-the-trace"
+    }
+  ]
+}
