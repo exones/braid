@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold: ""
 
-next: "0104/C worker (approved); experimenter plan; fast lane F18 (no rebase, ids with names, PM queue warning, questions newest first) on the user's go"
+next: "0104/C worker running; experimenter (0126) research spike; fast lanes F18 (small skill rules) and F19 (questions newest first) running, ready-to-merge messages come here"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -61,6 +61,7 @@ rows:
   - P48 | 0124 | Changes know their impact | planned
   - P49 | - | Experiment runner skill (braid-experimenter) | running
   - P50 | 0125 | Autonomy at every level | planned
+  - P51 | 0127 | Planning and Moved statuses | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -204,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 16:40Z: the user: start all fast lanes. F18 "Small skill rules" (no reflex rebase, ids with names, PM warns about an unplanned queue) and F19 "The Questions panel shows newest first" launched as fix coordinators (delegate_task). Outline P51 · 0127 "Planning and Moved statuses" on PR #467.
 - 2026-12-04 16:20Z: P49 experimenter plan (tall-monkey-o3i6) approved by the PM with one change: renumber 0125 to 0126 (0125 is the outline on PR #467); strands A research spike (M), B the skill and an `experiment` label wired in braid launch (L), C docs. Idea aga8: braid new takes numbers used on unmerged pushed branches. 0104: main merged into the braid branch (80daf954), 0104/C worker running.
 - 2026-12-04 16:00Z: the user: record "Autonomy at every level" (outline P50 · 0125, on PR #467): PM and coordinator use the same presets; levels package, BRAID.md (autonomy, main), programme (pm, braids), brief; defaults coordinator steady, PM steady, continue no. PM approved 0104/C's adjusted plan (salty-lantern-uwrm A: cache trigger 300k tokens, 45 min idle, warm cache only; restart only after a newer hand-off). Fast lane F18 gains: the Questions panel shows newest first (the user).
 - 2026-12-04 15:40Z: the SFIL PM (on the user's word): impact is also assessed at planning; the hand trial extended to two more everix braids being planned (0048 retention cleaner, 0044 determinism checks), each with an "Impact estimate" in its plan before approval; their trial reports come here. Outline 0124 (PR #467) updated. The experiment lessons (19) forwarded to P49's coordinator.
