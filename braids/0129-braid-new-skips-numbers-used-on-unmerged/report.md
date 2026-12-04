@@ -11,7 +11,7 @@
 
 ## Docs checked
 
-README.md, docs/getting-started.md, docs/board.md, docs/autonomy.md, the CLI help text: unchanged (no wording about how numbers are chosen). docs/cli.md, docs/decisions.md and docs/decisions-history.md: updated. docs/braids-format.md, docs/development.md, docs/roadmap.md, docs/npm-distribution.md: unchanged.
+README.md, docs/getting-started.md, docs/board.md, docs/autonomy.md, the CLI help text: unchanged (no wording about how numbers are chosen). docs/cli.md, docs/decisions.md, docs/decisions-history.md and docs/braids-format.md (the numbering paragraph): updated. docs/development.md, docs/roadmap.md, docs/npm-distribution.md: unchanged.
 
 ## Impact
 
