@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 04:05Z: PM hand-off written (handoffs/2026-12-04T0405Z-held-after-0087.md); ## Resuming names it. The SFIL PM will propose the gate-section move for everix to the user in the morning (a policy change there: its AGENTS.md requires its full gate before main, strand PRs get no TeamCity).
 - 2026-12-04 04:00Z: P33 · 0087 done: #465 merged into main (0264a3ec) via braid accept on the user's A; braid branch and worktrees cleaned. Installed from main, board restarted, braid gate --braid tried (none, exit 0). Fast lane F17 "The test picker suggests, the worker decides" launched (the user's exception during the hold). Programme held per the user; skill news to the SFIL PM only (held coordinators get it at their go).
 - 2026-12-04 03:40Z: the user answered fancy-blanket-8m7x with A (merge #465 at ffdb1423) and asked for a fast lane after it: the test picker only suggests (a list mode with reasons, runs nothing), the worker makes the final call (adds tests reached beyond imports: spawned CLI, files read at runtime; drops clear misses), runs an explicit list, names its choice in the report; CI stays the backstop; plus ewng (nothing changed runs nothing, base from braid not the branch name). Merge sent to 0087's coordinator; F17 launches after the merge; then the programme holds.
 - 2026-12-04 03:20Z: P33 · 0087 final PR #465 at ffdb1423: PM go given (live check passed at 8f1610f0, since then only braids/ and main's #464), handover fancy-blanket-8m7x forwarded to the user. The user: "don't wake up everybody": skill news goes to running coordinators and active PMs only; held coordinators reread at their Go (each Go message lists the skill changes since 2026-12-03: #459, #460, #461, #464, and 0087's gate section).
@@ -506,4 +507,4 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:45Z: P0 is 0068; the PM approved its plan.
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
-- 2026-11-22 22:00Z: plan started as a draft, held while planning; notes file added.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-04T0405Z-held-after-0087.md` (only that hand-off) and continue from its Next.
