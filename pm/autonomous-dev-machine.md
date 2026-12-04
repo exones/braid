@@ -74,7 +74,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-05T0815Z-finish-then-hold.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 08:15Z: PM context reset on the user's word after 0133: hand-off handoffs/2026-12-05T0815Z-finish-then-hold.md; ## Resuming names it.
 - 2026-12-05 08:10Z: 0133 sprinter: ready to merge #486 at d57a7211 (one bullet in braid-pm "Every check is a clean checker", D0133.1, brief PM-run line added; review clear, CI green). Not run live (skill text): the PM read the diff. Handover snowy-chair-1ceo forwarded to the user.
 - 2026-12-05 07:50Z: the user: "pause the metrics braid when the 0132/A finishes. After that all is finished, pause until I say". Sent to 0132: finish A, then hold with a hand-off. 0126 (final PR #487) and the 0133 sprinter finish; then nothing new launches and the programme is held until the user says go.
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
