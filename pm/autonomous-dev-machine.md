@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "0104: sprinter rename, then a clean check of the sprinter launch and the merge request for #480; see ## Resuming"
+next: "0104: clean sprinter check of #480 at 10cb7451 running; then the merge request; order question sleepy-helmet-ub0c open"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-05 05:05Z: 0104 ready: #480 at 10cb7451 (CI green both, accepted on #485's review). New clean checker launched for the sprinter launch only (valve unchanged). Then the merge request to the user.
 - 2026-12-05 04:50Z: 0104/I merged into the braid branch (#485 at 399b2fc0); the delta re-check of #480 at 10cb7451 failed twice on cursor resource_exhausted (crunchy-pebble-yaof). PM decided A: rely on #485's review (PM re-measured: no code delta beyond #485, valve.ts unchanged); accept after windows CI, then the clean sprinter check.
 - 2026-12-05 04:40Z: the user: add agent communication to 0132 (Metrics), as the optimisation stage makes metrics matter more; measure first, then tune what coordinators ask the PM (small architecture inside a task is decided there). To send with 0132's go (it is held): per message between agent threads (T3 messages with a sender thread; braid requests, answers, forwards): time, sender and receiver thread and role, kind (ask, answer, report, hold/go, nudge, hand-off, other; classified at collection, no text stored), length; the cost of the run it woke; metrics: messages and wake cost per role pair and braid, the share of PM and coordinator usage spent reacting, PM answers against forwards. A change to its Goal and Completion, from the user. Order question sleepy-helmet-ub0c (0132 first?) to the user. Idea o838 (slim braid-sprinter skill, next skills diet).
 - 2026-12-05 04:10Z: PM resumed in the same thread from the sprinter-rename hand-off; 0104/I (sprinter rename and label) worker running; waiting for its head.
