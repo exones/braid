@@ -33,12 +33,12 @@ const MODELS = [
 ].join("\n");
 
 /** The start fixture's repository with a test BRAID.md (never the real one) and labels on 0001/B. */
-function project(tier = "M") {
+function project(tier = "M", extra = "") {
   const r = repo();
   // The briefs are read from the braid branch, so the labels are committed there.
   git(r.root, "checkout", "-q", "braid/0001-alpha");
   const file = join(r.root, "braids/0001-alpha/B-second-one/brief.md");
-  writeFileSync(file, readFileSync(file, "utf8").replace("labels: []", `labels: ['kind:task', 'tier:${tier}']`));
+  writeFileSync(file, readFileSync(file, "utf8").replace("labels: []", `labels: ['kind:task', 'tier:${tier}'${extra}]`));
   git(r.root, "commit", "-q", "-am", "labels");
   git(r.root, "push", "-q", "origin", "braid/0001-alpha");
   git(r.root, "checkout", "-q", "main");
@@ -134,6 +134,25 @@ test("a research launch is shared, carries the question, and starts nothing", as
   assert.ok((json["task"] as string).includes("Question: Which library?."));
   assert.equal(events(root).length, 0);
   await assert.rejects(run(root, ["0001/B", "--role", "research"], opts), /needs --question/);
+});
+
+test("an item labelled experiment names braid-experimenter in its worker and review tasks; research and unlabelled items don't", async () => {
+  const line = "Also use the braid-experimenter skill (sibling folder): this item measures or compares.";
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "h", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const task = async (root: string, opts: object, role: string) => {
+    const extra = role === "review" ? ["--pr", "7"] : role === "research" ? ["--question", "Which?"] : ["--thread", "mcp:launch:coord1234"];
+    const { json } = await run(root, ["0001/B", "--role", role, ...extra], { ...opts, gh: () => ok(pr) });
+    return (json?.["task"] as string).split("\n");
+  };
+  const labelled = project("M", ", 'experiment'");
+  for (const role of ["worker", "review"]) {
+    assert.ok((await task(labelled.root, labelled.opts, role)).includes(line), `${role} task names the skill`);
+  }
+  assert.ok(!(await task(labelled.root, labelled.opts, "research")).includes(line), "research is unchanged");
+  const plain = project();
+  for (const role of ["worker", "review", "research"]) {
+    assert.ok(!(await task(plain.root, plain.opts, role)).some((l) => l.includes("braid-experimenter")), `unlabelled ${role} task doesn't`);
+  }
 });
 
 test("--child records the child with its role and the checkout T3 gives; braid review records a review; old records read as review", async () => {

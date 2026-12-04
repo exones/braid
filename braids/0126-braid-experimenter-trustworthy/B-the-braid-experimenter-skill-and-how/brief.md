@@ -50,6 +50,15 @@ Expected size: about 150 to 250 lines in 8 to 10 files.
 - Docs beyond what the code change makes wrong (0126/C).
 - Any other rewording of the general skills.
 
+## Plan
+
+1. `.agents/skills/braid-experimenter/SKILL.md`: front matter, Start (when it applies, what the worker skill's Evidence rule already covers), the rules grouped as Setup, Noise and verdict, Equivalence checks, Running the experiment, The record, each citing `[S<n>]`, `[L<n>]` or `[U<n>]` (the user's six rules); the readiness table for both sides; the result shape with the four verdicts and the equivalence verdicts. `agents/openai.yaml` as braid-researcher's.
+2. `.agents/skills/braid-experimenter/references/sources.md`: one line per source id (title, link) and per field lesson, so the citations resolve where the skill is installed in another project (the research folder isn't installed). No quotes copied.
+3. `src/commands/launch.ts`: when the item's own labels include `experiment`, append the line to the worker and review tasks; research unchanged. Tests in `test/launch.test.ts`: labelled worker and review name it; the unlabelled ones don't; a labelled research launch doesn't. Run them before the change to see them fail.
+4. One pointer line each in `braid/SKILL.md` (Plan step 5, Done and its proof), `braid/assets/brief.md` (Fields, labels), `braid-worker/SKILL.md` (Evidence), `braid-reviewer/SKILL.md` (blocking bar).
+5. `test/pester/Install-Skills.Tests.ps1`: the expected list includes `braid-experimenter`.
+6. Merge `main`, run the worker gate from the picker's suggestion plus the Install-Skills and docs-gate suites, write report.md, PR into the braid branch.
+
 ## Completion
 
 - [ ] `.agents/skills/braid-experimenter/SKILL.md` holds the user's six rules and 0126/A's adopted rules, each citing its source (`[S<n>]` of 0126/A, `[L<n>]` or the user's rule), the readiness table for both sides and the result shape with "can't decide"

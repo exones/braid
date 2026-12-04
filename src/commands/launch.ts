@@ -117,6 +117,11 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     ].join("\n");
   }
 
+  // An item that measures or compares (its own `experiment` label) has its worker and reviewer load braid-experimenter too.
+  if (role !== "research" && item.brief.labels.includes("experiment")) {
+    task += "\nAlso use the braid-experimenter skill (sibling folder): this item measures or compares.";
+  }
+
   const input = {
     role: r.task,
     isolation: r.isolation,
