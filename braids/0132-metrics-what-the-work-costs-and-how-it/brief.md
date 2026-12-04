@@ -9,27 +9,43 @@ delivery: epic
 
 ## Goal
 
-Programme pm/autonomous-dev-machine. The user, 2026-12-04: compare usage not just in tokens but with caching taken into account; collect raw data, observe for a couple of days, see charts from it, see how much "effective usage" goes to what inside one programme with fine granularity and over time, and keep these as metrics to use later as a control for our changes.
+Programme pm/autonomous-dev-machine. The user, 2026-12-04: not better `braid usage` output, but low-level tracing: when a setting is present, braid writes statistics to a local database (SQLite), and analysis tools show how much actual usage is spent on what, taking caching into account; observe for a couple of days, see charts from the raw data, with fine granularity and a time dimension, and keep the metrics as a control for later changes.
 
-A first look (2026-12-04, last 24 h, grouped by thread title): coordinators 32%, PMs and PM checks 28%, workers 22%, reviews 15%; one PM session at 888k context alone 19%. Orchestration costs more than the work itself, which is the kind of finding these metrics should make routine and trustworthy.
+A first look (2026-12-04, last 24 h, grouped by thread title): coordinators 32%, PMs and PM checks 28%, workers 22%, reviews 15%; one PM session at 888k context alone 19%. Orchestration costs more than the work: the kind of finding this should make routine and trustworthy.
 
 What changes:
 
-1. **Raw data, kept.** Per model call (or per turn where only that exists): time, thread, provider and model, input split into uncached, cache read and cache write (with the cache TTL), output and reasoning, context size. Stored by braid in a local append-only file per project (not only read live from T3's database, which may change), so days and weeks can be compared. Backfilled from what T3 already holds.
-2. **Who the usage belongs to.** Every thread is tied to its programme, braid, strand and role (PM, coordinator, worker, reviewer, researcher, checker, fast lane), recorded by braid when it launches the thread (not guessed from titles); older threads fall back to their titles, marked as guessed.
-3. **Effective usage.** One weighted number that reflects what the provider actually counts: cache reads, cache writes (5-minute and 1-hour), uncached input and output weighted by each model's prices (Opus 5.5 cache read 0.05 of input, for example; today `braid usage` uses 0.1 for all and leaves out cache writes). The weights are a table per model, versioned, shown with every chart.
-4. **Charts and tables.** For a chosen period and programme: effective usage by role, by braid and strand, by model, and over time (hourly and daily); cache hit rate; cold re-reads (a large context read uncached after an expired cache); peak context per thread; hand-offs and compactions as events on the time line. A board page or a generated report page.
-5. **Flow metrics from braid's own records.** Launch to PR, PR to merge, time waiting on the user, time held, fix rounds and live-check failures per strand, size against the brief's estimate.
-6. **Metrics as a control.** A saved baseline (for example "the week before the size valve") and a comparison of any later period against it, with the run-to-run noise stated (the braid-experimenter rules: like for like, ranges, "can't decide").
+1. **Tracing, opt-in.** A setting (`trace:` in `BRAID.md` or the user's braid config: on/off, database path, default `~/.braid/trace.sqlite`, retention) turns it on. Off: braid behaves exactly as today.
+2. **What braid writes (append-only tables):**
+   - `events`: every braid command and board action that changes state, with time, project, programme, item, actor thread, duration, exit code: launch, PR opened, review started and ended, CI wait started and ended, merge, hand-off written, fresh session, ask, answer, forward, hold, resume, valve ask, compaction seen.
+   - `threads`: each agent thread braid launches, tied at launch to project, programme, braid, strand and role (PM, coordinator, worker, reviewer, researcher, checker, fast lane), provider, model and settings.
+   - `calls`: per model call, from the most exact source available (Claude Code transcripts, which carry per-call usage with cache reads and 5-minute and 1-hour cache writes; T3's database; Cursor and Codex where they expose usage): time, thread, model, uncached input, cache read, cache write by TTL, output, reasoning, context size, the gap since the previous call.
+   - `limits`: snapshots of each provider window (% used, reset time) every few minutes.
+   - `prices`: per-model weights, versioned (Opus 5.5 cache read 0.05 of input, 1-hour cache write 2x, output 5x, and so on).
+   A collector (`braid trace collect`, also run by the board) ingests calls incrementally; older history is backfilled from what the sources still hold, marked as backfilled.
+3. **Effective usage.** Per call, tokens weighted by the model's prices, and calibrated against the `limits` snapshots into "% of the weekly window", so every number answers "how much of the limit did this cost".
+4. **Metrics** (each per programme, braid, strand, role, model and time bucket):
+   - effective usage and its split by role; the coordination ratio (PM + coordinators per unit of worker usage);
+   - cache hit rate; cold re-reads (a large context re-written after a gap past the TTL) and their share; the context tax (cost per call against context size);
+   - cost per merged strand by tier; cost per review and review yield (blocking findings per review); fix rounds and live-check failures;
+   - flow: launch to PR, PR to merge, time waiting on the user, CI wait, held time;
+   - hand-off effectiveness: context and cost per call before and after a reset; the idle-wake cost;
+   - burn rate against the weekly pace (feeds 0115 The board paces work to the weekly usage limit).
+5. **Analysis tools.**
+   - `braid stats` in the CLI: ready-made reports (by role, braid, thread; a time range; `--json`), and `braid stats sql` for an ad-hoc query.
+   - A Metrics page on the board with four dashboards (mockups shown to the user 2026-12-04): Overview (tiles and usage per day by role, with change markers), By braid (split by role, per strand, fix rounds, cold re-reads), Thread trace (call by call: cost split into cache read, uncached, cache write and output; context size on its own chart; idle gaps past the TTL; hand-off, fresh session and compaction markers), Control (before and after, daily ranges, a verdict of better, worse or can't decide).
+   - Baselines: save a period as a named baseline ("before the size valve") and compare any later period with it, with the noise stated (braid-experimenter rules: like for like, ranges, "can't decide").
+6. **Privacy.** Only numbers, ids and titles; no prompt or message text, no file contents. The database stays local.
 
-First increment: the raw data store with the backfill and the thread-to-braid link, plus one table and one chart (effective usage by role per day for one programme), so a few days of observation can start at once.
+First increment (a thin end-to-end path): the setting, the `threads` and `calls` tables filled from Claude Code transcripts and T3 with a backfill, effective usage with the price table, and one report plus one chart (effective usage per day by role for one programme), so observation can start at once and the last days are already in it.
 
 ## Working at the end
 
-After the size valve and the hand-off thresholds have run for a week, the user opens the metrics page for programme autonomous-dev-machine, picks "last 7 days against the 7 days before", and sees: effective usage per day; the split between PM, coordinators, workers and reviews; the cache hit rate; the cold re-reads, now rare; and which braids cost most per merged strand. The comparison states whether the change is larger than the day-to-day noise.
+Tracing has been on for two weeks. The user opens the board's Metrics page for programme autonomous-dev-machine: the Overview says 23.4% of the weekly window in 7 days, on pace, coordination ratio 2.7x, cache hit 97.9%, cold re-reads 6.1%; the By braid table shows which braid cost most per merged strand; a click on the costliest coordinator opens its call-by-call trace, where two red idle gaps each re-wrote a 200k context. The Control page compares "7 days with the size valve" against the saved baseline "7 days before it": usage per day and cold re-reads better, coordination ratio "can't decide". `braid stats --by role --since 7d` prints the same split in the terminal.
 
 ## Open questions
 
-- Where the raw data lives (per project under .braid/, or per user) and how long it is kept.
-- How Cursor and Codex usage enters (what their local data or APIs give), and how their units compare.
-- A board page or a generated HTML report first.
+- The exact call source per provider (Claude Code transcripts, T3's database, Cursor and Codex), and how their units compare.
+- Where the setting lives (BRAID.md per project or the user's config), the database per user or per project, and retention.
+- How to calibrate "% of the weekly window" when several braids and projects share one window.
+- Strands: likely (A) setting, schema and collector with backfill; (B) effective usage, prices and calibration; (C) `braid stats` reports; (D) the board's Metrics page; (E) baselines and the control comparison; (F) docs.
