@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "0104 last valve fix round, then live re-check and merge; then F22 (live checks in a clean subagent); queue: 0126 braid-experimenter, P52 · 0132 Metrics (plan only now), P48 · 0124, P50 · 0125, P51 · 0130"
+next: "0104: sprinter rename, then a clean check of the sprinter launch and the merge request for #480; see ## Resuming"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -72,7 +72,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-04T0405Z-held-after-0087.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-05 04:05Z: the user: label `fast` becomes `sprinter` too (sent to 0104). PM context reset on the user's word: hand-off handoffs/2026-12-04T2117Z-sprinter-rename.md; ## Resuming names it.
 - 2026-12-05 03:50Z: the user, before merging #480: rename the fast-lane role from `fix` to `sprinter` (roles are nouns). Sent to 0104's coordinator as a small strand; merge request funny-acorn-oc4y answered "not yet"; a new one after the rename. Idea: a conflict resolution gets a delta re-check (F21 skipped one).
 - 2026-12-05 03:20Z: third live check of #480 at 3c7c8044: PASS (fast hand-off and slow work then idle both restarted with freshContext; one ask each; re-ask of a fresh session above the 5k test limit remains, leftover 319k). Handover grumpy-chair-st1k forwarded to the user; P45 · 0104 ready to merge.
 - 2026-12-05 02:40Z: 0104/H (Valve: keep the ask baseline across the notice gate) merged into the braid branch (#483) after two blocking review rounds; #480 at 3c7c8044, CI green, delta re-check clear. Third live check launched as a new clean checker (fast hand-off; run-then-idle if time allows). A failure goes to the user as a quality stop. 0132 held for its slot (braid pause --hold), go request brown-tomato-prk6 is the PM's.
@@ -551,4 +552,4 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:45Z: P0 is 0068; the PM approved its plan.
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
-Read `pm/autonomous-dev-machine/handoffs/2026-12-04T0405Z-held-after-0087.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
