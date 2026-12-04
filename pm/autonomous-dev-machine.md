@@ -62,6 +62,7 @@ rows:
   - P49 | 0126 | Experiment runner skill (braid-experimenter) | planned
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
+  - P52 | 0132 | Metrics: what the work costs and how it flows | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -205,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-05 00:20Z: the user: compare usage with caching taken into account, collect raw data, observe a few days, charts by role/braid/time, metrics as a control for later changes. Outline P52 · 0132 "Metrics: what the work costs and how it flows" (PR #482); replaces the `braid usage --by` fast lane and the worker measure-first idea. Position in the queue: asked.
 - 2026-12-05 00:00Z: valve re-check of #480 at b89ca5f0: FAIL again: the ask goes through the notice gate (queued, then "sent" from memory a refresh later), so the baseline hand-off and `asked` are read after the thread wrote its hand-off; 0104/G's test had no gate. Second (last) fix round sent: baseline at first queue, kept across refreshes; a test through the real gate. Usage review for the user: last 24 h coordinators 32%, PMs and checks 28%, workers 22%, reviews 15%; the SFIL PM's earlier 888k session alone 19%.
 - 2026-12-04 23:20Z: PM live check of #480 at 89a50598: FAIL on one bug: the size valve never restarts a thread that writes its hand-off before the board's send returns (baseline hand-off read after the send, valve.ts); restart otherwise works live (scratch repo, throwaway thread). pr wait (exits 0, 2, 4 live; 1, 3 only in tests), braid times, the fast lane (cap of 3, board) and the rest pass. Fix sent to 0104's coordinator; re-check of the valve after.
 - 2026-12-04 22:40Z: P45 · 0104 final PR #480 at 89a50598: deep review not blocking, CI green; handover grumpy-chair-st1k to the PM. PM live check launched (incl. the size valve on a throwaway thread in a scratch repo). 2144 lines vs 500 expected (six strands, mostly tests and docs).
