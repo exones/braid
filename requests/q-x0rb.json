@@ -1,0 +1,21 @@
+{
+  "code": "q-x0rb",
+  "item": "0104",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0104 (Fast fixes and bounded threads): strand 0104/D (Item times) merged into the braid branch; hand-off written at e4dc628b (handoffs/2026-12-04T1605Z-after-D.md). A fresh coordinator session is needed before 0104/E (Skills: fast lane, CI wait, handover) starts.",
+  "words": "tiny carrot",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T16:09:40.910Z",
+      "by": "coordinator"
+    }
+  ]
+}
