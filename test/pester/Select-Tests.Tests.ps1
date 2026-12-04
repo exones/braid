@@ -185,17 +185,36 @@ Describe 'Select-Tests.ps1' {
 }
 
 Describe 'Verify.ps1 -List' {
+  BeforeAll {
+    $script:Verify = Join-Path $PSScriptRoot '../../scripts/Verify.ps1'
+    # verify:full (CI) runs this suite with the self-invocation guard set; the child must not inherit it.
+    function Invoke-VerifyChild {
+      param([string[]]$VerifyArguments)
+      $saved = $env:BRAID_VERIFY_DEPTH
+      $env:BRAID_VERIFY_DEPTH = $null
+      try { return (& pwsh -NoProfile -File $script:Verify @VerifyArguments 2>&1 | Out-String) }
+      finally { $env:BRAID_VERIFY_DEPTH = $saved }
+    }
+  }
+
   It 'prints the suggestion with its reasons and runs no other step' {
-    $output = (& pwsh -NoProfile -File (Join-Path $PSScriptRoot '../../scripts/Verify.ps1') -List 2>&1 | Out-String)
+    $output = Invoke-VerifyChild @('-List')
     $LASTEXITCODE | Should -Be 0
     $output | Should -Match 'select-tests: '
     $output | Should -Not -Match '(?m)^(docs-gate|test: |node |npm )|typecheck|tsc'
   }
 
   It 'fails on a missing test file before running anything' {
-    $output = (& pwsh -NoProfile -File (Join-Path $PSScriptRoot '../../scripts/Verify.ps1') -Tests test/nope.test.ts 2>&1 | Out-String)
+    $output = Invoke-VerifyChild @('-Tests', 'test/nope.test.ts')
     $LASTEXITCODE | Should -Not -Be 0
     $output | Should -Match 'no such test file: test/nope.test.ts'
+    $output | Should -Not -Match 'docs-gate'
+  }
+
+  It 'rejects a space-separated test list instead of dropping files' {
+    $output = Invoke-VerifyChild @('-Tests', 'test/a.test.ts', 'test/b.test.ts')
+    $LASTEXITCODE | Should -Not -Be 0
+    $output | Should -Match 'Unexpected argument'
     $output | Should -Not -Match 'docs-gate'
   }
 }

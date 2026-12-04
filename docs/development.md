@@ -70,7 +70,7 @@ Both stop on the first native command with a nonzero exit code and return that c
 `scripts/Select-Tests.ps1` picks them from the import lines, and prints each picked file with the import chain that picked it, or why it runs everything. The pick is a suggestion; the worker decides which tests to run:
 
 - `npm run verify -- -List` prints the suggestion (each test with its reason, sorted, or the shared files that make it every test) and runs nothing else: no docs gate, typecheck, build or tests. `pwsh -NoProfile -File scripts/Select-Tests.ps1` prints the same.
-- `npm run verify -- -Tests test/a.test.ts,test/b.test.ts` (comma-separated, from the repository root) runs the docs gate, typecheck and build as usual, then only those files, with no pick. A missing file fails at once with its name. `-All` still runs every suite.
+- `npm run verify -- -Tests test/a.test.ts,test/b.test.ts` (comma-separated, no spaces, from the repository root: a space-separated list is rejected) runs the docs gate, typecheck and build as usual, then only those files, with no pick. A missing file fails at once with its name. `-All` still runs every suite.
 - `-Base <ref>` (to `Verify.ps1` or `Select-Tests.ps1`) names the branch's base, for example the one `braid view <id>` shows; without it the base is guessed from the branch name as below. `braid gate` passes no arguments on, so the worker runs these forms directly.
 
 - Changed files are those committed since the merge-base with the base branch (the braid branch `braid/<number>-<slug>` for a strand branch `braid/<number>/<letter>-<slug>`, else `origin/main`), plus staged, unstaged and untracked files. It reads local refs and doesn't fetch.

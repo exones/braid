@@ -3,9 +3,9 @@
 ## What changed
 
 - `scripts/Select-Tests.ps1`: `-Base <ref>` overrides the branch-name guess (a non-ref falls back to every test, naming it); nothing changed since the base now returns Mode `none` ("no tests: nothing changed since <base>") instead of every test.
-- `scripts/Verify.ps1`: `-List` prints the suggestion and runs nothing else; `-Tests a,b` runs the docs gate, typecheck, build and only those files (missing file fails at once, before any step); `-Base` is passed to the picker; `none` skips typecheck and build like docs-only (nothing changed, nothing to check).
+- `scripts/Verify.ps1`: `-List` prints the suggestion and runs nothing else; `-Tests a,b` runs the docs gate, typecheck, build and only those files (missing file fails at once, before any step; a space-separated list is rejected with a message, since npm on Windows would otherwise keep only the first file); `-Base` is passed to the picker; `none` skips typecheck and build like docs-only (nothing changed, nothing to check).
 - Worker skill gate line and `BRAID.md` `gate.worker`: the picker suggests; the worker lists, adds, drops, runs the explicit set, names both in its report; no full suite locally, CI runs it on every PR.
-- Docs: `docs/development.md` updated, `docs/cli.md` unchanged, D0123.1 added with its history line, D0087.1 reworded to "suggests" with its former text in the history's former wording.
+- Docs: `docs/development.md` updated, `docs/cli.md` unchanged, D0123.1 added with its history line, D0087.1 and D0087.2 reworded to "suggests" with their former text in the history's former wording.
 
 ## Decisions
 
@@ -24,7 +24,8 @@
 - List mode prints the suggestion and runs nothing: `pwsh -NoProfile -File scripts/Verify.ps1 -List` printed the changed files and "select-tests: every test: a shared or unclassified file changed" and exit 0; Pester case `Verify.ps1 -List` asserts no docs-gate, typecheck or test step.
 - Explicit list: `npm run verify -- -Tests test/gate.test.ts,test/readiness.test.ts` printed `docs-gate: passed`, then typecheck and build, `test: 2 named file(s)`, `ℹ tests 24 / pass 23 / fail 0` (one skipped), exit 0. `-Tests test/nope.test.ts` fails with "no such test file: test/nope.test.ts" before the docs gate (Pester case).
 - Nothing changed and `-Base`: Pester cases 'suggests no tests when nothing changed since the base', 'takes the base from -Base over the branch-name guess', 'runs everything when -Base is not a ref'. The old picker returned Mode `all` for nothing changed (the code line this replaces).
-- Picker Pester suite: 26 passed. Docs gate Pester suite (`Test-DocsGate.Tests.ps1`): 19 passed. Docs gate: passed. `braid check`: `braids OK: 115 braids, 226 strands`.
+- Picker Pester suite: 27 passed, also with `BRAID_VERIFY_DEPTH=1` set as under `verify:full` (the spawned `Verify.ps1` cases clear it for the child and restore it; the guard is untouched). A space-separated `-Tests` list is rejected (Pester case; `PositionalBinding` is off so a stray argument can't land in `-Base`).
+- Docs gate Pester suite (`Test-DocsGate.Tests.ps1`): 19 passed. Docs gate: passed. `braid check`: `braids OK: 115 braids, 226 strands`.
 
 ## Test selection (the new rule)
 

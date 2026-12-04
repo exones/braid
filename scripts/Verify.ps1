@@ -15,13 +15,14 @@
 # Does not call npm run verify. scripts/Test-Package.ps1 does not call this script.
 # scripts/Test-Pester.ps1 and the suites under test/pester do not call this script.
 #Requires -Version 7.6
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
   [switch]$Full,
   [switch]$All,
   [switch]$List,
   [string[]]$Tests,
-  [string]$Base
+  [string]$Base,
+  [Parameter(ValueFromRemainingArguments = $true)][string[]]$Stray
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -36,6 +37,10 @@ $env:BRAID_VERIFY_DEPTH = '1'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $repoRoot
 
+if ($Stray) {
+  Write-Error "Unexpected argument(s): $($Stray -join ' '). Name several test files comma-separated: -Tests test/a.test.ts,test/b.test.ts"
+  exit 1
+}
 $pickerArguments = @{ RepositoryRoot = $repoRoot }
 if ($Base) { $pickerArguments.Base = $Base }
 if ($List) {
