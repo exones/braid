@@ -1,0 +1,25 @@
+{
+  "code": "q-ub0c",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Metrics first? After 0104 merges: start 0132 (Metrics) at once, with 0126's small final PR alongside (limit 2 for that overlap), or keep 0126 then 0132?",
+  "context": "Project braid, programme autonomous-dev-machine (one braid at a time since the user made SFIL the priority).\n\nNow: 0104 (Fast fixes and bounded threads) is finishing a small rename strand; its final PR #480 then goes to the user to merge. The approved order after it is 0126 (braid-experimenter: trustworthy measurements and comparisons), then 0132 (Metrics: what the work costs and how it flows).\n\nWhy now: the user says the programme is now in an optimisation stage, so metrics matter more, and asked to add agent-to-agent communication to 0132 (messages between PM, coordinators and workers, and what each wake costs), so that rules such as which questions a coordinator sends the PM can be tuned on measured data.\n\nState: 0126 has all three strands merged into its braid branch; only its final PR into main is left (docs and a skill, small, no code overlap with 0132's new tracing code). 0132's plan is approved (8 strands); it is held for its slot. 0132 needs 0126's comparison rules only in its strand G (baselines), late.\n\nThe answer sets which braid starts when 0104 merges.",
+  "options": [
+    "A: 0132 at once, 0126's final PR alongside (limit 2 briefly)",
+    "B: 0132 at once, 0126 waits until 0132 is done",
+    "C: keep the order: 0126, then 0132"
+  ],
+  "words": "sleepy helmet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T21:50:54.446Z",
+      "by": "pm"
+    }
+  ]
+}
