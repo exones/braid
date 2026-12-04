@@ -4,10 +4,10 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: running
-hold:
+state: held
+hold: "2026-12-04 the user: after 0087 is fully finished, hold the programme; start afresh tomorrow on real work (fast lane F17 runs during the hold)"
 
-next: "0087/D (Docs) then 0087's final PR (the user's merge); after 0087 is fully finished, hold the programme (the user, 2026-12-04)"
+next: "held: start afresh on the user's word; F17 (test picker suggests, worker decides) PR to the user; see ## Resuming"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -29,7 +29,7 @@ rows:
   - P30 | 0085 | braid clean works in repos with submodules | running
   - P31 | 0084 | Several open questions per item | done
   - P32 | 0083 | Spike: how braid can read T3 lightly | done
-  - P33 | 0087 | Lighter local gates: a step runs only its tests | running
+  - P33 | 0087 | Lighter local gates: a step runs only its tests | done
   - P9 | - | Per-programme say settings | planned
   - P10 | 0036 | Coordinator polish, reviewed | planned
   - P11 | 0103 | Reports that say where we are | planned
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 04:00Z: P33 · 0087 done: #465 merged into main (0264a3ec) via braid accept on the user's A; braid branch and worktrees cleaned. Installed from main, board restarted, braid gate --braid tried (none, exit 0). Fast lane F17 "The test picker suggests, the worker decides" launched (the user's exception during the hold). Programme held per the user; skill news to the SFIL PM only (held coordinators get it at their go).
 - 2026-12-04 03:40Z: the user answered fancy-blanket-8m7x with A (merge #465 at ffdb1423) and asked for a fast lane after it: the test picker only suggests (a list mode with reasons, runs nothing), the worker makes the final call (adds tests reached beyond imports: spawned CLI, files read at runtime; drops clear misses), runs an explicit list, names its choice in the report; CI stays the backstop; plus ewng (nothing changed runs nothing, base from braid not the branch name). Merge sent to 0087's coordinator; F17 launches after the merge; then the programme holds.
 - 2026-12-04 03:20Z: P33 · 0087 final PR #465 at ffdb1423: PM go given (live check passed at 8f1610f0, since then only braids/ and main's #464), handover fancy-blanket-8m7x forwarded to the user. The user: "don't wake up everybody": skill news goes to running coordinators and active PMs only; held coordinators reread at their Go (each Go message lists the skill changes since 2026-12-03: #459, #460, #461, #464, and 0087's gate section).
 - 2026-12-04 03:05Z: the user: close #438 and take what's worth it. Closed with a pointer comment; branch experiment/one-shot-fast-fixes kept. P45 · 0104 told (held, apply at its Go): 0104/C and 0104/D start from #438's valve.ts / times.ts and tests as reference and avoid its review's 3 should-fix items. Reminder for #438 cancelled. Ideas noted: last-reviewed-head helper and real GitHub reviews (flp8).
