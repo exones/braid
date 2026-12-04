@@ -36,6 +36,13 @@
       "at": "2026-12-04T22:41:30.932Z",
       "by": "board",
       "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T22:41:46.468Z",
+      "by": "board",
+      "text": "answer not delivered to the asking thread",
+      "reason": "braid held"
     }
   ]
 }
