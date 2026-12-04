@@ -67,10 +67,18 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
    ```
 
    The `## Autonomy` line doesn't change the preset's `merge:`; the front-matter key does. So every ask reaches you first and strands merge without the user; stories and final PRs merge once your live check passed, unless the project's `AGENTS.md` keeps `main` the user's: then they stay `ready to merge` for the digest, and your go is never a merge into `main`.
-5. **Context resets.** A coordinator that reports `hand-off written at <commit> on <braid branch> (<n> <title>): <file>` is resetting its context: send it the fresh-session message from [the hand-off](../braid/references/handoff.md), queued with `freshContext: true`; leave its hand-off request open, the fresh coordinator closes it. Reset your own context every `pm.context-reset` hours (read it from `BRAID.md` front matter, for example `pm:` then `  context-reset: 12h`; `24h` if absent), counted from your last hand-off's commit (from your session start, with none), at the first quiet moment after that time: write a hand-off file, update the plan file's `## Resuming` note (it names that file) and the plan, push, and restart yourself as that reference says.
+5. **Context resets.** A coordinator that reports `hand-off written at <commit> on <braid branch> (<n> <title>): <file>` is resetting its context: send it the fresh-session message from [the hand-off](../braid/references/handoff.md), queued with `freshContext: true`; leave its hand-off request open, the fresh coordinator closes it. When the board asked for that hand-off (its size valve), the board starts the fresh session: send nothing. Reset your own context every `pm.context-reset` hours (read it from `BRAID.md` front matter, for example `pm:` then `  context-reset: 12h`; `24h` if absent), counted from your last hand-off's commit (from your session start, with none), at the first quiet moment after that time, when the board's size valve asks, and before a long wait (below): write a hand-off file, update the plan file's `## Resuming` note (it names that file) and the plan, push, and restart yourself as that reference says. Your hand-off is that file with the plan file and its `## Resuming` note; a fresh session starts from them ("Resuming").
 6. **Next.** When a coordinator reports its braid done or stopped, update the plan file and launch the next ready braid without a go.
-7. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop). Long output to a file and known command sequences as one script follow [braid-worker](../braid-worker/SKILL.md), "Work".
-8. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user.
+7. **Wait** by ending your turn: coordinators wake you with `t3_thread_send`, a checker with its `delegate_task` result, the board with a message. Say "waiting" only for those; never poll a thread (no `t3_thread_wait`, `t3_background_wait`, `task_status` or sleep loop). **Before a long wait** you can foresee, one likely to outlast the hour the prompt cache lives (a hold, a long run, an overnight wait), write your hand-off and restart first, so the wake doesn't re-read your whole context uncached; the board's size valve is the safety net, not the rule. Long output to a file and known command sequences as one script follow [braid-worker](../braid-worker/SKILL.md), "Work".
+8. **The board's messages:** a `Gentle hourly reminder` for a request to you, or a wait on a braid with no coordinator yet: do it, or estimate as it says (`braid eta <code> 2h "<why>"`, `--by pm` for the wait). `From the board`: a braid missed its estimate or stopped after a nudge; steer its coordinator. `Nudge from the board`: launch what is ready, or ask the user. `From the board: … Write your hand-off now`: write it as item 5 says and end your turn; the board starts your fresh session, unless its message says it can't.
+
+## Fast lane
+
+A diagnosed fix (cause known, named files, one PR of about a day or less, no decision of the user's) skips the coordinator thread ([fast lane](../braid/references/fast-lane.md)):
+
+1. Create a story as the braid skill's "Plan" step 6 does: `braid new "<title>"`, `braid edit <n> --labels kind:story,tier:S,fast`, and a short brief you write: the cause, the files, what done is and its proof. Push its branch.
+2. `braid launch <n> --role fix --thread <your thread id>`, `delegate_task` with its JSON, then the same launch with `--child <child id>`. At most 3 run at once; a fourth is refused.
+3. Its one message: ready to merge #N at its head (`braid forward` its handover, "not checked live" in the digest unless checked; the merge is the user's, then `braid clean --yes`), or "not small after all" (plan it as a braid).
 
 ## Answering coordinators: you are the user's proxy
 
@@ -140,7 +148,7 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 
 ## Hold
 
-"Hold" or "pause" from the user: launch nothing, send `Hold from the user: <their words>` to every running coordinator (each follows its "Hold"), and record it:
+"Hold" or "pause" from the user: launch nothing, send `Hold from the user: <their words>` to every running coordinator, fast-lane fix coordinators too (each follows its "Hold"), and record it:
 
 - `braid pause <number> --hold "<their words>" --thread <your thread id> --by pm` for each running braid, so the board shows it held and nothing of it escalates or pushes;
 - any hold of your own, not only the user's, is recorded the same way, never only by a message to a coordinator, so the board knows and sends it nothing (no resume text, no notices) until `braid resume`;
