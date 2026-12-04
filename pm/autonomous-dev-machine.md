@@ -55,7 +55,7 @@ rows:
   - P42 | 0091 | Checks in code for logs and evidence | done
   - P43 | 0092 | Shorter skills: a small core, rules in code, a light path | planned
   - P44 | 0093 | Nothing personal in what agents publish | running
-  - P45 | 0104 | Fast fixes and bounded threads | running
+  - P45 | 0104 | Fast fixes and bounded threads | ready to merge
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | planned
   - P48 | 0124 | Changes know their impact | planned
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-05 03:20Z: third live check of #480 at 3c7c8044: PASS (fast hand-off and slow work then idle both restarted with freshContext; one ask each; re-ask of a fresh session above the 5k test limit remains, leftover 319k). Handover grumpy-chair-st1k forwarded to the user; P45 · 0104 ready to merge.
 - 2026-12-05 02:40Z: 0104/H (Valve: keep the ask baseline across the notice gate) merged into the braid branch (#483) after two blocking review rounds; #480 at 3c7c8044, CI green, delta re-check clear. Third live check launched as a new clean checker (fast hand-off; run-then-idle if time allows). A failure goes to the user as a quality stop. 0132 held for its slot (braid pause --hold), go request brown-tomato-prk6 is the PM's.
 - 2026-12-05 02:05Z: the user approved 0132's plan as it is (shiny-parrot-hp9a A); coordinator merges #484 into the braid branch and holds for its slot.
 - 2026-12-05 01:55Z: the user asked to review 0132's plan; the PM's approval withdrawn as premature (memory: plans of braids the user shaped go to the user). Planning PR #484 open into the braid branch (head d764906), not merged; request shiny-parrot-hp9a to the user. Coordinator holds (hand-off a6d8bc5d). Idea xvkk.
