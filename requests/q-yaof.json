@@ -1,0 +1,27 @@
+{
+  "code": "q-yaof",
+  "item": "0104",
+  "kind": "question",
+  "text": "0104: the re-check of #480 at 10cb7451 failed twice (provider error); how to review it",
+  "context": "Project braid (the CLI and skills that run agent work as braids), run by a PM. Braid 0104, Fast fixes and bounded threads: its final PR into main (#480) gained one more strand at the user's request, 0104/I, which renames the fast lane's role and item label to \"sprinter\"; that strand was reviewed on its own PR (#485, not blocking after one fix round) and merged. The final PR's new head 10cb7451 needs a delta re-check before it goes back for the live check of the fast-lane launch, and two reviewer runs on the configured reviewer model both failed with the provider error resource_exhausted, leaving no review. Measured: outside the braids/ records, the final PR's code at 10cb7451 is byte-identical to #485's reviewed head 399b2fc0, #485's base equals the previously reviewed head outside braids/, and the valve code is unchanged since the last passing live check. The answer unblocks the hand-back of #480 for the live check and the user's merge.",
+  "options": [
+    "A: rely on #485's review (code identical, measured)",
+    "B: retry the reviewer later",
+    "C: review with another model"
+  ],
+  "words": "crunchy pebble",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T22:00:29.616Z",
+      "by": "coordinator"
+    }
+  ]
+}
