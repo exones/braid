@@ -24,18 +24,18 @@ Expected size: about 900 lines in 12 files.
 
 ## Change
 
-- New `src/trace/`: the setting (`~/.braid/trace.json`: on/off, path, keep days), opening the database (WAL, busy timeout), the schema (`meta` with the schema version, `threads`, `calls`, `events`, `limits`, `prices`; the last three empty until 0132/B and 0132/D fill them, `prices` seeded here), the Claude Code collector (incremental by file and offset, idempotent by the call's message id, backfill rows marked), retention.
+- New `src/trace/`: the setting (`~/.braid/trace.json`: on/off, path, keep days), opening the database (WAL, busy timeout), the schema (`meta` with the schema version, `threads`, `calls`, `events`, `messages`, `limits`, `prices`; `events`, `messages` and `limits` empty until 0132/D fills them, `prices` seeded here), the Claude Code collector (incremental by file and offset, idempotent by the call's message id, backfill rows marked), retention.
 - New command `braid trace on [--path <p>] [--keep <days>] | off | status | collect [--since <when>]`; `status` prints the setting, row counts per table, the oldest and newest call and the backfill's extent. Help text and usage lines.
 - `braid launch --child` and `braid title --role` write the thread's `threads` row when tracing is on; nothing when it is off.
 - The board runs `collect` at most every 5 minutes when tracing is on, never blocking a refresh.
-- `calls` columns (at least): source, granularity (call or turn), session, thread, project, model, time, uncached input, cache read, cache write 5 m, cache write 1 h, output, reasoning, context size, gap since the previous call in the session, backfilled. `threads`: thread id, session ids, project, programme, braid, strand, role, provider, model, settings, title, tied (launch, title or inferred), first and last seen.
+- `calls` columns (at least): source, granularity (call or turn), session, thread, project, model, time, uncached input, cache read, cache write 5 m, cache write 1 h, output, reasoning, context size, gap since the previous call in the session, backfilled. `threads`: thread id, session ids, project, programme, braid, strand, role, provider, model, settings, title, tied (launch, title or inferred), first and last seen. `messages` (added by the user, 2026-12-04; filled by 0132/D): time, project, braid, strand, sender thread and role, receiver thread and role, channel (t3 or request), kind (ask, answer, report, hold-go, nudge, handoff, other), length in characters, the woken run's call count and token totals by kind, and its end time; no text column.
 - Shared: `braid launch` and `braid title`, used by every coordinator and PM; with tracing off their behaviour and output don't change.
 
 ## Already decided
 
 - Everything under the braid's "Already decided"; in particular no new dependency (`node:sqlite`), the setting and database per user, one schema created whole here, calls as the unit, threads tied at launch else inferred.
 - A trace failure (database locked, disk full, a malformed transcript line) never fails or slows the braid command that triggered it: it is skipped, counted, and shown by `braid trace status`.
-- Role names: pm, coordinator, worker, reviewer, researcher, checker, fix (fast lane), unknown.
+- Role names: pm, coordinator, worker, reviewer, researcher, checker, sprinter, unknown.
 
 ## Failure modes (tier L)
 

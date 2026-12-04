@@ -21,7 +21,7 @@ Expected size: about 800 lines in 10 files.
 
 ## Change
 
-- `src/trace/metrics`: coordination ratio (PM + coordinators per unit of worker usage), cache hit rate, cold re-reads (a call after a gap past its cache TTL that re-wrote a context over a threshold; their share of usage), context tax (cost per call against context size), cost per merged strand by tier, cost per review and review yield (blocking findings per review, where the review record says), fix rounds, live-check failures, flow times (launch to PR, PR to merge, waiting on the user, CI wait, held), hand-off effect (context and cost per call before and after a reset), idle-wake cost, burn rate against the weekly pace.
+- `src/trace/metrics`: coordination ratio (PM + coordinators per unit of worker usage), cache hit rate, cold re-reads (a call after a gap past its cache TTL that re-wrote a context over a threshold; their share of usage), context tax (cost per call against context size), cost per merged strand by tier, cost per review and review yield (blocking findings per review, where the review record says), fix rounds, live-check failures, communication between agents (messages and wake cost per role pair and per braid, the share of PM and coordinator usage spent reacting to messages, PM answers against forwards to the user), flow times (launch to PR, PR to merge, waiting on the user, CI wait, held), hand-off effect (context and cost per call before and after a reset), idle-wake cost, burn rate against the weekly pace.
 - `braid stats --metric <name>|--metrics` with the same filters and `--json`.
 
 ## Already decided
@@ -31,6 +31,8 @@ Expected size: about 800 lines in 10 files.
 
 ## Completion
 
+- [ ] The communication metrics: messages and wake cost per role pair and per braid, the share of PM and coordinator usage spent reacting to messages, PM answers against forwards to the user
+  Proof: fixture tests with hand-computed values; on the user's data for the last 7 days, the figures in report.md, and the PM's reacting share checked by hand with `braid stats sql`.
 - [ ] Each metric of Goal item 4 is computed and printed by `braid stats`, by the filters, with `--json`
   Proof: per metric, a fixture test with a hand-computed expected value; a known bad case per family (a gap just under the TTL is not a cold re-read; a strand not merged doesn't count in cost per merged strand).
 - [ ] On the user's data, the metrics for the last 7 days of programme autonomous-dev-machine are plausible against a manual check
