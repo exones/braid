@@ -61,17 +61,17 @@ Expected size: about 150 to 250 lines in 8 to 10 files.
 
 ## Completion
 
-- [ ] `.agents/skills/braid-experimenter/SKILL.md` holds the user's six rules and 0126/A's adopted rules, each citing its source (`[S<n>]` of 0126/A, `[L<n>]` or the user's rule), the readiness table for both sides and the result shape with "can't decide"
+- [x] `.agents/skills/braid-experimenter/SKILL.md` holds the user's six rules and 0126/A's adopted rules, each citing its source (`[S<n>]` of 0126/A, `[L<n>]` or the user's rule), the readiness table for both sides and the result shape with "can't decide"
   Proof: report.md maps each of the 15 Proposed rules and the six user rules to the skill line that holds it, or to a `Decided:` entry for a merge or change.
-- [ ] An item labelled `experiment` gets the skill named in its worker's and reviewer's launch task; an item without the label doesn't; research launches are unchanged
+- [x] An item labelled `experiment` gets the skill named in its worker's and reviewer's launch task; an item without the label doesn't; research launches are unchanged
   Proof: new tests in `test/launch.test.ts` fail before the change and pass after; `node dist/cli.js launch <id> --role worker` on a temporary labelled braid shows the line (output in report.md).
-- [ ] The general skills hold only a pointer: one line each in `braid/SKILL.md`, `braid/assets/brief.md`, `braid-worker/SKILL.md` and `braid-reviewer/SKILL.md`, no measurement rules copied
+- [x] The general skills hold only a pointer: one line each in `braid/SKILL.md`, `braid/assets/brief.md`, `braid-worker/SKILL.md` and `braid-reviewer/SKILL.md`, no measurement rules copied
   Proof: the diff of those four files, one added or changed line each, quoted in report.md.
-- [ ] The skill is installed with the others
+- [x] The skill is installed with the others
   Proof: `Install-Skills.Tests.ps1` names it and passes (Pester output in report.md).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
