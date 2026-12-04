@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-05 04:10Z: PM resumed in the same thread from the sprinter-rename hand-off; 0104/I (sprinter rename and label) worker running; waiting for its head.
 - 2026-12-05 04:05Z: the user: label `fast` becomes `sprinter` too (sent to 0104). PM context reset on the user's word: hand-off handoffs/2026-12-04T2117Z-sprinter-rename.md; ## Resuming names it.
 - 2026-12-05 03:50Z: the user, before merging #480: rename the fast-lane role from `fix` to `sprinter` (roles are nouns). Sent to 0104's coordinator as a small strand; merge request funny-acorn-oc4y answered "not yet"; a new one after the rename. Idea: a conflict resolution gets a delta re-check (F21 skipped one).
 - 2026-12-05 03:20Z: third live check of #480 at 3c7c8044: PASS (fast hand-off and slow work then idle both restarted with freshContext; one ask each; re-ask of a fresh session above the 5k test limit remains, leftover 319k). Handover grumpy-chair-st1k forwarded to the user; P45 · 0104 ready to merge.
