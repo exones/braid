@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 09:05Z: the user: tiny-blanket-9ids A (the PM merges #487). #487 conflicts with main after #486 (docs/decisions-history.md only); coordinator merges main and resolves; the PM merges at the new head once CI is green and the delta is that file only.
 - 2026-12-05 08:55Z: P49 · 0126 live check PASS at 947c50f6 (experiment label reaches worker and reviewer launches only for labelled items; citations resolve; Pester 32/32; fail-before re-run). Handover tiny-blanket-9ids forwarded to the user: merge #487 at 947c50f6. Leftovers: oowx confirmed (sprinter gets the line), iyeu (strands don't inherit the label; launch --help).
 - 2026-12-05 08:40Z: P49 · 0126 handover tiny-blanket-9ids (#487 at 947c50f6, review clear, CI green); new clean checker launched.
 - 2026-12-05 08:30Z: the user: merge snowy-chair-1ceo. The PM merged #486 (P53 · 0133) at d57a7211 (main fc90f7b); installed from main, board restarted; skill news to 0132 and 0126; the sprinter runs braid clean. P53 done.
