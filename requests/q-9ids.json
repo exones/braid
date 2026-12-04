@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-04T23:13:58.226Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-04T23:28:20.481Z",
+      "by": "pm",
+      "text": "live check passed (clean checker: experiment label reaches worker and reviewer launch, not unlabelled items; citations resolve; Install-Skills Pester 32/32; fail-before re-run) · merge PR #487 at 947c50f6"
     }
   ]
 }
