@@ -34,6 +34,8 @@ Expected size: about 200 lines in 6 files.
 - `.agents/skills/braid/references/workflow.md`: a row in the tier table for the fast lane (tier S `fast`: fix coordinator, reviewer subagent, at most 2 rounds), and the CI line in "Checks and reports" naming `braid pr wait` for agents that can't watch.
 - CI waits: the coordinator skill and the worker skill say to use `braid pr wait` instead of sleep-and-poll loops, where they wait; a top-level coordinator keeps its PR watches.
 - Handover: the coordinator skill and the PM skill say what a handover holds (coordinator: a log checkpoint; PM: the plan file and a `Resuming` note) and that the board's size-valve message asks for it, after which a fresh session starts from it (`resuming.md`). If 0104/C found that the board can restart a session, say so; if not, say the board only marks and messages.
+- Known long waits (the user, 2026-12-04): the coordinator and PM skills say to write the hand-off before a wait expected to outlast the 1-hour prompt cache (a hold, a long run, an overnight wait), so the thread doesn't wake later and re-read its whole context uncached; the board's cache trigger (0104/C) is the safety net, not the rule.
+- Where a skill tells an agent to run `braid pr wait` or another long command, it gives the tool timeout (avoids #438's review finding: the wait died at the shell tool's 2-minute default), and never tells a top-level coordinator to wait in the foreground.
 - `docs/decisions.md`: one entry for the fast lane (why: the 2026-12-02 finding in the goal's background).
 
 ## Already decided
@@ -55,6 +57,8 @@ Expected size: about 200 lines in 6 files.
   Proof: the diff of both files in the PR; the section's word count in report.md.
 - [ ] The coordinator and worker skills name `braid pr wait` where they wait for CI, and the coordinator and PM skills say what a handover holds and that a fresh session starts from it
   Proof: `rg -n "pr wait|handover holds|fresh session" .agents/skills` output in report.md, one hit per named place.
+- [ ] The coordinator and PM skills say to hand off before a known long wait (a hold, a long run, an overnight wait), and every long wait they name has its tool timeout
+  Proof: `rg -n "long wait|timeout" .agents/skills` output in report.md, one hit per named place.
 - [ ] Every command, flag and exit code named in the skills exists as 0104/A to C built it
   Proof: for each one named, the `braid <command> --help` line or test name quoted in report.md.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected

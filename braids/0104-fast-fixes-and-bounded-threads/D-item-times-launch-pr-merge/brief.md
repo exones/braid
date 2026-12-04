@@ -15,6 +15,7 @@ Expected size: about 250 lines in 4 files.
 
 ## Start here
 
+- **#438 (one-shot experiment, closed) as a reference, not a merge:** branch `experiment/one-shot-fast-fixes` at 1abd9349 (`git show origin/experiment/one-shot-fast-fixes:<path>`). Start from `src/commands/times.ts` and its 2 tests in `test/times.test.ts`; its board and web bits only if they fit this brief. Its review (2026-12-02) found nothing in `times.ts`; its should-fix items concern 0104/C and 0104/E.
 - `src/braids/lifecycle.ts`: the `started` and `accepted` events on the record branch, with their times and threads.
 - `src/braids/requests.ts`: requests and handovers, with their times.
 - `src/commands/launch.ts`: what `braid launch` records (the start, children).
