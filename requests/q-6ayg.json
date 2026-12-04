@@ -1,0 +1,21 @@
+{
+  "code": "q-6ayg",
+  "item": "0104",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Hand-off at 7ecc2769 on the braid branch after strand 0104/E (Skills: fast lane, CI wait, handover) merged; a fresh coordinator session is needed to run 0104/F (Docs) and finish the braid.",
+  "words": "grumpy lantern",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T17:04:21.341Z",
+      "by": "coordinator"
+    }
+  ]
+}
