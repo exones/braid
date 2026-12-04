@@ -112,6 +112,8 @@ interface Rig {
   s: ReturnType<typeof sender>;
   m: ReturnType<typeof mcp>;
   handoff: { coordinator: string | null; pm: string | null };
+  /** Runs inside each send of the ask (a thread writing its hand-off while the message is delivered). */
+  duringSend: (() => void) | null;
   warnings: string[];
   /** `use`: the usage the cached source gives; `fresh`: what a read past the cache gives (the same unless given). */
   run(w: World, when: Date, use?: any, signedIn?: boolean, fresh?: any): Promise<void>;
@@ -130,6 +132,7 @@ function rig(root = repo()): Rig {
     s,
     m,
     handoff,
+    duringSend: null,
     warnings,
     freshReads: 0,
     async run(w, when, use = null, signedIn = true, fresh = use) {
@@ -140,7 +143,7 @@ function rig(root = repo()): Rig {
         }
         return use;
       };
-      const step = V.valve({ t3: s.t3, mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
+      const step = V.valve({ t3: (...a: Parameters<typeof s.t3>) => { r.duringSend?.(); return s.t3(...a); }, clock: () => when, mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
       const { board: b, t3, sig } = board(w);
       await step({ root, good: { board: b, t3, sig } }, when, (line: string) => void warnings.push(line));
     },
@@ -320,6 +323,22 @@ test("no restart without a newer hand-off: the mark stays and says the hand-off 
   await r.run({ items: 3520 }, at(6));
   assert.equal(r.m.calls.length, 0);
   assert.equal(r.s.sent.length, 1, "asked once");
+});
+
+test("a hand-off written during the send is newer than the baseline read before it: the thread is restarted, not marked missing", async () => {
+  const r = rig();
+  r.handoff.coordinator = "2026-12-01T0900Z-after-A.md";
+  r.duringSend = () => {
+    r.handoff.coordinator = "2026-12-04T1000Z-limit.md";
+  };
+  await r.run({ items: 3500 }, T0);
+  r.duringSend = null;
+  assert.equal(r.rec().handoff, "2026-12-01T0900Z-after-A.md", "the baseline is the file before the send");
+  assert.equal(r.rec().asked, T0.toISOString());
+  await r.run({ items: 3520 }, at(3));
+  assert.equal(r.m.calls.length, 1, "restarted");
+  assert.equal(r.rec().missing, null);
+  assert.equal(r.rec().fresh, at(3).toISOString());
 });
 
 test("the restart with a newer hand-off: t3_thread_send with freshContext and the resume text, once; a new crossing counts from it", async () => {
