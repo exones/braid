@@ -3,6 +3,7 @@
 // running for workers, reviewers, coordinators and the PM (the 0010/B case). A timed wait (`braid ask <id> "<why>" --to self
 // --done-when time:<iso>`) asks nobody: it shows quietly as "waiting until", is never pushed, keeps the item from reading
 // stalled until its time, and the board's time wake ends it; after that the stall reads as before (the 0012/B case).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";

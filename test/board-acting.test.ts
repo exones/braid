@@ -1,5 +1,6 @@
 // One acting board per provider account and per repository (0074/B): the lease files in a temporary braid home, two steerers on one
 // repository, a stale lease taken over, a failed limit push kept across a restart, and two projects' children and BRAID.md kept apart.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -1,9 +1,10 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
@@ -17,8 +18,16 @@ const { titleCommand } = (await load("../dist/commands/braids.js")) as { titleCo
 
 const git = (cwd: string, ...args: string[]) => assert.equal(spawnSync("git", args, { cwd, encoding: "utf8" }).status, 0);
 
+const made: string[] = [];
+after(() => {
+  for (const dir of made) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
+});
+
 function repo(remote: string | null): string {
   const root = mkdtempSync(join(tmpdir(), "braid-title-"));
+  made.push(root);
   git(root, "init", "-q");
   if (remote !== null) {
     git(root, "remote", "add", "origin", remote);
@@ -60,6 +69,7 @@ test("braid title prints the full title with the brief's title exactly, for a st
 test("a checkout named agento whose origin is braid.git: titles with either name match, another repo's don't", async () => {
   const t3 = (await load("../dist/board/t3.js")) as { readT3(root: string, o: { run: unknown; agents: string; project: string }): Promise<{ coordinators: Map<string, unknown>; idle: Map<string, { id: string; role: string }[]>; idleCoordinators: Map<string, unknown> }> };
   const parent = mkdtempSync(join(tmpdir(), "braid-title-"));
+  made.push(parent);
   const root = join(parent, "agento");
   mkdirSync(root);
   git(root, "init", "-q");

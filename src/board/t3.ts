@@ -88,6 +88,8 @@ export interface T3Result {
   readonly stdout: string;
   readonly stderr: string;
   readonly error?: Error | undefined;
+  /** Set by the notice gate (src/board/notices.ts): the send waits for its thread's window and is asked for again; not a failure. */
+  readonly queued?: boolean;
 }
 
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
