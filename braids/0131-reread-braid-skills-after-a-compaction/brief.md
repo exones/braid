@@ -45,11 +45,11 @@ The user (2026-12-04) asked for this line and explicitly allowed the change to `
 
 ## Completion
 
-- [ ] The rule is in `AGENTS.md`
+- [x] The rule is in `AGENTS.md`
   Proof: the added line quoted in report.md, with its section.
-- [ ] getting-started recommends the line to projects using braid
+- [x] getting-started recommends the line to projects using braid
   Proof: the changed paragraph of `docs/getting-started.md` quoted in report.md, with the reason sentence and the pointer to 0124.
-- [ ] Decision recorded
+- [x] Decision recorded
   Proof: `D0131.1` in `docs/decisions.md` and its line in `docs/decisions-history.md`, named in report.md.
-- [ ] The docs gate and the chosen tests pass; `braid check` prints `braids OK`
+- [x] The docs gate and the chosen tests pass; `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md, with what was added to or dropped from the picker's suggestion and why.
