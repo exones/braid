@@ -1,0 +1,11 @@
+{
+  "id": "0126/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-04T14:25:02.060Z",
+      "thread": "mcp:launch:de9ce707208a9d4eef556fc5fd65c0447b000681dd906402fea5ae57f97383fc",
+      "branch": "braid/0126/A-research-how-to-compare-runs-you-can"
+    }
+  ]
+}
