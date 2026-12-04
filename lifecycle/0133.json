@@ -1,0 +1,11 @@
+{
+  "id": "0133",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-04T22:46:32.412Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Ae9d0a58f-09ab-4e8a-a440-3bb92b72d9c3%3Adelegate-task%3A41d956d8-3d8f-4b14-89ab-79f20c8004d4",
+      "branch": "braid/0133-live-checks-in-a-clean-subagent"
+    }
+  ]
+}
