@@ -1,0 +1,40 @@
+---
+id: '0132/G'
+title: "Baselines and the Control view"
+status: To Do
+labels: ["kind:story", "tier:M", "ui"]
+dependencies: ['0132/F']
+order: 70
+---
+
+## Goal
+
+Named baselines and the Control dashboard: save a period ("7 days before the size valve") and compare any later period with it like for like, with the noise stated and a verdict of better, worse or can't decide, in `braid stats` and on the Metrics page.
+
+Expected size: about 600 lines in 8 files.
+
+## Start here
+
+- The braid-experimenter skill (0126, merged before this braid starts) and its research report: like for like, noise first, "can't decide".
+- The mockups, section 4 (Control).
+- 0132/E's metrics and 0132/F's page.
+
+## Change
+
+- A `baselines` table (name, scope, from, until, created) through a numbered migration (0132/A's rule), `braid stats baseline save <name> --since --until [--programme]`, `braid stats compare <name> [--since --until]`, and the Control view.
+- The verdict per metric: daily ranges before and after with the median; "better" or "worse" only when the difference is beyond the baseline's own day-to-day spread; otherwise "can't decide"; unequal periods (day count, weekdays, programme scope) are named.
+
+## Completion
+
+- [ ] A baseline is saved and compared with a later period, each metric with its ranges and a verdict
+  Proof: a fixture with a clear change gives "better"; a baseline compared with itself gives "can't decide" on every metric (the known bad case); a comparison of 7 days against 3 says the periods differ.
+- [ ] The Control view shows the comparison on the user's data
+  Proof: final screen in report.md, its verdicts equal to `braid stats compare`.
+- [ ] The migration keeps every existing row
+  Proof: a test migrates a fixture database at 0132/A's schema version and compares row counts per table.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
