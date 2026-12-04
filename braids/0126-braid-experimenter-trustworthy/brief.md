@@ -1,7 +1,7 @@
 ---
 id: '0126'
 title: "braid-experimenter: trustworthy measurements and comparisons"
-status: To Do
+status: In Progress
 labels: ["kind:story", "tier:L"]
 dependencies: []
 related: ['0104', '0092', '0117']
