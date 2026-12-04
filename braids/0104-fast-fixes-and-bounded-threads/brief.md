@@ -47,17 +47,17 @@ A, B, C and D are independent; they run one at a time in that order. E names the
 
 ## Completion
 
-- [ ] A PM can run a small fix through the fast lane: the reference, the PM section and the tier row exist, and `braid launch --role fix` launches a fix coordinator that the board shows
+- [x] A PM can run a small fix through the fast lane: the reference, the PM section and the tier row exist, and `braid launch --role fix` launches a fix coordinator that the board shows
   Proof: 0104/B's tests and 0104/E's skill text merged on the braid branch; the final report links both.
-- [ ] `braid pr wait` blocks until a head's checks finish and answers by exit code (green, failed, timeout, moved head), tested with `gh` faked
+- [x] `braid pr wait` blocks until a head's checks finish and answers by exit code (green, failed, timeout, moved head), tested with `gh` faked
   Proof: 0104/A's tests in the gate's output of the final PR.
-- [ ] The board marks coordinator and PM threads past `limits.thread-items` and sends the handover message once at a safe moment; the report says what T3's API allows for a fresh session
+- [x] The board marks coordinator and PM threads past `limits.thread-items` and sends the handover message once at a safe moment; the report says what T3's API allows for a fresh session
   Proof: 0104/C's tests (size check, safe-moment rule) in the gate; its report's finding on T3's API.
-- [ ] Per-item times from launch to PR to merge can be read from braid's records, or the report says what is missing
+- [x] Per-item times from launch to PR to merge can be read from braid's records, or the report says what is missing
   Proof: 0104/D's command output on this repository's merged braids in its report.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: 0104/F's report lists each doc checked as updated or unchanged.
-- [ ] The gate passes on the final PR, and its report has what changed, Verified (commands and outputs) and Assumed or not checked, with proposed `BRAID.md`/`AGENTS.md` lines
+- [x] The gate passes on the final PR, and its report has what changed, Verified (commands and outputs) and Assumed or not checked, with proposed `BRAID.md`/`AGENTS.md` lines
   Proof: report.md in the final PR; CI green on its head.
 
 ## Autonomy
