@@ -2,7 +2,7 @@
 id: '0132/G'
 title: "Baselines and the Control view"
 status: To Do
-labels: ["kind:story", "tier:M", "ui"]
+labels: ["kind:story", "tier:M", "ui", "experiment"]
 dependencies: ['0132/F']
 order: 70
 ---

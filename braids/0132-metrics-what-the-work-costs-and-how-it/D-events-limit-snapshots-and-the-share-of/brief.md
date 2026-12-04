@@ -2,7 +2,7 @@
 id: '0132/D'
 title: "Events, limit snapshots and the share of the weekly window"
 status: To Do
-labels: ["kind:story", "tier:M"]
+labels: ["kind:story", "tier:M", "experiment"]
 dependencies: ['0132/A']
 order: 40
 ---
