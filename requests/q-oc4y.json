@@ -1,0 +1,25 @@
+{
+  "code": "q-oc4y",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #480 at 3c7c8044 (0104 Fast fixes and bounded threads, final PR)?",
+  "context": "Project: braid (the CLI, board and agent skills). Programme: autonomous dev machine. Braid 0104 Fast fixes and bounded threads, final PR into main.\n\nWhat it delivers: `braid pr wait` (one blocking wait for a head's CI); the fast lane as `braid launch --role fix` (tier S fast stories, 3 per PM, shown on the board); the board's size valve (a coordinator or PM thread past 3000 items, or with a context of 190k tokens or more idle 45 minutes with a warm cache, is asked for its hand-off at a safe moment and restarted fresh once a newer hand-off exists); `braid times` (launch, PR, merge per item); context resets at strand or wave borders only above 140k. It changes the braid, braid-pm and braid-worker skills, the hand-off and fast-lane references and braid's own BRAID.md (handoff-context 190000, border-reset-context 140000). About 2,100 lines in eight strands.\n\nChecked: every strand reviewed independently (cursor / grok-4.6, deep for the valve); CI green at 3c7c8044 (ubuntu, windows). PM live checks: pr wait, times, the fast lane and the rest passed on the first check; the valve failed twice live (a fast hand-off was never restarted, because of the board's notice gate) and was fixed in two rounds (0104/G, 0104/H); the third live check passed: a hand-off within seconds of the ask and a thread that worked minutes before its hand-off were both restarted fresh, one ask each, in a scratch repository with throwaway threads. Open, as leftovers: a fresh session that starts above the cache limit is asked again (harmless at 190k).\n\nAfter the merge: the installed braid rejects the new BRAID.md key, so the PM reinstalls braid from main at once.",
+  "options": [
+    "A: merge it (the PM merges, then reinstalls braid)",
+    "B: I'll merge it myself (the PM reinstalls right after)",
+    "C: not yet"
+  ],
+  "words": "funny acorn",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:480",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T20:44:47.940Z",
+      "by": "pm"
+    }
+  ]
+}
