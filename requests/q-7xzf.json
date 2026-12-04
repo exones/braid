@@ -1,0 +1,21 @@
+{
+  "code": "q-7xzf",
+  "item": "0126",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Project braid, programme autonomous-dev-machine. Braid 0126 (braid-experimenter: trustworthy measurements and comparisons): strand 0126/B (The braid-experimenter skill and how items load it) merged into the braid branch; hand-off written at 38f796d5 on braid/0126-braid-experimenter-trustworthy (braids/0126-braid-experimenter-trustworthy/handoffs/2026-12-04T1600Z-after-B.md); a fresh session is needed to launch 0126/C (Docs: braid-experimenter).",
+  "words": "grumpy wagon",
+  "by": "coordinator",
+  "thread": "mcp:launch:de9ce707208a9d4eef556fc5fd65c0447b000681dd906402fea5ae57f97383fc",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T15:56:48.841Z",
+      "by": "coordinator"
+    }
+  ]
+}
