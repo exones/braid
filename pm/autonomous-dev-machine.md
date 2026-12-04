@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 20:50Z: the user: quick-acorn-qixu A; the PM merged #476 (F21 · 0131 Reread braid skills after a compaction, CI green at f29bbc96); installed from main. AGENTS.md only: no skill news.
 - 2026-12-04 20:20Z: the user: "Limit your work to 1 braid at a time. Now SFIL is priority." Limit set to 1. PM's choice: 0104 (Fast fixes and bounded threads) continues (usage fix, two strands left); 0126 (braid-experimenter) held (braid pause --hold), finishing 0126/C only if its worker already runs. Fast lane F21 (tiny, running) finishes. Idea m0fi noted: programme priorities and dependencies between braids.
 - 2026-12-04 20:10Z: P45 · 0104/D (Item times) merged into the braid branch (#475; `braid times`; most items lack launch and handover records). Hand-off at e4dc628b; fresh session sent; next 0104/E, 0104/F, then the final PR. Leftover b4fs; inbox 121 (sweep due, the user's call, to raise in the next digest).
 - 2026-12-04 20:00Z: SFIL PM: everix had the compaction rule in AGENTS.md and CLAUDE.md since its #1804 (2026-12-02); its PR #1832 adds braid-experimenter and "Don't act on remembered rules." (merged by that PM under the user's free-autonomy go for everix main).
