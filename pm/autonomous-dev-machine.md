@@ -4,10 +4,10 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 1
-state: running
-hold: ""
+state: held
+hold: "2026-12-04T23:52Z pause the metrics braid when the 0132/A finishes; after that pause until I say"
 
-next: "Finish then hold (the user): 0132 holds after 0132/A merges; 0126 merged; then state held until the user says go"
+next: "Held until the user says go. At go: resume 0132 (fresh-session request lucky-zebra-jx09, then 0132/B); order after: P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 09:30Z: P52 · 0132/A (Tracing on) merged into the braid branch (#489 at 0892387c, 97,531 calls backfilled, privacy fixes logged); coordinator hand-off 57a642b9 (fresh-session request lucky-zebra-jx09, left open for the go). braid pause 0132 --hold. Programme held per the user (state held); nothing runs. The worker's leftover temp trace folder removed by the PM.
 - 2026-12-05 09:20Z: P49 · 0126 done: the PM merged #487 at c40809a8 on the user's A (main 26640807; delta since the checked head only main's #486/#488 and the decisions-history resolution, CI green); installed from main, board restarted; skill news to 0132. Limit back to 1.
 - 2026-12-05 09:10Z: PM hand-off on the board's size valve: handoffs/2026-12-05T0910Z-merge-0126-then-hold.md; ## Resuming names it.
 - 2026-12-05 09:05Z: the user: tiny-blanket-9ids A (the PM merges #487). #487 conflicts with main after #486 (docs/decisions-history.md only); coordinator merges main and resolves; the PM merges at the new head once CI is green and the delta is that file only.
