@@ -49,21 +49,30 @@ Expected size: about 200 lines in 6 files.
 - Shortening the existing skills (0092).
 - `BRAID.md`, `AGENTS.md`, `CLAUDE.md` (proposals go to the final report).
 
+## Plan
+
+1. New `braid/references/fast-lane.md` from the brief's bullets, wording taken from `braid launch --role fix`'s refusals and `braid pr wait`'s exit codes (0104/A, B).
+2. `braid-pm`: a "Fast lane" section; the hand-off before a long wait, the size valve's ask and "the board starts the fresh session" in "Running"; fix coordinators get the hold.
+3. `braid`: the watch rule names `braid pr wait` for coordinators that can't watch; the board's hand-off ask; the long-wait hand-off; the tool timeout for a long command; "Launched by a PM" points a fix coordinator at the reference.
+4. `references/handoff.md`: rows for the valve and a long wait, what a hand-off holds, and that the board starts the fresh session when it asked (0104/C's report).
+5. `references/workflow.md`: the `S fast` tier row and `braid pr wait` in "Checks and reports". `braid-worker`: `braid pr wait` with its tool timeout where it would wait.
+6. `docs/decisions.md`: D0104.5 for the fast lane. Gate: `npm run verify` (docs only).
+
 ## Completion
 
-- [ ] `references/fast-lane.md` holds when it applies and when not, the steps, the 2-round limit and escalation, the CI wait, the one PM message, the hold, and the record
+- [x] `references/fast-lane.md` holds when it applies and when not, the steps, the 2-round limit and escalation, the CI wait, the one PM message, the hold, and the record
   Proof: the file in the PR; its word count in report.md (`wc -w` or equivalent output), under about 400.
-- [ ] The PM skill has a short fast-lane section and the workflow's tier table has the fast-lane row
+- [x] The PM skill has a short fast-lane section and the workflow's tier table has the fast-lane row
   Proof: the diff of both files in the PR; the section's word count in report.md.
-- [ ] The coordinator and worker skills name `braid pr wait` where they wait for CI, and the coordinator and PM skills say what a handover holds and that a fresh session starts from it
+- [x] The coordinator and worker skills name `braid pr wait` where they wait for CI, and the coordinator and PM skills say what a handover holds and that a fresh session starts from it
   Proof: `rg -n "pr wait|handover holds|fresh session" .agents/skills` output in report.md, one hit per named place.
-- [ ] The coordinator and PM skills say to hand off before a known long wait (a hold, a long run, an overnight wait), and every long wait they name has its tool timeout
+- [x] The coordinator and PM skills say to hand off before a known long wait (a hold, a long run, an overnight wait), and every long wait they name has its tool timeout
   Proof: `rg -n "long wait|timeout" .agents/skills` output in report.md, one hit per named place.
-- [ ] Every command, flag and exit code named in the skills exists as 0104/A to C built it
+- [x] Every command, flag and exit code named in the skills exists as 0104/A to C built it
   Proof: for each one named, the `braid <command> --help` line or test name quoted in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
   Proof: report.md in the PR.
