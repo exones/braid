@@ -1,0 +1,25 @@
+{
+  "code": "q-j4ny",
+  "item": "0104",
+  "kind": "action",
+  "text": "Merge #480 (0104 Fast fixes and bounded threads) at 10cb7451? Sprinter rename done, live check passed, CI green",
+  "context": "Project braid (the CLI and skills that run agent work as braids), programme autonomous-dev-machine. Braid 0104, Fast fixes and bounded threads, final PR #480 into main at 10cb7451: a blocking CI wait for agents (braid pr wait), a fast lane for small diagnosed fixes run by a sprinter (braid launch --role sprinter, items labelled kind:story, tier:S and sprinter, at most 3 per PM), the board's size valve that hands long coordinator and PM threads to a fresh session, per-item times (braid times), and a context reset at a strand border only above 140000 tokens.\n\nWhy now: the user asked, before merging, to rename the fast-lane role fix to sprinter and the label fast to sprinter. That is done (strand 0104/I, PR #485, reviewed, one fix round); 20 finished briefs were relabelled.\n\nChecked: CI green on ubuntu and windows at 10cb7451. Three PM live checks: the valve (passed at 3c7c8044, valve code unchanged since) and now a clean check of the sprinter launch at 10cb7451: label rules, refusal of --role fix and of the fast label, model and title, cap of 3, board and clean handling, no old labels left, full suite 1158 pass, 0 fail. Two small non-blocking findings (the --role fix refusal prints only the usage line; braid --help's line for title doesn't list sprinter) go to the inbox. The delta review used #485's review, since #480's code delta equals #485's reviewed diff (measured); the reviewer runs failed on the reviewer provider's quota.\n\nIt changes the braid skills and braid's own BRAID.md (limits.handoff-context), so the merge is the user's. After the merge braid must be reinstalled from main before braid commands run in this repository: the installed version rejects the new limits key. Merging finishes 0104 and unblocks 0132 (Metrics) and 0126's final PR.",
+  "options": [
+    "A: merge it (the PM merges, then reinstalls braid)",
+    "B: I'll merge it myself (the PM reinstalls right after)",
+    "C: not yet"
+  ],
+  "words": "smooth anchor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:480",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T22:35:06.105Z",
+      "by": "pm"
+    }
+  ]
+}
