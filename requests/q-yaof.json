@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-04T22:00:29.616Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T22:01:23.174Z",
+      "by": "pm",
+      "text": "A: rely on #485's review. Accept #480 at 10cb7451 with #485's review link and your measurement once windows CI is green, then send me the head; my clean checker covers the sprinter launch. PM re-measured: no diff outside braids/ between 10cb7451 and 399b2fc0, none between bbf4401b and f8e6dde0, valve.ts unchanged since 3c7c8044.",
+      "reason": "rely on #485's review, because the code delta of #480 equals #485's reviewed diff (re-measured) and a clean live check follows, instead of waiting on cursor's limit or substituting the reviewer model"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T22:01:23.175Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
