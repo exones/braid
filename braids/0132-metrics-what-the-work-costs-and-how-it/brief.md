@@ -1,7 +1,7 @@
 ---
 id: '0132'
 title: "Metrics: what the work costs and how it flows"
-status: To Do
+status: In Progress
 labels: ["kind:goal"]
 dependencies: []
 related: ['0115', '0104', '0126']
