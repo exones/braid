@@ -54,11 +54,11 @@ Skill text describes behaviour, short and plain: no repository-only paths (`docs
 
 ## Completion
 
-- [ ] Rule 1 (no reflex rebase or merge of main before merging) is in the braid skill where the coordinator merges and in braid-pm where it merges or checks live
+- [x] Rule 1 (no reflex rebase or merge of main before merging) is in the braid skill where the coordinator merges and in braid-pm where it merges or checks live
   Proof: the lines quoted in report.md with their sections; the docs gate passes.
-- [ ] Rule 2 (every id with its short name, strand letters with their braid number) is in the braid skill's "Talking to the user" and in braid-pm, and in braid-worker if it names ids
+- [x] Rule 2 (every id with its short name, strand letters with their braid number) is in the braid skill's "Talking to the user" and in braid-pm, and in braid-worker if it names ids
   Proof: the lines quoted in report.md with their sections (or, for braid-worker, why it needed none); the docs gate passes.
-- [ ] Rule 3 (the PM warns about an unplanned queue) is in braid-pm
+- [x] Rule 3 (the PM warns about an unplanned queue) is in braid-pm
   Proof: the line quoted in report.md with its section.
-- [ ] The decisions record has D0127.1 to D0127.3 with their reasons and dated history lines
+- [x] The decisions record has D0127.1 to D0127.3 with their reasons and dated history lines
   Proof: `braid check` and the docs gate pass; the rows named in report.md.

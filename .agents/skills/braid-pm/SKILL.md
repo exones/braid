@@ -92,6 +92,8 @@ Either way, the `braid ask` text is the board's one-line short version and never
 
 Send a digest in chat, and push what waits in one line (no repository details: the topic may be public) with `braid notify send "<line>" --thread <your thread id> --programme <slug>`, when three braids finished since the last, after five of your decisions, or when nothing can run until the user acts; never one per braid. It holds: braids done, running and next; your decisions since the last (one line each, with the braid); live checks that couldn't run; and, where `main` is the user's, the PRs ready to merge and those not fully checked, with their heads. Its summary goes in the plan's `digest` (`<HH:MM> · <n> done · <n> running · <n> PM decisions`); the board shows it. When the user says to merge, send each coordinator `The user asks: merge #<n> at <head>.` quoting the user: the user's merge on request, your only way to pass on a merge into a `main` the user keeps.
 
+Before the next ready braids run out, look at the queue: when the next few ready items are only outlines or plan rows with no approved plan, say so in the digest or in chat, so the user can plan them before a slot frees.
+
 Run `braid usage --since 12h` about every 12 hours, whatever `pm.context-reset` is, and after a surprising jump in usage.
 
 ## Checking the result live
@@ -108,6 +110,7 @@ If something can't be run live (no `run` in BRAID.md, no display), say why and w
 ```
 
 - **After a braid's merge into `main`** (a story's PR or a goal's final PR; never a strand's merge into its braid branch): the check on `main` is its `ci` run on the merge commit. Nothing waits on it today: check it yourself when you next work on the braid. Launch the checker again on `main` only when `main` moved between the pre-merge check and the merge and brought in code the checker didn't run.
+- **Don't ask for an update only to make a PR current.** Send no rebase or merge of `main` into a PR before its merge: the gate and CI check the PR's head, and `main`'s CI checks the combination. A PR is updated only for a conflict, a check that needs the newer base, or a real dependency on something new in `main`.
 - **Pass:** tell the coordinator to merge (or, where `main` is the user's, mark the braid `ready to merge` for the digest and `braid forward <handle> --note "live check passed · merge PR #<n> at <head>"` its handover, so it waits in the user's To Review; tell the coordinator the handover is now with the user, so it leaves it open).
 - **Failure before the merge:** send it to the coordinator as a fix, with the evidence. **After the merge** (a red `ci` run on the merge commit, or the checker's failure): `main` must stay green, so add a fix braid to the plan and run it next, ahead of the others.
 - **Expensive to reverse** (the failure shows the platform or the product's form is wrong): ask the user.
@@ -155,3 +158,5 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 ## Titles
 
 Set your thread title to `🧭 <repo> pm: <short goal>` (`t3_thread_update`).
+
+Name every braid, strand, request or PR with its short title in parentheses, also in chat, and a strand letter with its braid number ("0037/K", never a bare "K"), so the user never has to map a bare number or letter back to its item.
