@@ -20,7 +20,7 @@ import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { nudger } from "../board/nudge.js";
-import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type ValveLimits, type ValveRecords } from "../board/valve.js";
+import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
@@ -1413,7 +1413,7 @@ export interface Runners {
   /** `--service`: the folder of its log; `~/.braid` unless given. */
   readonly serviceHome?: string;
   /** The size valve's usage source (contexts and prompt caches); unless given, a real run reads T3's local database and a run with an injected `t3` (tests) has none. */
-  readonly usage?: () => UsageOf | null;
+  readonly usage?: UsageSource;
 }
 
 /** Sends a T3 sign-in push through `braid notify`'s settings; with notifications off or not set up there is nothing to send. */
@@ -1525,7 +1525,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   const gh = run.gh ?? runGhAsync;
   const t3 = run.t3 ?? runT3;
-  const boardUsage = run.usage ?? (run.t3 === undefined ? t3dbUsage() : () => null);
+  const boardUsage: UsageSource = run.usage ?? (run.t3 === undefined ? t3dbUsage() : () => null);
   const notifierOf = run.notifier ?? boardNotifier;
   // The limits pause and the wake (the click-only rule's exceptions): never in the demo, off with --no-pause. The pause's pushes go through each project's notified.json.
   const pausing = !demo && !args.includes("--no-pause");

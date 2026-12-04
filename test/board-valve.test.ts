@@ -113,7 +113,10 @@ interface Rig {
   m: ReturnType<typeof mcp>;
   handoff: { coordinator: string | null; pm: string | null };
   warnings: string[];
-  run(w: World, when: Date, use?: any, signedIn?: boolean): Promise<void>;
+  /** `use`: the usage the cached source gives; `fresh`: what a read past the cache gives (the same unless given). */
+  run(w: World, when: Date, use?: any, signedIn?: boolean, fresh?: any): Promise<void>;
+  /** How many reads past the cache the valve made. */
+  freshReads: number;
   rec(thread?: string): any;
 }
 
@@ -128,8 +131,16 @@ function rig(root = repo()): Rig {
     m,
     handoff,
     warnings,
-    async run(w, when, use = null, signedIn = true) {
-      const step = V.valve({ t3: s.t3, mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: () => use, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
+    freshReads: 0,
+    async run(w, when, use = null, signedIn = true, fresh = use) {
+      const source = (now?: boolean) => {
+        if (now === true) {
+          r.freshReads++;
+          return fresh;
+        }
+        return use;
+      };
+      const step = V.valve({ t3: s.t3, mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
       const { board: b, t3, sig } = board(w);
       await step({ root, good: { board: b, t3, sig } }, when, (line: string) => void warnings.push(line));
     },
@@ -318,6 +329,8 @@ test("the restart with a newer hand-off: t3_thread_send with freshContext and th
   // Not while it runs or a child runs.
   await r.run({ items: 3510, programme: "p", state: "running" }, at(2));
   await r.run({ items: 3510, programme: "p", child: true }, at(2));
+  // Nor while the braid is paused or held.
+  await r.run({ items: 3510, programme: "p", pause: true }, at(3));
   assert.equal(r.m.calls.length, 0);
   // Its own open hand-off request doesn't hold the restart back.
   await r.run({ items: 3520, programme: "p", request: true }, at(4));
@@ -326,6 +339,7 @@ test("the restart with a newer hand-off: t3_thread_send with freshContext and th
   assert.equal(call?.name, "t3_thread_send");
   assert.equal(call?.args.threadId, CO);
   assert.equal(call?.args.freshContext, true);
+  assert.equal(call?.args.mode, "queue");
   assert.equal(call?.args.message, "Fresh session for braid 0007. Reread your skills (braid), run braid view 0007 and braid handoff 0007 (prints the newest hand-off, 2026-12-04T1003Z-limit.md, from wherever the braid lives, so it works on the main checkout; only that one, not the older ones); continue from its next step; don't redo finished work; ask the PM if anything is unclear.");
   assert.equal(r.rec().fresh, at(4).toISOString());
   assert.equal(r.rec().items, 3520);
@@ -334,6 +348,36 @@ test("the restart with a newer hand-off: t3_thread_send with freshContext and th
   assert.equal(r.s.sent.length, 1, "no new ask: counted from the restart");
   await r.run({ items: 6520 }, at(600));
   assert.equal(r.s.sent.length, 2, "a new crossing: asked again");
+});
+
+test("no restart while the PM is held or runs", async () => {
+  const r = rig();
+  await r.run({ coordinator: "none", pm: { items: 3500 } }, T0);
+  r.handoff.pm = "2026-12-04T1002Z-daily.md";
+  await r.run({ coordinator: "none", pm: { items: 3510, hold: true } }, at(3));
+  await r.run({ coordinator: "none", pm: { items: 3510, state: "running" } }, at(3));
+  assert.equal(r.m.calls.length, 0);
+  assert.equal(r.rec(PM).fresh, null);
+  await r.run({ coordinator: "none", pm: { items: 3510 } }, at(4));
+  assert.equal(r.m.calls.length, 1, "restarted once safe");
+});
+
+test("right before the restart the usage is read past its cache: a thread started fresh elsewhere within the cached minute is not started again", async () => {
+  const r = rig();
+  await r.run({}, T0, usage(400_000, true, 50));
+  r.handoff.coordinator = "2026-12-04T1001Z-limit.md";
+  // The cached read still shows the old, large context; the read now shows the PM's fresh session.
+  await r.run({}, at(3), usage(400_000, true, 53, at(3)), true, usage(20_000, true, 0, at(3)));
+  assert.equal(r.freshReads, 1);
+  assert.equal(r.m.calls.length, 0, "not started a second time");
+  assert.equal(r.rec().fresh, at(3).toISOString());
+  // Without such a session, the read now shows the same and the restart goes.
+  const other = rig();
+  await other.run({}, T0, usage(400_000, true, 50));
+  other.handoff.coordinator = "2026-12-04T1001Z-limit.md";
+  await other.run({}, at(3), usage(400_000, true, 53, at(3)));
+  assert.equal(other.freshReads, 1);
+  assert.equal(other.m.calls.length, 1);
 });
 
 test("a PM's restart reads its plan branch's hand-off and sends the PM's resume text", async () => {
@@ -406,6 +450,8 @@ test("the usage index finds a thread by its app id, takes the provider thread wi
   source();
   source();
   assert.equal(reads, 1);
+  source(true);
+  assert.equal(reads, 2, "a read asked fresh passes the cache");
   assert.equal(V.t3dbUsage(() => ({ unavailable: "database file not found" }))(), null);
 });
 

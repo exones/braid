@@ -16,7 +16,7 @@ Bounded coordinator and PM threads, and no large context re-read uncached after 
 ## Path taken
 
 - The restart is on: the board's MCP client sees `freshContext` on `t3_thread_send` (log, Found:). Signed out, nothing restarts. The ask then tells the thread to open the fresh-session request, and the mark says to start it by hand.
-- **Ask and restart.** The ask tells a coordinator to open **no** fresh-session request when the board will restart it, and to tell the PM only that the hand-off was written. Without that, the PM could start the same fresh session a second time. As a backstop, a thread whose context fell to under half after the ask counts as already restarted ("seen fresh"), and the board doesn't restart it.
+- **Ask and restart.** The ask tells a coordinator to open **no** fresh-session request when the board will restart it, and to tell the PM only that the hand-off was written. Without that, the PM could start the same fresh session a second time. As a backstop, a thread whose context fell to under half after the ask counts as already restarted ("seen fresh"), and the board doesn't restart it. The usage read is cached for a minute, so right before the restart the valve reads it again past the cache: a thread the PM started fresh within that minute is recorded as restarted and not started a second time.
 - **Missing hand-off.** No newer hand-off means no restart. Two minutes after the ask, with the thread idle, the mark says `hand-off missing`.
 - **Memory.** `.braid/broke.json` holds the valve's state, one key `valve <thread>` with a JSON value, as the brief asks (the nudge's memory). The signals' commit leaves keys it doesn't own alone.
 
@@ -32,9 +32,20 @@ The test suite was checked against a known bad case: with the restart's safety c
 
 Follow-up (CI): `test/git-pin.test.ts` (from `main`) requires every test file that makes temp folders or runs git to import `./support/git-pin.ts`. Three lacked it: `board-valve` (this strand), and `board-fix-coordinator` and `pr-wait` (from 0104/A and 0104/B, already on the braid branch). The coordinator had this PR take all three; each now imports the pin first. Gate for `git-pin`, `board-fix-coordinator`, `pr-wait` and `board-valve`: 44 pass, 0 fail, 60 s.
 
+Follow-up (review at 9879c875, nothing blocking): four suggestions taken in one round.
+
+- `docs/board.md` "The read over MCP" now names the restart as the one send over MCP. The quoted `--no-pause` start line and the board help in `src/cli.ts` now name the hand-off asks.
+- New tests: no restart while the braid is paused or the PM is held (or running).
+- Before the restart, the usage is read again past its 60-second cache (`UsageSource(true)`), with a test. With the re-read removed from the built file, that test fails (19 pass, 1 fail).
+- The restart test now also checks `mode: "queue"`.
+
+Suggestion 3 (`usageIndex` keyed by every `appThreadIds` level) is not a bug, as far as I can tell. The extra keys are provider-thread and run-attempt strings that never equal a board thread id. The app id slice is the thread's own id, compared after decoding, so two threads can't share it. Left for the inbox as the coordinator said.
+
+Gate for `board-valve`, `git-pin`, `board-projects`, `board-async`, `board-address` and `cli` (the board's runners and its help): 59 pass, 0 fail, 59 s.
+
 ## Docs
 
-- Updated: `docs/board.md` (new "Long threads" section; the exceptions line), `docs/cli.md` (the `limits:` block; `--no-pause` turns off the hand-off asks too), `docs/getting-started.md` and `docs/braids-format.md` (the `limits` keys), `README.md` (a feature line), `docs/decisions.md` (D0104.3).
+- Updated: `docs/board.md` (new "Long threads" section; the exceptions line; "The read over MCP"; the quoted `--no-pause` start line), `src/cli.ts` (the board help names the hand-off asks), `docs/cli.md` (the `limits:` block; `--no-pause` turns off the hand-off asks too), `docs/getting-started.md` and `docs/braids-format.md` (the `limits` keys), `README.md` (a feature line), `docs/decisions.md` (D0104.3).
 - Unchanged: `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md`. The CLI help text doesn't list the board's steps, apart from the `--no-pause` start line in `src/commands/board.ts`, which I updated.
 
 ## Open
@@ -58,9 +69,11 @@ Needs the user: none
 - The mark below, at and past the limit, the defaults, a `BRAID.md` value and bad values refused by key: `test/board-valve.test.ts` "the mark: …" and "a PM thread past the limit …", `test/limits.test.ts` "the size valve's limits …".
 - The cache trigger's cases (under and over the context, under and over the idle time, warm, cold, unknown expiry, no usage): `test/board-valve.test.ts` "the cache trigger: …" (two tests).
 - The safe moment (each condition alone withholds; an open request blocks the size trigger only; the PM's conditions), once per crossing, a failed send recording nothing, a second board skipping: `test/board-valve.test.ts`, the five tests from "the safe moment: …" to "a second board …".
-- No restart without a newer hand-off (mark says missing); the restart with one (`freshContext: true`, the resume text, once; a new crossing counts from it); the PM's restart; a failed restart; signed out; started fresh elsewhere: `test/board-valve.test.ts`, the five restart tests.
+- No restart without a newer hand-off (mark says missing); the restart with one (`freshContext: true`, the resume text, once; a new crossing counts from it); the PM's restart; a failed restart; signed out; started fresh elsewhere; no restart while paused, held or running; the uncached re-read before the restart; `mode: "queue"`: `test/board-valve.test.ts`, the seven restart tests.
 - The suite catches a broken restart rule: the safety condition removed from the built `dist/board/valve.js` makes "the restart with a newer hand-off …" fail (17 pass, 1 fail); the build was then restored.
 - The git-pin rule: `npm run verify -- -Tests test/git-pin.test.ts,test/board-fix-coordinator.test.ts,test/pr-wait.test.ts,test/board-valve.test.ts` exit 0: `ℹ tests 44`, `ℹ pass 44`, `ℹ fail 0`.
+- The re-read before the restart is pinned: with it removed from the built `dist/board/valve.js`, "right before the restart the usage is read past its cache …" fails (19 pass, 1 fail); rebuilt after.
+- The review round: `npm run verify -- -Tests test/board-valve.test.ts,test/git-pin.test.ts,test/board-projects.test.ts,test/board-async.test.ts,test/board-address.test.ts,test/cli.test.ts` exit 0: `ℹ tests 59`, `ℹ pass 59`, `ℹ fail 0`.
 - The gate: `npm run verify -- -Tests …` (20 files) exit 0 in 248 s: `ℹ tests 241`, `ℹ pass 241`, `ℹ fail 0`, leak check clean.
 
 ## Assumed or not checked

@@ -68,12 +68,15 @@ const USAGE_TTL_MS = 60_000;
 /** The turns read: a warm cache is under an hour old, so two hours is enough. */
 const USAGE_WINDOW_MS = 2 * 60 * 60_000;
 
-/** The usage source of a running board: T3's local database, read at most once a minute; null while it can't be read. */
-export function t3dbUsage(read: (since: Date, now: Date) => ReturnType<typeof readT3Usage> = (since, now) => readT3Usage(t3DbPath(), since, now), ttlMs = USAGE_TTL_MS): () => UsageOf | null {
+/** A usage source; `fresh`: read now, past any cache (the valve does right before a restart). */
+export type UsageSource = (fresh?: boolean) => UsageOf | null;
+
+/** The usage source of a running board: T3's local database, read at most once a minute unless asked fresh; null while it can't be read. */
+export function t3dbUsage(read: (since: Date, now: Date) => ReturnType<typeof readT3Usage> = (since, now) => readT3Usage(t3DbPath(), since, now), ttlMs = USAGE_TTL_MS): UsageSource {
   let cached: { at: number; usage: UsageOf | null } | null = null;
-  return () => {
+  return (fresh = false) => {
     const now = Date.now();
-    if (cached === null || now - cached.at >= ttlMs) {
+    if (fresh || cached === null || now - cached.at >= ttlMs) {
       const r = read(new Date(now - USAGE_WINDOW_MS), new Date(now));
       cached = { at: now, usage: "threads" in r ? usageIndex(r.threads) : null };
     }
@@ -396,7 +399,7 @@ export interface ValveOptions {
   /** The project's valve limits; throws on a bad `limits:` value (the limits view reports it). */
   readonly limits: (root: string) => ValveLimits;
   /** The usage source (T3's local database); null when it can't be read: no cache trigger then. */
-  readonly usage: () => UsageOf | null;
+  readonly usage: UsageSource;
   readonly handoffs?: Handoffs;
 }
 
@@ -451,6 +454,13 @@ export function valve(opts: ValveOptions): Waker {
           }
           const handoff = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
           writeValve(root, w.thread, { kind: w.kind, who: w.who, trigger: step.trigger, asked: at.toISOString(), items: w.items, context: w.usage?.context ?? null, handoff, fresh: null, missing: null, manual: client === null });
+          continue;
+        }
+        // The usage read may be up to a minute old: read it again now, so a thread someone else (the PM) started fresh in that
+        // minute is recorded as such and not started a second time.
+        const now = freshElsewhere(rec, opts.usage(true)?.(w.thread) ?? null);
+        if (now !== null) {
+          writeValve(root, w.thread, { ...(rec as ValveRecord), fresh: new Date(now).toISOString(), items: w.items });
           continue;
         }
         try {
