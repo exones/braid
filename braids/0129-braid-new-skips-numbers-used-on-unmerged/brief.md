@@ -52,17 +52,17 @@ A brand-new folder in a sibling worktree is invisible to `git log`. That is the 
 
 ## Completion
 
-- [ ] `braid new` and `braid strand new` skip numbers and letters held only as uncommitted folders in another worktree of the repository
+- [x] `braid new` and `braid strand new` skip numbers and letters held only as uncommitted folders in another worktree of the repository
   Proof: the new test in `test/edit.test.ts` fails on `main`'s `takenIds` (run it once before the change, output in the log) and passes after; the existing remote-branch tests still pass.
-- [ ] A missing or prunable worktree doesn't make `braid new` fail
+- [x] A missing or prunable worktree doesn't make `braid new` fail
   Proof: a test that removes a worktree's folder without `git worktree prune`, then runs `braid new` successfully.
-- [ ] The cost of the worktree read is known
+- [x] The cost of the worktree read is known
   Proof: report.md gives `braid new --no-fetch` wall time on this repository (77 worktrees) before and after, 3 runs each, same machine.
-- [ ] `braid check` warns about one number on two branches, or report.md says why not, with the measurement
+- [x] `braid check` warns about one number on two branches, or report.md says why not, with the measurement
   Proof: either a test with two branches holding `braids/0005-a` and `braids/0005-b` that shows the warning (and none for one folder on two branches), plus the timing; or the timing that ruled it out.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes (the picker's suggestion plus what the worker judges affected; never the full suite locally)
+- [x] The worker gate from BRAID.md passes (the picker's suggestion plus what the worker judges affected; never the full suite locally)
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

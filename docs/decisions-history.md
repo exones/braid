@@ -56,6 +56,7 @@ Decisions that still hold in part, as their rows read before the current text re
 
 ## Decision log
 
+- 2026-12-04, coordinator (0129, `braid new` skips numbers used on unmerged branches): adopted D0129.1, a number or letter counts as taken also when it is only an uncommitted folder in another worktree of the repository. Reason: 0125 and 0127 were each handed out twice from sibling worktrees; remote branches were already read.
 - 2026-12-04, user (0123, The test picker suggests, the worker decides): adopted D0123.1, the picker's list is a suggestion and the worker decides the local test set, running it with `npm run verify -- -Tests`; no full suite locally; nothing changed suggests no tests; `-Base` overrides the branch-name guess. Reason: the user, "the final call is the worker's": an agent sees consequences the import graph can't (tests that spawn the built CLI, files read at runtime, shared data or formats).
 - 2026-12-04, user (0122, Re-checks review only the delta): adopted D0122.1, a re-check reviews only the commits since the reviewed head, widening only where the delta touches shared or relied-on code; no reviewer for a head with no file changes. Reason: a re-check cost about a full review.
 - 2026-12-03, user (0121): `BRAID.md` holds only braid's own settings; how to build and test a project is in `AGENTS.md`, not a `setup:` command every worker runs ("I don't want it to be mandatory. I just want workers to know how to do things, not be forced to do them"). Adopted D0121.1.

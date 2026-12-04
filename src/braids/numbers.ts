@@ -1,11 +1,12 @@
 // Which braid numbers and strand letters are taken. A number or letter counts as taken
-// when it is in the working tree, or anywhere under braids/ in the history of a local or
-// remote-tracking branch (not other refs, such as T3's checkpoints under refs/t3), including
-// folders deleted since. So a
-// number used on another branch, or given once and removed, is never handed out again.
+// when it is in the working tree, in the braids/ folder of any other worktree of the
+// repository (committed or not: a new folder there is invisible to git log), or anywhere
+// under braids/ in the history of a local or remote-tracking branch (not other refs, such
+// as T3's checkpoints under refs/t3), including folders deleted since. So a number used on
+// another branch or in a sibling worktree, or given once and removed, is never handed out again.
 import { gitSync } from "./gitio.js";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { BRAID_FOLDER, STRAND_FOLDER } from "./store.js";
 
 export class GitError extends Error {
@@ -53,29 +54,57 @@ function add(map: Map<string, Set<string>>, number: string, letter: string): voi
 
 const PATH = /(?:^|\/)braids\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/([A-Z])-[a-z0-9]+(?:-[a-z0-9]+)*(?:\/|$))?/;
 
-export function takenIds(root: string): Taken {
-  const numbers = new Set<number>();
-  const letters = new Map<string, Set<string>>();
-  const base = join(root, "braids");
-  if (existsSync(base)) {
+/** Reads the braid folders and their strand folders under `<dir>/braids`; a missing or unreadable folder adds nothing. */
+function readFolder(dir: string, numbers: Set<number>, letters: Map<string, Set<string>>): void {
+  try {
+    const base = join(dir, "braids");
+    if (!existsSync(base)) {
+      return;
+    }
     for (const entry of readdirSync(base)) {
       const match = BRAID_FOLDER.exec(entry);
-      const dir = join(base, entry);
-      if (!match || !statSync(dir).isDirectory()) {
+      const folder = join(base, entry);
+      if (!match || !statSync(folder).isDirectory()) {
         continue;
       }
       const number = match[1] ?? "";
       numbers.add(Number(number));
-      for (const inner of readdirSync(dir)) {
+      for (const inner of readdirSync(folder)) {
         const strand = STRAND_FOLDER.exec(inner);
-        if (strand && statSync(join(dir, inner)).isDirectory()) {
+        if (strand && statSync(join(folder, inner)).isDirectory()) {
           add(letters, number, strand[1] ?? "");
         }
       }
     }
+  } catch {
+    // A worktree that vanished or can't be read must not stop `braid new`.
   }
+}
+
+/** The checkout folders of the repository's other worktrees (`git worktree list --porcelain`). */
+function otherWorktrees(root: string): string[] {
+  const r = git(root, ["worktree", "list", "--porcelain"]);
+  if (r.status !== 0) {
+    return [];
+  }
+  const self = resolve(root);
+  const same = (a: string, b: string) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+  return r.stdout
+    .split("\n")
+    .filter((line) => line.startsWith("worktree "))
+    .map((line) => line.slice("worktree ".length).trim())
+    .filter((path) => path !== "" && !same(resolve(path), self));
+}
+
+export function takenIds(root: string): Taken {
+  const numbers = new Set<number>();
+  const letters = new Map<string, Set<string>>();
+  readFolder(root, numbers, letters);
   if (isRepository(root)) {
-    const r = git(root, ["log", "--branches", "--remotes","--format=", "--name-only", "--", "braids"]);
+    for (const other of otherWorktrees(root)) {
+      readFolder(other, numbers, letters);
+    }
+    const r = git(root, ["log", "--branches", "--remotes", "--format=", "--name-only", "--", "braids"]);
     if (r.status !== 0) {
       throw new GitError(`git log failed: ${(r.stderr || r.error?.message || "").trim()}`);
     }
