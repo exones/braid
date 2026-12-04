@@ -67,7 +67,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-03T1840Z-after-fast-lanes.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-04T0405Z-held-after-0087.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 04:10Z: PM resumed in a fresh session, same thread; programme still held, only F17 runs; ## Resuming now names the 0405Z hand-off.
 - 2026-12-04 04:05Z: PM hand-off written (handoffs/2026-12-04T0405Z-held-after-0087.md); ## Resuming names it. The SFIL PM will propose the gate-section move for everix to the user in the morning (a policy change there: its AGENTS.md requires its full gate before main, strand PRs get no TeamCity).
 - 2026-12-04 04:00Z: P33 · 0087 done: #465 merged into main (0264a3ec) via braid accept on the user's A; braid branch and worktrees cleaned. Installed from main, board restarted, braid gate --braid tried (none, exit 0). Fast lane F17 "The test picker suggests, the worker decides" launched (the user's exception during the hold). Programme held per the user; skill news to the SFIL PM only (held coordinators get it at their go).
 - 2026-12-04 03:40Z: the user answered fancy-blanket-8m7x with A (merge #465 at ffdb1423) and asked for a fast lane after it: the test picker only suggests (a list mode with reasons, runs nothing), the worker makes the final call (adds tests reached beyond imports: spawned CLI, files read at runtime; drops clear misses), runs an explicit list, names its choice in the report; CI stays the backstop; plus ewng (nothing changed runs nothing, base from braid not the branch name). Merge sent to 0087's coordinator; F17 launches after the merge; then the programme holds.
