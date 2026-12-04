@@ -46,6 +46,10 @@ A finished `delegate_task` child in T3 keeps its thread: a `t3_thread_send` to i
 - [x] The docs gate and the chosen tests pass; `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md.
 
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): a sprinter (fast lane). Security, data and outward: always ask. Merging into main stays the user's.
+
 ## Plan
 
 Add one bullet to braid-pm "Checking the result live"; add D0133.1 to decisions.md and its history line; run the docs gate and braid check.
