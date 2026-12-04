@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-04T20:44:47.940Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T20:57:43.427Z",
+      "by": "user",
+      "text": "I'd like the role to be not \"fix\" but smth like \"flash\" or \"adhoc\" . Options?"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T20:57:43.427Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
