@@ -1,0 +1,23 @@
+{
+  "code": "q-st1k",
+  "item": "0104",
+  "kind": "review",
+  "text": "review PR #480 at 89a5059",
+  "context": "Project braid (the CLI and skills that run agent work as braids), programme run by the PM. Braid 0104, Fast fixes and bounded threads: a blocking CI wait for agents (braid pr wait), a fast lane for small diagnosed fixes (braid launch --role fix, at most 3 per PM), the board's size valve that hands long coordinator and PM threads to a fresh session, per-item times (braid times), and a context reset at a strand border only when the context is over 140000 tokens. This is the final PR of the goal into main: six strands, each reviewed with nothing blocking and green CI; the final review (deep) found nothing blocking and CI is green at this head. It changes the braid skills and braid's own BRAID.md (limits.handoff-context: 190000), so the merge is the user's. After the merge, braid must be reinstalled from main before braid commands run in this repository: an older install rejects the new limits key. Merging finishes 0104.",
+  "words": "grumpy chair",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:480",
+  "pr": 480,
+  "head": "89a5059883079d85ed51a7fcb1eaf49e0c38ae05",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T18:17:26.222Z",
+      "by": "coordinator"
+    }
+  ]
+}
