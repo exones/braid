@@ -4,10 +4,10 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 3
-state: held
-hold: "2026-12-04 the user: after 0087 is fully finished, hold the programme; start afresh tomorrow on real work (fast lane F17 runs during the hold)"
+state: running
+hold: ""
 
-next: "held: start afresh on the user's word (what today's real work is); see ## Resuming"
+next: "0104/C (size valve, cache-aware) plan to the PM; experimenter braid plan; then F18 small skill fixes on the user's go"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -59,6 +59,7 @@ rows:
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | planned
   - P48 | 0124 | Changes know their impact | planned
+  - P49 | - | Experiment runner skill (braid-experimenter) | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -202,6 +203,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 15:15Z: the user: the usage loss from cold caches is grave, start now; the experimenter, start planning. P45 · 0104 resumed (braid resume 0104), Go to its coordinator: 0104/C first, extended to hand off large idle threads (~300k, ~45 min idle) before the 1-hour sliding cache expires; plan to the PM first. P49 experimenter coordinator launched (plan only, research step first; thread mcp:launch:de9ce707). Asked the SFIL PM for its experiment lessons. Programme state running for these two; the other five braids stay held (braid pause each). Autonomy levels: mock-ups pending with the user.
 - 2026-12-04 09:40Z: the user reviewed the SFIL PM's 13 raw skill suggestions. Decided: impact per strand or story (only affected areas, or one line "no impact"), summed into the braid's Completion boxes that shape closing strands; impact boxes are routine, decided by the coordinator or PM, not the user; reuse existing entities; areas defined per project in AGENTS.md, with a docs checklist of what AGENTS.md should contain. Outline P48 · 0124 "Changes know their impact" (PR #467). Hand trial on everix 0019 (Client A collateral on CSA): rules sent to the SFIL PM, confirmed; its trial report comes here. Dropped: night runs and long-run warnings (6, 7); 9 becomes one PM line (warn when the next queued items are only outlines). Fast lane of small skill fixes: the user answers separately.
 - 2026-12-04 08:40Z: the user answered proud-banana-0fmq with A; the PM merged #466 (F17 · 0123 The test picker suggests, the worker decides) at cc2feeff, merge commit 5c382021. Installed from main, board restarted. Skill news to the SFIL PM only. Held coordinators reread at their go (add #466 to the Go message list).
 - 2026-12-04 04:40Z: F17 · 0123 PR #466 at cc2feeff: review clear after 1 fix round; push gave no CI run (Actions degraded), PM closed/reopened the PR, CI green (ubuntu, windows). Merge request proud-banana-0fmq to the user.
