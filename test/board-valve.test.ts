@@ -114,6 +114,8 @@ interface Rig {
   handoff: { coordinator: string | null; pm: string | null };
   /** Runs inside each send of the ask (a thread writing its hand-off while the message is delivered). */
   duringSend: (() => void) | null;
+  /** False: the valve gets no clock and uses the wall clock for `asked`. */
+  useClock: boolean;
   warnings: string[];
   /** `use`: the usage the cached source gives; `fresh`: what a read past the cache gives (the same unless given). */
   run(w: World, when: Date, use?: any, signedIn?: boolean, fresh?: any): Promise<void>;
@@ -133,6 +135,7 @@ function rig(root = repo()): Rig {
     m,
     handoff,
     duringSend: null,
+    useClock: true,
     warnings,
     freshReads: 0,
     async run(w, when, use = null, signedIn = true, fresh = use) {
@@ -143,7 +146,7 @@ function rig(root = repo()): Rig {
         }
         return use;
       };
-      const step = V.valve({ t3: (...a: Parameters<typeof s.t3>) => { r.duringSend?.(); return s.t3(...a); }, clock: () => when, mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
+      const step = V.valve({ t3: (...a: Parameters<typeof s.t3>) => { r.duringSend?.(); return s.t3(...a); }, ...(r.useClock ? { clock: () => when } : {}), mcp: () => (signedIn ? m.client : null), limits: () => LIM, usage: source, handoffs: { coordinator: () => Promise.resolve(handoff.coordinator), pm: () => Promise.resolve(handoff.pm) } });
       const { board: b, t3, sig } = board(w);
       await step({ root, good: { board: b, t3, sig } }, when, (line: string) => void warnings.push(line));
     },
@@ -339,6 +342,16 @@ test("a hand-off written during the send is newer than the baseline read before 
   assert.equal(r.m.calls.length, 1, "restarted");
   assert.equal(r.rec().missing, null);
   assert.equal(r.rec().fresh, at(3).toISOString());
+});
+
+test("without a clock, asked is the wall clock at the send, not the refresh time", async () => {
+  const r = rig();
+  r.useClock = false;
+  const before = Date.now();
+  await r.run({ items: 3500 }, T0);
+  const asked = Date.parse(r.rec().asked);
+  assert.ok(asked >= before && asked <= Date.now(), "taken at the send");
+  assert.notEqual(asked, T0.getTime());
 });
 
 test("the restart with a newer hand-off: t3_thread_send with freshContext and the resume text, once; a new crossing counts from it", async () => {

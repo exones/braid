@@ -401,7 +401,7 @@ export interface ValveOptions {
   /** The usage source (T3's local database); null when it can't be read: no cache trigger then. */
   readonly usage: UsageSource;
   readonly handoffs?: Handoffs;
-  /** The clock for `asked`, read just before the ask is sent; the refresh's time when not given (tests). */
+  /** The clock for `asked`, read just before the ask is sent; the wall clock when not given (tests pass one). */
   readonly clock?: () => Date;
 }
 
@@ -448,7 +448,7 @@ export function valve(opts: ValveOptions): Waker {
           // The baseline and the time are taken before the send: a fast thread writes its hand-off during it, and that file must
           // count as newer than the baseline, not become it.
           const baseline = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
-          const asked = (opts.clock ?? (() => at))();
+          const asked = (opts.clock ?? (() => new Date()))();
           const out = await opts.t3(root, ["thread", "send", w.thread, handoffMessage(w, step.trigger, lim, client !== null)]);
           if (out.queued === true) {
             continue;

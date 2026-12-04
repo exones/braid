@@ -2,7 +2,7 @@
 
 ## What changed
 
-- `src/board/valve.ts`: the ask branch reads the newest hand-off (the baseline) and takes the `asked` time before `t3 thread send`, and records both after it. A new optional `clock` option supplies the time (default: the refresh's time).
+- `src/board/valve.ts`: the ask branch reads the newest hand-off (the baseline) and takes the `asked` time before `t3 thread send`, and records both after it. A new optional `clock` option supplies the time (default: the wall clock, read just before the send).
 - `test/board-valve.test.ts`: regression test where the thread writes its hand-off during the send; the valve restarts and doesn't mark it missing. The rig gets a `duringSend` hook and a `clock`.
 - `docs/board.md`: one sentence on the order.
 
@@ -25,11 +25,11 @@ Needs the user: none
 
 ## Impact
 
-`ValveOptions` gets an optional `clock`; its only user is the board's `valve(...)` caller in `src/commands/board.ts`, which doesn't pass it, so behaviour there changes only by the order of the read and the time. none other.
+`ValveOptions` gets an optional `clock`; its only user is the board's `valve(...)` caller in `src/commands/board.ts`, which doesn't pass it, so there `asked` is now the wall clock at the send (not the refresh time) and the baseline is read before it. none other.
 
 ## Verified
 
-- The new test fails before the fix and passes after: log entry "Measured" (2026-12-04); before: 20 pass, 1 fail; after: `node --test test/board-valve.test.ts` 21 pass, 0 fail.
+- The new test fails before the fix and passes after: log entry "Measured" (2026-12-04); before: 20 pass, 1 fail; after: `node --test test/board-valve.test.ts` 22 pass, 0 fail (incl. a test that without a clock `asked` is the wall clock, not the refresh time).
 - Gate: `npm run verify` exit 0, 397 tests, 397 pass, 0 fail, 4m9s (output in the artifacts folder of the braid, `G-gate.log`).
 
 ## Assumed or not checked
