@@ -1,0 +1,11 @@
+{
+  "id": "0123",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-04T00:37:31.672Z",
+      "thread": null,
+      "branch": "braid/0123-the-test-picker-suggests-the-worker"
+    }
+  ]
+}
