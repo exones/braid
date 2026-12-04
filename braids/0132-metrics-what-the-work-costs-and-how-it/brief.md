@@ -35,7 +35,7 @@ What changes:
    - `braid stats` in the CLI: ready-made reports (by role, braid, thread; a time range; `--json`), and `braid stats sql` for an ad-hoc query.
    - A Metrics page on the board with four dashboards (mockups shown to the user 2026-12-04): Overview (tiles and usage per day by role, with change markers), By braid (split by role, per strand, fix rounds, cold re-reads), Thread trace (call by call: cost split into cache read, uncached, cache write and output; context size on its own chart; idle gaps past the TTL; hand-off, fresh session and compaction markers), Control (before and after, daily ranges, a verdict of better, worse or can't decide).
    - Baselines: save a period as a named baseline ("before the size valve") and compare any later period with it, with the noise stated (braid-experimenter rules: like for like, ranges, "can't decide").
-6. **Privacy.** Only numbers, ids and titles; no prompt or message text, no file contents. The database stays local.
+6. **Privacy.** Only numbers, ids, titles and roles (programme, braid, strand, role and model per thread); no prompt or message text, no file contents. The database stays local.
 
 First increment (a thin end-to-end path): the setting, the `threads` and `calls` tables filled from Claude Code transcripts and T3 with a backfill, effective usage with the price table, and one report plus one chart (effective usage per day by role for one programme), so observation can start at once and the last days are already in it.
 
