@@ -63,7 +63,7 @@ rows:
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
-  - P53 | 0133 | Live checks in a clean subagent (sprinter) | running
+  - P53 | 0133 | Live checks in a clean subagent (sprinter) | ready to merge
   - P54 | 0134 | Sprinters belong to their programme | planned
 ---
 # PM plan: Autonomous dev machine
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 08:10Z: 0133 sprinter: ready to merge #486 at d57a7211 (one bullet in braid-pm "Every check is a clean checker", D0133.1, brief PM-run line added; review clear, CI green). Not run live (skill text): the PM read the diff. Handover snowy-chair-1ceo forwarded to the user.
 - 2026-12-05 07:50Z: the user: "pause the metrics braid when the 0132/A finishes. After that all is finished, pause until I say". Sent to 0132: finish A, then hold with a hand-off. 0126 (final PR #487) and the 0133 sprinter finish; then nothing new launches and the programme is held until the user says go.
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
