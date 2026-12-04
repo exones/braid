@@ -24,6 +24,25 @@
       "at": "2026-12-04T23:09:45.386Z",
       "by": "pm",
       "text": "docs and skill text only, no live run possible; the PM read the diff (one bullet in braid-pm, D0133.1), review clear, CI green · merge PR #486 at d57a7211"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T23:14:58.160Z",
+      "by": "user",
+      "text": "The user: merge (the PM merges #486 at d57a7211)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T23:14:58.162Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T23:14:58.162Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
