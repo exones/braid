@@ -233,6 +233,26 @@ test("a strand letter taken only on a pushed remote branch is not reused", () =>
   assert.equal(ok(two, "strand", "new", "1", "Third"), "Created 0001/C braids/0001-braid/C-third\n");
 });
 
+test("numbers and letters held only as uncommitted folders in another worktree are not reused", () => {
+  const root = repo();
+  ok(root, "new", "Braid");
+  const sibling = join(dir("sibling"), "wt");
+  git(root, "worktree", "add", "-q", "-b", "other", sibling);
+  mkdirSync(join(sibling, "braids", "0007-x"), { recursive: true });
+  mkdirSync(join(sibling, "braids", "0001-y", "B-z"), { recursive: true });
+  assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0008 braids/0008-next\n");
+  assert.equal(ok(root, "strand", "new", "1", "More", "--no-fetch"), "Created 0001/C braids/0001-braid/C-more\n");
+});
+
+test("a worktree whose folder is gone doesn't stop new", () => {
+  const root = repo();
+  const sibling = join(dir("gone"), "wt");
+  git(root, "worktree", "add", "-q", "-b", "gone", sibling);
+  mkdirSync(join(sibling, "braids", "0004-x"), { recursive: true });
+  rmSync(sibling, { recursive: true, force: true });
+  assert.equal(noOpen(ok(root, "new", "Fine", "--no-fetch")), "Created 0001 braids/0001-fine\n");
+});
+
 test("a failed fetch stops new unless --no-fetch", () => {
   const root = repo();
   git(root, "remote", "add", "origin", join(scratch, "missing-remote"));
