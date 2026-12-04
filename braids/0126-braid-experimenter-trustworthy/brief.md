@@ -53,13 +53,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] `.agents/skills/braid-experimenter/SKILL.md` exists with the user's six rules, the research's adopted rules (each citing a source id or a field lesson `[L<n>]`) and a result shape that allows "can't decide"
+- [x] `.agents/skills/braid-experimenter/SKILL.md` exists with the user's six rules, the research's adopted rules (each citing a source id or a field lesson `[L<n>]`) and a result shape that allows "can't decide"
   Proof: 0126/B merged on the braid branch; its report maps each rule to its source.
-- [ ] An item labelled `experiment` gets the skill named in its worker's and reviewer's launch task; an item without it doesn't
+- [x] An item labelled `experiment` gets the skill named in its worker's and reviewer's launch task; an item without it doesn't
   Proof: 0126/B's launch tests in CI on the final PR.
-- [ ] The general skills hold only a pointer, no measurement rules
+- [x] The general skills hold only a pointer, no measurement rules
   Proof: 0126/B's diff of `braid`, `braid-worker`, `braid-reviewer` skills: one line each.
-- [ ] `sources.md` in 0126/A's folder, and its report cites source ids
+- [x] `sources.md` in 0126/A's folder, and its report cites source ids
   Proof: 0126/A merged.
-- [ ] Docs describe the skill, the label and the decision
+- [x] Docs describe the skill, the label and the decision
   Proof: 0126/C's report lists each doc checked as updated or unchanged.
