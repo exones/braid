@@ -1,7 +1,11 @@
 # Pre-PR gate. Quick (npm run verify): tracked Markdown links and anchors,
 # tracked-text LF/trailing whitespace, typecheck, build, and the tests
 # scripts/Select-Tests.ps1 picks for the branch's changes (none, with no typecheck
-# or build, when only docs changed). -All runs every test in the quick gate. -Full
+# or build, when only docs changed or nothing changed). The pick is a suggestion:
+# -List prints it with a reason per test and runs nothing else; -Tests a,b runs the docs
+# gate, typecheck and build and then only those test files (no pick); -Base <ref> names
+# the branch's base for the pick (else guessed from the branch name). -All runs every test
+# in the quick gate. -Full
 # (npm run verify:full, used by CI and releases) runs every test and also the Pester
 # suites under test/pester (docs gate, install policy, Node toolchain, the release
 # workflow's trusted-publishing shape and the other tooling) and the packed-install proof.
@@ -14,7 +18,10 @@
 [CmdletBinding()]
 param(
   [switch]$Full,
-  [switch]$All
+  [switch]$All,
+  [switch]$List,
+  [string[]]$Tests,
+  [string]$Base
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -28,6 +35,27 @@ $env:BRAID_VERIFY_DEPTH = '1'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $repoRoot
+
+$pickerArguments = @{ RepositoryRoot = $repoRoot }
+if ($Base) { $pickerArguments.Base = $Base }
+if ($List) {
+  # Only the suggestion: no toolchain, docs gate, typecheck, build or tests.
+  & (Join-Path $PSScriptRoot 'Select-Tests.ps1') @pickerArguments | Out-Null
+  exit 0
+}
+# npm passes `-Tests a,b` through pwsh -File as one string: split on commas and spaces.
+$explicit = @($Tests | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
+if ($explicit.Count) {
+  if ($Full -or $All) {
+    Write-Error '-Tests cannot be combined with -Full or -All.'
+    exit 1
+  }
+  $missing = @($explicit | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repoRoot $_) -PathType Leaf) })
+  if ($missing.Count) {
+    Write-Error "-Tests: no such test file: $($missing -join ', ')"
+    exit 1
+  }
+}
 # Same order as the direct installer: PATH Node.js with bundled npm, then the shared pin.
 . (Join-Path $PSScriptRoot 'Install-NodeToolchain.ps1')
 
@@ -99,10 +127,12 @@ if ($Full) {
 }
 
 $selection = $null
-if (-not $Full -and -not $All) {
-  $selection = & (Join-Path $PSScriptRoot 'Select-Tests.ps1') -RepositoryRoot $repoRoot
+if ($explicit.Count) {
+  $selection = [pscustomobject]@{ Mode = 'picked'; Tests = $explicit }
+} elseif (-not $Full -and -not $All) {
+  $selection = & (Join-Path $PSScriptRoot 'Select-Tests.ps1') @pickerArguments
 }
-if ($null -ne $selection -and $selection.Mode -eq 'docs') {
+if ($null -ne $selection -and $selection.Mode -in 'docs', 'none') {
   exit 0
 }
 Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'typecheck')
@@ -112,7 +142,7 @@ if ($null -eq $selection -or $selection.Mode -eq 'all') {
   Invoke-VerifiedNative -Executable $node -Arguments @($npmCli, 'run', 'test')
 } elseif ($selection.Tests.Count) {
   # The test runner with no files runs everything, so an empty pick runs nothing.
-  Write-Host "test: $($selection.Tests.Count) picked file(s)"
+  Write-Host "test: $($selection.Tests.Count) $(if ($explicit.Count) { 'named' } else { 'picked' }) file(s)"
   # What `npm run test` runs, called directly: a long file list would not fit through npm's shell.
   Invoke-VerifiedNative -Executable 'pwsh' -Arguments (@('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Test-Node.ps1')) + $selection.Tests)
 }

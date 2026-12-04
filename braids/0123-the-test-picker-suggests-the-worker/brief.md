@@ -53,15 +53,15 @@ Expected size: tier S, about 60 to 150 changed lines in 6 to 9 files (two script
 
 ## Completion
 
-- [ ] List mode prints the suggested tests with a reason each, sorted, and runs nothing
+- [x] List mode prints the suggested tests with a reason each, sorted, and runs nothing
   Proof: a Pester case in `test/pester/Select-Tests.Tests.ps1` (or a Verify-level case if the suite already has the harness) checks the printed lines and that no typecheck, build or test ran; the command and its output in report.md.
-- [ ] An explicit test list runs the gate's other steps and only those tests
+- [x] An explicit test list runs the gate's other steps and only those tests
   Proof: a run of `npm run verify -- <explicit form>` on two files in report.md showing the docs gate, typecheck, build and exactly those two files' counts; a missing file fails with its message.
-- [ ] Nothing changed suggests no tests, and `-Base` overrides the branch-name guess
+- [x] Nothing changed suggests no tests, and `-Base` overrides the branch-name guess
   Proof: Pester cases for both (fail before the change for the nothing-changed case), passing.
-- [ ] The worker skill and `BRAID.md` say the picker suggests, the worker decides and reports what it added or dropped, no full suite locally, CI on every PR
+- [x] The worker skill and `BRAID.md` say the picker suggests, the worker decides and reports what it added or dropped, no full suite locally, CI on every PR
   Proof: the diff of those lines in report.md; the docs gate passes.
-- [ ] Docs updated (`docs/development.md`, `docs/cli.md` if `braid gate` changed) and `D0123.1` with its history line; `braid gate --list` has a node test if added
+- [x] Docs updated (`docs/development.md`, `docs/cli.md` if `braid gate` changed) and `D0123.1` with its history line; `braid gate --list` has a node test if added
   Proof: report.md lists each doc as updated or unchanged; `test/gate.test.ts` passes if touched.
-- [ ] The Pester picker suite, the docs gate and its suite, and the node tests chosen for the change pass; `braid check` prints `braids OK`
+- [x] The Pester picker suite, the docs gate and its suite, and the node tests chosen for the change pass; `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md, with what was added to or dropped from the picker's suggestion and why.
