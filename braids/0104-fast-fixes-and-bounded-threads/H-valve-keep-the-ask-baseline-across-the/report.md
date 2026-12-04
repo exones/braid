@@ -2,8 +2,8 @@
 
 ## What changed
 
-- `src/board/valve.ts`: the first reading of an ask (baseline hand-off and `asked` time) is kept per thread in an in-memory map until the record is written or the ask is no longer wanted (or 10 minutes pass, the notice gate's memory). The record's `handoff` and `asked` are those first values.
-- `test/board-valve.test.ts`: a test through the real `noticeGate`: refresh 1 is `queued` and delivered at its end, the thread writes its hand-off, refresh 2 gets "sent" from memory; the record holds the earlier baseline and the thread restarts, not "missing".
+- `src/board/valve.ts`: the first reading of an ask (baseline hand-off and `asked` time) is kept per thread in an in-memory map until the record is written, the thread passed on, it is over the trigger for certain (a safe moment, count and usage known, no trigger on) or 30 minutes pass. A refresh where the thread is running, an agent runs, a request is open or the usage read is missing keeps it. The record's `handoff` and `asked` are those first values.
+- `test/board-valve.test.ts`: tests (five paths between delivery and "sent": idle, thread running, open request, an agent running, usage read missing) through the real `noticeGate`: refresh 1 is `queued` and delivered at its end, the thread writes its hand-off, refresh 2 gets "sent" from memory; the record holds the earlier baseline and the thread restarts, not "missing".
 - `docs/board.md`: one sentence.
 
 ## Why
@@ -29,9 +29,10 @@ Needs the user: none
 
 ## Verified
 
-- The new test fails before the fix and passes after: `node --test test/board-valve.test.ts` on the old `src/board/valve.ts` (stashed, rebuilt): 22 pass, 1 fail (the new test); with the fix: 23 pass, 0 fail. The test uses `noticeGate` from `src/board/notices.ts`.
-- Gate: `npm run verify` exit 0, 399 tests, 399 pass, 0 fail, 243 s.
+- The new tests fail before the fix and pass after: `node --test test/board-valve.test.ts` on 4b85e1a1's valve.ts: 23 pass, 4 fail (running, open request, agent, usage missing); on b89ca5f0's: 22 pass, 5 fail (all five); with the fix: 27 pass, 0 fail. They use `noticeGate` from `src/board/notices.ts`.
+- Gate: `npm run verify` exit 0, 403 tests, 403 pass, 0 fail, 248 s.
 
 ## Assumed or not checked
 
 - assumed: the live board behaves as the test's gate does; the PM re-checks live.
+- inferred: a gate delivery that fails keeps the entry (only a record, passing on, trigger off for certain, or 30 minutes drop it); not a separate test.

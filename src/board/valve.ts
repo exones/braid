@@ -407,8 +407,8 @@ export interface ValveOptions {
 
 /** No newer hand-off after this long since the ask, with the thread idle: the card says it is missing. */
 const MISSING_AFTER_MS = 2 * 60_000;
-/** How long the first reading of an ask is kept: as long as the notice gate remembers a delivered notice. */
-const ASK_MEMORY_MS = 10 * 60_000;
+/** How long the first reading of an ask is kept at most: the notice gate's delivery waits a window and is remembered 10 minutes after it. */
+const ASK_MEMORY_MS = 30 * 60_000;
 
 /** The board step: at each refresh of a running board (its pause on), asks for hand-offs and restarts threads fresh. */
 export function valve(opts: ValveOptions): Waker {
@@ -417,7 +417,7 @@ export function valve(opts: ValveOptions): Waker {
    * The baseline and time of an ask the notice window (src/board/notices.ts) answered `queued`: the gate delivers it at the end of
    * that refresh, and the ask that is answered "sent" comes at a later refresh. Read again then, the baseline would be the hand-off
    * the thread wrote in between, and `asked` would postdate it, so no hand-off would ever count as newer. So the first reading of
-   * an ask is kept until the ask is recorded (or no longer wanted), for as long as the gate remembers a delivery.
+   * an ask is kept until the ask is recorded (or no longer wanted), for as long as the gate can still answer "sent" (at most 30 minutes).
    */
   const asking = new Map<string, { baseline: string | null; asked: Date; since: number }>();
   return async ({ root, good }, at, warn) => {
@@ -440,7 +440,10 @@ export function valve(opts: ValveOptions): Waker {
         return pending(rec) && isNewer(found, rec);
       };
       const step = await stepOf(w, rec, lim, at, client !== null, newer);
-      if (step?.do !== "ask") {
+      // The first reading survives every refresh the ask can't be made in (the thread is running, an open request, no usage read
+      // for a refresh): it goes when the ask is recorded or the thread passed on, or when it is over the trigger for certain (a safe
+      // moment, the count and the usage both known, and no trigger on), or on expiry.
+      if (pending(rec) || (step !== null && step.do !== "ask") || (step === null && w.unsafe.size === null && w.unsafe.cache === null && w.items !== null && w.usage !== null)) {
         asking.delete(w.thread);
       }
       const who = w.kind === "pm" ? `the PM of ${w.who}` : `the ${w.who} coordinator`;
