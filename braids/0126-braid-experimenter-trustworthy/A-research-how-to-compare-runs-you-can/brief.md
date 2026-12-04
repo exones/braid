@@ -44,15 +44,24 @@ Method: [braid-researcher](../../../.agents/skills/braid-researcher/SKILL.md). L
 
 - Writing the skill; tooling choices for a project.
 
+## Plan
+
+1. Frame (decision, sub-questions, candidate answers, assumptions) at the top of report.md before searching.
+2. Read primary sources: benchmarking-rigor papers (Kalibera and Jones; Georges et al.; Mytkowicz et al.; Barrett et al.; Laaber et al. on cloud noise), harness docs (JMH, hyperfine, pyperf, BenchmarkDotNet, Criterion), memory-measurement docs; at least two critical write-ups. Record each in sources.md as read.
+3. Check each of the 19 field lessons against the literature (agrees, sharpens, contradicts), in a table in report.md.
+4. Write Proposed rules (each citing `[S<n>]`, `[L<n>]` or a user rule) and a result shape; Verified and Assumed sections; run the worker gate.
+
+No experiment runs: the question is answerable from sources, and the brief asks for no code.
+
 ## Completion
 
-- [ ] report.md answers the question with each sub-question addressed and a Proposed rules section, each rule citing source ids
+- [x] report.md answers the question with each sub-question addressed and a Proposed rules section, each rule citing source ids
   Proof: report.md in the PR; every rule line carries at least one `[S<n>]` or names one of the user's rules.
-- [ ] Research items only: `sources.md` in the item folder (per source: id, link, version, access date, how it was read (whole, part, search result only), what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] Research items only: `sources.md` in the item folder (per source: id, link, version, access date, how it was read (whole, part, search result only), what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
