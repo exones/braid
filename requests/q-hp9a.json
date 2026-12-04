@@ -20,6 +20,25 @@
       "event": "opened",
       "at": "2026-12-04T19:48:27.786Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T19:52:43.161Z",
+      "by": "user",
+      "text": "A: approve the plan as it is"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T19:52:43.162Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T19:52:43.162Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
