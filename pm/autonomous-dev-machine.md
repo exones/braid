@@ -7,7 +7,7 @@ limit: 3
 state: held
 hold: "2026-12-04 the user: after 0087 is fully finished, hold the programme; start afresh tomorrow on real work (fast lane F17 runs during the hold)"
 
-next: "held: start afresh on the user's word; F17 · 0123 #466 at cc2feeff waits on the user's merge (proud-banana-0fmq)"
+next: "held: start afresh on the user's word (what today's real work is); see ## Resuming"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -201,6 +201,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 08:40Z: the user answered proud-banana-0fmq with A; the PM merged #466 (F17 · 0123 The test picker suggests, the worker decides) at cc2feeff, merge commit 5c382021. Installed from main, board restarted. Skill news to the SFIL PM only. Held coordinators reread at their go (add #466 to the Go message list).
 - 2026-12-04 04:40Z: F17 · 0123 PR #466 at cc2feeff: review clear after 1 fix round; push gave no CI run (Actions degraded), PM closed/reopened the PR, CI green (ubuntu, windows). Merge request proud-banana-0fmq to the user.
 - 2026-12-04 04:10Z: PM resumed in a fresh session, same thread; programme still held, only F17 runs; ## Resuming now names the 0405Z hand-off.
 - 2026-12-04 04:05Z: PM hand-off written (handoffs/2026-12-04T0405Z-held-after-0087.md); ## Resuming names it. The SFIL PM will propose the gate-section move for everix to the user in the morning (a policy change there: its AGENTS.md requires its full gate before main, strand PRs get no TeamCity).
