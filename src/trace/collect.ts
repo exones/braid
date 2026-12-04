@@ -41,8 +41,9 @@ export interface CollectResult {
 
 interface FileRef {
   readonly path: string;
-  /** `<project>/<session>.jsonl` or `<project>/<session>/subagents/<agent>.jsonl`. */
+  /** A hash of `<project folder>/<session>.jsonl` or `<project folder>/<session>/subagents/<agent>.jsonl`: never the path itself. */
   readonly key: string;
+  /** `claude-<hash>` of the Claude Code project folder, whose name encodes the local working directory. */
   readonly project: string;
   readonly session: string;
   readonly agent: string | null;
@@ -78,14 +79,15 @@ function files(configDir: string, since: Date | null): FileRef[] {
   }
   const out: FileRef[] = [];
   const recent = (path: string) => since === null || statSync(path).mtimeMs >= since.getTime();
-  for (const project of readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
-    const pdir = join(root, project);
+  for (const folder of readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+    const pdir = join(root, folder);
+    const project = projectId(folder);
     for (const e of readdirSync(pdir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (e.isFile() && e.name.endsWith(".jsonl")) {
         const session = e.name.slice(0, -".jsonl".length);
         const path = join(pdir, e.name);
         if (recent(path)) {
-          out.push({ path, key: `${project}/${e.name}`, project, session, agent: null });
+          out.push({ path, key: hashOf(`${folder}/${e.name}`), project, session, agent: null });
         }
       } else if (e.isDirectory()) {
         const sub = join(pdir, e.name, "subagents");
@@ -95,7 +97,7 @@ function files(configDir: string, since: Date | null): FileRef[] {
         for (const n of readdirSync(sub).filter((n) => n.endsWith(".jsonl")).sort()) {
           const path = join(sub, n);
           if (recent(path)) {
-            out.push({ path, key: `${project}/${e.name}/subagents/${n}`, project, session: e.name, agent: n.slice(0, -".jsonl".length) });
+            out.push({ path, key: hashOf(`${folder}/${e.name}/subagents/${n}`), project, session: e.name, agent: n.slice(0, -".jsonl".length) });
           }
         }
       }
@@ -103,6 +105,12 @@ function files(configDir: string, since: Date | null): FileRef[] {
   }
   return out;
 }
+
+/** A stable, short hash: what the database keeps in place of a local path or folder name (the privacy rule: no paths, so no user names). */
+export const hashOf = (text: string): string => createHash("sha1").update(text).digest("hex").slice(0, 16);
+
+/** The id of a Claude Code project folder until a tie names the repository. */
+export const projectId = (folder: string): string => `claude-${hashOf(folder).slice(0, 12)}`;
 
 function headOf(fd: number, size: number): string {
   const buf = Buffer.alloc(Math.min(HEAD_BYTES, size));
@@ -346,6 +354,8 @@ function tieSession(db: DatabaseSync, project: string, session: string, now: num
     db.prepare("UPDATE threads SET last_seen = MAX(last_seen, ?) WHERE thread = ?").run(at, thread);
   }
   db.prepare("UPDATE calls SET thread = ? WHERE session = ? AND thread IS NOT ?").run(thread, session, thread);
+  // A thread that names its repository (a launch, a title, a braid thread title) gives the calls that project instead of the folder's id.
+  db.prepare("UPDATE calls SET project = (SELECT project FROM threads WHERE thread = ?) WHERE session = ? AND EXISTS (SELECT 1 FROM threads WHERE thread = ? AND project IS NOT NULL) AND project IS NOT (SELECT project FROM threads WHERE thread = ?)").run(thread, session, thread, thread);
   // The gap since the previous call of the same session and agent (a subagent keeps its own cache).
   db.prepare(
     "WITH g AS (SELECT id, at - LAG(at) OVER (PARTITION BY session, agent ORDER BY at) AS gap FROM calls WHERE session = ?) UPDATE calls SET gap_ms = g.gap FROM g WHERE calls.id = g.id AND calls.gap_ms IS NOT g.gap",

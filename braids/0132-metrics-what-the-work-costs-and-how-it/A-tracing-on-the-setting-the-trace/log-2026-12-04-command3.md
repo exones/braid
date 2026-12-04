@@ -21,3 +21,11 @@ Fixed: an incremental collect took 7 s, then 4 s. Causes: every run re-tied all 
 ## 2026-12-04 23:05Z
 
 Measured: trace totals against 'braid usage --source claude --since <24 h ago> --json --top 1000' per session (calls, input, cache read, cache write, output): right after a collect, 90 of 90 sessions identical. Before that collect, 5 live sessions differed by exactly their calls made since the last collect.
+
+## 2026-12-04 23:16Z
+
+Decided: (review of PR #489, blocking, the privacy rule) no local path is stored. Claude Code's project folder name encodes the working directory and so the user name: calls, cursors and inferred threads now keep 'claude-<12 hex of sha1(folder)>' as the project until a tie names the repository (then the calls take the thread's project), and the collector keys cursors.file by a 16-hex sha1 of '<folder>/<file>', which it recomputes for each file it lists. A test puts a fake user name in the fixture's paths and fails if any stored text value contains it or the Claude config path, with a known bad case.
+
+## 2026-12-04 23:16Z
+
+Fixed: CI (ubuntu) failed at f57317e on git-pin.test.ts: every test file that makes temp dirs must import ./support/git-pin.ts itself; trace.test.ts got it only through start-fixtures. Added the import; git-pin.test.ts and trace.test.ts pass.

@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,11 +29,15 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 let n = 0;
+const USER = "jdoe-fixture";
+/** Claude Code names a project folder after its working directory: the user name is in it. */
+const PROJ = `C--Users-${USER}-work-proj`;
 /** A fresh braid home and Claude config folder. */
 function place() {
   const base = join(scratch, `p${++n}`);
   const home = join(base, "braid-home");
-  const config = join(base, "claude");
+  // A fake user name in the path, as Claude Code's own folder and project folder names carry the real one.
+  const config = join(base, "Users", USER, ".claude");
   mkdirSync(home, { recursive: true });
   mkdirSync(config, { recursive: true });
   return { base, home, config, db: join(home, "trace.sqlite") };
@@ -68,7 +73,7 @@ const put = (file: string, rows: object[]) => {
 
 /** The fixture: a worker session (title from T3, 5 m and 1 h writes, thinking, a compaction, a line streamed twice, a bad line), its subagent, and a PM session with no title. */
 function fixture(config: string) {
-  const proj = join(config, "projects", "c--work-proj");
+  const proj = join(config, "projects", PROJ);
   const worker = join(proj, "sess-w.jsonl");
   put(worker, [
     user("You are the braid worker for 0001/B. Use the braid-worker skill."),
@@ -209,7 +214,7 @@ test("two writers at once: a collect in its own process and launches tying threa
   fixture(p.config);
   // More sessions, so the collect runs long enough to overlap.
   for (let i = 0; i < 40; i += 1) {
-    put(join(p.config, "projects", "c--work-other", `s${i}.jsonl`), Array.from({ length: 50 }, (_, j) => call(`x${i}-${j}`, 200 - j, { input: 1, read: 10, out: 1 })));
+    put(join(p.config, "projects", `C--Users-${USER}-other`, `s${i}.jsonl`), Array.from({ length: 50 }, (_, j) => call(`x${i}-${j}`, 200 - j, { input: 1, read: 10, out: 1 })));
   }
   await traceCommand(["on"], deps(p, ON_AT));
   const { root } = project();
@@ -256,13 +261,17 @@ test("launch --child and title --role tie a thread; a session with no launch is 
     ],
   );
   // The worker session's T3 title (cut by T3) names the launched thread: its calls are tied to it.
-  appendFileSync(join(p.config, "projects", "c--work-proj", "sess-w.jsonl"), lines([titled(`💻 ${repoName} 0001/B worker: T 0...`)]));
+  appendFileSync(join(p.config, "projects", PROJ, "sess-w.jsonl"), lines([titled(`💻 ${repoName} 0001/B worker: T 0...`)]));
   await traceCommand(["collect"], deps(p));
   assert.deepEqual(query(p.db, "SELECT DISTINCT thread FROM calls WHERE session = 'sess-w'").map((r) => r.thread), ["mcp:child:w1"]);
   assert.equal(query(p.db, "SELECT sessions FROM threads WHERE thread = 'mcp:child:w1'")[0]?.sessions, "sess-w");
   // The PM session has no launch and no title: inferred from its first message, and marked so.
   const pm = query(p.db, "SELECT role, tied, project FROM threads WHERE thread = 'claude:sess-pm'")[0];
-  assert.deepEqual({ ...pm }, { role: "pm", tied: "inferred", project: "c--work-proj" });
+  assert.equal(pm?.role, "pm");
+  assert.equal(pm?.tied, "inferred");
+  assert.match(pm?.project, /^claude-[0-9a-f]{12}$/);
+  // The tied session's calls carry the repository's name, not the folder's id.
+  assert.deepEqual(query(p.db, "SELECT DISTINCT project FROM calls WHERE session = 'sess-w'").map((r) => r.project), [repoName]);
   // A launch tie is not overwritten by a later title tie of the same thread.
   titleCommand(root, ["0001/B", "--role", "review", "--thread", "mcp:child:w1"], p.home);
   assert.equal(query(p.db, "SELECT role FROM threads WHERE thread = 'mcp:child:w1'")[0]?.role, "worker");
@@ -270,7 +279,7 @@ test("launch --child and title --role tie a thread; a session with no launch is 
 
 test("a session inferred from its title: a braid thread title gives role and item", async () => {
   const p = place();
-  put(join(p.config, "projects", "c--x", "sess-r.jsonl"), [titled("👀 proj 0007/C review: Something"), call("r1", 5, { input: 1, out: 1 })]);
+  put(join(p.config, "projects", `C--Users-${USER}-x`, "sess-r.jsonl"), [titled("👀 proj 0007/C review: Something"), call("r1", 5, { input: 1, out: 1 })]);
   await traceCommand(["on"], deps(p, ON_AT));
   await traceCommand(["collect"], deps(p));
   const r = query(p.db, "SELECT role, braid, strand, project, tied FROM threads")[0];
@@ -343,4 +352,39 @@ test("the schema holds only numbers, ids, titles and roles; a text column added 
   db.exec("ALTER TABLE messages ADD COLUMN text TEXT");
   db.close();
   assert.deepEqual(schemaProblems(p.db), ["messages.text is not in the allowed list", "messages.text is TEXT, not a number, and no id, title or role"]);
+});
+
+/** Every text value in every table that contains `needle`, as `table.column`. */
+function holding(file: string, needle: string): string[] {
+  const found: string[] = [];
+  for (const t of query(file, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r.name as string)) {
+    for (const row of query(file, `SELECT * FROM ${t}`)) {
+      for (const [col, v] of Object.entries(row)) {
+        if (typeof v === "string" && v.toLowerCase().includes(needle.toLowerCase())) {
+          found.push(`${t}.${col}`);
+        }
+      }
+    }
+  }
+  return [...new Set(found)];
+}
+
+test("no stored value holds a local path or the user name in it; a path written in is caught", async () => {
+  const p = place();
+  fixture(p.config);
+  put(join(p.config, "projects", `C--Users-${USER}-x`, "sess-r.jsonl"), [titled("👀 proj 0007/C review: Something"), call("r1", 5, { input: 1, out: 1 })]);
+  await traceCommand(["on"], deps(p, ON_AT));
+  const { root } = project();
+  await launchCommand(root, ["0001/B", "--role", "worker", "--child", "mcp:child:w1"], { t3, traceHome: p.home });
+  await traceCommand(["collect"], deps(p));
+  assert.ok((query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n as number) > 0);
+  // Not the scratch folder itself: the fixture repository's origin is a local path, and its name (braid's, not the trace's) can carry it on Windows.
+  for (const needle of [USER, p.config]) {
+    assert.deepEqual(holding(p.db, needle), [], needle);
+  }
+  // The known bad case: a folder name stored as a project is found.
+  const db = new DatabaseSync(p.db);
+  db.prepare("UPDATE calls SET project = ? WHERE id = 'claude:r1'").run(`C--Users-${USER}-x`);
+  db.close();
+  assert.deepEqual(holding(p.db, USER), ["calls.project"]);
 });

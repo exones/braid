@@ -12,7 +12,7 @@
 - New command `braid trace on [--path] [--keep] | off | status | collect [--since] [--quiet]`, with its help line.
 - `braid launch --child` and `braid title --role [--thread <id>]` write the `threads` row when tracing is on. With tracing off, their behaviour and output don't change.
 - The real board (not `--demo`, not in-process tests with an injected T3) runs the ticker on every refresh.
-- Tests: `test/trace.test.ts` (10 tests).
+- Tests: `test/trace.test.ts` (11 tests).
 
 ## Why
 
@@ -32,12 +32,13 @@ See Verified. The live check on this machine compared the trace totals with `bra
 
 ## Open
 
-- `calls.project` is the Claude Code project folder name, which is derived from the local working directory (it can contain a user name). It is local only and holds no text content. The rule allows "ids", so this was decided here. Flagged for the PM.
+- Privacy (review of PR #489): no local path is stored. Claude Code's project folder name encodes the working directory and so the user name. The database keeps `claude-<hash>` of the folder name as the project until a tie names the repository; then the calls take the thread's project. The collector's per-file cursor is keyed by a hash of the file's path. `cursors.head` is a hash of the file's first bytes.
 - A file rewritten to exactly the same size is not seen until it grows. This is rare: a compaction rewrite changes the size.
 - The seeded prices are standard Anthropic multipliers relative to each family's uncached input (cache read 0.1, 5 m write 1.25, 1 h write 2, output 5). The braid brief's example says Opus 5.5 cache read 0.05. The scale across models and the real values belong to 0132/B, which adds new `since` rows.
 - The live check's temporary braid home is still at `/tmp/tmp.3jJoCgKVZW` (about 100k numeric rows, no text). The sandbox refused its removal, so it needs deleting by hand.
 
 For later items: 0132/B reads `calls` with `prices` matched by model prefix (`claude-opus-*`). `reasoning` is already inside `output` for Claude, so B should not count it twice. 0132/C writes `granularity = 'turn'` rows with `source = 't3'`. 0132/D fills `events`, `messages` and `limits` and can use `recordThread` for ties. Proposal (not made): a skill line telling coordinators to pass `--thread` to `braid title` when they title their own thread, so ties don't rely on title matching.
+For later items: `originRepoName` (`src/braids/repo.ts`) takes a local-path `origin` such as `C:\Users\...\remote.git` on Windows to be the repository name, including the path. A real GitHub origin is unaffected, but such a name would reach `threads.project`. Fix the regex to split on backslashes too. The review's non-blocking point (the schema version is checked before the WAL pragmas) is fixed in this PR.
 Needs the user: none
 
 ## Impact
@@ -57,8 +58,11 @@ Needs the user: none
 - Launch and title ties, title-prefix tying of a session, an inferred PM and an inferred reviewer, and a launch tie not overwritten by a title tie: tests "launch --child and title --role tie …" and "a session inferred from its title …".
 - A newer schema is refused and left unchanged, and the launch still succeeds with the failure counted: test "a database from a newer braid …".
 - Only numbers, ids, titles and roles in the schema: test "the schema holds only …". It fails on the known bad case (`messages.text TEXT` added).
+- No stored value holds a local path or the user name: test "no stored value holds a local path …". The fixture's Claude config path and project folders carry a fake user name. After a launch and a collect, no text value in any table contains it or the config path. It fails on the known bad case (a folder name written into `calls.project`).
+- The CI failure at f57317e (`git-pin.test.ts`: `trace.test.ts` did not import the pin itself) is fixed: log `Fixed:` entry.
 - Live backfill and the comparison with `braid usage`: log entries `Measured:` (2026-12-04), 1412 files, 97,531 calls, 70 s; 90/90 sessions identical to `braid usage --source claude --since 24h` right after a collect.
-- Worker gate: `npm run verify -- -Tests test/trace.test.ts,test/launch.test.ts,test/title.test.ts,test/branch-only.test.ts,test/cli.test.ts,test/board.test.ts,test/usage.test.ts`. Docs gate passed (text=1788), then typecheck, build, and 61 tests with 61 passed and 0 failed, in 54 s. The picker suggested every test (`src/cli.ts` is shared). I ran the item's tests plus the tests of each changed command (`launch`, `title`, `branch-only` for `titleCommand`, `cli` for the help text, `board` for the board wiring, `usage` for the shared transcript reader). CI runs the full suite.
+- Fix round gate: `npm run verify -- -Tests test/trace.test.ts,test/git-pin.test.ts,test/launch.test.ts,test/title.test.ts,test/usage.test.ts`. Docs gate passed (text=1797), then typecheck, build, and 43 tests with 43 passed and 0 failed, in 2 min 11 s.
+- Worker gate (first round): `npm run verify -- -Tests test/trace.test.ts,test/launch.test.ts,test/title.test.ts,test/branch-only.test.ts,test/cli.test.ts,test/board.test.ts,test/usage.test.ts`. Docs gate passed (text=1788), then typecheck, build, and 61 tests with 61 passed and 0 failed, in 54 s. The picker suggested every test (`src/cli.ts` is shared). I ran the item's tests plus the tests of each changed command (`launch`, `title`, `branch-only` for `titleCommand`, `cli` for the help text, `board` for the board wiring, `usage` for the shared transcript reader). CI runs the full suite.
 
 ## Assumed or not checked
 

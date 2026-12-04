@@ -95,12 +95,13 @@ export function openTrace(path: string, now: Date = new Date()): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path, { timeout: BUSY_MS });
   try {
-    db.exec("PRAGMA journal_mode = WAL");
-    db.exec("PRAGMA synchronous = NORMAL");
+    // The version first: a database a newer braid wrote is not touched, not even its journal mode.
     let version = versionOf(db);
     if (version > SCHEMA_VERSION) {
       throw new TraceError(`the trace database ${path} has schema version ${version}, newer than this braid's ${SCHEMA_VERSION}; it is left as it is: update braid, or turn tracing on with another --path`);
     }
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec("PRAGMA synchronous = NORMAL");
     if (version === 0) {
       db.exec("BEGIN IMMEDIATE");
       try {
