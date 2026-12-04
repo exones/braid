@@ -14,6 +14,8 @@ import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
 import type { T3Runner } from "../board/t3.js";
 import { startBranch, target } from "./start.js";
+import { programmeOf, recordThread } from "../trace/record.js";
+import { traceRole, type ThreadRow } from "../trace/threads.js";
 
 const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>] [--focus <text>] [--question <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
 
@@ -37,6 +39,8 @@ export interface LaunchOptions {
   readonly src?: Sources;
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
+  /** Where `trace.json` is read (default `~/.braid`). */
+  readonly traceHome?: string;
 }
 
 export interface LaunchResult {
@@ -65,7 +69,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     if (role === "sprinter" && (pmThread === undefined || pmThread === "")) {
       throw new UsageError("braid launch --role sprinter --child needs --thread <the PM's thread id> (the cap counts by it); nothing was recorded");
     }
-    return { stdout: await recordChild(root, itemId(root, positionals[0], "braid launch"), child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) }), stderr: "", code: 0 };
+    const childId = itemId(root, positionals[0], "braid launch");
+    const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) });
+    recordThread(() => launchedRow(root, childId, child, role as ChildRole, (opts.now ?? (() => new Date()))()), opts.traceHome);
+    return { stdout, stderr: "", code: 0 };
   }
 
   const id = normaliseId(positionals[0] ?? "");
@@ -170,4 +177,36 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
   if (inFlight.length >= FAST_LANE_CAP) {
     throw new UsageError(`braid launch --role sprinter: ${FAST_LANE_CAP} fast-lane fixes are already in flight under this PM (${inFlight.join(", ")}); finish one (merged, or Done) before starting ${id}; nothing was started`);
   }
+}
+
+/** The trace row of a launched child (0132/A): its item, role, and the provider, model and settings BRAID.md gives that role for the item's tier and kind. */
+function launchedRow(root: string, id: string, thread: string, role: ChildRole, at: Date): ThreadRow {
+  const [number = "", letter = null] = id.split("/");
+  const item = find(loadKnownBraids(root, number), id, "braid launch").item;
+  const label = (key: string) => item.brief.labels.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1) ?? null;
+  const r = ROLES[role];
+  let model: ModelLine | null = null;
+  try {
+    const lines = readModelLines(root);
+    const key = role === "sprinter" && lines.some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
+    const found = roleLines(lines, key, label("tier"), label("kind"));
+    model = found.length === 1 ? (found[0] ?? null) : null;
+  } catch {
+    model = null;
+  }
+  const repo = titleRepoName(root);
+  return {
+    thread,
+    project: repo,
+    programme: programmeOf(root, number),
+    braid: number,
+    strand: letter,
+    role: traceRole(r.title),
+    provider: model?.instanceId ?? null,
+    model: model?.model ?? null,
+    settings: model === null ? null : JSON.stringify(model.options),
+    title: threadTitle(repo, id, r.title, item.brief.title),
+    tied: "launch",
+    at: at.getTime(),
+  };
 }

@@ -49,21 +49,32 @@ Expected size: about 900 lines in 12 files.
 
 - Prices applied, effective usage, reports, charts (0132/B); other providers (0132/C); events and limits rows (0132/D).
 
+## Plan
+
+1. `src/trace/config.ts`: `~/.braid/trace.json` (enabled, path, keepDays, since = when tracing was first turned on); `traceOn(home)` gives the setting only when enabled, so with it off nothing goes further. A sidecar `trace-failures.json` counts failures that could not reach the database.
+2. `src/trace/db.ts`: `openTrace` (WAL, busy timeout 5 s), the schema created whole in one transaction (`meta`, `threads`, `calls`, `events`, `messages`, `limits`, `prices`, and `cursors` for the collector's per-file offsets), schema version 1; a newer version is refused. Prices seeded as weights per model family, `since` dated. The allowed columns are exported for the privacy test.
+3. `src/trace/threads.ts`: write a thread's row (tie launch > title > inferred; a weaker tie never overwrites a stronger); role inference from a title (`parseThreadTitle`, then role words) or the first message. `braid title` without `--thread` keys the row by its title; the collector ties the Claude session whose `custom-title` matches it (T3 cuts titles, so a prefix match).
+4. `src/trace/collect.ts`: walk the transcripts as `transcripts.ts` finds them (sharing its exports); per file read from the stored offset to the last full line, upsert calls by message id (a later line of the same message replaces its counts), commit the rows and the offset in one transaction per file; a shrunk file or a changed first bytes is read again from 0. Then tie each touched session to its thread, recompute `gap_ms` per session and subagent, prune past the keep days. Malformed lines are skipped and counted in `meta`.
+5. `src/commands/trace.ts` and `cli.ts`: `braid trace on|off|status|collect`, help line.
+6. `braid launch --child` and `braid title --role [--thread <id>]` write the threads row when tracing is on, all errors swallowed and counted. Provider, model and settings for a launched child from `BRAID.md` `models` by role, tier and kind; programme from the `pm/*` plans that list the braid.
+7. Board: the real board's refresh calls a ticker that, when tracing is on, 5 minutes have passed and none is running, spawns `braid trace collect --quiet` as a child process (never awaited).
+8. Tests in `test/trace.test.ts`; docs: README, `docs/cli.md`, `docs/decisions.md`, the CLI help.
+
 ## Completion
 
-- [ ] With tracing off (no `trace.json`, or `off`), no braid command opens or creates the database
+- [x] With tracing off (no `trace.json`, or `off`), no braid command opens or creates the database
   Proof: a test runs `braid launch --child`, `braid title` and a board refresh with tracing off and finds no database file; it fails if any of them creates it.
-- [ ] `braid trace on` then `braid trace collect` fills `calls` from Claude Code transcripts, backfilled rows marked, every token kind per call matching the transcript
+- [x] `braid trace on` then `braid trace collect` fills `calls` from Claude Code transcripts, backfilled rows marked, every token kind per call matching the transcript
   Proof: a fixture transcript with known usage (including 5 m and 1 h cache writes, a subagent file and a compaction) gives exactly the expected rows; a second `collect` adds none; on the user's machine, `braid trace status` after one collect, with the totals for one session compared with `braid usage --source claude` for the same window (they match, or the difference is explained).
-- [ ] `braid launch --child` and `braid title --role` tie a thread to project, programme, braid, strand, role, provider and model; other sessions are inferred and marked so
+- [x] `braid launch --child` and `braid title --role` tie a thread to project, programme, braid, strand, role, provider and model; other sessions are inferred and marked so
   Proof: a test for each command reads the row back; a fixture session with no launch gets an inferred role from its title.
-- [ ] The two writers and the killed collector of "Failure modes" neither lose nor double a call
+- [x] The two writers and the killed collector of "Failure modes" neither lose nor double a call
   Proof: a test runs a collect and a launch at once, and a test interrupts a collect between files and reruns it; the counts equal the fixture's.
-- [ ] The schema holds only numbers, ids, titles and roles
+- [x] The schema holds only numbers, ids, titles and roles
   Proof: a test lists every column of every table against an allowed list and fails on any other text column; it fails on a known bad case (a column `text` added in the test).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
