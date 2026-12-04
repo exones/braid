@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "Finish then hold (the user): 0132 holds after 0132/A merges; 0126 final PR #487 to its merge; 0133 sprinter to its merge request, then the PM hand-off and reset; then state held until the user says go"
+next: "Finish then hold (the user): 0132 holds after 0132/A merges; 0126 final PR #487 to its merge; 0133 merged; then the PM hand-off and reset; then state held until the user says go"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -63,7 +63,7 @@ rows:
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
-  - P53 | 0133 | Live checks in a clean subagent (sprinter) | ready to merge
+  - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | planned
 ---
 # PM plan: Autonomous dev machine
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 08:30Z: the user: merge snowy-chair-1ceo. The PM merged #486 (P53 · 0133) at d57a7211 (main fc90f7b); installed from main, board restarted; skill news to 0132 and 0126; the sprinter runs braid clean. P53 done.
 - 2026-12-05 08:20Z: PM resumed in a fresh session, same thread, from handoffs/2026-12-05T0815Z-finish-then-hold.md; #486 and #487 still open, 0132/A still running; waiting.
 - 2026-12-05 08:15Z: PM context reset on the user's word after 0133: hand-off handoffs/2026-12-05T0815Z-finish-then-hold.md; ## Resuming names it.
 - 2026-12-05 08:10Z: 0133 sprinter: ready to merge #486 at d57a7211 (one bullet in braid-pm "Every check is a clean checker", D0133.1, brief PM-run line added; review clear, CI green). Not run live (skill text): the PM read the diff. Handover snowy-chair-1ceo forwarded to the user.
