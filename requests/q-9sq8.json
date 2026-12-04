@@ -1,0 +1,21 @@
+{
+  "code": "q-9sq8",
+  "item": "0126",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0126 (braid-experimenter: trustworthy measurements and comparisons): strand 0126/A (research) merged into the braid branch; 0126/B is detailed and ready. Hand-off at 42c67af8 on the braid branch; a fresh coordinator session is needed to launch 0126/B.",
+  "words": "thirsty cookie",
+  "by": "coordinator",
+  "thread": "mcp:launch:de9ce707208a9d4eef556fc5fd65c0447b000681dd906402fea5ae57f97383fc",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T15:01:07.152Z",
+      "by": "coordinator"
+    }
+  ]
+}
