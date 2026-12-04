@@ -60,6 +60,8 @@ A target repository needs a `BRAID.md` at its root with the facts the skills rea
 
 Docs that need your go (`AGENTS.md`, `CLAUDE.md`, `BRAID.md`, the skills) are proposed in the report, not edited, unless the brief allows it.
 
+After a context compaction an agent should reread the skill it works under. Add this line to your project's own `AGENTS.md` (or `CLAUDE.md`): "After a context compaction, if you are working under a braid skill (braid, braid-pm, braid-worker, braid-reviewer, braid-researcher, and braid-experimenter once it exists), reread that skill's SKILL.md and every reference file it tells you to read before your next action. Don't act on remembered rules." A compaction summarizes the skills an agent read earlier into a paraphrase, and `AGENTS.md` is loaded again afterwards, so a rule there survives it. Braid 0124 (Changes know their impact) will later add a fuller checklist of what a project's `AGENTS.md` should hold.
+
 Start from the [`braid` template](../.agents/skills/braid/assets/braid-md.md). This repository's own [BRAID.md](../BRAID.md) is an example. Agents keep screenshots and scratch files in `~/.braid/artifacts/`, outside every checkout.
 
 ## braid on a large repo
