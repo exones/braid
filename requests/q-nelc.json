@@ -1,0 +1,25 @@
+{
+  "code": "q-nelc",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #469 at 01f294a4 (0127 Small skill rules: no reflex rebase, ids with names, PM warns about an unplanned queue)?",
+  "context": "Project: braid (the CLI and agent skills). Programme: autonomous dev machine. Fast lane F18, decided by the user on 2026-12-04 from another programme's suggestions.\n\nWhat: three small skill rules. 1) No rebase or merge of main into a PR just to bring it up to date before merging; update only on a conflict, a check that needs the newer base, or a real dependency (braid skill \"Accept and hand over\", braid-pm \"Checking the result live\"). 2) Every braid, strand, request or PR id comes with its short title, strand letters always with the braid number (braid skill \"Talking to the user\", braid-pm \"Titles\"). 3) The PM warns when the next items in its queue are only outlines or plan rows (braid-pm \"The digest\"). Decisions D0127.1-3 recorded.\n\nAlso fixed: a test from 0123 (The test picker suggests, the worker decides) failed every docs-only PR because the picker's docs-only message contains the word \"typecheck\"; it now checks only real step lines.\n\nChecked: independent review (cursor / grok-4.6): the rules match the brief; the only blocking finding was red CI, fixed in one round; re-check of the delta clear. CI green at 01f294a4 (ubuntu, windows). Wording only, nothing to check live.\n\nWhy the user's merge: it changes skills. After the merge the PM installs from main.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "humble puppy",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:469",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T14:54:21.605Z",
+      "by": "pm"
+    }
+  ]
+}
