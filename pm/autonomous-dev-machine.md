@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold: ""
 
-next: "running: 0104/C, 0126/A, F18, F19, F20; next slots: P48 · 0124 (after the SFIL trial reports), P50 · 0125, P51 · 0130 (with 0086 in mind); held braids stay held"
+next: "running: 0104 (D, E, F), 0126/B, fast lane F21 (reread skills after a compaction); next slots: P48 · 0124 (after the SFIL trials), P50 · 0125, P51 · 0130"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 19:30Z: the user: yes to F21 and to the PM merging #473 and #467. Merged #467 (outlines 0124, 0125, 0130; 3fc30d03) and #473 (F20 · 0129 braid new skips numbers used on unmerged branches, CI green at 20ba7b4d; f8d246db); installed from main. T3's "Compact idle threads: before the cache expires" setting discussed: the PM recommends turning it on as a safety net for all Claude threads, keeping braid hand-offs for coordinators and PMs (compaction is lossy for skills). Fast lane F21 "Reread braid skills after a compaction" (a line in AGENTS.md, a recommendation in getting-started) launched; the user merges it.
 - 2026-12-04 18:45Z: the user: merge #469 (humble-puppy-nelc A), conflicts after #472: the PM merged main into it (decisions-history, both kept), CI green at 766efd62, merged (a4ba6692), installed; skill news to 0104, 0126 and the SFIL PM. F20 · 0129: PR #473 ready (cause: uncommitted folders in sibling worktrees; fix reads every worktree); conflicted after #469, the PM merged main (D0129.1 decider set to the user), CI rerunning at 20ba7b4d; merge request to the user. P45 · 0104/C (Size valve) merged into its braid branch (#471); fresh session sent; 0104 continues with D, E, F (the approved order); live check of a real restart before 0104's final PR. Leftovers q2sm, va3r; inbox 120.
 - 2026-12-04 18:15Z: the user merged #472 (F19 · 0128 The Questions panel shows newest first, 106bc325); installed from main, board restarted. Board code only: no skill news.
 - 2026-12-04 18:00Z: P49 · 0126/A (Research: how to compare runs you can trust) merged into the braid branch (#470): 15 proposed rules, result shape faster/slower/same/can't decide; the user's six rules kept (four sharpened), no SFIL lesson contradicted. Leftover hdpx (measurement-matrix helper). Coordinator hand-off at 42c67af8; fresh session sent; it launches 0126/B. Inbox at 119 open leftovers.
