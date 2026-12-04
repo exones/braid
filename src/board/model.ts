@@ -195,6 +195,8 @@ export interface BraidCard {
   readonly programme: string | null;
   /** Open requests this braid's coordinator (or a strand's) put to another braid; they don't ask the user. */
   readonly waits: readonly RequestRow[];
+  /** The size valve's mark (src/board/valve.ts) when the coordinator's thread is long or its context large, or its hand-off is pending; absent otherwise. */
+  readonly long?: string | null;
 }
 
 export interface BoardData {

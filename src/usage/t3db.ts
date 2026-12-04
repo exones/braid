@@ -59,6 +59,10 @@ export interface T3Thread {
   readonly cacheWarm: boolean | null;
   /** The newest turn ran on a prompt cache shorter than 1 hour (its TTL is known). */
   readonly shortCache: boolean;
+  /** The T3 app thread ids its turns name, percent-decoded (`stable`): how the board finds a coordinator's or PM's provider thread. */
+  readonly appIds: readonly string[];
+  /** The time of its newest turn (ms since the epoch), or null when no turn says one. */
+  readonly lastAt: number | null;
 }
 
 /** `capped`: more than the row cap of turns lie in the window, so the oldest are not counted. */
@@ -286,6 +290,8 @@ export function readT3Usage(dbPath: string, since: Date, now: Date): T3Result {
         cacheTtlMs: g.ttl,
         cacheWarm: g.expires === null ? null : g.expires > now.getTime(),
         shortCache: g.ttl !== null && g.ttl < 3_600_000,
+        appIds: [...new Set(g.refs.flatMap((ref) => appThreadIds(ref).map(stable)))],
+        lastAt: g.newest > 0 ? g.newest : null,
       };
     });
     return { threads: threads.sort((a, b) => b.weighted - a.weighted), capped };

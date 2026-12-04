@@ -97,7 +97,8 @@ function renderT3(all: readonly T3Thread[], since: Date, now: Date, top: number,
     total.reasoning += s.tokens.reasoning;
   }
   if (json) {
-    const threads = shown.map((s) => ({ ...s, share: weighted === 0 ? 0 : s.weighted / weighted, heavy: s.contextNow > HEAVY_CONTEXT }));
+    // The app thread ids are the board's lookup key, not part of the report.
+    const threads = shown.map(({ appIds: _ids, ...s }) => ({ ...s, share: weighted === 0 ? 0 : s.weighted / weighted, heavy: s.contextNow > HEAVY_CONTEXT }));
     const doc = { source: T3_SOURCE_LABEL, temporary: true, estimate: true, capped, since: since.toISOString(), until: now.toISOString(), heavyContext: HEAVY_CONTEXT, threads, total: { threads: all.length, turns, tokens: total, weighted } };
     return `${JSON.stringify(doc, null, 2)}\n`;
   }

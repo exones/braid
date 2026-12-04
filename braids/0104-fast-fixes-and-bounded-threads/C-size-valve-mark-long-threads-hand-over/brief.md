@@ -60,21 +60,32 @@ Expected size: about 700 lines in 10 files.
 - Skill text (0104/E).
 - Lengthening the cache TTL (not possible).
 
+## Plan
+
+1. `src/braids/limits.ts`: `thread-items` (whole number, 100 or more, default 3000), `handoff-context` (whole tokens, 1000 or more, default 300000) and `handoff-idle` (minutes, 1 to 59, default 45: below the cache life) join the `limits:` keys; a bad value names its key.
+2. `src/board/t3.ts`: keep `itemCount` of every listed thread as `sizes` (CLI and MCP read share `snapshotOf`).
+3. `src/usage/t3db.ts`: each thread also gives `appIds` (the T3 app thread ids its turns name, stabilised) and `lastAt` (its newest turn); `usage` stays as it is for `braid usage`.
+4. `src/board/valve.ts` (from #438's, reworked): both triggers; the safe moment (the nudge's conditions: not running, no child running, not held or paused, no usage-limit failure; an open request of its own blocks the size trigger only); the memory is `.braid/broke.json` (key `valve <thread>`, one JSON value: when asked, by which trigger, the item count and context then, the newest hand-off then, and when restarted), re-read right before each send; send first, record after. Restart only when a hand-off newer than the ask is on record (coordinator: `braid handoff`'s lookup, exported from `src/commands/handoff.ts`; PM: `pm/<slug>/handoffs/` on its plan ref), the thread is idle, none of its children runs, it isn't held, and the board is signed in to T3 (MCP `t3_thread_send` with `freshContext: true`, `mode: queue`). A thread restarted elsewhere (its context dropped to under half) counts as restarted, so the board never restarts it twice.
+5. The mark on the card (`long` on a braid card and a programme) for either trigger and for a pending hand-off (asked at, missing, waiting for a sign-in); `web/src/App.tsx` shows it.
+6. `src/commands/board.ts`: the valve after the nudger; the usage read cached for a minute; the mark through `Sources`.
+7. Tests in `test/board-valve.test.ts` and `test/limits.test.ts` with a fake runner, a fake MCP client, a fake usage source and a temporary `.braid/`.
+8. `docs/board.md` (a "Long threads" section; the `limits:` keys), `docs/cli.md` if it lists the board's steps, the decisions record.
+
 ## Completion
 
-- [ ] The report says what T3's API allows: where a thread's item count and its context size and cache expiry come from, and whether the board can start a session fresh, with the tool names and the schema or response read
+- [x] The report says what T3's API allows: where a thread's item count and its context size and cache expiry come from, and whether the board can start a session fresh, with the tool names and the schema or response read
   Proof: a `Found:` log entry with what was read, quoted in report.md's Verified section; `assumed:` for anything not seen.
-- [ ] A card whose coordinator or PM thread is past `limits.thread-items` (default 3000) shows the mark with count and limit
+- [x] A card whose coordinator or PM thread is past `limits.thread-items` (default 3000) shows the mark with count and limit
   Proof: board tests at and past the limit, with the default and a `BRAID.md` value; a bad value is refused with the key named.
-- [ ] A coordinator or PM thread at or over `limits.handoff-context` (default 300k), idle for `limits.handoff-idle` (default 45 min) with a warm cache, gets the hand-off message; a cold or unknown cache, a smaller context or a shorter idle doesn't
+- [x] A coordinator or PM thread at or over `limits.handoff-context` (default 300k), idle for `limits.handoff-idle` (default 45 min) with a warm cache, gets the hand-off message; a cold or unknown cache, a smaller context or a shorter idle doesn't
   Proof: one test per case with a fake usage source; a bad value of either key is refused with the key named.
-- [ ] At a safe moment the board sends the hand-off message once per crossing, and never while the thread runs, has a running child, or is held or paused; an open request withholds it for the size trigger only
+- [x] At a safe moment the board sends the hand-off message once per crossing, and never while the thread runs, has a running child, or is held or paused; an open request withholds it for the size trigger only
   Proof: one test per blocking condition (send withheld), one for the open request under each trigger, one for the send, one for no second send, one for a failed send recording nothing, one for a second board skipping what the first recorded; all with a fake T3 runner.
-- [ ] The board starts the thread fresh only after a hand-off newer than its message exists, where T3 allows it; otherwise it only marks and messages
+- [x] The board starts the thread fresh only after a hand-off newer than its message exists, where T3 allows it; otherwise it only marks and messages
   Proof: a test with no newer hand-off (no restart, the mark stays), one with it (`t3_thread_send` with `freshContext: true` and the resume text, through the fake runner); the report names the path taken and why.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
   Proof: report.md in the PR.
