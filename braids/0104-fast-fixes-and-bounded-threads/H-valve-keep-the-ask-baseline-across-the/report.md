@@ -2,7 +2,7 @@
 
 ## What changed
 
-- `src/board/valve.ts`: the first reading of an ask (baseline hand-off and `asked` time) is kept per thread in an in-memory map until the record is written, the thread passed on, it is over the trigger for certain (a safe moment, count and usage known, no trigger on) or 30 minutes pass. A refresh where the thread is running, an agent runs, a request is open or the usage read is missing keeps it. The record's `handoff` and `asked` are those first values.
+- `src/board/valve.ts`: the first reading of an ask (trigger, baseline hand-off, `asked` time) is kept per thread in an in-memory map from the first attempt. It ends only when the record is written, a restart or fresh session is seen, or 30 minutes pass. While it lives and the thread is at a safe moment, the ask is made again whatever the trigger says (the thread answering the ask turns the cache trigger off), so the gate's "sent" is consumed and the record written with the first values. A refresh where the thread is running, an agent runs, a request is open or the usage read is missing keeps it.
 - `test/board-valve.test.ts`: tests (five paths between delivery and "sent": idle, thread running, open request, an agent running, usage read missing) through the real `noticeGate`: refresh 1 is `queued` and delivered at its end, the thread writes its hand-off, refresh 2 gets "sent" from memory; the record holds the earlier baseline and the thread restarts, not "missing".
 - `docs/board.md`: one sentence.
 
@@ -29,10 +29,10 @@ Needs the user: none
 
 ## Verified
 
-- The new tests fail before the fix and pass after: `node --test test/board-valve.test.ts` on 4b85e1a1's valve.ts: 23 pass, 4 fail (running, open request, agent, usage missing); on b89ca5f0's: 22 pass, 5 fail (all five); with the fix: 27 pass, 0 fail. They use `noticeGate` from `src/board/notices.ts`.
-- Gate: `npm run verify` exit 0, 403 tests, 403 pass, 0 fail, 248 s.
+- The new tests fail before the fix and pass after: `node --test test/board-valve.test.ts` on a36674de's valve.ts: 26 pass, 3 fail (the cache cases); on b89ca5f0's: 22 pass, 7 fail (all); with the fix: 29 pass, 0 fail. Seven paths through `noticeGate` (src/board/notices.ts): size idle, running, open request, agent; cache running then idle with recent activity, idle right after delivery, usage read missing.
+- Gate: `npm run verify` exit 0, 405 tests, 405 pass, 0 fail, 243 s.
 
 ## Assumed or not checked
 
 - assumed: the live board behaves as the test's gate does; the PM re-checks live.
-- inferred: a gate delivery that fails keeps the entry (only a record, passing on, trigger off for certain, or 30 minutes drop it); not a separate test.
+- inferred: gate states: a failed delivery or a dropped queue (window open) keeps the entry and the ask is made again at each safe refresh; after 30 minutes without a record the entry expires. A delivery the gate lost for more than 10 minutes sends a second ask (the gate's existing behaviour); not tested.

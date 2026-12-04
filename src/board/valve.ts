@@ -419,7 +419,7 @@ export function valve(opts: ValveOptions): Waker {
    * the thread wrote in between, and `asked` would postdate it, so no hand-off would ever count as newer. So the first reading of
    * an ask is kept until the ask is recorded (or no longer wanted), for as long as the gate can still answer "sent" (at most 30 minutes).
    */
-  const asking = new Map<string, { baseline: string | null; asked: Date; since: number }>();
+  const asking = new Map<string, { trigger: Trigger; baseline: string | null; asked: Date; since: number }>();
   return async ({ root, good }, at, warn) => {
     let lim: ValveLimits;
     try {
@@ -439,12 +439,18 @@ export function valve(opts: ValveOptions): Waker {
         found = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
         return pending(rec) && isNewer(found, rec);
       };
-      const step = await stepOf(w, rec, lim, at, client !== null, newer);
-      // The first reading survives every refresh the ask can't be made in (the thread is running, an open request, no usage read
-      // for a refresh): it goes when the ask is recorded or the thread passed on, or when it is over the trigger for certain (a safe
-      // moment, the count and the usage both known, and no trigger on), or on expiry.
-      if (pending(rec) || (step !== null && step.do !== "ask") || (step === null && w.unsafe.size === null && w.unsafe.cache === null && w.items !== null && w.usage !== null)) {
+      let step = await stepOf(w, rec, lim, at, client !== null, newer);
+      // The ask the gate accepted (queued or delivered) is owed its record: its first reading is kept through every refresh, and
+      // while the thread is at a safe moment the ask is made again, however the trigger stands (the thread answering the ask is what
+      // turns the cache trigger off) so the gate's "sent" is consumed and the record written. It ends by the record, by a restart
+      // or a fresh session seen, or by expiry.
+      let owed = asking.get(w.thread);
+      if (owed !== undefined && (pending(rec) || (step !== null && step.do !== "ask") || at.getTime() - owed.since >= ASK_MEMORY_MS)) {
         asking.delete(w.thread);
+        owed = undefined;
+      }
+      if (step === null && owed !== undefined && !pending(rec) && w.unsafe[owed.trigger] === null) {
+        step = { do: "ask", trigger: owed.trigger };
       }
       const who = w.kind === "pm" ? `the PM of ${w.who}` : `the ${w.who} coordinator`;
       try {
@@ -465,7 +471,7 @@ export function valve(opts: ValveOptions): Waker {
           let take = asking.get(w.thread);
           if (take === undefined || at.getTime() - take.since >= ASK_MEMORY_MS) {
             const first = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
-            take = { baseline: first, asked: (opts.clock ?? (() => new Date()))(), since: at.getTime() };
+            take = { trigger: step.trigger, baseline: first, asked: (opts.clock ?? (() => new Date()))(), since: at.getTime() };
             asking.set(w.thread, take);
           }
           const { baseline, asked } = take;

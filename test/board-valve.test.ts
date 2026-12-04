@@ -503,15 +503,19 @@ test("the valve's records live in the alarm clock under valve <thread>; a broken
  * valve sees it working (or otherwise not at a safe moment, or without a usage read); the ask is answered "sent" from the gate's
  * memory only at a later refresh. The record must hold the baseline and time of the first reading.
  */
-const THROUGH_THE_GATE: [string, { first: World; between: World[]; usageFirst?: any; usageBetween?: any }][] = [
-  ["idle between delivery and sent", { first: { items: 3500 }, between: [{ items: 3500 }] }],
-  ["the thread is running", { first: { items: 3500 }, between: [{ items: 3500, coordinator: "running" }, { items: 3500, coordinator: "running" }] }],
-  ["an open request", { first: { items: 3500 }, between: [{ items: 3500, request: true }] }],
-  ["an agent runs", { first: { items: 3500 }, between: [{ items: 3500, child: true }, { items: 3500 }] }],
-  ["no usage read for a refresh (cache trigger)", { first: { items: 2000 }, usageFirst: usage(400_000, true, 50), between: [{ items: 2000 }], usageBetween: null }],
+type Phase = { w: World; use?: (when: Date) => any };
+const hot = (idleMin: number) => (when: Date) => usage(400_000, true, idleMin, when);
+const GATE_CASES: [string, { first: Phase; between: Phase[] }][] = [
+  ["size, idle between delivery and sent", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500 } }] }],
+  ["size, the thread is running", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500, coordinator: "running" } }, { w: { items: 3500, coordinator: "running" } }, { w: { items: 3500 } }] }],
+  ["size, an open request", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500, request: true } }, { w: { items: 3500 } }] }],
+  ["size, an agent runs", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500, child: true } }, { w: { items: 3500 } }] }],
+  ["cache, the thread runs, then is idle with recent activity (the trigger is off)", { first: { w: { items: 2000 }, use: hot(50) }, between: [{ w: { items: 2000, coordinator: "running" }, use: hot(0) }, { w: { items: 2000 }, use: hot(1) }] }],
+  ["cache, idle with recent activity right after the delivery", { first: { w: { items: 2000 }, use: hot(50) }, between: [{ w: { items: 2000 }, use: hot(1) }] }],
+  ["cache, no usage read for a refresh", { first: { w: { items: 2000 }, use: hot(50) }, between: [{ w: { items: 2000 }, use: () => null }, { w: { items: 2000 }, use: hot(2) }] }],
 ];
-for (const [name, c] of THROUGH_THE_GATE) {
-  test(`through the real notice gate, ${name}: the first ask is queued; the record keeps the baseline and time of its first reading and the thread restarts`, async () => {
+for (const [name, c] of GATE_CASES) {
+  test(`through the real notice gate, ${name}: the record keeps the baseline and time of the first reading and the thread restarts`, async () => {
     const { noticeGate } = await load("../../dist/board/notices.js");
     const root = repo();
     const sent: string[] = [];
@@ -521,11 +525,12 @@ for (const [name, c] of THROUGH_THE_GATE) {
     }, { flushAfterMs: 0 });
     let newest: string | null = "2026-12-01T0900Z-after-A.md";
     let clock = T0;
-    let use: any = c.usageFirst ?? null;
+    let use: any = null;
     const step = V.valve({ t3: gate.run, clock: () => clock, mcp: () => mcp().client, limits: () => LIM, usage: () => use, handoffs: { coordinator: () => Promise.resolve(newest), pm: () => Promise.resolve(null) } });
-    const refresh = async (when: Date, w: World): Promise<void> => {
+    const refresh = async (when: Date, p: Phase): Promise<void> => {
       clock = when;
-      const { board: b, t3, sig } = board(w);
+      use = p.use?.(when) ?? null;
+      const { board: b, t3, sig } = board(p.w);
       await step({ root, good: { board: b, t3, sig } }, when, () => undefined);
       await gate.flush(when);
     };
@@ -533,18 +538,17 @@ for (const [name, c] of THROUGH_THE_GATE) {
     assert.equal(sent.length, 1, "the ask was delivered at the end of the first refresh");
     assert.equal(V.readValve(root)[CO], undefined, "the queued answer records nothing");
     newest = "2026-12-04T1000Z-limit.md"; // the thread writes its hand-off after the ask
-    use = c.usageBetween === undefined ? use : c.usageBetween;
     let n = 1;
-    for (const w of c.between) {
-      await refresh(at(n++ * 0.5), w);
+    for (const p of c.between) {
+      await refresh(at(n++ * 0.5), p);
     }
-    use = c.usageFirst ?? null;
-    await refresh(at(n), { items: c.first.items ?? 3500 });
     assert.equal(sent.length, 1, "one ask only");
     const rec = V.readValve(root)[CO];
+    assert.ok(rec !== undefined, "the ask is recorded once the gate answers sent");
     assert.equal(rec.handoff, "2026-12-01T0900Z-after-A.md", "the baseline is the file before the ask, not the hand-off written after it");
     assert.equal(rec.asked, T0.toISOString());
-    await refresh(at(n + 2), { items: c.first.items ?? 3500 });
+    const last = c.between.at(-1) as Phase;
+    await refresh(at(n + 2), last);
     assert.equal(V.readValve(root)[CO].missing, null, "the new hand-off counts as newer");
     assert.notEqual(V.readValve(root)[CO].fresh, null, "restarted");
   });
