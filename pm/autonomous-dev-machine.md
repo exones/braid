@@ -3,11 +3,11 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 3
+limit: 1
 state: running
 hold: ""
 
-next: "running: 0104 (D, E, F), 0126/B, fast lane F21 (reread skills after a compaction); next slots: P48 · 0124 (after the SFIL trials), P50 · 0125, P51 · 0130"
+next: "limit 1 (SFIL is the priority): 0104 runs (E, F, final PR); 0126 held at a clean point; then 0126, then P48 · 0124, P50 · 0125, P51 · 0130"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -59,7 +59,7 @@ rows:
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | planned
   - P48 | 0124 | Changes know their impact | planned
-  - P49 | 0126 | Experiment runner skill (braid-experimenter) | running
+  - P49 | 0126 | Experiment runner skill (braid-experimenter) | planned
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
 ---
@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 20:20Z: the user: "Limit your work to 1 braid at a time. Now SFIL is priority." Limit set to 1. PM's choice: 0104 (Fast fixes and bounded threads) continues (usage fix, two strands left); 0126 (braid-experimenter) held (braid pause --hold), finishing 0126/C only if its worker already runs. Fast lane F21 (tiny, running) finishes. Idea m0fi noted: programme priorities and dependencies between braids.
 - 2026-12-04 20:10Z: P45 · 0104/D (Item times) merged into the braid branch (#475; `braid times`; most items lack launch and handover records). Hand-off at e4dc628b; fresh session sent; next 0104/E, 0104/F, then the final PR. Leftover b4fs; inbox 121 (sweep due, the user's call, to raise in the next digest).
 - 2026-12-04 20:00Z: SFIL PM: everix had the compaction rule in AGENTS.md and CLAUDE.md since its #1804 (2026-12-02); its PR #1832 adds braid-experimenter and "Don't act on remembered rules." (merged by that PM under the user's free-autonomy go for everix main).
 - 2026-12-04 19:50Z: P49 · 0126/B (The braid-experimenter skill and how items load it) merged into the braid branch (#474, deep review, one fix round, CI green). Hand-off at 38f796d5; fresh session sent; next 0126/C (Docs), then the final PR to the PM.
