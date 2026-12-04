@@ -1,0 +1,26 @@
+{
+  "code": "q-uwrm",
+  "item": "0104",
+  "kind": "plan",
+  "text": "0104/C (Size valve) adjusted plan: approve before its worker launches",
+  "context": "Project braid, programme autonomous-dev-machine. Braid 0104 (Fast fixes and bounded threads) resumes with strand 0104/C (Size valve), urgently. The user decided on 2026-12-04 that the board's valve must also act on prompt cache: a coordinator or PM thread with a large context (about 300k tokens) idle for about 45 minutes gets the hand-off message while its cache is still warm, then continues in a fresh context; an open request it asked doesn't block this. Adjusted plan: one strand 0104/C, tier L, about 700 lines (was 450): size trigger and cache trigger, a restart only after a hand-off newer than the board's message (avoids #438's review finding 3), a cold cache doesn't trigger. 0104/C and 0104/D start from #438's code as reference; 0104/E gains \"hand off before a known long wait\" and tool timeouts. Before the launch, main is merged into the braid branch (124 commits behind; 0104/C needs braid usage's T3 reader and braid handoff). Reviewer: cursor / grok-4.6 / high, deep. Approval unblocks the main merge and 0104/C's worker launch.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "salty lantern",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T14:15:27.163Z",
+      "by": "coordinator"
+    }
+  ]
+}
