@@ -14,8 +14,8 @@ These are the commands `braid help` lists, in its order.
 | --- | --- |
 | `braid list [--open]` | List braids and their strands in run order: id, status, order and title, then `Inbox: <open> leftovers, <ideas> ideas` (counts only, from the local refs). `--open`: every braid that is not Done, on any branch, with the start of its goal (`--no-fetch` skips the fetch). |
 | `braid view <id> [--links]` | Show a braid (`0002`) or a strand (`0002/A`): fields, report, logs, strands and its brief. `--links` adds `Linked from:`, the open braids whose `related` names this braid. |
-| `braid new <title>` | Create a braid with the next free number (`--related` sets its related braids). |
-| `braid strand new <braid> <title>` | Create a strand with the next free letter. |
+| `braid new <title>` | Create a braid with the next free number: above every number in the working tree, in every worktree of the repository (committed or not), and in the history of every local and remote-tracking branch after a fetch. A folder in another clone that is neither committed nor pushed is not seen (`--related` sets its related braids). |
+| `braid strand new <braid> <title>` | Create a strand with the next free letter, free in the same sense as for `braid new`. |
 | `braid title <id> --role <role>` | Print the thread title for an item: `<emoji> <repo> <id> <role>: <title>` (role `coordinator`, `worker`, `review` or `research`). It reads the item as `braid view` does, so a braid that exists only on its braid branch has a title. |
 | `braid handoff <number>` | Print the newest hand-off (`braids/<number>/handoffs/<UTC time>-<moment>.md`) of a braid from wherever it lives (its braid branch, else the working tree), after a first line `Read from: <branch>  <path>`. A fresh coordinator session runs it from the main checkout, where the file is not on disk ([the hand-off](../.agents/skills/braid/references/handoff.md)). |
 | `braid edit <id>` | Change `--status`, `--title`, `--labels`, `--dep`, `--related`, `--order`, `--delivery`, `--autonomy` (`none` clears a list, the order or the preset). |

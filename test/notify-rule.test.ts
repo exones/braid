@@ -281,7 +281,7 @@ test("a programme lists its braids' requests that are the user's and is in Needs
   // A story's own request and the PM's on the same item both show.
   const sig = { now: NOW, requests: new Map([["0001", named("0001", "q-aaaa", "red fox", "decision", 3)]]), asks: new Map([["0001", named("0001", "q-bbbb", "blue owl", "action", 1, { by: "pm", thread: PM })]]), alarm: () => null, plans: [plan()] };
   const [both] = model.toBoard("agento", [braid()], gh(), t3(), sig).programmes;
-  assert.deepEqual(both.requests.map((r: any) => r.need.code), ["q-aaaa", "q-bbbb"]);
+  assert.deepEqual(both.requests.map((r: any) => r.need.code), ["q-bbbb", "q-aaaa"], "newest first");
 });
 
 test("a programme's need box leads with who asks", () => {

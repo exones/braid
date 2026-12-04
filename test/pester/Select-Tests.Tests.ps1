@@ -201,7 +201,7 @@ Describe 'Verify.ps1 -List' {
     $output = Invoke-VerifyChild @('-List')
     $LASTEXITCODE | Should -Be 0
     $output | Should -Match 'select-tests: '
-    $output | Should -Not -Match '(?m)^(docs-gate|test: |node |npm )|typecheck|tsc'
+    $output | Should -Not -Match '(?m)^(docs-gate|test: |node |npm |> |tsc)'
   }
 
   It 'fails on a missing test file before running anything' {

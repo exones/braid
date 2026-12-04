@@ -146,7 +146,7 @@ export interface StrandCard {
   readonly pm: PmLine | null;
   /** The PM's oldest open request of its own on this item (`--by pm`). */
   readonly pmAsk: Need | null;
-  /** Every open request of this strand that asks the user, the coordinator's and the PM's, a handover included, oldest first; the card shows the oldest question (0084/C). */
+  /** Every open request of this strand that asks the user, the coordinator's and the PM's, a handover included, newest first; the card shows the newest question (0084/C). */
   readonly asks: readonly Need[];
   /** The sibling strands it is parked behind (`0078/M`): In Progress, nobody on it, nothing asked, and they aren't Done; null otherwise. */
   readonly waitingOn: string | null;
@@ -189,7 +189,7 @@ export interface BraidCard {
   readonly pm: PmLine | null;
   /** The PM's oldest open request of its own: on the braid itself, else the first strand's. */
   readonly pmAsk: Need | null;
-  /** Every open request of this braid itself (a strand's are on the strand) that asks the user, the coordinator's and the PM's, a handover included, oldest first; the card shows the oldest question (0084/C). */
+  /** Every open request of this braid itself (a strand's are on the strand) that asks the user, the coordinator's and the PM's, a handover included, newest first; the card shows the newest question (0084/C). */
   readonly asks: readonly Need[];
   /** The slug of the programme whose plan lists this braid (the 🧭 tag); null for none. */
   readonly programme: string | null;
@@ -253,7 +253,7 @@ export interface ItemDetail {
   readonly pm: PmLine | null;
   /** The PM's oldest open request of its own on this item (`--by pm`). */
   readonly pmAsk: Need | null;
-  /** Every open request of this item that asks the user, the coordinator's and the PM's, a handover included, oldest first; the card shows the oldest question (0084/C). */
+  /** Every open request of this item that asks the user, the coordinator's and the PM's, a handover included, newest first; the card shows the newest question (0084/C). */
   readonly asks: readonly Need[];
   readonly brief: string;
   readonly report: string | null;
@@ -305,7 +305,7 @@ export interface Signals {
   readonly requests: ReadonlyMap<string, Request>;
   /** The PM's own open requests on an item (`by: pm`), by item id, the newest of each. Absent: none. */
   readonly asks?: ReadonlyMap<string, Request>;
-  /** Every open request on an item, of both askers, oldest first. Absent: those of `requests` and `asks`. */
+  /** Every open request on an item, of both askers (the board orders them itself). Absent: those of `requests` and `asks`. */
   readonly open?: readonly Request[];
   /** The open requests addressed to another braid's coordinator, which aren't the user's: the asking braid's card shows them. Absent: none. */
   readonly waits?: readonly Request[];
@@ -372,7 +372,7 @@ export interface Derived {
   readonly pm: PmLine | null;
   /** The PM's oldest open request of its own on this item (`--by pm`). */
   readonly pmAsk: Need | null;
-  /** Every open request of the item that asks the user, oldest first. */
+  /** Every open request of the item that asks the user, newest first. */
   readonly asks: readonly Need[];
   /** As `StrandCard.waitingOn`; null for a braid. */
   readonly waitingOn: string | null;
@@ -442,7 +442,7 @@ function activityOf(agents: readonly T3Thread[], pr: PullRequest | null): Activi
 
 /** What an item's open requests make of its card: the ones asking the user, and the quiet line of one the PM has. */
 interface Asking {
-  /** Every request that asks the user, oldest first by when it reached them. */
+  /** Every request that asks the user, newest first by when it reached them. */
   readonly user: readonly Need[];
   /** The newest the PM forwarded through its programme, else the newest still with the PM; only while none of the coordinator's asks the user. */
   readonly pm: PmLine | null;
@@ -478,13 +478,13 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
       user.push(needOfRequest(r, sig.now, routed, t3, blocks));
     }
   }
-  user.sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
+  user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
   const pm = asked ? null : away !== undefined ? forwardedLine(away, sig.now) : toPm !== undefined ? pmLine(toPm, sig.now) : null;
   return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm") };
 }
 
 /**
- * The lane and need of the requests that ask: any request but a handover is Needs You with the oldest, whatever handover is
+ * The lane and need of the requests that ask: any request but a handover is Needs You with the newest, whatever handover is
  * open beside it; a handover alone is To Review (D46, amended by D124). Null when none asks.
  */
 function headline(user: readonly Need[]): Own | null {
@@ -572,7 +572,7 @@ function withStalls(own: Own | null, s: Stalls): Own | null {
 
 /**
  * An item's lane, first match winning: Done (its status as `statusOf` reads it: a merged PR, or an old stored
- * Done; an open request stays as its need there, so no question is lost); an open request other than a `review` is Needs You with the oldest one's text,
+ * Done; an open request stays as its need there, so no question is lost); an open request other than a `review` is Needs You with the newest one's text,
  * an open `review` request beside it or not; an open `review` request alone is To Review; an agent's
  * pending question is Needs You `question`; an item accepted at its open PR's head (`accepted`) waits for the
  * merge, To Review; a broke alarm (`checks failed`, `stalled`, after ten minutes) is Needs You with its reason;
