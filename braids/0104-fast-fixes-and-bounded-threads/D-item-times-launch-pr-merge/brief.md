@@ -41,13 +41,17 @@ Expected size: about 250 lines in 4 files.
 
 ## Completion
 
-- [ ] A command prints per item the launch, PR-opened and merged times and the spans between them, and names a time it has no record for
+- [x] A command prints per item the launch, PR-opened and merged times and the spans between them, and names a time it has no record for
   Proof: tests with faked records and `gh` for a full item, an unlaunched one, an open PR and a braid with strands; each fails if a span is wrong.
-- [ ] Its output on this repository's merged braids is in the report, with what the records lack
+- [x] Its output on this repository's merged braids is in the report, with what the records lack
   Proof: the command and a few lines of its output under report.md's Verified; the missing data listed.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+New `src/commands/times.ts` (from #438's, extended): `braid times [<id>] [--since <date>]`, dispatched like `decisions`. Items come from the lifecycle `started` events and from `gh pr list` (one call); the first handover is the item's earliest request with a PR (`loadRecord`). One line per item, a braid with indented strands and a total. Tests with faked lifecycle, requests and `gh`; docs/cli.md row and the help line.
