@@ -79,7 +79,7 @@ test("strand rows carry the live lane, not the stored status", () => {
 test("each reason has its icon and a hover text", () => {
   const kind = (id: string) => marks.strandMarks(strand(id)).reasons.map((r) => r.kind);
   assert.deepEqual(kind("0003/A"), ["question"]); // the agent's pending question
-  assert.deepEqual(kind("0004/B"), ["question"]); // a question request
+  assert.deepEqual(kind("0004/B"), ["ask"]); // the newest of its three open requests is the PM's ask
   assert.deepEqual(kind("0002/B"), ["checks"]);
   assert.deepEqual(kind("0004/A"), ["stalled"]);
   assert.deepEqual(kind("0003/B"), ["ask"]); // a decision request; the ask label adds no second flag
@@ -98,8 +98,8 @@ test("an ask label without a request is only a flag; it never moves the lane", (
 
 test("the request line carries its text, age and strand", () => {
   const need = strand("0004/B").need as Need;
-  assert.equal(need.text, "Which rounding rule should refunds use, half-up or banker's?");
-  assert.equal(marks.ageText(need), "asked 35 min ago");
+  assert.equal(need.text, "The PM asks you to: install the runner on the build machine", "the newest of its three open requests");
+  assert.equal(marks.ageText(need), "asked 8 min ago");
   assert.equal(marks.ageText(strand("0002/B").need as Need), "for 14 min");
   assert.equal(marks.ageText(strand("0001/B").need as Need), "asked 2 h ago");
   assert.equal(strand("0001/B").need?.text, "Merge PR #12");
@@ -117,7 +117,7 @@ test("with Details off the text moves into the icon's tooltip", () => {
   // 0004/B has three open requests: the icon counts them and its tooltip lists each.
   const several = marks.strandMarks(strand("0004/B"), false).reasons[0];
   assert.equal(several?.count, 3);
-  assert.deepEqual(several?.tooltip.split("\n"), ["q-d004 Which rounding rule should refunds use, half-up or banker's? — asked 35 min ago", "q-d008 Does a refund of a partly paid order go to the card or to credit? — asked 20 min ago", "q-d009 The PM asks you to: install the runner on the build machine — asked 8 min ago"]);
+  assert.deepEqual(several?.tooltip.split("\n"), ["q-d009 The PM asks you to: install the runner on the build machine — asked 8 min ago", "q-d008 Does a refund of a partly paid order go to the card or to credit? — asked 20 min ago", "q-d004 Which rounding rule should refunds use, half-up or banker's? — asked 35 min ago"]);
   assert.equal(marks.strandMarks(strand("0001/B"), false).review, "Merge PR #12 — asked 2 h ago");
   assert.equal(marks.cardMarks(card("0001"), false).review, "Merge PR #12 — strand 0001/B · asked 2 h ago");
 });
