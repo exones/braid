@@ -31,6 +31,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 - Reviewing one item's PR: [braid-reviewer](.agents/skills/braid-reviewer/SKILL.md), only in a reviewer thread a coordinator launched.
 - Answering one research question with checked evidence: [braid-researcher](.agents/skills/braid-researcher/SKILL.md), only as a researcher subagent a coordinator or worker launched, or as the method a spike worker follows.
 - Ordinary questions and small direct edits need no skill.
+- After a context compaction, if you are working under a braid skill (braid, braid-pm, braid-worker, braid-reviewer, braid-researcher, and braid-experimenter once it exists), reread that skill's SKILL.md and every reference file it tells you to read before your next action. Don't act on remembered rules.
 - Items, tiers, branches and merges: [the workflow](.agents/skills/braid/references/workflow.md).
 - Using the skills in other projects: [docs/getting-started.md](docs/getting-started.md).
 - Decisions and their reasons: [docs/decisions.md](docs/decisions.md). Later stages: [docs/roadmap.md](docs/roadmap.md).

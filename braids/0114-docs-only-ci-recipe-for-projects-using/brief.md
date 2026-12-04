@@ -2,7 +2,7 @@
 id: '0114'
 title: "Docs-only CI recipe for projects using braid"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

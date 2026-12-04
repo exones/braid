@@ -118,7 +118,7 @@ const svg = { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke:
 
 function ReasonMark({ kind, tooltip, count }: { kind: string; tooltip: string; count?: number }) {
   if (count !== undefined) {
-    // Several questions, Details off: the ? icon with their count, whichever the oldest is.
+    // Several questions, Details off: the ? icon with their count, whichever is newest.
     return (
       <Icon tip={tooltip} className="relative rounded-full bg-amber-500 text-[11px] font-bold text-white">
         ?<sup aria-hidden className="absolute -top-1.5 left-2.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-amber-500 bg-white px-0.5 text-[9.5px] text-slate-900">{count}</sup>
@@ -301,7 +301,7 @@ const mergeInBox = (asks: readonly Need[]): boolean => asks.some((n) => n.kind =
 
 /**
  * What one item's open requests say on a card (0084/C): a handover's line with its Merge button above the questions, the
- * oldest question, then "+N more" with the other names, which opens the Requests tab. `need` is what the card shows (on a braid
+ * newest question, then "+N more" with the other names, which opens the Requests tab. `need` is what the card shows (on a braid
  * card with the strand it is of and how many more strands ask); `asks` are that item's requests.
  */
 function ItemNeeds({ id, need, asks, merge, braid = false, className = "" }: { id: string; need: Need; asks: readonly Need[]; merge: MergeInfo | null; braid?: boolean; className?: string }) {
@@ -695,6 +695,15 @@ export function MergeButton({ id, merge }: { id: string; merge: MergeInfo | null
 }
 
 /** The warning style of the mockups (`#warn`): a coordinator on another model than BRAID.md names. */
+/** The size valve's mark (docs/board.md, "Long threads"): the coordinator's or PM's thread is long, its context large, or its hand-off pending. */
+function LongThread({ text }: { text: string }) {
+  return (
+    <div role="status" data-long-thread title="At a safe moment the board asks this thread for its hand-off, then starts it again in a fresh context" className="mt-1.5 rounded-md border-l-[3px] border-violet-500 bg-violet-50 px-1.5 py-1 text-[12.5px] leading-snug text-violet-900">
+      <span aria-hidden>🧵</span> {text}
+    </div>
+  );
+}
+
 function Warn({ children }: { children: ReactNode }) {
   return <div role="status" className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] leading-snug text-amber-900">{children}</div>;
 }
@@ -1054,6 +1063,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
         </div>
       )}
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
+      {(braid.long ?? null) !== null && <LongThread text={braid.long ?? ""} />}
       <div className="mt-2 flex min-h-6 items-center justify-end gap-1.5">
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
         <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" ? braid.start : null} onLaunched={setLaunched} />
@@ -1423,13 +1433,13 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
 
 /** The details' banner with several open requests of the coordinator: each of them, then one closing sentence (0084/C). */
 function SeveralAsks({ asks }: { asks: readonly Need[] }) {
-  const oldest = asks[0];
-  if (asks.length < 2 || oldest === undefined) {
+  const newest = asks[0];
+  if (asks.length < 2 || newest === undefined) {
     return null;
   }
   return (
-    <div className={`my-3.5 max-w-[75ch] rounded-lg border-l-[3px] px-3.5 py-2.5 ${toneOf(asks.find((n) => n.kind !== "review") ?? oldest)}`}>
-      <b className="block text-xs uppercase tracking-wide">Needs you · {asks.length} open · oldest {ageText(oldest).replace(/^asked | ago$/g, "")}</b>
+    <div className={`my-3.5 max-w-[75ch] rounded-lg border-l-[3px] px-3.5 py-2.5 ${toneOf(asks.find((n) => n.kind !== "review") ?? newest)}`}>
+      <b className="block text-xs uppercase tracking-wide">Needs you · {asks.length} open · newest {ageText(newest).replace(/^asked | ago$/g, "")}</b>
       {asks.map((n) => (
         <div key={n.code} className="border-b border-black/10 py-1.5">
           {n.code !== undefined && <CodeChip code={n.handle ?? n.code} />}{" "}<BlockLine blocks={n.blocks} act={n.act} /> <span className="text-[11px] text-slate-500">· {ageText(n)}</span>
@@ -2059,11 +2069,11 @@ export function goProgramme(key: string): void {
   }
 }
 
-/** Needs you first (oldest ask first, across projects), then Working in project order, then slug. */
+/** Needs you first (newest ask first, across projects), then Working in project order, then slug. */
 function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[] } {
   const live = list.filter((p) => p.section !== null);
-  const oldest = (p: TaggedProgramme): string => [p.need?.since, ...asked(p).map((f) => f.need.since)].filter((s) => s != null).sort()[0] ?? "";
-  const needs = live.filter((p) => p.section === "needs").sort((a, b) => oldest(a).localeCompare(oldest(b)));
+  const newest = (p: TaggedProgramme): string => [p.need?.since, ...asked(p).map((f) => f.need.since)].filter((s) => s != null).sort().pop() ?? "";
+  const needs = live.filter((p) => p.section === "needs").sort((a, b) => newest(b).localeCompare(newest(a)));
   const working = live.filter((p) => p.section === "working").sort((a, b) => (order.get(a.project) ?? 0) - (order.get(b.project) ?? 0) || a.slug.localeCompare(b.slug));
   return { needs, working };
 }
@@ -2132,8 +2142,8 @@ function optionLines(text: string): { head: string; options: string[] } {
   return { head: parts[0] ?? "", options: parts.slice(1) };
 }
 
-/** The requests of a programme's braids that are the user's, forwarded or not, oldest first. */
-const asked = (p: TaggedProgramme) => [...p.forwards, ...p.requests].sort((a, b) => (a.need.since ?? "").localeCompare(b.need.since ?? ""));
+/** The requests of a programme's braids that are the user's, forwarded or not, newest first. */
+const asked = (p: TaggedProgramme) => [...p.forwards, ...p.requests].sort((a, b) => (b.need.since ?? "").localeCompare(a.need.since ?? ""));
 
 /** A programme's needs: each of the PM's requests with its options, or the stall with what the board saw; then its braids' requests. */
 function ProgrammeNeed({ p }: { p: TaggedProgramme }) {
@@ -2227,6 +2237,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.error === null && p.hold === null && <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>}
+      {(p.long ?? null) !== null && <LongThread text={p.long ?? ""} />}
       <div className="mt-2 flex flex-wrap gap-1">
         <PmThread p={p} />
         <OnlyThese p={p} />
