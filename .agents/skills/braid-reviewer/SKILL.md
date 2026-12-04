@@ -44,6 +44,8 @@ The list:
 
 **Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
+For an item labelled `experiment`, judge the comparison by [braid-experimenter](../braid-experimenter/SKILL.md): a verdict that breaks it (no A/A run, a verdict the noise doesn't allow, an equality check not shown to compare anything) is blocking.
+
 **Decided:** for each `Decided:` entry of the item (`braid decisions <number>`), say whether it is within the preset; one that isn't goes under Needs the user with its case.
 
 **Needs the user:** judge the change against the [stop cases](../braid/references/stop-cases.md) yourself, not from the worker's report, and give the evidence (file and line, or command output) for each case you name. The user reads this line without the rest of the review: say what it is about, then what is needed.

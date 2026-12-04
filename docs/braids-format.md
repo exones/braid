@@ -53,7 +53,7 @@ braid tracks braids from the command line.
 | `id` | yes | `0002` for a braid, `0002/A` for a strand. It must match the folder. |
 | `title` | yes | Text. |
 | `status` | yes | `Outline`, `To Do`, `In Progress` or `Done`. Since 0075 braid writes only `Outline` and `To Do` itself (`braid new`, `braid edit`); an item reads `In Progress` from its `started` event and `Done` from its merged PR ([lifecycle](#lifecycle)). A stored `In Progress` or `Done`, written by hand (`braid edit --status`), by a worker, or by an older braid, still counts. |
-| `labels` | no | A list of text. |
+| `labels` | no | A list of text. The skills set `kind:` (`story`, `task`, `spike`) and `tier:` (`S`, `M`, `L`), which pick the role's model in `BRAID.md` `models`, plus `ui` for new or noticeably changed user-facing UI, `experiment` for an item whose proof is a measurement or comparison (`braid launch` then tells its worker and reviewer to also load the braid-experimenter skill) and `ask:<key>` for each stop case the plan already shows. Other labels are free text. |
 | `dependencies` | no | A list of braid or strand ids (`0001`, `0002/A`). |
 | `related` | no, braids only | A list of braid ids (`0025`): open braids this one overlaps, takes a decision from, or splits work with (the brief's "Already decided" says which). Stored only in the brief that makes the link; `braid view` and `braid list --open` show it, and `braid view --links` shows the other side as `Linked from:`. It never orders work: `braid next` and `braid start` read only `dependencies`. A strand can't set it, and a braid can't name itself. |
 | `order` | no | A whole number: the run order among a braid's strands. Strands without one run last, by letter. |
