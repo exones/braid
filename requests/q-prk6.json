@@ -10,12 +10,19 @@
   "to": "pm",
   "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
   "doneWhen": "answered",
-  "eta": null,
+  "eta": "2026-12-05T19:54:53.689Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-04T19:54:15.827Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-04T19:54:53.689Z",
+      "by": "pm",
+      "text": "2026-12-05T19:54:53.689Z",
+      "reason": "slot comes after 0104 (Fast fixes and bounded threads) and 0126 (braid-experimenter) merge into main"
     }
   ]
 }
