@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold: ""
 
-next: "0104/C (size valve, cache-aware) plan to the PM; experimenter braid plan; then F18 small skill fixes on the user's go"
+next: "0104/C worker (approved); experimenter plan; fast lane F18 (no rebase, ids with names, PM queue warning, questions newest first) on the user's go"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -60,6 +60,7 @@ rows:
   - P47 | 0115 | The board paces work to the weekly usage limit | planned
   - P48 | 0124 | Changes know their impact | planned
   - P49 | - | Experiment runner skill (braid-experimenter) | running
+  - P50 | 0125 | Autonomy at every level | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -203,6 +204,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 16:00Z: the user: record "Autonomy at every level" (outline P50 · 0125, on PR #467): PM and coordinator use the same presets; levels package, BRAID.md (autonomy, main), programme (pm, braids), brief; defaults coordinator steady, PM steady, continue no. PM approved 0104/C's adjusted plan (salty-lantern-uwrm A: cache trigger 300k tokens, 45 min idle, warm cache only; restart only after a newer hand-off). Fast lane F18 gains: the Questions panel shows newest first (the user).
 - 2026-12-04 15:40Z: the SFIL PM (on the user's word): impact is also assessed at planning; the hand trial extended to two more everix braids being planned (0048 retention cleaner, 0044 determinism checks), each with an "Impact estimate" in its plan before approval; their trial reports come here. Outline 0124 (PR #467) updated. The experiment lessons (19) forwarded to P49's coordinator.
 - 2026-12-04 15:15Z: the user: the usage loss from cold caches is grave, start now; the experimenter, start planning. P45 · 0104 resumed (braid resume 0104), Go to its coordinator: 0104/C first, extended to hand off large idle threads (~300k, ~45 min idle) before the 1-hour sliding cache expires; plan to the PM first. P49 experimenter coordinator launched (plan only, research step first; thread mcp:launch:de9ce707). Asked the SFIL PM for its experiment lessons. Programme state running for these two; the other five braids stay held (braid pause each). Autonomy levels: mock-ups pending with the user.
 - 2026-12-04 09:40Z: the user reviewed the SFIL PM's 13 raw skill suggestions. Decided: impact per strand or story (only affected areas, or one line "no impact"), summed into the braid's Completion boxes that shape closing strands; impact boxes are routine, decided by the coordinator or PM, not the user; reuse existing entities; areas defined per project in AGENTS.md, with a docs checklist of what AGENTS.md should contain. Outline P48 · 0124 "Changes know their impact" (PR #467). Hand trial on everix 0019 (Client A collateral on CSA): rules sent to the SFIL PM, confirmed; its trial report comes here. Dropped: night runs and long-run warnings (6, 7); 9 becomes one PM line (warn when the next queued items are only outlines). Fast lane of small skill fixes: the user answers separately.
