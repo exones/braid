@@ -144,6 +144,13 @@ test("the size valve's limits: thread-items, handoff-context and handoff-idle de
   assert.throws(() => readLimits(project("zero-idle", "limits:\n  handoff-idle: 0")), /limits\.handoff-idle/);
 });
 
+test("border-reset-context: default 140000, a BRAID.md value, a bad one refused by name", () => {
+  assert.equal(readLimits(project("border-none", MODELS)).borderResetContext, 140000);
+  assert.equal(readLimits(project("border-set", `limits:\n  border-reset-context: 120000\n${MODELS}`)).borderResetContext, 120000);
+  assert.throws(() => readLimits(project("border-bad", "limits:\n  border-reset-context: lots")), /limits\.border-reset-context must be a whole number of tokens.*lots/);
+  assert.throws(() => readLimits(project("border-small", "limits:\n  border-reset-context: 500")), /limits\.border-reset-context/);
+});
+
 test("models lines map to roles; tier, then kind, then the plain role", () => {
   const all = readModelLines(project("models", MODELS));
   assert.deepEqual(

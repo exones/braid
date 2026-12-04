@@ -7,6 +7,8 @@ ci:
   checks: [verify (ubuntu-latest), verify (windows-latest)]
   braids-only: .github/workflows/ci.yml
 autonomy: steady
+limits:
+  handoff-context: 190000
 run: npm run build, then node dist/cli.js --help (a CLI; no UI)
 docs:
   update: both

@@ -21,9 +21,11 @@ export interface Limits {
   readonly handoffContext: number;
   /** `handoff-idle`: minutes idle before that ask, below the prompt cache's 60-minute life. */
   readonly handoffIdle: number;
+  /** `border-reset-context`: the context size (tokens) above which a coordinator resets its context at a strand or wave border (the hand-off reference). */
+  readonly borderResetContext: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10, resumeGap: 3, threadItems: 3000, handoffContext: 300_000, handoffIdle: 45 };
+export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10, resumeGap: 3, threadItems: 3000, handoffContext: 300_000, handoffIdle: 45, borderResetContext: 140_000 };
 
 /** Models billed under Cursor's "Cursor Models" (auto) pool; every other Cursor model is billed under "Other Models" (API). */
 const CURSOR_POOL = /grok|composer|auto/;
@@ -104,6 +106,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   "handoff-context": { field: "handoffContext", min: 1000, max: Infinity, whole: true, what: "a whole number of tokens, 1000 or more" },
   // Below the prompt cache's 60-minute life: the ask must land while the cache is warm.
   "handoff-idle": { field: "handoffIdle", min: 1, max: 59, what: "minutes from 1 to 59" },
+  "border-reset-context": { field: "borderResetContext", min: 1000, max: Infinity, whole: true, what: "a whole number of tokens, 1000 or more" },
 };
 const KEYS = Object.keys(RULES).join(", ");
 
