@@ -497,3 +497,59 @@ test("the valve's records live in the alarm clock under valve <thread>; a broken
   assert.deepEqual(read[CO], rec);
   assert.equal(JSON.parse(readFileSync(join(root, ".braid", "broke.json"), "utf8"))["0007 stalled"], T0.toISOString());
 });
+
+/**
+ * The real board's path: the ask is `queued` and delivered at the end of refresh 1; the thread then writes its hand-off while the
+ * valve sees it working (or otherwise not at a safe moment, or without a usage read); the ask is answered "sent" from the gate's
+ * memory only at a later refresh. The record must hold the baseline and time of the first reading.
+ */
+type Phase = { w: World; use?: (when: Date) => any };
+const hot = (idleMin: number) => (when: Date) => usage(400_000, true, idleMin, when);
+const GATE_CASES: [string, { first: Phase; between: Phase[] }][] = [
+  ["size, idle between delivery and sent", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500 } }] }],
+  ["size, the thread is running", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500, coordinator: "running" } }, { w: { items: 3500, coordinator: "running" } }, { w: { items: 3500 } }] }],
+  ["size, an open request", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500, request: true } }, { w: { items: 3500 } }] }],
+  ["size, an agent runs", { first: { w: { items: 3500 } }, between: [{ w: { items: 3500, child: true } }, { w: { items: 3500 } }] }],
+  ["cache, the thread runs, then is idle with recent activity (the trigger is off)", { first: { w: { items: 2000 }, use: hot(50) }, between: [{ w: { items: 2000, coordinator: "running" }, use: hot(0) }, { w: { items: 2000 }, use: hot(1) }] }],
+  ["cache, idle with recent activity right after the delivery", { first: { w: { items: 2000 }, use: hot(50) }, between: [{ w: { items: 2000 }, use: hot(1) }] }],
+  ["cache, no usage read for a refresh", { first: { w: { items: 2000 }, use: hot(50) }, between: [{ w: { items: 2000 }, use: () => null }, { w: { items: 2000 }, use: hot(2) }] }],
+];
+for (const [name, c] of GATE_CASES) {
+  test(`through the real notice gate, ${name}: the record keeps the baseline and time of the first reading and the thread restarts`, async () => {
+    const { noticeGate } = await load("../../dist/board/notices.js");
+    const root = repo();
+    const sent: string[] = [];
+    const gate = noticeGate((_r: string, args: readonly string[]) => {
+      sent.push(args[2] as string);
+      return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+    }, { flushAfterMs: 0 });
+    let newest: string | null = "2026-12-01T0900Z-after-A.md";
+    let clock = T0;
+    let use: any = null;
+    const step = V.valve({ t3: gate.run, clock: () => clock, mcp: () => mcp().client, limits: () => LIM, usage: () => use, handoffs: { coordinator: () => Promise.resolve(newest), pm: () => Promise.resolve(null) } });
+    const refresh = async (when: Date, p: Phase): Promise<void> => {
+      clock = when;
+      use = p.use?.(when) ?? null;
+      const { board: b, t3, sig } = board(p.w);
+      await step({ root, good: { board: b, t3, sig } }, when, () => undefined);
+      await gate.flush(when);
+    };
+    await refresh(T0, c.first);
+    assert.equal(sent.length, 1, "the ask was delivered at the end of the first refresh");
+    assert.equal(V.readValve(root)[CO], undefined, "the queued answer records nothing");
+    newest = "2026-12-04T1000Z-limit.md"; // the thread writes its hand-off after the ask
+    let n = 1;
+    for (const p of c.between) {
+      await refresh(at(n++ * 0.5), p);
+    }
+    assert.equal(sent.length, 1, "one ask only");
+    const rec = V.readValve(root)[CO];
+    assert.ok(rec !== undefined, "the ask is recorded once the gate answers sent");
+    assert.equal(rec.handoff, "2026-12-01T0900Z-after-A.md", "the baseline is the file before the ask, not the hand-off written after it");
+    assert.equal(rec.asked, T0.toISOString());
+    const last = c.between.at(-1) as Phase;
+    await refresh(at(n + 2), last);
+    assert.equal(V.readValve(root)[CO].missing, null, "the new hand-off counts as newer");
+    assert.notEqual(V.readValve(root)[CO].fresh, null, "restarted");
+  });
+}
