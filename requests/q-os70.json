@@ -1,0 +1,26 @@
+{
+  "code": "q-os70",
+  "item": "0132",
+  "kind": "plan",
+  "text": "Approve the plan of 0132 (Metrics: what the work costs and how it flows)",
+  "context": "Project braid (the braid CLI and skills), programme autonomous-dev-machine. Braid 0132 (Metrics: what the work costs and how it flows) turns the outline into a plan: opt-in local tracing into a per-user SQLite database (threads, calls, events, limit snapshots, prices), effective usage weighted by model prices and calibrated to the share of the weekly window, the metrics in `braid stats`, and a Metrics page on the board with Overview, By braid, Thread trace and Control.\n\nPlan, eight strands, run one at a time: 0132/A (Tracing on: the setting, the trace database and Claude calls with backfill), story L; 0132/B (Effective usage, braid stats and the first chart), story M ui; 0132/C (Calls from T3, Codex and Cursor), story M; 0132/D (Events, limit snapshots and the share of the weekly window), story M; 0132/E (The metrics in braid stats), story M; 0132/F (The Metrics page: Overview, By braid, Thread trace), story M ui; 0132/G (Baselines and the Control view), story M ui; 0132/H (Docs), task S. A and B are the first increment; after B the coordinator proposes an early PR of the braid branch into main so tracing starts on the installed braid (the user merges it).\n\nDecided in the plan, for approval: the setting and the database live per user (a trace.json machine setting next to the existing notify and T3 settings, one database for all projects, rows naming the project), not in BRAID.md, because the weekly window and the sources are per user; retention 180 days of calls and events; no new dependency (Node's built-in node:sqlite, already used read-only by braid usage); one schema created whole in 0132/A, later changes as numbered migrations that keep rows; the board views follow the mockups the user saw, with no new mockup round, final screens on real data in each report.\n\nThe plan only: no worker starts. Approval lets the coordinator merge the planning PR into the braid branch and then hold until the programme's slot (after 0104 and 0126).",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "fluffy feather",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T19:46:50.618Z",
+      "by": "coordinator"
+    }
+  ]
+}
