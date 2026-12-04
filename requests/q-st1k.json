@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-04T18:17:26.222Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-04T18:27:42.404Z",
+      "by": "board",
+      "text": "PR #480 head moved to dba6e1a"
     }
   ]
 }
