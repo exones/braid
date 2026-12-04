@@ -345,7 +345,7 @@ test("a PM ask next to a coordinator's handover: Needs You, with the review and 
   const c = model.toBoard("agento", [braid], github, t3("idle"), sig).braids[0];
   assert.equal(c.lane, "Waiting", "the PM's ask is the more urgent");
   assert.equal(c.need.text, "The PM asks you to: sign in to the test account", "the question is the card's line (D124)");
-  assert.deepEqual(c.asks.map((n: any) => n.kind), ["review", "action"], "the review stays beside it");
+  assert.deepEqual(c.asks.map((n: any) => n.kind), ["action", "review"], "the review stays beside it, the newer PM ask first");
   assert.equal(c.pmAsk.text, "The PM asks you to: sign in to the test account");
   assert.equal(c.merge?.reason, null, "Merge stays available");
 });

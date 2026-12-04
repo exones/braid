@@ -31,13 +31,13 @@ export interface Rankable {
   readonly handle: string;
 }
 
-/** By rank; inside "several" the one that blocks more comes first; then the oldest first. */
+/** By rank; inside "several" the one that blocks more comes first; then the newest first. */
 export function rankQuestions<T extends Rankable>(questions: readonly T[]): T[] {
   return [...questions].sort(
     (a, b) =>
       RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank) ||
       (a.rank === "several" ? b.blocks.length - a.blocks.length : 0) ||
-      Date.parse(a.since) - Date.parse(b.since) ||
+      Date.parse(b.since) - Date.parse(a.since) ||
       String(a.handle).localeCompare(String(b.handle)),
   );
 }
