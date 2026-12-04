@@ -1,0 +1,26 @@
+{
+  "code": "q-wmb6",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #472 at cede7c1f (0128 The Questions panel shows newest first)?",
+  "context": "Project: braid (the CLI and its local web board). Programme: autonomous dev machine. Fast lane F19, the user's request of 2026-12-04: \"I would like the questions to be shown newest first.\"\n\nWhat: open requests on the board are listed newest first, by when they reached the user (opened, or forwarded or escalated by the PM), not by last activity. The Questions panel keeps its rank groups (escalated, stops a braid or programme, ...) and orders newest first inside each. Cards, the details banner, the programmes panel and a programme's requests are newest first too; the Requests tab already was. Side effect: a card now leads with its newest question whoever asked, so a PM's ask can head a card.\n\nChecked: independent review (cursor / grok-4.6): accepted, no blocking findings. CI green at cede7c1f (ubuntu, windows). Live: a demo board on a test port with test data shows the waits 5, 9, 12 min inside a group, newest on top (screenshot in the PR's report).\n\nWhy the user's merge: main is the user's merge in this repository. Option D: if you meant one flat list ignoring the groups, that is a small follow-up.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet",
+    "D: one flat newest-first list, without the rank groups (a follow-up)"
+  ],
+  "words": "happy banana",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:472",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T14:59:03.691Z",
+      "by": "pm"
+    }
+  ]
+}
