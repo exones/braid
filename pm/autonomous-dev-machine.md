@@ -7,7 +7,7 @@ limit: 3
 state: running
 hold: ""
 
-next: "0104/C worker running; experimenter (0126) research spike; fast lanes F18 (small skill rules) and F19 (questions newest first) running, ready-to-merge messages come here"
+next: "running: 0104/C, 0126/A, F18, F19, F20; next slots: P48 · 0124 (after the SFIL trial reports), P50 · 0125, P51 · 0127 (with 0086 in mind); held braids stay held"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 17:05Z: the user approved the order (A): after 0104 (Fast fixes and bounded threads) and 0126 (braid-experimenter): P48 · 0124 Changes know their impact once the three SFIL trial braids report, then P50 · 0125 Autonomy at every level, then P51 · 0127 Planning and Moved statuses (may pair with 0086 Board lanes collapse); the five held braids stay held until the user picks them.
 - 2026-12-04 17:00Z: the user: F20 ok. Fast lane F20 "braid new skips numbers used on unmerged branches" (idea aga8) launched. PM slip: asked about the order with bare numbers; the user could not follow (names-with-titles rule).
 - 2026-12-04 16:50Z: P49 · 0126: planning PR #468 merged into its braid branch; 0126/A research spike worker running (3 h box).
 - 2026-12-04 16:40Z: the user: start all fast lanes. F18 "Small skill rules" (no reflex rebase, ids with names, PM warns about an unplanned queue) and F19 "The Questions panel shows newest first" launched as fix coordinators (delegate_task). Outline P51 · 0127 "Planning and Moved statuses" on PR #467.
