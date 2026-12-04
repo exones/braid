@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-04T14:15:27.163Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T14:16:39.940Z",
+      "by": "pm",
+      "text": "A. Approve: merge main into the braid branch, launch 0104/C's worker",
+      "reason": "approved 0104/C's cache-aware valve plan (defaults 300k tokens, 45 min idle, warm cache only, restart only after a newer hand-off), because it matches the user's decision and fixes #438's finding 3, instead of a smaller item-count-only valve"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T14:16:39.941Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
