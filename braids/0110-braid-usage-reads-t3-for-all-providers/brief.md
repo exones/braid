@@ -2,7 +2,7 @@
 id: '0110'
 title: "braid usage reads T3 for all providers (temporary)"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: main
 ---

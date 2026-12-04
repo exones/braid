@@ -2,7 +2,7 @@
 id: '0128'
 title: "The Questions panel shows newest first"
 status: To Do
-labels: ["kind:story", "tier:S", "fast", "ui"]
+labels: ["kind:story", "tier:S", "sprinter", "ui"]
 dependencies: []
 delivery: epic
 ---

@@ -2,7 +2,7 @@
 id: '0118'
 title: "A single-strand braid runs as a story"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

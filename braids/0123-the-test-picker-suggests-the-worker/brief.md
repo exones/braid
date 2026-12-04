@@ -2,7 +2,7 @@
 id: '0123'
 title: "The test picker suggests, the worker decides"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

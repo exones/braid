@@ -156,11 +156,11 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     let rawBranch: string | null;
     let skip: string | null = null;
     let kept = r.kept ?? null;
-    if (childRole(r) === "research" || childRole(r) === "fix" || kept !== null) {
+    if (childRole(r) === "research" || childRole(r) === "sprinter" || kept !== null) {
       // Older research records hold the parent's checkout and branch: ignore them.
       const shared = r.folder ?? where?.worktreePath;
       if (kept === null && shared != null) {
-        kept = { folder: shared, why: `${childRole(r) === "fix" ? "a fix coordinator" : "a research child"} shares its parent's checkout` };
+        kept = { folder: shared, why: `${childRole(r) === "sprinter" ? "a sprinter" : "a research child"} shares its parent's checkout` };
       }
       folder = null;
       rawBranch = null;

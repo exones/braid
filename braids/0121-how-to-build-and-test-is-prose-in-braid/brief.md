@@ -2,7 +2,7 @@
 id: '0121'
 title: "Project know-how lives in AGENTS.md"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---
