@@ -9,3 +9,7 @@ Found: An agent can read its own context size with braid usage: braid usage --si
 ## 2026-12-04 17:14Z
 
 Decided: (architecture) The code default of limits.handoff-context stays 300000; only braid's own BRAID.md sets 190000. Options: lower the default to 190000, or keep it. Kept: the 200k compaction is T3's behaviour for Claude threads, and other projects may run other providers or hosts where a 300k context is fine; the default matches the docs and the valve's tests. Reversible by one constant.
+
+## 2026-12-04 17:29Z
+
+Fixed: The review found the size read unworkable: braid usage lists only the top 10 threads, and a title matches several entries (each run of a thread is its own provider thread, four for the 0104 coordinator). By id it works: --top 1000 --json, entries whose id holds the last ':'-part of the T3 thread id (the id inside is percent-encoded twice, so 'mcp%3Alaunch' doesn't match), newest lastAt = current run; for the coordinator that gave contextNow 128288 at 17:28 UTC. The reference now says so.

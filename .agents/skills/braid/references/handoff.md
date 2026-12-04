@@ -12,7 +12,7 @@ A long coordinator or PM thread re-reads its whole context on every call, which 
 
 No context reset after the last strand: finish instead.
 
-**Your context size**, for the border: run `braid usage --since 2h` and read `context now` on the line with your thread's title (`--json`: `contextNow` of the thread whose `title` is yours). If no line is yours (the usage isn't readable), reset at a border when your context is large, with 140000 tokens as the guide.
+**Your context size**, for the border: run `braid usage --since 2h --top 1000 --json` (the default lists only the top 10). Match by your own T3 thread id, not by title: titles repeat, and each run of your thread is its own entry. Take the entries whose `id` contains the last `:`-separated part of your thread id (all of it when it has no `:`; the `id` holds it percent-encoded, so the colons don't match); the one with the newest `lastAt` is your current run, and its `contextNow` is your context. If none matches (the usage isn't readable on this host), reset at a border when your context is large, with 140000 tokens as the guide.
 
 A coordinator's hand-off holds the fields below, as a checkpoint for its braid; a PM's holds its plan file and its `## Resuming` note. A fresh session starts from it ([resuming](resuming.md); for a PM, its skill's "Resuming").
 
