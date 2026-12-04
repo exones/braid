@@ -31,7 +31,7 @@ Expected size: about 1,000 lines in 15 files.
 
 - Read-only commands (`list`, `view`, `status`, `stats`, ...) write no event; only state changes do.
 - An event never holds the command's text arguments beyond ids, kinds and codes; a message row holds no text, only its labels, length and ids.
-- inferred: T3's database records the sending thread of a message one thread sends another (the user and the PM name "T3 thread messages that have a sender thread"); not yet measured. Check it on the live database first; if T3 doesn't record it, stop and report what it does record before building that half.
+- inferred: T3's database records the sending thread of a message one thread sends another (the user and the PM name "T3 thread messages that have a sender thread"); measured by the PM 2026-12-04 through T3's thread-read tool (not the database): a message one agent sends another carries `senderThreadId` and `creationSource: "mcp"`; the user's carry `createdBy: "user"` and `creationSource: "web"`. Whether the database columns have the same names is not yet measured: check it on the live database first; if T3 doesn't record it, stop and report what it does record before building that half.
 
 ## Out of scope
 
