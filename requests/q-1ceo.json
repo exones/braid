@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-04T23:08:00.253Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-04T23:09:45.386Z",
+      "by": "pm",
+      "text": "docs and skill text only, no live run possible; the PM read the diff (one bullet in braid-pm, D0133.1), review clear, CI green · merge PR #486 at d57a7211"
     }
   ]
 }
