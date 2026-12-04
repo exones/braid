@@ -59,7 +59,7 @@ rows:
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | planned
   - P48 | 0124 | Changes know their impact | planned
-  - P49 | 0126 | Experiment runner skill (braid-experimenter) | running
+  - P49 | 0126 | Experiment runner skill (braid-experimenter) | ready to merge
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 08:55Z: P49 · 0126 live check PASS at 947c50f6 (experiment label reaches worker and reviewer launches only for labelled items; citations resolve; Pester 32/32; fail-before re-run). Handover tiny-blanket-9ids forwarded to the user: merge #487 at 947c50f6. Leftovers: oowx confirmed (sprinter gets the line), iyeu (strands don't inherit the label; launch --help).
 - 2026-12-05 08:40Z: P49 · 0126 handover tiny-blanket-9ids (#487 at 947c50f6, review clear, CI green); new clean checker launched.
 - 2026-12-05 08:30Z: the user: merge snowy-chair-1ceo. The PM merged #486 (P53 · 0133) at d57a7211 (main fc90f7b); installed from main, board restarted; skill news to 0132 and 0126; the sprinter runs braid clean. P53 done.
 - 2026-12-05 08:20Z: PM resumed in a fresh session, same thread, from handoffs/2026-12-05T0815Z-finish-then-hold.md; #486 and #487 still open, 0132/A still running; waiting.
