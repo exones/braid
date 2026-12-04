@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 20:10Z: P45 · 0104/D (Item times) merged into the braid branch (#475; `braid times`; most items lack launch and handover records). Hand-off at e4dc628b; fresh session sent; next 0104/E, 0104/F, then the final PR. Leftover b4fs; inbox 121 (sweep due, the user's call, to raise in the next digest).
 - 2026-12-04 20:00Z: SFIL PM: everix had the compaction rule in AGENTS.md and CLAUDE.md since its #1804 (2026-12-02); its PR #1832 adds braid-experimenter and "Don't act on remembered rules." (merged by that PM under the user's free-autonomy go for everix main).
 - 2026-12-04 19:50Z: P49 · 0126/B (The braid-experimenter skill and how items load it) merged into the braid branch (#474, deep review, one fix round, CI green). Hand-off at 38f796d5; fresh session sent; next 0126/C (Docs), then the final PR to the PM.
 - 2026-12-04 19:40Z: the user turned on T3 "Compact idle threads: before the cache expires (beta)" (the safety net for every Claude thread). The SFIL PM asked to fast-lane the same AGENTS.md compaction rule in everix.
