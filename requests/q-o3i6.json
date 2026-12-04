@@ -1,0 +1,26 @@
+{
+  "code": "q-o3i6",
+  "item": "0125",
+  "kind": "plan",
+  "text": "Approve the plan of 0125 (braid-experimenter: trustworthy measurements and comparisons)",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0125 (braid-experimenter: trustworthy measurements and comparisons) adds a separate skill that items which measure something (performance, memory, output equivalence, before/after) load, holding the rules that make a comparison trustworthy: like for like, a quiet machine, noise first, no empty comparisons, \"can't decide\" as a result, and a record of what was run. The user decided it is a separate skill and starts with a short research step.\n\nPlan: a goal with three strands. 0125/A (Research: how to compare runs you can trust (2026)), spike, tier M, 3-hour time box, braid-researcher method, report with proposed rules and sources. 0125/B (The braid-experimenter skill and how items load it), story, tier L, Outline until A merges and the everix SFIL PM's lessons from its braid 0037 are recorded: the skill, a label `experiment` that makes `braid launch` name the skill in the worker's and reviewer's task, one pointer line in each general skill. 0125/C (Docs: braid-experimenter), task, tier L.\n\nProposed for approval with the plan: loading by the `experiment` label set by the coordinator at planning, injected by `braid launch` (code, not agent memory). Runs on preset free with the PM-run exception line. Approval also covers merging the planning PR into the braid branch. Related: 0104, 0117 (both edit the worker skill; B merges main first), 0092.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "tall monkey",
+  "by": "coordinator",
+  "thread": "mcp:launch:de9ce707208a9d4eef556fc5fd65c0447b000681dd906402fea5ae57f97383fc",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T14:17:41.427Z",
+      "by": "coordinator"
+    }
+  ]
+}
