@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-04T00:03:08.578Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-04T00:04:30.191Z",
+      "by": "pm",
+      "text": "live check passed at 8f1610f0; since then only braids/ files and main's #464 came in (no code); CI green at ffdb1423 (1,090 tests); PM go given; recommend A: merge #465 at ffdb1423"
     }
   ]
 }
