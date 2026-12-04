@@ -1,0 +1,25 @@
+{
+  "code": "q-0fmq",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #466 at cc2feeff (0123 The test picker suggests, the worker decides)?",
+  "context": "Project: braid (the CLI and agent skills). Programme: autonomous dev machine, held; this is the one fast lane allowed during the hold (the user's exception, 2026-12-04).\n\nWhat: braid 0123 \"The test picker suggests, the worker decides\". After 0087 the local gate picked tests from the import graph and ran exactly those. Now the picker only suggests (a list with reasons); the worker makes the final call (adds tests reached beyond imports, such as ones that spawn the built CLI or read files at runtime, and drops clear misses), runs an explicit list (`-Tests`), and names its choice in the report. CI stays the backstop. Also: when nothing changed, the gate runs nothing (it also skips typecheck and build); the base can be given with `-Base <ref>`, and the branch-name guess is the fallback.\n\nNot done: `braid gate --list` (quoting through a shell is more than a pass-through). Nobody checked whether braid can supply the base itself.\n\nChecked: independent review (cursor / grok-4.6): one blocking finding at 081e2b4d (two new Pester tests tripped Verify.ps1's self-invocation guard), fixed in one round; the re-check of the delta was clear, 27/27. CI is green at cc2feeff (ubuntu and windows). The push gave no CI run while GitHub Actions was degraded, so the PM closed and reopened the PR to trigger one. Not checked live.\n\nWhy the user's merge: it changes the worker skill and BRAID.md. After the merge the PM installs from main.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I'll merge it myself",
+    "C: not yet"
+  ],
+  "words": "proud banana",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "pr:466",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T01:27:31.106Z",
+      "by": "pm"
+    }
+  ]
+}
