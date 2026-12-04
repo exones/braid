@@ -497,3 +497,33 @@ test("the valve's records live in the alarm clock under valve <thread>; a broken
   assert.deepEqual(read[CO], rec);
   assert.equal(JSON.parse(readFileSync(join(root, ".braid", "broke.json"), "utf8"))["0007 stalled"], T0.toISOString());
 });
+
+test("through the real notice gate: the first ask is queued, the baseline and asked of that first reading are recorded when the gate answers sent", async () => {
+  const { noticeGate } = await load("../../dist/board/notices.js");
+  const root = repo();
+  const sent: string[] = [];
+  const gate = noticeGate((_r: string, args: readonly string[]) => {
+    sent.push(args[2] as string);
+    return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+  }, { flushAfterMs: 0 });
+  let newest: string | null = "2026-12-01T0900Z-after-A.md";
+  let clock = T0;
+  const step = V.valve({ t3: gate.run, clock: () => clock, mcp: () => mcp().client, limits: () => LIM, usage: () => null, handoffs: { coordinator: () => Promise.resolve(newest), pm: () => Promise.resolve(null) } });
+  const refresh = async (when: Date): Promise<void> => {
+    clock = when;
+    const { board: b, t3, sig } = board({ items: 3500 });
+    await step({ root, good: { board: b, t3, sig } }, when, () => undefined);
+    await gate.flush(when);
+  };
+  await refresh(T0);
+  assert.equal(sent.length, 1, "the ask was delivered at the end of the first refresh");
+  assert.equal(V.readValve(root)[CO], undefined, "the queued answer records nothing");
+  newest = "2026-12-04T1000Z-limit.md"; // the thread writes its hand-off after the ask
+  await refresh(at(1));
+  assert.equal(sent.length, 1, "one ask only");
+  const rec = V.readValve(root)[CO];
+  assert.equal(rec.handoff, "2026-12-01T0900Z-after-A.md", "the baseline is the file before the ask, not the hand-off written after it");
+  assert.equal(rec.asked, T0.toISOString());
+  await refresh(at(3));
+  assert.equal(V.readValve(root)[CO].missing, null, "the new hand-off counts as newer");
+});

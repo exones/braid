@@ -34,11 +34,15 @@ Expected size: about 60 lines in 2 to 3 files.
 
 - The re-ask guard (leftover 2026-12-04-319k), `braid times` (2026-12-04-p1z6), anything else in the valve.
 
+## Plan
+
+Confirmed in the code: `valve` re-reads the baseline and `asked` on every ask attempt, including the one the gate answers `queued`. Keep the first reading per thread in an in-memory map (10 min, the gate's memory) until the record is written or the ask is no longer wanted; test through the real `noticeGate`.
+
 ## Completion
 
-- [ ] The baseline hand-off and the ask time are taken at the first queued or attempted ask and kept until the record is written, so a hand-off written after the delivery is newer and the thread restarts
+- [x] The baseline hand-off and the ask time are taken at the first queued or attempted ask and kept until the record is written, so a hand-off written after the delivery is newer and the thread restarts
   Proof: the new test runs through the real notice gate (`src/board/notices.ts`, not a fake that sends at once); it fails on b89ca5f0 (output in the log or report) and passes after; the existing board-valve and notices tests pass.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

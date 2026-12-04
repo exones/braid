@@ -407,10 +407,19 @@ export interface ValveOptions {
 
 /** No newer hand-off after this long since the ask, with the thread idle: the card says it is missing. */
 const MISSING_AFTER_MS = 2 * 60_000;
+/** How long the first reading of an ask is kept: as long as the notice gate remembers a delivered notice. */
+const ASK_MEMORY_MS = 10 * 60_000;
 
 /** The board step: at each refresh of a running board (its pause on), asks for hand-offs and restarts threads fresh. */
 export function valve(opts: ValveOptions): Waker {
   const handoffs = opts.handoffs ?? repoHandoffs;
+  /**
+   * The baseline and time of an ask the notice window (src/board/notices.ts) answered `queued`: the gate delivers it at the end of
+   * that refresh, and the ask that is answered "sent" comes at a later refresh. Read again then, the baseline would be the hand-off
+   * the thread wrote in between, and `asked` would postdate it, so no hand-off would ever count as newer. So the first reading of
+   * an ask is kept until the ask is recorded (or no longer wanted), for as long as the gate remembers a delivery.
+   */
+  const asking = new Map<string, { baseline: string | null; asked: Date; since: number }>();
   return async ({ root, good }, at, warn) => {
     let lim: ValveLimits;
     try {
@@ -431,6 +440,9 @@ export function valve(opts: ValveOptions): Waker {
         return pending(rec) && isNewer(found, rec);
       };
       const step = await stepOf(w, rec, lim, at, client !== null, newer);
+      if (step?.do !== "ask") {
+        asking.delete(w.thread);
+      }
       const who = w.kind === "pm" ? `the PM of ${w.who}` : `the ${w.who} coordinator`;
       try {
         if (step === null) {
@@ -447,8 +459,13 @@ export function valve(opts: ValveOptions): Waker {
         if (step.do === "ask") {
           // The baseline and the time are taken before the send: a fast thread writes its hand-off during it, and that file must
           // count as newer than the baseline, not become it.
-          const baseline = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
-          const asked = (opts.clock ?? (() => new Date()))();
+          let take = asking.get(w.thread);
+          if (take === undefined || at.getTime() - take.since >= ASK_MEMORY_MS) {
+            const first = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
+            take = { baseline: first, asked: (opts.clock ?? (() => new Date()))(), since: at.getTime() };
+            asking.set(w.thread, take);
+          }
+          const { baseline, asked } = take;
           const out = await opts.t3(root, ["thread", "send", w.thread, handoffMessage(w, step.trigger, lim, client !== null)]);
           if (out.queued === true) {
             continue;
@@ -458,6 +475,7 @@ export function valve(opts: ValveOptions): Waker {
             warn(`the hand-off ask to ${who} failed (${why}); retrying at each refresh`, `valve ${w.thread}`);
             continue;
           }
+          asking.delete(w.thread);
           writeValve(root, w.thread, { kind: w.kind, who: w.who, trigger: step.trigger, asked: asked.toISOString(), items: w.items, context: w.usage?.context ?? null, handoff: baseline, fresh: null, missing: null, manual: client === null });
           continue;
         }
