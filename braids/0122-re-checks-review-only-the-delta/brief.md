@@ -2,7 +2,7 @@
 id: '0122'
 title: "Re-checks review only the delta"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

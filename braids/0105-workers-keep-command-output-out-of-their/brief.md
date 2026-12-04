@@ -2,7 +2,7 @@
 id: '0105'
 title: "Workers keep command output out of their context"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

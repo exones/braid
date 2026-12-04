@@ -61,6 +61,8 @@ test("braid title prints the full title with the brief's title exactly, for a st
   const root = repo("https://github.com/exones/braid");
   assert.equal(titleCommand(root, ["0009", "--role", "coordinator"]), "🧠 braid 0009 coordinator: Wide: braid\n");
   assert.equal(titleCommand(root, ["--role", "review", "0009/D"]), "👀 braid 0009/D review: Part D\n");
+  assert.equal(titleCommand(root, ["0009", "--role", "sprinter"]), "🏃 braid 0009 sprinter: Wide: braid\n");
+  assert.equal(parseThreadTitle("🏃 braid 0009 sprinter: Wide")?.role, "sprinter");
   assert.throws(() => titleCommand(root, ["0009", "--role", "boss"]), /usage/);
   assert.throws(() => titleCommand(root, ["0009"]), /usage/);
   assert.throws(() => titleCommand(root, ["0010", "--role", "worker"]), /no item/);
