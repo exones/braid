@@ -23,6 +23,19 @@
       "by": "pm",
       "text": "2026-12-05T19:54:53.689Z",
       "reason": "slot comes after 0104 (Fast fixes and bounded threads) and 0126 (braid-experimenter) merge into main"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-04T22:41:30.930Z",
+      "by": "pm",
+      "text": "Go for 0132 (Metrics): 0104 merged into main (#480, 2b11ec95). The user chose 0132 at once (sleepy-helmet-ub0c A); a fresh session starts from the slot-hold hand-off, with one goal addition from the user sent in the same message.",
+      "reason": "0132's slot has come, because 0104 merged and the user put 0132 first (sleepy-helmet-ub0c A), instead of waiting for 0126 as planned before"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-04T22:41:30.932Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
