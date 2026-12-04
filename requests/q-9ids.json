@@ -1,0 +1,23 @@
+{
+  "code": "q-9ids",
+  "item": "0126",
+  "kind": "review",
+  "text": "review PR #487 at 947c50f",
+  "context": "Project braid (the CLI and its agent skills), programme autonomous-dev-machine. Braid 0126 (braid-experimenter: trustworthy measurements and comparisons) adds a new agent skill, braid-experimenter, with 15 cited rules for runs that measure or compare (like for like, a quiet machine, noise first, no empty comparisons, \"cannot decide\" as a result, a record to repeat), loaded by an `experiment` item label that `braid launch` reads; the general skills get one pointer line each; docs and decision D0126.1 describe it. This is the final PR of the braid into main: three strands (research #470, skill #474, docs #477), each reviewed and green; main merged in with docs-only conflicts, both sides kept. Final review deep, not blocking; CI green on Ubuntu and Windows at this head. Stop case: process (agent skills changed), which AGENTS.md leaves to the user's merge. The answer unblocks the merge into main; after it the braid is Done.",
+  "words": "tiny blanket",
+  "by": "coordinator",
+  "thread": "mcp:launch:de9ce707208a9d4eef556fc5fd65c0447b000681dd906402fea5ae57f97383fc",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:487",
+  "pr": 487,
+  "head": "947c50f607c2c986ede237e1e7cf3e21eaa58534",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T23:13:58.226Z",
+      "by": "coordinator"
+    }
+  ]
+}
