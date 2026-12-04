@@ -1,0 +1,23 @@
+{
+  "code": "q-8m7x",
+  "item": "0087",
+  "kind": "review",
+  "text": "review PR #465 at ffdb142",
+  "context": "Project: braid (the braid CLI and its agent skills), programme autonomous-dev-machine, row P33.\nItem: braid 0087 (Lighter local gates: a step runs only its tests), its final PR #465 into main. Before every PR a worker ran the whole test suite, about 20 minutes, and parallel braids overloaded the machine. Now the local quick gate runs only the tests that import the changed files, test repos no longer leak temp folders or fsmonitor daemons, the fixtures start about 15% fewer git processes, and BRAID.md splits the gate into a worker gate (the quick gate) and a braid gate (none here; CI runs the full suite on this PR). The braid and braid-worker skills gain one rule for waiting on long commands.\nThe PR changes BRAID.md and two skills, so the user merges it, after the PM's go.\nChecked: review on cursor / grok-4.6, not blocking at 8f1610f0, re-checked at 3128c3ba (braids-only report edits); the head only merges the newest main on top, so it got no new reviewer. The PM's live check passed. CI green on both checks at this head, running the full suite (1,090 tests). All eight Completion boxes hold; boxes 6 and 7 take effect with this merge.\nUnblocks: the braid is Done when this merges.",
+  "words": "fancy blanket",
+  "by": "coordinator",
+  "thread": "mcp:launch:fffd5f02ce052d9915b025a9bbb0d285506d76a00cd6509ede003cfdcda47587",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:465",
+  "pr": 465,
+  "head": "ffdb1423a9d1c0fb8b8fc017628b409dc1d3ecae",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T00:03:08.578Z",
+      "by": "coordinator"
+    }
+  ]
+}
