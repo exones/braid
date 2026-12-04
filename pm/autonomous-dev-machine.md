@@ -205,6 +205,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
 
 ## Change log
+- 2026-12-04 17:00Z: the user: F20 ok. Fast lane F20 "braid new skips numbers used on unmerged branches" (idea aga8) launched. PM slip: asked about the order with bare numbers; the user could not follow (names-with-titles rule).
 - 2026-12-04 16:50Z: P49 · 0126: planning PR #468 merged into its braid branch; 0126/A research spike worker running (3 h box).
 - 2026-12-04 16:40Z: the user: start all fast lanes. F18 "Small skill rules" (no reflex rebase, ids with names, PM warns about an unplanned queue) and F19 "The Questions panel shows newest first" launched as fix coordinators (delegate_task). Outline P51 · 0127 "Planning and Moved statuses" on PR #467.
 - 2026-12-04 16:20Z: P49 experimenter plan (tall-monkey-o3i6) approved by the PM with one change: renumber 0125 to 0126 (0125 is the outline on PR #467); strands A research spike (M), B the skill and an `experiment` label wired in braid launch (L), C docs. Idea aga8: braid new takes numbers used on unmerged pushed branches. 0104: main merged into the braid branch (80daf954), 0104/C worker running.
