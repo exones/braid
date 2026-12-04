@@ -1,0 +1,21 @@
+{
+  "code": "q-jx09",
+  "item": "0132",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Programme autonomous-dev-machine, braid 0132 (Metrics: what the work costs and how it flows). 0132/A (Tracing on) merged into the braid branch (PR #489). The user asked to hold the braid after 0132/A; the hand-off 2026-12-04T2351Z-hold-after-A.md is at 57a642b9 on the braid branch. At the go, a fresh session continues from it with 0132/B.",
+  "words": "lucky zebra",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T23:52:05.404Z",
+      "by": "coordinator"
+    }
+  ]
+}
