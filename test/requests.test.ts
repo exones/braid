@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, utimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-requests-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -65,9 +67,7 @@ function world() {
   };
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", remote);
+  configureRepo(root, { user: ["t", "t@example.com"], origin: remote });
   put("BRAID.md", "---\nmain: main\nci: [verify]\n---\n");
   put("braids/0001-alpha/brief.md", brief("0001", "In Progress"));
   put("braids/0001-alpha/A-first/brief.md", brief("0001/A", "To Do"));

@@ -73,7 +73,7 @@ The body after the front matter is free Markdown. Its `## ` headings divide it i
 A brief's `## Completion` section lists its boxes, lines `- [ ] ` or `- [x] `. Every box is followed directly by a line indented two spaces that starts with `Proof:`, then the proof in plain words: what will show the box holds. For simple code it is one line (the gate and the non-regression tests pass; a new test fails before the change and passes after). A full proof design (for comparisons, measurements, setup claims, spikes and behaviour the gate can't show) continues on further lines indented two spaces, for example `  - held equal: ...`. Neither is a checkbox, so the Completion count (`openBoxes` in `src/commands/done.ts`, used by `braid accept`) sees only the boxes; a proof line written as `- [ ]` would count as an open box at any indent.
 
 ```markdown
-- [ ] The gate command from BRAID.md passes
+- [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
 ```
 

@@ -44,15 +44,15 @@ Focused tests: `npm run build && node --test test/<file>.test.ts`. Pester suites
 
 Both gates run `scripts/Verify.ps1`, which selects the toolchain first.
 
-`npm run verify` is the offline pre-PR gate (several minutes, most of it `node --test`) and the `gate` in [BRAID.md](../BRAID.md):
+`npm run verify` is the offline quick gate, `gate.worker` in [BRAID.md](../BRAID.md): a worker runs it before every PR it opens and never runs the full suite locally. When a shared file makes it pick every test, the worker runs the tests of the files it changed and a few representative heavy users of the shared file instead, names them in its report, and leaves the rest to CI. `gate.braid` is `none`: a braid branch's PR into `main` runs no local gate, and CI runs the full suite on every PR (D0087.2). It runs:
 
 1. Tracked Markdown relative links and heading anchors, using pinned `remark-cli` and `remark-validate-links`. The check runs with its working directory set to the repository being scanned. `inspiration/` and external URLs are excluded. Paths listed as frozen in `scripts/markdown-link-exclusions.json` (closed records kept as written) are not link-checked, but their text still is. A skill under `.agents/skills/<name>/` must not link outside its own folder, except to another braid skill, and must not name a path starting with `docs/`, `src/`, `scripts/`, `test/` or `../../` in backticks (the bare `docs/` is allowed): it is installed without this repository (D0119.1).
 2. Tracked-text LF line endings and trailing whitespace, with `git grep` over index blobs and over the worktree, so a clean checkout and a local edit are both covered. Binary files and files whose `text` attribute is unset are skipped.
-3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and `npm run test` (`scripts/Test-Node.ps1`: `node --test --test-reporter spec test`, every suite under `test/`, with `--test-concurrency` at half the cores so a gate leaves room for the board; no cap when `CI` is set).
+3. `npm run typecheck` (`tsc -p tsconfig.json --noEmit` and `tsc -p web/tsconfig.json --noEmit` for the board's web app), `npm run build` (`tsc -p tsconfig.build.json` and `vite build --config web/vite.config.ts`) and the tests [picked for the branch's changes](#which-tests-the-quick-gate-runs), run by `scripts/Test-Node.ps1` with `--test-concurrency` at half the cores so a gate leaves room for the board (no cap when `CI` is set). `npm run verify -- -All` runs every suite under `test/` instead.
 
-On a machine where several gates may start at once, `braid gate` runs this gate with at most two at a time ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly.
+On a machine where several gates may start at once, `braid gate` runs this gate with at most two at a time ([the CLI reference](cli.md)). CI runs `npm run verify:full` directly. The quick gate takes about 2 minutes for a leaf module (4 test files) and 8 to 10 minutes for a hub such as `src/braids/store.ts` (79 of 94 test files), measured on a loaded machine (0087/C); an agent waits for it once, with a limit of about twice that.
 
-`npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It adds the tooling tests and the package proof:
+`npm run verify:full` (`Verify.ps1 -Full`) is what CI and the release workflow run. It runs every suite under `test/` (`npm run test`: `scripts/Test-Node.ps1` running `node --test --test-reporter spec test`, with the same cap) and adds the tooling tests and the package proof:
 
 - `scripts/Test-Pester.ps1`, which runs the Pester suites under `test/pester/`. Among them:
   - `Test-DocsGate.Tests.ps1`: a disposable repository that must fail for a broken link or anchor, a CR line ending, trailing whitespace and a skill linking outside its folder (a braid skill may link to another braid skill), and a skill naming a repository-only path in backticks (`docs/…`, `src/…`, `scripts/…`, `test/…`, `../../`), and must pass for a broken link under a frozen path.
@@ -61,9 +61,22 @@ On a machine where several gates may start at once, `braid gate` runs this gate 
   - `Install-NodeToolchain.Store.Tests.ps1`: PATH precedence, shared-store reuse, checksum and metadata failures, concurrency, lock timeout and interruption, in disposable roots without downloading Node.js.
 - `scripts/Test-Package.ps1`, which rebuilds, runs `npm pack --ignore-scripts`, installs that exact tarball in a temporary directory outside this checkout, and runs `braid --version` and `braid help` through the installed executable.
 
-Run `verify:full` locally when you change those tools, `.npmrc`, packaging or the release workflow. External skill validators are not part of either gate; run them when a change edits skill content.
+Run `verify:full` locally only on request or before a release, and when you change those tools, `.npmrc`, packaging or the release workflow. External skill validators are not part of either gate; run them when a change edits skill content.
 
 Both stop on the first native command with a nonzero exit code and return that code. Dependencies must already be installed with `npm ci`. A dirty worktree is a pre-commit probe. GitHub Actions sets `BRAID_REQUIRE_CLEAN=1`, so the hosted pack must come from a clean checkout. The tarball and its provenance file are written to `artifacts/package/` and are not committed.
+
+### Which tests the quick gate runs
+
+`scripts/Select-Tests.ps1` picks them from the import lines, and prints each picked file with the import chain that picked it, or why it runs everything. Run it on its own to see the choice: `pwsh -NoProfile -File scripts/Select-Tests.ps1`.
+
+- Changed files are those committed since the merge-base with the base branch (the braid branch `braid/<number>-<slug>` for a strand branch `braid/<number>/<letter>-<slug>`, else `origin/main`), plus staged, unstaged and untracked files. It reads local refs and doesn't fetch.
+- A test is picked when it changed, or imports a changed file directly or through the modules it imports (`dist/<path>.js` stands for `src/<path>.ts`). `import type` lines don't count: the gate still typechecks everything. A test that reaches a module only by spawning `dist/cli.js` isn't picked for it; CI's full run catches that.
+- Every test runs when `src/cli.ts`, `package.json`, `package-lock.json`, a `tsconfig*.json`, the root `BRAID.md` (a test parses it), `scripts/`, `test/support/` or `test/fixtures/` changed, when any other file it can't classify changed (such as `web/` or `.github/`), when nothing changed, or when the base can't be found.
+- When only Markdown, `braids/` or `docs/` changed, there is no typecheck, build or test; the docs gate still runs.
+
+### Tests leave nothing behind and pin their git settings
+
+`scripts/Test-Node.ps1` gives each run its own empty temp folder (`TEMP`, `TMP` and `TMPDIR`) and fails the run, naming what is left, when a test leaves a `braid-*` folder or file in it (other tools' caches there, such as T3's `t3code/compile-cache`, are ignored) (the leak check); the folder is removed afterwards. A test that makes temp dirs or runs git imports `test/support/git-pin.ts` first, so a file run directly (`node --test test/<file>.test.ts`) behaves the same: it pins `core.fsmonitor=false`, `gc.auto=0`, `maintenance.auto=false`, `core.fscache=true` and `core.preloadindex=true` through `GIT_CONFIG_COUNT`/`KEY`/`VALUE` for the process and every git it spawns (a global fsmonitor setting no longer starts a `git fsmonitor--daemon` per temp repo), and removes the temp folders its `mkdtempSync` calls made when the process ends. Under the runner that exit cleanup is off, so the leak check sees a test that forgot its own cleanup; each test removes its folders itself (`after` or `try/finally`). `test/git-pin.test.ts` fails when a test file that makes temp dirs or runs git doesn't import the pin.
 
 ## Continuous integration
 

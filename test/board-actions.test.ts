@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

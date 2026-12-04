@@ -1,5 +1,6 @@
 // 0071/G: a read never closes a request. `braid requests` shows a request whose condition holds as still open and writes
 // nothing; only the running board's tick records its ending, with its one wake, also after a list, and never for a held braid.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
