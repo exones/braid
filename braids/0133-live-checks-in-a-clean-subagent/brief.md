@@ -39,9 +39,13 @@ A finished `delegate_task` child in T3 keeps its thread: a `t3_thread_send` to i
 
 ## Completion
 
-- [ ] braid-pm says every live check and re-check is a new clean checker, never a continuation
+- [x] braid-pm says every live check and re-check is a new clean checker, never a continuation
   Proof: the added lines quoted in report.md, with their section.
-- [ ] Decision recorded
+- [x] Decision recorded
   Proof: `D0133.1` in `docs/decisions.md` and its line in `docs/decisions-history.md`, named in report.md.
-- [ ] The docs gate and the chosen tests pass; `braid check` prints `braids OK`
+- [x] The docs gate and the chosen tests pass; `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md.
+
+## Plan
+
+Add one bullet to braid-pm "Checking the result live"; add D0133.1 to decisions.md and its history line; run the docs gate and braid check.
