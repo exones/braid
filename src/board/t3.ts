@@ -62,6 +62,8 @@ export interface T3 {
   readonly links?: ReadonlyMap<string, string>;
   /** The provider instance of every thread `thread list` named that says one, by id: the steering targets read a PM thread's here (0064). */
   readonly providers?: ReadonlyMap<string, string>;
+  /** T3's item count (`itemCount`) of every listed thread that gives one, by id: the size valve reads the coordinator and PM threads' here (src/board/valve.ts). */
+  readonly sizes?: ReadonlyMap<string, number>;
   /** What each running PM checker thread of this repository checks: the text after `🧭 <repo> pm check: `. A programme whose checker runs is running. */
   readonly pmChecks?: readonly string[];
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
@@ -353,9 +355,14 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const states = new Map<string, string>();
   const links = new Map<string, string>();
   const providers = new Map<string, string>();
+  const sizes = new Map<string, number>();
   for (const t of named) {
     const id = str(t["threadId"]) ?? str(t["id"]);
     if (id !== null) {
+      const items = t["itemCount"];
+      if (typeof items === "number" && Number.isFinite(items)) {
+        sizes.set(id, items);
+      }
       const link = str(t["link"]);
       if (link !== null) {
         links.set(id, link);
@@ -480,5 +487,5 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, pmChecks, occupied };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, occupied };
 }

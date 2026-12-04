@@ -20,6 +20,7 @@ import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { nudger } from "../board/nudge.js";
+import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
@@ -108,6 +109,8 @@ export interface Sources {
   start(): StartContext;
   /** The providers' usage against their thresholds, from T3's caches (no `t3` call); absent: not shown. */
   limits?(t3: T3, pauses: ReadonlyMap<string, Pause>): LimitsView | null;
+  /** The size valve's limits, records and usage source, for the long-thread marks (src/board/valve.ts); absent or null: no marks. */
+  valve?(): { readonly limits: ValveLimits; readonly records: ValveRecords; readonly usage: UsageOf | null } | null;
   /** The open inbox entries; `fetch` (the Refresh button) fetches `braid-inbox` from origin first. */
   inbox(fetch: boolean): InboxData | Promise<InboxData>;
   /** The T3 project folder (the main checkout). */
@@ -595,7 +598,7 @@ export function answerAction(states: () => ReadonlyMap<string, string> | undefin
   };
 }
 
-export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate): Sources {
+export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3Runner = runT3, hub?: T3Hub, notices?: NoticeGate, boardUsage: () => UsageOf | null = () => null): Sources {
   // The main checkout is found with git once per root and cached: asked here, when the project is set up, so no read, wake or action runs that git.
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
@@ -618,6 +621,13 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
     limits: (threads, pauses) => readLimitsView(root, threads, pauses),
+    valve: () => {
+      try {
+        return { limits: valveLimits(root), records: readValve(root), usage: boardUsage() };
+      } catch {
+        return null; // a BRAID.md limits error is shown by the limits view
+      }
+    },
     // An item page is asked for only after a good read, so the working tree's files are there already.
     tree: (item) => (item.source === null && seen !== undefined ? seen : treeOf(root, item)),
     watch: join(root, "braids"),
@@ -667,9 +677,9 @@ export function limitsLine(mode: "demo" | "off" | "on"): string {
     return "Limits: shown only (demo: nothing is paused)";
   }
   if (mode === "off") {
-    return "Limits: shown only (--no-pause: the board pauses and resumes nothing, and sends no wake, reminder or nudge)";
+    return "Limits: shown only (--no-pause: the board pauses and resumes nothing, and sends no wake, reminder, nudge or hand-off ask)";
   }
-  return "Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders and nudges)";
+  return "Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and hand-off asks)";
 }
 
 export function boardNotifier(root: string): (board: BoardData) => void {
@@ -1402,6 +1412,8 @@ export interface Runners {
   readonly tailnetWait?: TailnetWait;
   /** `--service`: the folder of its log; `~/.braid` unless given. */
   readonly serviceHome?: string;
+  /** The size valve's usage source (contexts and prompt caches); unless given, a real run reads T3's local database and a run with an injected `t3` (tests) has none. */
+  readonly usage?: () => UsageOf | null;
 }
 
 /** Sends a T3 sign-in push through `braid notify`'s settings; with notifications off or not set up there is nothing to send. */
@@ -1513,6 +1525,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   }
   const gh = run.gh ?? runGhAsync;
   const t3 = run.t3 ?? runT3;
+  const boardUsage = run.usage ?? (run.t3 === undefined ? t3dbUsage() : () => null);
   const notifierOf = run.notifier ?? boardNotifier;
   // The limits pause and the wake (the click-only rule's exceptions): never in the demo, off with --no-pause. The pause's pushes go through each project's notified.json.
   const pausing = !demo && !args.includes("--no-pause");
@@ -1539,7 +1552,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(waker(notices.run), reminder(notices.run), nudger(notices.run)),
+        wake: steps(waker(notices.run), reminder(notices.run), nudger(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {
@@ -1564,7 +1577,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   };
   let served: Sources | Roster;
   if (!several) {
-    served = printing("", act(titleRepoName(root), root, { ...repoSources(root, gh, t3, hub, notices), notify: notifierOf(root) }));
+    served = printing("", act(titleRepoName(root), root, { ...repoSources(root, gh, t3, hub, notices, boardUsage), notify: notifierOf(root) }));
   } else if (demo) {
     const members = demoMembers(t3Down, notReady).filter((m) => only === undefined || m.name === only).map((m) => ({ ...m, src: printing(m.name, m.src) }));
     served = () => members;
@@ -1594,7 +1607,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         .filter((p) => only === undefined || p.name === only)
         .map((p) => {
           const key = `${p.name}\0${p.path}`;
-          const member = cache.get(key) ?? { name: p.name, src: ((s: Sources) => (first ? printing(p.name, s) : s))(act(p.name, p.path, withNotify(p, repoSources(p.path, gh, t3, hub, notices)))) };
+          const member = cache.get(key) ?? { name: p.name, src: ((s: Sources) => (first ? printing(p.name, s) : s))(act(p.name, p.path, withNotify(p, repoSources(p.path, gh, t3, hub, notices, boardUsage)))) };
           next.set(key, member);
           return member;
         });
