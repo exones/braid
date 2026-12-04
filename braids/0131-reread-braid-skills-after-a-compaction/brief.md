@@ -2,7 +2,7 @@
 id: '0131'
 title: "Reread braid skills after a compaction"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

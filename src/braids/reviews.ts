@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { locked, mainCheckout } from "./requests.js";
 
 /** What the recorded child does for the item; a record without one is a reviewer's. */
-export type ChildRole = "worker" | "review" | "research" | "fix";
+export type ChildRole = "worker" | "review" | "research" | "sprinter";
 
 export interface ReviewRecord {
   /** The item: `0015` or `0015/C`. */
@@ -23,7 +23,7 @@ export interface ReviewRecord {
   readonly kept?: { readonly folder: string; readonly why: string };
   /** The child's role; missing in older records, which read as `review`. */
   readonly role?: ChildRole;
-  /** A fix coordinator's PM thread (`braid launch --role fix --thread <pm>`), which the cap of three fast-lane fixes in flight counts by. */
+  /** A sprinter's PM thread (`braid launch --role sprinter --thread <pm>`), which the cap of three fast-lane fixes in flight counts by. */
   readonly pm?: string;
 }
 

@@ -1,10 +1,10 @@
 # Fast lane
 
-A fix coordinator runs one small, diagnosed fix as a subagent of the PM and hands the PM one ready-to-merge message. Otherwise [the skill](../SKILL.md) applies, with "Launched by a PM".
+A sprinter runs one small, diagnosed fix as a subagent of the PM and hands the PM one ready-to-merge message. Otherwise [the skill](../SKILL.md) applies, with "Launched by a PM".
 
 ## When
 
-- It applies when the cause is known, the fix is one PR in named files, about a day or less, with no decision of the user's: a story braid labelled `kind:story`, `tier:S` and `fast` (`braid launch --role fix` refuses anything else).
+- It applies when the cause is known, the fix is one PR in named files, about a day or less, with no decision of the user's: a story braid labelled `kind:story`, `tier:S` and `sprinter` (`braid launch --role sprinter` refuses anything else).
 - It doesn't when the work has unknowns, several steps, measurements or a user decision: tell the PM "not small after all", with what you found, and stop; it goes through the full process.
 
 ## Steps

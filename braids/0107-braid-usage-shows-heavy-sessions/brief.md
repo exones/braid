@@ -2,7 +2,7 @@
 id: '0107'
 title: "braid usage shows heavy sessions"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: main
 ---

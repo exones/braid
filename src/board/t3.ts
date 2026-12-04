@@ -417,12 +417,12 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   });
   // A recorded child thread is its item's reviewer (or its worker or researcher, by the record's role) while T3 says it runs; one that has ended, or that T3 doesn't know, counts for nothing.
   // One seen finished is skipped (`toShow`): a read's calls don't grow with the records a project has gathered.
-  // A fix coordinator (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
+  // A sprinter (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
   const fixCoordinators: { number: string; running: boolean; coordinator: T3Coordinator }[] = [];
   const recorded = reviews.filter((r) => !r.id.startsWith("pm/"));
-  const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "fix"), states), ...recorded.filter((r) => childRole(r) === "fix")], async (r) => {
+  const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")], async (r) => {
     const where = await reads.show(r.thread);
-    if (childRole(r) === "fix") {
+    if (childRole(r) === "sprinter") {
       const status = where?.status?.toLowerCase() ?? null;
       if (where !== null && status !== "archived" && !r.id.includes("/")) {
         fixCoordinators.push({ number: r.id, running: status === "running", coordinator: { id: r.thread, link: where.link, provider: where.provider, model: where.model ?? null } });

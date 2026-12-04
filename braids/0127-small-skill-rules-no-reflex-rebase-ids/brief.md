@@ -2,7 +2,7 @@
 id: '0127'
 title: "Small skill rules: no reflex rebase, ids with names, PM warns about an unplanned queue"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

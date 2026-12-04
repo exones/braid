@@ -2,7 +2,7 @@
 id: '0119'
 title: "Skills are self-contained"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

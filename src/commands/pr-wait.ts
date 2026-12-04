@@ -1,5 +1,5 @@
 // `braid pr wait <number> [--head <sha>] [--timeout <minutes>]`: blocks until every check on one PR head has
-// finished, for agents that can't watch a PR (fix coordinators, workers; decision D118). It reads only (`gh pr view`),
+// finished, for agents that can't watch a PR (sprinters, workers; decision D118). It reads only (`gh pr view`),
 // never merges, re-runs or comments. Exit codes follow `braid wait`: 0 all green, 1 a check failed (after every
 // check finished), 2 no answer (closed or merged PR, `gh` error, a `ci` check that never reported within 5
 // minutes), 3 still running at the timeout, 4 the PR's head moved away from the one waited on.

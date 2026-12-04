@@ -2,7 +2,7 @@
 id: '0116'
 title: "PM context reset as a BRAID.md setting"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

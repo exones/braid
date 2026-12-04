@@ -2,7 +2,7 @@
 id: '0113'
 title: "Review starts alongside CI"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: epic
 ---

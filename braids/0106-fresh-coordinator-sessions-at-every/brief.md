@@ -2,7 +2,7 @@
 id: '0106'
 title: "Fresh coordinator sessions at every strand border"
 status: To Do
-labels: ["kind:story", "tier:S", "fast"]
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 delivery: main
 ---
