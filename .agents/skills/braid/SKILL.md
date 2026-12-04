@@ -130,6 +130,7 @@ When the worker reports the item PR open (CI is not awaited):
 5. **Hand over** when the review at that head has nothing blocking and the checks are green on it (or the re-check covers the head CI passed on).
    - Run `braid handover <id> --head <sha> --thread <your thread id> --context-file -`, with the context on standard input ("Talking to the user"; a story or final PR: after `braid accept <id> --head <sha> --review <link> --thread <your thread id>`, which moves no head), edit the recap it prints, unwatch the PR, give it and ask with the handover options ("Talking to the user").
    - You merge an item only under "Merge on request", or instead of the handover where the braid's preset lets you ("Autonomy").
+   - Don't rebase or merge `main` into a PR only to bring it up to date before merging: the gate and CI check the PR's head, and `main`'s CI checks the combination after the merge. Update a PR only for a conflict, a check that needs the newer base, or a real dependency on something new in `main`.
    - `braid accept` refuses while a request on the item waits on the user (your question to them, the PM's, anything the PM forwarded, your handover too, or a question escalated from the PM), naming it; your handover not forwarded doesn't count. Wait for its answer; withdraw a stale one of yours with `--why`; the PM's (asked or forwarded) is the PM's to withdraw: ask the PM. It withdraws your questions still with the PM, so don't accept while you wait for one.
 6. **After the merge**, once `gh pr list --state all` shows the PR merged:
    1. `task_cancel` a worker or reviewer task that still runs (never `t3_thread_interrupt` on a child; a worker in a top-level thread started before subagents: `t3_thread_interrupt`).
@@ -206,6 +207,7 @@ A goal, when every strand reads Done in `braid status <number>` (the docs strand
 - **Say "waiting" only when something will wake you:** only a `delegate_task` result, a PR watch, or the board. Otherwise say what you will do when the user next writes.
 - **End markers:** every message to the user ends with one marker on its own last line: `✋ <what is needed>` when the user is needed (`✋ Approve the plan, q-7f3k`), `⏳ Waiting for <what>` when waiting on agents or CI, `🟢` when nothing is needed or pending.
 - **Links:** every worker or reviewer thread (its T3 `link`), PR (its URL) and item brief (its brief.md on GitHub, at the branch you read it from) you name is a link, also in the marker line, e.g. `⏳ Waiting for the [worker](<thread link>)'s report`.
+- **Every id comes with its short title, every time, also in chat:** a braid, strand, request or PR id is followed by its title in parentheses, and a strand letter always with its braid number ("0037/K", never a bare "K", since letters repeat across braids).
 
 The option sets, and what you do next on each answer:
 
