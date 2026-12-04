@@ -1,0 +1,21 @@
+{
+  "code": "q-53hv",
+  "item": "0104",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "0104 (Fast fixes and bounded threads): hand-off after 0104/C (Size valve) merged, at 52031936 on the braid branch; a fresh session is needed before 0104/D (Item times) starts.",
+  "words": "proud forest",
+  "by": "coordinator",
+  "thread": "mcp:launch:67210ac7cc186205bf9becfcb86d575dd6a264af580c7d8329c7bf999b76232b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-04T15:31:50.698Z",
+      "by": "coordinator"
+    }
+  ]
+}
