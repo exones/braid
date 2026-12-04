@@ -401,6 +401,8 @@ export interface ValveOptions {
   /** The usage source (T3's local database); null when it can't be read: no cache trigger then. */
   readonly usage: UsageSource;
   readonly handoffs?: Handoffs;
+  /** The clock for `asked`, read just before the ask is sent; the wall clock when not given (tests pass one). */
+  readonly clock?: () => Date;
 }
 
 /** No newer hand-off after this long since the ask, with the thread idle: the card says it is missing. */
@@ -443,6 +445,10 @@ export function valve(opts: ValveOptions): Waker {
           continue;
         }
         if (step.do === "ask") {
+          // The baseline and the time are taken before the send: a fast thread writes its hand-off during it, and that file must
+          // count as newer than the baseline, not become it.
+          const baseline = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
+          const asked = (opts.clock ?? (() => new Date()))();
           const out = await opts.t3(root, ["thread", "send", w.thread, handoffMessage(w, step.trigger, lim, client !== null)]);
           if (out.queued === true) {
             continue;
@@ -452,8 +458,7 @@ export function valve(opts: ValveOptions): Waker {
             warn(`the hand-off ask to ${who} failed (${why}); retrying at each refresh`, `valve ${w.thread}`);
             continue;
           }
-          const handoff = w.kind === "pm" ? await handoffs.pm(root, w.ref ?? `pm/${w.who}`, w.who) : await handoffs.coordinator(root, w.who);
-          writeValve(root, w.thread, { kind: w.kind, who: w.who, trigger: step.trigger, asked: at.toISOString(), items: w.items, context: w.usage?.context ?? null, handoff, fresh: null, missing: null, manual: client === null });
+          writeValve(root, w.thread, { kind: w.kind, who: w.who, trigger: step.trigger, asked: asked.toISOString(), items: w.items, context: w.usage?.context ?? null, handoff: baseline, fresh: null, missing: null, manual: client === null });
           continue;
         }
         // The usage read may be up to a minute old: read it again now, so a thread someone else (the PM) started fresh in that

@@ -34,13 +34,20 @@ Expected size: about 40 lines in 2 files.
 - `braid times` showing "handover +18m" with no launch record (a leftover).
 - Any other valve behaviour, the defaults, docs beyond a line if the order of the ask is described.
 
+## Plan
+
+- `valve.ts`: in the ask branch read the newest hand-off, then take `asked` from an injectable `clock` (default: the refresh time), then send, then record both.
+- Test: the fake send makes a newer hand-off appear; the valve must restart, not mark missing.
+- Re-ask guard: `cacheOn` already ignores a context read before the last fresh session; a guard for a fresh session that starts over the limit needs a stored starting context, which is more than this item, so it goes to the report as a leftover.
+- Docs: one sentence in docs/board.md on the order.
+
 ## Completion
 
-- [ ] A hand-off written during or right after the ask is seen as newer and the thread is restarted; `asked` is the time before the send
+- [x] A hand-off written during or right after the ask is seen as newer and the thread is restarted; `asked` is the time before the send
   Proof: the new regression test fails on the code before the fix (shown in the log or report) and passes after; the existing board-valve tests pass.
-- [ ] The fresh-session re-ask guard is added with a test, or report.md says why not
+- [x] The fresh-session re-ask guard is added with a test, or report.md says why not
   Proof: a test that a restarted thread over `handoff-context` isn't asked again before a turn since the restart; or the report's reason.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
