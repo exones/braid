@@ -1,5 +1,5 @@
 ---
-id: '0127'
+id: '0130'
 title: "Planning and Moved statuses"
 status: Outline
 labels: ["kind:goal"]
