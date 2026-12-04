@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0133 sprinter running; when it reports: merge request to the user, then the PM hand-off and reset (the user). 0132/A worker running; 0126 final PR #487 in review, then the PM live check"
+next: "Finish then hold (the user): 0132 holds after 0132/A merges; 0126 final PR #487 to its merge; 0133 sprinter to its merge request, then the PM hand-off and reset; then state held until the user says go"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -206,6 +206,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 07:50Z: the user: "pause the metrics braid when the 0132/A finishes. After that all is finished, pause until I say". Sent to 0132: finish A, then hold with a hand-off. 0126 (final PR #487) and the 0133 sprinter finish; then nothing new launches and the programme is held until the user says go.
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
