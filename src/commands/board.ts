@@ -59,6 +59,8 @@ import { readProjects, type Project } from "../projects/list.js";
 import { notifier } from "../notify/notifier.js";
 import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
+import { traceTicker } from "../trace/ticker.js";
+import { metricsView } from "../board/metrics.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -996,6 +998,7 @@ export function startBoardWith(
   fixedPort = 0,
   timeoutMs: number = READ_TIMEOUT_MS,
   signin?: BoardSignIn,
+  traceTick?: () => void,
 ): Promise<Started> {
   const base = resolve(webDir);
   const single: readonly Member[] = typeof served === "function" ? [] : [{ name: served.repo, src: served }];
@@ -1085,6 +1088,8 @@ export function startBoardWith(
     feeds = next;
   };
   const refreshAll = (): void => {
+    // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
+    traceTick?.();
     sync();
     for (const entry of feeds.values()) {
       void entry.feed.refresh();
@@ -1110,6 +1115,10 @@ export function startBoardWith(
       return url.pathname === "/api/all"
         ? json(200, { ...combine(all, remote, (asked ?? []).filter((n) => !feeds.has(n)), now), t3SignIn: signin?.view() ?? null })
         : json(200, { remote, projects: all.map((h) => projectInfo(h, now)) });
+    }
+    if (url.pathname === "/api/metrics") {
+      // Read-only: the trace database's own file, never a project's checkout; reads nothing from GitHub or T3.
+      return json(200, metricsView(url.searchParams.get("programme"), Number(url.searchParams.get("days") ?? "7")));
     }
     if (url.pathname !== "/api/board" && url.pathname !== "/api/item") {
       return json(404, { error: "no such endpoint" });
@@ -1632,7 +1641,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
   // The T3 sign-in (docs/board.md, "T3 sign-in"): the OS store read at the start and at most once a minute; no T3 call on a timer.
   const signin = demo ? demoSignIn() : run.signin !== undefined ? (run.signin ?? undefined) : run.t3 === undefined ? boardSignIn({ store: keyringStore(), settings: () => readSettings(), send: t3Pusher() }) : undefined;
   signedIn = signin;
-  const listening = await startBoardWith(served, webDir, REFRESH_MS, undefined, tailnet, fixedPort, READ_TIMEOUT_MS, signin).catch((e: unknown) => {
+  const listening = await startBoardWith(served, webDir, REFRESH_MS, undefined, tailnet, fixedPort, READ_TIMEOUT_MS, signin, demo || run.t3 !== undefined ? undefined : traceTicker()).catch((e: unknown) => {
     signin?.close();
     throw e;
   });

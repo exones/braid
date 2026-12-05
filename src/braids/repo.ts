@@ -77,7 +77,8 @@ export function repoNameOf(root: string): string | null {
   return main === null ? null : basename(main).replace(/\.git$/, "");
 }
 
-const nameOfUrl = (url: string): string | undefined => /[/:]([^/:]+?)(?:\.git)?\/?$/.exec(url)?.[1];
+/** The repository name at the end of a remote URL or a local path; `\` separates too, so a Windows path `C:\Users\…\remote.git` gives `remote`, never the path. */
+export const nameOfUrl = (url: string): string | undefined => /[/:\\]([^/:\\]+?)(?:\.git)?[/\\]?$/.exec(url)?.[1];
 
 /** The GitHub repository's name from `origin`'s URL; the checkout's folder name when there is no `origin`. */
 export function originRepoName(root: string): string {

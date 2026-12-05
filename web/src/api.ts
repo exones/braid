@@ -3,6 +3,7 @@ import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
+import type { MetricsView } from "../../src/trace/stats.ts";
 
 export type { InboxData, InboxEntry } from "../../src/board/inbox.ts";
 export type { BoardData, BraidCard, ItemDetail, Lane, CoordinatorInfo, MergeInfo, Need, StartInfo, StrandCard, ThreadRole } from "../../src/board/model.ts";
@@ -13,6 +14,7 @@ export type { SignInView } from "../../src/t3/words.ts";
 export type { AllBoard, ProjectInfo, TaggedCard, TaggedProgramme } from "../../src/board/combined.ts";
 
 export type { Loaded } from "../../src/board/reply.ts";
+export type { MetricsView, DayByRole } from "../../src/trace/stats.ts";
 
 const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
@@ -114,6 +116,9 @@ function useLoad<T>(url: string | null, tick: Tick): Loaded<T> {
 
 /** The combined board of every project served; the page filters it by the address's `?projects=`. */
 export const useAll = (tick: Tick): Loaded<AllBoard> => useLoad<AllBoard>("/api/all", tick);
+/** The Metrics page's data: effective usage per day by role for a programme (null: the most recently active one) over the last `days` days. */
+export const useMetrics = (programme: string | null, days: number, tick: Tick): Loaded<MetricsView> =>
+  useLoad<MetricsView>(`/api/metrics?days=${days}${programme === null ? "" : `&programme=${encodeURIComponent(programme)}`}`, tick);
 /** One item; with no `project` (an address naming a project that isn't served) nothing is fetched. */
 export const useItem = (id: string, project: string | null, tick: Tick): Loaded<ItemDetail> =>
   useLoad<ItemDetail>(project === null ? null : `/api/item?project=${encodeURIComponent(project)}&id=${encodeURIComponent(id)}`, tick);
