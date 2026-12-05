@@ -7,6 +7,9 @@ import { braidHome } from "../notify/config.js";
 import { collectClaude } from "../trace/collect.js";
 import { collectCodex } from "../trace/collect-codex.js";
 import { collectT3 } from "../trace/collect-t3.js";
+import { findRoot } from "../braids/store.js";
+import { collectMessages } from "../trace/messages.js";
+import { snapshotLimits } from "../trace/snapshots.js";
 import { tieProgrammes } from "../trace/record.js";
 import { DEFAULT_KEEP_DAYS, defaultDbPath, noteFailure, readFailures, readTrace, traceFile, traceOn, writeTrace } from "../trace/config.js";
 import { ALLOWED_COLUMNS, openTrace, SCHEMA_VERSION, TraceError } from "../trace/db.js";
@@ -25,6 +28,8 @@ export interface TraceDeps {
   readonly t3Path?: string;
   readonly now?: Date;
   readonly cwd?: string;
+  /** T3's provider caches folder (tests); default `<T3CODE_HOME or ~/.t3>/caches`. */
+  readonly caches?: string;
 }
 
 export interface TraceOut {
@@ -102,6 +107,9 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
         // Codex's session files, then T3's turns (which skip what the finer sources above already cover); a source that can't be read is skipped with its reason.
         const codex = collectCodex(db, config, { ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now, since });
         const t3 = collectT3(db, config, { ...(deps.t3Path === undefined ? {} : { t3Path: deps.t3Path }), now, since });
+        // Limit snapshots (at most every 5 minutes), then the messages between agent threads: after T3, whose calls their woken cost sums. Claude, then Codex, then T3 stays the order.
+        const snapshots = snapshotLimits(db, now, deps.caches);
+        const messages = collectMessages(db, config, { ...(deps.t3Path === undefined ? {} : { t3Path: deps.t3Path }), now, since, root: rootOf(deps.cwd ?? process.cwd()) });
         // Threads the collector only inferred get their programme from the plans of the checkout this runs in (none: unchanged).
         tieProgrammes(db, deps.cwd ?? process.cwd());
         const said = (name: string, s: { status: string; reason?: string; added: number; updated: number; covered: number }, what: string) =>
@@ -111,7 +119,9 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
         return values.quiet === true
           ? ok("")
           : ok(`Collected Claude Code: ${r.files} files read, ${r.added} calls added, ${r.updated} updated, ${r.skipped} lines skipped, ${r.pruned} pruned.
-${said("Codex", codex, "calls")}${said("T3", t3, "turns")}`);
+${said("Codex", codex, "calls")}${said("T3", t3, "turns")}Collected limit snapshots: ${snapshots} added.
+${messages.status === "ok" ? `Collected messages: ${messages.t3} T3, ${messages.requests} from requests (${messages.carried} T3 messages carry a request and are counted once).` : `Skipped messages: ${messages.reason ?? "unreadable"}.`}
+`);
       } finally {
         db.close();
       }
@@ -121,6 +131,15 @@ ${said("Codex", codex, "calls")}${said("T3", t3, "turns")}`);
     }
   }
   throw new UsageError(USAGE);
+}
+
+/** The checkout whose braid-requests branch the collector reads; none outside a braid repository. */
+function rootOf(cwd: string): string | null {
+  try {
+    return findRoot(cwd);
+  } catch {
+    return null;
+  }
 }
 
 function status(home: string): string {
@@ -149,6 +168,12 @@ function status(home: string): string {
         const st = meta.get(key);
         lines.push(`${name}: ${st === undefined ? "not read yet" : st === "ok" ? "read" : st}.`);
       }
+      const lim = db.prepare("SELECT provider, window, COUNT(*) AS n, MAX(at) AS b FROM limits GROUP BY provider, window ORDER BY provider, window").all() as { provider: string; window: string; n: number; b: number }[];
+      lines.push(`Limit snapshots: ${lim.length === 0 ? "none yet" : lim.map((l) => `${l.provider} ${l.window} ${l.n} (newest ${iso(l.b)})`).join(", ")}.`);
+      const kinds = db.prepare("SELECT kind, COUNT(*) AS n FROM events GROUP BY kind ORDER BY n DESC").all() as { kind: string; n: number }[];
+      lines.push(`Events: ${kinds.length === 0 ? "none yet" : kinds.map((e) => `${e.kind} ${e.n}`).join(", ")}.`);
+      const msgs = db.prepare("SELECT kind, COUNT(*) AS n FROM messages GROUP BY kind ORDER BY n DESC").all() as { kind: string; n: number }[];
+      lines.push(`Messages: ${msgs.length === 0 ? "none yet" : msgs.map((m) => `${m.kind} ${m.n}`).join(", ")} (${meta.get("messages_status") ?? "not read yet"}).`);
       lines.push("Cursor: only through T3's per-turn totals (it keeps no usage files of its own).");
       lines.push(`Backfilled: ${back.n} calls${back.n === 0 ? "" : `, ${iso(back.a)} to ${iso(back.b)}`}.`);
       const tied = db.prepare("SELECT tied, COUNT(*) AS n FROM threads GROUP BY tied ORDER BY tied").all() as { tied: string; n: number }[];

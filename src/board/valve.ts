@@ -25,6 +25,7 @@ import { checkerOf, type Programme } from "./programme.js";
 import { readBrokeNow, writeBroke } from "./signals.js";
 import type { T3, T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
+import { recordEventRow } from "../trace/events.js";
 
 /** The three `limits:` keys of BRAID.md the valve reads. */
 export interface ValveLimits {
@@ -485,6 +486,7 @@ export function valve(opts: ValveOptions): Waker {
             continue;
           }
           asking.delete(w.thread);
+          recordEventRow(() => ({ at: Date.now(), kind: "valve-ask", actorThread: w.thread, exitCode: 0 }));
           writeValve(root, w.thread, { kind: w.kind, who: w.who, trigger: step.trigger, asked: asked.toISOString(), items: w.items, context: w.usage?.context ?? null, handoff: baseline, fresh: null, missing: null, manual: client === null });
           continue;
         }
@@ -502,6 +504,7 @@ export function valve(opts: ValveOptions): Waker {
           warn(`the fresh-session start of ${who} failed (${why}); retrying at each refresh`, `valve restart ${w.thread}`);
           continue;
         }
+        recordEventRow(() => ({ at: Date.now(), kind: "fresh-session", actorThread: w.thread, exitCode: 0 }));
         writeValve(root, w.thread, { ...(rec as ValveRecord), items: w.items, fresh: at.toISOString() });
       } catch (error) {
         warn(`the size valve of ${who} couldn't be recorded (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `record valve ${w.thread}`);

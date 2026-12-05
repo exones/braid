@@ -11,6 +11,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { claudeConfigDir, shortTitle } from "../usage/transcripts.js";
 import type { TraceConfig } from "./config.js";
 import { bump, inTransaction } from "./db.js";
+import { insertEvent } from "./events.js";
 import { hintOf, inferThread, roleWordOf, upsertThread, type TraceRole } from "./threads.js";
 
 export const DAY_MS = 86_400_000;
@@ -134,6 +135,8 @@ interface Read {
   readonly skipped: number;
   readonly title: string | null;
   readonly first: string | null;
+  /** Times of the `compact_boundary` rows: the session's context was compacted. */
+  readonly compactions: number[];
 }
 
 /** Reads the complete lines from `offset` to the end; a last line without its newline is left for the next run. */
@@ -142,6 +145,7 @@ function readFrom(fd: number, offset: number, size: number, wantFirst: boolean):
   let skipped = 0;
   let title: string | null = null;
   let first: string | null = null;
+  const compactions: number[] = [];
   let pos = offset;
   let carry = Buffer.alloc(0);
   let consumed = offset;
@@ -171,6 +175,13 @@ function readFrom(fd: number, offset: number, size: number, wantFirst: boolean):
       }
       if (row === null || typeof row !== "object") {
         skipped += 1;
+        continue;
+      }
+      if (row.type === "system" && row.subtype === "compact_boundary") {
+        const at = Date.parse(row.timestamp);
+        if (!Number.isNaN(at)) {
+          compactions.push(at);
+        }
         continue;
       }
       if (row.type === "custom-title") {
@@ -214,7 +225,7 @@ function readFrom(fd: number, offset: number, size: number, wantFirst: boolean):
     }
     carry = Buffer.from(data);
   }
-  return { calls, consumed, skipped, title, first };
+  return { calls, consumed, skipped, title, first, compactions };
 }
 
 /** The role a session's first message gives it, as a label: "You are the braid worker", else its role words; null when none. */
@@ -243,6 +254,7 @@ export async function collectClaude(db: DatabaseSync, config: TraceConfig, opts:
   let skipped = 0;
   let read = 0;
   const touched = new Set<string>();
+  const compacted: { session: string; project: string; at: number }[] = [];
   for (const f of files(opts.configDir ?? claudeConfigDir(), opts.since ?? null)) {
     let size: number;
     try {
@@ -294,6 +306,9 @@ export async function collectClaude(db: DatabaseSync, config: TraceConfig, opts:
       });
       skipped += r.skipped;
       read += 1;
+      if (f.agent === null) {
+        compacted.push(...r.compactions.map((at) => ({ session: f.session, project: f.project, at })));
+      }
       touched.add(`${f.project}\u0000${f.session}`);
     } finally {
       closeSync(fd);
@@ -314,6 +329,17 @@ export async function collectClaude(db: DatabaseSync, config: TraceConfig, opts:
     const [project = "", session = ""] = key.split("\u0000");
     inTransaction(db, () => tieSession(db, project, session, now.getTime()));
   }
+  // "Compaction seen" events, keyed by session and time so a file read again adds nothing; the thread is the session's tied one.
+  inTransaction(db, () => {
+    for (const c of compacted) {
+      if (c.at < cutoff) {
+        continue;
+      }
+      const thread = (db.prepare("SELECT thread FROM calls WHERE session = ? AND thread IS NOT NULL LIMIT 1").get(c.session) as { thread: string } | undefined)?.thread ?? `claude:${c.session}`;
+      const t = db.prepare("SELECT project, programme, braid, strand FROM threads WHERE thread = ?").get(thread) as { project: string | null; programme: string | null; braid: string | null; strand: string | null } | undefined;
+      insertEvent(db, { at: c.at, kind: "compaction", actorThread: thread, project: t?.project ?? c.project, programme: t?.programme ?? null, braid: t?.braid ?? null, strand: t?.strand ?? null, key: `compaction:${c.session}:${c.at}` });
+    }
+  });
   const pruned = inTransaction(db, () => {
     const n = Number(db.prepare("DELETE FROM calls WHERE at < ?").run(cutoff).changes);
     db.prepare("DELETE FROM events WHERE at < ?").run(cutoff);

@@ -53,3 +53,15 @@ Expected size: about 1,000 lines in 15 files.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Readiness (measured 2026-12-05 on the live T3 database `statev2.sqlite`): table `orchestration_v2_projection_messages` holds each message's `payload_json`; a message one agent sends another has `senderThreadId` and `creationSource: "mcp"` in that payload, not in a column. So the messages half is buildable.
+
+- No schema change (version 1 stays): `events`, `messages` and `limits` exist. `messages.id` and `events.id` (INTEGER keys) get a 48-bit hash of the source key, so collecting twice never doubles a row.
+- `src/trace/events.ts`: `eventOf(argv)` maps a state-changing command to a kind (read-only commands map to none); `main()` in `src/cli.ts` is wrapped once: with tracing off it only reads `trace.json`, with it on it writes one row (time, duration, exit code, item, `--thread`) after the command ran, in a try/catch that never touches output or exit code. Board actions that don't go through the CLI (valve ask and fresh session, board pause and resume) call the same writer. Compaction rows are found by the Claude collector (`system` / `compact_boundary` lines) and become `compaction` events.
+- `src/trace/snapshots.ts`: reads T3's provider caches (`usageLimits.windows`) and writes one `limits` row per provider window, at the cache's own `checkedAt`, at most every 5 minutes (a `meta` key) and never twice for the same `checkedAt`.
+- `src/trace/calibrate.ts`: per provider window and reset period, snapshots are cut into segments of at least 1 point; each segment gives percent change over the effective usage of that provider's calls in it; segments with no usage are excluded (their percent counts as the unseen share), the factor is sum(percent)/sum(usage), the spread the min to max of the segment factors. `braid stats --window` adds "% of the weekly window" and states the spread.
+- `src/trace/messages.ts`: T3 messages with a sender thread (and braid requests, answers and forwards read from `braid-requests`) become `messages` rows, kind classified from the text's shape (the text is dropped at once), length, and the receiver's calls from the message until its run ends. A T3 message that names a request's code or words is the request's carrier: one row.
+- Collect order stays Claude, Codex, T3 (T3 last); messages and snapshots come after.
+- Proofs: tests for each Completion box as the `Proof:` lines say; the calibration against the user's data is the experiment: A/A (two disjoint halves of the snapshots must give factors that agree within the stated spread), a known bad case, and the verdict may be "can't decide".

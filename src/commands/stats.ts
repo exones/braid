@@ -2,6 +2,7 @@
 // and `braid stats sql "<select>"` (0132/B): effective usage from the trace database, read-only. Opening the database never
 // creates or writes it, and `sql` refuses anything but a read (the connection is read-only too).
 import { braidHome } from "../notify/config.js";
+import { calibrateAll, claudeWeekly, countsFor, type Calibration } from "../trace/calibrate.js";
 import { traceOn } from "../trace/config.js";
 import { BY, computeStats, localDay, openReadOnly, type By, type Stats } from "../trace/stats.js";
 import { parseSince } from "../usage/transcripts.js";
@@ -9,7 +10,7 @@ import { UsageError } from "./braids.js";
 import { parse, str } from "./edit.js";
 
 export const STATS_USAGE =
-  'usage: braid stats [--by role|braid|strand|thread|model|day] [--since <date|iso|7d|12h>] [--until <date|iso|1d>] [--project <name>] [--programme <slug>] [--json]   |   braid stats sql "<select ...>" [--json]';
+  'usage: braid stats [--by role|braid|strand|thread|model|day] [--since <date|iso|7d|12h>] [--until <date|iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]   |   braid stats sql "<select ...>" [--json]';
 
 export interface StatsDeps {
   readonly home?: string;
@@ -45,6 +46,28 @@ export function renderStats(s: Stats): string {
   return `${lines.join("\n")}\n`;
 }
 
+const pct = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
+
+/** The table with a "% of the weekly window" column and the calibration it rests on, stated. */
+export function renderWindow(s: Stats, cal: Calibration | null): string {
+  if (cal === null || cal.factor === null || cal.low === null || cal.high === null) {
+    return `${renderStats(s)}No share of the weekly window yet: ${cal === null ? "no limit snapshots of a Claude weekly window (braid trace collect takes them every 5 minutes while the board runs)" : (cal.note ?? "not calibrated")}.\n`;
+  }
+  const { factor, low, high } = cal;
+  const cell = (counted: number): string => `${pct(counted * factor)} (${pct(counted * low)} to ${pct(counted * high)})`;
+  const head = [s.by, "calls", "effective", "share", "% of weekly window"];
+  const rows = s.rows.map((r) => [r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`, cell(r.counted ?? 0)]);
+  rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%", cell(s.counted ?? 0)]);
+  const unseen = cal.unseenShare === null ? "none" : `${(cal.unseenShare * 100).toFixed(0)}%`;
+  return [
+    `Effective usage by ${s.by}, ${day(s.since)} to ${day(s.until)}, and its share of the ${cal.provider} ${cal.window} window`,
+    table(head, rows),
+    `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread), from ${cal.stretches} stretches between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
+    ...(cal.stretches < 5 ? ["Indicative only: fewer than 5 stretches."] : []),
+    "",
+  ].join("\n");
+}
+
 /** The trace database path when tracing has a database to read; else the message to print. */
 function databasePath(home: string): { path: string } | { stderr: string } {
   const config = traceOn(home);
@@ -64,6 +87,7 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     project: { type: "string" },
     programme: { type: "string" },
     json: { type: "boolean" },
+    window: { type: "boolean" },
   });
   const json = values.json === true;
   const found = databasePath(home);
@@ -87,7 +111,13 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     return { stdout: "", stderr: `${opened.unavailable}\n`, code: 1 };
   }
   try {
-    const stats = computeStats(opened.db, by, { since, until, project: str(values, "project"), programme: str(values, "programme") });
+    // --window: the Claude weekly window's calibration (src/trace/calibrate.ts) turns effective usage into "% of the window".
+    const cal = values.window === true ? claudeWeekly(calibrateAll(opened.db)) : null;
+    const counts = cal === null ? undefined : (c: { model: string }) => countsFor(cal.provider, cal.window, c.model);
+    const stats = computeStats(opened.db, by, { since, until, project: str(values, "project"), programme: str(values, "programme") }, counts);
+    if (values.window === true) {
+      return { stdout: json ? `${JSON.stringify({ ...stats, window: cal }, null, 2)}\n` : renderWindow(stats, cal), stderr: "", code: 0 };
+    }
     return { stdout: json ? `${JSON.stringify(stats, null, 2)}\n` : renderStats(stats), stderr: "", code: 0 };
   } finally {
     opened.db.close();
