@@ -39,19 +39,19 @@ Expected size: about 1,000 lines in 15 files.
 
 ## Completion
 
-- [ ] Each state-changing command and board action writes one event; read-only commands write none
+- [x] Each state-changing command and board action writes one event; read-only commands write none
   Proof: a test runs a list of commands against a fixture and compares the events table with the expected kinds; it fails if `braid list` writes one.
-- [ ] Limit snapshots are taken at most every 5 minutes while tracing is on
+- [x] Limit snapshots are taken at most every 5 minutes while tracing is on
   Proof: a test with a fake clock; on the user's machine, `braid trace status` shows snapshots for each measured provider after an hour of the board running.
-- [ ] Calibration turns effective usage into "% of the weekly window", with its spread and the unseen share
+- [x] Calibration turns effective usage into "% of the weekly window", with its spread and the unseen share
   Proof: a synthetic test where usage and snapshots are generated from a known factor recovers it within 5%; on the user's data, the factor and its spread for the Claude weekly window in report.md, with the number of snapshot pairs it rests on; a known bad case (snapshots with no usage between them) is excluded, not fitted.
-- [ ] Messages between agent threads are collected with sender, receiver, roles, kind, length and the woken run's cost, and no text
+- [x] Messages between agent threads are collected with sender, receiver, roles, kind, length and the woken run's cost, and no text
   Proof: a fixture with T3 messages and braid requests of each kind gives exactly the expected rows and kinds, a request carried by a T3 message counted once; a test fails if any stored value holds the message's text (a known bad case: a classifier that stores the first line); on the user's machine, the row count per kind for one day in report.md, with three rows checked by hand against their threads.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
