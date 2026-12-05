@@ -1,0 +1,23 @@
+{
+  "code": "q-p2f2",
+  "item": "0137",
+  "kind": "review",
+  "text": "review PR #493 at 6261aa5",
+  "context": "Project braid (the braid CLI and its agent skills). Fast-lane story 0137, \"Coordinators show their launcher and wait on the right signal\", run by a sprinter for the PM. PR #493 changes skill text only: coordinator launches (from the PM and from a coordinator) pass delegatedFrom so T3 shows where a coordinator thread came from; the braid skill's Watch rule now says a coordinator waits for its subagents by their own reports, never by a PR watch as a proxy, and unwatches a green PR whose next event is elsewhere. Decision D0137.1 recorded. Checked: independent review at the head found nothing blocking; CI green on both platforms at the head; braid check OK. Not checked live: T3 showing the link. The PR changes the braid skills, so the merge into main is the user's.",
+  "words": "noisy comet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A1d82ffea-cce2-418e-96fc-a2715eb6a486%3Adelegate-task%3A03507ec1-b9bc-42b8-9de5-e226cd628eee",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:493",
+  "pr": 493,
+  "head": "6261aa5444054398c49e44f942b56bd01a08d090",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T18:27:20.908Z",
+      "by": "coordinator"
+    }
+  ]
+}
