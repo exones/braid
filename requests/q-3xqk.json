@@ -19,6 +19,19 @@
       "event": "opened",
       "at": "2026-12-05T23:13:18.387Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T23:20:47.276Z",
+      "by": "user",
+      "text": "A: yes, early PR after 0132/J (with 0132/D); the PM merges it itself"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T23:20:47.277Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
