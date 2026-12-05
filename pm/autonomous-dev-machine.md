@@ -67,7 +67,7 @@ rows:
   - P54 | 0134 | Sprinters belong to their programme | planned
   - P55 | 0135 | Work at the pace of the usage | running
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
-  - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | running
+  - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | ready to merge
 ---
 # PM plan: Autonomous dev machine
 
@@ -209,6 +209,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 18:40Z: P57 · 0137 ready to merge #493 at 6261aa54 (skill text and D0137.1; review clear first round; CI green; not checked live). Handover noisy-comet-p2f2 forwarded to the user.
 - 2026-12-05 18:00Z: the user: hungry-pencil-b15e A; the PM merged #492 (P56 · 0136) at 0aab9711 (main 7899ddcf), installed, board restarted; P56 done. grumpy-spoon-ojtt A: fast lane P57 · 0137 "Coordinators show their launcher and wait on the right signal" (delegatedFrom on coordinator launches in braid and braid-pm; the Watch rule: wait on subagents' reports, never a PR watch as a proxy). Sprinter launched.
 - 2026-12-05 17:40Z: skill reread on the user's word; digest sent (held; #492 waits for the user's merge).
 - 2026-12-05 17:30Z: the user turned on T3 automatic compaction (drops context without a hand-off); PM hand-off written: handoffs/2026-12-05T1730Z-held-0136-merge.md; ## Resuming names it.
