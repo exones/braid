@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-05T22:12:37.390Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-05T22:13:58.992Z",
+      "by": "pm",
+      "text": "not checked live (skill text only) · review clear, CI green · merge PR #496 at b0beed0 (A: merge it, the PM merges)"
     }
   ]
 }
