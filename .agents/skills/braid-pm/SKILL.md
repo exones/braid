@@ -48,7 +48,7 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 
 1. **Ready braids, up to the limit.** The limit is 2 unless the user sets another. A braid is ready when its dependencies are done and the plan doesn't hold it.
 2. **Overlap first.** Before running two braids at once, compare the commands, files and decisions they will touch. Overlapping braids run one after the other; if they must overlap, tell both coordinators which merges first and that the second merges `main` before its final PR.
-3. **Launch** each coordinator, after the limits check for the coordinator's model ("Provider limits"), as "Plan" step 0 of the braid skill does: `t3_thread_launch` a top-level thread on the project's main checkout with the coordinator model and the provisional title `🧠 <repo> coordinator: <short goal>`, then its first message with `t3_thread_send`:
+3. **Launch** each coordinator, after the limits check for the coordinator's model ("Provider limits"), as "Plan" step 0 of the braid skill does: `t3_thread_launch` a top-level thread on the project's main checkout with the coordinator model and the provisional title `🧠 <repo> coordinator: <short goal>`, passing `delegatedFrom` (your environment id, thread id and title) so T3 shows the link back to you, then its first message with `t3_thread_send`:
 
    ```text
    Use the braid skill and plan this goal. You are launched by the PM in thread <your thread id>; follow "Launched by a PM".
