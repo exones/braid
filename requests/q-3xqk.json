@@ -1,0 +1,24 @@
+{
+  "code": "q-3xqk",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Second early PR of 0132 (Metrics) into main after 0132/J, so PM usage shows on the Metrics page sooner?",
+  "context": "Programme autonomous-dev-machine, braid 0132 (Metrics: what the work costs and how it flows). The user asked why the board's Metrics page shows no PM usage: PM threads were tied to a programme only by a slug in their title, which PM titles don't carry (15,091 PM calls untied, 726 tied). Fix strand 0132/J (PM threads count toward their programme) ties them from the plan file's thread field, runs after 0132/D, before 0132/E. Without another early PR it reaches the installed braid only with 0132's final PR (strands E to H still ahead). An early PR after J would also ship 0132/D (events, limit snapshots, share of the weekly window); it costs one more review and merge by the user.",
+  "options": [
+    "yes, early PR after 0132/J (with 0132/D)",
+    "no, wait for the final PR"
+  ],
+  "words": "thirsty wagon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T23:13:18.387Z",
+      "by": "pm"
+    }
+  ]
+}
