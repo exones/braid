@@ -1,0 +1,21 @@
+{
+  "code": "q-m0oz",
+  "item": "0135",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, at your go for 0135 (Work at the pace of the usage)",
+  "context": "Project braid, programme autonomous-dev-machine. Braid 0135 (Work at the pace of the usage) is planned and its planning PR merged into its braid branch; it holds until the PM's go, and its first strand starts only after braid 0132 (Metrics) merges. The coordinator wrote a hand-off (2026-12-05T1100Z-wait.md at 382bf649 on the braid branch) so the go starts a fresh session instead of re-reading a long context.",
+  "words": "wooden cactus",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T11:00:46.770Z",
+      "by": "coordinator"
+    }
+  ]
+}
