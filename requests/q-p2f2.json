@@ -24,6 +24,25 @@
       "at": "2026-12-05T18:28:37.557Z",
       "by": "pm",
       "text": "skill text and D0137.1 only; review clear, CI green; not checked live (no thread launched to see the delegatedFrom link) · merge PR #493 at 6261aa54"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T18:44:39.399Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges #493 at 6261aa54)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T18:44:39.400Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T18:44:39.400Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
