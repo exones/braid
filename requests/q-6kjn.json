@@ -1,0 +1,26 @@
+{
+  "code": "q-6kjn",
+  "item": "0135",
+  "kind": "plan",
+  "text": "Approve the plan of 0135 (Work at the pace of the usage), with its three questions",
+  "context": "Project braid, programme autonomous-dev-machine. Braid 0135 (Work at the pace of the usage): the system keeps the agents' work on pace with each provider's usage window, starting more agents under pace and fewer over pace, so there are no hard stops at the limit, no long waits for a reset, and deliveries arrive steadily. Planned as a goal with four work strands and a docs strand; planning only, no worker starts until the user's go after the plan is agreed.\n\nShape: 0135/A (Pace and slots, in shadow) computes each window's pace against the threshold, keeps a per-provider number of work slots that follows the pace by feedback (no fixed ceiling, floor 1, one spare), and logs what it would decide at every launch without gating. 0135/B (The pace on the board) starts with mockups the user approves (pace bar like T3's, slots, queue, queued card), then builds them. 0135/C (The gate: queued launches, priority and aging) makes launches with no free slot wait (exit 4), ranks the queue (finishing first, programme rank, plan rows, strand order), a 12-hour maximum wait, and the board wakes the asking thread when its slot opens; held and queued stay apart. 0135/D (Room for new braids, and the skills) replaces the PM's fixed braid count with a room check and teaches the skills the queued exit. 0135/E docs. An early PR into main after 0135/B lets shadow mode run on the user's machine while the gate is built.\n\nQuestions: (1) scope warning: the outline 0115 (The board paces work to the weekly usage limit) covers the same goal and holds running braids when over pace, which the user's 0135 decisions forbid; recommended: 0135 supersedes 0115 and the PM drops it. (2) the decision log's home: a new table in 0132's trace database by a numbered migration (a contract with braid 0132), written only when tracing is on; recommended. (3) the early PR into main after 0135/B; recommended.\n\nMeasured at planning: the reviewers' provider pool is 28 points over pace this month (35% of its budget at 7% of the month), so with the gate on reviews would run one at a time until it recovers.\n\nThe answer unblocks merging the planning PR into the braid branch; work starts only on a later go, after 0132 merges.",
+  "options": [
+    "A: Approve, recommendations as they are",
+    "B: Change something",
+    "C: Show me the briefs"
+  ],
+  "words": "salty button",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T10:32:37.773Z",
+      "by": "coordinator"
+    }
+  ]
+}
