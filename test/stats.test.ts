@@ -1,6 +1,6 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -175,6 +175,24 @@ test("with tracing off or no database, braid stats says so and creates nothing; 
   assert.equal(view.on, false);
   assert.match(view.note, /braid trace on/);
   assert.throws(() => statsCommand(["--by", "colour"], { home }), /usage: braid stats/);
+});
+
+test("after braid trace off (enabled: false, database present), braid stats and stats sql refuse and never open the database", () => {
+  const f = fixture("after-off", MIXED);
+  f.db.close();
+  writeFileSync(join(f.home, "trace.json"), JSON.stringify({ enabled: false, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const before = statSync(f.path);
+  const files = readdirSync(f.home).sort();
+  for (const args of [["--by", "day"], [], ["sql", "SELECT 1"]]) {
+    const out = statsCommand(args, { home: f.home, now: NOW });
+    assert.equal(out.code, 1, args.join(" "));
+    assert.match(out.stderr, /Tracing is off/);
+    assert.equal(out.stdout, "");
+  }
+  const after = statSync(f.path);
+  assert.equal(after.size, before.size);
+  assert.equal(after.mtimeMs, before.mtimeMs);
+  assert.deepEqual(readdirSync(f.home).sort(), files, "no -wal or -shm file appeared");
 });
 
 test("the Metrics view gives effective usage per day by role for the chosen programme, every day present", () => {
