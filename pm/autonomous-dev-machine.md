@@ -65,6 +65,7 @@ rows:
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | planned
+  - P55 | 0135 | Work at the pace of the usage | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -206,6 +207,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 10:10Z: the user: adaptive agent allocation by usage pace (ideas dlul, 5vo2; the PM's first note misread it as a review-queue cap and was dropped). Outline P55 · 0135 "Work at the pace of the usage" (PR #490, depends on 0132): pace per window like T3's bar, slots per provider, gate at braid launch, queued vs held, finishing-first priority with aging, decision log, shadow mode first. The user asks for a planning stage now, during the hold; model choice asked.
 - 2026-12-05 09:30Z: P52 · 0132/A (Tracing on) merged into the braid branch (#489 at 0892387c, 97,531 calls backfilled, privacy fixes logged); coordinator hand-off 57a642b9 (fresh-session request lucky-zebra-jx09, left open for the go). braid pause 0132 --hold. Programme held per the user (state held); nothing runs. The worker's leftover temp trace folder removed by the PM.
 - 2026-12-05 09:20Z: P49 · 0126 done: the PM merged #487 at c40809a8 on the user's A (main 26640807; delta since the checked head only main's #486/#488 and the decisions-history resolution, CI green); installed from main, board restarted; skill news to 0132. Limit back to 1.
 - 2026-12-05 09:10Z: PM hand-off on the board's size valve: handoffs/2026-12-05T0910Z-merge-0126-then-hold.md; ## Resuming names it.
