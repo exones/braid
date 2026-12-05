@@ -1,0 +1,66 @@
+---
+id: '0135/A'
+title: "Pace and slots, in shadow"
+status: To Do
+labels: ["kind:story", "tier:L", "ask:architecture"]
+dependencies: []
+order: 10
+---
+
+## Goal
+
+The scheduler's engine, gating nothing yet: braid computes the pace of every provider window, keeps a number of work slots per provider account that follows the pace, and at every `braid launch` says what it would decide, logging each decision. The user (through 0135/B and the early PR) watches it before any launch waits. Braid 0135's "Decided at planning" items 1 to 8, 15 and 17 are this strand's design.
+
+Expected size: about 900 lines in 10 files.
+
+## Start here
+
+- `braids/0135-work-at-the-pace-of-the-usage/brief.md`: the braid's decisions; this strand builds items 1 to 8, 15 and 17.
+- `src/braids/limits.ts`: `readProviders`, `WindowReading`, `SCOPED_WINDOWS`, `readLimits` (the thresholds): the readings the pace is computed from. Today it drops `windowDurationMins` after use; keep it on the reading.
+- `src/board/acting.ts`: the provider lease; the controller runs only on the board holding it.
+- `src/board/steer.ts` (`targetsOf`) and `src/board/stop.ts` (`stillWorking`, `LiveThread`): how the board finds and classifies a braid's agents on a provider; count the working workers, reviewers and researchers per provider from the same snapshot.
+- `src/commands/launch.ts`: the one gate point; the limits check runs first and stays first.
+- `src/braids/state.ts` (`locked`) and `src/projects/list.ts`: how per-machine files under `~/.braid/` are written safely (lock, re-read, temp file and rename; never rewrite an unreadable file).
+- 0132's trace database on `main` after 0132 merges: `src/trace/db.ts` (schema v1, migrations, privacy rule), `src/trace/config.ts`.
+
+## Change
+
+- `src/pace/` (new): the pace of a window and a provider (gap, band), the controller (one step from the current slots, the in-use count and the gap), the state file `~/.braid/pace.json` (settings, per provider: slots, last move, reservations; version field; locked writes; an unreadable file is reported and never rewritten), the decision log writer.
+- `src/commands/pace.ts` (new): `braid pace` (per provider window: budget used, elapsed, gap, band; per provider: slots, in use, free; the mode; `--json`), `braid pace off|shadow|on`, `braid pace log [--since]`.
+- The acting board's tick: for each provider it holds the lease of, count the slotted agents in use, run the controller (at most one move per period), drop reservations whose thread is seen working or that expired, write the state and the log rows.
+- `braid launch`: after the limits check, for a worker or reviewer, ask the scheduler: in `shadow`, print one line (`pace: would grant` or `pace: would queue: 3 of 3 slots in use`) and log it, then go on as today; record a reservation on grant so two launches in the same minute can't both take the last slot. The `--child` record ties the reservation to its thread.
+- The decision log: a table in 0132's trace database by a numbered migration (schema 2, adding a table and changing none of v1's; the user decided it 2026-12-05); written only when tracing is on, `braid pace log` saying so when it is off.
+- Shared: `src/braids/limits.ts` readings (used by `braid limits`, the board's pause and `braid launch`): the window length is added, nothing else changes; `src/commands/launch.ts` (every role's launch).
+
+## Already decided
+
+- Everything under the braid's "Decided at planning" items 1 to 8, 15 and 17 (pace against the threshold in points, tighter window wins, bands, the controller's steps and its one-spare rule, what takes a slot, no preemption, one state file per machine, no board no gate, the modes, the log's columns).
+- `shadow` is the default once installed; nothing in this strand makes a launch wait or fail.
+- The limits check and its exit 3 stay first and unchanged.
+
+## Out of scope
+
+- The gate itself (queued exit, ranking, aging, wake): 0135/C. Shadow has no queue: its verdict is only whether a slot is free.
+- Any board page change: 0135/B.
+- Skills: 0135/D.
+
+## Completion
+
+- [ ] The pace of a window and a provider is computed as the braid decided (gap in points against the threshold, the tighter window wins, a window with no reset or length has no pace)
+  Proof: unit tests on fixed readings: today's measured numbers (Claude_Everix weekly 33% used, reset 2026-12-10 06:00Z, 10080 min, at 2026-12-05 10:23Z gives a gap of about −5), a session window tighter than its weekly, a scoped window (`seven_day_fable`) ignored for other models, a window without `resetsAt`; each fails if the threshold scaling or the tighter-window rule is removed.
+- [ ] The controller moves the slots as decided: +1 under, +2 wildly under, none in the dead band, −1 over, to 1 considerably over, floor 1, never more than one above use, at most one move per period
+  Proof: controller tests on a fake clock, one per rule, plus a 24-hour simulated run (a reading every 30 s, a usage curve that starts over pace and falls under) whose slot trace never violates floor, one-spare or period, and settles in the dead band.
+- [ ] `braid pace` and `braid pace off|shadow|on` work on the user's machine; in `shadow` every `braid launch` of a worker or reviewer prints and logs its would-be verdict and otherwise behaves exactly as before
+  Proof: the gate's launch tests unchanged and passing; a new test that shadow adds one line and the same JSON; `braid pace` output on the user's real caches in report.md next to `braid limits` at the same minute.
+- [ ] Two launches at once never both take the last slot; with no acting board or an unreadable `pace.json` a launch grants and says so
+  Proof: a test with two launches racing on one state file (one gets the slot, one the would-queue line); a test with a stale lease; a test with a corrupt `pace.json` (reported, not rewritten).
+- [ ] The decision log (a table added to the trace database by migration 2) holds a row per slot move and per launch verdict, with only numbers, ids, roles and labels
+  Proof: log tests per verdict; the trace database's column allow-list test extended to the new table (or the chosen file's equivalent) fails on a free-text column.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
+
+Failure modes the tests cover (tier L): a corrupt or newer-version `pace.json`; two boards racing for the lease while a launch writes; a reading that jumps back to 0 at a reset (slots must not jump); a T3 snapshot that fails (the in-use count is unknown: no move that tick); clock skew between `resetsAt` and now (elapsed clamped to 0..1).
