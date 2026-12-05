@@ -67,6 +67,7 @@ rows:
   - P54 | 0134 | Sprinters belong to their programme | planned
   - P55 | 0135 | Work at the pace of the usage | running
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
+  - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
   - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | done
 ---
@@ -245,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 00:10Z: the user: windy-piano-9fuz A, "make it braid outline with as much info from our talk as possible including conclusions of the agent". Outline P59 · 0139 (PR #500, depends on 0132): the tstack comparison (sizes, what each covers, where our text costs more than it buys, CLI model verdict), the ranked borrow list, 0132's first role shares, inbox ideas p0lt, wdej, klru, c562, 36f1. Order: after 0132; place among 0135/0134 to settle with the user.
 - 2026-12-05 23:55Z: the user: golden-button-bke1 "merge and turn it on". The PM merged #495 (0132 early PR: 0132/A, B, C, I) at 96dba947 (main 01362500) while the clean live checker still ran; installed from main; braid trace on; first collect 1m09s, 103,896 calls 2026-11-03 to now, no failures. Asked windy-piano-9fuz (skills diet 2 from the tstack comparison).
 - 2026-12-05 23:15Z: the user: busy-planet-tvx0 A. The PM merged #496 (P58 · 0138) at b0beed0 (main f8f52da1); installed from main, board restarted; skill news to 0132; the sprinter runs braid clean. P58 done.
 - 2026-12-05 23:05Z: P58 · 0138 ready: #496 at b0beed0, review clear after one round, CI green, not checked live (skill text only); handover busy-planet-tvx0 forwarded to the user. Leftover c562 (braid clean sweeps plan-/pm- worktrees).
