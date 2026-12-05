@@ -1,0 +1,25 @@
+{
+  "code": "q-rucb",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Where does P59 · 0139 (Skills diet 2) go after 0132: before 0135, after 0135, or after 0134?",
+  "context": "Programme autonomous-dev-machine (braid itself). New outline P59 · 0139 \"Skills diet 2: the CLI enforces, the skill names it\" (outline PR #500): the same braid process in about half the words, from the 2026-12-05 comparison with a lighter public skill set. It depends on 0132 (Metrics) to measure before and after. The current order after 0132 is 0135 (adaptive pace) then 0134 (sprinters belong to their programme), 0124, 0125, 0130. Earlier placement saves usage on every later braid (coordinators are 35% of effective usage) but delays 0135; 0135 and 0134 also edit the skills, so running the diet first means they edit shorter text, while running it after means it trims their additions too. The answer sets the row order in the plan.",
+  "options": [
+    "right after 0132, before 0135 (Work at the pace of the usage)",
+    "after 0135, before 0134 (Sprinters belong to their programme)",
+    "after 0134, before 0124"
+  ],
+  "words": "fancy penguin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T22:58:39.716Z",
+      "by": "pm"
+    }
+  ]
+}
