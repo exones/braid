@@ -1,0 +1,11 @@
+{
+  "id": "0138",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-05T21:32:48.426Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A37492b5f-6850-4998-9906-dc3879cb896e%3Adelegate-task%3A54c0e200-7e82-4e6e-8e90-750c54dfb928",
+      "branch": "braid/0138-every-braid-worktree-in-one-folder"
+    }
+  ]
+}
