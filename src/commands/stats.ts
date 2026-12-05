@@ -2,7 +2,7 @@
 // and `braid stats sql "<select>"` (0132/B): effective usage from the trace database, read-only. Opening the database never
 // creates or writes it, and `sql` refuses anything but a read (the connection is read-only too).
 import { braidHome } from "../notify/config.js";
-import { readTrace } from "../trace/config.js";
+import { traceOn } from "../trace/config.js";
 import { BY, computeStats, localDay, openReadOnly, type By, type Stats } from "../trace/stats.js";
 import { parseSince } from "../usage/transcripts.js";
 import { UsageError } from "./braids.js";
@@ -47,7 +47,7 @@ export function renderStats(s: Stats): string {
 
 /** The trace database path when tracing has a database to read; else the message to print. */
 function databasePath(home: string): { path: string } | { stderr: string } {
-  const config = readTrace(home);
+  const config = traceOn(home);
   if (config === null) {
     return { stderr: "Tracing is off, so there is nothing to show. Turn it on with: braid trace on\n" };
   }

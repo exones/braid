@@ -35,11 +35,16 @@ Expected size: about 40 lines in 3 files.
 
 ## Completion
 
-- [ ] With tracing turned off by `braid trace off`, `braid stats` and `braid stats sql` print the "Tracing is off" message, exit 1 and don't open the database
+- [x] With tracing turned off by `braid trace off`, `braid stats` and `braid stats sql` print the "Tracing is off" message, exit 1 and don't open the database
   Proof: the new test fails at the braid branch's current head (c1a07f51) and passes after the change.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `databasePath` in `src/commands/stats.ts` uses `traceOn` (the writers' check) instead of `readTrace`, so a missing file and `enabled: false` both give the "Tracing is off" message, exit 1, before any open.
+- New test: `braid trace off` state with the database present; `braid stats` and `stats sql` exit 1 and the database file's size, mtime and folder listing are unchanged.
