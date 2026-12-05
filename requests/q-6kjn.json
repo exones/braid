@@ -46,6 +46,13 @@
       "by": "board",
       "text": "answer sent to the PM or coordinator thread",
       "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T10:51:44.442Z",
+      "by": "board",
+      "text": "answer not delivered to the asking thread",
+      "reason": "braid held"
     }
   ]
 }
