@@ -244,7 +244,7 @@ test("the metrics hash is its own page, not an item", () => {
 });
 
 test("trace collect ties an inferred thread to the programme whose plan lists its braid", () => {
-  
+
   const root = mkdtempSync(join(tmpdir(), "braid-stats-repo-"));
   try {
     const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: root, encoding: "utf8" }).status, 0, args.join(" "));
