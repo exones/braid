@@ -48,7 +48,7 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 
 1. **Ready braids, up to the limit.** The limit is 2 unless the user sets another. A braid is ready when its dependencies are done and the plan doesn't hold it.
 2. **Overlap first.** Before running two braids at once, compare the commands, files and decisions they will touch. Overlapping braids run one after the other; if they must overlap, tell both coordinators which merges first and that the second merges `main` before its final PR.
-3. **Launch** each coordinator, after the limits check for the coordinator's model ("Provider limits"), as "Plan" step 0 of the braid skill does: `t3_thread_launch` a top-level thread on the project's main checkout with the coordinator model and the provisional title `🧠 <repo> coordinator: <short goal>`, then its first message with `t3_thread_send`:
+3. **Launch** each coordinator, after the limits check for the coordinator's model ("Provider limits"), as "Plan" step 0 of the braid skill does: `t3_thread_launch` a top-level thread on the project's main checkout with the coordinator model and the provisional title `🧠 <repo> coordinator: <short goal>`, passing `delegatedFrom` (your environment id, thread id and title) so T3 shows the link back to you, then its first message with `t3_thread_send`:
 
    ```text
    Use the braid skill and plan this goal. You are launched by the PM in thread <your thread id>; follow "Launched by a PM".
@@ -117,6 +117,7 @@ Report: what works and what doesn't, each with evidence (commands and output, sc
 If something can't be run live (no `run` in BRAID.md, no display), say why and what you checked instead.
 ```
 
+- **Every check is a clean checker.** The first check and every re-check is a new `delegate_task` with only its task, never a `t3_thread_send` to an earlier checker (it would carry its old verdict and context). A re-check's task names what changed since the checked head (the commits or the delta) and the earlier failures still open, as a numbered list, not the earlier checker's reasoning.
 - **After a braid's merge into `main`** (a story's PR or a goal's final PR; never a strand's merge into its braid branch): the check on `main` is its `ci` run on the merge commit. Nothing waits on it today: check it yourself when you next work on the braid. Launch the checker again on `main` only when `main` moved between the pre-merge check and the merge and brought in code the checker didn't run.
 - **Don't ask for an update only to make a PR current.** Send no rebase or merge of `main` into a PR before its merge: the gate and CI check the PR's head, and `main`'s CI checks the combination. A PR is updated only for a conflict, a check that needs the newer base, or a real dependency on something new in `main`.
 - **Pass:** tell the coordinator to merge (or, where `main` is the user's, mark the braid `ready to merge` for the digest and `braid forward <handle> --note "live check passed · merge PR #<n> at <head>"` its handover, so it waits in the user's To Review; tell the coordinator the handover is now with the user, so it leaves it open).
