@@ -1,0 +1,11 @@
+{
+  "id": "0137",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-05T17:57:11.494Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A1d82ffea-cce2-418e-96fc-a2715eb6a486%3Adelegate-task%3A03507ec1-b9bc-42b8-9de5-e226cd628eee",
+      "branch": "braid/0137-coordinators-show-their-launcher-and"
+    }
+  ]
+}
