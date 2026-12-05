@@ -18,6 +18,18 @@
       "event": "opened",
       "at": "2026-12-05T22:42:09.885Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T22:51:03.828Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges), and turn tracing on"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T22:51:03.829Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
