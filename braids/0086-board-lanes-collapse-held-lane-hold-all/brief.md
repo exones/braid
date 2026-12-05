@@ -13,7 +13,7 @@ autonomy: free
 
 Programme pm/autonomous-dev-machine, row P5. The board says truthfully what works, what is held and what is left: every lane collapses like Done; braids under a deliberate hold sit in a Held lane with the reason, who held them and what they wait for, and leave the Working counts; Hold (with a reason) and Go on a braid's card and on a programme; one Hold all that really holds every working thread; finishing a programme is the user's act; the provider chips, the limits panel, `braid limits` and the `limits:` thresholds speak of what is **left**, not what is spent. For the user, who runs several projects from the board.
 
-Expected size: about 2500 lines in 35 files over nine strands, tests included.
+Expected size: about 2500 lines in 35 files over eleven strands, tests included.
 
 ## Start here
 
@@ -30,6 +30,7 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
 - 0086/D: every lane collapses; the Held lane; the counts leave held and paused braids out; a forwarded request on a held or paused braid shows in the Questions panel marked held, with no push.
 - 0086/E: Hold (with a reason) and Go on a braid's card and on a programme card; the board tells the coordinator or the PM by code.
 - 0086/F: Hold all, from the board and the CLI (b1yb).
+- 0086/L: merge `main` into the braid after the hold (0080, 0132 and the skill changes since 0086/D), conflicts resolved, before K.
 - 0086/K: T3 approvals and questions become requests: a thread waiting on the user in T3 shows as a request (Requests tab, Questions panel, badge, Needs You), opens the thread in T3, and tells the PM.
 - 0086/G: finishing a programme: the user closes it, the record says who and when, a Finished group and a Held/Paused group in the programmes panel (s5o8, l3l3); plan row states derived from the lanes (4bwm).
 - 0086/J: Long turns, quieter nudges and pushes: the Long turn mark and declared long runs; no idle nudge while a coordinator waits on a PR it watches; growing gaps between reminders; pushes open in ntfy with a Thread action (no Board button, grumpy-cactus-095h).
@@ -38,6 +39,7 @@ Expected size: about 2500 lines in 35 files over nine strands, tests included.
 
 ## Already decided
 
+- Order (the PM, 2026-12-06): 0086 resumes only after 0132 (Metrics) has finished, its final PR merged. 0086/L merges `main` first; each later strand that touches the board merges `origin/main` again before its PR if `main` moved (0132/F adds a Metrics page to the board).
 - The hold record (the PM, snowy-rabbit-r7zc): its new optional fields with `by` kept in today's values are approved; 0086/C shows the older-reader check in its report. 0086/H's PR goes to the PM for the user's merge.
 - The goal, as the user gave it (P5, quoted; binding): "Every lane collapses like Done. A Held lane for braids under a deliberate hold, with the reason, who held them and what they wait for. A Hold button with a reason, and Go, on a braid's card and on a programme; the board tells the coordinator or the PM (idle: `t3 thread send`; busy: 0064's steering)."
 - The user, 2026-11-23: "in provider usage I want to see how much left, not how much spent, so opposite to what's now": e.g. "S 85% · W 20%", and "You can even exclude the word "left" to not take space"; the bar shrinks towards the threshold; the tooltip says "left"; `braid limits` text the same.
