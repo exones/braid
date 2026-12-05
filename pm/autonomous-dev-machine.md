@@ -57,7 +57,7 @@ rows:
   - P44 | 0093 | Nothing personal in what agents publish | running
   - P45 | 0104 | Fast fixes and bounded threads | done
   - P46 | 0011 | Parallel independent strands | planned
-  - P47 | 0115 | The board paces work to the weekly usage limit | planned
+  - P47 | 0115 | The board paces work to the weekly usage limit | dropped
   - P48 | 0124 | Changes know their impact | planned
   - P49 | 0126 | Experiment runner skill (braid-experimenter) | done
   - P50 | 0125 | Autonomy at every level | planned
@@ -207,6 +207,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 11:45Z: the user approved 0135's plan (salty-button-6kjn A): 0135 replaces 0115 (P47 dropped); decision log as an added table in 0132's trace database (schema 2; tell 0132's coordinator at its go that 0135 takes the next migration); early PR after 0135/B. The user asked where the live state is held: ~/.braid/pace.json per machine, per provider account. #490 still waits for the user's merge; 0135 holds after its planning PR until 0132 merges and the PM's go.
 - 2026-12-05 11:30Z: P55 · 0135 plan (5 strands A-E, ~2,800 lines; pace per window, slots by feedback with no fixed ceiling, gate at braid launch with exit 4 queued, priority finishing-first with programme rank and 12 h max wait, shadow mode default) forwarded to the user as salty-button-6kjn with the PM's recommendation A (supersede 0115; decision-log table in 0132's trace db as schema 2; early PR after 0135/B). Plan branch not pushed until #490 merges. Measured: cursor reviewer pool 28 points over pace.
 - 2026-12-05 10:25Z: the user: shiny-muffin-spjp A, plan 0135 now during the hold with Opus 5.5 high effort (planning only), and: no fixed limits (far under pace run many, far over pace down to one worker), to consider; added to the outline (#490). P55 · 0135 planning coordinator launched (thread mcp:175f7fe7-b3a9-492a-8a52-6414722a998d): planning only, the plan goes to the user, then it holds. The rest of the programme stays held.
 - 2026-12-05 10:10Z: the user: adaptive agent allocation by usage pace (ideas dlul, 5vo2; the PM's first note misread it as a review-queue cap and was dropped). Outline P55 · 0135 "Work at the pace of the usage" (PR #490, depends on 0132): pace per window like T3's bar, slots per provider, gate at braid launch, queued vs held, finishing-first priority with aging, decision log, shadow mode first. The user asks for a planning stage now, during the hold; model choice asked.
