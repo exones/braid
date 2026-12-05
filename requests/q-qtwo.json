@@ -19,6 +19,12 @@
       "event": "opened",
       "at": "2026-12-05T23:12:40.606Z",
       "by": "pm"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-05T23:13:14.262Z",
+      "by": "pm",
+      "text": "re-asked on the programme so it doesn't block 0132's strand acceptances"
     }
   ]
 }
