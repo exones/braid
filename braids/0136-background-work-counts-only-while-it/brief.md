@@ -13,11 +13,10 @@ The board's "what runs" rule stops trusting T3's pending background tasks blindl
 
 ## Cause
 
-Seen 2026-12-05 in another project (leftovers 2026-12-05-3al5 and 2026-12-05-69zu):
+Seen 2026-12-05 in another project (corrected by the user the same day):
 
-- A worker ran its gate as a `delegate_task` on a linked environment. The helper ended its turn at 10:03, relying on a background waiter that died. T3 never woke the worker and kept the remote delegate in the worker's `pendingBackgroundTasks` for about 6 hours (reported to T3).
-- The coordinator's `pendingBackgroundTasks` held that worker (`kind: subagent`, with `childThreadId`) and a T3 PR watch on its green final PR (`kind: monitor`, "Watching pull request #1851"), which could fire only on a new head that would never come.
-- `working()` in `src/board/t3.ts` counts any non-empty `pendingBackgroundTasks` as running. So the worker and the coordinator counted as working, the stall clock never started, no nudge was sent and nothing reached the user for about 6 hours.
+- The coordinator's `pendingBackgroundTasks` held a T3 PR watch (`kind: monitor`, "Watching pull request #<n>") on a PR whose checks had all finished hours earlier. It could fire only on a new head that would never come. The worker it had launched had finished and settled; an earlier note that a remote delegate stayed pending for about 6 hours was an inference, not observed.
+- `working()` in `src/board/t3.ts` counts any non-empty `pendingBackgroundTasks` as running. So the coordinator counted as working, the stall clock never started, no nudge was sent and nothing reached the user for hours.
 
 ## Start here
 
@@ -29,12 +28,11 @@ Seen 2026-12-05 in another project (leftovers 2026-12-05-3al5 and 2026-12-05-69z
 
 ## Change
 
-1. **A subagent task with a `childThreadId`** counts only while that child thread is itself working, by the same rule (recursion bounded at, say, depth 3). The child's state comes from the threads already read, or from one `thread show` when not in the list. A child T3 can't show counts by rule 3.
-2. **A `monitor` task that watches a PR** ("Watching pull request #<n>") counts only while that PR has checks pending, as the board already reads for the braid's PRs. A watched PR the board doesn't read counts by rule 3.
-3. **Any other pending task** (a background command, a remote delegate without a `childThreadId`, an unreadable child) counts for a bounded time: while the thread's `updatedAt` is within 60 minutes (one named constant). After that the task alone no longer makes the thread working, so the usual stall clock, nudge and alarm run.
+1. **A subagent task with a `childThreadId`** (a worker, reviewer or researcher the thread launched) counts only while that child thread is itself working, by the same rule (recursion bounded at depth 3). The child's state comes from the threads already read. A child the board can't read counts as today (working).
+2. **A `monitor` task that watches a PR** ("Watching pull request #<n>") counts only while that PR has checks pending, as the board already reads for the braid's PRs. A watched PR the board doesn't read counts as today (working).
+3. Any other pending task (a background command, a task without a `childThreadId`) counts as today: working. (The user dropped the earlier 60-minute bound on 2026-12-05.)
 4. `status` `running`/`waiting` and `blockedOnThreadWait` keep counting as today.
-5. Where the board shows a stall whose thread still lists background tasks, the line names the stale task, for example "background task 'gate 2 on solandsh' shows no activity since 10:03", if this fits the existing stall line with little code. Otherwise leave it for later and say so in report.md.
-6. Update `docs/board.md` "What runs" to the new rule, and add a decision `D0136.1` in `docs/decisions.md` with its line in `docs/decisions-history.md`. Decider: the user, 2026-12-05. Reason: the cause above.
+5. Update `docs/board.md` "What runs" to the new rule, and add a decision `D0136.1` in `docs/decisions.md` with its line in `docs/decisions-history.md`. Decider: the user, 2026-12-05. Reason: the cause above.
 
 ## Already decided
 
@@ -53,8 +51,8 @@ Seen 2026-12-05 in another project (leftovers 2026-12-05-3al5 and 2026-12-05-69z
   Proof: unit tests on `working()` (or its new helper) for both cases, failing on the old rule.
 - [x] A PR watch counts only while the PR's checks are pending
   Proof: unit tests with checks pending vs all finished, failing on the old rule.
-- [x] Other pending tasks stop counting after the bound
-  Proof: unit tests at 59 and 61 minutes of `updatedAt`; a board-level test where a coordinator with only a stale pending task is nudged and then reads stalled.
+- [x] Other pending tasks, and a child or PR the board can't read, keep counting as before
+  Proof: unit tests; a board-level test where a coordinator's only pending task is a PR watch on a PR whose checks finished is nudged and then reads stalled.
 - [x] Docs and decision updated
   Proof: the "What runs" paragraph and `D0136.1` quoted or named in report.md.
 - [x] The chosen tests and the docs gate pass; `braid check` prints `braids OK`

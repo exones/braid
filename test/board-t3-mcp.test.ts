@@ -119,7 +119,7 @@ async function setup() {
     warn: (line: string) => void state.warned.push(line),
   });
   const cliCalls: string[] = [];
-  const cli = () => readT3(p.root, { run: cliRunner(p.threads, cliCalls), now: new Date(state.clock) });
+  const cli = () => readT3(p.root, { run: cliRunner(p.threads, cliCalls) });
   const signed = hub.project(p.root);
   /** The tool calls of one read: the clock moves past the shared list's life first. */
   const read = async () => {

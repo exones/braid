@@ -285,19 +285,16 @@ export function readT3(root: string, options: T3Options = {}): Promise<T3> {
 /** T3's statuses of a thread whose turn is under way: `running`, or `waiting` (its turn waits on a background task it awaits). */
 const BUSY = new Set(["running", "waiting"]);
 
-/** How long a pending background task alone keeps a thread working, measured from the thread's `updatedAt` (0136, D0136.1). */
-export const TASK_FRESH_MS = 60 * 60 * 1000;
 /** Asks for the checks of the PRs the board reads (PR number to whether its checks are pending); null when not known. */
 export type PrChecks = () => Promise<ReadonlyMap<number, boolean> | null>;
 /** How deep a subagent's child is followed (a child's own subagent tasks, and so on). */
 const CHILD_DEPTH = 3;
 
-/** What `working` may look up: the threads read (by id) for a subagent's child, the checks of the PRs read (true: pending), and the clock. */
+/** What `working` may look up: the threads read (by id) for a subagent's child, and the checks of the PRs read (true: pending). */
 export interface WorkingContext {
   readonly threads?: ReadonlyMap<string, Json>;
   /** PR number to whether its checks are pending; a PR absent from it isn't read by the board. */
   readonly prs?: ReadonlyMap<number, boolean>;
-  readonly now?: Date;
 }
 
 /** The PR number a monitor task watches ("Watching pull request #1851"), else null. */
@@ -306,14 +303,12 @@ export function watchedPr(task: Json): number | null {
   return m === null ? null : Number(m[1]);
 }
 
-/** Whether a thread's pending background tasks keep it working: each by its own rule (0136), a task nothing can check by the bounded time. */
+/** Whether a thread's pending background tasks keep it working (0136): a subagent's by its child, a PR watch by its PR's checks, any other task, or one nothing can check, always. */
 function tasksWork(t: Json, ctx: WorkingContext, depth: number): boolean {
   const tasks = t["pendingBackgroundTasks"];
   if (!Array.isArray(tasks)) {
     return false;
   }
-  const updated = Date.parse(str(t["updatedAt"]) ?? "");
-  const fresh = Number.isNaN(updated) || (ctx.now ?? new Date()).getTime() - updated <= TASK_FRESH_MS;
   return tasks.some((x) => {
     const task = obj(x) ?? {};
     const child = task["kind"] === "subagent" ? str(task["childThreadId"]) : null;
@@ -323,7 +318,7 @@ function tasksWork(t: Json, ctx: WorkingContext, depth: number): boolean {
     }
     const pr = watchedPr(task);
     const pending = pr === null ? undefined : ctx.prs?.get(pr);
-    return pending === undefined ? fresh : pending;
+    return pending === undefined ? true : pending;
   });
 }
 
@@ -334,7 +329,7 @@ function workingAt(t: Json, ctx: WorkingContext, depth: number): boolean {
 /**
  * Whether a thread works: T3 says `running` or `waiting`, or it is blocked on a thread wait (`blockedOnThreadWait`), or it has background work pending
  * (`pendingBackgroundTasks`) that lives (0075/G, 0136): a subagent whose child thread works, a PR watch while that PR's checks are pending, any other task
- * (or one nothing can check) while the thread's `updatedAt` is within `TASK_FRESH_MS`. T3 shows such a thread `completed` or `waiting` between turns,
+ * (or a child or PR the board can't read) always. T3 shows such a thread `completed` or `waiting` between turns,
  * yet it is working. The one rule for "running" wherever the board decides it.
  */
 export function working(t: Json, ctx: WorkingContext = {}): boolean {
@@ -414,7 +409,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   }
   const watching = named.some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => obj(x) !== null && watchedPr(obj(x) as Json) !== null));
   const checks = watching && reads.prs !== undefined ? await reads.prs().catch(() => null) : null;
-  const ctx: WorkingContext = { threads: byId, now, ...(checks === null ? {} : { prs: checks }) };
+  const ctx: WorkingContext = { threads: byId, ...(checks === null ? {} : { prs: checks }) };
   const states = new Map<string, string>();
   const links = new Map<string, string>();
   const providers = new Map<string, string>();

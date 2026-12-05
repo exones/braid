@@ -295,7 +295,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
         // The PR checks are asked for only when a thread has a PR watch pending (0136).
         const watching = [...all.values()].some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => typeof x === "object" && x !== null && watchedPr(x as Json) !== null));
         const checks = watching && prs !== undefined ? await prs().catch(() => null) : null;
-        const ctx: WorkingContext = { threads: all, now: new Date(now()), ...(checks === null ? {} : { prs: checks }) };
+        const ctx: WorkingContext = { threads: all, ...(checks === null ? {} : { prs: checks }) };
         const busy = [...mine.map(([thread]) => thread), ...[...recorded].filter((t) => all.has(t))].filter((t) => working(all.get(t) as Json, ctx));
         // A thread that worked and is no longer listed as working has ended, or works in the background: one read says which.
         for (const thread of [...worked, ...items.keys()]) {
