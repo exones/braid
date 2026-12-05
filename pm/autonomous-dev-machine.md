@@ -4,11 +4,11 @@ title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 1
-state: held
-hold: "2026-12-04T23:52Z pause the metrics braid when the 0132/A finishes; after that pause until I say"
+state: running
+hold: ""
 
-next: "Held until the user says go. At go: resume 0132 (fresh-session request lucky-zebra-jx09, then 0132/B; 0135 takes trace migration 2); after 0132 merges: 0135 (wooden-cactus-m0oz); then P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
-digest: "17:40 · 3 done today (0133, 0126, 0135 plan) · 0 running (held) · 1 PR waits for the user (#492)"
+next: "0132 resumed on the user's go metrics (fresh session sent; next 0132/B, tier M, mockup first). After 0132 merges: 0135 (wooden-cactus-m0oz) at the user's go; then P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
+digest: "21:35 · 0132 resumed · 1 running · 0 PRs wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -244,6 +244,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-05 21:35Z: the user: "go metrics". braid resume 0132; fresh session sent to its coordinator (lucky-zebra-jx09) with the go, skill news #486/#487/#492/#493, and 0135 taking trace schema migration 2. Programme running, limit 1; 0135 and older held braids stay held.
 - 2026-12-05 06:40Z: 0132 resumed: main merged into its branch; the user's communication addition in the brief (2e8c7f7b): messages table in 0132/A, collection and wake cost in 0132/D (700 -> 1000 lines), metrics in 0132/E; 0132/A worker (tier L) running. PM told it T3 thread messages carry senderThreadId (seen in thread reads). Idea akaa (PM moves to a new thread when its thread is too long). SFIL PM compaction at 22:41Z reviewed: reread SKILL.md and AGENTS.md via a hook, then correct work; it did not reread the reference files.
 - 2026-12-05 06:20Z: 0104 coordinator: Done and cleaned up (one old G worktree folder kept by braid clean, outside its folder). Leftovers q2sm, va3r, b4fs, m3xa, x7st, t0dh, p1z6, 319k, ideas zd1b, luud: for the sweep. Proposed BRAID.md lines are only the defaults written out (thread-items 3000, handoff-idle 45, border-reset-context 140000, models.sprinter = the coordinator model): nothing to change.
 - 2026-12-05 06:10Z: F22 · 0133 (Live checks in a clean subagent) launched as a sprinter (fast lane, beside the limit): one rule in braid-pm (every check and re-check a new clean checker) and D0133.1; brief on braid/0133-live-checks-in-a-clean-subagent; the user merges (skill change).
