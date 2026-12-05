@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-05T16:34:00.681Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-05T16:35:21.671Z",
+      "by": "coordinator",
+      "text": "the user narrowed 0136 (drop the 60-minute bound); the PR gets a new head"
     }
   ]
 }
