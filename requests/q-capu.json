@@ -1,0 +1,25 @@
+{
+  "code": "q-capu",
+  "item": "0086/K",
+  "kind": "decision",
+  "text": "0086/K (T3 approvals and questions become requests): which record form for a T3 approval request?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0086 (Board lanes collapse, Held lane, Hold all), held until 0132 (Metrics) finishes. Strand 0086/K turns a thread waiting on a T3 permission prompt or question into a request the user sees (Requests tab, Questions panel, Needs You), with one action that opens the thread in T3. The PM decided in November that this is an additive new request kind. In the replan for today's main, the programme rule \"no new state kind\" points the other way: the request record already has kind action (\"something only the user can do outside braid\"). A: record it as kind action with a new done-when form naming the T3 thread and prompt; an older braid still reads and shows it, it just never closes it by itself. B: a new kind (\"approve in T3\"), as first decided; an older braid skips the record (today's reader drops an unknown kind and keeps the rest). Either way the board shows the \"Waits for your approval in T3\" group and the wording the user chose. The answer goes into 0086/K's brief before its launch; nothing runs until the PM's Go.",
+  "options": [
+    "A: kind action with a T3 done-when",
+    "B: a new kind, as first decided"
+  ],
+  "words": "early spoon",
+  "by": "coordinator",
+  "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T23:47:28.823Z",
+      "by": "coordinator"
+    }
+  ]
+}
