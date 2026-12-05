@@ -21,6 +21,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 - **Priority decides what runs.** With several programmes, several braids in each and several agents in each braid, something must decide what starts and what waits: a priority list kept up to date, so this stays automatic instead of asking the user each time.
 - **No item waits forever.** Queued items must not sit at the end of the queue indefinitely (an SLA or aging).
 - **The decisions are logged,** probably in the metrics database from 0132, so the user can see why something waits and the rule can be tuned.
+- **No fixed limits.** The user, on the outline: a fixed limit defeats the adaptive idea. Wildly under pace, many things can run; considerably over pace, almost everything stops down to one worker until the pace comes back. (To consider, not binding in detail.)
 - **Keep it simple.** Something sensible that can be built in reasonable time and shows results, not an elaborate scheduler.
 
 ## Today
@@ -34,7 +35,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 ## A sensible first shape (for the planning stage to test, not binding)
 
 1. **Pace per window, computed by the board.** pace = used share ÷ elapsed share of the window. It is shown as T3's bar on the board and by `braid pace`. Under pace is < 0.9, on pace is 0.9–1.1, over pace is > 1.1 (the thresholds are settings).
-2. **Slots, not a model.** For each provider the board keeps a number of *work slots* (agents allowed to run at once). Every N minutes it moves the number by one step: up when under pace, down when over pace. It has a floor of 1 (only the threshold safety net goes to 0) and a ceiling the user sets. It has hysteresis, so the number doesn't flap. Feedback replaces any cost estimate, and 0132's spend rate per agent only explains the number later.
+2. **Slots, not a model.** For each provider the board keeps a number of *work slots* (agents allowed to run at once). Every N minutes it moves the number by one step: up when under pace, down when over pace. It has a floor of 1 (only the threshold safety net goes to 0) and no fixed ceiling: far under pace it may grow well beyond today's limit of 2 (the step could grow with the distance from pace). It has hysteresis, so the number doesn't flap. Feedback replaces any cost estimate, and 0132's spend rate per agent only explains the number later.
 3. **Gate only launches, never preempt.** `braid launch` asks the board for a slot on its provider. With none free it records the item as **queued** (reason: pace, the provider, its place in line) and exits with a distinct code. The coordinator ends its turn, and the board wakes it when the item's slot opens. Running agents are never stopped by the scheduler. Coordinators and PMs are not slotted: they mostly wait, and their wakes are counted in the pace anyway.
 4. **One priority order, finishing first.** The board sorts queued launches by:
    1. stage: a fix round or re-review on an open PR, then the next strand of a braid already running, then the first work of a braid not started;
@@ -43,7 +44,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 
    **Aging gives the SLA.** Every hour waiting raises an item by a step, and past a maximum wait (for example 24 h) it takes the next free slot. The board shows each queued item's wait time.
 5. **Two kinds of waiting, never mixed.** *Held* (the user's or PM's decision, set and lifted only by them) and *queued* (the scheduler's, set and lifted only by it). A held item is never in the queue. Holding a queued item moves it out of the queue, and lifting the hold puts it back at its priority. A provider-limit pause stays the board's third, existing kind.
-6. **The PM's `limit` follows the slots.** The PM launches a new braid only when the board says there is room (for example `braid pace --room`). The fixed `limit` becomes the ceiling.
+6. **The PM's `limit` gives way to the slots.** The PM launches a new braid only when the board says there is room (for example `braid pace --room`). The fixed `limit` goes; at most a safety cap against runaway launches, if one proves needed.
 7. **A decision log.** Each scheduler decision goes into a table in the trace database: time, provider, window, pace, slots before and after, the item queued or granted, its rank and why. That gives "why is 0137/B waiting?" on the board and data to tune the steps. Open: this table in 0132's database (a schema contract with 0132) or a small table of its own. Decide at planning with 0132's coordinator.
 8. **Shadow mode first.** The first increment computes pace and slots and logs what it *would* queue, but gates nothing. The user sees the bar and the would-be decisions for a day or two before the gate is switched on.
 
@@ -54,7 +55,7 @@ The user, 2026-12-05 (ideas 2026-12-05-dlul and 2026-12-05-5vo2):
 - **The coordinator's wait.** Does `braid launch` return "queued" and let the board wake the coordinator (like provider limits today), or does the board launch the queued item itself once a slot opens (fewer coordinator wakes, but the board then launches agents)?
 - **What a slot is.** Is it one running agent of any role, or does a reviewer (a cheap model on another provider) count less? Probably per provider only, since each provider has its own window.
 - **Short and long windows together.** For example Codex has a 5-hour and a weekly window. Probably the tighter pace of the two wins.
-- **Ceiling and floor defaults,** and whether the user's fixed `limit` survives as the ceiling.
+- **How fast slots grow and shrink,** and whether any safety cap is needed now that the fixed `limit` goes (the user: no fixed limits).
 - **Model choice by pace** (a cheaper model when over pace) is out of scope for this braid, to keep it small. Note it for later.
 
 ## Working at the end
