@@ -25,6 +25,14 @@ export interface T3Options {
   readonly since?: Date | null;
 }
 
+/** A skip reason as stored and shown: any file path in it is replaced, so the database holds no local path. */
+export const cleanReason = (text: string): string => text.replace(/(?:[A-Za-z]:)?[\\/][^\s'",;]+/g, "<path>").slice(0, 200);
+
+/** Removes the T3 rows of sessions a finer source (transcripts, Codex files) now covers. */
+function dropCovered(db: DatabaseSync): void {
+  db.prepare("DELETE FROM calls WHERE source = 't3' AND session IN (SELECT DISTINCT session FROM calls WHERE source IN ('claude', 'codex') AND session IS NOT NULL)").run();
+}
+
 /** Re-read this far before the newest turn collected, so a turn that was still running is updated when it completes. */
 const OVERLAP_MS = 2 * DAY_MS;
 
@@ -36,13 +44,18 @@ export function collectT3(db: DatabaseSync, config: TraceConfig, opts: T3Options
   const from = Math.max(cutoff, opts.since?.getTime() ?? (watermark > 0 ? watermark - OVERLAP_MS : 0));
   const read = readT3Turns(opts.t3Path ?? t3DbPath(), new Date(from));
   if ("unavailable" in read) {
-    mark.run(`skipped: ${read.unavailable}`);
-    return { status: "skipped", reason: read.unavailable, added: 0, updated: 0, covered: 0 };
+    // T3 can't be read, but rows it gave before may now be covered by a finer source: that needs only this database.
+    const reason = cleanReason(read.unavailable);
+    inTransaction(db, () => {
+      dropCovered(db);
+      mark.run(`skipped: ${reason}`);
+    });
+    return { status: "skipped", reason, added: 0, updated: 0, covered: 0 };
   }
   const since = Date.parse(config.since);
   return inTransaction(db, () => {
     // Rows stored before a finer source covered their session.
-    db.prepare("DELETE FROM calls WHERE source = 't3' AND session IN (SELECT DISTINCT session FROM calls WHERE source IN ('claude', 'codex') AND session IS NOT NULL)").run();
+    dropCovered(db);
     let covered = 0;
     const fine = new Set((db.prepare("SELECT DISTINCT session FROM calls WHERE source IN ('claude', 'codex') AND session IS NOT NULL").all() as { session: string }[]).map((r) => r.session));
     const has = db.prepare("SELECT input, cache_read, cache_write_5m, output, reasoning FROM calls WHERE id = ?");

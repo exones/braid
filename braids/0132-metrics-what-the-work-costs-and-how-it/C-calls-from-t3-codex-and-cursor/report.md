@@ -18,7 +18,7 @@ See Verified. On the user's machine the Codex files' sums equal T3's turn totals
 
 ## Docs
 
-- Updated: `README.md` (tracing bullet), `docs/cli.md` (Tracing: Codex and T3 sources), `docs/decisions.md` (D0132.3).
+- Updated: `README.md` (tracing bullet), `docs/cli.md` (the `trace` table row and Tracing: Codex and T3 sources), the `braid --help` line for `trace` (`src/cli.ts`), `docs/decisions.md` (D0132.3).
 - Checked and unchanged: `docs/board.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`.
 
 ## Open
@@ -35,6 +35,7 @@ Needs the user: none
 ## Impact
 
 - `src/usage/t3db.ts`: only an added export (`readT3Turns`, `T3Turn`); `readT3Usage`, `braid usage` and the board's users are unchanged.
+- `cursors.title` and `cursors.hint` are shared with the Claude collector: the Claude collector keeps a session's title and first-message hint there, the Codex collector a file's model and last running total (rows are per file, so they never meet; a reader of `cursors` must not assume Claude's meaning). `meta` gains `t3_watermark`, `t3_status`, `codex_status`.
 - `src/trace/collect.ts`: `titleMatches` is now exported; no behaviour change.
 - `braid trace collect` and `status`: output gains lines for Codex and T3 (the first line is unchanged); `test/trace.test.ts` now points `CODEX_HOME` and `BRAID_T3_DB` at nothing so it never reads real data.
 - The board's ticker runs the same command, so it now collects Codex and T3 too; failures are skipped sources, never a failed collect.
@@ -47,7 +48,8 @@ Needs the user: none
 - No call counts twice, Codex: file totals 3000 prompt / 400 output equal the T3 turn's, 2 rows, one thread.
 - Missing column, missing file, missing table: "a changed or missing T3 table skips the source ..."; collect exits 0 and Codex rows are kept.
 - On the real machine: `run/live.txt` (row counts per source, four Codex sessions equal to T3's totals).
-- Gate: `npm run verify` exit 0, 457 tests, 457 pass, 0 fail, 4 min 14 s.
+- Review round: T3 skipped still removes the covered T3 rows (test "no call counts twice when T3 can't be read"); skip reasons carry no path (`cleanReason`) and a leak test with the known bad case ("privacy and counts"); bad lines are bumped per file, once.
+- Gate after the review round (`src/cli.ts` is imported by most tests, so the picker ran 1193): `npm run verify` exit 0, 1193 tests, 1192 pass, 0 fail, 1 skipped.
 
 ## Assumed or not checked
 

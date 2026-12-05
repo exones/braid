@@ -220,3 +220,57 @@ test("a changed or missing T3 table skips the source with a reason and the colle
   assert.match((await traceCommand(["collect"], { ...deps(p), t3Path: join(p.base, "empty.sqlite") })).stdout, /Skipped T3: table orchestration_v2_projection_provider_turns is missing\./);
   assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls WHERE source = 'codex'")[0]?.n, 2);
 });
+
+test("no call counts twice when T3 can't be read: T3 rows stored first are removed once a finer source arrives", async () => {
+  const p = place();
+  const db = t3db(p.t3);
+  t3turn(db, { id: "turn-cx", driver: "codex", native: SESSION, app: "thread:app-codex", title: "A codex thread", minutesAgo: 10, model: "gpt-6.2-sol", total: { input: 3000, cached: 1900, out: 400 } });
+  db.close();
+  await traceCommand(["on"], { ...deps(p), now: ON_AT });
+  await traceCommand(["collect"], deps(p));
+  assert.deepEqual(query(p.db, "SELECT id, source FROM calls").map((r) => `${r.id} ${r.source}`), ["t3:turn-cx t3"]);
+  // T3 breaks and the session's file appears: the T3 row goes although T3 is skipped.
+  codexFile(p);
+  const out = (await traceCommand(["collect"], { ...deps(p), t3Path: join(p.base, "gone.sqlite") })).stdout;
+  assert.match(out, /Skipped T3: database file not found\./);
+  assert.deepEqual(new Set(query(p.db, "SELECT source FROM calls").map((r) => r.source)), new Set(["codex"]));
+  assert.equal(query(p.db, "SELECT COUNT(*) AS n FROM calls")[0]?.n, 2);
+});
+
+/** Every text value in every table that contains `needle`, as `table.column`. */
+function holding(file: string, needle: string): string[] {
+  const found: string[] = [];
+  for (const t of query(file, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r.name as string)) {
+    for (const row of query(file, `SELECT * FROM ${t}`)) {
+      for (const [col, v] of Object.entries(row)) {
+        if (typeof v === "string" && v.toLowerCase().includes(needle.toLowerCase())) {
+          found.push(`${t}.${col}`);
+        }
+      }
+    }
+  }
+  return [...new Set(found)];
+}
+
+test("privacy and counts: Codex and T3 store no path or user name, a skip reason holds no path, bad lines are counted once", async () => {
+  const p = place();
+  codexFile(p);
+  const db = t3db(p.t3, { turnsColumns: "other_json TEXT" });
+  db.close();
+  await traceCommand(["on"], { ...deps(p), now: ON_AT });
+  await traceCommand(["collect"], deps(p));
+  appendFileSync(join(p.codex, "sessions", "2026", "12", "04", `rollout-2026-12-04T10-00-00-${SESSION}.jsonl`), `${JSON.stringify(tc(1, 9000, { in: 100, cached: 0, out: 1 }))}\n`);
+  await traceCommand(["collect"], deps(p));
+  // One bad line in the file, read twice (the second read starts after it): counted once.
+  assert.equal(query(p.db, "SELECT value FROM meta WHERE key = 'skipped_lines'")[0]?.value, "1");
+  for (const needle of ["jdoe-fixture", "Users", p.base, scratch, tmpdir()]) {
+    assert.deepEqual(holding(p.db, needle), [], needle);
+  }
+  const { cleanReason } = (await load("../../dist/trace/collect-t3.js")) as { cleanReason: (s: string) => string };
+  assert.doesNotMatch(cleanReason("unable to open C:\\Users\\jdoe-fixture\\t3.sqlite or /home/jdoe/t3.sqlite"), /jdoe|Users|home/);
+  // The known bad case: a path written into meta is found.
+  const bad = new DatabaseSync(p.db);
+  bad.prepare("UPDATE meta SET value = ? WHERE key = 't3_status'").run(`skipped: ${p.base}`);
+  bad.close();
+  assert.deepEqual(holding(p.db, p.base), ["meta.value"]);
+});

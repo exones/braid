@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { DAY_MS, hashOf } from "./collect.js";
-import type { SourceResult } from "./collect-t3.js";
+import { cleanReason, type SourceResult } from "./collect-t3.js";
 import type { TraceConfig } from "./config.js";
 import { bump, inTransaction } from "./db.js";
 
@@ -87,7 +87,6 @@ export function collectCodex(db: DatabaseSync, config: TraceConfig, opts: CodexO
     "INSERT OR IGNORE INTO calls (id, source, granularity, session, agent, thread, project, model, at, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, context, backfilled) VALUES (?, 'codex', 'call', ?, NULL, NULL, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)",
   );
   let added = 0;
-  let skipped = 0;
   const touched = new Set<string>();
   try {
     for (const f of listFiles(root, opts.since ?? null)) {
@@ -114,6 +113,7 @@ export function collectCodex(db: DatabaseSync, config: TraceConfig, opts: CodexO
         let model = fresh ? "unknown" : (had.title ?? "unknown");
         let lastTotal = fresh ? -1 : Number(had.hint ?? -1);
         const calls: Call[] = [];
+        let badLines = 0;
         let carry = Buffer.alloc(0);
         let pos = offset;
         while (pos < size) {
@@ -138,7 +138,7 @@ export function collectCodex(db: DatabaseSync, config: TraceConfig, opts: CodexO
             try {
               row = JSON.parse(line);
             } catch {
-              skipped += 1;
+              badLines += 1;
               continue;
             }
             const p = row?.payload;
@@ -170,7 +170,7 @@ export function collectCodex(db: DatabaseSync, config: TraceConfig, opts: CodexO
             }
           }
           putCursor.run(hashOf(f.rel), session, project, size, offset, head, model, String(lastTotal));
-          bump(db, "skipped_lines", skipped);
+          bump(db, "skipped_lines", badLines);
         });
         touched.add(session);
       } finally {
@@ -192,7 +192,7 @@ export function collectCodex(db: DatabaseSync, config: TraceConfig, opts: CodexO
       mark.run("ok");
     });
   } catch (error) {
-    const reason = error instanceof Error ? error.message.split("\n")[0] ?? "unreadable" : "unreadable";
+    const reason = cleanReason(error instanceof Error ? (error.message.split("\n")[0] ?? "unreadable") : "unreadable");
     mark.run(`skipped: ${reason}`);
     return { status: "skipped", reason, added, updated: 0, covered: 0 };
   }
