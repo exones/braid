@@ -1,0 +1,24 @@
+{
+  "code": "q-ktvq",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Where braid worktrees go: one root for all (planning, PM, workers), note it or fast-lane it now?",
+  "context": "Programme autonomous-dev-machine (braid itself). The user found many planning and PM worktrees of another project next to its main checkout instead of in one worktree folder. Cause: the braid skill says to plan \"in a temporary worktree\" and the braid-pm skill says \"git worktree add <path>\", neither naming a location; only braid start (workers) uses $BRAID_WORKTREES_DIR/<repo>/ (default ~/braid-worktrees). Proposal: the skills name one root for every braid worktree, the one braid start uses, with set names (plan-<number>, pm-<slug>), so braid clean can later find and sweep finished planning worktrees too. It changes skills, so the user approves and merges it. The answer decides whether a fast-lane sprinter starts now or the idea waits in the inbox.",
+  "options": [
+    "A: note it as an idea for later",
+    "B: fast-lane a skill fix now (the user merges)"
+  ],
+  "words": "friendly bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T21:24:47.665Z",
+      "by": "pm"
+    }
+  ]
+}
