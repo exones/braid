@@ -36,15 +36,22 @@ Expected size: about 500 lines in 8 files.
 
 ## Completion
 
-- [ ] T3, Codex and (where exposed) Cursor calls land in `calls` with their source and granularity, backfilled as far as each source reaches
+- [x] T3, Codex and (where exposed) Cursor calls land in `calls` with their source and granularity, backfilled as far as each source reaches
   Proof: fixture tests per source with known totals; on the user's machine, `braid trace status` row counts per source, and one Codex thread's totals compared with T3's figure for it.
-- [ ] No call counts twice: a Claude thread in both T3 and the transcripts is counted once, from the transcripts
+- [x] No call counts twice: a Claude thread in both T3 and the transcripts is counted once, from the transcripts
   Proof: a fixture with one Claude session present in both sources gives one set of rows; the test fails if the T3 rows are also kept.
-- [ ] A changed or missing T3 table skips the source with a reason and the collect still succeeds
+- [x] A changed or missing T3 table skips the source with a reason and the collect still succeeds
   Proof: a test with a fixture database missing a column.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Codex: `src/trace/collect-codex.ts` reads `$CODEX_HOME/sessions` incrementally (cursor per file); one call per `token_count` event whose running total moved (`last_token_usage`).
+- T3: `readT3Turns` in `src/usage/t3db.ts` (shared reading, `braid usage` untouched) and `src/trace/collect-t3.ts`: one row per turn with a total, granularity `turn`; sessions covered by transcripts or Codex files are skipped and earlier T3 rows for them removed; Cursor comes through T3.
+- No schema change (migration 2 is 0135's): the existing tables, `source`, `granularity`, `cursors` and `meta` hold it.
+- `braid trace collect` runs Claude, then Codex, then T3; `status` lists rows per source and each source's state.

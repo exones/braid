@@ -27,6 +27,9 @@ const { recordThread } = (await load("../../dist/trace/record.js")) as { recordT
 const scratch = mkdtempSync(join(tmpdir(), "braid-trace-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+// The Codex and T3 collectors read the real ~/.codex and T3 database unless told otherwise: these tests point them at nothing (also for the CLI processes they spawn).
+process.env.CODEX_HOME = join(scratch, "no-codex");
+process.env.BRAID_T3_DB = join(scratch, "no-t3.sqlite");
 
 let n = 0;
 const USER = "jdoe-fixture";

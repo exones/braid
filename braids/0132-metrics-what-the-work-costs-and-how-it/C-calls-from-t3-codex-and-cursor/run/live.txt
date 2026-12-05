@@ -1,0 +1,20 @@
+Live check, 2026-12-05, a temporary trace database (--keep 60), real ~/.claude, ~/.codex and T3 database read-only:
+
+braid trace collect:
+  Collected Claude Code: 1454 files read, 101968 calls added
+  Collected Codex: 167 calls added
+  Collected T3: 936 turns added, 15529 already counted from finer data
+second collect: 1.7 s, Codex 0 added, T3 0 added.
+
+braid trace status (excerpt):
+  Sources: claude 101976 per call, codex 167 per call (2026-11-26 to 2026-12-03), t3 936 per turn (2026-11-03 to 2026-12-05)
+  Codex session files: read. T3 database ...: read.
+
+T3 turns by model: claude-opus 200, gpt-6.1-sol 206, gpt-6-astra 14, gpt-6-luna 40, gpt-6-sol 4, grok-4.6 404, grok-4.7 68 (Cursor's grok models).
+
+Codex file sums vs T3's turn total for the same session (prompt = input + cache read + cache write; output):
+  01a23906-e5a9-79a3-8d81-4b256bacc6ed  file 150 calls 28,884,599 / 68,537   T3 28,884,599 / 68,537
+  01a215e1-415c-7e52-8f04-2e83e9aa61bf  file 4 calls  122,586 / 272         T3 122,586 / 272
+  01a21648-2b3f-7401-af17-6df7a266ec31  file 8 calls  247,179 / 970         T3 247,179 / 970
+  01a2167b-5dcd-7271-be93-66834e6a4e11  file 5 calls  169,500 / 320         T3 169,500 / 320
+(the 4 Codex sessions with files here; the other 90 or so Codex sessions have no file and are counted from T3.)
