@@ -1,0 +1,56 @@
+---
+id: '0135/B'
+title: "The pace on the board"
+status: To Do
+labels: ["kind:story", "tier:M", "ui"]
+dependencies: ['0135/A']
+order: 20
+---
+
+## Goal
+
+The user sees the pace where they already look: the board shows each provider window as T3's pace bar (usage left shrinking from the right, a marker for the time left, on pace when the marker is at or left of the bar's end), with the provider's slots, and what the scheduler decided or would decide. This strand starts with mockups on realistic test data; the user approves them before anything is built (converge loop). The mockups also fix the words 0135/C uses for queued items.
+
+Expected size: about 600 lines in 8 files, plus the mockups.
+
+## Start here
+
+- `braids/0135-work-at-the-pace-of-the-usage/brief.md`: the braid's decisions (pace against the threshold, bands, slots, held is not queued).
+- `src/board/limits.ts`, `src/board/limits-view.ts` and the limits chips and panel in the page: the board's current "what is left" view (0086/B) the bar extends.
+- `docs/board.md`, "Provider limits" and "Programmes": what the page shows today.
+- `docs/design/board-mockups/`: the approved mockups' style; `braid board --demo` (`src/board/demo.ts`): the sample data the new screens extend.
+- 0135/A's `braid pace --json`: the data the page reads.
+
+## Change
+
+- Mockups (HTML, on the demo's data, in `docs/design/board-mockups/`): (1) the pace bar per provider window, in the limits chip and in the panel, with budget used, time left, gap and band, and the slots (in use, free, queued); (2) the recent decisions (slot moves with their gap; launches granted, would-queue, queued); (3) a queued card: "queued · pace · 3rd in line · waiting 2 h" and its panel line, next to a held card, so the two never look alike; (4) the programme order on the pace panel; (5) the mode (shadow, on, off) and the no-board case. Then stop for the user's verdict.
+- After approval: `/api/board` and `/api/all` carry the pace per provider; the page draws the bar, the slots and the recent decisions; the demo shows a provider under, on and over pace and one considerably over.
+- Shared: the limits chip and panel (every project's board page).
+
+## Already decided
+
+- The braid's decisions 1 to 4 and 13: the bar's full length is the threshold; held and queued never look alike.
+- The board only shows; it changes no scheduler state in this strand (no buttons that rank or grant).
+- The queued card's words are fixed here and used by 0135/C.
+
+## Out of scope
+
+- Queued cards on real data (0135/C makes items queued); here they exist in the mockups and the demo only.
+- Reordering programmes on the board.
+
+## Completion
+
+- [ ] Mockups of the five views above on the demo's data, approved by the user before building
+  Proof: the mockup files in the PR and the user's approval recorded in the item's log (converge loop).
+- [ ] The board shows each provider window's pace bar with its band and the provider's slots, matching `braid pace` at the same refresh
+  Proof: a view test comparing the page's numbers with `braid pace --json` for the demo's four providers; screenshots of the built page on the demo and on the user's board in report.md.
+- [ ] The recent scheduler decisions show in the pace panel, newest first, in shadow mode labelled as would-be
+  Proof: a view test on a fixed decision list (shadow and on); a screenshot.
+- [ ] A queued item and a held item never share a look or a lane note
+  Proof: a view test on a demo braid that is both queued and held (it shows held only) and one only queued.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
