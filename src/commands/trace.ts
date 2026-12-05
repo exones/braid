@@ -5,6 +5,8 @@ import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { braidHome } from "../notify/config.js";
 import { collectClaude } from "../trace/collect.js";
+import { collectCodex } from "../trace/collect-codex.js";
+import { collectT3 } from "../trace/collect-t3.js";
 import { tieProgrammes } from "../trace/record.js";
 import { DEFAULT_KEEP_DAYS, defaultDbPath, noteFailure, readFailures, readTrace, traceFile, traceOn, writeTrace } from "../trace/config.js";
 import { ALLOWED_COLUMNS, openTrace, SCHEMA_VERSION, TraceError } from "../trace/db.js";
@@ -17,6 +19,10 @@ const USAGE = "usage: braid trace on [--path <file>] [--keep <days>] | off | sta
 export interface TraceDeps {
   readonly home?: string;
   readonly configDir?: string;
+  /** Codex's home folder (tests); default `$CODEX_HOME` or `~/.codex`. */
+  readonly codexHome?: string;
+  /** T3's database (tests); default `$BRAID_T3_DB` or `~/.t3/userdata/statev2.sqlite`. */
+  readonly t3Path?: string;
   readonly now?: Date;
   readonly cwd?: string;
 }
@@ -93,9 +99,19 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
       const db = openTrace(config.path, now);
       try {
         const r = await collectClaude(db, config, { ...(deps.configDir === undefined ? {} : { configDir: deps.configDir }), now, since });
+        // Codex's session files, then T3's turns (which skip what the finer sources above already cover); a source that can't be read is skipped with its reason.
+        const codex = collectCodex(db, config, { ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now, since });
+        const t3 = collectT3(db, config, { ...(deps.t3Path === undefined ? {} : { t3Path: deps.t3Path }), now, since });
         // Threads the collector only inferred get their programme from the plans of the checkout this runs in (none: unchanged).
         tieProgrammes(db, deps.cwd ?? process.cwd());
-        return values.quiet === true ? ok("") : ok(`Collected Claude Code: ${r.files} files read, ${r.added} calls added, ${r.updated} updated, ${r.skipped} lines skipped, ${r.pruned} pruned.\n`);
+        const said = (name: string, s: { status: string; reason?: string; added: number; updated: number; covered: number }, what: string) =>
+          s.status === "ok" ? `Collected ${name}: ${s.added} ${what} added, ${s.updated} updated${s.covered > 0 ? `, ${s.covered} already counted from finer data` : ""}.
+` : `Skipped ${name}: ${s.reason ?? "unreadable"}.
+`;
+        return values.quiet === true
+          ? ok("")
+          : ok(`Collected Claude Code: ${r.files} files read, ${r.added} calls added, ${r.updated} updated, ${r.skipped} lines skipped, ${r.pruned} pruned.
+${said("Codex", codex, "calls")}${said("T3", t3, "turns")}`);
       } finally {
         db.close();
       }
@@ -127,6 +143,13 @@ function status(home: string): string {
       const span = db.prepare("SELECT MIN(at) AS a, MAX(at) AS b, COUNT(*) AS n FROM calls").get() as { a: number | null; b: number | null; n: number };
       lines.push(`Calls: ${span.n}, oldest ${iso(span.a)}, newest ${iso(span.b)}.`);
       const back = db.prepare("SELECT MIN(at) AS a, MAX(at) AS b, COUNT(*) AS n FROM calls WHERE backfilled = 1").get() as { a: number | null; b: number | null; n: number };
+      const by = db.prepare("SELECT source, granularity, COUNT(*) AS n, MIN(at) AS a, MAX(at) AS b FROM calls GROUP BY source, granularity ORDER BY source").all() as { source: string; granularity: string; n: number; a: number; b: number }[];
+      lines.push(`Sources: ${by.length === 0 ? "none" : by.map((s) => `${s.source} ${s.n} per ${s.granularity} (${iso(s.a).slice(0, 10)} to ${iso(s.b).slice(0, 10)})`).join(", ")}.`);
+      for (const [name, key] of [["Codex session files", "codex_status"], ["T3 database (Claude threads without transcripts, Codex without session files, Cursor)", "t3_status"]] as const) {
+        const st = meta.get(key);
+        lines.push(`${name}: ${st === undefined ? "not read yet" : st === "ok" ? "read" : st}.`);
+      }
+      lines.push("Cursor: only through T3's per-turn totals (it keeps no usage files of its own).");
       lines.push(`Backfilled: ${back.n} calls${back.n === 0 ? "" : `, ${iso(back.a)} to ${iso(back.b)}`}.`);
       const tied = db.prepare("SELECT tied, COUNT(*) AS n FROM threads GROUP BY tied ORDER BY tied").all() as { tied: string; n: number }[];
       lines.push(`Threads: ${tied.length === 0 ? "none" : tied.map((t) => `${t.n} ${t.tied}`).join(", ")}.`);

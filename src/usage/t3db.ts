@@ -364,3 +364,133 @@ function titlesOf(db: DatabaseSync): Map<string, string> {
   }
   return out;
 }
+
+/** One provider turn with its own total (0132/C): what the trace collector stores, one row per turn. */
+export interface T3Turn {
+  /** T3's provider turn id (stable; a running turn is read again until it completes). */
+  readonly id: string;
+  /** The provider's own thread (session) id: a Claude Code session id, a Codex session id, a Cursor agent id. */
+  readonly nativeThread: string | null;
+  /** The T3 app thread id, percent-decoded. */
+  readonly appThread: string | null;
+  readonly projectId: string | null;
+  /** The T3 thread title, when T3's state has it. */
+  readonly title: string | null;
+  /** `claudeAgent`, `codex`, `cursor`: the provider driver. */
+  readonly driver: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly at: number;
+  /** Uncached input: T3's input minus the cached reads and the cache writes. */
+  readonly input: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  /** Output tokens, reasoning included. */
+  readonly output: number;
+  readonly reasoning: number;
+  /** The context size at the turn's last call, or 0. */
+  readonly context: number;
+}
+
+export type T3TurnResult = { readonly turns: T3Turn[]; readonly withoutTotals: number } | { readonly unavailable: string };
+
+/**
+ * Every turn whose time is at or after `since` and that has a per-turn total (`turnTokenUsage`, not `unavailable`), oldest
+ * first. A turn with only the last call's `tokenUsage` is not returned: it would undercount; it counts once its total
+ * arrives (`withoutTotals` says how many were left out). Never throws: any surprise gives `{ unavailable: <reason> }`.
+ */
+export function readT3Turns(dbPath: string, since: Date): T3TurnResult {
+  if (!existsSync(dbPath)) {
+    return { unavailable: "database file not found" };
+  }
+  let db: DatabaseSync | null = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true, timeout: BUSY_MS });
+    requireTable(db, TURNS);
+    const found = db.prepare(`SELECT payload_json FROM ${TURNS} WHERE ${TURN_TIME} >= ? ORDER BY ${TURN_TIME} ASC`).all(since.toISOString()) as { payload_json: unknown }[];
+    const threads = new Map<string, Record<string, unknown>>();
+    for (const { payload } of lookupRows(db, THREADS)) {
+      const id = text(payload.id);
+      if (id !== null) {
+        threads.set(id, payload);
+      }
+    }
+    const apps = new Map<string, Record<string, unknown>>();
+    try {
+      for (const { payload, key } of lookupRows(db, APP_THREADS)) {
+        for (const id of [text(payload.id), text(payload.threadId), key]) {
+          if (id !== null) {
+            apps.set(stable(id), payload);
+          }
+        }
+      }
+    } catch {
+      // No app thread table: turns are tied by their provider thread alone.
+    }
+    const turns: T3Turn[] = [];
+    let withoutTotals = 0;
+    let parsed = 0;
+    let recognised = false;
+    for (const row of found) {
+      const p = parseRow(row.payload_json);
+      if (p === null) {
+        continue;
+      }
+      parsed++;
+      recognised = recognised || isObj(p.turnTokenUsage) || isObj(p.tokenUsage);
+      const total = isObj(p.turnTokenUsage) ? p.turnTokenUsage : null;
+      const id = text(p.id);
+      if (id === null || total === null || total.usageStatus === "unavailable" || typeof total.inputTokens !== "number" || typeof total.outputTokens !== "number") {
+        withoutTotals++;
+        continue;
+      }
+      const ref = providerThreadOf(p);
+      const thread = ref === null ? undefined : threads.get(ref);
+      const usage = isObj(p.tokenUsage) ? p.tokenUsage : null;
+      const at = Date.parse(String(usage?.updatedAt ?? p.completedAt ?? p.startedAt));
+      if (Number.isNaN(at)) {
+        continue;
+      }
+      const appRaw = text(thread?.appThreadId) ?? (ref === null ? null : (appSlices(ref)[0] ?? null));
+      const appThread = appRaw === null ? null : stable(appRaw);
+      const app = appThread === null ? undefined : apps.get(appThread) ?? apps.get(stable(appThread.replace(/^thread:/, "")));
+      const selection = isObj(app?.modelSelection) ? app.modelSelection : null;
+      const native = isObj(thread?.nativeThreadRef) ? text(thread.nativeThreadRef.nativeId) : null;
+      const cacheRead = Math.min(num(total.inputTokens), num(total.cachedInputTokens));
+      const cacheWrite = Math.min(num(total.inputTokens) - cacheRead, num(total.cacheCreationTokens));
+      turns.push({
+        id,
+        nativeThread: native,
+        appThread,
+        projectId: text(app?.projectId),
+        title: text(app?.title),
+        driver: text(thread?.driver) ?? "unknown",
+        provider: text(thread?.providerInstanceId) ?? text(p.providerInstanceId) ?? "unknown",
+        model: text(p.model) ?? text(selection?.model) ?? "unknown",
+        at,
+        input: num(total.inputTokens) - cacheRead - cacheWrite,
+        cacheRead,
+        cacheWrite,
+        output: num(total.outputTokens),
+        reasoning: num(total.reasoningTokens),
+        context: num(usage?.usedTokens),
+      });
+    }
+    if (found.length > 0 && parsed === 0) {
+      return { unavailable: "no turn payload is JSON (T3 storage layout changed?)" };
+    }
+    if (found.length > 0 && !recognised) {
+      return { unavailable: "no turn payload has tokenUsage or turnTokenUsage (T3 storage layout changed?)" };
+    }
+    return { turns, withoutTotals };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { unavailable: reason.split("\n")[0] ?? "unreadable" };
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      // Nothing to do: the handle is going away.
+    }
+  }
+}

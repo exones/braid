@@ -324,7 +324,7 @@ export async function collectClaude(db: DatabaseSync, config: TraceConfig, opts:
 }
 
 /** Whether a session's title (T3 cuts long ones and ends them with "..." or "…") is this full thread title. */
-function titleMatches(session: string, full: string): boolean {
+export function titleMatches(session: string, full: string): boolean {
   const cut = /(?:\.\.\.|…)$/.test(session);
   return session === full || (cut && full.startsWith(session.replace(/(?:\.\.\.|…)$/, "")));
 }
