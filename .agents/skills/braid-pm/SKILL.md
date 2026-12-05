@@ -38,7 +38,7 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 
 ## The plan file
 
-- `pm/<slug>.md` on the branch `pm/<slug>`, cut from `origin/main` in a worktree of its own (`git worktree add <path> -b pm/<slug> origin/main`); never switch branches in a checkout someone else uses. The template is [assets/plan.md](assets/plan.md).
+- `pm/<slug>.md` on the branch `pm/<slug>`, cut from `origin/main` in a worktree of its own, `pm-<slug>` in `$BRAID_WORKTREES_DIR/<repo>/` (default `~/braid-worktrees/<repo>/`, the same `<repo>` as `braid start` (the project's name in the project list, else the main checkout's folder name), never next to the main checkout): `git worktree add <that path> -b pm/<slug> origin/main`; never switch branches in a checkout someone else uses. The template is [assets/plan.md](assets/plan.md).
 - Its **front matter** is what the board reads (the programmes panel, the 🧭 tag, the stall and hold); the fields are in [the plan format](references/plan-format.md). Keep it true at every commit: `state` (`running`, `held`, `done` when every row is done or dropped, `stopped` when the user ends the programme), `limit`, `hold`, `next`, `digest`, and one `rows` line per sketch, `P<n> | <braid number or -> | <title> | <state>`. Set `thread` to your thread id, again after "Resuming".
 - The body holds the goal in the user's words, the user's decisions, the braids in order with their coordinator thread and dependencies, and a dated change log. Name a braid by its row and number together ("P4 · 0007"), in the plan and in chat.
 - Only you write it. Before every push, run `braid check --plan pm/<slug>.md` and fix what it reports. Commit every change (`docs(pm): <slug> <what>`) and push at once. It is never merged.
@@ -159,7 +159,7 @@ The board pauses your braids' agents and asks you to resume them ([provider limi
 
 ## Resuming
 
-1. Find the plan: `git fetch origin`, then the `pm/*` branch the user or the restart message names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own and read the plan file. After a restart with no message, the plan's `## Resuming` note names the hand-off to read.
+1. Find the plan: `git fetch origin`, then the `pm/*` branch the user or the restart message names, or the only one; with several and none named, ask the user which. Check it out in a worktree of your own (`pm-<slug>`, same root) and read the plan file. After a restart with no message, the plan's `## Resuming` note names the hand-off to read.
 2. Compare it with `braid list --open` and the coordinator threads, found by title (`🧠 <repo> <number> coordinator`, with `t3_thread_list` or `t3_thread_search`); read each one's last messages.
 3. Unless this is your own restart in the same thread (the plan's front-matter `thread` equals your own thread id), send each running coordinator: `The PM moved to thread <your thread id>; send requests and reports there.`
 4. Set the front matter's `thread` to your thread id, log the resume in the plan file, push, and continue from its "Next".
