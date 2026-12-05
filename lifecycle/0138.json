@@ -6,6 +6,13 @@
       "at": "2026-12-05T21:32:48.426Z",
       "thread": "thread:delegated-task:command%3Amcp%3A37492b5f-6850-4998-9906-dc3879cb896e%3Adelegate-task%3A54c0e200-7e82-4e6e-8e90-750c54dfb928",
       "branch": "braid/0138-every-braid-worktree-in-one-folder"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-05T22:12:17.764Z",
+      "head": "b0beed0a757725121f7057bc6e1bc7e3b0b0d502",
+      "review": "https://github.com/exones/braid/pull/496#issuecomment-7446169996",
+      "thread": "thread:delegated-task:command%3Amcp%3A37492b5f-6850-4998-9906-dc3879cb896e%3Adelegate-task%3A54c0e200-7e82-4e6e-8e90-750c54dfb928"
     }
   ]
 }
