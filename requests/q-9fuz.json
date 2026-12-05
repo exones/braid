@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-05T22:44:26.123Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T22:54:51.419Z",
+      "by": "user",
+      "text": "A: outline Skills diet 2 now, as a braid outline with as much as possible from the talk, including the subagent's tstack conclusions"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T22:54:51.421Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
