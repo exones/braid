@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-05T17:02:50.886Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-05T17:04:09.190Z",
+      "by": "pm",
+      "text": "not checked live (board rule, covered by unit and board-level tests incl. the 0046 case); review clear in 3 rounds, CI green · merge PR #492 at 0aab9711"
     }
   ]
 }
