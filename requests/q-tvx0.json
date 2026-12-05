@@ -1,0 +1,23 @@
+{
+  "code": "q-tvx0",
+  "item": "0138",
+  "kind": "review",
+  "text": "review PR #496 at b0beed0",
+  "context": "Project: braid (the braid CLI and its agent skills). Item 0138, a fast-lane story: planning and PM worktrees that agents make for themselves now go in one folder per project, $BRAID_WORKTREES_DIR/<repo>/ (default ~/braid-worktrees/<repo>/, the same root braid start uses for workers), named plan-<slug> and pm-<slug>, never next to the main checkout. Skill text in the braid and braid-pm skills plus decision D0138.1; no code. Reviewed: one blocking finding (braid-pm's <repo> not pinned to braid start's rule) fixed in round 1; re-check not blocking. CI green on both platforms at the head. The PR changes skills, so the merge into main is the user's. Not checked live (text only).",
+  "words": "busy planet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A37492b5f-6850-4998-9906-dc3879cb896e%3Adelegate-task%3A54c0e200-7e82-4e6e-8e90-750c54dfb928",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:496",
+  "pr": 496,
+  "head": "b0beed0a757725121f7057bc6e1bc7e3b0b0d502",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T22:12:37.390Z",
+      "by": "coordinator"
+    }
+  ]
+}
