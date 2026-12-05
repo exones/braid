@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-05T17:51:52.097Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T17:53:24.216Z",
+      "by": "user",
+      "text": "A: yes, one sprinter for both changes now."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T17:53:24.217Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
