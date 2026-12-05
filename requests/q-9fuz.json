@@ -1,0 +1,25 @@
+{
+  "code": "q-9fuz",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "tstack comparison: turn 'leaner skills' into an outline braid now, or keep it as ideas?",
+  "context": "Programme autonomous-dev-machine (braid itself). At the user's request an Opus 5.5 high-effort subagent compared braid's skills with a public skill set by the T3 Code author (ten short skills, about 6,000 words, one agent shipping one PR; GitHub is the only record). Measured: braid's skills are about 28,800 words; a coordinator reads about 12,500 before acting versus about 3,600 for their whole ship-a-PR path. Verdict: the CLI-with-state model is right for multi-agent, multi-day work; the waste is in the text (rules the CLI already enforces restated in prose, repeats across files, rare cases inline). Ranked borrows: anti-bloat review rules (nits stay nits, temporary proof tests, prefer the fix that deletes), a should-this-still-exist step for stale work, \"the CLI enforces, the skill names the command\", short plain style with bad/good examples, problem-first PR descriptions, a model attribution line on agent comments, a REST fallback when GitHub GraphQL runs out, severity labels on review rounds. Skill changes are the user's to merge. The answer decides whether an outline braid enters the plan after 0132.",
+  "options": [
+    "outline braid now: leaner skills (CLI enforces, skill names; one shared rule file; anti-bloat review rules; stale-work check)",
+    "note the borrow list as inbox ideas only",
+    "discuss first"
+  ],
+  "words": "windy piano",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T22:44:26.123Z",
+      "by": "pm"
+    }
+  ]
+}
