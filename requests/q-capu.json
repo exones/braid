@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-05T23:47:28.823Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T23:48:25.241Z",
+      "by": "pm",
+      "text": "A: kind `action` with a done-when naming the T3 thread and prompt; no new kind.",
+      "reason": "A, because the user's programme rule says no new state kind when an existing one can carry it and action already means something only the user can do, instead of B, a new 'approve in T3' kind older braids would skip"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T23:48:25.242Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
