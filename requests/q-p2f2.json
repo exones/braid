@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-05T18:27:20.908Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-05T18:28:37.557Z",
+      "by": "pm",
+      "text": "skill text and D0137.1 only; review clear, CI green; not checked live (no thread launched to see the delegatedFrom link) · merge PR #493 at 6261aa54"
     }
   ]
 }
