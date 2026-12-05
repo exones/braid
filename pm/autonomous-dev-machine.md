@@ -76,7 +76,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-05T0910Z-merge-0126-then-hold.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-05T1730Z-held-0136-merge.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -208,6 +208,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 17:30Z: the user turned on T3 automatic compaction (drops context without a hand-off); PM hand-off written: handoffs/2026-12-05T1730Z-held-0136-merge.md; ## Resuming names it.
 - 2026-12-05 17:20Z: the user confirmed 0136's narrowed scope (asked in chat only, without a board request: the PM's slip, corrected from now on) and the skill watch rule: yes, a small skill PR after #492 merges (coordinators wait for workers and reviewers by their reports, never via a PR watch; watch a PR only while its own checks or review are next). Open request to the user: hungry-pencil-b15e (merge #492).
 - 2026-12-05 17:10Z: P56 · 0136 ready to merge #492 at 0aab9711 (narrowed rule; review clear in 3 rounds; CI green; not checked live, a board-level test covers the 0046 case). Handover hungry-pencil-b15e forwarded to the user.
 - 2026-12-05 16:25Z: correction, from the user's observation: the 0046/V worker was settled; only the coordinator's PR watch on green #1851 held off the stall (the PM's 'remote delegate pending 6 h' was an inference; T3 report corrected). The user's A: 0136 narrowed to (1) a PR watch counts only while its checks pend, (2) a worker/reviewer/researcher listed on a thread counts only while it runs; the 60-min bound dropped. Sent to the sprinter. Next, after 0136: a small skill PR (the user's ask): coordinators wait for workers and reviewers by their reports, never via a PR watch; watch a PR only while its own checks or review are next.
