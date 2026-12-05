@@ -6,6 +6,13 @@
       "at": "2026-12-05T16:01:48.659Z",
       "thread": "thread:delegated-task:command%3Amcp%3A6c2e39a7-234a-414d-a6c3-ac0f44675989%3Adelegate-task%3Aaefe9eb8-29f1-4aa8-b02d-53a674e22e46",
       "branch": "braid/0136-background-work-counts-only-while-it"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-05T16:33:39.436Z",
+      "head": "4044a17069897c2c6fddbe5c8a0a3d593940f277",
+      "review": "https://github.com/exones/braid/pull/492#issuecomment-7441171759",
+      "thread": "thread:delegated-task:command%3Amcp%3A6c2e39a7-234a-414d-a6c3-ac0f44675989%3Adelegate-task%3Aaefe9eb8-29f1-4aa8-b02d-53a674e22e46"
     }
   ]
 }
