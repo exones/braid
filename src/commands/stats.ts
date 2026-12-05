@@ -50,11 +50,13 @@ const pct = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
 
 /** The table with a "% of the weekly window" column and the calibration it rests on, stated. */
 export function renderWindow(s: Stats, cal: Calibration | null): string {
-  if (cal === null || cal.factor === null || cal.low === null || cal.high === null) {
+  if (cal === null || cal.factor === null) {
     return `${renderStats(s)}No share of the weekly window yet: ${cal === null ? "no limit snapshots of a Claude weekly window (braid trace collect takes them every 5 minutes while the board runs)" : (cal.note ?? "not calibrated")}.\n`;
   }
   const { factor, low, high } = cal;
-  const cell = (counted: number): string => `${pct(counted * factor)} (${pct(counted * low)} to ${pct(counted * high)})`;
+  // One stretch has no spread: the point alone, never a bracket of equal numbers.
+  const spread = low !== null && high !== null;
+  const cell = (counted: number): string => (spread ? `${pct(counted * factor)} (${pct(counted * low)} to ${pct(counted * high)})` : pct(counted * factor));
   const head = [s.by, "calls", "effective", "share", "% of weekly window"];
   const rows = s.rows.map((r) => [r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`, cell(r.counted ?? 0)]);
   rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%", cell(s.counted ?? 0)]);
@@ -62,7 +64,7 @@ export function renderWindow(s: Stats, cal: Calibration | null): string {
   return [
     `Effective usage by ${s.by}, ${day(s.since)} to ${day(s.until)}, and its share of the ${cal.provider} ${cal.window} window`,
     table(head, rows),
-    `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread), from ${cal.stretches} stretches between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
+    `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, ${spread ? `quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread)` : `no spread (${cal.stretches} stretch)`}, from ${cal.stretches} ${cal.stretches === 1 ? "stretch" : "stretches"} between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
     ...(cal.stretches < 5 ? ["Indicative only: fewer than 5 stretches."] : []),
     "",
   ].join("\n");

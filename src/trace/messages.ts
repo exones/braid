@@ -11,6 +11,7 @@ import { DatabaseSync as Sqlite } from "node:sqlite";
 import { handleOf, loadRequests, type Request } from "../braids/requests.js";
 import { stable, t3DbPath } from "../usage/t3db.js";
 import { DAY_MS } from "./collect.js";
+import { cleanReason } from "./collect-t3.js";
 import type { TraceConfig } from "./config.js";
 import { idOf } from "./events.js";
 
@@ -152,7 +153,9 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
   const cutoff = now.getTime() - config.keepDays * DAY_MS;
   const path = opts.t3Path ?? t3DbPath();
   const mark = db.prepare("INSERT INTO meta (key, value) VALUES ('messages_status', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
-  const skip = (reason: string): MessagesResult => {
+  const skip = (raw: string): MessagesResult => {
+    // A reason holds no local path: the same cleaning the T3 collector gives its own.
+    const reason = cleanReason(raw);
     mark.run(`skipped: ${reason}`.slice(0, 200));
     return { status: "skipped", reason, t3: 0, requests: 0, carried: 0 };
   };

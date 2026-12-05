@@ -41,7 +41,6 @@ export function eventKindOf(argv: readonly string[]): string | null {
     case "answer":
     case "withdraw":
     case "forward":
-    case "resume":
     case "review":
     case "clean":
     case "eta":
@@ -57,6 +56,9 @@ export function eventKindOf(argv: readonly string[]): string | null {
       return second === "new" ? "new-strand" : null;
     case "pause":
       return argv.includes("--hold") ? "hold" : "pause";
+    case "resume":
+      // `resume --limit` clears the pause through the board's one resume path, which records it (src/board/resume.ts): not twice.
+      return argv.includes("--limit") ? null : "resume";
     case "wait":
       return "ci-wait";
     case "pr":

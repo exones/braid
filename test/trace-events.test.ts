@@ -51,6 +51,13 @@ const STATE_CHANGING: [string[], string][] = [
   [["note", "t", "--from", "user"], "note"],
   [["inbox", "take", "x", "--into", "0001"], "inbox-take"],
   [["clean", "--yes"], "clean"],
+  [["title", "0132/D", "--role", "worker"], "title"],
+  [["eta", "yellow-bear", "2h"], "eta"],
+  [["inbox", "pass", "x"], "inbox-pass"],
+  [["inbox", "drop", "x", "--why", "y"], "inbox-drop"],
+  [["inbox", "reopen", "x"], "inbox-reopen"],
+  [["import-backlog"], "import-backlog"],
+  [["resume", "0132"], "resume"],
 ];
 const READ_ONLY: string[][] = [["list"], ["view", "0132"], ["status", "0132"], ["next", "0132"], ["stats"], ["stats", "sql", "select 1"], ["usage"], ["limits"], ["check"], ["times"], ["requests"], ["decisions", "0132"], ["autonomy", "0132"], ["inbox"], ["facts", "1"], ["recap", "0132/D"], ["handoff", "0132"], ["trace", "status"], ["trace", "collect"], ["board"], ["strand"], ["help"], ["--version"], ["import-backlog", "--dry-run"], ["t3", "status"], ["projects", "list"]];
 
@@ -133,8 +140,11 @@ test("a database that can't be written never changes the command's result", () =
   writeFileSync(join(h.home, ".braid", "trace.json"), JSON.stringify({ enabled: true, path: join(h.home, "no", "such", "dir", "x.sqlite", "y"), keepDays: 180, since: "2026-12-01T00:00:00.000Z" }));
   writeFileSync(join(h.home, "no"), "a file where a folder would have to be");
   const r = braid(h, ["ask", "0132/D", "text"]);
-  const plain = braid(home(false), ["ask", "0132/D", "text"]);
+  const offHome = home(false);
+  const plain = braid(offHome, ["ask", "0132/D", "text"]);
   assert.equal(r.status, plain.status);
+  assert.equal(r.stdout.replaceAll(h.home, "<h>"), plain.stdout.replaceAll(offHome.home, "<h>"));
+  assert.equal(r.stderr.replaceAll(h.home, "<h>"), plain.stderr.replaceAll(offHome.home, "<h>"));
 });
 
 // --- limit snapshots
@@ -208,4 +218,27 @@ test("a compact_boundary row in a transcript is one compaction event for its ses
   assert.match(String(events[0]?.actor_thread), /^claude:1111/, "tied to the session's thread");
   assert.ok(!/SECRET/.test(JSON.stringify(db.prepare("SELECT * FROM events").all())), "the summary text is never stored");
   db.close();
+});
+
+// --- one resume event
+test("braid resume --limit that clears a pause writes one resume event, and plain braid resume one", () => {
+  const h = home(true);
+  const root = mkdtempSync(join(scratch, "repo-"));
+  const git = (...a: string[]) => spawnSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", ...a], { cwd: root, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  mkdirSync(join(root, "braids", "0070-a"), { recursive: true });
+  writeFileSync(join(root, "BRAID.md"), ["---", "main: main", "---", ""].join("\n"));
+  writeFileSync(join(root, "braids", "0070-a", "brief.md"), ["---", "id: '0070'", "title: T", "status: In Progress", "labels: []", "dependencies: []", "---", "", "## Goal", "", "x", ""].join("\n"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "x");
+  mkdirSync(join(root, ".braid"), { recursive: true });
+  const pause = (n: string) => ({ braid: n, reason: "limit", provider: "claude", window: "five_hour", label: "Session", usedPercent: 99, resetsAt: null, resumeAt: "2026-12-05T15:00:00.000Z", task: null, thread: "t1", by: "board", at: "2026-12-05T10:00:00.000Z", targets: [] });
+  writeFileSync(join(root, ".braid", "pauses.json"), JSON.stringify([pause("0070")]));
+  const run = (args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd: root, env: h.env, encoding: "utf8" });
+  const out = run(["resume", "0070", "--limit"]);
+  assert.match(out.stdout, /0070 resumed/, out.stdout + out.stderr);
+  assert.deepEqual(rows(h.db, "SELECT kind, braid FROM events").map((e) => `${e.kind}/${e.braid}`), ["resume/0070"], "one row, not two");
+  writeFileSync(join(root, ".braid", "pauses.json"), JSON.stringify([{ ...pause("0070"), reason: "hold", words: "w", by: "pm", provider: null, resumeAt: null }]));
+  run(["resume", "0070"]);
+  assert.deepEqual(rows(h.db, "SELECT kind FROM events").map((e) => e.kind), ["resume", "resume"], "plain resume records once through the dispatcher");
 });

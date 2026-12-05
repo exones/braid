@@ -104,6 +104,24 @@ test("a rise with no usage seen is excluded, not fitted: the percentage it gaine
   assert.ok(idle.note !== null);
 });
 
+test("one stretch has no spread: no interval is computed and none is printed", () => {
+  // One snapshot of a weekly window gives exactly one stretch (the window start to it).
+  const one = calibrate("Claude_X", "seven_day", [{ at: START + DAY, usedPct: 10, resetsAt: START + 7 * DAY }], [{ at: START + 2 * MIN, effective: 1e8 }]);
+  assert.equal(one.stretches, 1);
+  assert.ok(one.factor !== null);
+  assert.equal(one.low, null, "a quartile of one value is not a spread");
+  assert.equal(one.high, null);
+  const stats = { by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 1, effective: 1e8, counted: 1e8, rows: [{ key: "worker", calls: 1, effective: 1e8, share: 1, counted: 1e8 }], unpriced: [] };
+  const text = renderWindow(stats, one);
+  assert.match(text, /no spread \(1 stretch\)/);
+  assert.doesNotMatch(text, /quartiles/);
+  assert.doesNotMatch(text, /\d \(\d[\d.]* to /, "no bracket of equal numbers");
+  // Two stretches do have one.
+  const two = calibrate("Claude_X", "seven_day", [{ at: START + DAY, usedPct: 10, resetsAt: START + 7 * DAY }, { at: START + 2 * DAY, usedPct: 25, resetsAt: START + 7 * DAY }], [{ at: START + 2 * MIN, effective: 1e8 }, { at: START + DAY + 2 * MIN, effective: 1e8 }]);
+  assert.equal(two.stretches, 2);
+  assert.ok(two.low !== null && two.high !== null);
+});
+
 test("a reset (the percentage falls) starts a new period and is never fitted", () => {
   const factor = 4e-8;
   const a = world(factor, 2, 3, START + 2 * DAY);
