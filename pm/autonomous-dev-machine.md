@@ -67,7 +67,7 @@ rows:
   - P54 | 0134 | Sprinters belong to their programme | planned
   - P55 | 0135 | Work at the pace of the usage | running
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
-  - P58 | 0138 | Every braid worktree in one folder (sprinter) | ready to merge
+  - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
   - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | done
 ---
 # PM plan: Autonomous dev machine
@@ -245,6 +245,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-05 23:15Z: the user: busy-planet-tvx0 A. The PM merged #496 (P58 · 0138) at b0beed0 (main f8f52da1); installed from main, board restarted; skill news to 0132; the sprinter runs braid clean. P58 done.
 - 2026-12-05 23:05Z: P58 · 0138 ready: #496 at b0beed0, review clear after one round, CI green, not checked live (skill text only); handover busy-planet-tvx0 forwarded to the user. Leftover c562 (braid clean sweeps plan-/pm- worktrees).
 - 2026-12-05 22:30Z: the user: friendly-bucket-ktvq B. P58 · 0138 "Every braid worktree in one folder" (sprinter, skill text plus D0138.1; planning worktrees plan-<slug> and PM worktrees pm-<slug> under the braid worktrees root) launched; the user merges.
 - 2026-12-05 22:15Z: P52 · 0132/B merged into the braid branch (#494 at a95ad81a; price table in schema v1, braid stats, Metrics page). Coordinator hand-off c1a07f51 at the border; fresh session sent (snowy-helmet-fckq). Asked the user friendly-bucket-ktvq: one root for braid worktrees (note or fast lane).
