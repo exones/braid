@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "0132 running (0132/D in review, then E to H); final PR to the user. After 0132: 0135 (wooden-cactus-m0oz) at the user's go; then P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 (0139 outline) waits for the user's merge; inbox sweep due"
+next: "0132: D, J, then the second early PR (PM checks, merges, installs); then 0132 holds before E and P5 · 0086 resumes (the user: \"when metrics are merged, continue to braid 86\"); 0132/E after 0086. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due"
 digest: "01:05 · 0132 in free mode until 10:00 (PM decides and merges) · 1 running · #500 waits for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-05 23:35Z: the user in the 0132 coordinator thread: "during the night: when metrics are merged, continute to braid 86". PM: "merged" = the second early PR (0132/D, 0132/J) in main; then 0132 holds before E (limit 1; 0086 overlaps 0132/F on the board) and P5 · 0086 resumes through its coordinator; 0132/E after 0086 unless the user says otherwise at 10:00. Told the 0132 coordinator.
 - 2026-12-05 23:25Z (clock UTC; the entries above dated 2026-12-06 00:10Z to 01:05Z were written ahead of UTC): PM resumed in its own thread from hand-off 2026-12-06T0105Z-free-night; the 0132 coordinator confirmed free mode until 2026-12-06 09:00Z; the 0132/D worker is fixing, then 0132/J, the second early PR, E onward.
 - 2026-12-06 01:05Z: the user: "run in free mode for metrics overnight until 10am tomorrow". Until 09:00Z the PM decides all 0132 requests and merges 0132's PRs into main after its live check; told the coordinator. PM hand-off 2026-12-06T0105Z-free-night.md before the overnight wait.
 - 2026-12-06 00:50Z: the user asked why the Metrics page shows no PM usage (measured: 15,091 PM calls untied to a programme, 726 tied; PM titles carry no slug). 0132 adds fix strand 0132/J (tie PM threads from the plan's thread field), after D, before E. The user: thirsty-wagon-3xqk A, "merge yourself": a second early PR after J (D and J), the PM checks live and merges, then installs.
