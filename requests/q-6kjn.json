@@ -27,6 +27,25 @@
       "at": "2026-12-05T10:34:21.858Z",
       "by": "pm",
       "text": "PM recommends A: 0135 supersedes 0115 (whose over-pace answer holds running braids, which the user ruled out); decision log as an added table in 0132's trace database (schema 2, additive, only when tracing is on); early PR after 0135/B so shadow mode runs on the user's machine while the gate is built"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T10:51:37.938Z",
+      "by": "user",
+      "text": "A: approved with all three recommendations: 0135 replaces 0115; decision log as an added table in 0132's trace database (schema 2); early PR after 0135/B. The user asked where the current state (slots) is held; the PM answered from the plan: ~/.braid/pace.json, one per machine, per provider account; slots are per provider, not per level."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T10:51:37.940Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T10:51:37.940Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
