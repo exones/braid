@@ -249,6 +249,9 @@ test("trace collect ties an inferred thread to the programme whose plan lists it
   try {
     const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: root, encoding: "utf8" }).status, 0, args.join(" "));
     git("init", "-q", "-b", "main");
+    git("config", "user.name", "braid test");
+    git("config", "user.email", "test@example.invalid");
+    git("config", "commit.gpgsign", "false");
     git("commit", "-q", "--allow-empty", "-m", "init");
     git("switch", "-q", "-c", "pm/prog-z");
     mkdirSync(join(root, "pm"), { recursive: true });
