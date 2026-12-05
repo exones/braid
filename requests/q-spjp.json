@@ -1,0 +1,25 @@
+{
+  "code": "q-spjp",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "0135 (Work at the pace of the usage): plan it now during the hold, and with which model for the planning coordinator?",
+  "context": "Project: braid (the braid CLI and its agent skills), programme autonomous-dev-machine, currently held by the user.\nItem: 0135 Work at the pace of the usage (outline, PR #490). The system keeps agent work on the providers' usage pace (like T3's pace bar), finishing work in flight before starting new work; the user's holds and the scheduler's queue are kept apart; one priority order with aging so nothing waits forever; scheduler decisions logged, likely in 0132's metrics database; shadow mode first.\nWhy now: the user asked for a planning stage now, during the hold, to think the design through (priority across programmes, braids and agents; held vs queued; SLA; where decisions are logged) before building.\nQuestion: launch its planning coordinator now, and with which model. BRAID.md's coordinator is Opus 5.5 at medium effort; the PM recommends high effort for this planning only, because it is a design across several levels (programmes, braids, agents) with contracts to 0132's database and the board.\nUnblocks: the plan (strands, the decisions it settles, the questions it brings to the user), which the user reviews before anything is built. Implementation waits for 0132 and the end of the hold.",
+  "options": [
+    "Opus 5.5 at high effort for planning only, launched now; build later at BRAID.md settings",
+    "Opus 5.5 at medium effort (BRAID.md coordinator), launched now",
+    "Not now: plan it after 0132 resumes"
+  ],
+  "words": "shiny muffin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T10:17:51.414Z",
+      "by": "pm"
+    }
+  ]
+}
