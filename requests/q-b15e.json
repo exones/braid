@@ -24,6 +24,25 @@
       "at": "2026-12-05T17:04:09.190Z",
       "by": "pm",
       "text": "not checked live (board rule, covered by unit and board-level tests incl. the 0046 case); review clear in 3 rounds, CI green · merge PR #492 at 0aab9711"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T17:53:30.376Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges #492 at 0aab9711)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T17:53:30.377Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T17:53:30.377Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
