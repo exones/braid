@@ -8,7 +8,7 @@ state: held
 hold: "2026-12-04T23:52Z pause the metrics braid when the 0132/A finishes; after that pause until I say"
 
 next: "Held until the user says go. At go: resume 0132 (fresh-session request lucky-zebra-jx09, then 0132/B; 0135 takes trace migration 2); after 0132 merges: 0135 (wooden-cactus-m0oz); then P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
-digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
+digest: "17:40 · 3 done today (0133, 0126, 0135 plan) · 0 running (held) · 1 PR waits for the user (#492)"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -208,6 +208,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 17:40Z: skill reread on the user's word; digest sent (held; #492 waits for the user's merge).
 - 2026-12-05 17:30Z: the user turned on T3 automatic compaction (drops context without a hand-off); PM hand-off written: handoffs/2026-12-05T1730Z-held-0136-merge.md; ## Resuming names it.
 - 2026-12-05 17:20Z: the user confirmed 0136's narrowed scope (asked in chat only, without a board request: the PM's slip, corrected from now on) and the skill watch rule: yes, a small skill PR after #492 merges (coordinators wait for workers and reviewers by their reports, never via a PR watch; watch a PR only while its own checks or review are next). Open request to the user: hungry-pencil-b15e (merge #492).
 - 2026-12-05 17:10Z: P56 · 0136 ready to merge #492 at 0aab9711 (narrowed rule; review clear in 3 rounds; CI green; not checked live, a board-level test covers the 0046 case). Handover hungry-pencil-b15e forwarded to the user.
