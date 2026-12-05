@@ -1,0 +1,23 @@
+{
+  "code": "q-b15e",
+  "item": "0136",
+  "kind": "review",
+  "text": "review PR #492 at 0aab971",
+  "context": "Project braid (the braid CLI and board). Fast-lane fix 0136, narrowed by the user: the board's \"what runs\" rule no longer counts every pending T3 background task as work. A subagent task with a child thread counts only while that child works, and a PR watch only while that PR's checks are pending; other pending tasks count as before. Cause: a coordinator's PR watch on a PR whose checks had finished hours earlier kept it \"working\" and held off the stall, nudge and alarm. The PR into main is reviewed (not blocking, re-checked after the narrowing) and CI is green at its head; it waits for the user's merge. Not checked live.",
+  "words": "hungry pencil",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A6c2e39a7-234a-414d-a6c3-ac0f44675989%3Adelegate-task%3Aaefe9eb8-29f1-4aa8-b02d-53a674e22e46",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:492",
+  "pr": 492,
+  "head": "0aab971178d9dedef7008563f6b10d796a0be8a5",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T17:02:50.886Z",
+      "by": "coordinator"
+    }
+  ]
+}
