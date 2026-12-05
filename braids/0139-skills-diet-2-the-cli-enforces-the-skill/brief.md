@@ -3,7 +3,7 @@ id: '0139'
 title: "Skills diet 2: the CLI enforces, the skill names it"
 status: Outline
 labels: ["kind:goal"]
-dependencies: ['0132']
+dependencies: ['0132', '0134']
 related: ['0003', '0132', '0135', '0136', '0137', '0138']
 delivery: epic
 ---
@@ -68,10 +68,29 @@ Related ideas from the inbox that fit the same theme (the planning stage decides
 - 2026-12-05-klru and 2026-12-05-c562: cleanup stalls on a worker's untracked `temp/` folder; `braid clean` could sweep finished `plan-*` and `pm-*` worktrees (D0138.1).
 - 2026-12-05-36f1: check new Claude Code features against braid.
 
+## How the skills explain the CLI today (the PM's reading, 2026-12-06, for the user)
+
+There is no CLI section in the skills: commands are written into the steps, and `docs/cli.md`, the full manual, is never pointed to; each skill restates what it needs. Lines naming a `braid` command [measured, 2026-12-06]: `braid/SKILL.md` 82, `braid-pm/SKILL.md` 50, `workflow.md` 25, `braid-worker` 14, `autonomy.md` 12. Three patterns are mixed:
+
+1. **The command is the step** (fine). Example: "Accept and hand over" step 5, `braid handover <id> --head <sha> --thread <your thread id> --context-file -`. The prose says when; the command does the work. Even here the flags fill much of the line.
+2. **The command, plus prose restating what it checks** (the duplication). `braid accept`'s checks are described in four places: `workflow.md` line 25 (base, reviewed head, `ci` checks, mergeable, boxes ticked, `report.md`, no running worker); `autonomy.md` "Merging" (seven conditions to verify by hand, then "It checks the preset's `merge` and conditions 2, 4, 5 and 7 again"); `braid/SKILL.md` "Accept and hand over" step 5 (what `braid accept` refuses on while a request waits); and the code with `docs/cli.md`. The agent checks by hand what the command checks again, and prose can drift from code.
+3. **Prose doing a command's job.** `handoff.md` "Your context size" is a small program in English (run `braid usage --since 2h --top 1000 --json`, match the last `:`-part of your thread id percent-encoded, take the newest `lastAt`, read `contextNow`); a flag (`braid usage --me`) would do it. "After the merge" step 6 is eight manual sub-steps (`task_cancel`, `braid clean --yes`, `braid accept --log -` unless the merge ran through `--merge`, fix stale briefs, outline detailing, context-size check, next item): the user's idea p0lt, one command for the fixed sequence, the model only on an error.
+
+What the diet changes, by example (for the planning stage to test):
+
+| Today | After |
+| --- | --- |
+| "Merge only when all seven hold: 1 … 7", then "accept checks 2, 4, 5, 7 again" | "Merge with `braid accept --merge`; it refuses and names what is missing. You judge only what it can't: the stop cases and the review's findings." |
+| The context-size recipe | `braid usage --me` |
+| Eight sub-steps after a merge | one command (for example `braid after-merge <id>`), the model only on its error |
+
+So the skill gets shorter while the rules get stricter: the code enforces, the prose says when to call and what to judge. The planning stage goes through every command this way: list each place a skill restates a command's checks or sequences commands by hand, and decide per place: name the command, extend the command, or keep the prose (a judgment the code can't make).
+
 ## Already decided
 
 - The process and its guarantees stay; this is a text and CLI-ergonomics diet, not a redesign. D0127.1 (merging a PR behind main) stays.
 - Skill changes are the user's to merge (AGENTS.md).
+- Order (the user, fancy-penguin-rucb C, 2026-12-06): after 0132, 0135 and 0134, before 0124.
 - The programme rule of 2026-11-22 applies: no new state file or state kind where an existing one carries it; prefer one CLI call that records and checks over prose rules.
 
 ## Questions for the planning stage
