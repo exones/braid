@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-05T10:17:51.414Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-05T10:22:25.532Z",
+      "by": "user",
+      "text": "A: Opus 5.5 at high effort, for planning only, launched now. The user adds: no fixed limits, that defeats adaptive; wildly under pace runs many things, considerably over pace stops almost everything down to one worker until back under pace. To consider."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-05T10:22:25.533Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
