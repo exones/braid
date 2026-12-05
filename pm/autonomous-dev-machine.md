@@ -79,7 +79,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-06T0105Z-free-night.md` (only that hand-off) and continue from it: free mode for 0132 until 2026-12-06 09:00Z.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-06T0105Z-free-night.md` (only that hand-off) and continue from it: free mode (0132, then 0086) until 2026-12-06 11:00Z, the user's noon.
 
 ## Goal
 
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-05 23:30Z: the user: "your are in free mode until 12am tomorrow". PM reads it as noon 2026-12-06 local (11:00Z), since 12am today had passed: free mode extends from 09:00Z to 11:00Z, for 0132 and for 0086 once it resumes (the PM decides and merges after its live check, forwards only publish, deploy or data loss). Told the 0132 coordinator.
 - 2026-12-05 23:35Z: the user in the 0132 coordinator thread: "during the night: when metrics are merged, continute to braid 86". PM: "merged" = the second early PR (0132/D, 0132/J) in main; then 0132 holds before E (limit 1; 0086 overlaps 0132/F on the board) and P5 · 0086 resumes through its coordinator; 0132/E after 0086 unless the user says otherwise at 10:00. Told the 0132 coordinator.
 - 2026-12-05 23:25Z (clock UTC; the entries above dated 2026-12-06 00:10Z to 01:05Z were written ahead of UTC): PM resumed in its own thread from hand-off 2026-12-06T0105Z-free-night; the 0132 coordinator confirmed free mode until 2026-12-06 09:00Z; the 0132/D worker is fixing, then 0132/J, the second early PR, E onward.
 - 2026-12-06 01:05Z: the user: "run in free mode for metrics overnight until 10am tomorrow". Until 09:00Z the PM decides all 0132 requests and merges 0132's PRs into main after its live check; told the coordinator. PM hand-off 2026-12-06T0105Z-free-night.md before the overnight wait.
