@@ -60,6 +60,7 @@ import { notifier } from "../notify/notifier.js";
 import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
+import { metricsView } from "../board/metrics.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -1114,6 +1115,10 @@ export function startBoardWith(
       return url.pathname === "/api/all"
         ? json(200, { ...combine(all, remote, (asked ?? []).filter((n) => !feeds.has(n)), now), t3SignIn: signin?.view() ?? null })
         : json(200, { remote, projects: all.map((h) => projectInfo(h, now)) });
+    }
+    if (url.pathname === "/api/metrics") {
+      // Read-only: the trace database's own file, never a project's checkout; reads nothing from GitHub or T3.
+      return json(200, metricsView(url.searchParams.get("programme"), Number(url.searchParams.get("days") ?? "7")));
     }
     if (url.pathname !== "/api/board" && url.pathname !== "/api/item") {
       return json(404, { error: "no such endpoint" });

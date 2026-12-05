@@ -6,8 +6,9 @@ import { TAG_COLOURS } from "./palette.ts";
 import { copyText, type CopyEnv } from "../../src/board/copy.ts";
 import { LimitChips, LimitsPanel, LimitsStrip } from "./Limits.tsx";
 import { T3Button } from "./T3.tsx";
+import { MetricsPage } from "./Metrics.tsx";
 import { LANE_LABEL, ageText, cardMarks, leadOf, questionsIn, splitId, strandMarks, t3codeUrl, threadEmoji, type Marks } from "../../src/board/marks.ts";
-import { closeMode, hashFor, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
+import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks } from "../../src/board/model.ts";
 import { askWho, clock as clockAt, pauseBox, resumeMode, resumeOnCard, usage,type PauseView } from "../../src/board/pause.ts";
@@ -2642,6 +2643,9 @@ export function App() {
   const t3 = all.state === "ready" ? (all.data.t3SignIn ?? null) : null;
   const remoteNow = all.state === "ready" && all.data.remote;
   const [limitsOpen, setLimitsOpen] = useState(false);
+  // The route state re-renders on every hash change, so reading the hash here is current.
+  const hashNow = location.hash;
+  const onMetrics = metricsRoute(hashNow) !== null;
   const toggleLimits = () => setLimitsOpen(!limitsOpen);
   const now = new Date();
   return (
@@ -2664,6 +2668,7 @@ export function App() {
             </span>
           )}
           {all.state === "ready" && <InboxChip inbox={inbox} on={route.inbox} />}
+          <a href="#/metrics" title="Open the metrics: what the work costs" className={`rounded-lg border px-2 py-0.5 text-xs ${onMetrics ? "border-slate-900 font-semibold" : "border-slate-200 bg-white"}`}>Metrics</a>
           <label className="flex cursor-pointer items-center gap-1.5 text-xs" title="Show the line on each card saying what is needed; off moves the text into the icon's tooltip">
             <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} /> Details
           </label>
@@ -2712,8 +2717,10 @@ export function App() {
             <b>The latest read failed:</b> {single.failure}. {single.readAt === null ? "No board has been read yet." : `This is the board read ${ageOf(single.ageMs)} ago.`}
           </div>
         )}
-        {!route.inbox && all.state === "ready" && <PhoneSwitch view={view} setView={setView} waiting={waiting.length} escalated={waiting.some((q) => q.rank === "escalated")} />}
-        {route.inbox ? (
+        {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} waiting={waiting.length} escalated={waiting.some((q) => q.rank === "escalated")} />}
+        {onMetrics ? (
+          <MetricsPage hash={hashNow} tick={tick} />
+        ) : route.inbox ? (
           <Status loaded={all}>{() => <InboxPage inbox={inbox} />}</Status>
         ) : (
           <Status loaded={all}>
