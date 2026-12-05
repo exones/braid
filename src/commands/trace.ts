@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { braidHome } from "../notify/config.js";
 import { collectClaude } from "../trace/collect.js";
+import { tieProgrammes } from "../trace/record.js";
 import { DEFAULT_KEEP_DAYS, defaultDbPath, noteFailure, readFailures, readTrace, traceFile, traceOn, writeTrace } from "../trace/config.js";
 import { ALLOWED_COLUMNS, openTrace, SCHEMA_VERSION, TraceError } from "../trace/db.js";
 import { parseSince } from "../usage/transcripts.js";
@@ -92,6 +93,8 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
       const db = openTrace(config.path, now);
       try {
         const r = await collectClaude(db, config, { ...(deps.configDir === undefined ? {} : { configDir: deps.configDir }), now, since });
+        // Threads the collector only inferred get their programme from the plans of the checkout this runs in (none: unchanged).
+        tieProgrammes(db, deps.cwd ?? process.cwd());
         return values.quiet === true ? ok("") : ok(`Collected Claude Code: ${r.files} files read, ${r.added} calls added, ${r.updated} updated, ${r.skipped} lines skipped, ${r.pruned} pruned.\n`);
       } finally {
         db.close();

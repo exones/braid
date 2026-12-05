@@ -38,15 +38,23 @@ Expected size: about 700 lines in 10 files.
 
 ## Completion
 
-- [ ] Effective usage per call uses the price in force at the call's time, for each token kind
+- [x] Effective usage per call uses the price in force at the call's time, for each token kind
   Proof: a test with two price rows for one model (before and after a date) and calls on both sides gives the expected sums; a test with an unpriced model lists it.
-- [ ] `braid stats --by role` (and by braid, strand, thread, model, day) prints effective usage and its share for a range, `--json` the same data; `braid stats sql` answers a SELECT and refuses a write
+- [x] `braid stats --by role` (and by braid, strand, thread, model, day) prints effective usage and its share for a range, `--json` the same data; `braid stats sql` answers a SELECT and refuses a write
   Proof: tests on a fixture database with known totals; `braid stats sql "DELETE FROM calls"` exits non-zero and the row count is unchanged.
-- [ ] The board's Metrics page shows effective usage per day by role for one programme
+- [x] The board's Metrics page shows effective usage per day by role for one programme
   Proof: a board API test on the fixture database; the final screen on the user's real data (programme autonomous-dev-machine, last 7 days) in report.md, its daily totals equal to `braid stats --by day --programme autonomous-dev-machine`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/trace/stats.ts`: prices in force per call, effective usage, grouping, the daily-by-role view; read-only connection. Seed prices get a cross-model scale (inside migration 1).
+- `src/commands/stats.ts` + `braid stats` / `braid stats sql` in `src/cli.ts`.
+- `src/board/metrics.ts`, `GET /api/metrics`, the `#/metrics` route, `web/src/Metrics.tsx` and a header link.
+- `trace collect` ties inferred threads to their programme from the plans, so the programme filter works on backfilled data.
+- Tests in `test/stats.test.ts`; docs: README, cli, board, decisions.

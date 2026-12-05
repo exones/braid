@@ -66,16 +66,23 @@ CREATE TABLE cursors (
 `;
 
 /**
- * The seeded prices: weights per kind of token against the model family's uncached input (1). A `model` ending in `*` is a
- * prefix. Claude's thinking is billed as output and already inside `output`, so `reasoning` weighs 0 here. The scale
- * across models and any change are 0132/B's: a new row with a later `since`, never an edit of this one.
+ * The seeded prices (0132/B): weights per kind of token, relative to Sonnet's uncached input (1), so effective usage is
+ * comparable across models. Within a family: cache read 0.1, 5 m write 1.25, 1 h write 2, output 5 times its input. Family
+ * scale (input): Opus and Fable 5/3, Sonnet 1, Haiku 1/3 (list-price ratios; Fable is assumed to price as Opus). Claude's
+ * thinking is billed as output and already inside `output`, so `reasoning` weighs 0. A `model` ending in `*` is a prefix.
+ * A changed price is a new row with a later `since`, never an edit of a row.
  */
-export const SEED_PRICES = [
-  { model: "claude-opus-*", since: "2026-01-01", input: 1, cache_read: 0.1, cache_write_5m: 1.25, cache_write_1h: 2, output: 5, reasoning: 0 },
-  { model: "claude-sonnet-*", since: "2026-01-01", input: 1, cache_read: 0.1, cache_write_5m: 1.25, cache_write_1h: 2, output: 5, reasoning: 0 },
-  { model: "claude-haiku-*", since: "2026-01-01", input: 1, cache_read: 0.1, cache_write_5m: 1.25, cache_write_1h: 2, output: 5, reasoning: 0 },
-  { model: "claude-fable-*", since: "2026-01-01", input: 1, cache_read: 0.1, cache_write_5m: 1.25, cache_write_1h: 2, output: 5, reasoning: 0 },
-] as const;
+const family = (model: string, scale: number) => ({
+  model,
+  since: "2026-01-01",
+  input: scale,
+  cache_read: scale * 0.1,
+  cache_write_5m: scale * 1.25,
+  cache_write_1h: scale * 2,
+  output: scale * 5,
+  reasoning: 0,
+});
+export const SEED_PRICES = [family("claude-opus-*", 5 / 3), family("claude-sonnet-*", 1), family("claude-haiku-*", 1 / 3), family("claude-fable-*", 5 / 3)];
 
 /** The schema version a database says it has; 0 for a new, empty file. */
 function versionOf(db: DatabaseSync): number {

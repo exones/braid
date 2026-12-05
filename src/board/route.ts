@@ -34,7 +34,7 @@ export function parseHash(hash: string): Route {
   const scoped = /^p\/([^/]+)\/(.*)$/.exec(full);
   const path = scoped === null ? full : (scoped[2] ?? "");
   return {
-    id: path === "" || path === "inbox" ? null : path,
+    id: path === "" || path === "inbox" || path === "metrics" ? null : path,
     inbox: path === "inbox",
     tab: new URLSearchParams(query).get("tab") ?? "brief",
     project: scoped === null ? null : decodeProject(scoped[1] ?? ""),
@@ -71,4 +71,28 @@ export function closeMode(pushedOpen: boolean): "back" | "replace" {
 /** Whether the open details count as pushed after the route changed: reaching the bare board forgets it, so a later link opened on the board starts fresh. */
 export function pushedAfter(pushedOpen: boolean, next: Route): boolean {
   return next.id === null && next.programme === null ? false : pushedOpen;
+}
+
+/** The Metrics page (`#/metrics?programme=<slug|all>&days=<n>`): its filters, or null for any other hash. A programme left out is the most recently active one. */
+export function metricsRoute(hash: string): { readonly programme: string | null; readonly days: number } | null {
+  const [full = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  if (full !== "metrics") {
+    return null;
+  }
+  const params = new URLSearchParams(query);
+  const days = Number(params.get("days") ?? "7");
+  return { programme: params.get("programme"), days: Number.isInteger(days) && days > 0 ? days : 7 };
+}
+
+/** The hash of the Metrics page with its filters. */
+export function metricsHash(programme: string | null, days: number): string {
+  const q = new URLSearchParams();
+  if (programme !== null) {
+    q.set("programme", programme);
+  }
+  if (days !== 7) {
+    q.set("days", String(days));
+  }
+  const text = q.toString();
+  return text === "" ? "#/metrics" : `#/metrics?${text}`;
 }
