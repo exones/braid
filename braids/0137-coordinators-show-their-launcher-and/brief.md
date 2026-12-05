@@ -44,13 +44,13 @@ Two small changes to the skill text, in one PR:
 
 ## Completion
 
-- [ ] Both launch places pass `delegatedFrom`
+- [x] Both launch places pass `delegatedFrom`
   Proof: the changed lines quoted in report.md, with their sections.
-- [ ] The Watch rule says to wait on the subagent's report, never on a PR watch as a proxy, and to unwatch a green PR whose next event is elsewhere
+- [x] The Watch rule says to wait on the subagent's report, never on a PR watch as a proxy, and to unwatch a green PR whose next event is elsewhere
   Proof: the changed lines quoted in report.md.
-- [ ] Decision recorded
+- [x] Decision recorded
   Proof: `D0137.1` in `docs/decisions.md` and its line in `docs/decisions-history.md`, named in report.md.
-- [ ] The docs gate passes and `braid check` prints `braids OK`
+- [x] The docs gate passes and `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md.
 
 ## Autonomy
