@@ -65,7 +65,7 @@ rows:
   - P52 | 0132 | Metrics: what the work costs and how it flows | running
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | planned
-  - P55 | 0135 | Work at the pace of the usage | planned
+  - P55 | 0135 | Work at the pace of the usage | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -207,6 +207,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 10:25Z: the user: shiny-muffin-spjp A, plan 0135 now during the hold with Opus 5.5 high effort (planning only), and: no fixed limits (far under pace run many, far over pace down to one worker), to consider; added to the outline (#490). P55 · 0135 planning coordinator launched (thread mcp:175f7fe7-b3a9-492a-8a52-6414722a998d): planning only, the plan goes to the user, then it holds. The rest of the programme stays held.
 - 2026-12-05 10:10Z: the user: adaptive agent allocation by usage pace (ideas dlul, 5vo2; the PM's first note misread it as a review-queue cap and was dropped). Outline P55 · 0135 "Work at the pace of the usage" (PR #490, depends on 0132): pace per window like T3's bar, slots per provider, gate at braid launch, queued vs held, finishing-first priority with aging, decision log, shadow mode first. The user asks for a planning stage now, during the hold; model choice asked.
 - 2026-12-05 09:30Z: P52 · 0132/A (Tracing on) merged into the braid branch (#489 at 0892387c, 97,531 calls backfilled, privacy fixes logged); coordinator hand-off 57a642b9 (fresh-session request lucky-zebra-jx09, left open for the go). braid pause 0132 --hold. Programme held per the user (state held); nothing runs. The worker's leftover temp trace folder removed by the PM.
 - 2026-12-05 09:20Z: P49 · 0126 done: the PM merged #487 at c40809a8 on the user's A (main 26640807; delta since the checked head only main's #486/#488 and the decisions-history resolution, CI green); installed from main, board restarted; skill news to 0132. Limit back to 1.
