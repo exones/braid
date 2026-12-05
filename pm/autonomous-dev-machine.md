@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "0132 fresh session after B (snowy-helmet-fckq): early PR of the braid branch into main (first increment, the user merges) and 0132/C. After 0132 merges: 0135 (wooden-cactus-m0oz) at the user's go; then P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
+next: "0132 running (0132/D in review, then E to H); final PR to the user. After 0132: 0135 (wooden-cactus-m0oz) at the user's go; then P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 (0139 outline) waits for the user's merge; inbox sweep due"
 digest: "21:35 · 0132 resumed · 1 running · 0 PRs wait for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 00:30Z: the user: fancy-penguin-rucb C: P59 · 0139 runs after 0134, before 0124. 0139's outline (#500, 305e4927) adds the PM's reading of how the skills explain the CLI (three patterns, braid accept described in four places, the context-size recipe, p0lt) and depends on 0134 too.
 - 2026-12-06 00:10Z: the user: windy-piano-9fuz A, "make it braid outline with as much info from our talk as possible including conclusions of the agent". Outline P59 · 0139 (PR #500, depends on 0132): the tstack comparison (sizes, what each covers, where our text costs more than it buys, CLI model verdict), the ranked borrow list, 0132's first role shares, inbox ideas p0lt, wdej, klru, c562, 36f1. Order: after 0132; place among 0135/0134 to settle with the user.
 - 2026-12-05 23:55Z: the user: golden-button-bke1 "merge and turn it on". The PM merged #495 (0132 early PR: 0132/A, B, C, I) at 96dba947 (main 01362500) while the clean live checker still ran; installed from main; braid trace on; first collect 1m09s, 103,896 calls 2026-11-03 to now, no failures. Asked windy-piano-9fuz (skills diet 2 from the tstack comparison).
 - 2026-12-05 23:15Z: the user: busy-planet-tvx0 A. The PM merged #496 (P58 · 0138) at b0beed0 (main f8f52da1); installed from main, board restarted; skill news to 0132; the sprinter runs braid clean. P58 done.
