@@ -9,7 +9,7 @@ import { agentsDir } from "../braids/worktree-folders.js";
 import { normPath } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { eventsReader, type EventsReader, type T3Event } from "../t3mcp/events.js";
-import { mainCheckout, pool, snapshotOf, statusOf, working, type Json, type T3, type Where } from "./t3.js";
+import { mainCheckout, pool, snapshotOf, statusOf, watchedPr, working, type Json, type PrChecks, type T3, type Where, type WorkingContext } from "./t3.js";
 
 /** T3's live statuses: a list filtered to these costs by the live threads only (0083). */
 export const LIVE_STATUSES = ["queued", "preparing", "starting", "running", "waiting"] as const;
@@ -68,7 +68,7 @@ const keyOf = (t: Json): string => `${str(t["status"]) ?? ""}|${str(t["latestRun
 
 export interface HubProject {
   /** The snapshot: over MCP while signed in, else (or when T3 doesn't take it) from `cli`. */
-  read(cli: () => Promise<T3>): Promise<T3>;
+  read(cli: () => Promise<T3>, prs?: PrChecks): Promise<T3>;
   /** A failed thread's latest error by MCP; `cli`: read it as signed out does; null: not known now, ask again later. */
   errorOf(thread: string): Promise<{ readonly error: string | null } | "cli" | null>;
   /** Something under `braids/` changed: the next read takes the full list again. */
@@ -272,7 +272,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
       }
     };
 
-    const mcpRead = async (count: { calls: number }): Promise<T3> => {
+    const mcpRead = async (count: { calls: number }, prs?: PrChecks): Promise<T3> => {
       const client = signedIn(count);
       const id = await resolveId(client);
       const all = new Map((await live(LIVE_SHARE_MS, count)).flatMap((t) => (idOf(t) === null ? [] : [[idOf(t) as string, t] as const])));
@@ -292,11 +292,15 @@ export function boardT3(options: T3HubOptions): T3Hub {
           items.set(thread, t);
         }
         // The threads that work, so need their worktree, branch and pending count: the project's own and the recorded ones.
-        const busy = [...mine.map(([thread]) => thread), ...[...recorded].filter((t) => all.has(t))].filter((t) => working(all.get(t) as Json));
+        // The PR checks are asked for only when a thread has a PR watch pending (0136).
+        const watching = [...all.values()].some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => typeof x === "object" && x !== null && watchedPr(x as Json) !== null));
+        const checks = watching && prs !== undefined ? await prs().catch(() => null) : null;
+        const ctx: WorkingContext = { threads: all, now: new Date(now()), ...(checks === null ? {} : { prs: checks }) };
+        const busy = [...mine.map(([thread]) => thread), ...[...recorded].filter((t) => all.has(t))].filter((t) => working(all.get(t) as Json, ctx));
         // A thread that worked and is no longer listed as working has ended, or works in the background: one read says which.
         for (const thread of [...worked, ...items.keys()]) {
           const item = items.get(thread);
-          if (!all.has(thread) && (worked.has(thread) || (item !== undefined && working(item)))) {
+          if (!all.has(thread) && (worked.has(thread) || (item !== undefined && working(item, ctx)))) {
             asked.add(thread);
           }
         }
@@ -311,19 +315,21 @@ export function boardT3(options: T3HubOptions): T3Hub {
           items.set(thread, { ...items.get(thread), ...t });
         }
         const stateOf = (thread: string): Json | undefined => all.get(thread) ?? infos.get(thread)?.detail ?? items.get(thread);
-        worked = new Set([...busy, ...[...asked].filter((t) => working(stateOf(t) ?? {}))]);
+        worked = new Set([...busy, ...[...asked].filter((t) => working(stateOf(t) ?? {}, ctx))]);
         const newest = (t: Json): string => `${str(t["updatedAt"]) ?? ""} ${idOf(t) ?? ""}`;
         const named = [...items.values()].sort((a, b) => (newest(a) < newest(b) ? 1 : newest(a) > newest(b) ? -1 : 0));
         return await snapshotOf({
           root,
           named,
+          known: all,
+          ...(checks === null ? {} : { prs: () => Promise.resolve(checks) }),
           show: async (thread): Promise<Where> => {
             const state = stateOf(thread);
             const detail = infos.get(thread)?.detail;
             const pending = detail?.["pendingRequestCount"];
             return {
               // A recorded thread T3 doesn't list as live and that was never read isn't running.
-              status: state === undefined ? "idle" : statusOf(state),
+              status: state === undefined ? "idle" : statusOf(state, ctx),
               worktreePath: str(detail?.["worktreePath"]),
               branch: str(detail?.["branch"]),
               pending: typeof pending === "number" ? pending : 0,
@@ -353,7 +359,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
       fullAt = -Infinity;
     };
 
-    const read = async (cli: () => Promise<T3>): Promise<T3> => {
+    const read = async (cli: () => Promise<T3>, prs?: PrChecks): Promise<T3> => {
       await options.ready?.().catch(() => {});
       const began = performance.now();
       const count = { calls: 0 };
@@ -361,7 +367,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
       try {
         if (options.client() !== null) {
           try {
-            const out = await mcpRead(count);
+            const out = await mcpRead(count, prs);
             how = "mcp";
             return out;
           } catch (error) {
@@ -379,9 +385,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
     };
 
     return {
-      read(cli) {
+      read(cli, prs) {
         // One at a time: an action's read waits for the feed's, which shares the caches.
-        const next = queue.then(() => read(cli));
+        const next = queue.then(() => read(cli, prs));
         queue = next.catch(() => {});
         return next;
       },

@@ -44,7 +44,7 @@ import { readLimitsView, type LimitsView } from "../board/limits.js";
 import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
-import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
+import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./braids.js";
 import { notifyLine } from "./notify.js";
@@ -92,7 +92,7 @@ export interface Sources {
   readonly seed?: Sources;
   braids(): Braid[] | Promise<Braid[]>;
   github(): Github | Promise<Github>;
-  t3(): Promise<T3>;
+  t3(prs?: PrChecks): Promise<T3>;
   signals(github: Github): ReadSignals | Promise<ReadSignals>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
@@ -603,7 +603,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
   mainCheckout(root);
   // Signed in to T3, the reads go over MCP (src/board/t3-mcp.ts); signed out, or with no hub, by the t3 command line.
   const signed = hub?.project(root);
-  const cli = (): Promise<T3> => readT3(root, { run: t3 });
+  const cli = (prs?: PrChecks): Promise<T3> => readT3(root, { run: t3, ...(prs === undefined ? {} : { prs }) });
   // The working tree as the last read saw it: one read serves the braids, the readiness check and the item pages.
   let working: Promise<WorkingFiles> | undefined;
   let seen: WorkingFiles | undefined;
@@ -614,7 +614,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     repo: titleRepoName(root),
     braids: () => loadLiveBraidsAsync(root, undefined, readTree()),
     github: () => readGithubAsync(root, gh),
-    t3: () => (signed?.read(cli) ?? cli()).then((read) => (read.status.state === "ok" ? (lastT3 = read) : read)),
+    t3: (prs) => (signed?.read(() => cli(prs), prs) ?? cli(prs)).then((read) => (read.status.state === "ok" ? (lastT3 = read) : read)),
     signals: (github) => readSignalsAsync(root, github),
     fetchRequests: () => fetchBranchAsync(root, REQUESTS),
     plans: () => readPlans(root),

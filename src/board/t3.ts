@@ -270,6 +270,8 @@ export interface T3Options {
   readonly reviews?: readonly ReviewRecord[];
   /** The clock for the checker cap; now when not given. */
   readonly now?: Date;
+  /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
+  readonly prs?: PrChecks;
 }
 
 /**
@@ -277,25 +279,71 @@ export interface T3Options {
  * `unavailable` with the reason, never an error.
  */
 export function readT3(root: string, options: T3Options = {}): Promise<T3> {
-  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date());
+  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date(), options.prs);
 }
 
 /** T3's statuses of a thread whose turn is under way: `running`, or `waiting` (its turn waits on a background task it awaits). */
 const BUSY = new Set(["running", "waiting"]);
 
-/**
- * Whether a thread works: T3 says `running` or `waiting`, or it has background work pending (a background command or a subagent:
- * `pendingBackgroundTasks`), or it is blocked on a thread wait (`blockedOnThreadWait`). T3 shows such a thread `completed` or
- * `waiting` between turns, yet it is working (0075/G). The one rule for "running" wherever the board decides it.
- */
-export function working(t: Json): boolean {
+/** How long a pending background task alone keeps a thread working, measured from the thread's `updatedAt` (0136, D0136.1). */
+export const TASK_FRESH_MS = 60 * 60 * 1000;
+/** Asks for the checks of the PRs the board reads (PR number to whether its checks are pending); null when not known. */
+export type PrChecks = () => Promise<ReadonlyMap<number, boolean> | null>;
+/** How deep a subagent's child is followed (a child's own subagent tasks, and so on). */
+const CHILD_DEPTH = 3;
+
+/** What `working` may look up: the threads read (by id) for a subagent's child, the checks of the PRs read (true: pending), and the clock. */
+export interface WorkingContext {
+  readonly threads?: ReadonlyMap<string, Json>;
+  /** PR number to whether its checks are pending; a PR absent from it isn't read by the board. */
+  readonly prs?: ReadonlyMap<number, boolean>;
+  readonly now?: Date;
+}
+
+/** The PR number a monitor task watches ("Watching pull request #1851"), else null. */
+export function watchedPr(task: Json): number | null {
+  const m = task["kind"] === "monitor" ? /pull request #(\d+)/i.exec(str(task["description"]) ?? "") : null;
+  return m === null ? null : Number(m[1]);
+}
+
+/** Whether a thread's pending background tasks keep it working: each by its own rule (0136), a task nothing can check by the bounded time. */
+function tasksWork(t: Json, ctx: WorkingContext, depth: number): boolean {
   const tasks = t["pendingBackgroundTasks"];
-  return BUSY.has(str(t["status"])?.toLowerCase() ?? "") || (Array.isArray(tasks) && tasks.length > 0) || t["blockedOnThreadWait"] === true;
+  if (!Array.isArray(tasks)) {
+    return false;
+  }
+  const updated = Date.parse(str(t["updatedAt"]) ?? "");
+  const fresh = Number.isNaN(updated) || (ctx.now ?? new Date()).getTime() - updated <= TASK_FRESH_MS;
+  return tasks.some((x) => {
+    const task = obj(x) ?? {};
+    const child = task["kind"] === "subagent" ? str(task["childThreadId"]) : null;
+    const known = child === null ? undefined : ctx.threads?.get(child);
+    if (known !== undefined) {
+      return depth < CHILD_DEPTH && workingAt(known, ctx, depth + 1);
+    }
+    const pr = watchedPr(task);
+    const pending = pr === null ? undefined : ctx.prs?.get(pr);
+    return pending === undefined ? fresh : pending;
+  });
+}
+
+function workingAt(t: Json, ctx: WorkingContext, depth: number): boolean {
+  return BUSY.has(str(t["status"])?.toLowerCase() ?? "") || t["blockedOnThreadWait"] === true || tasksWork(t, ctx, depth);
+}
+
+/**
+ * Whether a thread works: T3 says `running` or `waiting`, or it is blocked on a thread wait (`blockedOnThreadWait`), or it has background work pending
+ * (`pendingBackgroundTasks`) that lives (0075/G, 0136): a subagent whose child thread works, a PR watch while that PR's checks are pending, any other task
+ * (or one nothing can check) while the thread's `updatedAt` is within `TASK_FRESH_MS`. T3 shows such a thread `completed` or `waiting` between turns,
+ * yet it is working. The one rule for "running" wherever the board decides it.
+ */
+export function working(t: Json, ctx: WorkingContext = {}): boolean {
+  return workingAt(t, ctx, 0);
 }
 
 /** A thread's status as the board reads it: `archived` for an archived one, `running` for one that works (`working`), else T3's status. */
-export function statusOf(t: Json): string | null {
-  return archived(t) ? "archived" : working(t) ? "running" : str(t["status"]);
+export function statusOf(t: Json, ctx: WorkingContext = {}): string | null {
+  return archived(t) ? "archived" : working(t, ctx) ? "running" : str(t["status"]);
 }
 
 /** A thread T3 marks archived (`archived: true`, an `archivedAt` time, or the status `archived`): it gets no button. */
@@ -303,7 +351,7 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date, prs?: PrChecks): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const listed = await run(root, ["thread", "list", "--project", project, "--json"]);
   if (listed.error !== undefined) {
@@ -330,6 +378,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     agents,
     reviews,
     now,
+    ...(prs === undefined ? {} : { prs }),
   });
 }
 
@@ -347,11 +396,25 @@ export interface SnapshotReads {
   readonly agents: string;
   readonly reviews: readonly ReviewRecord[];
   readonly now: Date;
+  /** The checks of the PRs the board reads (true: pending), asked only when a thread has a PR watch pending; absent or null: none known. */
+  readonly prs?: PrChecks;
+  /** Other threads T3 shows live (a subagent's child isn't in `named`), by id, for a subagent task's child. */
+  readonly known?: ReadonlyMap<string, Json>;
 }
 
 /** The snapshot the lanes read, from the listed threads and what each is asked. */
 export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const { root, named, agents, reviews, now } = reads;
+  const byId = new Map<string, Json>(reads.known ?? []);
+  for (const t of named) {
+    const id = str(t["threadId"]) ?? str(t["id"]);
+    if (id !== null) {
+      byId.set(id, t);
+    }
+  }
+  const watching = named.some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => obj(x) !== null && watchedPr(obj(x) as Json) !== null));
+  const checks = watching && reads.prs !== undefined ? await reads.prs().catch(() => null) : null;
+  const ctx: WorkingContext = { threads: byId, now, ...(checks === null ? {} : { prs: checks }) };
   const states = new Map<string, string>();
   const links = new Map<string, string>();
   const providers = new Map<string, string>();
@@ -367,7 +430,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
       if (link !== null) {
         links.set(id, link);
       }
-      states.set(id, (statusOf(t) ?? "unknown").toLowerCase());
+      states.set(id, (statusOf(t, ctx) ?? "unknown").toLowerCase());
       const provider = str(t["providerInstanceId"]);
       if (provider !== null) {
         providers.set(id, provider);
@@ -378,7 +441,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     .filter((t) => !archived(t))
     .map((t) => ({ t, id: str(t["threadId"]) ?? str(t["id"]) }))
     .filter((x): x is { t: Json; id: string } => x.id !== null)
-    .map((x) => ({ ...x, running: working(x.t) }));
+    .map((x) => ({ ...x, running: working(x.t, ctx) }));
 
   const mine = norm(agents);
   // Only a worker's worktree directly inside the braid worktree folder, named for an item, is an agent's; a leftover `-review` checkout is no one's.

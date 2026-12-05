@@ -49,15 +49,15 @@ Seen 2026-12-05 in another project (leftovers 2026-12-05-3al5 and 2026-12-05-69z
 
 ## Completion
 
-- [ ] A thread whose only pending task is a subagent whose child is idle or completed does not count as working; one whose child runs does
+- [x] A thread whose only pending task is a subagent whose child is idle or completed does not count as working; one whose child runs does
   Proof: unit tests on `working()` (or its new helper) for both cases, failing on the old rule.
-- [ ] A PR watch counts only while the PR's checks are pending
+- [x] A PR watch counts only while the PR's checks are pending
   Proof: unit tests with checks pending vs all finished, failing on the old rule.
-- [ ] Other pending tasks stop counting after the bound
+- [x] Other pending tasks stop counting after the bound
   Proof: unit tests at 59 and 61 minutes of `updatedAt`; a board-level test where a coordinator with only a stale pending task is nudged and then reads stalled.
-- [ ] Docs and decision updated
+- [x] Docs and decision updated
   Proof: the "What runs" paragraph and `D0136.1` quoted or named in report.md.
-- [ ] The chosen tests and the docs gate pass; `braid check` prints `braids OK`
+- [x] The chosen tests and the docs gate pass; `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md.
 
 ## Autonomy
