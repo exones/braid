@@ -27,7 +27,7 @@ Expected size: about 500 lines in 12 files, tests included.
 ## Change
 
 - Each refresh, the acting board reads T3's pending approvals and questions for every thread of an open braid: a worker, a reviewer or any recorded thread, the coordinator, and a delegated child. Find out what T3 gives signed in (MCP, `t3_pending_request` first) and signed out (the `t3` CLI). If either can't show what is pending (only a count), say so in your plan and stop for the coordinator before building on a guess; a count alone still makes one request per thread with the generic text.
-- Each pending approval becomes a request, "approve in T3"; a pending question, "answer in T3". The record form is set in "Already decided". The fields:
+- Each pending approval becomes a request, "approve in T3"; a pending question, "answer in T3". The record form is in "Already decided": `kind: action` with a T3 done-when. The fields:
   - Text: "A worker waits for your approval to run a command"; for a question, its own text.
   - Who: "PM of <programme> · braid <n> <title> · <role> of <strand>" for a PM-run braid, otherwise the braid and role.
   - Context: the command, cut short, and "stopped since <time>".
@@ -46,7 +46,7 @@ Expected size: about 500 lines in 12 files, tests included.
 ## Already decided
 
 - The user approved this design through the PM (thirsty-button-8uy8, A). No mockups are needed. The user's words: "it should be a request so that I could see it, navigate to the thread that was asking for permission in T3, review it and approve it in T3. But important one is that I should see that PM needs me".
-- The record form is a data change decided by the PM: additive, and older readers must tolerate it. Asked again on 2026-12-06 in the replan, because the programme rule says no new state kind and today's record already has `kind: action` ("something only the user can do outside braid"): either a new kind, as first decided, or `kind: action` with a new `doneWhen` form naming the T3 thread and prompt. The PM's answer is written here before launch.
+- The record form (the PM, early-spoon-capu, A, 2026-12-06, by the user's no-new-state rule): no new kind. A T3 approval or question is a request of the existing `kind: action` with a new `doneWhen` form naming the T3 thread and its prompt (the board meets it when T3 no longer shows the prompt). "Approve in T3" and "answer in T3" are its text and group, not kinds. An older braid reads and shows it but never closes it by itself; say so in report.md.
 - Holds come from 0086/C's reader. A held braid's thread waiting in T3 still becomes a request: the user still has to see it.
 - Never touch the F: drive.
 
@@ -63,7 +63,7 @@ Expected size: about 500 lines in 12 files, tests included.
   Proof: tests of the model and the programme card on the board's test data; a test that the PM thread gets one wake; a screenshot of the demo board (`braid board --demo`, never port 7800 or the real `~/.braid`) in the item's `run/` folder.
 - [ ] One push with only a Thread button; the banner and the Needs You count come from one source, with a test
   Proof: a test of the push (one per request, a Thread action, no click link, no address or token); a test that the banner and the lane count read the same function and agree on a mixed set.
-- [ ] An older reader tolerates the new requests (report.md says how), and braid never approves or denies in T3
+- [ ] An older reader tolerates the new done-when form (report.md says how), and braid never approves or denies in T3
   Proof: a test reading a record with the new requests through the reader as it is on `main` before this PR: the other requests read unchanged and nothing fails; `rg` over the diff shows no T3 call but reads.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
