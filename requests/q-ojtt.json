@@ -1,0 +1,25 @@
+{
+  "code": "q-ojtt",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fast lane now, during the hold: braid skills link coordinator threads to their launcher (delegatedFrom) and say how coordinators wait for workers and reviewers",
+  "context": "Project: braid (the braid CLI and its agent skills), programme autonomous-dev-machine, held by the user.\nTwo small skill-text changes, one PR into main (the user merges skill changes):\n1. Launcher link: when a PM launches a coordinator thread (braid-pm \"Running\" step 3) or a coordinator launches a replacement or new coordinator (braid skill \"Plan\" step 0), it passes T3's delegatedFrom (the launching thread's environment, id and title) to t3_thread_launch, so the new thread shows \"delegated from <the PM's thread>\". Seen working in another project for a thread started as a task. Today coordinators show no link to their PM.\n2. How coordinators wait (the user agreed earlier): wait for workers and reviewers by their own reports (T3 wakes the parent when a subagent ends), never through a PR watch or another indirect signal; watch a PR only while its own checks or review are next, and unwatch it when it is green and the next event is elsewhere. Cause: in another project a coordinator kept a watch on a green final PR while its strand's worker had stopped; the board counted the watch as work and missed the stall for hours (the board-side fix is PR #492).\nFits the fast lane: cause known, two skill files, no product code. Unblocks: one sprinter, one PR for the user's merge.",
+  "options": [
+    "Yes, one sprinter for both skill changes now",
+    "Only the launcher link now",
+    "Not now"
+  ],
+  "words": "grumpy spoon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T17:51:52.097Z",
+      "by": "pm"
+    }
+  ]
+}
