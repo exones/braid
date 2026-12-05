@@ -66,7 +66,7 @@ rows:
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | planned
   - P55 | 0135 | Work at the pace of the usage | running
-  - P56 | 0136 | Background work counts only while it lives (sprinter) | running
+  - P56 | 0136 | Background work counts only while it lives (sprinter) | ready to merge
 ---
 # PM plan: Autonomous dev machine
 
@@ -208,6 +208,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 17:10Z: P56 · 0136 ready to merge #492 at 0aab9711 (narrowed rule; review clear in 3 rounds; CI green; not checked live, a board-level test covers the 0046 case). Handover hungry-pencil-b15e forwarded to the user.
 - 2026-12-05 16:25Z: correction, from the user's observation: the 0046/V worker was settled; only the coordinator's PR watch on green #1851 held off the stall (the PM's 'remote delegate pending 6 h' was an inference; T3 report corrected). The user's A: 0136 narrowed to (1) a PR watch counts only while its checks pend, (2) a worker/reviewer/researcher listed on a thread counts only while it runs; the 60-min bound dropped. Sent to the sprinter. Next, after 0136: a small skill PR (the user's ask): coordinators wait for workers and reviewers by their reports, never via a PR watch; watch a PR only while its own checks or review are next.
 - 2026-12-05 16:05Z: the user: the other project's 0046/V stalled ~6 h unseen (a remote gate helper died; T3 kept it pending; the coordinator's PR watch on a green PR also counted as work). Reported to T3; leftovers 3al5, 69zu. The user's A during the hold: fast lane P56 · 0136 "Background work counts only while it lives" (board's working() rule: subagent only while its child runs, PR watch only while checks pend, other tasks bounded at 60 min). Sprinter launched.
 - 2026-12-05 12:10Z: P55 · 0135 planning PR #491 merged into its braid branch (d3764824); coordinator hand-off 382bf649, fresh-session request wooden-cactus-m0oz for the go; braid pause 0135 --hold. Order at go: 0132 rest (tell its coordinator: 0135 takes trace schema migration 2, a new table) → 0135 after 0132 merges → P54 · 0134 → 0124 → 0125 → 0130.
