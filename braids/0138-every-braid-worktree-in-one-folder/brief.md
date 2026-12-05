@@ -44,13 +44,13 @@ Seen 2026-12-05 in another project: about 25 planning and PM worktrees sat next 
 
 ## Completion
 
-- [ ] The braid skill names the root and the `plan-<slug>` name where planning worktrees are made
+- [x] The braid skill names the root and the `plan-<slug>` name where planning worktrees are made
   Proof: the changed lines quoted in report.md, with their sections.
-- [ ] The braid-pm skill's plan-file and Resuming steps use `pm-<slug>` in that root
+- [x] The braid-pm skill's plan-file and Resuming steps use `pm-<slug>` in that root
   Proof: the changed lines quoted in report.md.
-- [ ] Decision recorded
+- [x] Decision recorded
   Proof: `D0138.1` in `docs/decisions.md` and its line in `docs/decisions-history.md`, named in report.md.
-- [ ] The docs gate passes and `braid check` prints `braids OK`
+- [x] The docs gate passes and `braid check` prints `braids OK`
   Proof: the commands and their summary lines in report.md.
 
 ## Autonomy
