@@ -9,7 +9,7 @@ delivery: epic
 
 ## Goal
 
-The board's "what runs" rule stops trusting T3's pending background tasks blindly. A thread whose only sign of work is a pending background task counts as working only while that task shows life. A dead helper or a pointless PR watch can no longer hold off the stall, the nudge and the alarm for hours.
+The board's "what runs" rule stops trusting T3's pending background tasks blindly. A thread whose only sign of work is a subagent task or a PR watch counts as working only while that child works or that PR's checks are pending. A finished child or a PR watch whose checks finished can no longer hold off the stall, the nudge and the alarm for hours. Other pending tasks count as before.
 
 ## Cause
 
@@ -42,8 +42,9 @@ Seen 2026-12-05 in another project (corrected by the user the same day):
 
 ## Out of scope
 
-- Reading threads on other environments (linked machines): the bound in rule 3 covers them.
-- Changes to the nudge text beyond item 5, and to `AGENTS.md`, `CLAUDE.md`, `BRAID.md` or the skills.
+- Reading threads on other environments (linked machines).
+- A time bound for other pending tasks, and naming a stale task in the stall line: both were dropped by the user on 2026-12-05.
+- Changes to the nudge text, and to `AGENTS.md`, `CLAUDE.md`, `BRAID.md` or the skills.
 
 ## Completion
 
