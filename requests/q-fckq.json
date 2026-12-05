@@ -1,0 +1,21 @@
+{
+  "code": "q-fckq",
+  "item": "0132",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0132 (Metrics: what the work costs and how it flows, programme autonomous-dev-machine): strands 0132/A and 0132/B merged into the braid branch; the coordinator's context passed the border, so it wrote its hand-off at c1a07f51 on the braid branch (2026-12-05T2125Z-after-B.md); a fresh session is needed to continue with the first increment's early PR into main and 0132/C.",
+  "words": "snowy helmet",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-05T21:23:55.687Z",
+      "by": "coordinator"
+    }
+  ]
+}
