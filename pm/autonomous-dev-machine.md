@@ -7,7 +7,7 @@ limit: 1
 state: held
 hold: "2026-12-04T23:52Z pause the metrics braid when the 0132/A finishes; after that pause until I say"
 
-next: "Held until the user says go. At go: resume 0132 (fresh-session request lucky-zebra-jx09, then 0132/B); order after: P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
+next: "Held until the user says go. At go: resume 0132 (fresh-session request lucky-zebra-jx09, then 0132/B; 0135 takes trace migration 2); after 0132 merges: 0135 (wooden-cactus-m0oz); then P54 · 0134 → 0124 → 0125 → 0130; inbox sweep due"
 digest: "14:05 · 2 done (0077, 0083) · 2 running (0078, 0080) · 9 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -207,6 +207,7 @@ After each braid of this programme merges into `main` (the user's merge), the PM
 ## Next
 
 After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for the user ("After each merge"). On the user's go: P2 Precise notifications and P7 · 0067 Board as a Windows service (both need 0064's code on `main`). Then P3, P5.
+- 2026-12-05 12:10Z: P55 · 0135 planning PR #491 merged into its braid branch (d3764824); coordinator hand-off 382bf649, fresh-session request wooden-cactus-m0oz for the go; braid pause 0135 --hold. Order at go: 0132 rest (tell its coordinator: 0135 takes trace schema migration 2, a new table) → 0135 after 0132 merges → P54 · 0134 → 0124 → 0125 → 0130.
 - 2026-12-05 11:55Z: the user merged #490 (outline 0135); 0135's coordinator pushes and merges its planning PR into the braid branch, then holds.
 - 2026-12-05 11:45Z: the user approved 0135's plan (salty-button-6kjn A): 0135 replaces 0115 (P47 dropped); decision log as an added table in 0132's trace database (schema 2; tell 0132's coordinator at its go that 0135 takes the next migration); early PR after 0135/B. The user asked where the live state is held: ~/.braid/pace.json per machine, per provider account. #490 still waits for the user's merge; 0135 holds after its planning PR until 0132 merges and the PM's go.
 - 2026-12-05 11:30Z: P55 · 0135 plan (5 strands A-E, ~2,800 lines; pace per window, slots by feedback with no fixed ceiling, gate at braid launch with exit 4 queued, priority finishing-first with programme rank and 12 h max wait, shadow mode default) forwarded to the user as salty-button-6kjn with the PM's recommendation A (supersede 0115; decision-log table in 0132's trace db as schema 2; early PR after 0135/B). Plan branch not pushed until #490 merges. Measured: cursor reviewer pool 28 points over pace.
