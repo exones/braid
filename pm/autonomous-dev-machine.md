@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "0132 running (0132/D in review, then E to H); final PR to the user. After 0132: 0135 (wooden-cactus-m0oz) at the user's go; then P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 (0139 outline) waits for the user's merge; inbox sweep due"
-digest: "21:35 · 0132 resumed · 1 running · 0 PRs wait for the user"
+digest: "01:05 · 0132 in free mode until 10:00 (PM decides and merges) · 1 running · #500 waits for the user"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -79,7 +79,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-05T1730Z-held-0136-merge.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-06T0105Z-free-night.md` (only that hand-off) and continue from it: free mode for 0132 until 2026-12-06 09:00Z.
 
 ## Goal
 
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 01:05Z: the user: "run in free mode for metrics overnight until 10am tomorrow". Until 09:00Z the PM decides all 0132 requests and merges 0132's PRs into main after its live check; told the coordinator. PM hand-off 2026-12-06T0105Z-free-night.md before the overnight wait.
 - 2026-12-06 00:50Z: the user asked why the Metrics page shows no PM usage (measured: 15,091 PM calls untied to a programme, 726 tied; PM titles carry no slug). 0132 adds fix strand 0132/J (tie PM threads from the plan's thread field), after D, before E. The user: thirsty-wagon-3xqk A, "merge yourself": a second early PR after J (D and J), the PM checks live and merges, then installs.
 - 2026-12-06 00:30Z: the user: fancy-penguin-rucb C: P59 · 0139 runs after 0134, before 0124. 0139's outline (#500, 305e4927) adds the PM's reading of how the skills explain the CLI (three patterns, braid accept described in four places, the context-size recipe, p0lt) and depends on 0134 too.
 - 2026-12-06 00:10Z: the user: windy-piano-9fuz A, "make it braid outline with as much info from our talk as possible including conclusions of the agent". Outline P59 · 0139 (PR #500, depends on 0132): the tstack comparison (sizes, what each covers, where our text costs more than it buys, CLI model verdict), the ranked borrow list, 0132's first role shares, inbox ideas p0lt, wdej, klru, c562, 36f1. Order: after 0132; place among 0135/0134 to settle with the user.
