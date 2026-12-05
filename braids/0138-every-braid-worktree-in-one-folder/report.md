@@ -4,7 +4,7 @@
 
 Skill text and one decision; no code.
 
-- `braid` skill, Plan step 6: new bullet "Worktrees you make go in `$BRAID_WORKTREES_DIR/<repo>/` (default `~/braid-worktrees/<repo>/`, the same `<repo>` as `braid start`), never next to the main checkout." Goal: "in your worktree `plan-<slug>` there, on `plan/<slug>` from `main`". Story: "in a temporary worktree `plan-<slug>` there (the story title's slug) on a new branch".
+- `braid` skill, Plan step 6: new bullet "Worktrees you make go in `$BRAID_WORKTREES_DIR/<repo>/` (default `~/braid-worktrees/<repo>/`, the same `<repo>` as `braid start`, its rule spelled out), never next to the main checkout." Goal: "in your worktree `plan-<slug>` there, on `plan/<slug>` from `main`". Story: "in a temporary worktree `plan-<slug>` there (the story title's slug) on a new branch".
 - `braid-pm` skill, "The plan file": "in a worktree of its own, `pm-<slug>` in `$BRAID_WORKTREES_DIR/<repo>/` (default `~/braid-worktrees/<repo>/`, never next to the main checkout): `git worktree add <that path> -b pm/<slug> origin/main`". "Resuming" step 1: "Check it out in a worktree of your own (`pm-<slug>`, same root)".
 - `D0138.1` in `docs/decisions.md`, with its dated line in `docs/decisions-history.md` (decider: the user, 2026-12-05).
 
@@ -22,7 +22,7 @@ none (text only; worker folders from `braid start` and T3-made checkouts are unc
 
 ## Verified
 
-- Docs gate: `pwsh -NoProfile -File scripts/Test-DocsGate.ps1` printed `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=1806`.
+- Docs gate: `pwsh -NoProfile -File scripts/Test-DocsGate.ps1` printed `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=1807`.
 - `braid check` printed `braids OK: 131 braids, 238 strands`.
 
 ## Assumed or not checked
