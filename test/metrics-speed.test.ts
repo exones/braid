@@ -180,7 +180,7 @@ test("git started by the board runs a few at a time, so the event loop is not he
   const results = await Promise.all(Array.from({ length: 24 }, () => git.gitAsync(dir, ["--version"])));
   clearInterval(watch);
   assert.ok(results.every((r) => r.status === 0), "every one ran");
-  assert.ok(most >= 1 && most <= git.MAX_GIT_AT_ONCE, `at most ${git.MAX_GIT_AT_ONCE} at once, saw ${most}`);
+  assert.ok(most >= 1 && most <= 4, `at most 4 at once, saw ${most}`);
   assert.equal(git.gitInFlight(), 0);
 });
 
