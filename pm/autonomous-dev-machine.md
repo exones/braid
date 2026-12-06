@@ -73,7 +73,7 @@ rows:
   - P60 | 0141 | Metrics page opens ten times faster | running
   - P61 | 0142 | A programme held by its plan has a Go on its card | done
   - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | done
-  - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | running
+  - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | done
 ---
 # PM plan: Autonomous dev machine
 
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-06 (real UTC): P63 · 0144 #522 merged by the PM under free mode (34a0757c), installed, checked on the real signed-in board: no coordinator warnings and every coordinator card has its link (everix4 24, agento 8, incl. finished sprinter 0061).
 - 2026-12-06 (real UTC): 0124/B (skills) merged into the braid branch (#523, 1000361). 0124/C (docs, AGENTS.md checklist page) running; then the final PR (the user's merge: skills and AGENTS.md).
 - 2026-12-06 (real UTC): PM decided friendly-lamp-m8j5 (0124/B box 2 proof) A: reword the proof to what the change adds (impact by area, listed search with evidence, data steps), since main's skill already finds the second reader; the report says so.
 - 2026-12-06 (real UTC): P48 · 0124 planning PR #519 merged (7e869a1c); 0124/A (braid check asks every report for its Impact) merged into the braid branch (#520, 0eb9d29). Coordinator decided: the check covers strand and story reports, not a goal's own report (0126 and 0132 goal reports on main would fail CI); A's docs impact extends 0124/C. 0124/B (skills) running.
