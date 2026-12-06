@@ -1,0 +1,21 @@
+{
+  "code": "q-xv7z",
+  "item": "0132",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "0132 (Metrics: what the work costs and how it flows): hand-off 2026-12-06T0100Z-after-J.md at 29d30ffa on the braid branch; the coordinator's context passed the strand-border limit after 0132/J merged, so a fresh session is needed. The second early PR #502 is in review.",
+  "words": "bumpy dolphin",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T01:01:15.524Z",
+      "by": "coordinator"
+    }
+  ]
+}
