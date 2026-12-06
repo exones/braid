@@ -89,7 +89,7 @@ Expected size: about 2500 lines in 35 files over eleven strands, tests included.
 - [x] Every lane collapses and opens like Done; held and paused braids sit in a Held lane with the reason, who held them and what they wait for, and the Working counts leave them out
 - [x] A braid's card and a programme card have Hold (with a reason) and Go; the hold is recorded in `.braid/pauses.json` and the coordinator or PM is told by code
 - [x] Hold all holds every working thread of the chosen projects by code, counts the threads' own Held replies, shows who still works, and the board never resumes or nudges a held braid
-- [x] A programme's hold lives in one place the board reads; a hold set only in the plan file no longer lets a limit pause through (yd2t)
+- [ ] A programme's hold lives in one place the board reads; a hold set only in the plan file no longer lets a limit pause through (yd2t)
 - [x] The user closes a finished programme from its card or by answering; the record says who and when; the programmes panel has Finished and Held/Paused groups, collapsed by default
 - [x] A request forwarded to the user on a held or paused braid shows in the Questions panel marked held, with no push
 - [x] A thread of an open braid waiting on a T3 permission prompt or question shows as a request (Requests tab, Questions panel, badge, Needs You, the programme card saying the PM needs the user) that opens the thread in T3, closes by itself when T3 clears it, pushes once with only a Thread button, and is never approved or answered by braid; the banner counts what Needs You counts (0086/K)

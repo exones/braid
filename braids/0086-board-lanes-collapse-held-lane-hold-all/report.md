@@ -1,6 +1,6 @@
 # 0086 report: Board lanes collapse, Held lane, Hold all
 
-Programme pm/autonomous-dev-machine, row P5. Twelve strands (A to L), all merged into the braid branch; every Completion box holds.
+Programme pm/autonomous-dev-machine, row P5. Twelve strands (A to L), all merged into the braid branch; the final review found the programmes panel still reading the plan hold directly, fixed by 0086/M.
 
 ## What changed
 
