@@ -22,6 +22,8 @@ const pause = await load("../dist/board/pause.js");
 const { notifier, limitPusher } = await load("../dist/notify/notifier.js");
 const { limitsLine, demoSources, resumeAction } = await load("../dist/commands/board.js");
 const { toCard } = await load("../dist/board/model.js");
+const { planOf } = await load("../dist/board/plans.js");
+const { holdProgramme, goProgramme } = await load("../dist/braids/holds.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-board-steer-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -87,10 +89,10 @@ function threads() {
 const braidsOf = () =>
   ["0070", "0071"].map((n) => ({ number: n, folder: `braids/${n}`, brief: { id: n, title: `T ${n}`, status: "In Progress", labels: [], dependencies: [], body: "" }, strands: [], source: null, logs: [], hasReport: false }));
 
-function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads> = threads(), pm = true) {
+function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads> = threads(), pm = true, plans: unknown[] = []) {
   const pauses = new Map(loadPauses(root).pauses.map((p: { braid: string }) => [p.braid, p]));
   const limits = readLimitsView(root, t3, pauses, at, caches);
-  return { braids: braidsOf(), t3, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
+  return { braids: braidsOf(), t3, sig: { plans }, board: { braids: [], limits, programmes: pm ? [{ thread: "pm-1", braids: ["0070"], section: "working" }] : [] } };
 }
 
 /** What `t3 thread show --messages 10 --json` gives for a thread: still working, stopped with its `Paused:` line after the board's text, or stopped without it. */
@@ -117,26 +119,28 @@ function fakeT3(o: { shown?: (thread: string) => unknown; failSend?: Set<string>
     return { status: 1, stdout: "", stderr: "unexpected" };
   };
   const sends = () => calls.filter((c) => c.args[1] === "send");
+  const isResume = (c: Call) => /^Resume: /.test(c.input ?? "");
   return {
     run,
     calls,
     starts: () => calls.filter((c) => c.args[1] === "start"),
     sends,
     /** The pause texts and other messages sent by code (on standard input). */
-    texts: () => sends().filter((c) => c.args[3] === "-"),
-    resumes: () => sends().filter((c) => c.args[3] !== "-"),
+    texts: () => sends().filter((c) => !isResume(c)),
+    /** The resume texts ("Resume: …"), through the seam on standard input (0086/E); `args[3]` holds the text, as it did before. */
+    resumes: () => sends().filter(isResume).map((c) => ({ ...c, args: [...c.args.slice(0, 3), c.input ?? ""] })),
   };
 }
 
 /** A steerer at a settable clock, with its pushes collected. */
-function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, clock: { now: Date }, snapshot: () => ReturnType<typeof threads> = threads, pm = true, gate?: { run: unknown; flush: unknown }) {
+function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, clock: { now: Date }, snapshot: () => ReturnType<typeof threads> = threads, pm = true, plans: unknown[] = [], gate?: { run: unknown; flush: unknown }) {
   const pushes: { key: string; title: string; priority: string; body: string }[] = [];
   // Blind pushes (0074/E) are collected apart: a test's clock runs past its caches' freshness, which is not what those tests are about.
   const blinds: typeof pushes = [];
   const warnings: string[] = [];
   const s = steerer({ t3: t3.run, ...(gate === undefined ? {} : { notices: gate.run, flush: gate.flush }), now: () => clock.now, caches, push: (_r: string, p: (typeof pushes)[number]) => (p.key.includes(":blind:") ? blinds : pushes).push(p), warn: (l: string) => warnings.push(l) });
   const tick = async () => {
-    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, snapshot(), pm));
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, snapshot(), pm, plans));
     await s.idle();
   };
   return { tick, pushes, blinds, warnings };
@@ -353,7 +357,7 @@ test("BRAID.md with or without models.steering pauses the same; braid limits say
   cache(withRole.caches, "codex", 20, NOW);
   const out = limitsCommand(withRole.root, [], { caches: withRole.caches, now: NOW });
   assert.match(out.stdout, /codex {2}roles: worker, steering\.fallback \(unused\)/);
-  assert.match(limitsLine("on"), /^Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies/);
+  assert.match(limitsLine("on"), /^Limits: pauses the working agents when a window is down to its threshold by sending each its pause text, counts their replies/);
   assert.doesNotMatch(limitsLine("on"), /steering/);
   assert.match(limitsLine("off"), /--no-pause/);
   assert.match(limitsLine("demo"), /demo/);
@@ -400,7 +404,7 @@ test("at the reset plus the buffer the board re-checks: still over keeps the rec
   assert.equal(t3.resumes().length, 0, "no agent is resumed before the PM runs braid resume --limit");
   const ask = t3.texts().slice(texts);
   assert.deepEqual(ask.map((c) => c.args[2]), ["pm-1"], "one message, to the PM, once");
-  assert.equal(ask[0]?.input, "The window is open again (its resume time came): claude reads Session 3%. Paused braid: 0070. Resume each, in your order: braid resume <number> --limit (it clears the board's record and sends each agent its resume text by code). No reply is needed.");
+  assert.equal(ask[0]?.input, "The window is open again (its resume time came): claude reads Session 97% left. Paused braid: 0070. Resume each, in your order: braid resume <number> --limit (it clears the board's record and sends each agent its resume text by code). No reply is needed.");
   assert.equal(records(root).length, 1, "the record stays until the PM resumes it");
   assert.match(pause.pauseView(records(root)[0], clock.now).note, /^asked the PM to resume at \d\d:\d\d$/);
   // The PM's braid resume --limit: each thread its resume text by code, the PM none, the record cleared.
@@ -442,7 +446,7 @@ test("a resume missed while no board ran happens at the first refresh after a st
   assert.equal(t3b.resumes().filter((c) => c.args[2] === WORK).length, 8, "retried at each refresh, past the old give-up of 5");
   const view = pause.pauseView(r, clock.now);
   assert.equal(view.state, "due");
-  assert.equal(view.text, `Paused: claude Session 98%; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
+  assert.equal(view.text, `Paused: claude Session 2% left; resume pending: T3 unreachable since ${pause.clock(later.toISOString(), clock.now)}`);
   assert.match(view.note, /^retried at each refresh · last try \d\d:\d\d · 1 of 2 agents reached$/);
   failSend.clear();
   await b.tick();
@@ -463,7 +467,7 @@ test("a weekly window is pushed once at high priority and reads Needs You until 
   assert.deepEqual([weekly?.title, weekly?.priority], ["claude weekly limit: needs you", "high"]);
   assert.match(weekly?.body ?? "", /move coordinator to another provider in BRAID\.md models/);
   const need = pause.limitNeed(r, NOW);
-  assert.match(need?.text ?? "", /^Weekly limit: claude Weekly 96% until .*Wait for the reset, or move its roles/);
+  assert.match(need?.text ?? "", /^Weekly limit: claude Weekly 4% left until .*Wait for the reset, or move its roles/);
   assert.equal(pause.limitNeed(r, new Date(Date.parse(r.resumeAt) + MIN)), null, "not after the reset");
 });
 
@@ -475,7 +479,8 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   setPause(root, hold);
   const t3 = fakeT3();
   await board(root, caches, t3, { now: NOW }).tick();
-  assert.equal(t3.calls.length, 0, "a held braid's agents are already stopped: no target");
+  // 0086/E: the hold step tells the held braid's threads its hold text; the limit pause adds no text and no record of its own.
+  assert.ok(t3.texts().length > 0 && t3.texts().every((c: { input?: string }) => /^Hold from the PM: /.test(c.input ?? "")), "only the hold's own texts");
   assert.deepEqual(records(root).map((p: { reason: string }) => p.reason), ["hold"]);
   assert.throws(() => pauseCommand(root, ["0070", "--provider", "claude", "--thread", "coordinator-1"], { caches, now: NOW }), /it is held .* a hold outlives a limit pause/);
   assert.match(resumeCommand(root, ["0070", "--limit"]), /is held, not paused for a limit; --limit leaves the hold/);
@@ -500,6 +505,38 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
 });
 
 
+test("0086/C (yd2t): a hold set only in the plan file stops the board's limit pause and its resume; a programme's record does too, and its go lets the board pause", async () => {
+  const heldPlan = [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", "thread: pm-1", "state: held", "hold: 2026-11-22T11:00:00Z wait for the T3 restart", "rows:", "  - P1 | 0070 | A | running", "---", ""].join("\n"))];
+  const { root, caches } = project();
+  cache(caches, "claude", 98, NOW);
+  cache(caches, "codex", 20, NOW);
+  const t3 = fakeT3();
+  await board(root, caches, t3, { now: NOW }, threads, true, heldPlan).tick();
+  assert.equal(t3.calls.length, 0, "no pause text to a braid its plan holds");
+  assert.deepEqual(records(root), [], "and no record");
+
+  // A limit record from before the plan's hold waits with the hold: the timer doesn't resume it.
+  const limit = { braid: "0070", reason: "limit", provider: "claude", window: "five_hour", label: "Session", usedPercent: 98, resetsAt: iso(50), resumeAt: iso(55), task: null, thread: "", by: "board", at: NOW.toISOString(), targets: [{ thread: WORK, kind: "worker", item: "0070/A" }], replies: { sent: NOW.toISOString(), outcome: "paused", answered: 1, total: 1, got: [WORK], failed: [], noAnswer: [], reason: null } };
+  setPause(root, limit);
+  const late = { now: later(60) };
+  cache(caches, "claude", 2, late.now);
+  await board(root, caches, t3, late, threads, true, heldPlan).tick();
+  assert.equal(t3.resumes().length, 0, "held: no resume text");
+  assert.equal(records(root)[0]?.reason, "limit", "the limit record stays until the hold goes");
+
+  // The programme's record (no plan hold) stops the pause the same way; its go lets the next tick pause.
+  const other = project();
+  cache(other.caches, "claude", 98, NOW);
+  cache(other.caches, "codex", 20, NOW);
+  holdProgramme(other.root, "p", ["0070"], { words: "freeze", who: "user", waitsFor: "the user's go", thread: "pm-1", at: NOW });
+  const t3b = fakeT3();
+  await board(other.root, other.caches, t3b, { now: NOW }).tick();
+  assert.ok(t3b.texts().every((c: { input?: string }) => /^Hold from the user: /.test(c.input ?? "")), "the hold's texts, no pause text");
+  assert.equal(goProgramme(other.root, "p").length, 1);
+  await board(other.root, other.caches, t3b, { now: later(1) }).tick();
+  assert.ok(t3b.texts().length > 0, "after the go the board pauses it");
+});
+
 test("the need notifier keeps limit keys while the limit pusher sends each once", async () => {
   const dir = mkdtempSync(join(scratch, "n-"));
   git(dir, "init", "-q");
@@ -508,7 +545,7 @@ test("the need notifier keeps limit keys while the limit pusher sends each once"
   const config = () => ({ enabled: true, server: "https://ntfy.example", topic: "t" });
   const send = async (_c: unknown, p: { title: string }) => void sent.push(p.title);
   const push = limitPusher({ file, config, send, token: () => null, warn: () => {} });
-  const p = { key: "pause:claude:five_hour:x:paused", title: "claude paused until 12:55", body: "", tags: [], priority: "low", click: null };
+  const p = { key: "pause:claude:five_hour:x:paused", title: "claude paused until 12:55", body: "", tags: [], priority: "low", thread: null };
   push(p);
   await push.idle();
   push(p);
@@ -536,7 +573,7 @@ test("a limit push whose send failed is sent again at the next refresh, and only
   };
   const warnings: string[] = [];
   const push = limitPusher({ file, config: () => ({ enabled: true, server: "https://ntfy.example", topic: "t" }), send, token: () => null, warn: (l: string) => warnings.push(l) });
-  push({ key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "", tags: [], priority: "default", click: null });
+  push({ key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "", tags: [], priority: "default", thread: null });
   await push.idle();
   assert.deepEqual([sent, push.pending()], [[], 1]);
   assert.match(warnings[0] ?? "", /a limit push failed .*retrying at each refresh/);
@@ -592,7 +629,7 @@ test("0069/A: a limit push whose send fails while a refresh retries stays waitin
   const pushers = files.map((file) => limitPusher({ file, config, send, token: () => null, warn: () => {} }));
   // The board retries every project's pusher at each refresh, whichever project refreshed.
   const refresh = () => pushers.forEach((p) => p.retry());
-  pushers[0]({ key: "pause:claude:five_hour:x:paused", title: "claude paused", body: "", tags: [], priority: "low", click: null });
+  pushers[0]({ key: "pause:claude:five_hour:x:paused", title: "claude paused", body: "", tags: [], priority: "low", thread: null });
   refresh(); // the other project's refresh arrives while the first send is still in flight
   await new Promise((done) => setImmediate(done)); // the send has started and waits
   release?.();
@@ -647,7 +684,7 @@ test("Resume now on a PM-run braid sends the PM one message and nothing else unt
   await b.tick();
   assert.equal(t3.resumes().length, 0, "no agent hears from the board");
   assert.deepEqual(t3.texts().map((c) => c.args[2]), ["pm-1"]);
-  assert.match(t3.texts()[0]?.input ?? "", /^Resume now, from the board \(the user asked\): claude reads Session 98%\. Paused braid: 0070\. Resume each, in your order: braid resume <number> --limit/);
+  assert.match(t3.texts()[0]?.input ?? "", /^Resume now, from the board \(the user asked\): claude reads Session 2% left\. Paused braid: 0070\. Resume each, in your order: braid resume <number> --limit/);
   assert.match(pause.pauseView(records(root)[0], NOW).note, /^asked the PM to resume at \d\d:\d\d$/);
   // Asked again from the programme's card: one more message, still none to the agents.
   const plan = async () => ({ programmes: [{ slug: "reliability", braids: ["0070", "0071"] }] });
@@ -682,7 +719,7 @@ test("a fresh reading under the threshold resumes early, before the resume time;
   await b.tick();
   assert.deepEqual(t3.resumes().map((c) => c.args[2]), [COORD, WORK]);
   assert.deepEqual(records(root), []);
-  assert.deepEqual([b.pushes.at(-1)?.title, b.pushes.at(-1)?.body], ["claude resumed", "Session at 40% after the reset. 0070 goes on."]);
+  assert.deepEqual([b.pushes.at(-1)?.title, b.pushes.at(-1)?.body], ["claude resumed", "Session at 60% left after the reset. 0070 goes on."]);
 });
 
 test("a pause whose window no longer applies resumes at the next refresh, and its old steering banner goes with the record", async () => {
@@ -900,13 +937,13 @@ test("every percent shown is a whole number, also for cursor's unrounded values"
   cache(caches, "codex", 20, NOW);
   cache(caches, "claude", 70.4969465, NOW, 67.560833);
   const p = stateOfProvider(root, caches, NOW, "claude");
-  assert.match(chipTitle(p, NOW), /Session 70% of 90%, Weekly 68% of 90%/);
+  assert.match(chipTitle(p, NOW), /30% left of the session, holds at 10% left[^]*32% left of the week, holds at 10% left/);
   const cli = limitsCommand(root, ["claude"], { caches, now: NOW }).stdout;
-  assert.match(cli, /\b70%/);
+  assert.match(cli, /\b30% left/);
   assert.doesNotMatch(cli, /70\.4969/);
   const record = { braid: "0070", provider: "claude", window: "five_hour", label: "Session", usedPercent: 73.21908396946564, resetsAt: null, resumeAt: iso(30), task: null, thread: "", by: "board", at: iso(0) };
-  assert.equal(pause.usage(record), "claude Session 73%");
-  assert.match(steer.limitPush("extended", [record], NOW)?.body ?? "", /Session 73% at the resume time/);
+  assert.equal(pause.usage(record), "claude Session 27% left");
+  assert.match(steer.limitPush("extended", [record], NOW)?.body ?? "", /Session 27% left at the resume time/);
 });
 
 // ---- 0074/H: a failed pause's Needs You card has Resume now; a Done braid's board record goes with no send.
@@ -1076,7 +1113,7 @@ test("through the gate: a thread whose send fails has its failure recorded, and 
   const t3 = fakeT3({ failSend: new Set([a as string]) });
   const gate = noticeGate(t3.run, { flushAfterMs: 0 });
   const clock = { now: later(0) };
-  const bd = board(root, caches, t3, clock, threads, false, gate);
+  const bd = board(root, caches, t3, clock, threads, false, [], gate);
   for (const min of [0, 1, 2, 3, 4, 5, 6, 10, 20]) {
     clock.now = later(min);
     cache(caches, "claude", 40, clock.now);
@@ -1102,7 +1139,7 @@ test("through the gate: a failed resume send is delivered once when T3 is back, 
   const t3 = fakeT3({ failSend: failing });
   const gate = noticeGate(t3.run, { flushAfterMs: 0 });
   const clock = { now: later(0) };
-  const bd = board(root, caches, t3, clock, threads, false, gate);
+  const bd = board(root, caches, t3, clock, threads, false, [], gate);
   for (const min of [0, 1, 2]) {
     clock.now = later(min);
     cache(caches, "claude", 40, clock.now);

@@ -25,7 +25,7 @@ A sprinter runs one small, diagnosed fix as a subagent of the PM and hands the P
 
 ## Hold
 
-- A hold or a go from the PM goes to every running child (worker, reviewer) with `t3_thread_send`.
+- Hold and go texts reach your children by code.
 
 ## The record
 

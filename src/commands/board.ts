@@ -19,13 +19,14 @@ import { noticeGate, type NoticeGate } from "../board/notices.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
+import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
 import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
-import { coordinatorWarning, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
+import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -41,9 +42,12 @@ import { askerOf, closing, handleOf, REQUESTS, retryable } from "../braids/reque
 import { openItemRequests } from "../board/record.js";
 import { boardAnswer, boardRequest } from "./requests.js";
 import { readLimitsView, type LimitsView } from "../board/limits.js";
-import { loadPauses, markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
+import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.js";
 import { resumeMode } from "../board/pause.js";
+import { goAction, holdAction, recordsFor } from "../board/holding.js";
+import { closeAction } from "./programme.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
+import { holdsOf, releasedIn } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./braids.js";
@@ -246,11 +250,11 @@ export function startAction(src: Sources, root: string, t3: T3Runner, git: GitRu
     }
     const id = normaliseId(raw);
     const { braids, github, t3: read, sig, start: ctx } = await readInputs(src);
-    const braid = braids.find((b) => b.number === id);
-    if (braid === undefined) {
+    // The board's card, not the braid's alone: Hold all turns Start off for the whole project (0086/F).
+    const card = deriveBoard(src.repo, braids, github, read, sig, ctx).board.braids.find((c) => c.id === id);
+    if (card === undefined) {
       throw new UsageError(`Start: no braid ${id}`);
     }
-    const card = toCard(braid, github, read, sig, ctx);
     if (card.start.reason !== null) {
       throw new UsageError(`Start: ${card.start.reason}`);
     }
@@ -531,8 +535,11 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
     } else {
       throw new UsageError("resume needs { braid } (a braid number) or { programme } (a programme's slug)");
     }
-    const records = loadPauses(root).pauses.filter((p) => braids.includes(p.braid));
-    if (records.some((p) => reasonOf(p) === "hold") && braids.length === 1) {
+    // Holds through the one reader (0086/C): a braid an older plan file still holds is held too, and its limit record waits with it.
+    const all = recordsFor(root, "Resume now");
+    const holds = holdsOf(all, await readPlans(root).catch(() => []), now(), releasedIn(root));
+    const records = all.filter((p) => braids.includes(p.braid) && (reasonOf(p) === "hold" || !holds.has(p.braid)));
+    if (braids.length === 1 && holds.has(braids[0] ?? "")) {
       throw new UsageError(`Resume now: ${braids[0] ?? ""} is held, not paused for a limit; a hold is lifted by its own Go`);
     }
     const at = now().toISOString();
@@ -640,7 +647,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     warnings: () => claudeWaitWarnings(root),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), go: goAction(root, t3, () => lastT3), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
   return src;
 }
 
@@ -659,10 +666,10 @@ function acting(name: string, root: string, own: Sources, steer: Steerer, leases
           const repo = repoLease(root);
           return { ...view, acting: leases.lines([{ key: repo.key, label: own.repo }, ...view.providers.map((p) => ({ key: providerKey(p.instanceId), label: p.instanceId }))]) };
         };
-  // Resume now goes out at once: the steerer is poked after the action marks the records (it acts only for the providers it holds).
+  // Resume now and Hold go out at once: the steerer is poked after the action writes the records (it acts only for the keys it holds).
   const action = (name: string): Action | undefined => {
     const a = own.action(name);
-    return a === undefined || name !== "resume"
+    return a === undefined || (name !== "resume" && name !== "hold")
       ? a
       : async (body, board) => {
           const out = await a(body, board);
@@ -681,7 +688,7 @@ export function limitsLine(mode: "demo" | "off" | "on"): string {
   if (mode === "off") {
     return "Limits: shown only (--no-pause: the board pauses and resumes nothing, and sends no wake, reminder, nudge or hand-off ask)";
   }
-  return "Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and hand-off asks)";
+  return "Limits: pauses the working agents when a window is down to its threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and hand-off asks)";
 }
 
 export function boardNotifier(root: string): (board: BoardData) => void {
@@ -1446,7 +1453,7 @@ export function t3Pusher(): (push: T3Push) => Promise<void> {
     if (config === null || !config.enabled) {
       return;
     }
-    await send(config, { title: push.title, body: push.body, tags: ["key"], priority: "high", click: null, sequence: "braid-t3-signin" }, tokenOf());
+    await send(config, { title: push.title, body: push.body, tags: ["key"], priority: "high", thread: null, sequence: "braid-t3-signin" }, tokenOf());
   };
 }
 
@@ -1574,7 +1581,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(waker(notices.run), reminder(notices.run), nudger(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
+        wake: steps(t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {

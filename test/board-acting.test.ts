@@ -72,7 +72,7 @@ const braidsOf = () => [{ number: "0070", folder: "braids/0070", brief: { id: "0
 
 function good(root: string, caches: string, at: Date, t3: ReturnType<typeof threads>) {
   const pauses = new Map(loadPauses(root).pauses.map((p: { braid: string }) => [p.braid, p]));
-  return { braids: braidsOf(), t3, board: { braids: [], limits: readLimitsView(root, t3, pauses, at, caches), programmes: [] } };
+  return { braids: braidsOf(), t3, sig: {}, board: { braids: [], limits: readLimitsView(root, t3, pauses, at, caches), programmes: [] } };
 }
 
 /** A fake `t3` shared by the boards: every call is recorded; show answers a stopped thread whose last message is `line()`. */
@@ -86,7 +86,9 @@ function fakeT3(line: () => string = () => "") {
     return { status: 0, stdout: "{}", stderr: "" };
   };
   const sends = () => calls.filter((c) => c.args[1] === "send");
-  return { run, sends, resumes: () => sends().filter((c) => c.args[3] !== "-"), texts: () => sends().filter((c) => c.args[3] === "-"), starts: () => calls.filter((c) => c.args[1] === "start") };
+  // A resume text ("Resume: …") goes through the seam on standard input like every other text (0086/E); told apart by its words.
+  const isResume = (c: { args: string[]; input?: string }) => /^Resume: /.test(c.input ?? "");
+  return { run, sends, resumes: () => sends().filter(isResume), texts: () => sends().filter((c) => !isResume(c)), starts: () => calls.filter((c) => c.args[1] === "start") };
 }
 
 /** A paused record of 0070 on claude, due at `due`, with the two threads of `prefix` as targets. */
@@ -205,7 +207,7 @@ test("a failed limit push is kept in notified.json and sent after a board restar
   const file = join(dir, ".braid", "notified.json");
   const config = () => ({ enabled: true, server: "https://ntfy.example", topic: "t" });
   const sent: string[] = [];
-  const push = { key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "b", tags: ["arrow_forward"], priority: "default", click: null };
+  const push = { key: "pause:claude:five_hour:x:resumed", title: "claude resumed", body: "b", tags: ["arrow_forward"], priority: "default", thread: null };
   const first = limitPusher({ file, config, send: async () => Promise.reject(new Error("ntfy.example answered HTTP 502")), token: () => null, warn: () => {} });
   first(push);
   await first.idle();

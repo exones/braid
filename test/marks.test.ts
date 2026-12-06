@@ -63,8 +63,8 @@ const cards = model.toBoard("demo", demo.demoBraids(), demo.demoGithub(), demo.d
 const card = (id: string): Card => cards.find((c) => c.id === id) as Card;
 const strand = (id: string): Strand => cards.flatMap((c) => c.strands).find((s) => s.id === id) as Strand;
 
-test("lanes show as Needs You, To Review, Working, To Do, Done", () => {
-  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "To Do", "Done"]);
+test("lanes show as Needs You, To Review, Working, Held, To Do, Done", () => {
+  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Held", "To Do", "Done"]);
 });
 
 test("strand rows carry the live lane, not the stored status", () => {
@@ -155,12 +155,12 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0008", "Done"],
     ["0009", "Working"],
     ["0010", "Working"],
-    ["0011", "Working"], // To Do, but its coordinator runs
+    ["0011", "Needs You"], // To Do, its coordinator on one turn for 72 minutes
     ["0012", "To Do"],
     ["0013", "Working"], // To Do, but its coordinator runs
     ...Array.from({ length: 11 }, (_, i) => [`00${14 + i}`, "Done"]), // older Done braids
-    ["0025", "Working"], // paused: its pause holds back stalled
-    ["0026", "Working"], // paused, resume overdue: still not stalled
+    ["0025", "Held"], // paused: its pause holds back stalled
+    ["0026", "Held"], // paused, resume overdue: still not stalled
     ["0027", "Needs You"], // the resume never came: stalled, naming the pause
   ]);
 });

@@ -24,7 +24,7 @@ const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
 const codeOf = (out: string): string => `q-${/^(?:[a-z]+-[a-z]+-|q-)([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
 const recordOf = (root: string, code: string): any => Rec.loadRecord(root).requests.find((r: any) => r.code === code);
 const nameOf = (root: string, code: string): string => Rec.handleOf(recordOf(root, code));
-const FIRST = "Gentle hourly reminder: I'm still waiting for you.";
+const FIRST = "Gentle reminder: I'm still waiting for you.";
 
 /** A wait of 0001 on 0002, opened at T0. */
 const waitOn2 = (root: string): string => codeOf(Cmd.askCommand(root, ["0001", "Can search ship before reports?", "--to", "0002", "--done-when", "braid:0002", "--thread", ASKER], { now: () => T0 }));
@@ -105,7 +105,7 @@ const warnings: string[] = [];
 const warn = (line: string) => void warnings.push(line);
 const reminded = (root: string, code: string) => recordOf(root, code).events.filter((e: any) => e.event === "reminded");
 
-test("the addressee is reminded an hour after the wait opened, then at most hourly, each recorded as reminded by the board", async () => {
+test("the addressee is reminded an hour after the wait opened, then 3 hours after that, each recorded as reminded by the board", async () => {
   const w = world();
   const code = waitOn2(w.root);
   const s = sender();
@@ -121,13 +121,14 @@ test("the addressee is reminded an hour after the wait opened, then at most hour
   assert.deepEqual(reminded(w.root, code), [{ event: "reminded", at: at(60).toISOString(), by: "board", text: "sent to the 0002 coordinator" }]);
   await step({ root: w.root, good: g }, at(100), warn);
   await reminder(s.t3)({ root: w.root, good: g }, at(110), warn);
-  assert.equal(s.sent.length, 1, "within the hour nothing more, also from a restarted board");
-  await step({ root: w.root, good: g }, at(121), warn);
+  await step({ root: w.root, good: g }, at(239), warn);
+  assert.equal(s.sent.length, 1, "within three hours nothing more, also from a restarted board");
+  await step({ root: w.root, good: g }, at(240), warn);
   assert.equal(s.sent.length, 2);
   assert.equal(reminded(w.root, code).length, 2);
 });
 
-test("not before the estimate; once it has passed, reminded hourly, the PM told once per estimate, a new estimate starts again", async () => {
+test("not before the estimate; once it has passed, reminded at growing gaps, the PM told once per estimate, a new estimate starts again", async () => {
   const w = world();
   const code = waitOn2(w.root);
   eta(w.root, [code, "3h", "after 0002/C"], at(10)); // expected at(190)
@@ -139,15 +140,15 @@ test("not before the estimate; once it has passed, reminded hourly, the PM told 
   await step({ root: w.root, good: g }, at(190), warn);
   const missed = clock(at(190).toISOString(), at(190));
   assert.deepEqual(s.sent.map((x) => x.thread), [PM, CO2]);
-  assert.equal(s.sent[0]?.text, `From the board: 0001 waits on braid 0002 (${nameOf(w.root, code)}: Can search ship before reports?) past its estimate ${missed}. The 0002 coordinator is reminded hourly. See braid requests ${nameOf(w.root, code)}.`);
+  assert.equal(s.sent[0]?.text, `From the board: 0001 waits on braid 0002 (${nameOf(w.root, code)}: Can search ship before reports?) past its estimate ${missed}. The 0002 coordinator keeps getting reminders. See braid requests ${nameOf(w.root, code)}.`);
   assert.match(s.sent[1]?.text ?? "", new RegExp(`Your estimate ${missed} has passed; set a new one: braid eta ${nameOf(w.root, code)} 2h 'why'\\.$`));
   assert.deepEqual(reminded(w.root, code).map((e: any) => [e.text, e.reason]), [["sent to the PM", `missed its estimate ${missed}`], ["sent to the 0002 coordinator", undefined]]);
-  await step({ root: w.root, good: g }, at(251), warn);
-  assert.deepEqual(s.sent.map((x) => x.thread), [PM, CO2, CO2], "the PM once; the coordinator hourly");
-  eta(w.root, [code, "1h"], at(260)); // expected at(320)
-  await step({ root: w.root, good: g }, at(319), warn);
+  await step({ root: w.root, good: g }, at(370), warn);
+  assert.deepEqual(s.sent.map((x) => x.thread), [PM, CO2, CO2], "the PM once; the coordinator again three hours later");
+  eta(w.root, [code, "1h"], at(380)); // expected at(440)
+  await step({ root: w.root, good: g }, at(439), warn);
   assert.equal(s.sent.length, 3);
-  await step({ root: w.root, good: g }, at(320), warn);
+  await step({ root: w.root, good: g }, at(440), warn);
   assert.deepEqual(s.sent.slice(3).map((x) => x.thread), [PM, CO2], "a second miss escalates again");
 });
 

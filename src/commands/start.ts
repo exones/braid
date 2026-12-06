@@ -7,7 +7,8 @@ import { isAbsolute, join, resolve } from "node:path";
 import type { BranchRef } from "../braids/branches.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { fetchBranch } from "../braids/gitbranch.js";
-import { loadPauses } from "../braids/pauses.js";
+import { pausedOrHeld } from "../braids/holds.js";
+import { readPlansSync } from "../board/plans.js";
 import { awaitedOn, closeRequest, heldLine, REQUESTS, type Ending, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import type { T3 } from "../board/t3.js";
@@ -26,7 +27,7 @@ export { worktreesDir };
 
 /** Closes what starting answers; a request someone still has to answer stays open and is named. */
 function closeStarted(root: string, id: string, t3: T3): string {
-  const paused = loadPauses(root).pauses.some((p) => p.braid === id.slice(0, 4));
+  const paused = pausedOrHeld(root, id.slice(0, 4), readPlansSync(root));
   const seen = (r: Request): boolean => userSees(r, new Date(), t3, paused);
   fetchBranch(root, REQUESTS);
   const closed = closeRequest(root, id, undefined, STARTED, seen);

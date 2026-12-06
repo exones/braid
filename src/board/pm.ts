@@ -1,6 +1,8 @@
 // Requests addressed to the programme manager (PM): whom a request is for right now, derived at each read
 // from the request, the clock, the PM's thread in T3 and the braid's pause. Pure; the board writes nothing.
 import { age, awaited, type Request } from "../braids/requests.js";
+import { closedBy } from "../braids/close.js";
+import type { HeldMark } from "./pause.js";
 import type { PlanRead } from "./plans.js";
 import type { T3 } from "./t3.js";
 
@@ -29,17 +31,17 @@ export const ESCALATED_WORDS = "Escalated to you:";
 export const FORWARDED_WORDS = "Forwarded by the PM:";
 
 /** Whether a programme that runs now (a plan neither done nor stopped) lists the braid of this item. */
-export function runByProgramme(plans: readonly PlanRead[] | undefined, id: string): boolean {
+export function runByProgramme(plans: readonly PlanRead[] | undefined, id: string, closed: readonly Request[] = []): boolean {
   const number = id.slice(0, 4);
-  return (plans ?? []).some((p) => p.plan !== null && p.plan.state !== "done" && p.plan.state !== "stopped" && p.plan.rows.some((r) => r.braid === number));
+  return (plans ?? []).some((p) => p.plan !== null && p.plan.state !== "done" && p.plan.state !== "stopped" && closedBy(p.slug, closed) === null && p.plan.rows.some((r) => r.braid === number));
 }
 
 /**
  * A forwarded request that is the PM asking the user, not the braid: it came from a PM-run braid (a forwarded merge handover too:
  * the PM's merges that wait for the user are one push). The programme's panel shows it; the braid's card keeps its lane.
  */
-export const throughPm = (req: Request, routed: Routed, plans: readonly PlanRead[] | undefined): boolean =>
-  "via" in routed && routed.via === "forwarded" && runByProgramme(plans, req.id);
+export const throughPm = (req: Request, routed: Routed, plans: readonly PlanRead[] | undefined, closed: readonly Request[] = []): boolean =>
+  "via" in routed && routed.via === "forwarded" && runByProgramme(plans, req.id, closed);
 
 /** Whether the PM's thread can't answer: archived, failed, or unknown to T3. null when T3 wasn't read (nothing can be told). */
 export function pmGone(t3: T3, thread: string | undefined): boolean | null {
@@ -52,19 +54,19 @@ export function pmGone(t3: T3, thread: string | undefined): boolean | null {
 
 /**
  * Whom a request is for now. A request with no `to` is the user's. A forwarded request reads as the user's with
- * "Forwarded by the PM:". A request to the PM escalates after 20 min (a handover: 60), when its PM thread is
- * gone, and never while the braid is paused or held: a pause keeps it, a forwarded one too, with the PM until `braid resume`.
+ * "Forwarded by the PM:", on a paused or held braid too (marked held there, with no push until the resume). A request to
+ * the PM escalates after 20 min (a handover: 60), when its PM thread is gone, and never while the braid is paused or held.
  */
 export function routeOf(req: Request, now: Date, t3: T3, paused: boolean): Routed {
-  // A pause or hold keeps every request to the PM with the PM, a forwarded one too, until `braid resume`.
-  if (paused && (req.to === "pm" || req.forwarded !== undefined)) {
-    return { to: "pm" };
-  }
   if (req.forwarded !== undefined) {
     return { to: "user", via: "forwarded", since: req.forwarded, words: FORWARDED_WORDS };
   }
   if (req.to !== "pm") {
     return { to: "user" };
+  }
+  // A pause or hold keeps a request to the PM with the PM until `braid resume`.
+  if (paused) {
+    return { to: "pm" };
   }
   const limit = req.kind === "review" ? PM_REVIEW_MS : PM_QUESTION_MS;
   if (now.getTime() - Date.parse(req.at) >= limit) {
@@ -100,6 +102,8 @@ export interface PmLine {
   readonly kind: Request["kind"];
   /** True for a forwarded request the user is asked, through the PM: the PM isn't handling it. */
   readonly forwarded?: boolean;
+  /** A forwarded request on a held or paused braid. */
+  readonly held?: HeldMark;
   /** A forwarded request's context and the PM's note with the forward, when it has them. */
   readonly context?: string;
   readonly note?: string;
