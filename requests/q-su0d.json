@@ -27,6 +27,24 @@
       "at": "2026-12-06T16:07:00.549Z",
       "by": "pm",
       "text": "PM recommends A (approve): three strands (A braid check asks for ## Impact, B skills, C AGENTS.md checklist page); the user approves this plan themselves (muddy-candle-u52q B). Hand-trial results not reported yet, marked assumed."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T17:08:34.124Z",
+      "by": "user",
+      "text": "B. Change something"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T17:08:34.124Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T17:08:34.124Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
