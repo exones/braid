@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-06T14:33:03.682Z",
       "by": "coordinator"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T15:33:36.310Z",
+      "by": "board",
+      "text": "sent to the PM"
     }
   ]
 }
