@@ -12,12 +12,19 @@
   "doneWhen": "pr:525",
   "pr": 525,
   "head": "1f83c91c225bfda0dbc21b87542fbddb8402ff1d",
-  "eta": null,
+  "eta": "2026-12-06T20:39:39.931Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-06T19:37:39.237Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-06T19:39:39.931Z",
+      "by": "pm",
+      "text": "2026-12-06T20:39:39.931Z",
+      "reason": "PM live check running; then forwarded to the user for the merge (skill files)"
     }
   ]
 }
