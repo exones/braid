@@ -1,0 +1,23 @@
+{
+  "code": "q-q3aj",
+  "item": "0143",
+  "kind": "review",
+  "text": "review PR #517 at ff4c6cb",
+  "context": "Project braid, programme pm/autonomous-dev-machine, fast lane 0143 (The board knows a sprinter's model when signed in to T3). When the board reads T3 signed in, a sprinter's coordinator model came back empty, so every fast-lane card showed a false model warning. The fix makes the signed-in thread read return the model like the CLI read; a new test fails before and passes after, and no other field was missing. Independent review (light): not blocking. CI verify on ubuntu and windows: green at ff4c6cb. Not checked live. The PR into main waits for the merge.",
+  "words": "fuzzy parrot",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A59d624f4-1c6f-4a49-a28e-370de873d252%3Adelegate-task%3A89ac7ecc-6cd6-448f-b28a-f6856b5d1e4d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:517",
+  "pr": 517,
+  "head": "ff4c6cbab8d5398b244b749736ba123eede5e357",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T17:22:22.178Z",
+      "by": "coordinator"
+    }
+  ]
+}
