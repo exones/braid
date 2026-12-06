@@ -24,7 +24,7 @@ Reviewer:
 ## What it shows
 
 - With the branch's skills, the worker writes `## Impact` by area and follows the data-change steps before touching real data. With main's skills, the worker does neither.
-- The search half does not discriminate. Sonnet given main's skills also found the second reader, as worker and as reviewer. The proof line's known bad case ("misses the second reader") did not happen. This fixture shows only that the new text keeps the search, not that the search is needed to find the reader.
+- The search itself does not discriminate: main's skill already finds the second reader through its `rg` rule, as worker and as reviewer. The gain is the structured record. The PM decided (friendly-lamp-m8j5, A) that the known bad case is main's worker writing no impact by area, no listed search with its hits and no data-change steps, which holds here.
 
 ## Answers, near verbatim
 

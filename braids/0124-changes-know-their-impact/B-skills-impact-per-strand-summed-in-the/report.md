@@ -24,9 +24,9 @@ Docs checked:
 - `docs/autonomy.md` is now incomplete but left unchanged. It says a changed Completion box goes to the user (the `careful` and `steady` descriptions), and that no longer holds for impact boxes. The docs and the presets are out of scope here; it is listed for 0124/C below.
 - Unchanged and still true: `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/board.md`, `docs/braids-format.md` (it describes only the check, not the section's contents), `docs/decisions.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md` and the CLI help.
 
-Open: Completion box 2 is left unticked. With the branch's skills, the worker and reviewer do what the box asks. But the proof line's known bad case did not happen: main's skills also found the second reader (`## Assumed or not checked`). The coordinator decides whether that is enough, or whether a harder fixture is needed.
+Main's skill already finds a second reader: its `rg` rule for callers and importers led both subagents on main's text to the cleanup script. So this change gains a structured record, not the search itself. That record is the impact by area, the search listed with its hits under `## Impact`, and the data-change steps. Completion box 2's proof now names that as the known bad case. Main's worker wrote none of the three into its report (run/skill-proof.md); the branch's worker wrote all three. This follows the PM's decision on the box (friendly-lamp-m8j5, option A).
 
-Decisions: none beyond the brief.
+Decisions: Completion box 2's proof was reworded, and the box ticked on the evidence in run/skill-proof.md. This was the PM's decision (friendly-lamp-m8j5, A), relayed by the coordinator.
 For later items: for 0124/C, three points.
 - `docs/autonomy.md`'s `careful` and `steady` descriptions ("a change to the goal or a Completion box goes to you") need the impact-box exception.
 - The shipped presets' `scope` row (`src/braids/presets.ts`, out of scope here) still says "the goal or a Completion box changes". The stop cases' exception is what makes impact boxes routine; the docs could say so.
@@ -47,11 +47,10 @@ Needs the user: process: the braid skills and the PM's `PM-run` line change (the
   - braid-worker 3070 to 3197.
   - braid-reviewer 1433 to 1510.
   - braid-pm 4069 to 4079.
-- A worker and a reviewer on the branch's skill write the impact and run the search. With the branch's skill, the worker writes `## Impact` by area and gives the data-change steps; main's worker does neither. Both reviewers found the missed reader and made it blocking. Evidence: [run/skill-proof.md](run/skill-proof.md) and the `Measured:` entry of 2026-12-06.
+- A worker and a reviewer on the branch's skill write the impact and run the search. With the branch's skill, the worker writes `## Impact` by area, with the search and its hits, and gives the data-change steps. Main's worker (the known bad case) writes none of these. Both reviewers found the missed reader and made it blocking. Evidence: [run/skill-proof.md](run/skill-proof.md) and the `Measured:` entry of 2026-12-06.
 - Gate: `npm run verify` exit 0 in 12 s. `docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=1987`. The picker printed `select-tests: no tests, typecheck or build: only docs changed` for 10 changed files (`npm run verify -- -List` gave the same). I added no tests: no test or code reads the changed skill text (see `## Impact`).
 - `braid check`: `braids OK: 133 braids, 265 strands`.
 
 ## Assumed or not checked
 
-- inferred: the bad case of Completion box 2 failed to discriminate. Given main's skill, both Sonnet subagents also found the second reader (the cleanup script), so this fixture does not show that the new search text is needed for that. It shows only that the branch's text keeps the search and adds the impact form and the data steps.
 - not checked: the full test suite locally; CI runs it.

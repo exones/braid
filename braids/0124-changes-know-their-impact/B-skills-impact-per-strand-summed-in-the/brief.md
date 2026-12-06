@@ -63,8 +63,8 @@ Each rule stated once, in the role that applies it; others point to it.
 
 - [x] Each of the goal's rules 1 to 7 is in the skill of the role that applies it, each stated once
   Proof: report.md maps each rule to the file and section that carries it (one line each), with the diff.
-- [ ] A worker or reviewer reading only its own skill knows what to write under `## Impact`, when to search for readers and writers and how to show it, and what a data change needs before real data
-  Proof: one fresh subagent per role (worker, reviewer), given only that role's installed skill text from the branch and a short made-up shared-format change, writes the impact and the search it would run; their answers and the prompt in the item's `run/` folder; a known bad case (the same subagent given the skill from `main`) misses the second reader.
+- [x] A worker or reviewer reading only its own skill knows what to write under `## Impact`, when to search for readers and writers and how to show it, and what a data change needs before real data
+  Proof: one fresh subagent per role (worker, reviewer), given only that role's installed skill text from the branch and a short made-up shared-format change, writes the impact and the search it would run; their answers and the prompt in the item's `run/` folder; known bad case: the same subagent given main's skill writes no impact by area, no listed search with its hits, and no data-change steps.
 - [x] The skills grow by no more than about 400 words in all
   Proof: `wc -w` of every changed skill file before and after, in report.md's Verified section.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
