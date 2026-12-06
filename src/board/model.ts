@@ -843,7 +843,8 @@ const slugOf = (folder: string): string | null => /^braids\/\d{4}-([a-z0-9][a-z0
 /** The warning for a coordinator thread that runs on a provider or model other than BRAID.md's; null when they match or BRAID.md names none. */
 export function coordinatorWarning(thread: Pick<T3Coordinator, "provider" | "model">, ctx: StartContext): string | null {
   const want = ctx.expected;
-  if (want === null || (thread.provider === want.provider && thread.model === want.model)) {
+  // A thread T3 can't describe (provider and model both unknown) is not a wrong model.
+  if (want === null || (thread.provider == null && thread.model == null) || (thread.provider === want.provider && thread.model === want.model)) {
     return null;
   }
   return `The coordinator runs on ${thread.provider ?? "an unknown provider"} / ${thread.model ?? "an unknown model"}; BRAID.md names ${want.provider} / ${want.model}.`;

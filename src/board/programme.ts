@@ -46,7 +46,7 @@ export interface Programme {
   readonly pmState: string | null;
   /** The plan's hold, or the pause of every braid not Done; null when it isn't held. */
   readonly hold: Hold | null;
-  /** The programme's own hold (0086/E): its tagged hold records, or an older plan's hold that still reads; null when none. Go releases it. */
+  /** The programme's own hold (0086/E): its tagged hold records, or a plan's own hold that still reads with none tagged (0142); null when none. Go releases it. */
   readonly held: ProgrammeHold | null;
   /** How that hold reaches the threads of its braids (0086/E); null when it isn't held. */
   readonly holding: Holding | null;
@@ -301,7 +301,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     link,
     pmState,
     hold,
-    held: tagged.length === 0 ? null : { who: holderOf(tagged[0] as Pause), since: (tagged[0] as Pause).at, words: (tagged[0] as Pause).words ?? null, waitsFor: (tagged[0] as Pause).waitsFor ?? null, braids: tagged.map((p) => p.braid) },
+    held: tagged.length === 0 ? (over || !planHeld ? null : { who: `the PM of ${read.slug}`, since: plan.hold?.since ?? sig.now.toISOString(), words: plan.hold?.words ?? null, waitsFor: null, braids: open.map((c) => c.id) }) : { who: holderOf(tagged[0] as Pause), since: (tagged[0] as Pause).at, words: (tagged[0] as Pause).words ?? null, waitsFor: (tagged[0] as Pause).waitsFor ?? null, braids: tagged.map((p) => p.braid) },
     holding: holdingSum(tagged.filter((p) => p.fromPlan !== true).map(holdingOf)),
     paused,
     resume: planHeld || !paused ? null : resumeOf(open, sig),

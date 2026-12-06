@@ -240,9 +240,11 @@ test("a programme held only by its plan leaves Held after Go, and shows held bef
   const before = one({ lines }).p;
   assert.deepEqual([before.section, before.paused, before.resume], ["held", false, null], "before Go: held");
   assert.match(before.status, /^On hold since \d\d:\d\d: “wait for the account”$/);
+  assert.deepEqual(before.held, { who: "the PM of working-product", since: "2026-11-22T11:00:00.000Z", words: "wait for the account", waitsFor: null, braids: ["0001", "0002"] }, "0142: its card has a hold, so it shows Go");
   const after = one({ lines, released: () => Date.parse("2026-11-22T11:30:00Z") }).p;
   assert.equal(after.section, "working", "after Go the plan's older hold no longer reads");
   assert.doesNotMatch(after.status, /On hold/);
+  assert.equal(after.held, null, "after Go the card has no hold and no Go");
   const plain = one({ lines: ["state: held", "hold:"], released: () => Date.parse("2026-11-22T11:30:00Z") }).p;
   assert.equal(plain.section, "working", "state: held with no hold time: Go releases it too");
   const again = one({ lines, released: () => Date.parse("2026-11-22T10:30:00Z") }).p;
