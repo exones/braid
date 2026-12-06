@@ -310,6 +310,8 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
     closed("0004/B", "Which locale for the invoice dates?", 200, 190, { state: "withdrawn", by: "coordinator", text: "the brief already says en-GB" }),
     closed("0003/A", "Wait for the search index", 1500, 1400, { state: "met", by: "board", text: "PR #31 merged" }, { to: "0002", doneWhen: "pr:31" }),
   ];
+  // `launch-v1` was closed by the user (its close request, read as Finished with who and when); `docs-site` has every row done and offers Close.
+  ended.push(closed("pm/launch-v1", "launch-v1 is finished: close it?", 120, 100, { state: "answered", by: "user", text: "A. Close" }, { by: "pm", thread: "demo-pm-4", key: "programme-close", options: ["Close", "Not yet"] }));
   const programmes: Request[] = [
     request("pm/working-product", "decision", "Should the export ship before billing? A. Yes: export first, billing after B. No: billing first C. Both at once, with the limit raised to 3", 12, { by: "pm", thread: "demo-pm-1" }),
     request("pm/working-product", "question", "Run the inbox sweep now, or after billing?", 5, { by: "pm", thread: "demo-pm-1" }),
@@ -407,15 +409,16 @@ const plan = (fields: readonly string[]): string => `---\n${fields.join("\n")}\n
 
 /**
  * The demo's programmes: `working-product` asks you (its request is in `demoSignals`), `inbox-sweep` is stalled (its PM is
- * idle and none of its braids runs), `ios-beta` is held (its braid 0005 shows paused), `launch-v1` is done (off the panel;
- * its braids carry the 🧭 tag in Done).
+ * idle and none of its braids runs), `ios-beta` is held (its braid 0005 shows paused), `launch-v1` was closed by the user (the Finished group;
+ * its braids carry the 🧭 tag in Done), `docs-site` has every row done and offers Close.
  */
 export function demoPlans(now: Date = new Date()): PlanRead[] {
   const since = new Date(now.getTime() - 95 * MIN).toISOString();
   return [
     planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | waiting on user", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
     planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: iOS beta", "goal: An iOS beta on TestFlight", "thread: demo-pm-3", "limit: 1", "state: held", `hold: ${since} wait until the App Store account is approved`, "rows:", "  - P1 | 0005 | Sample themes | running", "  - P2 | - | TestFlight build | planned"])),
-    planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: done", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
+    planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: running", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
+    planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done"])),
     planOf(
       "working-product",
       "pm/working-product",

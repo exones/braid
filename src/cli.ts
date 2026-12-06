@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parsePlan } from "./braids/plan.js";
+import { parsePlan, planNotes } from "./braids/plan.js";
 import { FormatError } from "./braids/frontmatter.js";
-import { findRoot } from "./braids/store.js";
+import { findRoot, loadBraids } from "./braids/store.js";
 import { checkBraids } from "./braids/check.js";
 import { checkChangedLinks } from "./braids/links.js";
 import { boardUrl, runBoard } from "./commands/board.js";
@@ -33,6 +33,7 @@ import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand,
 import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
 import { autonomyCommand } from "./commands/autonomy.js";
 import { limitsCommand } from "./commands/limits.js";
+import { programmeCommand } from "./commands/programme.js";
 import { pauseAllCommand, pauseCommand, resumeAllHoldsCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
 import { statsCommand } from "./commands/stats.js";
 import { usageCommand } from "./commands/usage.js";
@@ -70,6 +71,7 @@ export function helpText(version: string): string {
     "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--waits-for \"<what>\": what it waits for; --by user|pm|coordinator: who held it); the running board sends the braid's threads (not --thread's), its coordinator and its PM the hold text and counts their Held: replies, signed in to T3 stopping the working threads first; a limit pause it replaces comes back with braid resume",
     "  pause --all --hold \"<words>\"  Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan has its threads told too, but the plan's hold stays and Go all doesn't release it; the holds are marked for Go all (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
     "  pause --programme <slug> --hold \"<words>\"  Hold a programme: one hold record per open braid of its plan, tagged with the programme; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
+    "  programme close <slug> [--by user|pm]  Record that a finished programme is closed: who and when, as a request on pm/<slug> (key programme-close, answered Close); it answers the PM's open close question when there is one. The board's Close button on a programme with every row done records the same; a programme reads finished from it, or from an older plan's state: done. Never writes the PM's branch",
     "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; --programme <slug>: clear the holds made for that programme, leaving a braid's own hold; --all-holds (Go all): clear only the holds Hold all made and send their threads the go text, leaving other holds and limit pauses; every resume is refused while .braid/pauses.json is unreadable",
     "  brief <id> <section>       Set a section of brief.md from --file <path>, --file - or --text",
     "  log <id> <text>             Append an entry to this thread's log and git add it (--thread, --checkpoint, --file)",
@@ -140,7 +142,7 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
 
 function dispatch(command: string, args: readonly string[], cwd: string, root: string): string | Said {
   switch (command) {
@@ -148,6 +150,8 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
       return autonomyCommand(root, args);
     case "limits":
       return limitsCommand(root, args);
+    case "programme":
+      return programmeCommand(root, args);
     case "pause":
       return pauseCommand(root, args);
     case "resume":
@@ -188,7 +192,15 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
         // 0086/C: a hold lives in .braid/pauses.json; the plan's own hold is read only as a fallback for older PMs.
         const said = [...(plan.hold === null ? [] : ["hold:"]), ...(plan.state === "held" ? ["state: held"] : [])];
         const warning = said.length === 0 ? "" : `warning: ${args[1] ?? ""}: ${said.join(" and ")} is read only as a fallback; record the hold with braid pause --programme ${plan.programme} --hold "<words>" (braid resume --programme ${plan.programme} lifts it)\n`;
-        return { stdout: `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}\n`, stderr: warning };
+        // 0086/G: a row's state is read from its braid's lane; only dropped and stopped are kept by hand. A hand-kept state that disagrees is noted, and the check passes.
+        let done: Map<string, boolean> | null = null;
+        try {
+          done = new Map(loadBraids(root).map((b) => [b.number, b.brief.status === "Done"]));
+        } catch {
+          // the braids can't be read here (not in a project): only rows without a braid are checked
+        }
+        const notes = planNotes(plan, done).map((n) => `note: ${args[1] ?? ""}: ${n}\n`).join("");
+        return { stdout: `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}\n`, stderr: warning + notes };
       }
       let linkErrors: readonly string[] = [];
       if (args[0] === "--changed") {

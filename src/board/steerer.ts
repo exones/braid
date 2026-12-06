@@ -15,6 +15,7 @@
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
 // `braid-requests` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
+import { livePm } from "./programme.js";
 import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
@@ -470,7 +471,7 @@ ${c.pause.provider ?? ""}`;
         // Any record leaves the braid alone; a hold set only in an older plan file holds it too (0086/C, yd2t).
         const stored = loadPauses(s.project.root).pauses;
         const held = new Set([...stored.map((p) => p.braid), ...holdsOf(stored, s.good.sig.plans ?? [], at, releasedIn(s.project.root)).keys()]);
-        const pms: PmThread[] = s.good.board.programmes.flatMap((p) => (p.thread === null || p.section === null ? [] : [{ thread: p.thread, braids: p.braids }]));
+        const pms: PmThread[] = s.good.board.programmes.flatMap((p) => (p.thread === null || !livePm(p) ? [] : [{ thread: p.thread, braids: p.braids }]));
         const w = overWindow(reading);
         const records = s.good.braids
           .filter((b) => !isDone(s, b) && !held.has(b.number))
@@ -571,7 +572,7 @@ ${c.pause.provider ?? ""}`;
       const prog = s.good.board.programmes.find((x) => x.slug === p.programme && x.thread !== null);
       return prog === undefined || prog.thread === null || s.good.t3.states?.get(prog.thread) === "archived" ? [] : [{ thread: prog.thread, kind: "pm", item: p.braid, project: folder, link: prog.link ?? s.good.t3.links?.get(prog.thread) ?? null }];
     }
-    const pms: PmThread[] = s.good.board.programmes.flatMap((x) => (x.thread === null || x.section === null ? [] : [{ thread: x.thread, braids: x.braids }]));
+    const pms: PmThread[] = s.good.board.programmes.flatMap((x) => (x.thread === null || !livePm(x) ? [] : [{ thread: x.thread, braids: x.braids }]));
     return pmsOf(p.braid, s.good.t3, pms, folder).map((t) => ({ ...t, item: p.braid }));
   };
 

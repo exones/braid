@@ -1,9 +1,10 @@
 // Programmes on the board (docs/board.md, "Programmes"): one per `pm/<slug>` plan, derived at each read from the
 // plan's front matter, the braid cards, the programme's open request, T3 and the broke clock. Pure apart from the
 // clock, which the step after the derivation keeps. A programme isn't a braid: it never sits in a lane, it sits in the panel.
-import { age, askerOf, type Request } from "../braids/requests.js";
+import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
-import type { Hold, PlanRow, PlanState } from "../braids/plan.js";
+import { closedBy } from "../braids/close.js";
+import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
 import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
@@ -13,10 +14,18 @@ import { kindWord } from "./question-list.js";
 import { openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
 
-/** Where a programme shows: `needs` (it asks you, or it stalled), `working` (the rest that runs or is held), null (done or stopped: off the panel). */
-export type Section = "needs" | "working";
+/**
+ * Where a programme shows (0086/G): `needs` (it asks you, or it stalled), `working`, `held` (every open braid held or paused, or the
+ * programme held), `finished` (the user closed it, or an older plan says done), null (stopped: off the panel).
+ */
+export type Section = "needs" | "working" | "held" | "finished";
 
-export interface ProgrammeRow extends PlanRow {
+/** Whether a programme's PM and braids are still live: on the panel and not finished (stalls, nudges, pushes and the size valve read this). */
+export const livePm = (p: { readonly section: Section | null }): boolean => p.section !== null && p.section !== "finished";
+
+export interface ProgrammeRow extends Omit<PlanRow, "state"> {
+  /** The row's state as the board reads it: from the braid's lane, only dropped and stopped kept by hand (`shownState`). */
+  readonly state: ShownState;
   /** The braid's lane on the board; null when the row has no braid or the braid isn't on the board. */
   readonly lane: Lane | null;
 }
@@ -52,6 +61,10 @@ export interface Programme {
   readonly braids: readonly string[];
   readonly done: number;
   readonly total: number;
+  /** Every counted row is done and nobody closed it yet: the card offers "Finished? Close it". */
+  readonly closable: boolean;
+  /** Who closed it and when (the close request, src/braids/close.ts); null when not closed by a record (an older plan's `state: done` is finished with no record). */
+  readonly closed: { readonly by: Who; readonly at: string } | null;
   /** Its braids that are live: started, not Done, with an agent, pending checks, a coordinator working or waiting, or the PM handling it. */
   readonly running: number;
   /** The oldest open programme request, the PM's long turn, or the stall; null otherwise. */
@@ -151,7 +164,7 @@ const hhmm = (iso: string): string => new Date(iso).toLocaleTimeString("en-GB", 
 export function toProgrammes(repo: string, plans: readonly PlanRead[], cards: readonly BraidCard[], t3: T3, sig: Signals, gh: { readonly status: { readonly state: string } }, alarms: Alarm[] = []): Programme[] {
   const byId = new Map(cards.map((c) => [c.id, c]));
   const requests = (slug: string): Request[] => (sig.programmes ?? []).filter((r) => r.id === `pm/${slug}`).sort((a, b) => b.at.localeCompare(a.at));
-  const live = plans.filter((p) => p.plan === null || p.plan.state === "running" || p.plan.state === "held").length;
+  const live = plans.filter((p) => p.plan === null || ((p.plan.state === "running" || p.plan.state === "held") && closedBy(p.slug, sig.closed ?? []) === null)).length;
   return plans.map((read) => programmeOf(repo, read, byId, requests(read.slug), t3, sig, gh.status.state === "ok", live === 1, alarms));
 }
 
@@ -172,7 +185,7 @@ function requestsOfCard(card: BraidCard): Forward[] {
 }
 
 /** Every coordinator request forwarded to the user through the PM; a newer one still with the PM doesn't hide it. */
-const forwardedOf = (sig: Signals, t3: T3, read: PlanRead): Request[] => openItemRequests(sig).filter((r) => askerOf(r) === "coordinator" && throughPm(r, routeOf(r, sig.now, t3, sig.pauses?.has(r.id.slice(0, 4)) === true), [read]));
+const forwardedOf = (sig: Signals, t3: T3, read: PlanRead): Request[] => openItemRequests(sig).filter((r) => askerOf(r) === "coordinator" && throughPm(r, routeOf(r, sig.now, t3, sig.pauses?.has(r.id.slice(0, 4)) === true), [read], sig.closed));
 
 /** The title of an item (a braid or one of its strands) from the board's cards; the id when the card isn't there. */
 const titleOf = (cards: ReadonlyMap<string, BraidCard>, id: string): string => {
@@ -191,18 +204,21 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     raise(clock, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
-      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, running: 0, need: asked, long: null, asks, forwards: [], requests: [],
+      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, need: asked, long: null, asks, forwards: [], requests: [],
       status: `plan unreadable: ${read.error ?? "unknown"}`, handling: [], seen: null, error: `plan unreadable: ${read.error ?? "unknown"}`,
     };
   }
-  const rows = plan.rows.map((r) => ({ ...r, lane: r.braid === null ? null : (cards.get(r.braid)?.lane ?? null) }));
+  const rows = plan.rows.map((r): ProgrammeRow => {
+    const lane = r.braid === null ? null : (cards.get(r.braid)?.lane ?? null);
+    return { ...r, state: shownState(r, lane), lane };
+  });
   const braids = rows.flatMap((r) => (r.braid === null ? [] : [r.braid]));
   const mine = braids.flatMap((n) => {
     const c = cards.get(n);
     return c === undefined ? [] : [c];
   });
   const counted = rows.filter((r) => r.state !== "dropped");
-  const done = counted.filter((r) => r.state === "done" || r.lane === "Done").length;
+  const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
   const t3ok = t3.status.state === "ok";
   const thread = plan.thread ?? request?.thread ?? null;
@@ -213,7 +229,10 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const paused = open.length > 0 && open.every((c) => c.pause !== null);
   const hold = plan.hold ?? (paused ? holdOfPauses(open, sig) : null);
   const held = plan.state === "held" || plan.hold !== null || paused;
-  const over = plan.state === "done" || plan.state === "stopped";
+  const closed = closedBy(read.slug, sig.closed ?? []);
+  const finished = plan.state === "done" || closed !== null;
+  // Finished and stopped programmes stop stalls, nudges, forwards and asks.
+  const over = finished || plan.state === "stopped";
   // The programme's own hold: the records tagged with it (an older plan's hold reads as such records too, 0086/C), oldest first.
   const tagged = over ? [] : [...(sig.pauses?.values() ?? [])].filter((p) => reasonOf(p) === "hold" && p.programme === read.slug).sort((a, b) => (a.at < b.at ? -1 : 1));
   const checking = checkerOf(t3.pmChecks ?? [], read.slug, braids, only);
@@ -257,7 +276,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     title: plan.title,
     goal: plan.goal,
     state: plan.state,
-    section: over ? null : need !== null || forwards.length > 0 || theirs.length > 0 ? "needs" : "working",
+    section: finished ? "finished" : over ? null : need !== null || forwards.length > 0 || theirs.length > 0 ? "needs" : held || tagged.length > 0 ? "held" : "working",
     thread,
     link,
     pmState,
@@ -273,6 +292,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     braids,
     done,
     total: counted.length,
+    closable: !over && counted.length > 0 && done === counted.length,
+    closed,
     running,
     need,
     long,
@@ -326,7 +347,7 @@ export function programmeOfBraid(programmes: readonly Programme[]): Map<string, 
   const out = new Map<string, string>();
   for (const live of [true, false]) {
     for (const p of programmes) {
-      if ((p.section !== null) !== live) {
+      if (livePm(p) !== live) {
         continue;
       }
       for (const n of p.braids) {
