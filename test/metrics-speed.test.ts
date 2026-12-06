@@ -294,7 +294,7 @@ test("warming keeps the answer of the page's first request ready, and it is the 
   writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
   const now = new Date("2026-12-07T15:00:00");
   metrics.warmMetrics(home, now);
-  const asked = metrics.kept("/api/metrics?days=7", false, () => assert.fail("the request computed instead of finding the warmed answer"), now.getTime() + 1_000);
+  const asked = metrics.kept<Record<string, any>>("/api/metrics?days=7", false, () => assert.fail("the request computed instead of finding the warmed answer"), now.getTime() + 1_000);
   assert.deepEqual(asked, metrics.metricsView(null, 7, home, now, { provider: null, compare: false }));
   assert.ok(asked.days.some((d: { total: number }) => d.total > 0), "the answer has the fixture's usage");
 });

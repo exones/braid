@@ -25,3 +25,11 @@ Found: The board's own feed refresh spawns many git and gh processes synchronous
 ## 2026-12-06 17:25Z
 
 Decided: Item facts (gh pr list, git) are read in a worker thread with stale-while-revalidate and a pending state the page retries; git is capped at 4 at once; the calibration and the page's reads are kept in the process while the trace db fingerprint is unchanged; a 5 s timer redoes them after a collect writes. No schema change and no collect redesign, so no stop case.
+
+## 2026-12-06 21:31Z
+
+Measured: The warm open of the earlier build (9c60b12d) was 6.2x in a 10-run matrix on a loaded machine (3158 / 3106 vs 506 ms; load 14-98%, never quiet: other agents use this machine, a wait for under 40% CPU did not get there in 10 minutes). Its warm request took 200-520 ms server time though the view takes 40-70 ms in process; run/lagprobe.mjs showed the board's own feed refresh stalling the event loop 0.2-1.6 s, and a cached answer took 7 ms. So the biggest remaining part was waiting behind those stalls, not computing.
+
+## 2026-12-06 21:31Z
+
+Measured: Final matrix at 8fc3bbdd (warm timer now also keeps the answer to /api/metrics?days=7 ready; run/warm10-final.jsonl, 10 runs per side, A has 9; machine load 14-98%). Medians ms, A / A2 / B: cold-open 6789 / 8757 / 528 (15.3x pooled), warm-open 2516 / 2395 / 126 (20.0x), switch-days 17456 / 13682 / 660 (22.0x), switch-prog 18165 / 15275 / 383 (41.3x). Ranges of B and base do not overlap; A/A spread 5-29%. Verdict: 10x met in all four cases. Equality at this head: 26 answers, 0 differences; known bad case 94; tiles-vs-stats ok (run/equal-final.txt).

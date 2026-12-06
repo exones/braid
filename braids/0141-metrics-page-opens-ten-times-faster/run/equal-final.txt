@@ -1,22 +1,18 @@
-# at head 9c60b12d (dist-B == dist, diff -rq empty)
-## equal.mjs A vs B, same copy
+# at head 8fc3bbdd (dist-C == dist: 0 differing files)
+## equal.mjs A vs shipped, same copy
 compared 26 answers (26 keys, 229082 bytes of JSON), 0 differences
 ## known bad case (a call dropped from the copy)
 compared 26 answers (26 keys, 229082 bytes of JSON), 94 differences
-## tiles-vs-stats B autonomous-dev-machine
-programme autonomous-dev-machine, 2026-11-30 to 2026-12-07 (view 2026-11-29T23:00:00.000Z to 2026-12-06T23:00:00.000Z)
+## tiles-vs-stats shipped autonomous-dev-machine
 ok   tile coordination: tile 2.20x; braid stats --metric coordination prints all 124.96M 135.84M 118.43M 2.20x
 ok   tile cache: tile 97.8%; braid stats --metric cache prints all 9856 1.83G 97.8%
 ok   tile cold: tile 11.0%; braid stats --metric cold prints all 9856 78 46.59M 11.0%
-ok   tile usage (effective total of the range): tile detail "457.24M effective · % of the Claude week"; braid stats --by day total 457.24M
+ok   tile usage (effective total of the range): tile detail "457.24M effective · % of the Claude week"; braid stats --b
 ok   chart days: 7 days on the page, 7 rows in braid stats --by day
-## tiles-vs-stats B sfil-v5
-programme sfil-v5, 2026-11-30 to 2026-12-07 (view 2026-11-29T23:00:00.000Z to 2026-12-06T23:00:00.000Z)
+## tiles-vs-stats shipped sfil-v5
 ok   tile coordination: tile 3.52x; braid stats --metric coordination prints all 0 51.97M 14.76M 3.52x
 ok   tile cache: tile 96.5%; braid stats --metric cache prints all 1316 250.29M 96.5%
 ok   tile cold: tile 28.5%; braid stats --metric cold prints all 1316 18 19.00M 28.5%
-ok   tile usage (effective total of the range): tile detail "73.92M effective · % of the Claude weekl"; braid stats --by day total 73.92M
+ok   tile usage (effective total of the range): tile detail "73.92M effective · % of the Claude weekl"; braid stats --b
 FAIL chart days: 7 days on the page, 5 rows in braid stats --by day
-## tiles-vs-stats A (main) sfil-v5, same check: the same chart-days line
-FAIL chart days: 7 days on the page, 5 rows in braid stats --by day
-(braid stats --by day lists only days with calls; sfil-v5 has calls on 5 of the 7 days, so that line fails on main too; the four value checks are ok on both builds)
+(chart days FAIL on sfil-v5: stats lists only days with calls, 5 of 7; main fails the same line)
