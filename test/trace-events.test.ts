@@ -11,7 +11,8 @@ import { load } from "./support/start-fixtures.ts";
 
 // Events and limit snapshots (0132/D): every state-changing command writes one event through the dispatcher's one wrapper,
 // read-only commands none, tracing off writes nothing and changes no output, and snapshots are taken at most every 5 minutes.
-const { eventKindOf, itemOfArgs, threadOfArgs, requestItemOf } = (await load("../../dist/trace/events.js")) as {
+const { eventKindOf, itemOfArgs, threadOfArgs, requestItemOf, traceCommandEvent } = (await load("../../dist/trace/events.js")) as {
+  traceCommandEvent: (argv: string[], startedAt: number, exitCode: number, project: () => string | null, home?: string) => void;
   requestItemOf: (root: string, argv: string[]) => { braid: string | null; strand: string | null } | null;
   eventKindOf: (argv: string[]) => string | null;
   itemOfArgs: (argv: string[]) => { braid: string | null; strand: string | null };
@@ -130,12 +131,16 @@ test("through the real dispatcher, a state-changing command writes one event wit
   hold(root);
   const b = inRepo(h, root, ["resume", "0070"]);
   assert.equal(b.status, 0, b.stdout + b.stderr);
+  // A successful ask whose text holds the words "nothing changed" is still an event: a no-op is marked by the command, not read from its output.
+  const a = inRepo(h, root, ["ask", "0070", "a secret question; nothing changed", "--context", CONTEXT]);
+  assert.equal(a.status, 0, a.stdout + a.stderr);
   const events = rows(h.db, "SELECT kind, braid, strand, actor_thread, exit_code, duration_ms, project FROM events ORDER BY at, id");
-  assert.deepEqual(events.map((e) => e.kind), ["resume"]);
+  assert.deepEqual(events.map((e) => e.kind), ["resume", "ask"]);
   assert.equal(events[0]?.braid, "0070");
   assert.equal(events[0]?.exit_code, 0, "the event holds the command's exit code");
   assert.ok((events[0]?.duration_ms as number) >= 0);
-  // No text argument reaches the database.
+  // No text argument reaches the database; the check fails on a stored secret (known bad case below).
+  assert.ok(/secret/.test(JSON.stringify({ text: "a secret question" })), "the check sees a secret");
   const all = rows(h.db, "SELECT * FROM events").map((e) => JSON.stringify(e)).join("");
   assert.ok(!/secret/.test(all), "an event never holds the command's text arguments");
 });
@@ -162,6 +167,16 @@ test("a refused command or one that changed nothing writes no event (0132/K)", (
   assert.equal(rows(h.db, "SELECT COUNT(*) AS n FROM events WHERE kind = 'ask'")[0]?.n, 1, "a real ask writes one row");
 });
 
+test("a red gate or pr wait still writes its event; any other non-zero exit writes none (0132/K)", () => {
+  const h = home(true);
+  traceCommandEvent(["gate"], Date.now(), 1, () => null, join(h.home, ".braid"));
+  traceCommandEvent(["pr", "wait", "12"], Date.now(), 2, () => null, join(h.home, ".braid"));
+  traceCommandEvent(["wait", "0132"], Date.now(), 1, () => null, join(h.home, ".braid"));
+  traceCommandEvent(["ask", "0132/D", "x"], Date.now(), 1, () => null, join(h.home, ".braid"));
+  traceCommandEvent(["edit", "0132/D"], Date.now(), 5, () => null, join(h.home, ".braid"));
+  assert.deepEqual(rows(h.db, "SELECT kind, exit_code FROM events ORDER BY id").map((e) => `${e.kind}/${e.exit_code}`).sort(), ["ci-wait/1", "ci-wait/2", "gate/1"]);
+});
+
 test("answer, withdraw and forward events carry the braid and strand of the request their name stands for (0132/K)", () => {
   const h = home(true);
   const root = repo();
@@ -180,6 +195,7 @@ test("answer, withdraw and forward events carry the braid and strand of the requ
   // The request is closed now: its name still stands for its item (a forward's argument is resolved the same way).
   assert.deepEqual(requestItemOf(root, ["forward", handle ?? ""]), { braid: "0070", strand: null });
   assert.equal(requestItemOf(root, ["forward", "no-such-name"]), null);
+  assert.deepEqual(requestItemOf(root, ["answer", "--thread", "mcp:launch:abc", handle ?? ""]), { braid: "0070", strand: null }, "flags before the name are skipped");
 });
 
 test("with tracing off a command's output and exit code are the same and no database appears", () => {

@@ -77,6 +77,14 @@ test("classify gives each message shape its label", () => {
   assert.equal(classify(TEXTS.other), "other");
   assert.equal(classify("From the coordinator: is the plan ok?"), "ask");
   assert.equal(classify("Coordinator on 0046/F: the strand is merged"), "report");
+  // The shapes that were `other` (0132/K).
+  assert.equal(classify("Act as the review sub-agent for 0132/K. Brief follows."), "handoff");
+  assert.equal(classify("Use the braid skill and plan this goal."), "handoff");
+  assert.equal(classify("0132 (Metrics: what the work costs), phase two is merged."), "report");
+  assert.equal(classify("**0132/D** events are in review."), "report");
+  assert.equal(classify("From the sfil-v9 PM (thread 1): go ahead."), "answer");
+  assert.equal(classify("Skill news from the PM: the braid skill changed."), "answer");
+  assert.equal(classify("Thanks, noted."), "other");
 });
 
 test("messages with a sending thread give one row each with kind, roles and length, and no text", () => {

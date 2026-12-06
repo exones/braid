@@ -41,6 +41,7 @@ import { timesCommand } from "./commands/times.js";
 import { editItem, newBraid, newStrand, setBriefSection } from "./commands/edit.js";
 import { originRepoName } from "./braids/repo.js";
 import { traceCommandEvent } from "./trace/events.js";
+import { changedNothing } from "./trace/nochange.js";
 import { readVersion } from "./version.js";
 
 export { readVersion };
@@ -62,7 +63,7 @@ export function helpText(version: string): string {
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
     "  usage [--since <iso|2h|30m|1d>] [--top <n>] [--json] [--source auto|t3|claude]  Which sessions used the most, read-only. TEMPORARY source t3: T3's local database (~/.t3/userdata/statev2.sqlite or BRAID_T3_DB), every provider, one line per T3 thread: title, provider and model, turns, tokens by kind, context now / max, share of the weighted total as an estimate (cached 0.1, uncached in 1, out 5; tokens are T3's per-turn totals where it has them, else the turn's last call, marked [last call only], which undercounts), prompt-cache ttl (unknown when T3 gives none) and warm or cold, '[short cache: waits over <ttl> re-cache the whole context]' when the ttl is under 1 hour, '!' for a context over 300k, one total line; it may break with a T3 update and goes away when T3 exposes usage. Source claude (the exact view for Claude): the Claude Code transcripts under <CLAUDE_CONFIG_DIR or ~/.claude>/projects (subagents count toward their session; what each session is: its title, else the braid id its first message names, else launched by <sender id>, else a T3 thread id, else unknown). Default auto: t3 when readable, else claude after 'T3 usage unavailable: <reason>' on stderr; --source t3 then exits 1. The first line names the source. Default --since 24h, --top 10",
-    "  trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>]  Opt-in tracing into a local SQLite database (default ~/.braid/trace.sqlite, setting in ~/.braid/trace.json): on creates it and keeps calls and events --keep days (default 180), off stops writing and leaves the file; every state-changing command and board action also writes an event (time, item, thread, duration, exit code; read-only commands none), collect also takes limit snapshots of each provider window (at most every 5 minutes) and one row per message between agent threads (kind label, length and the woken run's cost, never text), collect reads Claude Code transcripts and Codex session files incrementally into calls (one row per model call, Claude by message id: uncached input, cache read, 5 m and 1 h cache writes, output, thinking, context, gap; calls before tracing was turned on are marked backfilled) and T3's local database per turn for the rest, Cursor included (a thread the transcripts or Codex files cover is counted from them only), and the board runs it every 5 minutes; braid launch --child and braid title --role [--thread <id>] tie threads to project, programme, braid, strand and role; status: the setting, rows per table, oldest and newest call, the backfill, failures. Numbers, ids, titles and roles only: no prompt or message text",
+    "  trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>]  Opt-in tracing into a local SQLite database (default ~/.braid/trace.sqlite, setting in ~/.braid/trace.json): on creates it and keeps calls and events --keep days (default 180), off stops writing and leaves the file; every command and board action that changes state also writes an event (time, item, thread, duration, exit code; read-only, refused and no-op commands none), collect also takes limit snapshots of each provider window (at most every 5 minutes) and one row per message between agent threads (kind label, length and the woken run's cost, never text), collect reads Claude Code transcripts and Codex session files incrementally into calls (one row per model call, Claude by message id: uncached input, cache read, 5 m and 1 h cache writes, output, thinking, context, gap; calls before tracing was turned on are marked backfilled) and T3's local database per turn for the rest, Cursor included (a thread the transcripts or Codex files cover is counted from them only), and the board runs it every 5 minutes; braid launch --child and braid title --role [--thread <id>] tie threads to project, programme, braid, strand and role; status: the setting, rows per table, oldest and newest call, the backfill, failures. Numbers, ids, titles and roles only: no prompt or message text",
     "  stats [--by role|braid|strand|thread|model|day] [--since <iso|7d|12h>] [--until <iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]  Effective usage from the trace database (braid trace on), read-only: each call's tokens weighted by the price ratios in force at its time (Sonnet uncached input = 1), summed by role (default), braid, strand, thread, model or day, with each row's calls and its share of the range's total; models without a price are counted at the default and listed as unpriced. --window adds each row's % of the Claude weekly window, from the limit snapshots, with the calibration's spread, stretch count and unseen share. Default --since 7d. braid stats sql \"<select>\" [--json] runs one SELECT on a read-only connection (a write is refused)",
     "  pause <number> --provider <instance> --thread <id>  Record that a braid waits for a provider's usage window in .braid/pauses.json: window, usage and resume time from braid limits (without --until refused unless its verdict is pause, with --window too; --window <id> only picks the window, --until <iso> sets the resume time and pauses anyway), --task <id> the scheduled resume task, --by coordinator|pm|board; refused on a held braid. The board and status show it",
     "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--by coordinator|pm); a running board signed in to T3 stops the braid's working threads (not --thread's) and sends them the words",
@@ -571,20 +572,12 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
 async function main(argv: readonly string[]): Promise<void> {
   const startedAt = Date.now();
   let failed = false;
-  // The tail of what the command printed, to tell a command that changed nothing ("...; nothing changed") from one that did.
-  let tail = "";
-  const write = process.stdout.write.bind(process.stdout);
-  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
-    tail = (tail + (typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"))).slice(-2000);
-    return (write as (...a: unknown[]) => boolean)(chunk, ...rest);
-  }) as typeof process.stdout.write;
   try {
     await dispatchMain(argv);
   } catch (error) {
     failed = true;
     throw error;
   } finally {
-    process.stdout.write = write;
     traceCommandEvent(
       argv,
       startedAt,
@@ -598,7 +591,7 @@ async function main(argv: readonly string[]): Promise<void> {
       },
       undefined,
       {
-        changedNothing: /\bnothing changed\b/.test(tail),
+        changedNothing: changedNothing(),
         root: () => {
           try {
             return findRoot(process.cwd());

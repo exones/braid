@@ -146,23 +146,25 @@ const KEEP_ON_FAILURE = new Set(["gate", "ci-wait"]);
  * the request record, open or closed. null when the command names no request or none is found.
  */
 export function requestItemOf(root: string, argv: readonly string[]): { braid: string | null; strand: string | null } | null {
-  const name = argv[1];
-  if (name === undefined || name.startsWith("-")) {
-    return null;
-  }
   try {
-    const found = resolveName(name, loadRecord(root).requests);
-    const id = found !== null && "one" in found ? found.one.id : null;
-    const m = id === null ? null : /^(\d{4})(?:\/([A-Z]))?$/.exec(id);
-    return m === null ? null : { braid: m[1] ?? null, strand: m[2] ?? null };
+    const requests = loadRecord(root).requests;
+    // Flags may come before the name (`answer --thread <id> <handle>`): every argument that is not a flag is tried, the first that names one request wins.
+    for (const name of argv.slice(1).filter((a) => !a.startsWith("-"))) {
+      const found = resolveName(name, requests);
+      if (found !== null && "one" in found) {
+        const m = /^(\d{4})(?:\/([A-Z]))?$/.exec(found.one.id);
+        return m === null ? null : { braid: m[1] ?? null, strand: m[2] ?? null };
+      }
+    }
   } catch {
-    return null;
+    // an unreadable record: no braid
   }
+  return null;
 }
 
 /** What the wrapper knows about the run beyond its arguments and exit code. */
 export interface CommandRun {
-  /** The command said it changed nothing (its output holds "nothing changed"). */
+  /** The command marked itself a no-op (`markNoChange`, src/trace/nochange.ts). */
   readonly changedNothing?: boolean;
   /** The checkout to read a request's braid from, for the commands that name a request. */
   readonly root?: () => string | null;
