@@ -40,13 +40,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] On the signed-in T3 path a sprinter's card shows no model warning when it runs on BRAID.md's coordinator model, and still warns on another model
+- [x] On the signed-in T3 path a sprinter's card shows no model warning when it runs on BRAID.md's coordinator model, and still warns on another model
   Proof: the new test, failing before; report.md quotes it.
-- [ ] Any other field missing from the signed-in `show` compared with the CLI path is filled or named in report.md
+- [x] Any other field missing from the signed-in `show` compared with the CLI path is filled or named in report.md
   Proof: report.md lists the fields compared.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's exit code and summary lines in report.md.
-- [ ] report.md written with Impact, Verified and Assumed or not checked
+- [x] report.md written with Impact, Verified and Assumed or not checked
   Proof: report.md in the PR.
