@@ -1,0 +1,25 @@
+{
+  "code": "q-u52q",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Start the queued braids in order without a go each (0124 first when 0086 finishes)?",
+  "context": "Programme autonomous-dev-machine. The user set the order after the running braids 0086 (Board lanes collapse, Held lane, Hold all) and 0141 (Metrics page opens ten times faster): 0124 (Changes know their impact) first, then 0134 (Sprinters belong to their programme), then 0135 (Work at the pace of the usage), 0139 (Skills diet 2), 0125 (Autonomy at every level), 0130 (Planning and Moved statuses). The programme runs one braid at a time. A new braid normally starts only on the user's go; this asks whether the PM may start each next one in this order by itself as a slot frees. 0124 and 0134 are outlines: their coordinators plan them first, and in free mode the PM approves those plans unless the user wants to review them.",
+  "options": [
+    "A: yes, start each in order; the PM approves their plans",
+    "B: yes, start in order, but show me each plan",
+    "C: no, wait for my go each time"
+  ],
+  "words": "muddy candle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T12:24:27.700Z",
+      "by": "pm"
+    }
+  ]
+}
