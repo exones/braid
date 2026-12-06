@@ -7,8 +7,8 @@ limit: 1
 state: running
 hold: ""
 
-next: "0132 to the end: D, J, the second early PR (PM checks, merges, installs), then E to H and the final PR; then P5 · 0086 resumes: fresh session from its hand-off (silly-camel-jr63, replanned 0086/L, K, G, H, I) that rereads the skills and rechecks K, G, H, I against them (the skills changed a lot since its plan; the user: \"finish 132 completely. When finished go to 86\"). Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due"
-digest: "01:05 · 0132 in free mode until 10:00 (PM decides and merges) · 1 running · #500 waits for the user"
+next: "P5 · 0086 running (fresh session from its hand-off; 0086/L merges main first, then K, G, H, I; final PR the user's merge after 11:00Z). Sprinter 0140 (metrics date and display fixes) running, merge the user's. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
+digest: "07:30 · 0132 done (merged b59feb19) · 0086 running · sprinter 0140 · PM decided overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -62,7 +62,7 @@ rows:
   - P49 | 0126 | Experiment runner skill (braid-experimenter) | done
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
-  - P52 | 0132 | Metrics: what the work costs and how it flows | running
+  - P52 | 0132 | Metrics: what the work costs and how it flows | done
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | planned
   - P55 | 0135 | Work at the pace of the usage | running
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 07:30Z: 0132 merged into main by its coordinator on the PM's go (#508, b59feb19); installed from main, braid clean (coord-0132 kept: outside the braid worktree folder). 0086 resumed on the board and its coordinator sent the fresh session (the PM's Go). Fast lane 0140 (Metrics: whole days, the named until day, Control on a phone) created from the six #508 findings; sprinter launched.
 - 2026-12-06 07:20Z: #508 live check passed (metrics equal hand SQL, page equals stats, Control equals compare, baselines leave the trace untouched, tracing off identical to main). PM answered rainy-chair-wjdm A (free mode): the coordinator merges #508 at f412aad6. Found, not blocking, for a fast-lane fix after the merge: compare counts today as a whole day; --until drops the named day against the docs; Control at phone width; factor outside its spread; "( flows)" id tail; codex compare tile 0.00%.
 - 2026-12-06: 0132 final PR #508 handed over at f412aad6 (rainy-chair-wjdm): deep review not blocking, CI green. PM live checker launched. PM decision: the no-op `braid edit` printing "Nothing changed" also with tracing off stays a leftover (8clq; harmless, cheap to reverse), as recommended; afyb leftover.
 - 2026-12-06: every 0132 strand Done (H #507, 5c61bc9a). Final PR #508 (feat: 0132 Metrics) open at f412aad6, deep review and CI running; the PM live-checks it at the handover.
