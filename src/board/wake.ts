@@ -233,6 +233,9 @@ export async function pausedNow(root: string, r: Pick<Request, "id">): Promise<b
   return braid !== null && holdsOf(records, await readPlans(root).catch(() => []), new Date(), releasedIn(root)).has(braid);
 }
 
+/** Why a wake isn't recorded yet while the notice gate holds it for the thread's window. */
+const QUEUED = "queued: goes with the thread's other notices";
+
 export interface Told {
   readonly woken: boolean;
   /** Why not, when not woken. */
@@ -278,6 +281,10 @@ async function tell(t3: T3Runner, root: string, r: Request, reader: Reader, at: 
       const e = closing(now);
       const message = reader === "follower" ? followerMessage(now) : answerWakeMessage(now, e ?? { event: "answered", by: "user" });
       const out: T3Result = await t3(root, ["thread", "send", thread, message]).catch((error: unknown) => ({ status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) }));
+      if (out.queued === true) {
+        // The thread's notice window (src/board/notices.ts): nothing recorded; asked again at the next refresh.
+        return { woken: false, why: QUEUED };
+      }
       if (out.error === undefined && out.status === 0) {
         delivered.add(key);
         await mark();
@@ -342,6 +349,9 @@ export function waker(t3: T3Runner): Waker {
   /** Sends one wake; false (and a warning) when it failed. */
   const send = async (root: string, r: Request, message: string, warn: (line: string, once?: string) => void): Promise<boolean> => {
     const out = await t3(root, ["thread", "send", r.thread ?? "", message]);
+    if (out.queued === true) {
+      return false;
+    }
     if (out.error !== undefined || out.status !== 0) {
       const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
       warn(`the wake of ${r.code} (${r.id}) failed (${why}); retrying at each refresh`, `wake ${r.code}`);

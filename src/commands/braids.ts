@@ -2,6 +2,8 @@ import type { Brief } from "../braids/brief.js";
 import type { Said } from "./inbox.js";
 import { openCounts } from "../inbox/branch.js";
 import { ROLES, threadTitle, titleRepoName, type TitleRole } from "../braids/title.js";
+import { programmeOf, recordThread } from "../trace/record.js";
+import { traceRole } from "../trace/threads.js";
 import { loadKnownBraids, loadOpenBraids } from "../braids/branches.js";
 import { loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
@@ -145,21 +147,31 @@ function render(item: Item, extra: string[]): string {
 }
 
 /** `braid title <id> --role <role>`: the full thread title of an item; its name is the brief's title, exactly. */
-export function titleCommand(root: string, args: readonly string[]): string {
+export function titleCommand(root: string, args: readonly string[], home?: string): string {
   const at = args.indexOf("--role");
   const role = at === -1 ? undefined : args[at + 1];
-  const rest = args.filter((_, i) => i !== at && i !== at + 1);
-  if (rest.length !== 1 || role === undefined || !Object.hasOwn(ROLES, role)) {
-    throw new UsageError(`usage: braid title <id> --role ${Object.keys(ROLES).join("|")}`);
+  const th = args.indexOf("--thread");
+  const thread = th === -1 ? undefined : args[th + 1];
+  const rest = args.filter((_, i) => i !== at && i !== at + 1 && (th === -1 || (i !== th && i !== th + 1)));
+  if (rest.length !== 1 || role === undefined || !Object.hasOwn(ROLES, role) || (th !== -1 && (thread === undefined || thread === "" || thread.startsWith("-")))) {
+    throw new UsageError(`usage: braid title <id> --role ${Object.keys(ROLES).join("|")} [--thread <thread id>]`);
   }
   const id = normaliseId(rest[0] ?? "");
   const [number, letter] = id.split("/");
-  const braid = loadBraids(root).find((b) => b.number === number);
+  // As `braid view` reads: a braid that exists only on its braid branch (or a plan branch) has a title too.
+  const braid = loadKnownBraids(root, number).find((b) => b.number === number);
   const item = letter === undefined ? braid : braid?.strands.find((s) => s.letter === letter);
   if (item === undefined) {
     throw new UsageError(`no item ${id}`);
   }
-  return `${threadTitle(titleRepoName(root), id, role as TitleRole, item.brief.title)}
+  const repo = titleRepoName(root);
+  const title = threadTitle(repo, id, role as TitleRole, item.brief.title);
+  // With tracing on, the thread is tied by its id, else by this title (the collector matches the session's title).
+  recordThread(
+    () => ({ thread: thread ?? `title:${title}`, project: repo, programme: programmeOf(root, number ?? ""), braid: number ?? null, strand: letter ?? null, role: traceRole(role), title, tied: "title", at: Date.now() }),
+    home,
+  );
+  return `${title}
 `;
 }
 

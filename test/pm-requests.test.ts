@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -297,29 +298,29 @@ function project(pm: string = PM): string {
 
 test("braid ask --to pm stores the PM thread from the brief's PM-run line, and fails without one, opening nothing", () => {
   const root = project();
-  const out = askCommand(root, ["0001/A", "Which name?", "--to", "pm", "--kind", "decision"], { now: () => NOW });
+  const out = askCommand(root, ["--context", "Why.", "0001/A", "Which name?", "--to", "pm", "--kind", "decision"], { now: () => NOW });
   assert.match(out, /decision request to the PM opened/);
   const [r] = loadRequests(root);
   assert.equal(r.to, "pm");
   assert.equal(r.pm, PM);
-  assert.throws(() => askCommand(root, ["0002", "x", "--to", "pm"]), /needs braid 0002's brief to have a "PM-run \(thread <id>\)" line/);
-  assert.throws(() => askCommand(root, ["0001", "x", "--to", "nobody"]), /--to is user, pm or a braid number/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "0002", "x", "--to", "pm"]), /needs braid 0002's brief to have a "PM-run \(thread <id>\)" line/);
+  assert.throws(() => askCommand(root, ["--context", "Why.", "0001", "x", "--to", "nobody"]), /--to is user, pm or a braid number/);
   assert.equal(loadRequests(root).length, 1, "the refused ask opened nothing");
-  askCommand(root, ["0001", "for you", "--to", "user"], { now: () => NOW });
+  askCommand(root, ["--context", "Why.", "0001", "for you", "--to", "user"], { now: () => NOW });
   assert.equal(loadRequests(root).find((x: { id: string }) => x.id === "0001").to, undefined);
   // Real T3 ids carry `:`, `%` and `.`: any id up to the closing parenthesis is taken.
   for (const id of ["mcp:launch:aaaaaaaa11111111", "thread:delegated-task:command%3A7b2f.9", "mcp:8b23b4e6-161b-4f0c-ae32-37abd5c25d5f"]) {
     const p = project(id);
-    askCommand(p, ["0001", "x", "--to", "pm"], { now: () => NOW });
+    askCommand(p, ["--context", "Why.", "0001", "x", "--to", "pm"], { now: () => NOW });
     assert.equal(loadRequests(p)[0].pm, id);
   }
-  return assert.rejects(Promise.resolve().then(() => handoverCommand(root, ["0002", "--head", "abcdef0", "--to", "pm"], {})), /PM-run/);
+  return assert.rejects(Promise.resolve().then(() => handoverCommand(root, ["--context", "Why.", "0002", "--head", "abcdef0", "--to", "pm"], {})), /PM-run/);
 });
 
 test("braid requests shows the addressee; braid forward hands the request on once, with a note", async () => {
   const root = project();
-  askCommand(root, ["0001/A", "Which name?", "--to", "pm"], { now: () => NOW });
-  askCommand(root, ["0001", "Approve?", "--kind", "plan"], { now: () => NOW });
+  askCommand(root, ["--context", "Why.", "0001/A", "Which name?", "--to", "pm"], { now: () => NOW });
+  askCommand(root, ["--context", "Why.", "0001", "Approve?", "--kind", "plan"], { now: () => NOW });
   const list = (await requestsCommand(root, [], { now: () => NOW })) as string;
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001 {2}plan {2}0m {2}blocks 0001\/A · decide {2}Approve\?$/m);
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001\/A {2}question {2}0m {2}blocks 0001\/A · decide {2}to the PM {2}Which name\?$/m);
@@ -386,7 +387,7 @@ test("0061's limit records without `reason` still read as limits and go overdue 
 
 test("braid status shows a request to the PM and a hold", async () => {
   const root = project();
-  askCommand(root, ["0001/A", "Which name?", "--to", "pm"], { now: () => new Date(Date.now() - 3 * 60_000) });
+  askCommand(root, ["--context", "Why.", "0001/A", "Which name?", "--to", "pm"], { now: () => new Date(Date.now() - 3 * 60_000) });
   pauseCommand(root, ["0001", "--hold", "Freeze", "--thread", PM, "--by", "pm"], { now: new Date() });
   const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
   const out = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;

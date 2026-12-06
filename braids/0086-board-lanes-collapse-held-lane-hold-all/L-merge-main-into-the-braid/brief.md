@@ -38,13 +38,17 @@ Expected size: one merge commit; the resolutions themselves about 300 lines in 2
 
 ## Completion
 
-- [ ] `origin/main` is merged into the strand branch with every conflict resolved, keeping both sides' behaviour
+- [x] `origin/main` is merged into the strand branch with every conflict resolved, keeping both sides' behaviour
   Proof: `git merge-base --is-ancestor origin/main HEAD` at the PR's head; no conflict markers (`rg '^(<<<<<<<|>>>>>>>)'` finds none); report.md lists each conflicted file with its resolution; `git show --remerge-diff <merge>` is what the reviewer reads.
-- [ ] Both sides' tests pass: 0086's hold, Held lane, Hold all and limits tests and main's 0080, 0132 and 0136 tests
+- [x] Both sides' tests pass: 0086's hold, Held lane, Hold all and limits tests and main's 0080, 0132 and 0136 tests
   Proof: the worker gate's test counts in report.md's Verified section, with the test files of each side named; a failing one is fixed in this PR, not skipped.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each conflicted doc as merged (both sides kept) and names 0086/I for the rewrite.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Merge origin/main (b59feb19) into this branch, resolve every conflict keeping both sides, fix what breaks without a conflict, run the gate, report each conflicted file and wemj.

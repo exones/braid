@@ -8,6 +8,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 - Product code: strict TypeScript on Node.js `>=26.13.0 <27`, ESM, compiled to `dist/`. Automation and scripts: PowerShell 7.6+ (`pwsh`).
 - Setup is in [docs/development.md](docs/development.md). [BRAID.md](BRAID.md) holds the facts braid agents read: the gate (`npm run verify`, before every PR), the CI checks and the models.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) (`feat:`, `fix:`, `docs:`, `build:`, `test:`, `chore:`). Merge with merge commits. Don't rebase or force-push shared branches.
+- Standard npm scripts are in `package.json`. A Node test file runs on its own after a build: `npm run build`, then `node --test test/<file>`. Pester suites run through `scripts/Test-Pester.ps1`. Setup details are in [docs/development.md](docs/development.md).
 - Search with `rg`. In PowerShell, pass native command arguments as arrays and check `$LASTEXITCODE`.
 - Keep code and scripts cross-platform: CI runs on Windows and Ubuntu, and Windows-only path, line-ending or permission assumptions have broken Linux CI before.
 - New PowerShell tests are Pester 5 suites under `test/pester/` (`*.Tests.ps1`). The older hand-written fixtures under `test/fixtures/` stay until they are converted.
@@ -30,6 +31,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 - Reviewing one item's PR: [braid-reviewer](.agents/skills/braid-reviewer/SKILL.md), only in a reviewer thread a coordinator launched.
 - Answering one research question with checked evidence: [braid-researcher](.agents/skills/braid-researcher/SKILL.md), only as a researcher subagent a coordinator or worker launched, or as the method a spike worker follows.
 - Ordinary questions and small direct edits need no skill.
+- After a context compaction, if you are working under a braid skill (braid, braid-pm, braid-worker, braid-reviewer, braid-researcher, and braid-experimenter once it exists), reread that skill's SKILL.md and every reference file it tells you to read before your next action. Don't act on remembered rules.
 - Items, tiers, branches and merges: [the workflow](.agents/skills/braid/references/workflow.md).
 - Using the skills in other projects: [docs/getting-started.md](docs/getting-started.md).
 - Decisions and their reasons: [docs/decisions.md](docs/decisions.md). Later stages: [docs/roadmap.md](docs/roadmap.md).

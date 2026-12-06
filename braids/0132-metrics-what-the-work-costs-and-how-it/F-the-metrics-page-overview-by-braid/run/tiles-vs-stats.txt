@@ -1,0 +1,32 @@
+Copy of ~/.braid/trace.sqlite (VACUUM INTO), programme autonomous-dev-machine, local days 2026-11-30 to 2026-12-06 (the page's last 7 days)
+
+Coordination ratio (PM + coordinators per unit of worker usage)
+  (effective usage of pm and coordinator threads over worker threads; other roles are not in either side)
+          pm  coordinators  workers  ratio
+all  122.02M       127.50M   93.43M  2.67x
+Cache hit rate (cache read tokens over all input tokens)
+  (per-call rows only: cache_read / (input + cache_read + cache writes); 61 T3 per-turn rows are left out)
+     calls  input tokens  hit rate
+all   8696         1.63G     97.7%
+Cold re-reads (a context re-written after a gap past the cache TTL)
+  (gap > TTL (5 min, or 1 h when the call wrote the 1 h tier) and cache writes over 50k tokens; share = their effective usage over the group's; 61 T3 per-turn rows are left out)
+     calls  cold re-reads  their usage  share of usage
+all   8696             77       46.00M           12.0%
+Cost per merged strand, by tier
+  (effective usage of calls tied to the strand (all time up to the range end), over strands whose PR merged in the range; braid-level coordinator and PM usage is not split across strands)
+   strands  effective   mean  median
+L        8     34.69M  4.34M   3.45M
+M       12     36.97M  3.08M   2.64M
+S       10     17.10M  1.71M   1.60M
+== braid stats --window --by day (total)
+researcher      16       400k   0.1%  0.02 (0.02 to 0.02)
+total         8757    409.65M   100%  21.3 (16.9 to 21.7)
+Window share: 0.056 points per million effective units, quartiles 0.044 to 0.057 (the bracket in each row is that spread), from 3 stretches between 12 snapshots; unseen share 0% of the points gained (usage the database can't see); excluded: 0 with no usage seen, 0 where the percentage fell. Only Claude_Everix's own models count toward it.
+Indicative only: fewer than 5 stretches.
+
+== the page's tiles (GET /api/metrics?programme=autonomous-dev-machine)
+Effective usage: 21.3%  (409.65M effective · % of the Claude weekly window · 41% of the week gone, burn 1.00x)
+Coordination ratio: 2.67x  (PM + coordinators per unit of worker usage)
+Cache hit rate: 97.7%  (of input tokens read from cache)
+Cold re-reads: 12.0%  (of effective usage: large contexts re-read after the cache expired)
+Per merged strand: 2.96M  (mean effective usage over 30 merged; median by tier L 3.45M · M 2.64M · S 1.60M)

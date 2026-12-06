@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 // Reviewers are T3 subagents (0039): `braid review` records their child threads, the board and `braid status` count a recorded
 // running thread as the item's reviewer, and `braid clean` removes a finished child's checkout after the merge.
@@ -83,9 +85,7 @@ function repo(): { root: string; env: Record<string, string>; wt: string } {
   mkdirSync(base, { recursive: true });
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", join(base, "remote.git"));
+  configureRepo(root, { user: ["t", "t@example.com"], origin: join(base, "remote.git") });
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "init");
   git(root, "push", "-q", "origin", "main");

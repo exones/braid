@@ -58,7 +58,7 @@ export interface Programme {
   readonly need: Need | null;
   /** The PM thread's long turn (0086/J); null when it has none, or the programme is held or over. */
   readonly long: LongTurn | null;
-  /** Every open request of the programme (`pm/<slug>`), oldest first (0084/C). */
+  /** Every open request of the programme (`pm/<slug>`), newest first (0084/C). */
   readonly asks: readonly Need[];
   /** What the PM forwarded to the user from its braids (a forwarded merge handover too): the PM asking you, each opening the PM's thread. Item, lane its card would sit in, and the need. */
   readonly forwards: readonly Forward[];
@@ -72,6 +72,8 @@ export interface Programme {
   readonly seen: string | null;
   /** `plan unreadable: line 4: …`; null when the plan parsed. */
   readonly error: string | null;
+  /** The size valve's mark (src/board/valve.ts) when the PM's thread is long or its context large, or its hand-off is pending; absent otherwise. */
+  readonly valve?: string | null;
 }
 
 /** A programme's own hold as its card and Go dialog show it. */
@@ -148,7 +150,7 @@ const hhmm = (iso: string): string => new Date(iso).toLocaleTimeString("en-GB", 
  */
 export function toProgrammes(repo: string, plans: readonly PlanRead[], cards: readonly BraidCard[], t3: T3, sig: Signals, gh: { readonly status: { readonly state: string } }, alarms: Alarm[] = []): Programme[] {
   const byId = new Map(cards.map((c) => [c.id, c]));
-  const requests = (slug: string): Request[] => (sig.programmes ?? []).filter((r) => r.id === `pm/${slug}`).sort((a, b) => a.at.localeCompare(b.at));
+  const requests = (slug: string): Request[] => (sig.programmes ?? []).filter((r) => r.id === `pm/${slug}`).sort((a, b) => b.at.localeCompare(a.at));
   const live = plans.filter((p) => p.plan === null || p.plan.state === "running" || p.plan.state === "held").length;
   return plans.map((read) => programmeOf(repo, read, byId, requests(read.slug), t3, sig, gh.status.state === "ok", live === 1, alarms));
 }

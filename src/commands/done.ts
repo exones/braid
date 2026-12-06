@@ -3,8 +3,10 @@
 // merged PR, so nothing is committed on a PR's branch and its head never moves (0075/B). A strand's braid log entry
 // (`--log`) is still committed on the braid branch after its merge. Every refusal names the condition that failed,
 // and nothing is written before all checks pass.
+import { markNoChange } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
 import { join } from "node:path";
+import { checkedFrom, evidenceFrom, isChecked, reportProblem } from "../braids/evidence.js";
 import { judgedPreset, parsePreset, resolvePreset, type ResolvedPreset } from "../braids/autonomy.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
@@ -13,7 +15,7 @@ import { pausedOrHeld } from "../braids/holds.js";
 import { readPlansSync } from "../board/plans.js";
 import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
-import { loadBraids } from "../braids/store.js";
+import { fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
 import { UsageError } from "./braids.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
@@ -267,8 +269,17 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
   if (open.length > 0) {
     fail(`unticked boxes at ${pr.headRefOid.slice(0, 7)}: ${open.join("; ")}`);
   }
-  if (at(`${t.folder}/report.md`).status !== 0) {
+  const report = at(`${t.folder}/report.md`);
+  if (report.status !== 0) {
     fail(`no report.md at ${pr.headRefOid.slice(0, 7)}`);
+  }
+  const evidence = evidenceFrom(fsTree(root));
+  if (evidence.error !== null) {
+    fail(evidence.error);
+  }
+  const problem = isChecked(t.id, evidence.from) ? reportProblem(report.stdout) : null;
+  if (problem !== null) {
+    fail(`report.md at ${pr.headRefOid.slice(0, 7)} ${problem} ${checkedFrom(evidence.from)}`);
   }
   if (t.letter === null) {
     // A strand is Done once its PR merged (or by an older stored Done), as every reader sees it.
@@ -472,6 +483,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     // Merged already (on GitHub, or by a run that stopped after the merge): it is Done; record the acceptance and the log entry.
     const at = view(run, root, found.number).headRefOid;
     if (acceptedAt(root, t, at)) {
+      markNoChange();
       return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (the log entry was not written: use braid log)"}\n`;
     }
     if (log !== null) {
@@ -485,6 +497,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   // A story or a braid's final PR into main: nothing is committed on its branch, so the reviewed head is the one merged.
   if (found.state === "merged") {
     if (w.card.status === "Done") {
+      markNoChange();
       return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n`;
     }
     throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => s.status !== "Done").map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
@@ -504,6 +517,9 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const a = accepted(pr.headRefOid);
   let out = skipped;
   if (acceptedAt(root, t, pr.headRefOid)) {
+    if (!merge) {
+      markNoChange();
+    }
     out += `${t.id} is already accepted at ${pr.headRefOid}\n`;
   } else {
     out += `${t.id} accepted at ${pr.headRefOid}; the head is unchanged\n${recordAccepted(root, t, a)}${comment(run, root, pr.number, a)}`;
