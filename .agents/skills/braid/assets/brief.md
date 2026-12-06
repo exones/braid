@@ -109,7 +109,7 @@ Needs the user: <none, or per stop case `<key>: <what it is about, then what is 
 
 ## Impact
 
-- <shared piece changed>: <its users outside the item>; <what changes for them>, or the single line `none`
+- <area>: <what exactly; a shared piece with its other readers and writers and the search that found them>, or the single line `no impact outside its own code` (rules: braid-worker)
 
 ## Verified
 

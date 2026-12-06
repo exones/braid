@@ -47,17 +47,29 @@ Expected size: about 60 to 120 changed lines in 6 to 8 skill files; the skills g
 - `AGENTS.md`, the docs page and the other docs (0124/C).
 - braid-researcher and braid-experimenter, unless a spike's report needs one line on its impact.
 
+## Plan
+
+Each rule stated once, in the role that applies it; others point to it.
+
+- Rules 1 and 7 (report form, areas): braid-worker Deliver step 0 rewrites its `## Impact` clause; the template's `## Impact` line shows the form and points there.
+- Rules 2 and 3 (shared search, data care): braid-worker's **Impact** bullet becomes "Shared and data changes"; braid-reviewer's depth paragraph repeats the search independently, with a missed reader or writer added to the blocking bar.
+- Rule 4 (estimate, boxes, closing strands): braid "Plan" step 5 gets an "Impact estimate" bullet (and the docs strand works from the boxes), step 6's plan request lists it; "After the merge" gets an impacts step; the review focus names the shared piece ("Accept and hand over" step 1); "Finish" step 2's report sums the impacts.
+- Rule 5 (routine): stated in that impacts step; stop-cases' `scope` row excepts impact boxes; braid-pm's `PM-run` line excepts them and "Answering coordinators" lists them as cheap to reverse.
+- Rule 6 (total): braid-reviewer, a final PR or story PR check, blocking when missing.
+- Proof of box 2: two fresh Sonnet subagents per skill version (branch, main) for worker and reviewer, prompts and answers in `run/`.
+- Words: baseline 18365 in the six files; the budget is +400.
+
 ## Completion
 
-- [ ] Each of the goal's rules 1 to 7 is in the skill of the role that applies it, each stated once
+- [x] Each of the goal's rules 1 to 7 is in the skill of the role that applies it, each stated once
   Proof: report.md maps each rule to the file and section that carries it (one line each), with the diff.
 - [ ] A worker or reviewer reading only its own skill knows what to write under `## Impact`, when to search for readers and writers and how to show it, and what a data change needs before real data
   Proof: one fresh subagent per role (worker, reviewer), given only that role's installed skill text from the branch and a short made-up shared-format change, writes the impact and the search it would run; their answers and the prompt in the item's `run/` folder; a known bad case (the same subagent given the skill from `main`) misses the second reader.
-- [ ] The skills grow by no more than about 400 words in all
+- [x] The skills grow by no more than about 400 words in all
   Proof: `wc -w` of every changed skill file before and after, in report.md's Verified section.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (the docs strand 0124/C does the full pass).
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

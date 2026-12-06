@@ -1,0 +1,3 @@
+## 2026-12-06 18:17Z
+
+Measured: four fresh Sonnet 5.5 subagents, each given one skill (worker or reviewer, from this branch or from main) and a fixture whose field rename has a second reader that no import reaches (a PowerShell cleanup script reading the JSON). Every one of them found the script, including both on main's skill, so the proof line's known bad case did not happen: the fixture does not show that the new search text is needed. What does differ: with the branch's skill the worker writes `## Impact` by area and gives the data-change steps (report-only analysis, test file, dry run equals real run, user's go). Main's worker does neither. Details in run/skill-proof.md.

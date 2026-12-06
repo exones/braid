@@ -64,7 +64,7 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 4. **The exception line**, verbatim in every PM-run braid:
 
    ```text
-   PM-run (thread <your thread id>): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+   PM-run (thread <your thread id>): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes, except impact boxes, which the PM decides; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
    ```
 
    The `## Autonomy` line doesn't change the preset's `merge:`; the front-matter key does. So every ask reaches you first and strands merge without the user; stories and final PRs merge once your live check passed, unless the project's `AGENTS.md` keeps `main` the user's: then they stay `ready to merge` for the digest, and your go is never a merge into `main`.
@@ -87,7 +87,7 @@ A coordinator's open request (plan approval, a handover, a decision, a stop case
 
 **The test is the cost of reversing the decision.**
 
-- **Cheap to reverse: you decide.** A UI change, rewriting a function, a module's internal shape, a library swap behind one interface, a plan's strands, wording, a fix round, a sweep.
+- **Cheap to reverse: you decide.** A UI change, rewriting a function, a module's internal shape, a library swap behind one interface, a plan's strands, an impact box, wording, a fix round, a sweep.
 - **Expensive to reverse: the user decides.** The platform or technology (for example .NET versus Rust), the form of the product (for example web app or VS Code extension), a contract between braids (a file format, an API, a CLI another braid uses), anything irreversible outside the repository (publishing, deploying, sending), security, and data loss.
 - **Unsure:** ask the user.
 
