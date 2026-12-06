@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "P5 · 0086 running (fresh session from its hand-off; 0086/L merges main first, then K, G, H, I; final PR the user's merge after 11:00Z). 0140 #509 (metrics date and display fixes) ready, waits for the user's merge (brown-guitar-nwrt). Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
-digest: "07:30 · 0132 done (merged b59feb19) · 0086 running · sprinter 0140 · PM decided overnight"
+digest: "08:45 · 0132 done · 0086 running · #509 waits for the user · 8 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
