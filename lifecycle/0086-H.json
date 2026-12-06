@@ -1,0 +1,11 @@
+{
+  "id": "0086/H",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T10:21:52.582Z",
+      "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+      "branch": "braid/0086/H-skills-holds-that-hold-finishing-a"
+    }
+  ]
+}
