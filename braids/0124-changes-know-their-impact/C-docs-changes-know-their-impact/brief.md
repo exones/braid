@@ -38,15 +38,26 @@ Expected size: about 150 to 250 lines in 6 to 10 files.
 
 ## Completion
 
-- [ ] `docs/agents-md.md` holds the checklist, each line with why braid needs it and the skill or doc that relies on it, including `## Impact areas`
+- [x] `docs/agents-md.md` holds the checklist, each line with why braid needs it and the skill or doc that relies on it, including `## Impact areas`
   Proof: the page in the PR; report.md lists each checklist line with the file and section that reads it.
-- [ ] braid's own `AGENTS.md` follows the checklist, with an `## Impact areas` section
+- [x] braid's own `AGENTS.md` follows the checklist, with an `## Impact areas` section
   Proof: report.md holds the checklist against `AGENTS.md`, line by line: present before, added, or not applicable and why.
-- [ ] Docs from BRAID.md `docs` brought up to date as a whole for everything the braid changed, from its first strand: overview and README, getting started, roadmap status, the decisions record, help text
+- [x] Docs from BRAID.md `docs` brought up to date as a whole for everything the braid changed, from its first strand: overview and README, getting started, roadmap status, the decisions record, help text
   Proof: report.md lists each doc in `docs.public` and `docs.internal` as updated or unchanged, with why.
-- [ ] The impact boxes the braid added after its strands merged are covered, each named in report.md with where it is handled
+- [x] The impact boxes the braid added after its strands merged are covered, each named in report.md with where it is handled
   Proof: report.md maps each box from the braid's log to its change, or says there are none.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `docs/agents-md.md` (new): the checklist, one line per thing braid relies on in a project's `AGENTS.md`, each with why, the skill or doc that reads it and a short example; ends with `## Impact areas` and its default; braid's own `AGENTS.md` as the example.
+2. `AGENTS.md`: held against the checklist; add `## Impact areas` (components, data, install, upgrade, docs, client communication); nothing else changes.
+3. `docs/getting-started.md`: the "will later add" line points at the new page; the `evidence-from` bullet says a later value also raises the `## Impact` cutoff; a short paragraph on impact per strand.
+4. `README.md`: the docs table gets the new page; one "What braid does" bullet on impact.
+5. `docs/autonomy.md`: `careful` and `steady` scope lines get the impact-box exception, said as the skills' rule (the stop cases), not the preset text; a note that the preset's own row still reads "a Completion box changes".
+6. `docs/braids-format.md`: the report's `## Impact` section in `report.md`.
+7. `docs/decisions.md`: D0124.2 to D0124.4 for the user's rules of 2026-12-04 and the planning decisions; `docs/roadmap.md`: a built line for 0124.
+8. Report: each doc listed as updated or unchanged; the checklist against `AGENTS.md`; the impact boxes from the braid's log. Gate: `npm run verify` (docs only).

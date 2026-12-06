@@ -83,7 +83,7 @@ That check, and [`braid accept`'s on the report](#reportmd), apply to braids num
 
 ## report.md
 
-`report.md` says what changed, why, the validation and what is open, then the `Decisions:`, `For later items:` and `Needs the user:` lines, then two sections with exactly these level-two headings:
+`report.md` says what changed, why, the validation and what is open, then the `Decisions:`, `For later items:` and `Needs the user:` lines, then `## Impact`: a bullet per area the change affects beyond its own code, `- <area>: <what exactly>`, a shared piece with its other readers and writers and the search that found them, or the single line `no impact outside its own code`. The areas are the project's (`## Impact areas` in its `AGENTS.md`, [the checklist](agents-md.md#impact-areas)), else affected components, data, install, upgrade, docs, client communication. A goal's own report holds the braid's total there instead: each strand's impacts, handled or a follow-up with its owner. `braid check` checks only that a strand's or story's section is there and not empty ([the cutoff](#completion-boxes-and-proof-lines)). Then two sections with exactly these level-two headings:
 
 - `## Verified`: a bullet `- <claim>: <where the proof is>` per claim: a log entry by its label and date, a file under the item's `run/` folder, a CI check, or a command and its output.
 - `## Assumed or not checked`: a bullet per claim not measured (`assumed:` or `inferred:` with why), or the single line `none`.
