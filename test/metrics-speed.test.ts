@@ -293,8 +293,31 @@ test("warming keeps the answer of the page's first request ready, and it is the 
   const home = join(scratch, "warm-answer");
   writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
   const now = new Date("2026-12-07T15:00:00");
+  metrics.kept("/api/metrics?days=14", false, () => 1, now.getTime() - 1_000);
   metrics.warmMetrics(home, now);
   const asked = metrics.kept<Record<string, any>>("/api/metrics?days=7", false, () => assert.fail("the request computed instead of finding the warmed answer"), now.getTime() + 1_000);
   assert.deepEqual(asked, metrics.metricsView(null, 7, home, now, { provider: null, compare: false }));
   assert.ok(asked.days.some((d: { total: number }) => d.total > 0), "the answer has the fixture's usage");
+});
+
+test("the warming stops when nobody has used the page for 5 minutes, and starts again with the next request", () => {
+  const f = limitsFixture("warm-idle");
+  f.db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES ('t', 'braid', 'prog-i', '0001', 'A', 'worker', 'claude', 't', 'launch', 1, 1)").run();
+  f.db.prepare("UPDATE calls SET thread = 't'").run();
+  f.db.close();
+  const home = join(scratch, "warm-idle");
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const key = "/api/metrics?days=7";
+  const used = new Date("2026-12-09T15:00:00");
+  metrics.kept("/api/metrics?days=30", false, () => 1, used.getTime());
+  // 5 minutes later with no request in between: the warm tick leaves the answer alone
+  const later = new Date(used.getTime() + 300_000);
+  metrics.warmMetrics(home, later);
+  let computed = 0;
+  metrics.kept(key, false, () => { computed += 1; return { itemsPending: true }; }, later.getTime());
+  assert.equal(computed, 1, "an idle board kept nothing ready");
+  // a request, then a tick: the answer is ready for the next one
+  metrics.kept("/api/metrics?days=30", false, () => 1, later.getTime() + 1_000);
+  metrics.warmMetrics(home, new Date(later.getTime() + 2_000));
+  metrics.kept(key, false, () => assert.fail("the answer was not kept ready while the page is in use"), later.getTime() + 3_000);
 });

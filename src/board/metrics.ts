@@ -22,8 +22,12 @@ export function answerKey(path: string, params: URLSearchParams): string {
 }
 
 const answers = new Map<string, { at: number; value: unknown }>();
+/** When a page request last came (any `kept` call): the board warms the page's reads only while someone uses it. */
+let usedAt = Number.NEGATIVE_INFINITY;
+const IN_USE_MS = 300_000;
 /** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). */
 export function kept<T>(key: string, fresh: boolean, compute: () => T, now: number = Date.now()): T {
+  usedAt = now;
   const had = answers.get(key);
   if (!fresh && had !== undefined && now - had.at < 20_000) {
     return had.value as T;
@@ -84,8 +88,12 @@ let warmedFor: string | null = null;
 const DEFAULT_KEY = answerKey("/api/metrics", new URLSearchParams("days=7"));
 const ANSWER_REFRESH_MS = 10_000;
 
-/** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
+/** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) while the page is in use (a request in the last 5 minutes), when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
 export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
+  // Nobody has asked for a page in the last 5 minutes (or since the board started): nothing is read for it, the next request pays as a cold one.
+  if (now.getTime() - usedAt >= IN_USE_MS) {
+    return;
+  }
   try {
     reading(home, () => undefined, (db) => {
       const fingerprint = dataFingerprint(db);
