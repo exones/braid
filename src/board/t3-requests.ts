@@ -50,7 +50,7 @@ export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly Pl
   }
   const iso = at.toISOString();
   return [...(t3.waiting?.values() ?? [])].flatMap((w) => {
-    if (!openBraid(cards, w.item)) {
+    if (!openBraid(cards, w.item) || t3.unread?.has(w.thread) === true) {
       return [];
     }
     const who = whoLine(w, cards, plans);
@@ -66,11 +66,11 @@ export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly Pl
 
 /**
  * How an open T3 request ends now: `met` once T3 no longer shows its prompt. Null while it does, while it can't be told (T3
- * unread; signed out, a question can't be told from an approval), and for any other request.
+ * unread, or this thread's read failed; signed out, a question can't be told from an approval), and for any other request.
  */
 export function t3Ending(r: Pick<Request, "doneWhen">, t3: T3): Ending | null {
   const done = t3DoneOf(r.doneWhen);
-  if (done === null || t3.status.state !== "ok" || t3.waiting === undefined) {
+  if (done === null || t3.status.state !== "ok" || t3.waiting === undefined || t3.unread?.has(done.thread) === true) {
     return null;
   }
   const w = t3.waiting.get(done.thread);

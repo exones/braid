@@ -25,3 +25,11 @@ Found: the signed-in read cannot tell a thread whose `show` failed from one that
 ## 2026-12-06 09:38Z
 
 Measured: the gate after merging the braid branch (0086/G in) ran every test, not the chosen set: the shell line building the -Tests list failed (a sed quoting error), so -Tests went in empty and the picker took every test (a shared file changed). 1362 tests, 1361 pass, 0 fail, 1 skipped, 696 s, docs-gate passed. Against BRAID.md (no full suite locally), but green and a superset; not rerun. The run before the merge, on the chosen 78 files, had 2 fails (the thread-send allow-list and the demo reasons test), both fixed and rerun green (44/44).
+
+## 2026-12-06 09:50Z
+
+Fixed: the review's blocking finding on PR #512 (a failed read of one thread churned requests, pushes and PM lines). The snapshot gains `unread`, the threads whose read failed (CLI: `thread show` failed; MCP: `t3_thread_read` failed or the thread's pending requests couldn't be read); `t3Ending` returns null and `wantedOf` asks nothing for them, so their requests stay untouched. Test: "a thread whose read failed keeps its requests as they are". Cost: signed out, a thread `thread show` keeps failing for keeps its request until dismissed (the CLI can't tell "unknown" from "failed").
+
+## 2026-12-06 10:05Z
+
+Measured: the gate after the fix again ran every test, not the 18 chosen files: the same sed quoting error in the shell line left -Tests empty. 1363 tests, 1362 pass, 0 fail, 1 skipped, 697 s, docs-gate passed. Green and a superset; not rerun.

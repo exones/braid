@@ -242,6 +242,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
     const infos = new Map<string, Info>();
     /** Threads to read at the next refresh: named by an event, or gone from a list. */
     let dirty = new Set<string>();
+    /** The threads whose `t3_thread_read` failed in the read under way: the board keeps their T3 requests as they are (0086/K). */
+    let failed = new Set<string>();
     /** The threads that worked at the last refresh. */
     let worked = new Set<string>();
     let fullAt = -Infinity;
@@ -302,6 +304,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
         if (error instanceof McpError && error.kind === "error") {
           items.delete(thread);
           infos.delete(thread);
+          failed.add(thread);
           return;
         }
         throw error;
@@ -327,6 +330,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
       const all = new Map((await live(LIVE_SHARE_MS, count)).flatMap((t) => (idOf(t) === null ? [] : [[idOf(t) as string, t] as const])));
       const asked = dirty;
       dirty = new Set(); // what an event names while this read runs is read by the next one
+      failed = new Set();
       try {
         await fullList(client, id);
         // What the full list wants verified, and events that came meanwhile, are read now.
@@ -390,6 +394,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
               activeRun: str(detail?.["activeRunId"]),
               runStartedAt: infos.get(thread)?.startedAt ?? null,
               questions: infos.get(thread)?.questions ?? null,
+              // Its read failed now, or its pending questions couldn't be read (signed in, T3 gives them unless that fails).
+              unread: failed.has(thread) || (typeof pending === "number" && pending > 0 && infos.get(thread)?.questions === null),
             };
           },
           ask: (records) => records,

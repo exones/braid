@@ -204,6 +204,46 @@ test("the PM of a PM-run braid is woken once per request, not while the braid is
   assert.equal(w2.sent.length, 0);
 });
 
+test("a thread whose read failed keeps its requests as they are: none met, none reopened, no new push, no second FYI", async () => {
+  // What the reads say of a failed thread: signed out, a failed `thread show`; signed in, its pending requests unreadable.
+  const p = project();
+  after(() => rmSync(p.root, { recursive: true, force: true }));
+  const failing = (_root: string, args: readonly string[]) => (args[1] === "show" && args[2] === "t-both" ? Promise.resolve({ status: 1, stdout: "", stderr: "timed out" }) : cliRunner(p.threads)(_root, args));
+  const out = await readT3(p.root, { run: failing });
+  assert.deepEqual([...(out.unread ?? [])], ["t-both"]);
+  assert.deepEqual([...out.waiting.keys()], ["t-approve"], "the failed thread isn't read as waiting");
+  assert.equal((await readT3(p.root, { run: cliRunner(p.threads) })).unread, undefined, "every read good: no unread");
+  const mock = await startT3Mock();
+  after(() => mock.close());
+  mock.switches.world = { projects: [{ id: PROJECT, title: "app", workspaceRoot: p.root }], threads: p.threads.map((t) => (t.threadId === "t-both" ? { ...t, questionsFail: true } : t)) };
+  const hub = boardT3({ client: () => mcpClient(mock.url, () => MOCK_TOKEN, { timeoutMs: 5_000 }), now: () => NOW.getTime(), warn });
+  const signedIn = await hub.project(p.root).read(() => readT3(p.root, { run: cliRunner(p.threads) }));
+  assert.deepEqual([...(signedIn.unread ?? [])], ["t-both"]);
+  assert.deepEqual(T3R.wantedOf(signedIn, [card("0001", "In Progress", [card("0001/A"), card("0001/B")])], [], NOW).map((r: any) => r.doneWhen), ["t3:t-approve"], "nothing is asked for the unread thread");
+
+  // The step: two threads wait; one thread's read then fails, the other's prompt is cleared.
+  const w = world();
+  const plans = [planRead("shop", "0001")];
+  const s = sender();
+  const both = t3With(waiting("t-a", "0001/A", 2, [{ id: "q-1", text: "Ship it?" }]), waiting("t-b", "0001/B", 1, []));
+  await T3R.t3Requests(s.t3)({ root: w.root, good: good(both, { plans }) }, NOW, warn);
+  const before = openT3(w.root).map((r: any) => [r.code, r.doneWhen, r.at]).sort();
+  assert.equal(before.length, 3);
+  assert.equal(s.sent.length, 3, "the PM told once per request");
+  const blip = { ...t3With(waiting("t-b", "0001/B", 1, [])), unread: new Set(["t-a"]) };
+  for (const at of [later(30), later(60)]) {
+    await T3R.t3Requests(s.t3)({ root: w.root, good: good(blip, { plans }) }, at, warn);
+  }
+  // The read is good again: the same requests, so the same pushes (one per request code), and no second FYI.
+  await T3R.t3Requests(s.t3)({ root: w.root, good: good(both, { plans }) }, later(90), warn);
+  assert.deepEqual(openT3(w.root).map((r: any) => [r.code, r.doneWhen, r.at]).sort(), before, "kept: none met, none reopened");
+  assert.equal(Rec.loadRecord(w.root).requests.filter((r: any) => Rec.isT3Request(r)).length, 3, "no request written besides them");
+  assert.equal(s.sent.length, 3, "no second FYI to the PM");
+  // The unread thread's prompt is gone at a good read: met then, as before.
+  await T3R.t3Requests(s.t3)({ root: w.root, good: good(t3With(waiting("t-b", "0001/B", 1, [])), { plans }) }, later(120), warn);
+  assert.deepEqual(openT3(w.root).map((r: any) => r.doneWhen), ["t3:t-b"]);
+});
+
 // --- The reader as it is on main tolerates the new "done when" ---
 
 test("an older reader: the record with T3 requests reads, the other requests read unchanged, and no T3 request is ever met by the condition check", () => {

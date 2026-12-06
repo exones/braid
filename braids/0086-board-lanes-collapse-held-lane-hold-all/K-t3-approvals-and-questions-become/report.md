@@ -18,6 +18,7 @@
   - The card's need shows the text plainly with that link, replacing the generic "An agent asked a question".
   - The programme card: "The PM needs you: a worker of 0089 waits for your approval in T3 (35m)" (`pmNeedsYou`).
   - The phone programmes strip's "N needs you" now reads `needsYouCount`, the same function as the Needs You lane header.
+- **A failed read of one thread** (review of PR #512): the snapshot's `unread` names the threads whose read failed (`thread show` or `t3_thread_read`, or, signed in, their pending requests). Their requests are neither met nor reopened, so no new push or PM line comes of a blip (log `Fixed:`).
 - **Pushes:** unchanged code. A T3 request is a request to the user, so `pushesOf` gives one push per request whose Thread button opens the waiting thread (tested).
 - **Demo:** two T3 requests in `demoShown`: 0009/B's worker, and 0006's coordinator under inbox-sweep for the programme line.
 
@@ -27,13 +28,14 @@ A worker sat about 5 hours on a T3 permission prompt while the only sign was a N
 
 ## Validation
 
-- New `test/board-t3-requests.test.ts` (10 tests):
+- New `test/board-t3-requests.test.ts` (11 tests):
   - the mock T3 signed in and the CLI signed out;
   - the fields, the Done-braid skip and the wording;
   - `t3Ending`;
   - one request across two refreshes and a restart, then met, then reopened on a new prompt;
   - T3 unread;
   - the PM woken once, not while held, and nobody woken on close;
+  - a thread whose read failed (signed out and in): `unread`, nothing asked for it, its requests kept with the same codes (so the same pushes), no second FYI, met at the next good read without the prompt;
   - the older reader;
   - the demo board's group, need, programme line and push;
   - `pmNeedsYou`;
@@ -61,10 +63,10 @@ A worker sat about 5 hours on a T3 permission prompt while the only sign was a N
 
 ## Anything open
 
-- **A failed per-thread read.** Signed in or out, a thread whose `show` failed in one read looks the same as one that stopped waiting. Its request would be met and a new one opened at the next good read (log `Found:`).
+- **A thread T3 stops knowing, signed out.** `thread show` fails the same way for a thread T3 doesn't know as for a failed read, so such a thread's request is kept (as a failed read's is) until the user dismisses it. Signed in, T3 says "not found" for one read, and the next read closes it once the thread is no longer listed.
 - **Unrecorded children.** A delegated child that nobody recorded with `braid launch` or `braid review` isn't read, as before (the board can't place it).
 - **A dismissed T3 request.** It is closed, and reopens at the next refresh while T3 still shows the prompt. The panel offers no Dismiss for it; `braid answer --dismiss` still can.
-- **The gate ran every test.** The last gate run went over every test instead of the chosen set: a quoting error in my shell line passed an empty `-Tests`. It was green; see Verified.
+- **The gate ran every test, twice.** Both gate runs after the merge went over every test instead of the chosen set: a quoting error in my shell line passed an empty `-Tests`. It was green; see Verified.
 
 For later items: when T3 lists approvals (sent T3 a missing-capability report), add the command to the context and split approvals from questions signed out.
 
@@ -80,7 +82,7 @@ Needs the user: none
   - The Needs You lane header and the phone programmes strip both read `needsYouCount`. The strip's "N needs you" now counts Needs You braids instead of programmes; the desktop Programmes panel's section count is unchanged.
   - `AskingLink` takes `t3` for the "Open the thread in T3 ↗" label.
 - **`src/notify/message.ts`**: not changed. A T3 request pushes like any request to the user, with only a Thread button.
-- **`src/board/t3.ts`, `src/board/t3-mcp.ts`**: the snapshot gains `waiting`; signed in, a thread with `pendingRequestCount > 0` costs one `t3_pending_request` list call per read, plus one read call per question.
+- **`src/board/t3.ts`, `src/board/t3-mcp.ts`**: the snapshot gains `waiting` and `unread` (absent when every read was good), and `Where` an optional `unread`; signed in, a thread with `pendingRequestCount > 0` costs one `t3_pending_request` list call per read, plus one read call per question.
 - **`src/board/question-list.ts`**: `RANKS` gains `t3` (between `escalated` and `stops`), plus `T3_GROUP`, `OPEN_IN_T3`, `laneCards` and `needsYouCount`.
 - **`src/board/marks.ts`** `leadOf`: also knows "The PM needs you:" and a T3 need's "Waits in T3:".
 
@@ -88,13 +90,14 @@ Needs the user: none
 
 - What T3 gives, signed in and out: log `Found:` 2026-12-06 (`t3_pending_request {action: list}` → `{"requestIds":[]}`, its description "approvals are not listed"; `t3 thread show --json` keys).
 - An older braid never meets a `t3:` request: log `Found:` 2026-12-06, plus `git diff origin/main -- src/braids/requests.ts` (45 additions, 1 changed comment line), plus test "an older reader".
-- One request per prompt across refreshes and a restart, met when cleared, the PM woken once: `test/board-t3-requests.test.ts`, 10/10 pass (`node --test test/board-t3-requests.test.ts`).
+- One request per prompt across refreshes and a restart, met when cleared, the PM woken once, a failed thread read kept: `test/board-t3-requests.test.ts` and `test/board-t3-mcp.test.ts`, 18/18 pass after the fix.
 - Shows in the group, Needs You, the programme card; one push with a Thread button to the waiting thread: the same test file ("the demo board …"), and `run/demo-board-t3-requests.png` and `run/demo-programme-pm-needs-you.png`.
 - The banner and the lane count read one function and agree on a mixed set: test "the banner and the Needs You lane …".
 - braid never approves or answers in T3: the board's T3 calls in the diff are `t3_pending_request` with `list` and `read` only (asserted in the first test), and `thread send` to the PM only (the fake runner asserts only `thread send` is called).
 - The gate:
   - The run on the chosen 78 test files (every test importing a changed module) had 2 fails, both fixed and rerun: 44/44 pass.
   - After merging the braid branch (0086/G), `npm run verify -- -Tests ""` (an empty list by mistake, so the picker's every-test set): exit 0, docs-gate passed, 1362 tests, 1361 pass, 0 fail, 1 skipped, 696 s. Log `Measured:` 2026-12-06.
+  - After the review fix, the same mistake again (every test): exit 0, docs-gate passed, 1363 tests, 1362 pass, 0 fail, 1 skipped, 697 s. Log `Measured:` 2026-12-06 10:05Z.
 
 ## Assumed or not checked
 
