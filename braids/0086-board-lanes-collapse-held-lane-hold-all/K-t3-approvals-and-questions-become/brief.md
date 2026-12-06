@@ -55,6 +55,21 @@ Expected size: about 500 lines in 12 files, tests included.
 - Approving or answering from braid or the board.
 - Interrupting threads (0080/E does it on a hold).
 
+## Plan
+
+Stopped at step 1, as the Change section says: T3 shows approvals only as a count, both signed in and signed out. Waiting for the coordinator's choice before building.
+
+What T3 gives (2026-12-06, log `Found:`):
+- Signed out (`t3` CLI): `t3 thread show --json` gives `pendingRequestCount` only. No CLI command lists pending requests.
+- Signed in (MCP): `t3_pending_request list` lists question ids only; its own description says "approvals are not listed". `read` gives one question by id (not observed: nothing was pending). `t3_thread_read` gives `pendingRequestCount` only. Not checked: whether the board's sign-in session may call `t3_pending_request`.
+- So signed out, approvals and questions can't be told apart. Signed in, approvals = count minus listed questions; an approval has no id, no command and no time.
+
+Proposed build once a form is chosen (option A in the report to the coordinator):
+1. `src/board/t3.ts`/`t3-mcp.ts`: per working thread of an open braid (worker, recorded child, coordinator, delegated child), the pending count, plus question ids and text signed in.
+2. The acting board files one `kind: action` request per pending prompt with the new `doneWhen` form, keyed so a refresh or restart finds the open one instead of filing again; `wake.ts` marks it `met` when T3 no longer shows the prompt.
+3. Model and web: group "Waits for your approval in T3", replacing the generic "An agent asked a question" need; banner and Needs You count from one function; programme card line; PM wake; one push with a Thread button.
+4. Tests on a mock T3 (both reads), the old-reader test, docs.
+
 ## Completion
 
 - [ ] Each pending T3 approval or question of a thread of an open braid becomes one "approve in T3" or "answer in T3" request with the text, who, context and "Open the thread in T3" link above, and closes by itself when T3 clears it
