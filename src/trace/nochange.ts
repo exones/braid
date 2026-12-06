@@ -9,3 +9,8 @@ export function markNoChange(): void {
 
 /** Whether the command that ran marked itself a no-op. */
 export const changedNothing = (): boolean => none;
+
+/** Clears the mark (a test running several commands in one process). */
+export function clearNoChange(): void {
+  none = false;
+}

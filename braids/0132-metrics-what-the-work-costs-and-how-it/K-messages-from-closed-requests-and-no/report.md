@@ -3,7 +3,7 @@
 ## What changed
 
 - `src/trace/messages.ts`: `safeRequests` reads `loadRecord` (open and closed requests), so answers, forwards and withdrawals become message rows (a `withdrawn` event is a new `report` row from the asker to whoever the request was put to). `classify` splits `other` by shape into the existing kinds: task briefs to sub-agents are `handoff`, lines led by a braid id are `report`, "From the <x> PM" and PM news are `answer`.
-- `src/trace/events.ts`, `src/cli.ts`: no event for a refused command (non-zero exit; a red `gate` or `ci-wait` keeps its event, its exit is its result) or one that marked itself a no-op: `markNoChange()` (new `src/trace/nochange.ts`), called by `resume` and `forward` when they change nothing, by `answer`/`withdraw` when no open request matches, and by `accept` when the item is already accepted or Done. Nothing is read from a command's output. `answer`, `withdraw` and `forward` take braid and strand from the request record their name resolves to (`requestItemOf`).
+- `src/trace/events.ts`, `src/cli.ts`: no event for a refused command (non-zero exit; a red `gate` or `ci-wait` keeps its event, its exit is its result) or one that marked itself a no-op: `markNoChange()` (new `src/trace/nochange.ts`), called by `resume` and `forward` when they change nothing, by `answer`/`withdraw` when no open request matches, and by `accept` when the item is already accepted or Done (not when `--merge` still merges). Nothing is read from a command's output. `answer`, `withdraw` and `forward` take braid and strand from the request record their name resolves to (`requestItemOf`).
 - `docs/cli.md`, `README.md` (tracing bullet) and the help text (`trace on` line in `src/cli.ts`): events are for commands that change state; refused and no-op commands write none. `requestItemOf` tries every non-flag argument, so flags before the name work.
 
 ## Why
@@ -30,7 +30,7 @@ For later items: none. Needs the user: none.
 
 ## Verified
 
-- Gate: `npm run verify -- -Tests <12 files>`: exit 0, 129 tests, 128 pass, 0 fail (1 skipped), 4m49s (13 files, after the review round); log `~/.braid/artifacts/agento/0132/K-gate2.log`.
+- Gate: `npm run verify -- -Tests <12 files>`: exit 0, 129 tests, 128 pass, 0 fail (1 skipped), 4m49s (13 files, after the review round); log `~/.braid/artifacts/agento/0132/K-gate2.log`. After the second review round: 7 files (done, done-merge, done-date, trace-events, pauses, requests-answer, cli), 67 tests, 67 pass, log `K-gate3.log`.
 - Live, copy of the user's trace database (temporary HOME, real T3 database read-only), messages since 2026-12-04: before 1066 rows, `other` 567 (53%), request channel 5 rows, 0 answers; after `trace collect --since 2026-12-04`: 1194 rows, `other` 96 (8%), request channel answer 30, ask 40, report 20 (withdrawals). Log entry `Measured:` 2026-12-06.
 - Live events: `ask 9999`, `forward no-such-name`, `edit 9999` (exit 1) and `resume 0132` (exit 0, "nothing changed") wrote no event on the copy.
 

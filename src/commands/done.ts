@@ -516,7 +516,9 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const a = accepted(pr.headRefOid);
   let out = skipped;
   if (acceptedAt(root, t, pr.headRefOid)) {
-    markNoChange();
+    if (!merge) {
+      markNoChange();
+    }
     out += `${t.id} is already accepted at ${pr.headRefOid}\n`;
   } else {
     out += `${t.id} accepted at ${pr.headRefOid}; the head is unchanged\n${recordAccepted(root, t, a)}${comment(run, root, pr.number, a)}`;
