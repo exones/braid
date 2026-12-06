@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "P5 · 0086 running (fresh session from its hand-off; 0086/L merges main first, then K, G, H, I; final PR the user's merge after 11:00Z). 0140 #509 (metrics date and display fixes) ready, waits for the user's merge (brown-guitar-nwrt). Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
-digest: "08:45 · 0132 done · 0086 running · #509 waits for the user · 8 PM decisions overnight"
+digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 10:40Z: 0086/H (skills) PR #513 into the braid branch at 60ff4b01, three review rounds, clean, CI green; skills 19,665 → 19,662 words in 10 files; absorbed: braid resume sends the go texts. Skills are the user's merge: PM forwarded giant-window-fth3 with "recommend A". 0086/I goes on.
 - 2026-12-06: 0086/K (T3 approvals and questions become requests, option A) merged into the braid branch (#512, a751af33; idea cs7q). 0086/H (skills) running; its PR changes skills, so the user merges it; then I, the final PR.
 - 2026-12-06: 0086/G (Finishing a programme) merged into the braid branch (#511, 7b62595f): a programme closes with one request for pm/<slug> (key programme-close, answer Close); row states from the braids' lanes. 0086/K building option A; then H, I, the final PR.
 - 2026-12-06 08:45Z: PM decided gentle-violin-4jae (0086/K, scope and data) A: build on what T3 gives now (approvals per thread as a count, questions by id when signed in, neutral text signed out; doneWhen t3:<thread> and t3:<thread>/<request>, no new field), because it catches the 5-hour permission-prompt case today and is additive. 0086/G running meanwhile; K resumes after G's PR is open.
