@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-06T20:39:39.931Z",
       "reason": "PM live check running; then forwarded to the user for the merge (skill files)"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-06T20:34:31.764Z",
+      "by": "pm",
+      "text": "live check passed with notes · merge PR #525 at 1f83c91c (skills and AGENTS.md: the user's merge)"
     }
   ]
 }
