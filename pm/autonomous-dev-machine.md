@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-06 (real UTC): PM decided thirsty-potato-7ij6 (0141 warm open) A: count the board's kept answer (20x as the user sees it), on condition cold is measured without it and still >=10x, warming only while the board is used if small (else cost recorded + leftover), feed-refresh stalls a leftover.
 - 2026-12-06 (real UTC): the user approved the 0134 Sprinters mockup (wooden-candle-u22x A, icon 🏃).
 - 2026-12-06 (real UTC): the user approved 0134's plan (clever-panda-kv5w A): one story, tier L, ui (mockup first). Plan fc2409b7 pushed; opus worker launched.
 - 2026-12-06 (real UTC): the SFIL PM passed the 0124 skill news to its running coordinators (0019, 0023, 0056) and the 0066 sprinter; it has no hand-trial findings either (the trial report never existed); everix's AGENTS.md ## Impact areas waits for the user there (the default list applies meanwhile).
