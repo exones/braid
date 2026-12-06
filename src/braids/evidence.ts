@@ -6,6 +6,9 @@ import type { Tree } from "./store.js";
 /** The first braid number the checks apply to, unless BRAID.md's `evidence-from` names another. */
 export const EVIDENCE_FROM = "0091";
 
+/** The first braid number whose reports must have an `## Impact` section (D0124.1); a later `evidence-from` moves it up. */
+export const IMPACT_FROM = "0124";
+
 export const REPORT_SECTIONS = ["Verified", "Assumed or not checked"] as const;
 
 /** The cutoff of this project; `error` says why BRAID.md's `evidence-from` can't be used (`from` is then the default). */
@@ -58,4 +61,24 @@ export function reportProblem(report: string): string | null {
   }
   const parts = [...(lacks.length > 0 ? [`lacks ${lacks.join(" and ")}`] : []), ...(empty.length > 0 ? [`has an empty ${empty.join(" and ")}`] : [])];
   return parts.length > 0 ? parts.join(" and ") : null;
+}
+
+/** Whether a braid's or strand's report is checked for `## Impact`: from `IMPACT_FROM`, or a later `evidence-from`. */
+export function isImpactChecked(id: string, from: string): boolean {
+  return isChecked(id, Number(from) > Number(IMPACT_FROM) ? from : IMPACT_FROM);
+}
+
+/** Why a report is checked for its impact, for the end of an error message. */
+export function impactCheckedFrom(from: string): string {
+  const cutoff = Number(from) > Number(IMPACT_FROM) ? from : IMPACT_FROM;
+  return `(checked from braid ${cutoff}; set evidence-from in BRAID.md to move the cutoff)`;
+}
+
+/** What a report lacks of its impact, `lacks ## Impact` or `has an empty ## Impact`, or null; the words aren't judged. */
+export function impactProblem(report: string): string | null {
+  const found = parseSections(report.replace(/^﻿/, "")).filter((s) => s.title === "Impact");
+  if (found.length === 0) {
+    return "lacks ## Impact";
+  }
+  return found.every((s) => s.text === "") ? "has an empty ## Impact" : null;
 }

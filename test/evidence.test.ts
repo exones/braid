@@ -153,3 +153,30 @@ test("without evidence-from, a story numbered 0091 is checked", async () => {
   w.prs.push({ number: 9, branch, base: "main", state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" });
   await assert.rejects(acceptCommand(w.root, ["0091", "--head", w.headOf(branch)], w.opts), /0091 not accepted: report\.md at [0-9a-f]{7} lacks ## Verified and ## Assumed or not checked \(checked from braid 0091;/);
 });
+
+const IMPACT_WHY = (from: string) => `(checked from braid ${from}; set evidence-from in BRAID.md to move the cutoff)`;
+const withReport = (number: string, report: string, strand = false) => ({
+  [`braids/${number}-x/brief.md`]: brief(number, "In Progress"),
+  ...(strand
+    ? { [`braids/${number}-x/A-part/brief.md`]: brief(`${number}/A`, "To Do"), [`braids/${number}-x/A-part/report.md`]: report }
+    : { [`braids/${number}-x/report.md`]: report }),
+});
+
+test("braid check reports a report without ## Impact, or an empty one, from braid 0124; a report that has it, below the cutoff or missing passes", () => {
+  const lacks = "# r\n\n## Verified\n\n- x: y\n";
+  assert.deepEqual(check(withReport("0124", lacks)), [`braids/0124-x/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
+  assert.deepEqual(check(withReport("0124", `${lacks}\n## Impact\n\n`)), [`braids/0124-x/report.md: has an empty ## Impact ${IMPACT_WHY("0124")}`]);
+  assert.deepEqual(check(withReport("0124", `${lacks}\n## Impact\n\nnone: no impact outside its own code.\n`)), []);
+  assert.deepEqual(check(withReport("0123", lacks)), []);
+  assert.deepEqual(check({ "braids/0124-x/brief.md": brief("0124", "In Progress") }), []);
+});
+
+test("a strand's report goes by its braid's number, and a later evidence-from moves the impact cutoff up", () => {
+  assert.deepEqual(check(withReport("0124", "# r\n", true)), [`braids/0124-x/A-part/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
+  assert.deepEqual(check(withReport("0123", "# r\n", true)), []);
+  const later = { "BRAID.md": md("evidence-from: 0130") };
+  assert.deepEqual(check({ ...withReport("0125", "# r\n"), ...later }), []);
+  assert.deepEqual(check({ ...withReport("0130", "# r\n"), ...later }), [`braids/0130-x/report.md: lacks ## Impact ${IMPACT_WHY("0130")}`]);
+  // An earlier evidence-from does not pull the cutoff below 0124.
+  assert.deepEqual(check({ ...withReport("0100", "# r\n"), "BRAID.md": md("evidence-from: 0002") }), []);
+});
