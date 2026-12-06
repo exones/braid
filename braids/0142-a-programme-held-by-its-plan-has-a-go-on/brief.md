@@ -40,13 +40,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] A programme held only by its plan, with no open braid, shows its hold and Go on its card, and Go releases it
+- [x] A programme held only by its plan, with no open braid, shows its hold and Go on its card, and Go releases it
   Proof: the new test, failing before; a screenshot of the card before and after Go in `~/.braid/artifacts/agento/0142/`, named in report.md.
-- [ ] Programmes held by tagged records and programmes not held look and behave as before
+- [x] Programmes held by tagged records and programmes not held look and behave as before
   Proof: the existing programme and hold tests pass; report.md says which.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's exit code and summary lines in report.md.
-- [ ] report.md written with Impact, Verified and Assumed or not checked
+- [x] report.md written with Impact, Verified and Assumed or not checked
   Proof: report.md in the PR.
