@@ -1,7 +1,7 @@
 ---
 id: '0124'
 title: "Changes know their impact"
-status: To Do
+status: In Progress
 labels: ["kind:goal", "ask:process"]
 related: ["0134", "0139", "0141"]
 dependencies: []
