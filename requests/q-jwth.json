@@ -16,6 +16,19 @@
       "event": "opened",
       "at": "2026-12-06T17:09:49.994Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T17:11:04.259Z",
+      "by": "pm",
+      "text": "Nothing to change: the user changed their answer to A in chat (\"Change of answer fresh blanket a\"). Approved as planned; braid check reports a missing ## Impact as an error.",
+      "reason": "relaying the user's own changed answer (A), because they said it in chat, instead of asking them again"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T17:11:04.260Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
