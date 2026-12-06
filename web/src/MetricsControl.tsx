@@ -9,10 +9,11 @@ import { fmt, useTip } from "./MetricsKit.tsx";
 type Comparison = NonNullable<ControlView["comparison"]>;
 type Metric = Comparison["metrics"][number];
 
-const W = 1000;
-const LX = 420;
-const RX = 850;
-const ROW = 62;
+// A narrow drawing (480 wide) so a phone shows it near its size: per metric a label row (name left, verdict right), then the two ranges full width.
+const W = 480;
+const LX = 8;
+const RX = 472;
+const ROW = 84;
 
 /** A figure as `braid stats compare` prints it. */
 export function figure(v: number | null, unit: Metric["unit"]): string {
@@ -27,15 +28,15 @@ const colour = (v: Metric["verdict"]): string => (v === "better" ? "var(--good)"
 
 function Rows({ c }: { c: Comparison }) {
   const tip = useTip();
-  const H = 44 + c.metrics.length * ROW;
+  const H = 36 + c.metrics.length * ROW;
   return (
-    <div className="scroll">
+    <div className="scroll fit">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Before and after ranges" onPointerDown={tip.clear} onPointerLeave={tip.clear}>
-        <text x={LX} y={20}>gray: before · blue: after (min to max, dot = median)</text>
+        <text x={0} y={18}>gray: before · blue: after (min to max, dot = median)</text>
         {c.metrics.map((m, i) => {
-          const y = 56 + i * ROW;
+          const y = 52 + i * ROW;
           if (m.before.n + m.after.n === 0) {
-            return <g key={m.id}><text x={0} y={y + 6}>{m.label}</text><text x={LX} y={y + 5} style={{ fill: "var(--ink2)" }}>no figures</text><text x={RX + 20} y={y + 5} style={{ fill: colour(m.verdict) }}>{mark(m.verdict)}</text></g>;
+            return <g key={m.id}><text x={0} y={y}>{m.label}</text><text x={W} y={y} textAnchor="end" style={{ fill: colour(m.verdict) }}>{mark(m.verdict)}</text><text x={LX} y={y + 24} style={{ fill: "var(--ink2)" }}>no figures</text></g>;
           }
           // The scale runs over the two ranges with a margin, not from zero: a rate at 97% to 99% would be one dot otherwise.
           const all = [m.before.min, m.before.max, m.after.min, m.after.max].filter((v): v is number => v !== null);
@@ -46,8 +47,9 @@ function Rows({ c }: { c: Comparison }) {
           const sx = (v: number) => LX + ((RX - LX) * (v - lo)) / (hi0 + pad - lo);
           return (
             <g key={m.id} data-metric={m.id} data-verdict={m.verdict}>
-              <text x={0} y={y + 6}>{m.label}</text>
-              {([[m.before, "var(--axis)", -9, "before"], [m.after, "var(--s1)", 9, "after"]] as const).map(([s, stroke, dy, name]) =>
+              <text x={0} y={y}>{m.label}</text>
+              <text x={W} y={y} textAnchor="end" style={{ fill: colour(m.verdict) }}>{mark(m.verdict)}</text>
+              {([[m.before, "var(--axis)", 20, "before"], [m.after, "var(--s1)", 38, "after"]] as const).map(([s, stroke, dy, name]) =>
                 s.median === null || s.min === null || s.max === null ? (
                   <text key={name} x={LX} y={y + dy + 4} style={{ fill: "var(--ink2)" }}>{name}: no figures</text>
                 ) : (
@@ -57,7 +59,6 @@ function Rows({ c }: { c: Comparison }) {
                   </g>
                 ),
               )}
-              <text x={RX + 20} y={y + 5} style={{ fill: colour(m.verdict) }}>{mark(m.verdict)}</text>
             </g>
           );
         })}
@@ -116,7 +117,7 @@ export function ControlTab({ route, tick }: { route: MetricsRoute; tick: Tick })
             </select>
           </label>
         )}
-        {c !== null && <span className="chip on">After: the last {c.after.days} days</span>}
+        {c !== null && <span className="chip on">After: the last {c.after.days} whole days</span>}
       </div>
       {view.note !== null && <p role="note" className="card note">{view.note}</p>}
       {c !== null && (

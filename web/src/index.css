@@ -58,7 +58,8 @@
 .metrics .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink2); font-size: 12.5px; margin: 4px 0 6px; }
 .metrics .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .metrics svg text { fill: var(--ink2); font-size: 16px; }
-.metrics .scroll { overflow-x: auto; }
+.metrics .scroll { overflow-x: auto; scrollbar-color: var(--axis) transparent; }
+.metrics .scroll.fit > svg { min-width: 0; }
 .metrics .scroll > svg { min-width: 640px; display: block; width: 100%; height: auto; overflow: visible; }
 .metrics table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .metrics td, .metrics th { padding: 6px 6px; border-bottom: 1px solid var(--grid); text-align: left; font-size: 13px; }
