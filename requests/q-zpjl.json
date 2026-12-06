@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-06T17:17:43.967Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T17:32:14.041Z",
+      "by": "pm",
+      "text": "Live check passed with notes; merged by the PM under free mode.",
+      "reason": "merge, because the live check passed (all four boxes, screenshots) and CI is green, instead of waiting; free mode lets the PM merge non-skill PRs"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T17:32:14.043Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
