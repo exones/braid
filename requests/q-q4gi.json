@@ -1,0 +1,23 @@
+{
+  "code": "q-q4gi",
+  "item": "0144",
+  "kind": "review",
+  "text": "review PR #522 at 072b4e3",
+  "context": "Project braid (the braid CLI and its board), programme autonomous-dev-machine, fast lane 0144: a sprinter that has finished, and that the signed-in board has not read since it started, showed a false model warning and no thread link. The fix reads such a recorded sprinter once over T3 MCP (cached, not re-read each refresh) and gives no mismatch warning when provider and model are both unknown. PR #522 into main at 072b4e36: two new tests that failed before pass, the gate passed, CI green on both OSes, an independent review is non-blocking after one docs fix round. Not checked live on the real signed-in board. The merge into main waits for the user.",
+  "words": "busy zebra",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Af6f2c908-656a-43b7-897d-9463cd862131%3Adelegate-task%3Add7a8a9b-877b-452f-b80b-73ef8cdf41bd",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:522",
+  "pr": 522,
+  "head": "072b4e36db0ca00d4ca3ac53cb51b7e5186a795a",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T18:45:14.103Z",
+      "by": "coordinator"
+    }
+  ]
+}
