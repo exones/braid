@@ -38,11 +38,11 @@ Expected size: about 100 lines in 3 files.
 
 ## Completion
 
-- [ ] PM threads are tied to their programme from the plan's `thread:` and the earlier PM thread ids, with the title match as fallback; existing rows are fixed at collect
+- [x] PM threads are tied to their programme from the plan's `thread:` and the earlier PM thread ids, with the title match as fallback; existing rows are fixed at collect
   Proof: the new tests pass and the known bad case stays untied; on the user's live trace database, after the branch build's `braid trace collect`, `braid stats --by role --programme autonomous-dev-machine` shows `pm` calls in the thousands (before: 726), output in Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
