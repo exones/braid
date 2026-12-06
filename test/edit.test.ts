@@ -397,3 +397,31 @@ test("refs outside branches, like T3 checkpoints, don't take numbers or letters"
   git(root, "branch", "-D", "draft");
   assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0002 braids/0002-next\n");
 });
+
+test("a repeated braid edit that changes nothing says so and writes no event", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  delete env.NODE_TEST_CONTEXT; // the dispatcher writes no event under the test runner (src/trace/events.ts)
+  const root = repo();
+  ok(root, "new", "Quiet", "--status", "Done");
+  const dbPath = join(home, ".braid", "trace.sqlite");
+  ok(root, "trace", "on", "--path", dbPath);
+  const events = (): string[] => {
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        return (db.prepare("SELECT kind FROM events ORDER BY id").all() as { kind: string }[]).map((r) => r.kind);
+      } finally {
+        db.close();
+      }
+    } catch {
+      return [];
+    }
+  };
+  assert.equal(ok(root, "edit", "0001", "--status", "In Progress"), "Updated 0001\n");
+  assert.deepEqual(events(), ["edit"]);
+  // The same edit again: nothing to write, so "Nothing changed" and no second event (known bad case: a changing edit still writes one).
+  assert.equal(ok(root, "edit", "0001", "--status", "In Progress"), "Nothing changed in 0001\n");
+  assert.deepEqual(events(), ["edit"]);
+  assert.equal(ok(root, "edit", "0001", "--title", "Quiet two"), "Updated 0001\n");
+  assert.deepEqual(events(), ["edit", "edit"]);
+});

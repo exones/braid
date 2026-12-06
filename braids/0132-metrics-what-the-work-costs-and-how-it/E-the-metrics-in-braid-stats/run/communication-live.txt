@@ -1,0 +1,58 @@
+Communication between agents (messages and wake cost)
+  (one row per message between agent threads; wake cost = effective usage of the run the message woke (the receiver's calls until that run ends), priced with the receiver's model; a run woken by two messages is counted under each)
+                            messages  woken calls  wake cost  per message
+coordinator -> worker            140         2896    117.49M         839k
+pm -> coordinator                244         1417     83.96M         344k
+coordinator -> reviewer           95         1132     53.26M         561k
+coordinator -> pm                269          749     47.67M         205k
+pm -> pm                         119          862     47.02M         398k
+pm -> unknown                     74          619     22.77M         465k
+user -> coordinator               38          481     22.32M         720k
+coordinator -> coordinator        31          228     15.82M         510k
+pm -> checker                     17          457     13.08M         769k
+unknown -> pm                     27           85      5.36M         199k
+pm -> reviewer                    13          187      5.05M         388k
+user -> pm                        60           58      3.78M         540k
+user -> worker                     6           81      2.87M         478k
+pm -> sprinter                    11          102      2.68M         244k
+sprinter -> reviewer               8            8      2.52M         315k
+user -> reviewer                   2           56      2.39M        1.20M
+pm -> researcher                   3           48      2.14M         713k
+pm -> user                        74           64      1.84M         919k
+sprinter -> worker                 8           92      1.57M         196k
+checker -> pm                      5           10       867k         173k
+sprinter -> pm                     5           16       755k         189k
+reviewer -> pm                     2            6       492k         246k
+pm -> worker                       1           16       471k         471k
+user -> sprinter                   4           12       253k          63k
+worker -> pm                       1            8       156k         156k
+sprinter -> sprinter               1            4       100k         100k
+coordinator -> user                1            -          -            -
+reviewer -> unknown                5            -          -            -
+worker -> unknown                 12            -          -            -
+board -> pm                        1            -          -            -
+coordinator -> unknown             2            0          0            0
+  coordinator -> pm: wake cost known for 233 of 269 messages; per message is over those
+  pm -> pm: wake cost known for 118 of 119 messages; per message is over those
+  pm -> unknown: wake cost known for 49 of 74 messages; per message is over those
+  user -> coordinator: wake cost known for 31 of 38 messages; per message is over those
+  user -> pm: wake cost known for 7 of 60 messages; per message is over those
+  pm -> user: wake cost known for 2 of 74 messages; per message is over those
+  sprinter -> pm: wake cost known for 4 of 5 messages; per message is over those
+  coordinator -> user: no data: the run each message woke is unknown (no receiver thread)
+  reviewer -> unknown: no data: the run each message woke is unknown (no receiver thread)
+  worker -> unknown: no data: the run each message woke is unknown (no receiver thread)
+  board -> pm: no data: the run each message woke is unknown (no receiver thread)
+
+Share of PM and coordinator usage spent reacting to messages
+  (wake cost of messages received by the role over that role's effective usage in the range)
+             messages in  wake cost  own usage  share
+pm                   489    106.10M    135.26M  78.4%
+coordinator          313    122.11M    158.65M  77.0%
+both                 802    228.20M    293.91M  77.6%
+
+PM answers against forwards to the user
+  (the PM's request rows in messages (an answer; a request forwarded to the user), else the answer and forward events; share = forwards over answers + forwards)
+     answers  forwards  forwarded
+all       27        74      73.3%
+
