@@ -1,0 +1,23 @@
+{
+  "code": "q-zpjl",
+  "item": "0142",
+  "kind": "review",
+  "text": "review PR #518 at a7c7bce",
+  "context": "Project braid, programme autonomous-dev-machine, fast lane. Fix 0142: a programme held only by its plan's hold, with no tagged hold record, now has a non-null held in /api/board, so its card shows the held line and Go; Go calls the existing programme Go, which already released plan-only holds. Changed: src/board/programme.ts (new case only, same shape, plan hold read through planHoldReads), the Go dialog wording in web/src/App.tsx, docs/board.md, and test/programmes.test.ts (new assertion fails on old code). Independent review at the head: not blocking. CI green on both checks at the head. Not checked live: no screenshot of the card was taken. The merge into main is the user's.",
+  "words": "hungry rocket",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Adf456395-510d-4a94-8aad-0c324613a980%3Adelegate-task%3Ae94be6f2-d1d3-4940-be9a-90f0d21c98c0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:518",
+  "pr": 518,
+  "head": "a7c7bceb5b06bdcc9624166f28628792e9c0ce2c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T17:17:43.967Z",
+      "by": "coordinator"
+    }
+  ]
+}
