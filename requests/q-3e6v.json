@@ -1,0 +1,25 @@
+{
+  "code": "q-3e6v",
+  "item": "0142",
+  "kind": "decision",
+  "text": "Release the 0142 branch from the planning worktree fast-prog-go",
+  "context": "Project braid, programme autonomous-dev-machine. Fast-lane fix 0142 (a programme held only by its plan gets Go on its card). The worker cannot switch to the item branch because the branch is checked out in a leftover planning worktree (clean, at the pushed plan commit 4fbb51e7). Removing or detaching that worktree unblocks the worker; nothing else changes.",
+  "options": [
+    "Released",
+    "Work in that worktree"
+  ],
+  "words": "quick cactus",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Adf456395-510d-4a94-8aad-0c324613a980%3Adelegate-task%3Ae94be6f2-d1d3-4940-be9a-90f0d21c98c0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T16:33:42.601Z",
+      "by": "coordinator"
+    }
+  ]
+}
