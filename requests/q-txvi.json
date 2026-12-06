@@ -1,0 +1,19 @@
+{
+  "code": "q-txvi",
+  "item": "0132/E",
+  "kind": "question",
+  "text": "Holds its merge into the braid branch until #502 (second early PR) merges into main (PM's request gentle-window-sywt)",
+  "words": "lucky kettle",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "self",
+  "doneWhen": "time:2026-12-06T05:13:00.000Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T03:13:51.294Z",
+      "by": "coordinator"
+    }
+  ]
+}
