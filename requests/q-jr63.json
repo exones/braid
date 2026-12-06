@@ -22,6 +22,12 @@
       "at": "2026-12-06T07:26:29.677Z",
       "by": "board",
       "text": "sent to the PM"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-06T07:27:28.457Z",
+      "by": "coordinator",
+      "text": "fresh session started"
     }
   ]
 }
