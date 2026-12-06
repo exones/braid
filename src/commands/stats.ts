@@ -4,15 +4,17 @@
 import { braidHome } from "../notify/config.js";
 import { calibrateAll, claudeWeekly, countsFor, type Calibration } from "../trace/calibrate.js";
 import { traceOn } from "../trace/config.js";
-import { BY, computeStats, localDay, openReadOnly, type By, type Stats } from "../trace/stats.js";
+import { BY, computeStats, openReadOnly, type By, type Stats } from "../trace/stats.js";
 import { parseSince } from "../usage/transcripts.js";
 import { UsageError } from "./braids.js";
+import { renderMetric, runMetrics, type MetricDeps } from "./stats-metrics.js";
 import { parse, str } from "./edit.js";
+import { day, k, table } from "./stats-format.js";
 
 export const STATS_USAGE =
-  'usage: braid stats [--by role|braid|strand|thread|model|day] [--since <date|iso|7d|12h>] [--until <date|iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]   |   braid stats sql "<select ...>" [--json]';
+  'usage: braid stats [--by role|braid|strand|thread|model|day] [--since <date|iso|7d|12h>] [--until <date|iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]   |   braid stats --metric <name> | --metrics [--by ...] [--since ...] [--until ...] [--project <name>] [--programme <slug>] [--json]   |   braid stats sql "<select ...>" [--json]';
 
-export interface StatsDeps {
+export interface StatsDeps extends MetricDeps {
   readonly home?: string;
   readonly now?: Date;
 }
@@ -26,18 +28,9 @@ function when(text: string, now: Date): Date | null {
   return date === null ? parseSince(text, now) : new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3]));
 }
 
-const k = (n: number): string => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}G` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n)));
-const day = (iso: string): string => localDay(Date.parse(iso));
-
-function table(head: readonly string[], rows: readonly (readonly string[])[]): string {
-  const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
-  const line = (r: readonly string[]) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i] ?? 0) : c.padStart(widths[i] ?? 0))).join("  ").trimEnd();
-  return [line(head), ...rows.map(line)].join("\n");
-}
-
 export function renderStats(s: Stats): string {
   const head = [s.by, "calls", "effective", "share"];
-  const rows = s.rows.map((r) => [r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`]);
+  const rows = s.rows.map((r) => [r.label ?? r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`]);
   rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%"]);
   const lines = [`Effective usage by ${s.by}, ${day(s.since)} to ${day(s.until)}: tokens weighted by price ratios (Sonnet uncached input = 1), the price in force at each call`, table(head, rows)];
   if (s.unpriced.length > 0) {
@@ -58,7 +51,7 @@ export function renderWindow(s: Stats, cal: Calibration | null): string {
   const spread = low !== null && high !== null;
   const cell = (counted: number): string => (spread ? `${pct(counted * factor)} (${pct(counted * low)} to ${pct(counted * high)})` : pct(counted * factor));
   const head = [s.by, "calls", "effective", "share", "% of weekly window"];
-  const rows = s.rows.map((r) => [r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`, cell(r.counted ?? 0)]);
+  const rows = s.rows.map((r) => [r.label ?? r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`, cell(r.counted ?? 0)]);
   rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%", cell(s.counted ?? 0)]);
   const unseen = cal.unseenShare === null ? "none" : `${(cal.unseenShare * 100).toFixed(0)}%`;
   return [
@@ -90,6 +83,8 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     programme: { type: "string" },
     json: { type: "boolean" },
     window: { type: "boolean" },
+    metric: { type: "string" },
+    metrics: { type: "boolean" },
   });
   const json = values.json === true;
   const found = databasePath(home);
@@ -99,7 +94,8 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     }
     return "path" in found ? sql(found.path, positionals[1] ?? "", json) : { stdout: "", stderr: found.stderr, code: 1 };
   }
-  const by = (str(values, "by") ?? "role") as By;
+  const asked = str(values, "by");
+  const by = (asked ?? "role") as By;
   const since = when(str(values, "since") ?? "7d", now);
   const until = when(str(values, "until") ?? "0m", now);
   if (positionals.length > 0 || !BY.includes(by) || since === null || until === null) {
@@ -113,6 +109,16 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     return { stdout: "", stderr: `${opened.unavailable}\n`, code: 1 };
   }
   try {
+    if (values.metric !== undefined || values.metrics === true) {
+      if (values.metric !== undefined && values.metrics === true) {
+        throw new UsageError(STATS_USAGE);
+      }
+      if (values.window === true) {
+        throw new UsageError("--window applies to the usage table, not to --metric");
+      }
+      const metrics = runMetrics({ db: opened.db, q: { since, until, project: str(values, "project"), programme: str(values, "programme") }, by: asked === undefined ? null : by, names: str(values, "metric") === undefined ? "all" : [str(values, "metric") as string], now }, deps);
+      return { stdout: json ? `${JSON.stringify(values.metric === undefined ? metrics : metrics[0], null, 2)}\n` : metrics.map(renderMetric).join("\n"), stderr: "", code: 0 };
+    }
     // --window: the Claude weekly window's calibration (src/trace/calibrate.ts) turns effective usage into "% of the window".
     const cal = values.window === true ? claudeWeekly(calibrateAll(opened.db)) : null;
     const counts = cal === null ? undefined : (c: { model: string }) => countsFor(cal.provider, cal.window, c.model);
