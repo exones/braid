@@ -295,8 +295,6 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
     request("0001/B", "review", "review PR #12 at 0000012", 120, { pr: 12, head: demoHead(12), thread: "demo-coordinator" }),
     request("0003/B", "decision", "Decide: approve the PDF layout (approve-layout)", 60, { key: "approve-layout" }),
     request("0003/C", "review", "review PR #17 at 0000011", 180, { pr: 17, head: demoHead(17) }),
-    // A sprinter's fix handed over for your merge (0134).
-    request("0029", "review", "merge PR #20 at 0000014", 8, { pr: 20, head: demoHead(20), thread: "demo-sprinter-29" }),
     request("0004/B", "question", "Which rounding rule should refunds use, half-up or banker's?", 35, { context: "Refunds are rounded to cents. The invoices round **half-up**; banker's rounding would make a refund differ from its invoice by a cent now and then.", options: ["Half-up, as the invoices do", "Banker's rounding"] }),
     request("0006", "decision", "Decide: which spike option to build (spike-direction)", 120, { key: "spike-direction" }),
     request("0007", "plan", "Approve the plan: 3 strands, A to C", 20, {
@@ -337,6 +335,8 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
   ended.push({ ...seen, kind: "look" });
   // Decided lists a programme's answered requests too: no item's Requests tab does.
   ended.push(closed("pm/working-product", "Should billing wait for the export?", 900, 880, { state: "answered", by: "user", text: "A. Yes: export first, billing after" }, { by: "pm", thread: "demo-pm-1" }));
+  // A sprinter's fix handed over for your merge (0134); made last, so the other samples keep their codes.
+  requests.push(request("0029", "review", "merge PR #20 at 0000014", 8, { pr: 20, head: demoHead(20), thread: "demo-sprinter-29" }));
   const began: Readonly<Record<string, number>> = { "0002/B": 14, "0004/A": 25, "demo/inbox-sweep pm": 14 };
   return {
     now,

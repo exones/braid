@@ -90,23 +90,23 @@ Before building the section, the worker makes a mockup on realistic test data (o
 
 ## Completion
 
-- [ ] A sprinter item with no plan row and no `PM-run` line belongs to the programme whose running plan names its PM thread, for every behaviour a plan row gives: stall and reminder escalation, limit-pause resume through the PM, forwarded handovers in the panel, the programme hold, the 🧭 tag, `whoLine` and the trace's programme
+- [x] A sprinter item with no plan row and no `PM-run` line belongs to the programme whose running plan names its PM thread, for every behaviour a plan row gives: stall and reminder escalation, limit-pause resume through the PM, forwarded handovers in the panel, the programme hold, the 🧭 tag, `whoLine` and the trace's programme
   Proof: unit tests per behaviour with a sprinter record and no row (each fails on `main`'s code: show one failing before the change in the log); the row-wins and no-plan cases above pass.
-- [ ] `braid ask --to pm` and `braid handover --to pm` on a sprinter item without the `PM-run` line address the PM from the launch record; with neither, the refusal stays
+- [x] `braid ask --to pm` and `braid handover --to pm` on a sprinter item without the `PM-run` line address the PM from the launch record; with neither, the refusal stays
   Proof: command tests in a temporary repository with a recorded sprinter: the request's `pm` is the recorded thread; without a record, exit 1 and nothing opened.
-- [ ] The programme panel and its details show a Sprinters section, collapsed by default, with the count and each sprinter's id, title, thread link and state (running, waiting for the user's merge, done today); a sprinter with an interim row shows once
+- [x] The programme panel and its details show a Sprinters section, collapsed by default, with the count and each sprinter's id, title, thread link and state (running, waiting for the user's merge, done today); a sprinter with an interim row shows once
   Proof: model tests for the section's items and states; the approved mockup in `docs/design/board-mockups/`; the built panel on the demo or test data at desktop and phone width, screenshots under the item's `run/` folder, collapsed and opened.
-- [ ] `braid clean` keeps a merged sprinter's record until the day after the merge, and the cap of three frees the slot at the merge
+- [x] `braid clean` keeps a merged sprinter's record until the day after the merge, and the cap of three frees the slot at the merge
   Proof: clean and launch tests with a fixed clock: same day kept, next day dropped; a fourth launch allowed after one merge.
-- [ ] `braid launch --role sprinter` warns when no running plan has the PM thread, and refuses, starting nothing, when the braid's branch is checked out in a worktree
+- [x] `braid launch --role sprinter` warns when no running plan has the PM thread, and refuses, starting nothing, when the braid's branch is checked out in a worktree
   Proof: launch tests in a temporary repository: a warning on stderr with the JSON still printed; with `git worktree add` on the branch, exit 1, the folder named, no record and no JSON.
-- [ ] The braid-pm skill's "Fast lane" says sprinters need no plan row and no `PM-run` line, and that the story's branch is not left checked out before the launch
+- [x] The braid-pm skill's "Fast lane" says sprinters need no plan row and no `PM-run` line, and that the story's branch is not left checked out before the launch
   Proof: the diff of `.agents/skills/braid-pm/SKILL.md` (and the fast-lane reference if it describes the PM's side); the skill tests in the gate pass.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy
