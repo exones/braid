@@ -36,11 +36,11 @@ Expected size: about 20 lines of product code and one test.
 
 ## Completion
 
-- [ ] After Go, a programme held only by its plan file leaves the Held/Paused group; while held, it shows its Go
+- [x] After Go, a programme held only by its plan file leaves the Held/Paused group; while held, it shows its Go
   Proof: the new test fails on the PR #515 head (98cee7c4) and passes on the fix; its name and both results in report.md's Verified section.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md says which doc, or none.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
