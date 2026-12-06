@@ -24,9 +24,9 @@ Expected size: about 250 lines in 8 files.
 
 ## Completion
 
-- [ ] The docs from BRAID.md `docs` describe tracing, `braid trace`, `braid stats` and the Metrics page as built, and the decisions record has their entries
+- [x] The docs from BRAID.md `docs` describe tracing, `braid trace`, `braid stats` and the Metrics page as built, and the decisions record has their entries
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
