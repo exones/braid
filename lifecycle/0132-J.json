@@ -6,6 +6,13 @@
       "at": "2026-12-06T00:20:28.177Z",
       "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
       "branch": "braid/0132/J-pm-threads-count-toward-their-programme"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-06T00:57:24.118Z",
+      "head": "ca3147b9817ce57d0eca6da1b341d29728e35658",
+      "review": "https://github.com/exones/braid/pull/501#issuecomment-7448590126",
+      "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a"
     }
   ]
 }
