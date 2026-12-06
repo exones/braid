@@ -41,8 +41,9 @@ Open: none.
 ## Verified
 
 - Behaviour tests fail on the old code: log, Measured, 2026-12-06 (6 of 9 fail against fc2409b7's `src`).
-- Gate: `npm run verify -- -Tests <64 files>`; result in the gate line below (`gate-tests` list: every test that loads a changed module, the demo or the skills, plus `cli.test.ts` and `start-clean.test.ts`). The picker suggested every test (`src/cli.ts` shared, `web/src/App.tsx` unclassified); per `BRAID.md` the full suite is left to CI. Added beyond imports: `cli.test.ts` (the help text) and `start-clean.test.ts` (clean). Dropped: the trace-metrics, stats and inbox families, which don't read plans, records or the demo.
-- The first gate run: 819 tests, 815 pass, 4 fail. All 4 were demo expectations moved by the three new demo braids (request codes, lane list, Done count, braid count). They are fixed, and the rerun result is below.
+- Gate: `npm run verify -- -Tests <64 files>` (`gate-tests` list: every test that loads a changed module, the demo or the skills, plus `cli.test.ts` and `start-clean.test.ts`). The picker suggested every test (`src/cli.ts` shared, `web/src/App.tsx` unclassified); per `BRAID.md` the full suite is left to CI. Added beyond imports: `cli.test.ts` (the help text) and `start-clean.test.ts` (clean). Dropped: the trace-metrics, stats and inbox families, which don't read plans, records or the demo.
+- The first gate run: 819 tests, 815 pass, 4 fail. All 4 were demo expectations moved by the three new demo braids (request codes, lane list, Done count, braid count). All are fixed.
+- Gate rerun (head before this report): 64 files, 819 tests, 818 pass, 1 fail, 1860 s, every other step green. The one failure is `test/board-async.test.ts` "/api/session answers within a second while a read's git calls take seconds" (13 s). That timing test ran on a loaded machine, where unrelated tests took 30 to 80 s. The branch doesn't change that file, it passed in the first run, and rerun alone it passes 5 of 5 (`node --test dist/test/board-async.test.js`).
 - Screenshots: `run/desktop-collapsed.png`, `run/desktop-opened.png`, `run/desktop-details.png`, `run/phone-strip.png`, `run/phone-details-collapsed.png`, `run/phone-details-opened.png` (`braid board --demo`, headless Chrome at 1700×1050 and 390×844).
 - `braid check`: passes (see the gate's docs step).
 
