@@ -79,7 +79,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-06T0105Z-free-night.md` (only that hand-off) and continue from it: free mode (0132, then 0086) until 2026-12-06 11:00Z, the user's noon.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-06T0105Z-free-night.md` (only that hand-off) and continue from it: free mode until the user says otherwise (since 2026-12-06 10:45Z).
 
 ## Goal
 
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 10:45Z: the user: "continue in free mode until I say otherwise". Free mode (PM decides, merges into main after its live check; forwards only publish, deploy, data loss) now has no end time; skill changes stay the user's merge (AGENTS.md), so #513 stays with the user; a new braid (0135) still needs the user's go. Told 0086's coordinator. PM live check of #509 (0140) launched; brown-guitar-nwrt to be answered by the PM with its result.
 - 2026-12-06 10:40Z: 0086/H (skills) PR #513 into the braid branch at 60ff4b01, three review rounds, clean, CI green; skills 19,665 → 19,662 words in 10 files; absorbed: braid resume sends the go texts. Skills are the user's merge: PM forwarded giant-window-fth3 with "recommend A". 0086/I goes on.
 - 2026-12-06: 0086/K (T3 approvals and questions become requests, option A) merged into the braid branch (#512, a751af33; idea cs7q). 0086/H (skills) running; its PR changes skills, so the user merges it; then I, the final PR.
 - 2026-12-06: 0086/G (Finishing a programme) merged into the braid branch (#511, 7b62595f): a programme closes with one request for pm/<slug> (key programme-close, answer Close); row states from the braids' lanes. 0086/K building option A; then H, I, the final PR.
