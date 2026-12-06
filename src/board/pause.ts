@@ -1,6 +1,6 @@
 // What a braid's pause looks like on the board and in `braid status`: its phase by the clock and its texts.
 // Pure (no Node.js), so the page uses it too. The record comes from src/braids/pauses.ts.
-import { percent } from "../braids/percent.js";
+import { leftOf, percent } from "../braids/percent.js";
 import { reasonOf, type NoAnswer, type Pause, type PauseTarget, type Replies, type StopThread } from "../braids/pauses.js";
 import type { Lane } from "./model.js";
 
@@ -45,9 +45,122 @@ const at = (iso: string | null, now: Date): string => (iso === null ? "" : clock
 const who = (p: Pause): string => (p.by === "pm" ? "the PM" : p.by === "board" ? "the board" : "the coordinator");
 const agentsWord = (n: number): string => `${n} agent${n === 1 ? "" : "s"}`;
 
-/** `Claude_Everix Session 92%`: the provider, the window's label and its usage, as far as they are known. */
+/** `Claude_Everix Session 8% left`: the provider, the window's label and what was left of it, as far as they are known. */
 export function usage(p: Pause): string {
-  return [p.provider, p.label, p.usedPercent === null ? null : `${percent(p.usedPercent)}%`].filter((s) => s !== null).join(" ");
+  return [p.provider, p.label, p.usedPercent === null ? null : `${percent(leftOf(p.usedPercent))}% left`].filter((s) => s !== null).join(" ");
+}
+
+/** Who holds: `you`, `the PM of ios-beta`, `the coordinator`; a record without `who` reads by the kind of thread that recorded it. */
+export function holderOf(p: Pause): string {
+  const holder = p.who ?? p.by;
+  if (holder === "user") {
+    return p.programme === undefined ? "you" : `you, with ${p.programme}`;
+  }
+  return holder === "pm" ? `the PM${p.programme === undefined ? "" : ` of ${p.programme}`}` : holder === "board" ? "the board" : "the coordinator";
+}
+
+/** A request on a held or paused braid. `quiet`: the PM forwarded it, so no push is sent until the resume. */
+export interface HeldMark {
+  readonly as: "held" | "paused";
+  readonly quiet: boolean;
+}
+
+export const heldMark = (p: Pause, forwarded: boolean): HeldMark => ({ as: reasonOf(p) === "hold" ? "held" : "paused", quiet: forwarded });
+
+/** The Questions panel's line under a request on a held or paused braid. */
+export function heldNote(p: Pause, mark: HeldMark, now: Date): string {
+  const lead = mark.as === "held" ? `Held by ${holderOf(p)} since ${clock(p.at, now)}${(p.words ?? "").trim() === "" ? "" : ` for “${p.words}”`}` : `Paused for a limit since ${clock(p.at, now)}`;
+  return `${lead} · ${mark.quiet ? "no push while it lasts · " : ""}the braid acts on your answer after ${mark.as === "held" ? "Go" : "it resumes"}`;
+}
+
+/** What a Held card says of a deliberate hold, besides the pause line. */
+export interface HoldView {
+  readonly who: string;
+  readonly since: string;
+  /** The hold's words; null for a plan's `state: held`, which has none. */
+  readonly words: string | null;
+  readonly waitsFor: string | null;
+  /** `3 of 3 threads answered Held`, or the settled count with who didn't answer, and what still works; empty when nothing was sent. */
+  readonly replies: string;
+  /** The holding progress (0086/E): who was told, who answered `Held:`, who still works and who couldn't be told. */
+  readonly holding: Holding;
+}
+
+/** A thread a hold's card names: its item, its kind and its T3 link. */
+export interface HoldingThread {
+  readonly item: string;
+  readonly kind: PauseTarget["kind"];
+  readonly thread: string;
+  readonly link: string | null;
+}
+
+/** How a hold reaches its threads (0086/E), for the card's Holding box and the programme card. */
+export interface Holding {
+  /** When the board sent the hold texts (ISO); null while it hasn't (no acting board yet, or this board sends nothing). */
+  readonly sent: string | null;
+  /** Whether the board still counts the `Held:` replies (up to 10 minutes). */
+  readonly counting: boolean;
+  /** Threads that answered `Held:`, of those counted (the PM is told, not counted). */
+  readonly answered: number;
+  readonly total: number;
+  /** Counted threads told and not answered yet: still working, or stopped without the line. */
+  readonly still: readonly HoldingThread[];
+  /** Threads whose send failed: not told (the PM too). */
+  readonly untold: readonly HoldingThread[];
+  /** Whether a PM was told. */
+  readonly pm: boolean;
+  /** The provider of a limit pause kept under the hold, which stays after Go; null for none. */
+  readonly limit: string | null;
+  /** A hold read only from an older plan: there is no record, so the board sends nothing for it. */
+  readonly fromPlan: boolean;
+}
+
+const threadOf = (t: PauseTarget): HoldingThread => ({ item: t.item, kind: t.kind, thread: t.thread, link: t.link ?? null });
+
+/** A hold's holding progress, from its record: the targets the board told, its count, and the sends that failed. */
+export function holdingOf(p: Pause): Holding {
+  const r = p.replies;
+  const targets = p.targets ?? [];
+  const failed = new Set(r?.failed ?? []);
+  const got = new Set(r?.got ?? []);
+  const counted = targets.filter((t) => t.kind !== "pm");
+  return {
+    sent: r?.sent ?? null,
+    counting: r?.outcome === "pausing",
+    answered: counted.filter((t) => got.has(t.thread)).length,
+    total: counted.length,
+    still: r === undefined ? [] : counted.filter((t) => !got.has(t.thread) && !failed.has(t.thread)).map(threadOf),
+    untold: targets.filter((t) => failed.has(t.thread)).map(threadOf),
+    pm: targets.some((t) => t.kind === "pm" && !failed.has(t.thread)),
+    limit: p.limit?.provider ?? null,
+    fromPlan: p.fromPlan === true,
+  };
+}
+
+/** Several holds' progress as one (a programme's braids): the counts added up, each thread named once. */
+export function holdingSum(list: readonly Holding[]): Holding | null {
+  if (list.length === 0) {
+    return null;
+  }
+  const once = (xs: readonly HoldingThread[]): HoldingThread[] => xs.filter((x, i) => xs.findIndex((y) => y.thread === x.thread) === i);
+  const sent = list.flatMap((h) => (h.sent === null ? [] : [h.sent])).sort();
+  return {
+    sent: list.some((h) => h.sent === null && !h.fromPlan) ? null : (sent.at(-1) ?? null),
+    counting: list.some((h) => h.counting),
+    answered: list.reduce((n, h) => n + h.answered, 0),
+    total: list.reduce((n, h) => n + h.total, 0),
+    still: once(list.flatMap((h) => h.still)),
+    untold: once(list.flatMap((h) => h.untold)),
+    pm: list.some((h) => h.pm),
+    limit: list.find((h) => h.limit !== null)?.limit ?? null,
+    fromPlan: list.every((h) => h.fromPlan),
+  };
+}
+
+function holdView(p: Pause, now: Date): HoldView {
+  const r = p.replies;
+  const replies = r === undefined || r.total === 0 ? "" : r.outcome === "pausing" || r.noAnswer.length === 0 ? `${r.got.length} of ${r.total} thread${r.total === 1 ? "" : "s"} answered Held` : repliesText(r).replace(/^paused/, "held");
+  return { who: holderOf(p), since: clock(p.at, now), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null, replies: `${replies}${stopNote(p)}`.replace(/^ · /, ""), holding: holdingOf(p) };
 }
 
 /** What a card, a strand row and `braid status` show of a pause. */
@@ -60,6 +173,8 @@ export interface PauseView {
   /** The smaller line: who paused and when, or when it reads Stalled. */
   readonly note: string;
   readonly record: Pause;
+  /** A deliberate hold's parts; absent for a limit pause. */
+  readonly hold?: HoldView;
 }
 
 /**
@@ -77,8 +192,19 @@ export function resumeMode(p: Pause): "direct" | "pm" | "pauser" | null {
   return (p.targets ?? []).some((t) => t.kind === "pm") ? "pm" : "direct";
 }
 
-/** Whether a braid's card carries ▶ Resume now: a paused braid in To Do, Working or Needs You (a failed or partial pause keeps its record there). */
-export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "In Progress" || lane === "To Do" || lane === "Waiting");
+/** Whether a braid's card carries ▶ Resume now: a paused braid in Held, or in Needs You (a failed or partial pause keeps its record there). */
+export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is PauseView => pause !== null && (lane === "Held" || lane === "Waiting");
+
+/**
+ * Whether a braid's card carries ⏸ Hold (0086/E, frame 4a): a braid with a thread (`threaded`) in Needs You, To Review or Working
+ * with no hold, or one paused for a limit (the hold keeps that pause under it). A held card carries Go instead; To Do and Done none.
+ */
+export function holdOnCard(pause: PauseView | null, lane: Lane, threaded: boolean): boolean {
+  if (!threaded || pause?.hold !== undefined) {
+    return false;
+  }
+  return lane === "Waiting" || lane === "In Review" || lane === "In Progress" || (lane === "Held" && pause !== null);
+}
 
 /** Who a resume asks: `the PM` or `the coordinator`. */
 export const askWho = (p: Pause): string => (resumeMode(p) === "pm" || (p.by === "pm" && resumeMode(p) === "pauser") ? "the PM" : "the coordinator");
@@ -127,7 +253,8 @@ export function stopNote(p: Pause): string {
 }
 
 export function pauseView(p: Pause, now: Date): PauseView {
-  const v = baseView(p, now);
+  const base = baseView(p, now);
+  const v = reasonOf(p) === "hold" ? { ...base, hold: holdView(p, now) } : base;
   const extra = stopNote(p);
   return extra === "" ? v : { ...v, note: `${v.note}${extra}` };
 }
@@ -137,7 +264,7 @@ function baseView(p: Pause, now: Date): PauseView {
   if (reasonOf(p) === "hold") {
     const r = p.replies;
     const replies = r === undefined || r.total === 0 ? "" : r.outcome === "pausing" ? ` · ${r.got.length} of ${agentsWord(r.total)} answered so far` : ` · ${repliesText(r).replace(/^paused/, "held")}`;
-    return { state: r?.outcome === "partial" || r?.outcome === "failed" ? "due" : "paused", phase, text: heldText(p), note: `held by ${who(p)} since ${clock(p.at, now)}${replies}`, record: p };
+    return { state: r?.outcome === "partial" || r?.outcome === "failed" ? "due" : "paused", phase, text: heldText(p), note: `held by ${holderOf(p)} since ${clock(p.at, now)}${replies}`, record: p };
   }
   const resuming = resumingView(p, phase, now);
   if (resuming !== null) {
@@ -217,9 +344,9 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
   const p = view.record;
   const thread = p.thread.slice(0, 8);
   if (reasonOf(p) === "hold") {
-    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${who(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
+    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
   }
-  const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` at ${percent(p.usedPercent)}%`}`;
+  const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` with ${percent(leftOf(p.usedPercent))}% left`}`;
   const command = `braid resume ${p.braid}`;
   if (p.by === "board") {
     const s = p.replies;
@@ -228,7 +355,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
     return {
       head: view.state === "due" && view.phase !== "paused" ? `Paused · resume was due at ${at(p.resumeAt, now)}` : `Paused · since ${clock(p.at, now)}`,
       text: `${window}${reset}. ${view.text}.`,
-      foot: `Paused by the board${steer}. The board re-checks the limit at ${at(p.resumeAt, now)}, and earlier when a fresh reading is under the threshold, then ${resumeMode(p) === "pm" ? "asks the PM to resume it" : "resumes every paused agent"}; ▶ Resume now does it at once, and ${command} --limit resumes it from a terminal.`,
+      foot: `Paused by the board${steer}. The board re-checks the limit at ${at(p.resumeAt, now)}, and earlier when a fresh reading is back above the threshold, then ${resumeMode(p) === "pm" ? "asks the PM to resume it" : "resumes every paused agent"}; ▶ Resume now does it at once, and ${command} --limit resumes it from a terminal.`,
     };
   }
   if (view.state === "paused") {

@@ -1,6 +1,7 @@
 // The combined board of several projects (docs/board.md, "Several projects"): each project's lanes are derived
 // as for one project; combining only tags each card with its project and merges them in list order.
 import type { Problem } from "../braids/readiness.js";
+import type { HoldAllView } from "./holdall.js";
 import type { Github } from "./github.js";
 import type { InboxData } from "./inbox.js";
 import { LANES, type BoardData, type BraidCard, type Lane } from "./model.js";
@@ -35,6 +36,8 @@ export interface ProjectInfo {
   readonly inbox: InboxData | null;
   /** Why its `.braid/pauses.json` was read as no pauses; null when it read cleanly, is missing, or there is no snapshot. */
   readonly pausesNote: string | null;
+  /** Hold all of the project (0086/F); null with no snapshot. */
+  readonly holdAll: HoldAllView | null;
 }
 
 /** A card of the combined board: the project's own card, tagged with the project's name. */
@@ -99,6 +102,7 @@ export function projectInfo(held: Held, now: number = Date.now()): ProjectInfo {
     failure: held.failure,
     inbox: held.board?.inbox ?? null,
     pausesNote: held.board?.pausesNote ?? null,
+    holdAll: held.board?.holdAll ?? null,
   };
 }
 

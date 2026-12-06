@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const fixtures = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
 const { readLimitsView, mergeLimits, buildView } = await load("../dist/board/limits.js");
-const { chipNote, agentsText } = await load("../dist/board/limits-view.js");
+const { chipNote, chipText, chipTitle, meterOf, agentsText } = await load("../dist/board/limits-view.js");
 const { DEFAULT_LIMITS } = await load("../dist/braids/limits.js");
 const { readT3 } = await load("../dist/board/t3.js");
 const { parseSteeringTitle, parseThreadTitle } = await load("../dist/braids/title.js");
@@ -35,14 +35,14 @@ test("the view has one provider per BRAID.md models instance, each with its chip
   const view = readLimitsView(project(MODELS), NO_THREADS, new Map(), NOW, fixtures);
   assert.deepEqual(states(view), { claude_ok: "ok", codex_ok: "ok", cursor_unsupported: "unmeasured" });
   const claude = view.providers[0];
-  assert.deepEqual([claude.session.usedPercent, claude.session.threshold, claude.weekly.usedPercent, claude.weekly.threshold], [22, 90, 29, 90]);
+  assert.deepEqual([claude.session.leftPercent, claude.session.thresholdLeft, claude.weekly.leftPercent, claude.weekly.thresholdLeft], [78, 10, 71, 10]);
   assert.deepEqual(claude.roles, ["coordinator"]);
   assert.equal(view.note, null);
 });
 
 test("near is within ten points of a threshold, over is past it, a stale cache is unknown", () => {
-  const near = readLimitsView(project(`${MODELS}\nlimits:\n  session: 30`), NO_THREADS, new Map(), NOW, fixtures);
-  assert.equal(states(near).claude_ok, "near"); // 22% of 30%
+  const near = readLimitsView(project(`${MODELS}\nlimits:\n  session: 70% left`), NO_THREADS, new Map(), NOW, fixtures);
+  assert.equal(states(near).claude_ok, "near"); // 78% left, holds at 70% left
   const front = (id: string) => `models:\n  coordinator: ${id} / claude-opus-5-5 / effort=medium`;
   assert.equal(states(readLimitsView(project(front("claude_session_over")), NO_THREADS, new Map(), NOW, fixtures)).claude_session_over, "over");
   const later = new Date("2026-11-21T18:30:00.000Z");
@@ -103,6 +103,33 @@ test("in the combined board a pause record in one project wins over another proj
     const merged = mergeLimits(views.map((view, i) => ({ project: `p${i}`, view })));
     assert.equal(merged.providers[0].state, "paused");
     assert.equal(merged.providers[0].resumeAt, "2026-11-21T19:00:00.000Z");
+  }
+});
+
+test("the chip says what is left on one line; the meter shrinks to the tick and only the window concerned turns amber or red", () => {
+  const root = project("models:\n  coordinator: claude_session_over / claude-opus-5-5 / effort=medium\nlimits:\n  session: 3% left\n  weekly: 65% left");
+  const p = readLimitsView(root, NO_THREADS, new Map(), NOW, fixtures).providers[0];
+  assert.equal(chipText(p), "S 2% · W 71%");
+  assert.deepEqual(meterOf(p.session, p.state), { text: "2%", share: 2, tick: 3, tone: "red" });
+  assert.deepEqual(meterOf(p.weekly, p.state), { text: "71%", share: 71, tick: 65, tone: "amber" });
+  assert.equal(meterOf(p.session, "paused").tone, "sky");
+  assert.equal(meterOf({ ...p.weekly, leftPercent: 76 }, "ok").tone, "slate");
+  const [session, week] = chipTitle(p, NOW).split("\n");
+  assert.match(session, /^claude_session_over: 2% left of the session, holds at 3% left, resets \d\d:\d\d$/);
+  assert.match(week, /^claude_session_over: 71% left of the week, holds at 65% left, resets /);
+});
+
+test("a chip with a weekly and a session pause names the window and the resume time of the same record, also merged", () => {
+  const root = project("models:\n  coordinator: claude_ok / claude-opus-5-5 / effort=medium");
+  const weekly = record("claude_ok", { braid: "0025", window: "seven_day", label: "Weekly", resumeAt: "2026-11-26T06:05:00.000Z" });
+  const session = record("claude_ok", { braid: "0026", resumeAt: "2026-11-21T19:00:00.000Z" });
+  const view = (...records: Record<string, unknown>[]) => readLimitsView(root, NO_THREADS, new Map(records.map((r) => [r.braid, r])), NOW, fixtures);
+  const both = view(weekly, session).providers[0];
+  assert.deepEqual([both.pauseWindow, both.resumeAt], ["five_hour", "2026-11-21T19:00:00.000Z"]);
+  assert.match(chipNote(both, NOW), /^paused · resumes /);
+  for (const views of [[view(weekly), view(session)], [view(session), view(weekly)]]) {
+    const merged = mergeLimits(views.map((v, i) => ({ project: `p${i}`, view: v }))).providers[0];
+    assert.deepEqual([merged.pauseWindow, merged.resumeAt], ["five_hour", "2026-11-21T19:00:00.000Z"]);
   }
 });
 

@@ -24,8 +24,8 @@ rows:
 - `title`, `goal` (required): one line each; `goal` is the user's goal in short.
 - `thread`: the PM's T3 thread id (the PM thread button and the stall read it).
 - `limit`: how many braids run at once, a whole number.
-- `state` (required): `running`, `held`, `done` or `stopped`. `done` and `stopped` take the programme off the board's panel.
-- `hold`: empty, or `<ISO time> <the user's words>` while the user holds the work.
+- `state` (required): `running`, or `stopped` when the user ends the programme (older plans: `held`, `done`).
+- `hold`: empty, or `<ISO time> <the user's words>` for a held programme with no open braid.
 - `next`: what starts next. `digest`: the PM's latest one-line summary.
-- `rows`: one per plan row, `P<n> | <braid number or -> | <title> | <state>`, the state one of `planned`, `running`, `waiting on user`, `ready to merge`, `done`, `stopped`, `dropped`. A braid number may appear in one row only. The rows are what ties a braid to its programme (its 🧭 tag, Only these).
+- `rows`: one per plan row, `P<n> | <braid number or -> | <title> | <state>`, the state one of `planned`, `running`, `waiting on user`, `ready to merge`, `done`, `stopped`, `dropped`. The board reads it from the braid; only `dropped` and `stopped` are kept by hand. A braid number may appear in one row only. The rows are what ties a braid to its programme (its 🧭 tag, Only these).
 - Any other key, a missing required key or a bad value is an error naming its line. `-` or an empty value means none. `braid check --plan <file>` checks a plan file.

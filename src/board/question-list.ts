@@ -2,17 +2,29 @@
 // question opens next. Pure and free of Node imports, so the server and the page share it.
 
 /**
- * What a question blocks, in the panel's order: escalated to the user; stops a braid or programme entirely; blocks several
+ * What a question blocks, in the panel's order: escalated to the user; a thread waiting in T3 for an approval or an answer (0086/K); stops a braid or programme entirely; blocks several
  * items; blocks one; blocks nothing (an open question on a Done item); an FYI (kind `look`, the folded group).
  */
-export const RANKS = ["escalated", "stops", "several", "one", "none", "look"] as const;
+export const RANKS = ["escalated", "t3", "stops", "several", "one", "none", "look"] as const;
 export type Rank = (typeof RANKS)[number];
+
+/** The group of the T3 approvals and questions (0086/K), on the board and in the Questions panel. */
+export const T3_GROUP = "Waits for your approval in T3";
+/** The one action of a T3 approval or question: its thread's link. */
+export const OPEN_IN_T3 = "Open the thread in T3 ↗";
+
+/** The cards of one lane, as the lane shows them. */
+export const laneCards = <T extends { readonly lane: string }>(cards: readonly T[], lane: string): T[] => cards.filter((c) => c.lane === lane);
+
+/** The one count of what needs you (0086/K): the Needs You lane's cards. The lane's header and the programmes strip both read it, so they can't disagree. */
+export const needsYouCount = (cards: readonly { readonly lane: string }[]): number => laneCards(cards, "Waiting").length;
 
 /** How the user reads the stored kind `look` (D128): every such word comes from here. */
 export const FYI = "FYI";
 
 export const RANK_LABEL: Readonly<Record<Rank, string>> = {
   escalated: "Escalated to you",
+  t3: T3_GROUP,
   stops: "Stops a braid or programme",
   several: "Blocks several items",
   one: "Blocks one item",

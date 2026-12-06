@@ -8,7 +8,7 @@ import type { Failure } from "./failure.js";
 import type { Github } from "./github.js";
 import type { StartContext } from "./model.js";
 import type { PlanRead } from "./plans.js";
-import { heldPauses } from "./programme.js";
+import { planHeldOf, withHolds } from "../braids/holds.js";
 import type { ReadSignals } from "./signals.js";
 import type { PrChecks, T3 } from "./t3.js";
 
@@ -78,8 +78,8 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     });
     await requests;
     const read = await timed("signals", () => src.signals(gh));
-    // A held plan holds its braids too: those without a pause record of their own read as held by the PM.
-    const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: heldPauses(plans, read.pauses ?? new Map(), read.now) };
+    // Every hold through the one reader (0086/C): the records' holds, and an older held plan's braids without one, held by the PM.
+    const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, read.released), planHeld: planHeldOf([...(read.pauses ?? new Map()).values()], plans, read.now, read.released) };
     const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };
     await timed("done dates", () => sig.prepare?.(braids));
     return { braids, github: gh, t3: threads, sig, start: src.start() };

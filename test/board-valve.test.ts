@@ -158,7 +158,7 @@ function rig(root = repo()): Rig {
 test("the mark: below the limit none, at and past it the count and the limit; the default and a BRAID.md value; a bad value names its key", () => {
   const mark = (items: number, lim = LIM) => {
     const { board: b, t3, sig } = board({ items });
-    return V.markLong(b, t3, sig, null, lim, {}, T0).braids[0].long ?? null;
+    return V.markLong(b, t3, sig, null, lim, {}, T0).braids[0].valve ?? null;
   };
   assert.equal(mark(2999), null);
   assert.equal(mark(3000), "Long thread: 3,000 items (limit 3,000)");
@@ -175,12 +175,12 @@ test("the mark: below the limit none, at and past it the count and the limit; th
 
 test("a PM thread past the limit marks its programme; an unknown count or a Done card marks nothing", () => {
   const { board: b, t3, sig } = board({ pm: { items: 4000 } });
-  assert.equal(V.markLong(b, t3, sig, null, LIM, {}, T0).programmes[0].long, "Long thread: 4,000 items (limit 3,000)");
+  assert.equal(V.markLong(b, t3, sig, null, LIM, {}, T0).programmes[0].valve, "Long thread: 4,000 items (limit 3,000)");
   const unknown = board({ items: null });
-  assert.equal(V.markLong(unknown.board, unknown.t3, unknown.sig, null, LIM, {}, T0).braids[0].long ?? null, null);
+  assert.equal(V.markLong(unknown.board, unknown.t3, unknown.sig, null, LIM, {}, T0).braids[0].valve ?? null, null);
   const done = board({ items: 5000 });
   done.board.braids[0].lane = "Done";
-  assert.equal(V.markLong(done.board, done.t3, done.sig, null, LIM, {}, T0).braids[0].long ?? null, null);
+  assert.equal(V.markLong(done.board, done.t3, done.sig, null, LIM, {}, T0).braids[0].valve ?? null, null);
 });
 
 test("the cache trigger: over the context, idle long enough and warm; not under it, not idle long enough, not cold, not unknown", () => {
@@ -195,7 +195,7 @@ test("the cache trigger: over the context, idle long enough and warm; not under 
   assert.equal(on({ context: 400_000, warm: true, lastAt: null }), false, "no last activity known");
   assert.equal(on(null), false, "usage not known");
   const { board: b, t3, sig } = board();
-  assert.equal(V.markLong(b, t3, sig, usage(412_000, true, 47), LIM, {}, T0).braids[0].long, "Large context: 412k tokens (limit 300k), idle 47 min, cache warm");
+  assert.equal(V.markLong(b, t3, sig, usage(412_000, true, 47), LIM, {}, T0).braids[0].valve, "Large context: 412k tokens (limit 300k), idle 47 min, cache warm");
 });
 
 test("the cache trigger sends the hand-off message once; a smaller context, a short idle or a cold cache sends nothing", async () => {
@@ -320,7 +320,7 @@ test("no restart without a newer hand-off: the mark stays and says the hand-off 
   assert.equal(r.m.calls.length, 0, "no restart");
   assert.notEqual(r.rec().missing, null);
   const { board: b, t3, sig } = board({ items: 3520 });
-  assert.equal(V.markLong(b, t3, sig, null, LIM, V.readValve(r.root), at(5)).braids[0].long, "Long thread: 3,520 items (limit 3,000) · hand-off missing (asked 10:00 UTC)");
+  assert.equal(V.markLong(b, t3, sig, null, LIM, V.readValve(r.root), at(5)).braids[0].valve, "Long thread: 3,520 items (limit 3,000) · hand-off missing (asked 10:00 UTC)");
   // A hand-off dated before the ask is no newer one either.
   r.handoff.coordinator = "2026-12-04T0930Z-daily.md";
   await r.run({ items: 3520 }, at(6));
@@ -441,7 +441,7 @@ test("a failed restart records nothing and is tried again; signed out, there is 
   assert.equal(out.m.calls.length, 0);
   assert.equal(out.rec().manual, true);
   const { board: b, t3, sig } = board({ items: 3510 });
-  assert.match(V.markLong(b, t3, sig, null, LIM, V.readValve(out.root), at(3)).braids[0].long, /start it fresh by hand \(the board isn't signed in to T3\)$/);
+  assert.match(V.markLong(b, t3, sig, null, LIM, V.readValve(out.root), at(3)).braids[0].valve, /start it fresh by hand \(the board isn't signed in to T3\)$/);
 });
 
 test("a thread started fresh elsewhere (its context dropped) is not restarted again; a cache crossing needs a turn after the fresh session", async () => {

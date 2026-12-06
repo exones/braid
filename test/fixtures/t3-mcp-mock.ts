@@ -36,6 +36,8 @@ export interface MockThread {
   readonly archived?: boolean;
   readonly detail?: Readonly<Record<string, unknown>>;
   readonly activity?: readonly Readonly<Record<string, unknown>>[];
+  /** What a read gives as `recentRuns`, newest first. */
+  readonly runs?: readonly Readonly<Record<string, unknown>>[];
   readonly [field: string]: unknown;
 }
 
@@ -46,7 +48,7 @@ export interface MockWorld {
 
 /** What `thread list` and `t3_thread_list` give of a thread. */
 export function listItem(t: MockThread): Record<string, unknown> {
-  const { detail: _detail, activity: _activity, archived: _archived, ...item } = t;
+  const { detail: _detail, activity: _activity, runs: _runs, archived: _archived, ...item } = t;
   return item;
 }
 
@@ -183,6 +185,21 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
         const limit = a.limit ?? 50;
         return done({ threads: matching.slice(from, from + limit).map(listItem), nextCursor: from + limit < matching.length ? from + limit : null });
       }
+      if (world !== null && p["name"] === "t3_pending_request") {
+        // Questions only (0086/K): T3 lists no approvals. A thread's `questions` are `{ id, text }`.
+        const t = world.threads.find((x) => x.threadId === args.threadId);
+        if (t?.["questionsFail"] === true) {
+          // A thread whose pending requests can't be read now (a failed read, 0086/K).
+          return reply({ result: { isError: true, structuredContent: { code: "unavailable" }, content: text({ code: "unavailable" }) } });
+        }
+        const questions = (t?.["questions"] as readonly { id: string; text: string }[] | undefined) ?? [];
+        const a = args as { action?: string; requestId?: string };
+        if (a.action === "list") {
+          return done({ requestIds: questions.map((q) => q.id) });
+        }
+        const q = questions.find((x) => x.id === a.requestId);
+        return q === undefined ? reply({ result: { isError: true, structuredContent: { code: "not_found" }, content: text({ code: "not_found" }) } }) : done({ request: { requestId: q.id, questions: [{ question: q.text }] } });
+      }
       if (world !== null && p["name"] === "t3_thread_read") {
         const t = world.threads.find((x) => x.threadId === args.threadId);
         if (t === undefined) {
@@ -190,7 +207,7 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
           return reply({ result: { isError: true, structuredContent: failure, content: text(failure) } });
         }
         const view = (args as { view?: string }).view;
-        return done({ thread: detailOf(t), recentRuns: [], items: view === "activity" ? (t.activity ?? []) : [] });
+        return done({ thread: detailOf(t), recentRuns: (t.runs ?? []).slice(0, (args as { runLimit?: number }).runLimit), items: view === "activity" ? (t.activity ?? []) : [] });
       }
       if (p["name"] === "t3_thread_list") {
         return done({ projectId: "p1", currentThreadId: null, threads: switches.threads ?? [{ threadId: "t1", title: "one", status: "running" }], nextCursor: null });

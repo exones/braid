@@ -1,7 +1,7 @@
 // The board's reminders (0071/B, docs/board.md "Reminders"): at each refresh of a running board, after the wake, every open
 // wait (a request to another braid's coordinator) and every open request to the PM is looked at:
-//   - its addressee gets "Gentle hourly reminder: I'm still waiting for you" with the request, at most hourly and not before
-//     the addressee's estimate (`braid eta`), recorded as a `reminded` event by the board;
+//   - its addressee gets "Gentle reminder: I'm still waiting for you" with the request, after 1 h, 3 h more, then every 6 h
+//     (src/board/waits.ts), not before the addressee's estimate (`braid eta`), recorded as a `reminded` event by the board;
 //   - a wait past its estimate is escalated once per estimate: under a PM, the PM gets one message, recorded as a `reminded`
 //     event with the cause as its reason.
 // A held or paused braid, asking or waited on, is skipped. Nothing goes to the user. As the wake: send first, record after
@@ -27,13 +27,13 @@ export function reminderMessage(r: Request, a: Exclude<Addressee, { to: "gone" }
   const to = a.to === "pm" && a.braid !== undefined ? ` to braid ${a.braid}, which has no coordinator yet` : "";
   const missed = missedEta(r, now);
   const ask = missed === null ? `Say when you expect it: braid eta ${handleOf(r)} 2h 'why' (a duration, or a time such as 16:30).` : `Your estimate ${clock(missed, now)} has passed; set a new one: braid eta ${handleOf(r)} 2h 'why'.`;
-  return `Gentle hourly reminder: I'm still waiting for you. ${handleOf(r)} from the ${asker} coordinator (item ${r.id})${to}: ${sentence(safeText(r.text))} Done when ${doneWords(r.doneWhen, now)}. ${ask}`;
+  return `Gentle reminder: I'm still waiting for you. ${handleOf(r)} from the ${asker} coordinator (item ${r.id})${to}: ${sentence(safeText(r.text))} Done when ${doneWords(r.doneWhen, now)}. ${ask}`;
 }
 
 /** The one message the PM gets when a wait of its braid passes its estimate. */
 export function escalationMessage(r: Request, missed: string, now: Date): string {
   const asker = braidOfId(r.id) ?? r.id;
-  return `From the board: ${asker} waits on braid ${r.to ?? ""} (${handleOf(r)}: ${safeText(r.text)}) past its estimate ${clock(missed, now)}. The ${r.to ?? ""} coordinator is reminded hourly. See braid requests ${handleOf(r)}.`;
+  return `From the board: ${asker} waits on braid ${r.to ?? ""} (${handleOf(r)}: ${safeText(r.text)}) past its estimate ${clock(missed, now)}. The ${r.to ?? ""} coordinator keeps getting reminders. See braid requests ${handleOf(r)}.`;
 }
 
 /** What one refresh sends for a request: the thread, the message and the event that records it; none when nothing is due. */

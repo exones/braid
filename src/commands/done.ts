@@ -11,7 +11,8 @@ import { judgedPreset, parsePreset, resolvePreset, type ResolvedPreset } from ".
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
 import { fetchBranch } from "../braids/gitbranch.js";
-import { loadPauses } from "../braids/pauses.js";
+import { pausedOrHeld } from "../braids/holds.js";
+import { readPlansSync } from "../board/plans.js";
 import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
 import { fsTree, loadBraids } from "../braids/store.js";
@@ -436,7 +437,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   const w = await read(root, number, "accept", opts);
   const t = target(w, m[2] ?? null);
   // Before anything is changed: a request the user can see is never closed by an accept.
-  const paused = loadPauses(root).pauses.some((p) => p.braid === number);
+  const paused = pausedOrHeld(root, number, readPlansSync(root));
   seen.holds = (r) => userSees(r, new Date(), w.t3, paused);
   fetchBranch(root, REQUESTS);
   const held = awaitedOn(root, t.id, seen.holds);
