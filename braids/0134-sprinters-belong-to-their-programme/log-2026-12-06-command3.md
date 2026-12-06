@@ -13,3 +13,7 @@ Decided: The user approved the Sprinters section mockup with one change: "use th
 ## 2026-12-06 21:48Z
 
 Measured: test/sprinters.test.ts against the old src (fc2409b7, rebuilt): 6 of 9 fail (stall/reminder/forward/whoLine/hold reach, the programme's braids, the CLI plans and trace map, ask/handover --to pm, pause --programme, the clean retention); the 3 that pass test only the new helper module, left in dist. With the change: 9 of 9 pass.
+
+## 2026-12-06 23:33Z
+
+Measured: The review found that a Done sprinter (merged today, its record still kept) counted as open, so a programme hold took it and programmeHeld could read a held programme as not held. A sprinter link now carries done (from its brief's stored status) and openBraids leaves it out, as it does with done rows. The two new regression tests fail 2 of 11 with the old openBraids and pass 11 of 11 with the fix; the gate on the 17 touched test files passes 259 of 259 in 520 s.

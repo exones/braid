@@ -4,6 +4,7 @@
 // (`tieSprinters`, called by `readPlans` and `readPlansSync`), and every reader asks `tiesBraid` instead of reading the rows.
 import type { Plan } from "./plan.js";
 import { childRole, type ReviewRecord } from "./reviews.js";
+import { BRAID_FOLDER, fsTree, loadItem } from "./store.js";
 
 /** A braid a sprinter of the plan's PM works on, with no row in any plan. */
 export interface SprinterLink {
@@ -15,6 +16,8 @@ export interface SprinterLink {
   readonly pm: string;
   /** When the launch was recorded, ISO. */
   readonly at: string;
+  /** The braid is Done (merged today, its record still kept): it shows in the Sprinters section but is no longer open. */
+  readonly done?: true;
 }
 
 /** A programme's plan as the readers see it: its slug, the plan, and the sprinter braids tied to it. */
@@ -44,7 +47,7 @@ export function sprinterLinks(records: readonly ReviewRecord[]): Map<string, Spr
 }
 
 /** The plans with each running plan's sprinter braids tied on: a launch record under its thread, for a braid no plan has a row of. */
-export function tieSprinters<P extends PlanSource>(plans: readonly P[], records: readonly ReviewRecord[]): P[] {
+export function tieSprinters<P extends PlanSource>(plans: readonly P[], records: readonly ReviewRecord[], isDone: (braid: string) => boolean = () => false): P[] {
   const links = [...sprinterLinks(records).values()];
   if (links.length === 0) {
     return [...plans];
@@ -52,7 +55,7 @@ export function tieSprinters<P extends PlanSource>(plans: readonly P[], records:
   const rowed = new Set(plans.flatMap((p) => (p.plan === null ? [] : p.plan.rows.flatMap((r) => (r.braid === null ? [] : [r.braid])))));
   return plans.map((p) => {
     const thread = planRuns(p.plan) ? p.plan.thread : null;
-    const mine = thread === null ? [] : links.filter((l) => l.pm === thread && !rowed.has(l.braid));
+    const mine = thread === null ? [] : links.filter((l) => l.pm === thread && !rowed.has(l.braid)).map((l) => (isDone(l.braid) ? { ...l, done: true as const } : l));
     return mine.length === 0 ? p : { ...p, sprinters: mine };
   });
 }
@@ -71,3 +74,16 @@ export function planOfBraid<P extends PlanSource>(braid: string, plans: readonly
 
 /** The sprinter braids tied to a plan. */
 export const sprinterBraids = (p: PlanSource): string[] => (p.sprinters ?? []).map((s) => s.braid);
+
+/** Whether a braid is Done by its stored status in the working tree at `root` (`braids/<number>-<slug>/brief.md`); unreadable: not Done. */
+export function storedDone(root: string): (braid: string) => boolean {
+  const tree = fsTree(root);
+  return (braid) => {
+    try {
+      const dir = tree.list("braids").find((e) => e.isDir && BRAID_FOLDER.exec(e.name)?.[1] === braid);
+      return dir !== undefined && loadItem(tree, `braids/${dir.name}`, braid).brief.status === "Done";
+    } catch {
+      return false;
+    }
+  };
+}

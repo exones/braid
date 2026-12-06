@@ -108,6 +108,16 @@ test("the programme runs the sprinter braid: its braids list it (the 🧭 tag, O
   assert.equal(programme.programmeOfBraid([p]).get("0064"), "p");
 });
 
+test("a Done sprinter item is not open: the programme hold skips it and it can't make a held programme read as not held", () => {
+  // 0064 ran and merged after the programme was held: its record stays until the next day's clean, but it is Done.
+  const plans = tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS))], [sprinter("0064", PM)], (b: string) => b === "0064");
+  assert.deepEqual(plans[0].sprinters.map((s: any) => [s.braid, s.done]), [["0064", true]], "still tied: the Sprinters section shows it as done today");
+  assert.deepEqual(openBraids(plans[0].plan, plans[0].sprinters), ["0061"]);
+  assert.equal(programmeHeld({ id: "pm/p" }, plans, new Map([["0061", { braid: "0061" }]])), true);
+  const held = tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS, "held"))], [sprinter("0064", PM)], (b: string) => b === "0064");
+  assert.deepEqual([...holdsOf([], held, NOW).keys()], ["0061"]);
+});
+
 // ---- the CLI, in a temporary repository ----
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-sprinters-"));
@@ -118,7 +128,7 @@ const git = (cwd: string, ...args: string[]) => {
 };
 const brief = (id: string, status = "In Progress") => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: ['kind:story', 'tier:S', 'sprinter']\ndependencies: []\n---\n\n## Goal\n\nx\n`;
 
-/** Braids 0061, 0062 (rows of p) and 0064 (a sprinter story, no row, no PM-run line); p's plan on pm/p. */
+/** Braids 0061, 0062 (rows of p), 0064 (a sprinter story, no row, no PM-run line) and 0065 (a Done one); p's plan on pm/p. */
 function project(): string {
   const root = mkdtempSync(join(scratch, "p-"));
   const put = (path: string, text: string) => {
@@ -127,8 +137,8 @@ function project(): string {
   };
   git(root, "init", "-q", "-b", "main");
   put("BRAID.md", "---\nmain: main\n---\n");
-  for (const n of ["0061", "0062", "0064"]) {
-    put(`braids/${n}-x/brief.md`, brief(n, n === "0062" ? "Done" : "In Progress"));
+  for (const n of ["0061", "0062", "0064", "0065"]) {
+    put(`braids/${n}-x/brief.md`, brief(n, n === "0062" || n === "0065" ? "Done" : "In Progress"));
   }
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "init");
@@ -162,10 +172,12 @@ test("braid ask and braid handover --to pm on a sprinter item take the PM from i
   await assert.rejects(Promise.resolve().then(() => handoverCommand(root, ["--context", "Live check, please.", "0064", "--head", "abcdef0", "--to", "pm"], { now: () => NOW, gh: () => ({ status: 1, stdout: "", stderr: "offline" }) })), /GitHub could not be read/);
 });
 
-test("braid pause --programme holds an open sprinter item without a row, and its resume releases it", () => {
+test("braid pause --programme holds an open sprinter item without a row, not a Done one, and its resume releases it", () => {
   const root = project();
   recordReview(root, "0064", SPRINTER, "2026-12-06T10:00:00.000Z", null, "sprinter", PM);
-  assert.equal(loadReviews(root).length, 1);
+  recordReview(root, "0065", "sprinter-65", "2026-12-06T09:00:00.000Z", null, "sprinter", PM);
+  assert.equal(loadReviews(root).length, 2);
+  assert.deepEqual(readPlansSync(root)[0].sprinters.map((s: any) => [s.braid, s.done ?? false]), [["0064", false], ["0065", true]], "0065 is Done by its brief");
   const out = pauseCommand(root, ["--programme", "p", "--hold", "freeze for now", "--by", "user"], { now: NOW });
   assert.equal(out, "p held: 0061, 0064 (“freeze for now”)\n");
   assert.deepEqual(loadPauses(root).pauses.map((p: any) => [p.braid, p.programme]), [["0061", "p"], ["0064", "p"]]);

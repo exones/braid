@@ -104,7 +104,7 @@ Before building the section, the worker makes a mockup on realistic test data (o
   Proof: the diff of `.agents/skills/braid-pm/SKILL.md` (and the fast-lane reference if it describes the PM's side); the skill tests in the gate pass.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

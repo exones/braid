@@ -34,10 +34,10 @@ export function planHoldReads(slug: string, plan: Plan, released: Released = non
 /** A programme's plan as the holds read it (the board's `PlanRead` fits), with its sprinter braids (0134). */
 export type { PlanSource } from "./sprinters.js";
 
-/** The braids of a plan that are still open: rows with a braid that is neither done nor dropped, then the sprinter braids tied to it (0134). */
+/** The braids of a plan that are still open: rows with a braid that is neither done nor dropped, then the sprinter braids tied to it that are not Done (0134). */
 export function openBraids(plan: Plan, sprinters: readonly SprinterLink[] = []): string[] {
   const rows = plan.rows.flatMap((r) => (r.braid === null || r.state === "done" || r.state === "dropped" ? [] : [r.braid]));
-  return [...rows, ...sprinters.map((s) => s.braid).filter((b) => !rows.includes(b))];
+  return [...rows, ...sprinters.flatMap((s) => (s.done === true || rows.includes(s.braid) ? [] : [s.braid]))];
 }
 
 /** Whether a plan file says it is held (`hold:` or `state: held`), and isn't over. */

@@ -432,7 +432,7 @@ const SPRINTERS = ["0028", "0029", "0030"].map((braid) => ({ braid, thread: `dem
 
 export function demoPlans(now: Date = new Date()): PlanRead[] {
   const records = SPRINTERS.map((s) => ({ id: s.braid, thread: s.thread, at: new Date(now.getTime() - 60 * MIN).toISOString(), role: "sprinter" as const, pm: "demo-pm-1" }));
-  return tieSprinters(demoPlanFiles(now), records);
+  return tieSprinters(demoPlanFiles(now), records, (b) => b === "0030");
 }
 
 function demoPlanFiles(now: Date): PlanRead[] {
