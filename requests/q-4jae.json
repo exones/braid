@@ -1,0 +1,27 @@
+{
+  "code": "q-4jae",
+  "item": "0086/K",
+  "kind": "decision",
+  "text": "0086/K: T3 lists approvals only as a count; choose what to build and approve the doneWhen form",
+  "context": "Project braid (a CLI and board that runs coding agents as \"braids\"). Braid 0086 (Board lanes collapse, Held lane, Hold all), strand 0086/K (T3 approvals and questions become requests): when an agent in T3 waits on a permission approval or a question, the board should file a request on it, so a wait of hours (a worker once sat about 5 hours on a permission prompt) shows up for the user. The record form was decided earlier: kind action with a done-when naming the T3 thread and prompt.\n\nWhat the worker found at its first step (the brief says stop here): T3 exposes pending approvals only as a count. Signed out, the t3 CLI gives only pendingRequestCount, with no way to tell approvals from questions. Signed in, t3_pending_request lists questions by id (\"approvals are not listed\"); approvals are the count minus the listed questions, with no id, command or time. A missing-capability report was sent to T3. Not seen: a real pending prompt (none was pending), and whether the board's own sign-in may call t3_pending_request.\n\nOptions (scope, since it changes the brief's \"one request per pending prompt\"):\nA (recommended): build on today's T3. One request per thread with pending approvals (\"A worker waits for your approval in T3\"), no command in context, \"stopped since\" = first seen. Signed in, one request per pending question with its text. Signed out, a neutral text (\"waits for you in T3: an approval or a question\"). The command and the split while signed out come once T3 lists approvals.\nB: build nothing until T3 lists approvals.\nC: A for questions only; approvals keep today's \"An agent asked a question\" card (misses the case that started this strand).\n\nData (ask:data), with A: doneWhen `t3:<thread id>` for a thread's approvals (met when its approval count is 0; a later approval files a new request) and `t3:<thread id>/<request id>` for a question (met when it is no longer listed). Duplicates are avoided by looking up an open request with the same doneWhen; no new stored field. An older braid treats an unknown doneWhen as never met (to be confirmed in code first).\n\nThe answer unblocks 0086/K, then 0086/G, H, I and the final PR of 0086.",
+  "options": [
+    "A: build on what T3 gives now, with the proposed doneWhen form",
+    "B: wait for T3 to list approvals",
+    "C: questions only"
+  ],
+  "words": "gentle violin",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T08:32:41.849Z",
+      "by": "coordinator"
+    }
+  ]
+}
