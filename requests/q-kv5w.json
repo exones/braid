@@ -27,6 +27,24 @@
       "at": "2026-12-06T21:14:24.239Z",
       "by": "pm",
       "text": "PM recommends A (approve): one story, tier L (braid-pm skill changes), ui mockup first; sprinters tied to their programme by the launch record, no plan row or PM-run line; Sprinters section collapsed; launch refuses a checked-out branch. The user approves this plan themselves."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T21:27:52.623Z",
+      "by": "user",
+      "text": "A. Approve"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T21:27:52.623Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T21:27:52.623Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
