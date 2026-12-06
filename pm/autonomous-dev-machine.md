@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "P5 · 0086: #513 merged; I (#514) then the final PR (PM live check, merges under free mode). P60 · 0141 running. Then 0124 → P54 · 0134 → 0135 → P59 · 0139 → 0125 → 0130 (the user's order, 12-06; each starts by itself when a slot frees, its plan forwarded to the user: muddy-candle-u52q B); #500 waits for the user's merge; inbox sweep due (144)"
+next: "P48 · 0124 planning (coordinator mcp:655c0040-27fd-4c61-a8a0-80617c19aec2; its plan goes to the user). P60 · 0141 running. Then P54 · 0134 → 0135 → P59 · 0139 → 0125 → 0130 (each starts by itself, plan to the user); calibration question friendly-lemon-3ix5 open; #500 waits for the user; inbox sweep due"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -20,7 +20,7 @@ rows:
   - P22 | 0075 | Lifecycle off the code branches, one pure lane | done
   - P21 | 0074 | The board pauses and resumes reliably | done
   - P27 | 0080 | The board talks to T3 directly | done
-  - P5 | 0086 | Board lanes collapse, Held lane, Hold all | running
+  - P5 | 0086 | Board lanes collapse, Held lane, Hold all | done
   - P25 | 0082 | The Questions panel | done
   - P24 | 0077 | The board stays fast under load | done
   - P4 | 0072 | Questions say what they unblock | done
@@ -58,7 +58,7 @@ rows:
   - P45 | 0104 | Fast fixes and bounded threads | done
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | dropped
-  - P48 | 0124 | Changes know their impact | planned
+  - P48 | 0124 | Changes know their impact | running
   - P49 | 0126 | Experiment runner skill (braid-experimenter) | done
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
+- 2026-12-06 (real UTC): P5 · 0086 done: the user merged #515 from the board (0fdfde76); installed, cleaned; the PM live check started before the merge still runs and its result goes in the recap. Skill news sent to 0141. P48 · 0124 started (coordinator mcp:655c0040-27fd-4c61-a8a0-80617c19aec2), per muddy-candle-u52q B; its plan is forwarded to the user. Limits: Claude 50% weekly left.
 - 2026-12-06 (real UTC): P5 · 0086 (Board lanes collapse, Held lane, Hold all) final PR #515 at 86e2b271 handed over (lazy-carrot-urk5); clean live check launched; merge into main is the user's (skill files). Calibration question (usage per token kind) opened on the board as a decision (A/B/C).
 - 2026-12-06: 0086/I merged into the braid branch (#514, 2be41b01); all 12 strands Done. Final PR #515 open at 98cee7c4, review and CI running. It carries skill changes (0086/H), so the merge into main is the user's after the PM's live check. Leftover drbj.
 - 2026-12-06: the user answered muddy-candle-u52q B: the PM starts the queued braids in order without a go each (0124 first when 0086 finishes), but forwards each plan to the user for approval.
