@@ -71,8 +71,9 @@ rows:
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
   - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | done
   - P60 | 0141 | Metrics page opens ten times faster | running
-  - P61 | 0142 | A programme held by its plan has a Go on its card | running
-  - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | running
+  - P61 | 0142 | A programme held by its plan has a Go on its card | done
+  - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | done
+  - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -245,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-06 (real UTC): P62 · 0143 #517 merged by the PM under free mode (942f8e42, one line, review clean, CI green; an isolated check cannot sign in to T3) and checked on the real board: running sprinters no longer warn, but finished unread sprinters show unknown provider/model with no link -> fast lane P63 · 0144 launched. P61 · 0142 #518 live check PASS with notes (screenshots in artifacts/0142), merged by the PM under free mode (dd725a7e); notes in idea 7yuk. Installed.
 - 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-06 (real UTC): the user answered fresh-blanket-su0d (0124 plan) B, then in chat: "Change of answer fresh blanket a" -> approved; braid check errors on a missing ## Impact. Record keeps B (braid answer refuses a second answer, idea noted); coordinator told with the quote.
 - 2026-12-06 (real UTC): the user (phone screenshot): fast-lane cards on everix4 warn "an unknown model". Cause: the signed-in T3 read (t3-mcp show) drops the model for sprinter threads. Fast lane P62 · 0143 launched. The user also saw everix 0019 in Working: all 16 strands merged into its braid branch but no final PR into main yet (none on GitHub), its coordinator still runs (SFIL programme, thread item count over the valve limit), so Working is correct.
