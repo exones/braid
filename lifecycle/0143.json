@@ -1,0 +1,11 @@
+{
+  "id": "0143",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T16:44:25.117Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A59d624f4-1c6f-4a49-a28e-370de873d252%3Adelegate-task%3A89ac7ecc-6cd6-448f-b28a-f6856b5d1e4d",
+      "branch": "braid/0143-the-board-knows-a-sprinter-s-model-when"
+    }
+  ]
+}
