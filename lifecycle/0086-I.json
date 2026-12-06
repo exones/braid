@@ -6,6 +6,13 @@
       "at": "2026-12-06T11:11:56.289Z",
       "thread": null,
       "branch": "braid/0086/I-docs-board-lanes-collapse-held-lane-hold"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-06T12:51:23.749Z",
+      "head": "2be41b01c5511d37831f9f1a6759fe96ed93cc28",
+      "review": "https://github.com/exones/braid/pull/514#issuecomment-7457676279",
+      "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4"
     }
   ]
 }
