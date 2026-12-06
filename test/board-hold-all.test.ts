@@ -23,7 +23,7 @@ const { readInputs, readStartContext }: any = await load("../dist/board/inputs.j
 const { readPlans }: any = await load("../dist/board/plans.js");
 const { readSignals }: any = await load("../dist/board/signals.js");
 const { loadLiveBraids }: any = await load("../dist/braids/branches.js");
-const { pauseAllCommand, resumeAllHoldsCommand, resumeCommand, resumeLimitCommand }: any = await load("../dist/commands/pauses.js");
+const { pauseAllCommand, resumeAllHoldsCommand, resumeCommand, resumeHoldCommand, resumeLimitCommand }: any = await load("../dist/commands/pauses.js");
 const { resumeAction, startAction }: any = await load("../dist/commands/board.js");
 const { resumePauses }: any = await load("../dist/board/resume.js");
 const { pausedNow }: any = await load("../dist/board/wake.js");
@@ -569,6 +569,37 @@ test("braid pause --all records the holds the board would and braid resume --all
   assert.equal(record(root, "0061"), undefined);
   assert.equal(record(root, "0062").words, "older");
   assert.match(await resumeAllHoldsCommand(root, ["--all-holds"], opts), /nothing changed/);
+});
+
+test("braid resume <number> and braid resume --programme send the go texts once (0086/H), and nothing without a hold", async () => {
+  const root = withPlan(project());
+  const t3 = snapshot("a", ["co-a", "work-a"]);
+  const b = board([{ name: "a", root, t3: () => t3 }], { shown: HELD_LINE });
+  const goes = (sends: readonly { thread: string; input: string }[]) => sends.filter((s) => s.input.startsWith("Go from")).map((s) => s.thread).sort();
+  // A braid's hold, told by the board, released from the CLI.
+  await press(root, t3, { braid: "0061", words: "freeze" });
+  await b.tick(later(1));
+  assert.deepEqual(b.t3.sends.filter((s) => s.input.startsWith("Hold from")).map((s) => s.thread).sort(), ["co-a", "pm-a", "work-a"]);
+  const one = fakeT3();
+  const out = await resumeHoldCommand(root, ["0061"], { t3: one.run, now: later(2) });
+  assert.match(out, /^0061 resumed: cleared /);
+  assert.match(out, /sent the go text to 3 threads\n$/);
+  assert.deepEqual(goes(one.sends), ["co-a", "pm-a", "work-a"], "each told thread once, the PM included");
+  assert.equal(record(root, "0061"), undefined);
+  const again = fakeT3();
+  assert.match(await resumeHoldCommand(root, ["0061"], { t3: again.run, now: later(3) }), /^0061 was not paused; nothing changed\n$/);
+  assert.deepEqual(again.sends, [], "no hold: nothing sent");
+  // A programme's hold, the same way.
+  programmeHold(root, 4);
+  await b.tick(later(5));
+  const prog = fakeT3();
+  const back = await resumeHoldCommand(root, ["--programme", "p"], { t3: prog.run, now: later(6) });
+  assert.match(back, /^p resumed: cleared the holds of 0061/);
+  assert.deepEqual(goes(prog.sends), ["co-a", "pm-a", "work-a"]);
+  assert.ok(prog.sends.some((s) => s.thread === "pm-a" && /programme p and braid 0061 are released/.test(s.input)), "the PM's text names the programme");
+  const none = fakeT3();
+  assert.match(await resumeHoldCommand(root, ["--programme", "p"], { t3: none.run, now: later(7) }), /nothing changed/);
+  assert.deepEqual(none.sends, []);
 });
 
 test("a hold file damaged while a hold is sent: no go text goes, and the hold texts go on", async () => {

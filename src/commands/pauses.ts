@@ -359,6 +359,42 @@ export async function resumeLimitCommand(root: string, args: readonly string[], 
 }
 
 export function resumeCommand(root: string, args: readonly string[], options: PauseOptions = {}): string {
+  return resumeRecord(root, args, options).text;
+}
+
+/** What `braid resume` cleared: its output, and the holds it released with the programme and its PM thread (for the go texts). */
+interface Resumed {
+  readonly text: string;
+  readonly released: readonly Pause[];
+  readonly programme: string | null;
+  readonly pm: string | null;
+}
+
+/**
+ * `braid resume <number>` and `braid resume --programme <slug>` from the CLI (0086/H): clears the hold as `resumeCommand` does, then
+ * sends the go texts the board's Go sends (`sendGo`): to the hold's threads, the braid's coordinator and its PM. A braid that wasn't
+ * held, and a limit record, send nothing (a limit pause resumes by `--limit`).
+ */
+export async function resumeHoldCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
+  const out = resumeRecord(root, args, options);
+  if (out.released.length === 0) {
+    return out.text;
+  }
+  // T3 is read only when a hold went: the go texts also reach each braid's coordinator, as T3 names it (its read doesn't look at holds).
+  const run = options.t3 ?? runT3;
+  const t3 = await readT3(root, { run });
+  const byPlan = planHeldOf(readablePauses(root), readPlansSync(root), options.now ?? new Date(), releasedIn(root));
+  const sent = await sendGo(run, root, out.released, out.programme, t3.status.state === "ok" ? t3 : undefined, null, out.pm, [], byPlan);
+  const lines = [
+    `sent the go text to ${sent.told.length} thread${sent.told.length === 1 ? "" : "s"}`,
+    ...(sent.stillHeld.length === 0 ? [] : [`still held, nothing sent for: ${sent.stillHeld.join(", ")}`]),
+    ...sent.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}`),
+  ];
+  return `${out.text}${lines.join("\n")}\n`;
+}
+
+function resumeRecord(root: string, args: readonly string[], options: PauseOptions): Resumed {
+  const none = (text: string): Resumed => ({ text, released: [], programme: null, pm: null });
   const { positionals, values } = parse("braid resume", args, { limit: { type: "boolean" }, programme: { type: "string" } });
   const programme = str(values, "programme");
   if (programme !== undefined) {
@@ -366,13 +402,17 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
       throw new UsageError(RESUME_USAGE);
     }
     readablePauses(root);
-    const plan = readPlansSync(root).find((p) => p.slug === programme)?.plan ?? null;
+    const plans = readPlansSync(root);
+    const plan = plans.find((p) => p.slug === programme)?.plan ?? null;
     const planHeld = plan !== null && planHoldReads(programme, plan, releasedIn(root));
+    // Read before the release: a hold that is only in the plan has no record to hand to the go texts.
+    const before = [...holdsAt(root, plans, options.now ?? new Date()).values()].filter((p) => p.programme === programme);
     const gone = goProgramme(root, programme, options.now ?? new Date(), planHeld);
     const still = plan !== null && planSaysHeld(plan) ? " Its plan still says held: that no longer reads as a hold (a newer hold: would), and the PM should clear it (braid check --plan warns)." : "";
     const under = gone.filter((p) => p.heldAll !== undefined).map((p) => p.braid);
     const all = under.length === 0 ? "" : ` Hold all still holds ${under.join(", ")} (braid resume --all-holds releases that).`;
-    return gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${all}${still}\n`;
+    const text = gone.length === 0 ? `${programme}: no hold recorded for it${planHeld ? "; let go of the hold its plan says." : "; nothing changed"}${planHeld ? still : ""}\n` : `${programme} resumed: cleared the holds of ${gone.map((p) => p.braid).join(", ")}; a braid's own hold stays.${all}${still}\n`;
+    return { text, released: gone.length > 0 ? gone : planHeld ? before : [], programme, pm: plan?.thread ?? null };
   }
   if (positionals.length !== 1) {
     throw new UsageError(RESUME_USAGE);
@@ -382,20 +422,20 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
   const limitOnly = values["limit"] === true;
   const cleared = limitOnly ? clearPause(root, braid, (p) => reasonOf(p) === "limit") : (goBraid(root, braid, options.now ?? new Date()) ?? clearPause(root, braid));
   if (cleared === null && limitOnly && loadPauses(root).pauses.some((p) => p.braid === braid)) {
-    return `${braid} is held, not paused for a limit; --limit leaves the hold (braid resume ${braid} lifts it)\n`;
+    return none(`${braid} is held, not paused for a limit; --limit leaves the hold (braid resume ${braid} lifts it)\n`);
   }
   if (cleared === null) {
     markNoChange();
     const plan = holdsAt(root, readPlansSync(root)).get(braid)?.programme;
-    return plan === undefined ? `${braid} was not paused; nothing changed\n` : `${braid} is held by the plan of pm/${plan}, not by a record; nothing changed (the PM changes the plan, or records the hold with braid pause --programme ${plan} and lifts it with braid resume --programme ${plan})\n`;
+    return none(plan === undefined ? `${braid} was not paused; nothing changed\n` : `${braid} is held by the plan of pm/${plan}, not by a record; nothing changed (the PM changes the plan, or records the hold with braid pause --programme ${plan} and lifts it with braid resume --programme ${plan})\n`);
   }
   const now = options.now ?? new Date();
   const plan = holdsAt(root, readPlansSync(root), now).get(braid)?.programme;
   const still = plan === undefined ? "" : `; the plan of pm/${plan} still holds it (braid resume --programme ${plan} lets go of that)`;
   if (cleared.reason === "hold") {
     const all = cleared.heldAll === undefined ? "" : "; Hold all still holds it (braid resume --all-holds releases that)";
-    return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${all}${still}\n`;
+    return { text: `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${all}${still}\n`, released: [cleared], programme: null, pm: null };
   }
   const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
-  return `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`;
+  return none(`${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`);
 }

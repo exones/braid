@@ -685,7 +685,7 @@ Signed in (`access: auto`), the board doesn't leave its texts waiting behind a b
 - **Refused stops:** a thread above the board's level (T3's `runtime_mode_escalation_denied`) or any other failed interrupt gets its text as before, and the card adds "stop refused: 0080 (thread runs above the board's level)".
 - **A 401 mid-refresh** signs the board out and the rest of that refresh goes by the command line. Signed out, or with `access: cli`, nothing is stopped: the pause and the hold send their texts only.
 - **Which board:** only the repository's [acting board](#one-acting-board) acts on a hold, and not with `--no-pause` or `--demo`. A plan's `hold` with no `braid pause --hold` record stops no thread (it still keeps the board from pausing or resuming the braid for a limit).
-- **After a hold:** the board's Go ([Hold and Go](#hold-and-go)) clears the record and sends each thread its go text. `braid resume <number>` clears the record and sends nothing; the stopped threads then go on when you, the PM or the coordinator tell them to.
+- **After a hold:** the board's Go ([Hold and Go](#hold-and-go)) clears the record and sends each thread its go text. `braid resume <number>` and `braid resume --programme <slug>` do the same from the CLI (0086/H).
 
 ### The T3 button
 

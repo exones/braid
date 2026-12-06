@@ -13,7 +13,7 @@ rows:
 ---
 # PM plan: <short goal>
 
-The front matter above is what the board reads; `braid check --plan pm/<slug>.md` checks it before every push. `rows` lists one line per sketch: `P<n> | <braid number or -> | <title> | <state>`. `state` is `running`, `held`, `done` or `stopped`; `hold` is empty, or `<ISO time> <the user's words>` while the user holds the work.
+The front matter above is what the board reads (braid-pm's plan format); `braid check --plan pm/<slug>.md` checks it before every push.
 
 Branch: `pm/<slug>`
 
@@ -30,11 +30,11 @@ The user's decisions, quoted and dated, then the PM's own (one line each, with t
 
 ## Braids
 
-| Row | Sketch | Braid | Coordinator thread | Depends on | State |
-| --- | --- | --- | --- | --- | --- |
-| P1 | <title>: <two or three lines> | <number or -> | <thread id or -> | <rows or -> | planned |
+| Row | Sketch | Braid | Coordinator thread | Depends on |
+| --- | --- | --- | --- | --- |
+| P1 | <title>: <two or three lines> | <number or -> | <thread id or -> | <rows or -> |
 
-Row states: planned, running, waiting on user, ready to merge, done, stopped, dropped. Keep each row's braid, title and state the same as its `rows` line.
+Keep each row's braid and title the same as its `rows` line.
 
 ## Resuming
 

@@ -34,7 +34,7 @@ import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
 import { autonomyCommand } from "./commands/autonomy.js";
 import { limitsCommand } from "./commands/limits.js";
 import { programmeCommand } from "./commands/programme.js";
-import { pauseAllCommand, pauseCommand, resumeAllHoldsCommand, resumeCommand, resumeLimitCommand } from "./commands/pauses.js";
+import { pauseAllCommand, pauseCommand, resumeAllHoldsCommand, resumeCommand, resumeHoldCommand, resumeLimitCommand } from "./commands/pauses.js";
 import { statsCommand } from "./commands/stats.js";
 import { usageCommand } from "./commands/usage.js";
 import { traceCommand } from "./commands/trace.js";
@@ -72,7 +72,7 @@ export function helpText(version: string): string {
     "  pause --all --hold \"<words>\"  Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan has its threads told too, but the plan's hold stays and Go all doesn't release it; the holds are marked for Go all (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
     "  pause --programme <slug> --hold \"<words>\"  Hold a programme: one hold record per open braid of its plan, tagged with the programme; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
     "  programme close <slug> [--by user|pm]  Record that a finished programme is closed: who and when, as a request on pm/<slug> (key programme-close, answered Close); it answers the PM's open close question when there is one. The board's Close button on a programme with every row done records the same; a programme reads finished from it, or from an older plan's state: done. Never writes the PM's branch",
-    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; --programme <slug>: clear the holds made for that programme, leaving a braid's own hold; --all-holds (Go all): clear only the holds Hold all made and send their threads the go text, leaving other holds and limit pauses; every resume is refused while .braid/pauses.json is unreadable",
+    "  resume <number>             Clear a braid's pause and print what was cleared; --limit resumes a limit pause only, never a hold: the board's record is cleared and each paused agent gets its resume text by code (a send that fails stays pending and the board retries it); --limit --all: every board pause of the repository, a PM-run braid by one message to its PM; a cleared hold (one braid, or --programme <slug>: the holds made for that programme, leaving a braid's own hold) sends the go texts the board's Go sends; --all-holds (Go all): clear only the holds Hold all made and send their threads the go text, leaving other holds and limit pauses; every resume is refused while .braid/pauses.json is unreadable",
     "  brief <id> <section>       Set a section of brief.md from --file <path>, --file - or --text",
     "  log <id> <text>             Append an entry to this thread's log and git add it (--thread, --checkpoint, --file)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
@@ -575,7 +575,7 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
     return;
   }
   // The board's resume path (0074/D), Hold all and Go all (0086/F) read T3 or send by `t3`: they run here, not in the synchronous dispatch.
-  const sending = argv[0] === "pause" && argv.includes("--all") ? pauseAllCommand : argv[0] === "resume" && argv.includes("--all-holds") ? resumeAllHoldsCommand : argv[0] === "resume" && argv.includes("--limit") ? resumeLimitCommand : null;
+  const sending = argv[0] === "pause" && argv.includes("--all") ? pauseAllCommand : argv[0] === "resume" && argv.includes("--all-holds") ? resumeAllHoldsCommand : argv[0] === "resume" && argv.includes("--limit") ? resumeLimitCommand : argv[0] === "resume" ? resumeHoldCommand : null;
   if (sending !== null) {
     try {
       process.stdout.write(await sending(findRoot(process.cwd()), argv.slice(1)));
