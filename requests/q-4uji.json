@@ -24,6 +24,25 @@
       "at": "2026-12-06T20:39:56.037Z",
       "by": "pm",
       "text": "live check passed with notes at 1f83c91c; ee898f74 adds only a hand-off file under braids/ (diff checked); CI green · merge PR #525 at ee898f74 (the user's merge: skills, AGENTS.md)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T20:54:15.883Z",
+      "by": "user",
+      "text": "Merge #525 at ee898f74ff231364effcea61c12a3ceb9bb29f9f, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T20:54:15.884Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T20:54:15.885Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
