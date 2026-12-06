@@ -93,17 +93,17 @@ C, D can run in either order after A; they are kept apart from B because B is al
 
 ## Completion
 
-- [ ] With tracing off, braid behaves as before; with `braid trace on`, the trace database fills with threads, calls (Claude Code, T3, Codex, and Cursor where it exposes usage), events, messages between agents and limit snapshots, the last days backfilled
+- [x] With tracing off, braid behaves as before; with `braid trace on`, the trace database fills with threads, calls (Claude Code, T3, Codex, and Cursor where it exposes usage), events, messages between agents and limit snapshots, the last days backfilled
   Proof: 0132/A to D's verified sections; at Finish, `braid trace status` on the user's machine shows row counts per table and the oldest backfilled call.
-- [ ] `braid stats` reports effective usage, as % of the weekly window, by role, braid, strand, thread and day, with the metrics of Goal item 4, communication between agents included; `braid stats sql` runs a read-only query
+- [x] `braid stats` reports effective usage, as % of the weekly window, by role, braid, strand, thread and day, with the metrics of Goal item 4, communication between agents included; `braid stats sql` runs a read-only query
   Proof: 0132/B and 0132/E's verified sections.
-- [ ] The board's Metrics page shows Overview, By braid, Thread trace and Control on real data, following the mockups
+- [x] The board's Metrics page shows Overview, By braid, Thread trace and Control on real data, following the mockups
   Proof: 0132/F and 0132/G's final screens on the user's data.
-- [ ] A saved baseline compares like for like with a later period, with the noise stated and "can't decide" possible
+- [x] A saved baseline compares like for like with a later period, with the noise stated and "can't decide" possible
   Proof: 0132/G's verified section, including the known bad case (a baseline compared with itself says "can't decide", not "better").
-- [ ] The database holds no prompt or message text and no file contents
+- [x] The database holds no prompt or message text and no file contents
   Proof: 0132/A's schema test (no column outside the allowed list), 0132/D's test that a classified message stores only its labels and length, and a scan of the live database for long text values at Finish.
-- [ ] The docs say what tracing is, how to turn it on, what it stores and how to read it
+- [x] The docs say what tracing is, how to turn it on, what it stores and how to read it
   Proof: 0132/H's report lists each doc checked.
 
 ## Autonomy
