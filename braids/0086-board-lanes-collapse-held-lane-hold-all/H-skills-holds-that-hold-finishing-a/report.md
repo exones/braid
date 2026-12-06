@@ -44,10 +44,11 @@ The braid skills now match what 0086 and 0080 built, and they are shorter than b
 
 The docs from BRAID.md `docs`:
 
-- `docs/cli.md`: updated (`braid resume <number>` and `--programme` send the go texts).
+- `docs/cli.md`: updated (`braid resume <number>` and `--programme` send the go texts; the `pause --hold` row too).
+- `docs/getting-started.md`: updated (a hold is recorded; `braid resume` also tells the threads).
 - `docs/board.md`: updated ("After a hold").
 - The CLI help in `src/cli.ts`: updated (`resume`).
-- `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`: unchanged. None says a resume sends nothing, and braids-format.md already reads row states from the lane and makes closing the user's.
+- `README.md`, `docs/autonomy.md`, `docs/development.md`, `docs/decisions.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md`: unchanged. None says a resume sends nothing, and braids-format.md already reads row states from the lane and makes closing the user's.
 
 ## Anything open
 
@@ -96,6 +97,7 @@ Needs the user: none. This PR changes `.agents/skills/`, so the user merges it.
     - `launch`: it reads `fast-lane.md`'s path.
   - `npm run verify -- -Tests` with those eight files: the docs gate passed, typecheck and build passed, and `test: 8 named file(s)` reported 147 tests, 147 pass, 0 fail, in 129 s.
 - `braid check`: exit 0.
+- Docs gate after the docs-only round 3 (`scripts/Test-DocsGate.ps1`): `docs-gate: passed`.
 
 ## Assumed or not checked
 
