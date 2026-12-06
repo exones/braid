@@ -1,0 +1,23 @@
+{
+  "code": "q-ohhg",
+  "item": "0124",
+  "kind": "review",
+  "text": "review PR #525 at 1f83c91",
+  "context": "Project braid (the CLI and skills that run AI coding agents as planned braids), programme autonomous dev machine, row P48. Braid 0124 (Changes know their impact) is finished: its final PR #525 into main waits for the user's merge.\n\nWhat it delivers: every strand and story report names its impact by area (or \"no impact outside its own code\"), and braid check reports a strand's or story's report without it from braid 0124 on; shared changes get a reader and writer search that the reviewer repeats; data changes get a report-only analysis and test-database proof before real data; the plan carries an Impact estimate; after each merge new impacts become Completion boxes or extend a closing strand, decided by the coordinator (the PM in PM-run braids), not the user; the reviewer checks the total on a final or story PR; each project names its areas in AGENTS.md, with a new checklist page of what a project's AGENTS.md should contain.\n\nChecked: three strands, each reviewed independently with nothing blocking and green CI (#520, #523, #524); the final PR's deep review found nothing blocking; CI green on the head 1f83c91c; braid check prints braids OK after merging main.\nWhy the user: the PR changes the braid skills (including the PM's PM-run line) and AGENTS.md (new Impact areas section); the merge into main is the user's.\nOpen: leftover 2026-12-06-dfpt (the shipped presets' scope text still lists a Completion box change as scope); the hand trial's report never arrived, so its findings stay assumed.\nAfter the merge: skill news to running coordinators and PMs (the PM); 0134 and 0139 start from these skills.",
+  "words": "fresh pillow",
+  "by": "coordinator",
+  "thread": "mcp:655c0040-27fd-4c61-a8a0-80617c19aec2",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:525",
+  "pr": 525,
+  "head": "1f83c91c225bfda0dbc21b87542fbddb8402ff1d",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T19:37:39.237Z",
+      "by": "coordinator"
+    }
+  ]
+}
