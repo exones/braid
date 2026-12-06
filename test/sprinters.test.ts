@@ -11,8 +11,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // (`.braid/reviews.json`, role sprinter, `pm`) ties the braid to the running plan whose thread is that PM. A row always wins.
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const { tieSprinters, planOfBraid, sprinterLinks }: any = await load("../dist/braids/sprinters.js");
-const { planOf, readPlansSync }: any = await load("../dist/board/plans.js");
+const { tieSprinters, markDone, planOfBraid, sprinterLinks }: any = await load("../dist/braids/sprinters.js");
+const { planOf, readPlans, readPlansSync }: any = await load("../dist/board/plans.js");
+const { readInputs }: any = await load("../dist/board/inputs.js");
+const { holdAction }: any = await load("../dist/board/holding.js");
+const { loadBraids }: any = await load("../dist/braids/store.js");
 const { holdsOf, openBraids }: any = await load("../dist/braids/holds.js");
 const { pmThreadOf, addresseeOf }: any = await load("../dist/board/waits.js");
 const { runByProgramme, throughPm }: any = await load("../dist/board/pm.js");
@@ -110,11 +113,11 @@ test("the programme runs the sprinter braid: its braids list it (the 🧭 tag, O
 
 test("a Done sprinter item is not open: the programme hold skips it and it can't make a held programme read as not held", () => {
   // 0064 ran and merged after the programme was held: its record stays until the next day's clean, but it is Done.
-  const plans = tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS))], [sprinter("0064", PM)], (b: string) => b === "0064");
+  const plans = markDone(tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS))], [sprinter("0064", PM)]), (b: string) => b === "0064");
   assert.deepEqual(plans[0].sprinters.map((s: any) => [s.braid, s.done]), [["0064", true]], "still tied: the Sprinters section shows it as done today");
   assert.deepEqual(openBraids(plans[0].plan, plans[0].sprinters), ["0061"]);
   assert.equal(programmeHeld({ id: "pm/p" }, plans, new Map([["0061", { braid: "0061" }]])), true);
-  const held = tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS, "held"))], [sprinter("0064", PM)], (b: string) => b === "0064");
+  const held = markDone(tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS, "held"))], [sprinter("0064", PM)]), (b: string) => b === "0064");
   assert.deepEqual([...holdsOf([], held, NOW).keys()], ["0061"]);
 });
 
@@ -128,7 +131,7 @@ const git = (cwd: string, ...args: string[]) => {
 };
 const brief = (id: string, status = "In Progress") => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: ['kind:story', 'tier:S', 'sprinter']\ndependencies: []\n---\n\n## Goal\n\nx\n`;
 
-/** Braids 0061, 0062 (rows of p), 0064 (a sprinter story, no row, no PM-run line) and 0065 (a Done one); p's plan on pm/p. */
+/** Braids 0061, 0062 (rows of p), 0064 (a sprinter story, no row, no PM-run line) and 0065 (a sprinter story whose PR merged, its brief still To Do, as `braid accept` leaves it); p's plan on pm/p. */
 function project(): string {
   const root = mkdtempSync(join(scratch, "p-"));
   const put = (path: string, text: string) => {
@@ -138,7 +141,7 @@ function project(): string {
   git(root, "init", "-q", "-b", "main");
   put("BRAID.md", "---\nmain: main\n---\n");
   for (const n of ["0061", "0062", "0064", "0065"]) {
-    put(`braids/${n}-x/brief.md`, brief(n, n === "0062" || n === "0065" ? "Done" : "In Progress"));
+    put(`braids/${n}-x/brief.md`, brief(n, n === "0062" ? "Done" : n === "0065" ? "To Do" : "In Progress"));
   }
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "init");
@@ -177,12 +180,44 @@ test("braid pause --programme holds an open sprinter item without a row, not a D
   recordReview(root, "0064", SPRINTER, "2026-12-06T10:00:00.000Z", null, "sprinter", PM);
   recordReview(root, "0065", "sprinter-65", "2026-12-06T09:00:00.000Z", null, "sprinter", PM);
   assert.equal(loadReviews(root).length, 2);
-  assert.deepEqual(readPlansSync(root)[0].sprinters.map((s: any) => [s.braid, s.done ?? false]), [["0064", false], ["0065", true]], "0065 is Done by its brief");
-  const out = pauseCommand(root, ["--programme", "p", "--hold", "freeze for now", "--by", "user"], { now: NOW });
+  assert.deepEqual(readPlansSync(root)[0].sprinters.map((s: any) => s.braid), ["0064", "0065"], "both tied: the Sprinters section shows 0065 as done today");
+  // 0065 is Done by its merged PR (`live`), though its brief still says To Do.
+  const out = pauseCommand(root, ["--programme", "p", "--hold", "freeze for now", "--by", "user"], { now: NOW, gh: mergedGh });
   assert.equal(out, "p held: 0061, 0064 (“freeze for now”)\n");
   assert.deepEqual(loadPauses(root).pauses.map((p: any) => [p.braid, p.programme]), [["0061", "p"], ["0064", "p"]]);
   assert.match(resumeCommand(root, ["--programme", "p"]), /^p resumed: cleared the holds of 0061, 0064/);
   assert.deepEqual(loadPauses(root).pauses, []);
+});
+
+/** GitHub as `gh pr list` answers it: 0065's PR merged, 0064's open. */
+const PRS = [
+  { number: 65, url: "https://example.test/pr/65", state: "MERGED", headRefName: "braid/0065-x", headRefOid: "a".repeat(40), baseRefName: "main", mergedAt: "2026-12-06T11:00:00Z" },
+  { number: 64, url: "https://example.test/pr/64", state: "OPEN", headRefName: "braid/0064-x", headRefOid: "b".repeat(40), baseRefName: "main" },
+];
+const mergedGh = (_root: string, args: readonly string[]) => (args[0] === "pr" && args[1] === "list" ? { status: 0, stdout: JSON.stringify(PRS), stderr: "" } : { status: 1, stdout: "", stderr: "offline" });
+
+test("on the board a sprinter whose PR merged (its brief still To Do) is not open: the lanes' holds and the board's programme Hold leave it out", async () => {
+  const root = project();
+  recordReview(root, "0064", SPRINTER, "2026-12-06T10:00:00.000Z", null, "sprinter", PM);
+  recordReview(root, "0065", "sprinter-65", "2026-12-06T09:00:00.000Z", null, "sprinter", PM);
+  const prs = new Map([["0065", { number: 65, url: "u", state: "merged", mergedAt: "2026-12-06T11:00:00Z", checks: "passing" }], ["0064", { number: 64, url: "u", state: "open", checks: "none" }]]);
+  const inputs = await readInputs({
+    braids: async () => loadBraids(root),
+    github: async () => ({ status: { state: "ok" }, prs }),
+    t3: async () => ({ status: { state: "ok" }, threads: new Map(), states: new Map(), coordinators: new Map(), idleCoordinators: new Map(), links: new Map() }),
+    signals: () => ({ now: NOW, requests: new Map(), pauses: new Map() }),
+    plans: () => readPlans(root),
+    start: () => ({ main: "main", expected: null }),
+  });
+  const p = inputs.sig.plans.find((x: any) => x.slug === "p");
+  assert.deepEqual(p.sprinters.map((s: any) => [s.braid, s.done ?? false]), [["0064", false], ["0065", true]]);
+  assert.deepEqual(openBraids(p.plan, p.sprinters), ["0061", "0064"]);
+  assert.equal(programmeHeld({ id: "pm/p" }, inputs.sig.plans, new Map([["0061", { braid: "0061" }], ["0064", { braid: "0064" }]])), true, "the merged 0065 doesn't keep the programme from reading held");
+  // The board's Hold of the programme reads Done from the cards, as the Sprinters section does.
+  const cards = [{ id: "0061", lane: "Working", status: "In Progress" }, { id: "0064", lane: "Working", status: "In Progress" }, { id: "0065", lane: "Done", status: "Done" }];
+  const out = await holdAction(root, () => NOW)({ programme: "p", words: "freeze for now" }, async () => ({ braids: cards }));
+  assert.deepEqual(out.braids, ["0061", "0064"]);
+  assert.deepEqual(loadPauses(root).pauses.map((x: any) => x.braid), ["0061", "0064"]);
 });
 
 test("a merged sprinter's record is kept on the day of the merge and goes the next day", () => {

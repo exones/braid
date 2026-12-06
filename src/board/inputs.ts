@@ -9,6 +9,8 @@ import type { Github } from "./github.js";
 import type { StartContext } from "./model.js";
 import type { PlanRead } from "./plans.js";
 import { planHeldOf, withHolds } from "../braids/holds.js";
+import { withStatuses } from "../braids/lifecycle.js";
+import { markDone } from "../braids/sprinters.js";
 import type { ReadSignals } from "./signals.js";
 import type { PrChecks, T3 } from "./t3.js";
 
@@ -69,7 +71,7 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
         return new Map<string, Failure>(); // the cards then say only that they stalled
       }
     });
-    const plans = await timed("plans", async () => {
+    const tied = await timed("plans", async () => {
       try {
         return (await src.plans?.()) ?? [];
       } catch {
@@ -78,6 +80,12 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     });
     await requests;
     const read = await timed("signals", () => src.signals(gh));
+    // A sprinter braid is Done as its card reads it (its merged PR, 0075), so a merged one is no longer open for its programme's hold.
+    const done = (n: string): boolean => {
+      const b = braids.find((x) => x.number === n);
+      return b !== undefined && withStatuses(b, read.lifecycle ?? new Map(), gh.prs).brief.status === "Done";
+    };
+    const plans = markDone(tied, done);
     // Every hold through the one reader (0086/C): the records' holds, and an older held plan's braids without one, held by the PM.
     const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, read.released), planHeld: planHeldOf([...(read.pauses ?? new Map()).values()], plans, read.now, read.released) };
     const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };

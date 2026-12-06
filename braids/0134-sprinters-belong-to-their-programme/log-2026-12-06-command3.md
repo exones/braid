@@ -17,3 +17,7 @@ Measured: test/sprinters.test.ts against the old src (fc2409b7, rebuilt): 6 of 9
 ## 2026-12-06 23:33Z
 
 Measured: The review found that a Done sprinter (merged today, its record still kept) counted as open, so a programme hold took it and programmeHeld could read a held programme as not held. A sprinter link now carries done (from its brief's stored status) and openBraids leaves it out, as it does with done rows. The two new regression tests fail 2 of 11 with the old openBraids and pass 11 of 11 with the fix; the gate on the 17 touched test files passes 259 of 259 in 520 s.
+
+## 2026-12-06 23:51Z
+
+Measured: The re-check found that reading Done from the brief misses the usual case: since 0075 Done is the merged PR, and the merged sprinters 0142 to 0144 still say To Do on main. Done is now read as braid reads it: the board marks a tied sprinter done from its card's status (withStatuses over the PRs it read; its Hold from the cards), and braid pause --programme from live(). The new board-path test (brief To Do, PR merged) and the two earlier ones fail 3 of 12 on 32dfb475 and pass 12 of 12 after; the gate on the 16 touched test files passes 273 of 273 in 394 s.

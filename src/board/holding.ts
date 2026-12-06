@@ -11,6 +11,7 @@ import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/p
 import { holderOf } from "./pause.js";
 import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
+import { markDone } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { goText, pmGoText, pmsOf, type PmThread } from "./steer.js";
 import type { T3, T3Runner } from "./t3.js";
@@ -134,7 +135,9 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null };
     }
     const slug = target.programme;
-    const read = readOf(plans, slug, "Hold");
+    // A sprinter braid the board shows Done (its PR merged) is not held with its programme.
+    const cards = (board === undefined ? null : await board())?.braids ?? [];
+    const read = readOf(markDone(plans, (n) => cards.some((c) => c.id === n && (c.lane === "Done" || c.status === "Done"))), slug, "Hold");
     if ([...holds.values()].some((p) => p.programme === slug)) {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
     }

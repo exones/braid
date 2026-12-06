@@ -4,7 +4,6 @@
 // (`tieSprinters`, called by `readPlans` and `readPlansSync`), and every reader asks `tiesBraid` instead of reading the rows.
 import type { Plan } from "./plan.js";
 import { childRole, type ReviewRecord } from "./reviews.js";
-import { BRAID_FOLDER, fsTree, loadItem } from "./store.js";
 
 /** A braid a sprinter of the plan's PM works on, with no row in any plan. */
 export interface SprinterLink {
@@ -75,15 +74,11 @@ export function planOfBraid<P extends PlanSource>(braid: string, plans: readonly
 /** The sprinter braids tied to a plan. */
 export const sprinterBraids = (p: PlanSource): string[] => (p.sprinters ?? []).map((s) => s.braid);
 
-/** Whether a braid is Done by its stored status in the working tree at `root` (`braids/<number>-<slug>/brief.md`); unreadable: not Done. */
-export function storedDone(root: string): (braid: string) => boolean {
-  const tree = fsTree(root);
-  return (braid) => {
-    try {
-      const dir = tree.list("braids").find((e) => e.isDir && BRAID_FOLDER.exec(e.name)?.[1] === braid);
-      return dir !== undefined && loadItem(tree, `braids/${dir.name}`, braid).brief.status === "Done";
-    } catch {
-      return false;
-    }
-  };
+/**
+ * The plans with each tied sprinter marked `done` when `isDone` says its braid is Done. The caller reads Done the way braid does
+ * (`statusOf`: a merged PR is Done whatever the brief says; the board: the card's status), so a merged sprinter whose record is still
+ * kept is not open for the programme's hold (`openBraids`) while the Sprinters section still shows it as done today.
+ */
+export function markDone<P extends PlanSource>(plans: readonly P[], isDone: (braid: string) => boolean): P[] {
+  return plans.map((p) => (p.sprinters === undefined || p.sprinters.length === 0 ? p : { ...p, sprinters: p.sprinters.map((s) => (isDone(s.braid) ? { ...s, done: true as const } : s)) }));
 }
