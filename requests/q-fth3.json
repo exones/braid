@@ -24,6 +24,25 @@
       "at": "2026-12-06T11:10:16.469Z",
       "by": "pm",
       "text": "PM: recommend A (merge). Three review rounds, clean at 60ff4b01, CI green; skills in 10 files go from 19,665 to 19,662 words (the strand's no-longer box holds, barely); hold and go become one command each and braid resume now sends the go texts itself (tested). Skill changes are the user's merge."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T12:20:41.529Z",
+      "by": "user",
+      "text": "Giant window merge"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T12:20:41.530Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T12:20:41.530Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
