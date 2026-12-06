@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-06T03:01:38.700Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T03:43:42.121Z",
+      "by": "pm",
+      "text": "A: merged #502 at 6b16d125 (merge a92cff2b) after the PM's live re-check passed; installing from main.",
+      "reason": "merge, because the clean re-check confirmed all three earlier failures fixed and D and J still work, with CI green, instead of holding for the small edit no-op event"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T03:43:42.122Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
