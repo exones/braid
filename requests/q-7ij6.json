@@ -1,0 +1,27 @@
+{
+  "code": "q-7ij6",
+  "item": "0141",
+  "kind": "decision",
+  "text": "0141 (Metrics page opens ten times faster): does a warm open served from the board's kept answer count toward 10x?",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0141 (Metrics page opens ten times faster) makes the board's Metrics page open and switch at least 10x faster, measured as what the user sees. PR #521 at head f7f16d33. Pooled medians against main: cold open 15x, warm open 20x, switch days 22x, switch programme 41x; numbers unchanged (26 answers equal, a planted bad case differs); no schema change. The re-check review is blocking on one point only. The brief defines warm as \"opened again later, past the 20 s answer cache\". The 20x warm figure comes from a new board timer that, every 5 s, keeps the answer to the page's first request (/api/metrics?days=7, default programme) ready, refreshed after 10 s of its 20 s life. So a reopen always finds the answer ready: that is what the user sees, but it is not \"past the answer cache\". Without that keeping, warm measured 6.2x (at 9c60b12d); the rest of the time is the request waiting behind stalls of 0.2 to 1.6 s in the board's own feed refresh (git, gh and t3 processes), outside the metrics code. Cost of the keeping: about 40 to 70 ms of synchronous work on the board's event loop every 10 s, always on, also when nobody views the page. Changing a Completion box's definition is the PM's decision under this braid's autonomy line. Options: A, count the kept answer as warm (the box's wording becomes \"reopened later, as the board serves it\"; the worker also states whether the cold runs were helped by the timer); B, keep the named case: 10x warm without the kept answer, which needs the feed refresh's process spawns made fewer or off-thread (outside the metrics files; larger, a scope change); C, ship as it is with warm (unkept) recorded as not met, and the feed-refresh stalls as a follow-up.",
+  "options": [
+    "Count the kept answer",
+    "Keep the named case",
+    "Ship, warm not met"
+  ],
+  "words": "thirsty potato",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:4c49c8bd-094e-463e-ab02-629208d76786",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T21:42:27.735Z",
+      "by": "coordinator"
+    }
+  ]
+}
