@@ -1,0 +1,21 @@
+{
+  "code": "q-4tzg",
+  "item": "0132",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0132 (Metrics: what the work costs and how it flows), programme autonomous-dev-machine: the coordinator's context reached 187k at the 0132/E border, so it wrote a hand-off at commit 6af82fb2 on the braid branch; a fresh coordinator session is needed to launch 0132/F (The Metrics page) and continue.",
+  "words": "smooth muffin",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T04:27:04.907Z",
+      "by": "coordinator"
+    }
+  ]
+}
