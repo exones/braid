@@ -48,7 +48,7 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   const w = world();
   // A braid waiting on another braid (the wake reads `main` as origin has it), a timed wait that is due, and a To Do braid to start.
   Cmd.askCommand(w.root, ["0001", "Wait for the story", "--to", "0002", "--done-when", "braid:0002", "--thread", ASKER]);
-  Cmd.askCommand(w.root, ["0001/A", "Look again", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Look again", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]);
   mkdirSync(join(w.root, "braids", "0003-new"), { recursive: true });
   // It names a related braid, so the readiness check (`braid check`) also looks at every braid and plan/ branch; a plan branch has a braid of its own.
   writeFileSync(join(w.root, "braids", "0003-new", "brief.md"), brief("0003", "To Do").replace("labels: []", "labels: []\nrelated: ['0001', '0004']"));
@@ -62,7 +62,7 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   git(join(scratch, "plan-four"), "add", "-A");
   git(join(scratch, "plan-four"), "commit", "-q", "-m", "docs: plan 0004");
   // An open question the board's page answers.
-  const question = /^\S+/.exec(Cmd.askCommand(w.root, ["0002", "Ship it?", "--option", "Yes", "--thread", ASKER]))?.[0] ?? "";
+  const question = /^\S+/.exec(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Ship it?", "--option", "Yes", "--thread", ASKER]))?.[0] ?? "";
   const sent: string[] = [];
   const t3 = (_root: string, args: readonly string[]) => {
     if (args[1] === "list") {

@@ -56,7 +56,7 @@ function board(open: any[], more: { closed?: any[]; waits?: any[] } = {}): any {
   return model.toBoard("agento", BRAIDS, gh, t3, sig);
 }
 
-test("every rank, in order; the oldest first inside a rank; more blocked first among several", () => {
+test("every rank, in order; the newest first inside a rank; more blocked first among several", () => {
   const b = board([
     req("0001/D", "question", 5),
     req("0002/G", "question", 40),
@@ -73,18 +73,18 @@ test("every rank, in order; the oldest first inside a rank; more blocked first a
     b.questions.map((q: any) => [q.rank, q.id]),
     [
       ["escalated", "0005/B"],
-      ["stops", "0001"],
       ["stops", "pm/shop"],
-      ["several", "0001/A"],
+      ["stops", "0001"],
       ["several", "0002/D"],
+      ["several", "0001/A"],
       ["several", "0002/A"],
-      ["one", "0002/G"],
       ["one", "0001/D"],
+      ["one", "0002/G"],
       ["none", "0004/A"],
       ["look", "0005/C"],
     ],
   );
-  const [escalated, , programme] = b.questions;
+  const [escalated, programme] = b.questions;
   assert.match(escalated.escalated, /^The PM hasn't answered for 25 min/);
   assert.deepEqual([programme.programme, programme.who, programme.blocks], ["shop", "PM of shop", []]);
   const { ranked, looks } = list.splitQuestions(b.questions);

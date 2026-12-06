@@ -171,7 +171,7 @@ test("a waited-on braid with no coordinator: the PM of a PM-run braid is reminde
 test("never a held or paused braid, asking or waited on, and never the user; a request to the PM reminds the PM", async () => {
   const w = world();
   waitOn2(w.root);
-  codeOf(Cmd.askCommand(w.root, ["0001/A", "Which rounding?", "--thread", ASKER], { now: () => T0 }));
+  codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding?", "--thread", ASKER], { now: () => T0 }));
   const s = sender();
   await reminder(s.t3)({ root: w.root, good: good({ coordinators: { "0002": CO2 }, paused: ["0001"] }) }, at(200), warn);
   await reminder(s.t3)({ root: w.root, good: good({ coordinators: { "0002": CO2 }, paused: ["0002"] }) }, at(200), warn);
@@ -287,4 +287,43 @@ test("the limit clash (0080/E): an addressee whose last run failed on a usage li
   const other = { ...g, sig: { ...g.sig, failures: new Map([[CO2, { kind: "provider", short: "Provider rate limit", full: "429" }]]) } };
   await reminder(s.t3)({ root: w.root, good: other }, at(60), warn);
   assert.equal(s.sent.length, 1, "a provider's 429 is not the account's limit: reminded as before");
+});
+
+// 0108: through the notice gate (src/board/notices.ts): the reminder goes at the refresh's flush and is recorded at the next ask;
+// a failed send reaches the sender (warned, nothing recorded) and is sent again, once.
+test("through the gate: the reminder is sent at the flush, recorded at the next refresh, once; a failed send is retried and recorded once", async () => {
+  const { noticeGate }: any = await load("../../dist/board/notices.js");
+  const w = world();
+  const code = waitOn2(w.root);
+  const sent: string[] = [];
+  let fail = 1;
+  const gate = noticeGate(
+    (_root: string, args: readonly string[], input?: string) => {
+      if (fail > 0) {
+        fail--;
+        return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
+      }
+      sent.push(`${args[2]}: ${input}`);
+      return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+    },
+    { flushAfterMs: 0 },
+  );
+  const step = reminder(gate.run);
+  const g = good({ coordinators: { "0002": CO2 } });
+  const run = async (m: number) => {
+    await step({ root: w.root, good: g }, at(m), warn);
+    await gate.flush(at(m));
+  };
+  await run(60);
+  assert.deepEqual([sent.length, reminded(w.root, code).length], [0, 0], "the first combined send failed: nothing sent, nothing recorded");
+  await run(61);
+  assert.equal(reminded(w.root, code).length, 0, "the sender was told of the failure and recorded nothing");
+  assert.ok(warnings.some((l) => l.includes("the reminder of") && l.includes("t3 is not running")), "warned");
+  await run(62);
+  assert.equal(sent.length, 1, "sent once");
+  assert.ok(sent[0]?.startsWith(`${CO2}: ${FIRST}`));
+  await run(63);
+  assert.equal(reminded(w.root, code).length, 1, "recorded once, after the message went");
+  await run(64);
+  assert.deepEqual([sent.length, reminded(w.root, code).length], [1, 1]);
 });

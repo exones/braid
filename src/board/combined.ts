@@ -22,6 +22,8 @@ export interface ProjectInfo {
   readonly counts: Readonly<Record<Lane, number>>;
   /** What stops the project from working as a braid project; empty when nothing does. */
   readonly problems: readonly Problem[];
+  /** Warnings that leave the project ready (the Claude wait settings); empty when none. */
+  readonly warnings: readonly string[];
   readonly github: Github["status"] | null;
   readonly t3: T3["status"] | null;
   /** When the snapshot shown was read (ISO time); null when no read succeeded yet. */
@@ -92,6 +94,7 @@ export function projectInfo(held: Held, now: number = Date.now()): ProjectInfo {
     repo: held.board?.repo ?? held.repo,
     counts,
     problems: held.board?.problems ?? held.problems,
+    warnings: held.board?.warnings ?? [],
     github: held.board?.github ?? null,
     t3: held.board?.t3 ?? null,
     readAt: held.readAt === null ? null : new Date(held.readAt).toISOString(),

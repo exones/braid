@@ -1,9 +1,10 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
@@ -17,8 +18,16 @@ const { titleCommand } = (await load("../dist/commands/braids.js")) as { titleCo
 
 const git = (cwd: string, ...args: string[]) => assert.equal(spawnSync("git", args, { cwd, encoding: "utf8" }).status, 0);
 
+const made: string[] = [];
+after(() => {
+  for (const dir of made) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
+});
+
 function repo(remote: string | null): string {
   const root = mkdtempSync(join(tmpdir(), "braid-title-"));
+  made.push(root);
   git(root, "init", "-q");
   if (remote !== null) {
     git(root, "remote", "add", "origin", remote);
@@ -52,6 +61,8 @@ test("braid title prints the full title with the brief's title exactly, for a st
   const root = repo("https://github.com/exones/braid");
   assert.equal(titleCommand(root, ["0009", "--role", "coordinator"]), "🧠 braid 0009 coordinator: Wide: braid\n");
   assert.equal(titleCommand(root, ["--role", "review", "0009/D"]), "👀 braid 0009/D review: Part D\n");
+  assert.equal(titleCommand(root, ["0009", "--role", "sprinter"]), "🏃 braid 0009 sprinter: Wide: braid\n");
+  assert.equal(parseThreadTitle("🏃 braid 0009 sprinter: Wide")?.role, "sprinter");
   assert.throws(() => titleCommand(root, ["0009", "--role", "boss"]), /usage/);
   assert.throws(() => titleCommand(root, ["0009"]), /usage/);
   assert.throws(() => titleCommand(root, ["0010", "--role", "worker"]), /no item/);
@@ -60,6 +71,7 @@ test("braid title prints the full title with the brief's title exactly, for a st
 test("a checkout named agento whose origin is braid.git: titles with either name match, another repo's don't", async () => {
   const t3 = (await load("../dist/board/t3.js")) as { readT3(root: string, o: { run: unknown; agents: string; project: string }): Promise<{ coordinators: Map<string, unknown>; idle: Map<string, { id: string; role: string }[]>; idleCoordinators: Map<string, unknown> }> };
   const parent = mkdtempSync(join(tmpdir(), "braid-title-"));
+  made.push(parent);
   const root = join(parent, "agento");
   mkdirSync(root);
   git(root, "init", "-q");
@@ -80,4 +92,15 @@ test("a checkout named agento whose origin is braid.git: titles with either name
   assert.deepEqual([...read.idle].map(([k, v]) => [k, v.map((t) => t.id)]), [["0009", ["w1"]], ["0009/D", ["w2"]]]);
   // The role comes from the title with or without the emoji, and the Open thread button draws its emoji from it.
   assert.deepEqual([...read.idle].map(([k, v]) => [k, v.map((t) => t.role)]), [["0009", ["worker"]], ["0009/D", ["worker"]]]);
+});
+
+test("the repository name from origin: a GitHub URL, a POSIX path and a Windows path give the last part, never a path", async () => {
+  const { nameOfUrl } = (await load("../dist/braids/repo.js")) as { nameOfUrl: (url: string) => string | undefined };
+  assert.equal(nameOfUrl("https://github.com/exones/braid.git"), "braid");
+  assert.equal(nameOfUrl("git@github.com:exones/braid.git"), "braid");
+  assert.equal(nameOfUrl("https://github.com/exones/braid"), "braid");
+  assert.equal(nameOfUrl("/tmp/braid-start-x/t1/remote.git"), "remote");
+  assert.equal(nameOfUrl(String.raw`C:\Users\someone\AppData\Local\Temp\braid-start-x\t1\remote.git`), "remote");
+  assert.equal(nameOfUrl(String.raw`C:\Users\someone\repos\proj\ `.trimEnd()), "proj");
+  assert.equal(nameOfUrl("C:/Users/someone/repos/remote.git"), "remote");
 });

@@ -80,6 +80,9 @@ export function reminder(t3: T3Runner): Waker {
             continue;
           }
           const out = await t3(root, ["thread", "send", s.thread, s.message]);
+          if (out.queued === true) {
+            continue;
+          }
           if (out.error !== undefined || out.status !== 0) {
             const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
             warn(`the reminder of ${r.code} (${r.id}) failed (${why}); retrying at each refresh`, `remind ${r.code}`);

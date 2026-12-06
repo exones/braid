@@ -71,6 +71,8 @@ export interface T3 {
   readonly links?: ReadonlyMap<string, string>;
   /** The provider instance of every thread `thread list` named that says one, by id: the steering targets read a PM thread's here (0064). */
   readonly providers?: ReadonlyMap<string, string>;
+  /** T3's item count (`itemCount`) of every listed thread that gives one, by id: the size valve reads the coordinator and PM threads' here (src/board/valve.ts). */
+  readonly sizes?: ReadonlyMap<string, number>;
   /** What each running PM checker thread of this repository checks: the text after `🧭 <repo> pm check: `. A programme whose checker runs is running. */
   readonly pmChecks?: readonly string[];
   /** The turns under way by thread id: every running thread read that T3 names an active run for. Absent: none known. */
@@ -99,6 +101,8 @@ export interface T3Result {
   readonly stdout: string;
   readonly stderr: string;
   readonly error?: Error | undefined;
+  /** Set by the notice gate (src/board/notices.ts): the send waits for its thread's window and is asked for again; not a failure. */
+  readonly queued?: boolean;
 }
 
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
@@ -155,6 +159,8 @@ export interface Where {
   readonly parent: string | null;
   /** The provider instance the thread runs on. */
   readonly provider: string | null;
+  /** The model the thread runs on, when T3 says. */
+  readonly model?: string | null;
   /** T3's link to the thread (`<base>/<env>/<thread>`). */
   readonly link: string | null;
   /** The latest run's error once it ended without completing; null otherwise. */
@@ -195,6 +201,7 @@ export async function showThread(run: T3Runner, root: string, id: string): Promi
       relationshipToParent: str(t["relationshipToParent"]),
       parent: str(t["parentThreadId"]),
       provider: str(t["providerInstanceId"]),
+      model: str(t["model"]),
       link: str(t["link"]),
       error: str(top?.["error"]),
       activeRun: str(t["activeRunId"]),
@@ -280,6 +287,8 @@ export interface T3Options {
   readonly reviews?: readonly ReviewRecord[];
   /** The clock for the checker cap; now when not given. */
   readonly now?: Date;
+  /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
+  readonly prs?: PrChecks;
 }
 
 /**
@@ -287,25 +296,66 @@ export interface T3Options {
  * `unavailable` with the reason, never an error.
  */
 export function readT3(root: string, options: T3Options = {}): Promise<T3> {
-  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date());
+  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date(), options.prs);
 }
 
 /** T3's statuses of a thread whose turn is under way: `running`, or `waiting` (its turn waits on a background task it awaits). */
 const BUSY = new Set(["running", "waiting"]);
 
-/**
- * Whether a thread works: T3 says `running` or `waiting`, or it has background work pending (a background command or a subagent:
- * `pendingBackgroundTasks`), or it is blocked on a thread wait (`blockedOnThreadWait`). T3 shows such a thread `completed` or
- * `waiting` between turns, yet it is working (0075/G). The one rule for "running" wherever the board decides it.
- */
-export function working(t: Json): boolean {
+/** Asks for the checks of the PRs the board reads (PR number to whether its checks are pending); null when not known. */
+export type PrChecks = () => Promise<ReadonlyMap<number, boolean> | null>;
+/** How deep a subagent's child is followed (a child's own subagent tasks, and so on). */
+const CHILD_DEPTH = 3;
+
+/** What `working` may look up: the threads read (by id) for a subagent's child, and the checks of the PRs read (true: pending). */
+export interface WorkingContext {
+  readonly threads?: ReadonlyMap<string, Json>;
+  /** PR number to whether its checks are pending; a PR absent from it isn't read by the board. */
+  readonly prs?: ReadonlyMap<number, boolean>;
+}
+
+/** The PR number a monitor task watches ("Watching pull request #1851"), else null. */
+export function watchedPr(task: Json): number | null {
+  const m = task["kind"] === "monitor" ? /pull request #(\d+)/i.exec(str(task["description"]) ?? "") : null;
+  return m === null ? null : Number(m[1]);
+}
+
+/** Whether a thread's pending background tasks keep it working (0136): a subagent's by its child, a PR watch by its PR's checks, any other task, or one nothing can check, always. */
+function tasksWork(t: Json, ctx: WorkingContext, depth: number): boolean {
   const tasks = t["pendingBackgroundTasks"];
-  return BUSY.has(str(t["status"])?.toLowerCase() ?? "") || (Array.isArray(tasks) && tasks.length > 0) || t["blockedOnThreadWait"] === true;
+  if (!Array.isArray(tasks)) {
+    return false;
+  }
+  return tasks.some((x) => {
+    const task = obj(x) ?? {};
+    const child = task["kind"] === "subagent" ? str(task["childThreadId"]) : null;
+    const known = child === null ? undefined : ctx.threads?.get(child);
+    if (known !== undefined) {
+      return depth < CHILD_DEPTH && workingAt(known, ctx, depth + 1);
+    }
+    const pr = watchedPr(task);
+    const pending = pr === null ? undefined : ctx.prs?.get(pr);
+    return pending === undefined ? true : pending;
+  });
+}
+
+function workingAt(t: Json, ctx: WorkingContext, depth: number): boolean {
+  return BUSY.has(str(t["status"])?.toLowerCase() ?? "") || t["blockedOnThreadWait"] === true || tasksWork(t, ctx, depth);
+}
+
+/**
+ * Whether a thread works: T3 says `running` or `waiting`, or it is blocked on a thread wait (`blockedOnThreadWait`), or it has background work pending
+ * (`pendingBackgroundTasks`) that lives (0075/G, 0136): a subagent whose child thread works, a PR watch while that PR's checks are pending, any other task
+ * (or a child or PR the board can't read) always. T3 shows such a thread `completed` or `waiting` between turns,
+ * yet it is working. The one rule for "running" wherever the board decides it.
+ */
+export function working(t: Json, ctx: WorkingContext = {}): boolean {
+  return workingAt(t, ctx, 0);
 }
 
 /** A thread's status as the board reads it: `archived` for an archived one, `running` for one that works (`working`), else T3's status. */
-export function statusOf(t: Json): string | null {
-  return archived(t) ? "archived" : working(t) ? "running" : str(t["status"]);
+export function statusOf(t: Json, ctx: WorkingContext = {}): string | null {
+  return archived(t) ? "archived" : working(t, ctx) ? "running" : str(t["status"]);
 }
 
 /** A thread T3 marks archived (`archived: true`, an `archivedAt` time, or the status `archived`): it gets no button. */
@@ -313,7 +363,7 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date, prs?: PrChecks): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const listed = await run(root, ["thread", "list", "--project", project, "--json"]);
   if (listed.error !== undefined) {
@@ -340,6 +390,7 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
     agents,
     reviews,
     now,
+    ...(prs === undefined ? {} : { prs }),
   });
 }
 
@@ -357,22 +408,41 @@ export interface SnapshotReads {
   readonly agents: string;
   readonly reviews: readonly ReviewRecord[];
   readonly now: Date;
+  /** The checks of the PRs the board reads (true: pending), asked only when a thread has a PR watch pending; absent or null: none known. */
+  readonly prs?: PrChecks;
+  /** Other threads T3 shows live (a subagent's child isn't in `named`), by id, for a subagent task's child. */
+  readonly known?: ReadonlyMap<string, Json>;
 }
 
 /** The snapshot the lanes read, from the listed threads and what each is asked. */
 export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const { root, named, agents, reviews, now } = reads;
-  const states = new Map<string, string>();
-  const links = new Map<string, string>();
-  const providers = new Map<string, string>();
+  const byId = new Map<string, Json>(reads.known ?? []);
   for (const t of named) {
     const id = str(t["threadId"]) ?? str(t["id"]);
     if (id !== null) {
+      byId.set(id, t);
+    }
+  }
+  const watching = named.some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => obj(x) !== null && watchedPr(obj(x) as Json) !== null));
+  const checks = watching && reads.prs !== undefined ? await reads.prs().catch(() => null) : null;
+  const ctx: WorkingContext = { threads: byId, ...(checks === null ? {} : { prs: checks }) };
+  const states = new Map<string, string>();
+  const links = new Map<string, string>();
+  const providers = new Map<string, string>();
+  const sizes = new Map<string, number>();
+  for (const t of named) {
+    const id = str(t["threadId"]) ?? str(t["id"]);
+    if (id !== null) {
+      const items = t["itemCount"];
+      if (typeof items === "number" && Number.isFinite(items)) {
+        sizes.set(id, items);
+      }
       const link = str(t["link"]);
       if (link !== null) {
         links.set(id, link);
       }
-      states.set(id, (statusOf(t) ?? "unknown").toLowerCase());
+      states.set(id, (statusOf(t, ctx) ?? "unknown").toLowerCase());
       const provider = str(t["providerInstanceId"]);
       if (provider !== null) {
         providers.set(id, provider);
@@ -383,7 +453,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     .filter((t) => !archived(t))
     .map((t) => ({ t, id: str(t["threadId"]) ?? str(t["id"]) }))
     .filter((x): x is { t: Json; id: string } => x.id !== null)
-    .map((x) => ({ ...x, running: working(x.t) }));
+    .map((x) => ({ ...x, running: working(x.t, ctx) }));
 
   const turns = new Map<string, Turn>();
   const turnOf = (id: string, where: Where | null, link: string | null): void => {
@@ -429,15 +499,25 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   });
   // A recorded child thread is its item's reviewer (or its worker or researcher, by the record's role) while T3 says it runs; one that has ended, or that T3 doesn't know, counts for nothing.
   // One seen finished is skipped (`toShow`): a read's calls don't grow with the records a project has gathered.
-  const reviewing = await pool(reads.ask(reviews.filter((r) => !r.id.startsWith("pm/")), states), async (r) => {
+  // A sprinter (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
+  const fixCoordinators: { number: string; running: boolean; coordinator: T3Coordinator }[] = [];
+  const recorded = reviews.filter((r) => !r.id.startsWith("pm/"));
+  const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")], async (r) => {
     const where = await reads.show(r.thread);
+    if (childRole(r) === "sprinter") {
+      const status = where?.status?.toLowerCase() ?? null;
+      if (where !== null && status !== "archived" && !r.id.includes("/")) {
+        fixCoordinators.push({ number: r.id, running: status === "running", coordinator: { id: r.thread, link: where.link, provider: where.provider, model: where.model ?? null } });
+      }
+      return null;
+    }
     reads.seen(r, where);
     if (where?.status !== "running") {
       return null;
     }
     occupied.push({ id: r.thread, folder: where.worktreePath, branch: where.branch });
     turnOf(r.thread, where, null);
-    const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r)];
+    const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r) as "worker" | "review" | "research"];
     return { key: r.id, running: true, thread: { id: r.thread, role, pending: where.pending, link: where.link, provider: where.provider } satisfies T3Thread };
   });
   const coordinators = new Map<string, T3Coordinator>();
@@ -448,6 +528,12 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     const into = running ? coordinators : idleCoordinators;
     if (number !== undefined && !into.has(number)) {
       into.set(number, { id, link: str(t["link"]), provider: str(t["providerInstanceId"]), model: str(t["model"]) });
+    }
+  }
+  for (const f of fixCoordinators) {
+    const into = f.running ? coordinators : idleCoordinators;
+    if (!into.has(f.number)) {
+      into.set(f.number, f.coordinator);
     }
   }
   const threads = new Map<string, T3Thread[]>();
@@ -484,5 +570,5 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, pmChecks, turns, occupied };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied };
 }

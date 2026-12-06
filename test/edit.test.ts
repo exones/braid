@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -232,6 +233,26 @@ test("a strand letter taken only on a pushed remote branch is not reused", () =>
   assert.equal(ok(two, "strand", "new", "1", "Third"), "Created 0001/C braids/0001-braid/C-third\n");
 });
 
+test("numbers and letters held only as uncommitted folders in another worktree are not reused", () => {
+  const root = repo();
+  ok(root, "new", "Braid");
+  const sibling = join(dir("sibling"), "wt");
+  git(root, "worktree", "add", "-q", "-b", "other", sibling);
+  mkdirSync(join(sibling, "braids", "0007-x"), { recursive: true });
+  mkdirSync(join(sibling, "braids", "0001-y", "B-z"), { recursive: true });
+  assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0008 braids/0008-next\n");
+  assert.equal(ok(root, "strand", "new", "1", "More", "--no-fetch"), "Created 0001/C braids/0001-braid/C-more\n");
+});
+
+test("a worktree whose folder is gone doesn't stop new", () => {
+  const root = repo();
+  const sibling = join(dir("gone"), "wt");
+  git(root, "worktree", "add", "-q", "-b", "gone", sibling);
+  mkdirSync(join(sibling, "braids", "0004-x"), { recursive: true });
+  rmSync(sibling, { recursive: true, force: true });
+  assert.equal(noOpen(ok(root, "new", "Fine", "--no-fetch")), "Created 0001 braids/0001-fine\n");
+});
+
 test("a failed fetch stops new unless --no-fetch", () => {
   const root = repo();
   git(root, "remote", "add", "origin", join(scratch, "missing-remote"));
@@ -375,4 +396,32 @@ test("refs outside branches, like T3 checkpoints, don't take numbers or letters"
   git(root, "switch", "-q", "main");
   git(root, "branch", "-D", "draft");
   assert.equal(noOpen(ok(root, "new", "Next", "--no-fetch")), "Created 0002 braids/0002-next\n");
+});
+
+test("a repeated braid edit that changes nothing says so and writes no event", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  delete env.NODE_TEST_CONTEXT; // the dispatcher writes no event under the test runner (src/trace/events.ts)
+  const root = repo();
+  ok(root, "new", "Quiet", "--status", "Done");
+  const dbPath = join(home, ".braid", "trace.sqlite");
+  ok(root, "trace", "on", "--path", dbPath);
+  const events = (): string[] => {
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        return (db.prepare("SELECT kind FROM events ORDER BY id").all() as { kind: string }[]).map((r) => r.kind);
+      } finally {
+        db.close();
+      }
+    } catch {
+      return [];
+    }
+  };
+  assert.equal(ok(root, "edit", "0001", "--status", "In Progress"), "Updated 0001\n");
+  assert.deepEqual(events(), ["edit"]);
+  // The same edit again: nothing to write, so "Nothing changed" and no second event (known bad case: a changing edit still writes one).
+  assert.equal(ok(root, "edit", "0001", "--status", "In Progress"), "Nothing changed in 0001\n");
+  assert.deepEqual(events(), ["edit"]);
+  assert.equal(ok(root, "edit", "0001", "--title", "Quiet two"), "Updated 0001\n");
+  assert.deepEqual(events(), ["edit", "edit"]);
 });

@@ -1,5 +1,6 @@
 // The request record on `braid-requests`: one file per request with a code and events that only grow,
 // written like the inbox (no checkout, pushed at once, a refused push redone, offline kept local).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -7,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-record-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -38,8 +40,7 @@ function world(n = 2): { origin: string; clones: string[] } {
   const clones = Array.from({ length: n }, (_, i) => {
     const dir = join(base, `c${i}`);
     git(base, "clone", "-q", origin, `c${i}`);
-    git(dir, "config", "user.email", `c${i}@example.com`);
-    git(dir, "config", "user.name", `c${i}`);
+    configureRepo(dir, { user: [`c${i}`, `c${i}@example.com`] });
     return dir;
   });
   return { origin, clones };

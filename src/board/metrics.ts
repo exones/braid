@@ -1,0 +1,163 @@
+// The Metrics page's data (0132/B, F): `GET /api/metrics?programme=<slug|all>&days=<n>&provider=<p>&compare=1` is the Overview (effective
+// usage per day stacked by role, the tiles, the markers) with the By braid table; `/api/metrics/drill?...&group=<braid>` opens a row;
+// `/api/metrics/trace?thread=<id>&day=<date>` is one thread call by call; `/api/metrics/control?baseline=<name>` is the Control view (the saved baselines and the comparison of the last N days with one). Read-only; with tracing off or no database the view says how
+// to turn tracing on.
+import { braidHome } from "../notify/config.js";
+import { laterPeriod } from "../commands/stats-compare.js";
+import { readBaselines, type Baseline } from "../trace/baselines.js";
+import { compare, type Comparison } from "../trace/compare.js";
+import { readTrace } from "../trace/config.js";
+import { dailyByRole, openReadOnly, programmesIn, sharingReads, type MetricsView } from "../trace/stats.js";
+import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
+
+export const METRIC_DAYS = [7, 14, 30, 90] as const;
+export const ALL_PROGRAMMES = "all";
+
+/** The cache key of a page request: its path and its data parameters, sorted; `fresh` and anything else that doesn't change the answer is left out, so a refresh and the live ticks share one entry. */
+export function answerKey(path: string, params: URLSearchParams): string {
+  const data = ["programme", "days", "provider", "compare", "group", "thread", "day", "baseline"].map((k) => [k, params.get(k)] as const).filter(([, v]) => v !== null);
+  return `${path}?${data.map(([k, v]) => `${k}=${v}`).join("&")}`;
+}
+
+const answers = new Map<string, { at: number; value: unknown }>();
+/** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). */
+export function kept<T>(key: string, fresh: boolean, compute: () => T, now: number = Date.now()): T {
+  const had = answers.get(key);
+  if (!fresh && had !== undefined && now - had.at < 20_000) {
+    return had.value as T;
+  }
+  const value = compute();
+  answers.set(key, { at: now, value });
+  if (answers.size > 200) {
+    answers.delete(answers.keys().next().value as string);
+  }
+  return value;
+}
+
+export interface MetricsPageView extends MetricsView {
+  readonly providers: string[];
+  readonly provider: string | null;
+  readonly tiles: Tile[];
+  readonly markers: Marker[];
+  readonly braids: BraidRow[];
+  /** Whether the tiles carry the compared range's figures, and the range they are compared with. */
+  readonly compare: { readonly since: string; readonly until: string } | null;
+}
+
+export interface PageOptions {
+  readonly provider?: string | null;
+  readonly compare?: boolean;
+  /** The item facts (tests); read from the checkout and GitHub, at most every 5 minutes, when not given. */
+  readonly facts?: Facts;
+}
+
+const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null });
+
+/** Opens the database for a read; the callback's result, or the view that says why there is none. */
+function reading<T>(home: string, fallback: (note: string | null, on: boolean) => T, use: (db: import("node:sqlite").DatabaseSync) => T): T {
+  const config = readTrace(home);
+  if (config === null || !config.enabled) {
+    return fallback("Tracing is off. Turn it on with `braid trace on`; the board then collects the calls every 5 minutes and this page fills in.", false);
+  }
+  const opened = openReadOnly(config.path);
+  if ("unavailable" in opened) {
+    return fallback(`${opened.unavailable}. Run \`braid trace collect\` or wait for the board's next collect.`, true);
+  }
+  try {
+    return use(opened.db);
+  } finally {
+    opened.db.close();
+  }
+}
+
+/** The range: the last `days` local days including today. */
+export function rangeOf(days: number, now: Date): { range: number; since: Date; until: Date } {
+  const range = METRIC_DAYS.includes(days as (typeof METRIC_DAYS)[number]) ? days : 7;
+  return { range, since: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (range - 1)), until: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) };
+}
+
+/** The page's view: `programme` omitted is the most recently active one. */
+export function metricsView(programme: string | null, days: number, home: string = braidHome(), now: Date = new Date(), options: PageOptions = {}): MetricsPageView {
+  return reading(
+    home,
+    (note, on) => empty(now, note, on),
+    (db) => sharingReads(() => {
+      const programmes = programmesIn(db);
+      const chosen = programme === ALL_PROGRAMMES ? null : (programme ?? programmes[0] ?? null);
+      const { range, since, until } = rangeOf(days, now);
+      const providers = providersIn(db);
+      const provider = options.provider !== undefined && options.provider !== null && providers.includes(options.provider) ? options.provider : null;
+      const q = { since, until, programme: chosen ?? undefined, provider: provider ?? undefined };
+      const data = dailyByRole(db, q);
+      const facts = options.facts ?? itemFacts(now.getTime());
+      const prev = options.compare === true ? { ...q, since: new Date(since.getFullYear(), since.getMonth(), since.getDate() - range), until: since } : null;
+      return {
+        on: true,
+        note: null,
+        programmes,
+        programme: chosen,
+        since: since.toISOString(),
+        until: until.toISOString(),
+        ...data,
+        providers,
+        provider,
+        tiles: tilesOf(db, q, facts, now, prev),
+        markers: markersOf(db, q),
+        braids: braidRows(db, q, facts, now),
+        compare: prev === null ? null : { since: prev.since.toISOString(), until: prev.until.toISOString() },
+      };
+    }),
+  );
+}
+
+/** A braid row opened (or, with no group, the heaviest threads of the range). */
+export function metricsDrill(programme: string | null, days: number, group: string | null, provider: string | null, home: string = braidHome(), now: Date = new Date()): Drill {
+  return reading(
+    home,
+    () => ({ group, strands: [], threads: [] }),
+    (db) => {
+      const { since, until } = rangeOf(days, now);
+      const programmes = programmesIn(db);
+      const chosen = programme === ALL_PROGRAMMES ? null : (programme ?? programmes[0] ?? null);
+      return drillOf(db, { since, until, programme: chosen ?? undefined, provider: provider ?? undefined }, group);
+    },
+  );
+}
+
+/** One thread call by call on one day. */
+export function metricsTrace(thread: string, day: string | null, home: string = braidHome()): TraceView | { readonly note: string } {
+  return reading<TraceView | { readonly note: string }>(
+    home,
+    (note) => ({ note: note ?? "no trace database" }),
+    (db) => traceOf(db, thread, day),
+  );
+}
+
+export interface ControlView {
+  readonly on: boolean;
+  readonly note: string | null;
+  readonly baselines: Baseline[];
+  readonly selected: string | null;
+  /** The comparison of the baseline with the last N days (N = its length), the same numbers as `braid stats compare`. */
+  readonly comparison: Comparison | null;
+}
+
+/** The Control view: every saved baseline, and the comparison with the chosen one (the first when none is named). */
+export function metricsControl(baseline: string | null, home: string = braidHome(), now: Date = new Date(), facts: Facts = itemFacts(now.getTime())): ControlView {
+  const baselines = readBaselines(home);
+  const chosen = baselines.find((b) => b.name === baseline) ?? baselines[0] ?? null;
+  const base = { baselines, selected: chosen?.name ?? null };
+  return reading<ControlView>(
+    home,
+    (note, on) => ({ ...base, on, note, comparison: null }),
+    (db) => {
+      if (chosen === null) {
+        return { ...base, on: true, note: "No baseline is saved yet. Save a period to compare later ones with: braid stats baseline save <name> --since <date> --until <date> [--programme <slug>].", comparison: null };
+      }
+      const later = laterPeriod(chosen, null, null, now);
+      return { ...base, on: true, note: null, comparison: sharingReads(() => compare({ db, baseline: chosen, ...later, items: facts.items, itemsNote: facts.itemsNote })) };
+    },
+  );
+}
+
+export type { MetricsView, BraidRow, Drill, Marker, Tile, TraceView };

@@ -6,7 +6,7 @@ import type { T3Runner } from "./t3.js";
 /** How many times a text is tried on one thread before the send counts as failed. */
 export const DELIVER_TRIES = 2;
 
-export type Delivered = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+export type Delivered = { readonly ok: true; /** The notice gate (src/board/notices.ts) holds the text for its thread's window: not delivered yet, not a failure. */ readonly queued?: true } | { readonly ok: false; readonly reason: string };
 
 /** Delivers `text` to `thread`: up to `tries` sends (DELIVER_TRIES by default); the last failure's first line when none went through. */
 export async function deliver(t3: T3Runner, root: string, thread: string, text: string, tries: number = DELIVER_TRIES): Promise<Delivered> {
@@ -14,6 +14,9 @@ export async function deliver(t3: T3Runner, root: string, thread: string, text: 
   for (let i = 0; i < tries; i++) {
     try {
       const r = await t3(root, ["thread", "send", thread, "-"], text);
+      if (r.queued === true) {
+        return { ok: true, queued: true };
+      }
       if (r.error === undefined && r.status === 0) {
         return { ok: true };
       }

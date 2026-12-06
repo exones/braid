@@ -3,6 +3,7 @@
 // running for workers, reviewers, coordinators and the PM (the 0010/B case). A timed wait (`braid ask <id> "<why>" --to self
 // --done-when time:<iso>`) asks nobody: it shows quietly as "waiting until", is never pushed, keeps the item from reading
 // stalled until its time, and the board's time wake ends it; after that the stall reads as before (the 0012/B case).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
@@ -209,7 +210,7 @@ test("braid ask --to self: a timed wait needs a time, opens as one, and braid re
   assert.match(R.requestsCommand(w.root, [], { now: () => at(0) }), new RegExp(`^${Rec.handleOf(r)}  0002  wait  0m  waiting until 2026-11-24 04:15Z  idle until my wake\\n$`));
   assert.match(R.requestsCommand(w.root, [r.code]), /a timed wait, nobody asked/);
   // A question to the user beside it doesn't replace it, and a new timed wait does.
-  R.askCommand(w.root, ["0002", "Which name?"], { now: () => at(1) });
+  R.askCommand(w.root, ["--context", "Why.", "0002", "Which name?"], { now: () => at(1) });
   R.askCommand(w.root, ["0002", "idle a bit longer", "--to", "self", "--done-when", "time:2026-11-24T05:00:00Z"], { now: () => at(2) });
   const open = Rec.loadRecord(w.root).requests.filter((x: any) => x.state === "open");
   assert.deepEqual(open.map((x: any) => [x.to ?? "user", x.text]).sort(), [["self", "idle a bit longer"], ["user", "Which name?"]]);

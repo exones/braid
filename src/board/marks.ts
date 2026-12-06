@@ -121,7 +121,7 @@ export function askTooltip(key: string): string {
 
 export type Row = Pick<StrandCard, "lane" | "reason" | "need" | "ask" | "pr" | "activity" | "pause" | "pm"> & { readonly asks?: StrandCard["asks"] };
 
-/** The questions of the open requests, oldest first: what a card shows one of, beside any handover. */
+/** The questions of the open requests, newest first: what a card shows one of, beside any handover. */
 export const questionsIn = (asks: readonly Need[]): Need[] => asks.filter((n) => n.kind !== "review");
 
 /** With several questions open, the tooltip names each; a braid card ends with where they are. */

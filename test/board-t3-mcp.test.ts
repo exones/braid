@@ -2,6 +2,7 @@
 // list per refresh, per-thread reads only for threads not cached, the full list every 5 minutes or on a `braids/` change; T3's
 // events refresh a project; signed out, refused or unanswered it reads by the CLI. The MCP side is the mock T3
 // (test/fixtures/t3-mcp-mock.ts), the CLI side a fake runner over the same threads; no test reaches a real T3.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import childProcess, { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

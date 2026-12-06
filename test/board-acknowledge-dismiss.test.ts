@@ -22,7 +22,7 @@ const NOW = new Date("2026-11-28T12:00:00.000Z");
 const codeOf = (out: string): string => `q-${/^(?:[a-z]+-[a-z]+-|q-)([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
 const recordOf = (root: string, code: string): any => Rec.loadRecord(root).requests.find((r: any) => r.code === code);
 const nameOf = (root: string, code: string): string => Rec.handleOf(recordOf(root, code));
-const ask = (w: any, id: string, text: string, ...more: string[]): string => codeOf(Cmd.askCommand(w.root, [id, text, "--thread", ASKER, ...more], w.opts));
+const ask = (w: any, id: string, text: string, ...more: string[]): string => codeOf(Cmd.askCommand(w.root, ["--context", "Why.", id, text, "--thread", ASKER, ...more], w.opts));
 
 function sender() {
   const sent: { thread: string; text: string }[] = [];
@@ -99,15 +99,15 @@ const t3: any = { status: { state: "ok" }, threads: new Map(), states: new Map([
 const open = (code: string, id: string, minutes: number, extra: object = {}): any => Rec.newRecord({ id, kind: "question", text: `text ${code}`, at: new Date(NOW.getTime() - minutes * 60_000).toISOString(), thread: ASKER, code, ...extra });
 const sigOf = (requests: any[], extra: object = {}): any => ({ now: NOW, requests: new Map(), open: requests, alarm: () => null, closed: [], waits: [], programmes: [], plans: [], ...extra });
 
-test("three open questions: the card holds all three, shows the oldest, counts them with Details off; each pushes on its own", () => {
+test("three open questions: the card holds all three, shows the newest, counts them with Details off; each pushes on its own", () => {
   const three = [open("q-one1", "0001", 30), open("q-two2", "0001", 20), open("q-thr3", "0001", 10, { by: "pm", thread: PM })];
   const board = model.toBoard("shop", [braid("0001")], gh, t3, sigOf(three));
   const card = board.braids[0];
-  assert.deepEqual([card.need.code, card.asks.map((n: any) => n.code), card.lane], ["q-one1", ["q-one1", "q-two2", "q-thr3"], "Waiting"]);
+  assert.deepEqual([card.need.code, card.asks.map((n: any) => n.code), card.lane], ["q-thr3", ["q-thr3", "q-two2", "q-one1"], "Waiting"]);
   assert.equal(board.questions.length, 3);
   const [icon] = marks.cardMarks(card, false).reasons;
   assert.equal(icon.count, 3);
-  assert.match(icon.tooltip, /text q-one1[^\n]*\n[^\n]*text q-two2[^\n]*\n[^\n]*text q-thr3/);
+  assert.match(icon.tooltip, /text q-thr3[^\n]*\n[^\n]*text q-two2[^\n]*\n[^\n]*text q-one1/);
   assert.equal(marks.cardMarks(card).reasons[0].count, undefined, "no count with Details on");
   const pushes = message.pushesOf(board);
   assert.deepEqual(pushes.map((p: any) => p.sequence).sort(), ["braid-shop-0001-q-one1", "braid-shop-0001-q-thr3", "braid-shop-0001-q-two2"]);
@@ -119,9 +119,9 @@ test("a programme's two open requests both show on its card, in the Questions pa
   const plan = plans.planOf("shop", "pm/shop", `---\nprogramme: shop\ntitle: Shop\ngoal: g\nthread: ${PM}\nstate: running\nrows:\n  - P1 | 0001 | One | running\n---\n`);
   const programmes = [open("q-aaaa", "pm/shop", 30, { by: "pm", thread: PM }), open("q-bbbb", "pm/shop", 8, { by: "pm", thread: PM })];
   const board = model.toBoard("shop", [braid("0001")], gh, t3, sigOf([], { programmes, plans: [plan] }));
-  assert.deepEqual(board.programmes[0].asks.map((n: any) => n.code), ["q-aaaa", "q-bbbb"]);
-  assert.deepEqual(board.questions.map((q: any) => q.code), ["q-aaaa", "q-bbbb"]);
-  assert.deepEqual(message.pushesOf(board).map((p: any) => p.sequence), ["braid-shop-pm-shop-q-aaaa", "braid-shop-pm-shop-q-bbbb"]);
+  assert.deepEqual(board.programmes[0].asks.map((n: any) => n.code), ["q-bbbb", "q-aaaa"]);
+  assert.deepEqual(board.questions.map((q: any) => q.code), ["q-bbbb", "q-aaaa"]);
+  assert.deepEqual(message.pushesOf(board).map((p: any) => p.sequence), ["braid-shop-pm-shop-q-bbbb", "braid-shop-pm-shop-q-aaaa"]);
 });
 
 test("an acknowledged and a dismissed request show under Decided, marked", () => {

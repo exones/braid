@@ -325,7 +325,7 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
     now,
     requests: new Map(requests.map((r) => [r.id, r])),
     asks: new Map(asks.map((r) => [r.id, r])),
-    open: [...requests, ...asks].sort((a, b) => a.at.localeCompare(b.at)),
+    open: [...requests, ...asks].sort((a, b) => b.at.localeCompare(a.at)),
     programmes,
     waits,
     closed: ended,

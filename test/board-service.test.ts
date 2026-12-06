@@ -1,6 +1,7 @@
 // `braid board service` (0067/B, D95): the Task Scheduler definition, the schtasks calls (a fake runner: no real task
 // is ever registered here), status, the Windows-only message, the service log and the stop with the console.
 // Every test runs in a scratch home.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -319,6 +320,17 @@ test("the board stops once when its console's input ends or breaks", async () =>
     await new Promise((done) => setImmediate(done));
     assert.equal(stops, 1);
   }
+  // Undone (the wait for Tailscale is over): the end no longer stops it, and the input is paused.
+  const input = new PassThrough();
+  let stops = 0;
+  const undo = svc.stopWithConsole(() => stops++, input);
+  undo();
+  assert.equal(input.isPaused(), true);
+  input.end();
+  input.resume();
+  await new Promise((done) => setImmediate(done));
+  await new Promise((done) => setImmediate(done));
+  assert.equal(stops, 0);
 });
 
 const freePort = (): Promise<number> =>

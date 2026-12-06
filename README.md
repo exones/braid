@@ -33,11 +33,16 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 ## What braid does
 
 - **Plan a goal into reviewed pull requests:** a plan to approve, then one PR per part ([walk-through](#a-walk-through)).
-- **Review before it reaches you:** an independent reviewer on medium and large changes, the coordinator on small ones, review bots if you choose ([review bots](docs/getting-started.md#braid-on-a-large-repo)).
+- **Review before it reaches you:** an independent reviewer on every change, at a depth set by what the change can break, review bots if you choose ([review bots](docs/getting-started.md#braid-on-a-large-repo)).
 - **Questions and requests on the board:** a short line on the board, the full question in chat, saying what the answer unblocks and whether to decide, do or merge, or that it is only an FYI, with likely answers you can pick by letter, each with a name you can say aloud, `yellow-bear-7f3k` (two words and the four characters of its code `q-7f3k`), that `braid ask`, `braid answer` and `braid requests` read and write on a record branch, not in a chat ([questions and answers](docs/getting-started.md#questions-and-answers), [requests](docs/board.md#requests)).
 - **Autonomy presets:** a file per project or braid says what the coordinator merges and starts itself and, per stop case, what it decides and what it asks you; decisions it makes are logged ([autonomy](docs/autonomy.md)).
 - **Wakes, reminders and nudges:** a coordinator that waits ends its turn; the running board wakes it when the condition holds or when the PM records an answer for it, reminds whoever it waits for after 1 h, 3 h more, then every 6 h (`braid eta` holds that off), and nudges an agent that has gone quiet before it shows as stalled ([wakes](docs/board.md#wakes), [reminders](docs/board.md#reminders)).
+- **Bounded long threads:** a coordinator or PM thread past `limits.thread-items`, or with a large idle context whose prompt cache is about to expire, is marked on the board and asked once, at a safe moment, for its hand-off; the board then starts it again in a fresh context ([long threads](docs/board.md#long-threads)).
+- **A fast lane for small fixes:** a fix whose cause is known (named files, one PR, no decision of yours) skips the coordinator thread: the PM launches a sprinter subagent that runs the worker, a reviewer and the CI wait (`braid pr wait`), and tells the PM it is ready to merge; at most three at once ([the CLI](docs/cli.md#commands)).
+- **Item times:** `braid times` shows per item when it was launched, when its PR opened and when it merged, from braid's own records ([the CLI](docs/cli.md#commands)).
 - **Pausing before provider limits:** `braid limits` reads each provider's usage; over a threshold the board pauses that provider's agents at a clean point by code and resumes them after the reset, early when usage drops, or on Resume now; a PM-run braid resumes through its PM ([provider limits](docs/board.md#provider-limits), [pauses](docs/cli.md#pauses)).
+- **Seeing heavy sessions:** `braid usage` lists the threads that used the most in the last day, with their context size and cache state. By default it reads T3's local database, so Codex and Cursor agents show too (a temporary solution until T3 exposes usage; `--source claude` reads Claude Code's transcripts instead) ([CLI](docs/cli.md)).
+- **Tracing what the work costs (opt-in):** `braid trace on` keeps a local SQLite database of every Claude Code and Codex model call (tokens by kind, cache writes by lifetime, context, gaps) and of T3's per-turn totals for the rest, Cursor included, and of the threads braid launches, tied to their braid, strand and role, of every command and board action that changes state (not a read, a refused command or a no-op), of the messages between agent threads (labels and lengths, never text) and of the providers' limit windows; the board keeps it filled. `braid stats` shows the effective usage by role, braid, strand, thread, model or day (`--window`: as a share of the weekly window) and, with `--metric`/`--metrics`, the coordination ratio, cache hit rate, cold re-reads, cost per merged strand, review and flow figures and the burn rate, and the board's Metrics page shows it as an Overview (tiles and usage per day by role, with your own markers from `braid trace mark`), a By braid table, a call-by-call Thread trace and a Control view; `braid stats baseline save` names a period and `braid stats compare` judges a later one against it, with the daily ranges and a verdict of better, worse or can't decide. Numbers, ids, titles and roles only ([tracing](docs/cli.md#tracing)).
 - **Gates that share the machine:** `braid gate` runs your gate command with at most two at once on a machine, so the board stays responsive ([the CLI reference](docs/cli.md#commands)).
 - **The merge gate and `ci: all`:** your own gate runs before every merge braid makes, and `ci: all` waits for every check a PR gets ([braid on a large repo](docs/getting-started.md#braid-on-a-large-repo)).
 - **Live checks by the PM:** it builds and runs a PR's head before the merge; after the merge the check is CI on the merge commit, and a live checker runs again only if `main` moved ([the PM skill](.agents/skills/braid-pm/SKILL.md)). A failure after the merge becomes a fix braid.
@@ -51,7 +56,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 | The problem | What braid does |
 | --- | --- |
 | Agents lose context between sessions. | Plan, decisions and progress are files in Git (brief, per-thread logs, report), so a fresh agent reads them instead of guessing. |
-| Agent code goes in unreviewed. | One writer per branch, an independent reviewer on medium and large changes (the coordinator checks small ones), and a merge that is yours. |
+| Agent code goes in unreviewed. | One writer per branch, an independent reviewer on every change, and a merge that is yours. |
 | You can't tell what needs you. | The board puts what waits on you in its own lane, with the reason on each card; red only where something went wrong. |
 | The work is stuck in one chat. | Items, not conversations, are the unit: any thread can pick one up from its folder in `braids/`. |
 
@@ -67,8 +72,8 @@ You ask for dark mode. Here is what happens next.
 
    *Illustrative mock-up, not a real thread: the plan, and later the recap.*
 
-2. **A worker builds strand A** on its own branch, runs the project's gate and opens a PR; the coordinator waits for the PR's CI.
-3. **A reviewer checks the PR** against the brief (for a small strand, the coordinator reads the diff); findings go back to the worker.
+2. **A worker builds strand A** on its own branch, runs the project's gate and opens a PR; CI runs on it.
+3. **A reviewer checks the PR** against the brief, starting with CI rather than after it; findings and CI failures go back to the worker.
 4. **You get a recap** and merge or ask for changes. Until then the board shows the item where you can act on it:
 
    <img src="docs/images/item-panel.png" alt="An item's details as a side panel over the board: a strand with its question for you, its fields and its brief" width="760">
@@ -95,7 +100,7 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 - **A programme manager** takes a business goal, slices it into braids and runs their coordinators for you.
 - **A coordinator** is the agent you talk to. It plans with you, launches the other agents and reports back.
 - **Workers** each do one item on their own branch, run the gate and open a PR. In T3 a worker is a subagent the coordinator launches with `braid launch`, and the coordinator, not the worker, waits for the PR's CI.
-- **Reviewers** check medium and large PRs independently before they reach you.
+- **Reviewers** check every PR independently before it reaches you, at a depth set by what it can break.
 - **Braids and strands:** a braid is a story or a goal; a goal is split into strands, its parts, which run in order.
 - **The ledger** is the `braids/` folder: one folder per braid and strand with its brief, logs and report, plain Markdown in Git, managed with the `braid` CLI.
 
@@ -139,7 +144,7 @@ The full list is in [the CLI reference](docs/cli.md).
 | [The braids/ format](docs/braids-format.md) | The files in `braids/`, branches and each command's behaviour. |
 | [Autonomy presets](docs/autonomy.md) | The preset file a braid runs on, the three shipped presets and `braid autonomy`. |
 | [Workflow](.agents/skills/braid/references/workflow.md) | Items, tiers, branches, merges and checks. |
-| [Skills](.agents/skills/braid/SKILL.md) | How agents plan ([braid](.agents/skills/braid/SKILL.md)), run a goal as several braids for you ([pm](.agents/skills/braid-pm/SKILL.md)), do ([worker](.agents/skills/braid-worker/SKILL.md)) and review ([reviewer](.agents/skills/braid-reviewer/SKILL.md)) items, research one question with checked evidence ([researcher](.agents/skills/braid-researcher/SKILL.md)), and note your ideas for later ([idea](.agents/skills/braid-idea/SKILL.md)). |
+| [Skills](.agents/skills/braid/SKILL.md) | How agents plan ([braid](.agents/skills/braid/SKILL.md)), run a goal as several braids for you ([pm](.agents/skills/braid-pm/SKILL.md)), do ([worker](.agents/skills/braid-worker/SKILL.md)) and review ([reviewer](.agents/skills/braid-reviewer/SKILL.md)) items, research one question with checked evidence ([researcher](.agents/skills/braid-researcher/SKILL.md)), measure and compare runs you can trust ([experimenter](.agents/skills/braid-experimenter/SKILL.md)), and note your ideas for later ([idea](.agents/skills/braid-idea/SKILL.md)). |
 | [Decisions](docs/decisions.md) | Current requirements and their reasons. |
 | [Decision history](docs/decisions-history.md) | Superseded decisions, former wording and the dated log. |
 | [Roadmap](docs/roadmap.md) | What comes next. |

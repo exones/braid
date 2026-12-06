@@ -43,8 +43,8 @@ test("a replaced wait and braid decisions name requests by their handle, and bra
   assert.match(out, new RegExp(`^${second} 0001/A: timed wait opened, replacing ${first}, waiting until `));
   const old = Rec.loadRecord(w.root).requests.find((r: any) => Rec.handleOf(r) === first);
   assert.equal(old.events.at(-1).text, `replaced by ${second}`);
-  const asked = handleIn(Cmd.askCommand(w.root, ["0001/A", "Which name?"]));
-  assert.doesNotMatch(Cmd.askCommand(w.root, ["0001/A", "Which name, really?"]), /replacing/);
+  const asked = handleIn(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?"]));
+  assert.doesNotMatch(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which name, really?"]), /replacing/);
   Cmd.answerCommand(w.root, w.root, [asked]);
   assert.match(decisionsCommand(w.root, ["0001"]), new RegExp(`${asked} answered by the user: Which name\\?`));
 });

@@ -1,6 +1,7 @@
 // The board's limits pause (0064/C, 0074/C): the targets from T3's snapshot, the claim under the lock, the pause texts sent by code,
 // the replies counted from the threads, the escalation, the resume clock, the pushes and the hold rule, with a fake T3 runner and
 // cache files written here. No steering thread starts.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -132,12 +133,12 @@ function fakeT3(o: { shown?: (thread: string) => unknown; failSend?: Set<string>
 }
 
 /** A steerer at a settable clock, with its pushes collected. */
-function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, clock: { now: Date }, snapshot: () => ReturnType<typeof threads> = threads, pm = true, plans: unknown[] = []) {
+function board(root: string, caches: string, t3: ReturnType<typeof fakeT3>, clock: { now: Date }, snapshot: () => ReturnType<typeof threads> = threads, pm = true, plans: unknown[] = [], gate?: { run: unknown; flush: unknown }) {
   const pushes: { key: string; title: string; priority: string; body: string }[] = [];
   // Blind pushes (0074/E) are collected apart: a test's clock runs past its caches' freshness, which is not what those tests are about.
   const blinds: typeof pushes = [];
   const warnings: string[] = [];
-  const s = steerer({ t3: t3.run, now: () => clock.now, caches, push: (_r: string, p: (typeof pushes)[number]) => (p.key.includes(":blind:") ? blinds : pushes).push(p), warn: (l: string) => warnings.push(l) });
+  const s = steerer({ t3: t3.run, ...(gate === undefined ? {} : { notices: gate.run, flush: gate.flush }), now: () => clock.now, caches, push: (_r: string, p: (typeof pushes)[number]) => (p.key.includes(":blind:") ? blinds : pushes).push(p), warn: (l: string) => warnings.push(l) });
   const tick = async () => {
     s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(root, caches, clock.now, snapshot(), pm, plans));
     await s.idle();
@@ -988,4 +989,175 @@ test("a braid that turns Done during a pause loses its board record with no send
   assert.deepEqual(t3.texts().map((c) => c.args[2]), ["pm-1"]);
   assert.match(t3.texts()[0]?.input ?? "", /Paused braid: 0071\./);
   assert.deepEqual(t3.resumes(), []);
+});
+
+// ---- 0108: the window reopens: the board's timer resumes one record per gap, not all at once.
+
+/** Three braids paused for claude, resume time passed at `late`, one worker each; the reading shows the window open again. */
+function queued(root: string, caches: string, gapLine = ""): string[] {
+  if (gapLine !== "") {
+    const file = join(root, "BRAID.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace("---\nmain: main\n", `---\nmain: main\nlimits:\n${gapLine}\n`));
+  }
+  cache(caches, "codex", 20, NOW);
+  const threadsOf = ["w-0070", "w-0071", "w-0072"];
+  ["0070", "0071", "0072"].forEach((braid, i) => boardRecord(root, braid, later(-60), [{ thread: threadsOf[i] as string, kind: "worker", item: braid }]));
+  return threadsOf;
+}
+const resumed = (t3: ReturnType<typeof fakeT3>) => t3.resumes().map((c) => c.args[2]);
+
+test("three agents due at once are resumed at 0, 3 and 6 minutes, one per gap, in the records' order; the rest stay paused", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches);
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false);
+  const step = async (min: number) => {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    cache(caches, "codex", 20, clock.now);
+    await bd.tick();
+    return resumed(t3);
+  };
+  assert.deepEqual(await step(0), [a], "the first at once");
+  assert.deepEqual(await step(1), [a]);
+  assert.deepEqual(await step(2.9), [a], "not before the gap");
+  assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0071", "0072"]);
+  assert.deepEqual(await step(3), [a, b]);
+  assert.deepEqual(await step(5), [a, b]);
+  assert.deepEqual(await step(6), [a, b, c]);
+  assert.deepEqual(records(root), []);
+});
+
+test("limits.resumeGap in BRAID.md sets the gap; 0 resumes one per refresh", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches, "  resumeGap: 1");
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false);
+  const step = async (min: number) => {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    await bd.tick();
+    return resumed(t3);
+  };
+  assert.deepEqual(await step(0), [a]);
+  assert.deepEqual(await step(0.5), [a]);
+  assert.deepEqual(await step(1), [a, b]);
+  assert.deepEqual(await step(2), [a, b, c]);
+});
+
+test("a restart mid-queue resends nothing and skips no one; the next record is taken at its first refresh", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches);
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  cache(caches, "claude", 40, clock.now);
+  await board(root, caches, t3, clock, threads, false).tick();
+  assert.deepEqual(resumed(t3), [a]);
+  clock.now = later(1);
+  cache(caches, "claude", 40, clock.now);
+  const after = board(root, caches, t3, clock, threads, false);
+  await after.tick();
+  assert.deepEqual(resumed(t3), [a, b], "a new board has no gap to wait for: the record's own order stays");
+  clock.now = later(4);
+  cache(caches, "claude", 40, clock.now);
+  await after.tick();
+  assert.deepEqual(resumed(t3), [a, b, c]);
+});
+
+test("a send that fails has had its turn: the next record is resumed after the gap, and the failed one is retried at each refresh", async () => {
+  const { root, caches } = project();
+  const [a, b] = queued(root, caches);
+  const t3 = fakeT3({ failSend: new Set([a as string]) });
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.equal(records(root).find((r: { braid: string }) => r.braid === "0070")?.resuming?.failedSince != null, true, "pending on the record");
+  clock.now = later(3);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.deepEqual(resumed(t3), [a, a, b], "the failed one retried, the next record after the gap");
+  clock.now = later(3.5);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.deepEqual(resumed(t3), [a, a, b, a], "the retry doesn't wait for the gap");
+});
+
+test("Resume now is not held back by the gap", async () => {
+  const { root, caches } = project();
+  const [a, b] = queued(root, caches);
+  const t3 = fakeT3();
+  const clock = { now: later(0) };
+  cache(caches, "claude", 40, clock.now);
+  const bd = board(root, caches, t3, clock, threads, false);
+  await bd.tick();
+  await resumeAction(root, () => clock.now)({ braid: "0072" });
+  clock.now = later(1);
+  cache(caches, "claude", 40, clock.now);
+  await bd.tick();
+  assert.deepEqual(resumed(t3), [a, "w-0072"]);
+  assert.ok(b);
+});
+
+// ---- 0108: the same, through the real notice gate: a failure reaches the sender, so the failed record keeps its failure state and the queue goes on.
+const { noticeGate } = await load("../dist/board/notices.js");
+
+/** Every send to `thread`, however it went (the gate sends its combined message on standard input). */
+const toThread = (t3: ReturnType<typeof fakeT3>, thread: string) => t3.sends().filter((c) => c.args[2] === thread);
+
+test("through the gate: a thread whose send fails has its failure recorded, and the other records are resumed on schedule", async () => {
+  const { root, caches } = project();
+  const [a, b, c] = queued(root, caches);
+  const t3 = fakeT3({ failSend: new Set([a as string]) });
+  const gate = noticeGate(t3.run, { flushAfterMs: 0 });
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false, [], gate);
+  for (const min of [0, 1, 2, 3, 4, 5, 6, 10, 20]) {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    await bd.tick();
+    if (min === 1) {
+      const first = records(root).find((r: { braid: string }) => r.braid === "0070");
+      assert.ok(first?.resuming?.failedSince != null, "the failure reached the record");
+      assert.match(first?.resuming?.error ?? "", /unknown thread/);
+      assert.match(pause.pauseView(first, clock.now).text, /resume pending: T3 unreachable since/);
+    }
+  }
+  assert.equal(toThread(t3, b as string).length, 1, "0071 was resumed once");
+  assert.equal(toThread(t3, c as string).length, 1, "0072 was resumed once");
+  assert.deepEqual(records(root).map((r: { braid: string }) => r.braid), ["0070"], "only the failing one is still pending");
+  // It is still retried at each refresh: more sends to it, none dropped.
+  assert.ok(toThread(t3, a as string).length >= 4);
+});
+
+test("through the gate: a failed resume send is delivered once when T3 is back, and the record clears", async () => {
+  const { root, caches } = project();
+  const [a] = queued(root, caches);
+  const failing = new Set([a as string]);
+  const t3 = fakeT3({ failSend: failing });
+  const gate = noticeGate(t3.run, { flushAfterMs: 0 });
+  const clock = { now: later(0) };
+  const bd = board(root, caches, t3, clock, threads, false, [], gate);
+  for (const min of [0, 1, 2]) {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    await bd.tick();
+  }
+  assert.ok(records(root).some((r: { braid: string }) => r.braid === "0070"));
+  failing.clear();
+  for (const min of [3, 4, 5, 6]) {
+    clock.now = later(min);
+    cache(caches, "claude", 40, clock.now);
+    await bd.tick();
+  }
+  const sent = toThread(t3, a as string);
+  assert.equal(sent.at(-1)?.input?.startsWith("Resume"), true, "the resume text");
+  assert.equal(records(root).some((r: { braid: string }) => r.braid === "0070"), false, "cleared");
+  const okAfter = sent.filter((c) => c.input !== undefined).length;
+  clock.now = later(15);
+  await bd.tick();
+  assert.equal(toThread(t3, a as string).length, sent.length, "not sent again once delivered");
+  assert.ok(okAfter > 0);
 });
