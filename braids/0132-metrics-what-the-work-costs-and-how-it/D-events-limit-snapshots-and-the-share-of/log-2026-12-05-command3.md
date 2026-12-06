@@ -17,3 +17,7 @@ Measured: calibration on the live machine, 2026-12-05 ~22:30Z, Claude seven_day 
 ## 2026-12-05 22:39Z
 
 Found: the sampled messages of 2026-12-04 (589 with a sender in T3, 589 rows) classify as answer 138, other 303, report 71, handoff 58, hold-go 11, ask 8. Most of other are task briefs ("Act as the ...", a braid number first). The kinds are heuristic labels from the opening words; assumed good enough for ratios, not exact.
+
+## 2026-12-06 00:18Z
+
+Fixed: the live run on the real database showed readings of one window 3.9 minutes apart. Cause: the 5-minute rule limited the takes (meta limits_last), but each reading is stamped with T3 cache checkedAt, and T3 re-checks at its own pace. Fix: a reading within 5 minutes of a stored one is skipped; the second run (12 collects) gave a smallest gap of 5.0 minutes over 28 rows.
