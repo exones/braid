@@ -1,0 +1,27 @@
+{
+  "code": "q-m8j5",
+  "item": "0124/B",
+  "kind": "question",
+  "text": "Change the proof of 0124/B's box 2 (skill proof)?",
+  "context": "Project braid, programme autonomous dev machine, braid 0124 (Changes know their impact), strand 0124/B (Skills: impact per strand, summed in the braid's boxes), PR #523.\n\nBox 2 says a worker or reviewer reading only its own skill knows what to write under ## Impact, when to search for other readers and writers and how to show it, and what a data change needs. Its proof, written by the coordinator at planning: fresh subagents per role on a made-up shared-format change, with a known bad case: the same subagent given main's skill misses the second reader.\n\nMeasured: on main's skill the subagents still found the second reader (main's worker skill already says to find users with rg). What did differ: only the branch's skill produced ## Impact by area, listed the search with its hits, and listed the data-change steps. The reviewer blocks on box 2 because the planned bad case did not fail.\n\nOptions: A. Reword the proof so the bad case is what the change adds (main's skill gives no impact by area, no listed search with evidence, no data-change steps; the runs already show this), and tick the box. B. Ask the worker for a harder test case where main's skill misses a reader (more runs, uncertain to discriminate, since finding readers was already a rule). C. Keep the box unticked and merge anyway (not possible under the preset: an unticked box blocks the merge).\nThe answer unblocks 0124/B's merge into the braid branch and then 0124/C.",
+  "options": [
+    "Reword the proof (recommended)",
+    "Harder test case",
+    "Keep as is"
+  ],
+  "words": "friendly lamp",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:655c0040-27fd-4c61-a8a0-80617c19aec2",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T18:31:08.740Z",
+      "by": "coordinator"
+    }
+  ]
+}
