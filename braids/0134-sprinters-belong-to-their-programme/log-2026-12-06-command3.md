@@ -9,3 +9,7 @@ checkpoint: Done: mockup docs/design/board-mockups/sprinters.html (+ sprinters.p
 ## 2026-12-06 21:41Z
 
 Decided: The user approved the Sprinters section mockup with one change: "use the 🏃 icon (the sprinter role's sign in thread titles) instead of ⚡ everywhere (panel, details, phone strip; update the mockup to match)". Building it as mocked with 🏃.
+
+## 2026-12-06 21:48Z
+
+Measured: test/sprinters.test.ts against the old src (fc2409b7, rebuilt): 6 of 9 fail (stall/reminder/forward/whoLine/hold reach, the programme's braids, the CLI plans and trace map, ask/handover --to pm, pause --programme, the clean retention); the 3 that pass test only the new helper module, left in dist. With the change: 9 of 9 pass.

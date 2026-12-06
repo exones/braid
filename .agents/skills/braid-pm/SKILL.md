@@ -77,8 +77,8 @@ Models: coordinators and the live checker use `models.coordinator` from `BRAID.m
 
 A diagnosed fix (cause known, named files, one PR of about a day or less, no decision of the user's) skips the coordinator thread ([fast lane](../braid/references/fast-lane.md)):
 
-1. Create a story as the braid skill's "Plan" step 6 does: `braid new "<title>"`, `braid edit <n> --labels kind:story,tier:S,sprinter`, and a short brief you write: the cause, the files, what done is and its proof. Push its branch.
-2. `braid launch <n> --role sprinter --thread <your thread id>`, `delegate_task` with its JSON, then the same launch with `--child <child id>`. At most 3 run at once; a fourth is refused.
+1. Create a story as the braid skill's "Plan" step 6 does: `braid new "<title>"`, `braid edit <n> --labels kind:story,tier:S,sprinter`, and a short brief you write: the cause, the files, what done is and its proof. Push its branch and leave it checked out nowhere (remove its worktree, or `git switch --detach` there): the sprinter's worker switches to it, and the launch refuses while a worktree holds it.
+2. `braid launch <n> --role sprinter --thread <your thread id>`, `delegate_task` with its JSON, then the same launch with `--child <child id>`. At most 3 run at once; a fourth is refused. The recorded launch ties the item to your programme: it needs no plan row and no `PM-run` line (the board's Sprinters section, holds, escalations and `--to pm` read the record). A warning that no running programme has your thread means your plan doesn't name it in `thread:`.
 3. Its one message: ready to merge #N at its head (`braid forward` its handover, "not checked live" in the digest unless checked; the merge is the user's, then `braid clean --yes`), or "not small after all" (plan it as a braid).
 
 ## Answering coordinators: you are the user's proxy

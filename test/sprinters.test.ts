@@ -99,7 +99,7 @@ test("stall and reminder escalation, forwards, whoLine and the hold reach a spri
 test("the programme runs the sprinter braid: its braids list it (the 🧭 tag, Only these, the stall) without a row in its table", () => {
   const clock = signals.brokeClock({}, NOW);
   const sig = { now: NOW, requests: new Map(), programmes: [], closed: [], pauses: new Map(), alarm: clock.alarm, nudged: clock.nudged };
-  const card = (id: string, lane: string): any => ({ id, title: `B ${id}`, lane, running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [] });
+  const card = (id: string, lane: string): any => ({ id, title: `B ${id}`, lane, running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [], merge: null, pr: null, doneAt: null });
   const t3 = { status: { state: "ok" }, threads: new Map(), states: new Map([[PM, "idle"]]), links: new Map() };
   const [p] = programme.toProgrammes("agento", plansWith([sprinter("0064", PM)]).slice(0, 1), [card("0061", "Working"), card("0062", "Done"), card("0064", "Working")], t3, sig, { status: { state: "ok" } }, []);
   assert.deepEqual(p.braids, ["0061", "0062", "0064"]);
@@ -178,4 +178,31 @@ test("a merged sprinter's record is kept on the day of the merge and goes the ne
   assert.equal(mergedToday(merged, new Date(2026, 11, 6, 23, 59)), true);
   assert.equal(mergedToday(merged, new Date(2026, 11, 7, 0, 1)), false);
   assert.equal(mergedToday(undefined, new Date(2026, 11, 6, 13, 0)), false, "no merge time: dropped as before");
+});
+
+test("the Sprinters section lists each sprinter item once: waiting for your merge, running, done today; yesterday's and a row's are not listed", () => {
+  const now = new Date(2026, 11, 6, 15, 0);
+  const records = [sprinter("0064", PM), sprinter("0066", PM, undefined, "s66"), sprinter("0067", PM, undefined, "s67"), sprinter("0068", PM, undefined, "s68"), sprinter("0061", PM, undefined, "s61")];
+  const [read] = tieSprinters([planOf("p", "pm/p", planText("p", PM, P_ROWS))], records);
+  const card = (id: string, lane: string, extra: object = {}): any => ({ id, title: `B ${id}`, lane, merge: null, pr: null, doneAt: null, ...extra });
+  const cards = new Map([
+    ["0064", card("0064", "Working")],
+    ["0066", card("0066", "To Review", { merge: { pr: 31, head: "4be1c2a0000" } })],
+    ["0067", card("0067", "Done", { doneAt: new Date(2026, 11, 6, 9, 30).toISOString(), pr: { number: 30 } })],
+    ["0068", card("0068", "Done", { doneAt: new Date(2026, 11, 5, 18, 0).toISOString() })],
+    ["0061", card("0061", "Working")],
+  ]);
+  const t3 = { status: { state: "ok" }, threads: new Map(), states: new Map([[SPRINTER, "running"]]), links: new Map([[SPRINTER, "https://t3.example/thread/s64"]]) };
+  const forwards = [{ id: "0066", title: "B 0066", need: { age: "8 min" } }];
+  const list = programme.sprintersOf(read, cards, forwards, t3, now);
+  assert.deepEqual(
+    list.map((s: any) => [s.id, s.state, s.detail]),
+    [
+      ["0066", "merge", "forwarded by the PM 8 min ago · PR #31 at 4be1c2a"],
+      ["0064", "running", "sprinter running"],
+      ["0067", "done", `merged ${new Date(2026, 11, 6, 9, 30).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · PR #30`],
+    ],
+  );
+  assert.equal(list[1].link, "https://t3.example/thread/s64");
+  assert.equal(list.some((s: any) => s.id === "0061"), false, "0061 has a row: a row, not a sprinter");
 });
