@@ -2386,7 +2386,7 @@ function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
       sub={`Held by ${h.who} since ${clockAt(h.since, new Date())}`}
       rows={[
         ["Reason", h.words === null ? "the plan says held" : `“${h.words}”`],
-        ["Releases", `the programme and ${h.braids.join(", ")}`],
+        ["Releases", h.braids.length === 0 ? "the programme" : `the programme and ${h.braids.join(", ")}`],
         ["Stays held", "braids held on their own"],
         ["Sends to", "the PM and the held threads: a go text"],
       ]}
