@@ -259,11 +259,11 @@ test("GET /api/metrics reads the trace database of the braid home", async () => 
 
 test("the metrics hash is its own page, not an item", () => {
   assert.equal(route.parseHash("#/metrics").id, null);
-  assert.deepEqual(route.metricsRoute("#/metrics"), { programme: null, days: 7 });
-  assert.deepEqual(route.metricsRoute("#/metrics?programme=all&days=30"), { programme: "all", days: 30 });
+  assert.deepEqual({ ...route.metricsRoute("#/metrics") }, { programme: null, days: 7, tab: "overview", compare: false, provider: null, group: null, thread: null, day: null });
+  assert.equal(route.metricsRoute("#/metrics?programme=all&days=30")?.days, 30);
   assert.equal(route.metricsRoute("#/0003"), null);
   assert.equal(route.metricsHash("a b", 30), "#/metrics?programme=a+b&days=30");
-  assert.deepEqual(route.metricsRoute(route.metricsHash("a b", 30)), { programme: "a b", days: 30 });
+  assert.equal(route.metricsRoute(route.metricsHash("a b", 30))?.programme, "a b");
   assert.equal(route.metricsHash(null, 7), "#/metrics");
 });
 

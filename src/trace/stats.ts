@@ -85,6 +85,10 @@ export interface Query {
   readonly until: Date;
   readonly project?: string | undefined;
   readonly programme?: string | undefined;
+  /** The thread's provider (a thread with no known provider matches none). */
+  readonly provider?: string | undefined;
+  /** One thread: its id, or `session <8 hex>` for calls tied to no thread. */
+  readonly thread?: string | undefined;
 }
 
 export interface EffectiveCall {
@@ -131,8 +135,36 @@ export function loadPrices(db: DatabaseSync): PriceRow[] {
   return db.prepare("SELECT model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM prices").all() as unknown as PriceRow[];
 }
 
+let reads: Map<string, Read> | null = null;
+
+/** Runs `work` with identical reads of one connection shared: the Metrics page asks for the same range many times in one request. Off otherwise, so a writer that reads again sees its own rows. */
+export function sharingReads<T>(work: () => T): T {
+  if (reads !== null) {
+    return work();
+  }
+  reads = new Map();
+  try {
+    return work();
+  } finally {
+    reads = null;
+  }
+}
+
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread]);
+  const had = key === null ? undefined : reads?.get(key);
+  if (had !== undefined) {
+    return had;
+  }
+  const read = readEffectiveNow(db, q);
+  if (key !== null) {
+    reads?.set(key, read);
+  }
+  return read;
+}
+
+function readEffectiveNow(db: DatabaseSync, q: Query): Read {
   const prices = loadPrices(db);
   const where = ["c.at >= ?", "c.at < ?"];
   const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
@@ -143,6 +175,19 @@ export function readEffective(db: DatabaseSync, q: Query): Read {
   if (q.programme !== undefined) {
     where.push("t.programme = ?");
     args.push(q.programme);
+  }
+  if (q.provider !== undefined) {
+    where.push("t.provider = ?");
+    args.push(q.provider);
+  }
+  if (q.thread !== undefined) {
+    if (q.thread.startsWith("session ")) {
+      where.push("c.thread IS NULL AND c.session LIKE ?");
+      args.push(`${q.thread.slice(8).replace(/[%_]/g, "")}%`);
+    } else {
+      where.push("c.thread = ?");
+      args.push(q.thread);
+    }
   }
   const rows = db
     .prepare(

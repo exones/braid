@@ -112,7 +112,7 @@ export function communication(ctx: Ctx): Metric {
 export function reactingShare(ctx: Ctx): Metric {
   const name = "reacting";
   const title = "Share of PM and coordinator usage spent reacting to messages";
-  const how = "wake cost of messages received by the role over that role's effective usage in the range";
+  const how = "wake cost of messages received by the role over that role's effective usage in the range; a run woken by several messages counts under each, so this is an upper bound (about 1.2x the live figure when measured)";
   const ms = wakes(ctx.db, ctx);
   const calls = readEffective(ctx.db, ctx.q).calls;
   if (ms.length === 0) {

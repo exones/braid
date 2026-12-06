@@ -47,7 +47,7 @@ export function loadItemFacts(cwd: string, gh: GhRunner = runGh): { facts: ItemF
   }
 }
 
-const cell = (c: Cell, col: Col): string => {
+export const cell = (c: Cell, col: Col): string => {
   if (c === null) {
     return "-";
   }
