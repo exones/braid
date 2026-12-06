@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-06T18:31:08.740Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T18:32:00.395Z",
+      "by": "pm",
+      "text": "A: reword the proof so the known bad case is what the change adds (main's skill gives no impact by area, no listed search with evidence, no data-change steps), as the four runs already show; the worker ticks the box with the run record, the reviewer re-checks. Also say plainly in 0124/B's report that main's skill already finds a second reader (its rg rule), so the gain is the structured record, not the search itself.",
+      "reason": "reword the proof, because the measured runs show the real difference and the original bad case was a wrong guess about main's skill, instead of a harder case that may still not discriminate and costs more runs"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T18:32:00.396Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
