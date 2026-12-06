@@ -6,6 +6,13 @@
       "at": "2026-12-06T17:33:15.137Z",
       "thread": "thread:delegated-task:command%3Amcp%3Af6f2c908-656a-43b7-897d-9463cd862131%3Adelegate-task%3Add7a8a9b-877b-452f-b80b-73ef8cdf41bd",
       "branch": "braid/0144-an-idle-sprinter-s-card-knows-its-thread"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-06T18:44:53.064Z",
+      "head": "072b4e36db0ca00d4ca3ac53cb51b7e5186a795a",
+      "review": "https://github.com/exones/braid/pull/522#issuecomment-7462545129",
+      "thread": "thread:delegated-task:command%3Amcp%3Af6f2c908-656a-43b7-897d-9463cd862131%3Adelegate-task%3Add7a8a9b-877b-452f-b80b-73ef8cdf41bd"
     }
   ]
 }
