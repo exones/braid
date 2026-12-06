@@ -44,7 +44,7 @@ Updated: `README.md`, `docs/cli.md` (baseline and compare), `docs/board.md` (Con
 
 ## Open
 
-No review bots have run yet. 
+No review bots have run yet.
 
 For later items: a skill line on `braid stats compare` (proposal, skills untouched here); an after-period picker in the Control view (it compares the last N days now; the CLI takes `--since --until`).
 
