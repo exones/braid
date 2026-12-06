@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "P5 · 0086 running (fresh session from its hand-off; 0086/L merges main first, then K, G, H, I; final PR the user's merge after 11:00Z). Sprinter 0140 (metrics date and display fixes) running, merge the user's. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
+next: "P5 · 0086 running (fresh session from its hand-off; 0086/L merges main first, then K, G, H, I; final PR the user's merge after 11:00Z). 0140 #509 (metrics date and display fixes) ready, waits for the user's merge (brown-guitar-nwrt). Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
 digest: "07:30 · 0132 done (merged b59feb19) · 0086 running · sprinter 0140 · PM decided overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 ## Change log
+- 2026-12-06 08:00Z: sprinter 0140: ready to merge #509 at 86e4dcb4 (review not blocking, CI green, all six fixes; not checked live). Its handover --to pm was refused (fast-lane brief without the PM-run line; idea 9q2q), so the PM opened brown-guitar-nwrt for the user's merge (free mode covered 0132 and 0086, not 0140).
 - 2026-12-06 07:30Z: 0132 merged into main by its coordinator on the PM's go (#508, b59feb19); installed from main, braid clean (coord-0132 kept: outside the braid worktree folder). 0086 resumed on the board and its coordinator sent the fresh session (the PM's Go). Fast lane 0140 (Metrics: whole days, the named until day, Control on a phone) created from the six #508 findings; sprinter launched.
 - 2026-12-06 07:20Z: #508 live check passed (metrics equal hand SQL, page equals stats, Control equals compare, baselines leave the trace untouched, tracing off identical to main). PM answered rainy-chair-wjdm A (free mode): the coordinator merges #508 at f412aad6. Found, not blocking, for a fast-lane fix after the merge: compare counts today as a whole day; --until drops the named day against the docs; Control at phone width; factor outside its spread; "( flows)" id tail; codex compare tile 0.00%.
 - 2026-12-06: 0132 final PR #508 handed over at f412aad6 (rainy-chair-wjdm): deep review not blocking, CI green. PM live checker launched. PM decision: the no-op `braid edit` printing "Nothing changed" also with tracing off stays a leftover (8clq; harmless, cheap to reverse), as recommended; afyb leftover.
