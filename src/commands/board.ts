@@ -925,6 +925,8 @@ async function t3Action(req: IncomingMessage, url: URL, listener: Listener, sign
 
 /** How often open pages are told to refresh. */
 export const REFRESH_MS = 30_000;
+/** How often the board looks whether the trace database changed, to read the Metrics page's figures again before anyone asks. */
+const WARM_EVERY_MS = 5_000;
 /** The stop step takes the live list of the refresh that just ran (0080/E, 0080/F). */
 const LIVE_FOR_STOP_MS = 10_000;
 /** How long `Started.close()` waits for the server's close event. */
@@ -1098,8 +1100,6 @@ export function startBoardWith(
   const refreshAll = (): void => {
     // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
     traceTick?.();
-    // The Metrics page's reads, again after a collect wrote (nothing when the trace database is unchanged).
-    warmMetrics();
     sync();
     for (const entry of feeds.values()) {
       void entry.feed.refresh();
@@ -1108,7 +1108,13 @@ export function startBoardWith(
   sync();
   // The Metrics page's item facts (checkout and GitHub) are read in a worker thread from the start, so the first open finds them or waits only for what is left.
   void itemFacts();
-  setTimeout(() => warmMetrics(), 0).unref();
+  // Under the test runner the board reads nothing of the user's home: a test that wants it calls `warmMetrics` with its own.
+  const warm = (): void => {
+    if (process.env.NODE_TEST_CONTEXT === undefined) {
+      warmMetrics();
+    }
+  };
+  setTimeout(warm, 0).unref();
   const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined ? ((await f.src.readiness?.(null)) ?? []) : [] });
   /** Answers `/api/board`, `/api/item`, `/api/all` and `/api/projects` from the snapshots: nothing is read from GitHub or T3 here. */
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
@@ -1206,6 +1212,7 @@ export function startBoardWith(
     };
   };
   let timer: NodeJS.Timeout | undefined;
+  let warmTimer: NodeJS.Timeout | undefined;
   let origin = "";
   let hosts: string[] = [];
   const handle = async (req: IncomingMessage, res: ServerResponse, listener: Listener): Promise<void> => {
@@ -1294,6 +1301,7 @@ export function startBoardWith(
   const stop = (): void => {
     closed = true;
     clearInterval(timer);
+    clearInterval(warmTimer);
     signin?.close();
     for (const entry of feeds.values()) {
       drop(entry);
@@ -1328,6 +1336,9 @@ export function startBoardWith(
     }
     timer = setInterval(refreshAll, refreshMs);
     timer.unref();
+    // The Metrics page's reads are redone within seconds of a collect writing (a stat and a count when nothing changed), not at the next refresh.
+    warmTimer = setInterval(warm, WARM_EVERY_MS);
+    warmTimer.unref();
     const close = async (): Promise<void> => {
       if (server.listening) {
         // The server's close event runs stop(): the interval and the watchers are gone once it has fired.

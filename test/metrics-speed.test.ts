@@ -23,7 +23,7 @@ const items = (await load("../../dist/trace/metrics-items.js")) as { mergedStran
 const { pushTo } = (await load("../../dist/trace/group.js")) as { pushTo<K, V>(m: Map<K, V[]>, k: K, v: V): V[] };
 const cal = (await load("../../dist/trace/calibrate.js")) as { calibrateAll(db: DatabaseSync): object[]; calibrateAllKept(db: DatabaseSync): object[] };
 const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
-const metrics = (await load("../../dist/board/metrics.js")) as { kept<T>(key: string, fresh: boolean, compute: () => T, now?: number): T; metricsView(p: string | null, d: number, home: string, now: Date, o?: object): Record<string, any> };
+const metrics = (await load("../../dist/board/metrics.js")) as { warmMetrics(home: string, now: Date): void; kept<T>(key: string, fresh: boolean, compute: () => T, now?: number): T; metricsView(p: string | null, d: number, home: string, now: Date, o?: object): Record<string, any> };
 const git = (await load("../../dist/braids/gitio.js")) as { gitAsync(root: string, args: string[]): Promise<{ status: number | null }>; MAX_GIT_AT_ONCE: number; gitInFlight(): number };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-metrics-speed-"));
@@ -262,4 +262,25 @@ test("the strands merged are priced from the calls of their braids only, to the 
   }
   assert.ok(stats.readEffective(db, { since: new Date(0), until: new Date(8.64e15), braids: ["0001"] }).calls.length === 4, "only the braid's calls");
   db.close();
+});
+
+test("warming the page's reads changes no figure, and does nothing without a database or with tracing off", () => {
+  const empty = join(scratch, "warm-none");
+  mkdirSync(empty, { recursive: true });
+  metrics.warmMetrics(empty, new Date());
+  writeFileSync(join(empty, "trace.json"), JSON.stringify({ enabled: false, path: join(empty, "x.sqlite"), keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  metrics.warmMetrics(empty, new Date());
+  const f = limitsFixture("warm");
+  f.db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES ('t', 'braid', 'prog-w', '0001', 'A', 'worker', 'claude', 't', 'launch', 1, 1)").run();
+  f.db.prepare("UPDATE calls SET thread = 't'").run();
+  f.db.close();
+  const home = join(scratch, "warm");
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const now = new Date("2026-12-05T15:00:00");
+  const facts = { items: [], itemsNote: "" };
+  const cold = metrics.metricsView(null, 7, home, now, { facts });
+  metrics.warmMetrics(home, now);
+  metrics.warmMetrics(home, now);
+  assert.deepEqual(metrics.metricsView(null, 7, home, now, { facts }), cold);
+  assert.ok(cold.days.some((d: { total: number }) => d.total > 0), "the fixture has usage in the range");
 });
