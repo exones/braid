@@ -1,0 +1,11 @@
+{
+  "id": "0134",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T21:29:13.995Z",
+      "thread": "mcp:9125cc79-db0d-4e05-ba6b-54e088ea4bc2",
+      "branch": "braid/0134-sprinters-belong-to-their-programme"
+    }
+  ]
+}
