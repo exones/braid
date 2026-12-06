@@ -16,7 +16,7 @@ const { calibrate } = (await load("../../dist/trace/calibrate.js")) as { calibra
 const scratch = mkdtempSync(join(tmpdir(), "braid-compare-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
-const NOW = new Date(2026, 11, 3, 20, 0, 0); // 2026-12-03 20:00 local
+const NOW = new Date(2026, 11, 4, 20, 0, 0); // 2026-12-04 20:00 local: the default later period is the 7 whole days to 12-03
 const at = (i: number, h = 12): number => new Date(2026, 10, 20 + i, h).getTime(); // day 0 = 2026-11-20
 
 interface Day { pm: number; worker: number; cold?: number }
@@ -56,8 +56,8 @@ const CHANGE = (i: number): Day => (i < 7 ? { pm: 40_000 + (i % 3) * 5000, worke
 
 test("a clear change reads better; the same period against itself can't decide on every metric", () => {
   const { home } = fixture(CHANGE);
-  assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-27"]).code, 0);
-  const later = json(home, ["compare", "before"]); // default: the last 7 days, 2026-11-27 to 12-03
+  assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26"]).code, 0);
+  const later = json(home, ["compare", "before"]); // default: the last 7 whole days, 2026-11-27 to 12-03
   assert.equal(later.unlike.length, 0);
   assert.equal(verdict(later, "usage"), "better");
   assert.equal(verdict(later, "coordination"), "better");
@@ -67,7 +67,7 @@ test("a clear change reads better; the same period against itself can't decide o
   assert.match((later.metrics.find((m) => m.id === "strand") as { why: string }).why, /no item records/);
 
   // The known bad case: the baseline against itself.
-  const self = json(home, ["compare", "before", "--since", "2026-11-20", "--until", "2026-11-27"]);
+  const self = json(home, ["compare", "before", "--since", "2026-11-20", "--until", "2026-11-26"]);
   for (const m of self.metrics) {
     assert.equal(m.verdict, "can't decide", m.id);
   }
@@ -79,21 +79,21 @@ test("a clear change reads better; the same period against itself can't decide o
 
 test("a worse change reads worse, and a rise inside the daily spread can't decide", () => {
   const worse = fixture((i) => (i < 7 ? { pm: 10_000, worker: 60_000 + (i % 2) * 10_000 } : { pm: 40_000 + (i % 3) * 5000, worker: 100_000 + (i % 2) * 10_000 }));
-  stats(worse.home, ["baseline", "save", "b", "--since", "2026-11-20", "--until", "2026-11-27"]);
+  stats(worse.home, ["baseline", "save", "b", "--since", "2026-11-20", "--until", "2026-11-26"]);
   assert.equal(verdict(json(worse.home, ["compare", "b"]), "usage"), "worse");
   // Medians move by a little, ranges overlap: noise.
   const noisy = fixture((i) => ({ pm: 10_000, worker: i < 7 ? 90_000 + ((i * 7) % 5) * 10_000 : 95_000 + ((i * 7) % 5) * 10_000 }));
-  stats(noisy.home, ["baseline", "save", "b", "--since", "2026-11-20", "--until", "2026-11-27"]);
+  stats(noisy.home, ["baseline", "save", "b", "--since", "2026-11-20", "--until", "2026-11-26"]);
   assert.equal(verdict(json(noisy.home, ["compare", "b"]), "usage"), "can't decide");
 });
 
 test("unequal periods are named and give no verdict: 7 days against 3, and another programme", () => {
   const { home } = fixture(CHANGE);
-  stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-27"]);
-  const short = json(home, ["compare", "before", "--since", "2026-12-01", "--until", "2026-12-04"]);
+  stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26"]);
+  const short = json(home, ["compare", "before", "--since", "2026-12-01", "--until", "2026-12-03"]);
   assert.deepEqual(short.unlike, ["7 days against 3"]);
   assert.ok(short.metrics.every((m) => m.verdict === "can't decide" && m.why.includes("not like for like")));
-  const text = stats(home, ["compare", "before", "--since", "2026-12-01", "--until", "2026-12-04"]).stdout;
+  const text = stats(home, ["compare", "before", "--since", "2026-12-01", "--until", "2026-12-03"]).stdout;
   assert.match(text, /The periods differ \(7 days against 3\)/);
   const other = json(home, ["compare", "before", "--programme", "elsewhere"]);
   assert.deepEqual(other.unlike, ["programme all against elsewhere"]);
@@ -104,7 +104,7 @@ test("a baseline is stored without touching the trace database: schema version 1
   const before = readFileSync(dbPath);
   const stamp = statSync(dbPath).mtimeMs;
   assert.equal(SCHEMA_VERSION, 1);
-  assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-27", "--programme", "prog"]).code, 0);
+  assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26", "--programme", "prog"]).code, 0);
   json(home, ["compare", "before"]);
   assert.equal(statSync(dbPath).mtimeMs, stamp);
   assert.ok(readFileSync(dbPath).equals(before));
@@ -114,15 +114,15 @@ test("a baseline is stored without touching the trace database: schema version 1
   db.close();
   assert.ok(existsSync(join(home, "baselines.json")));
   // list, a duplicate name, delete
-  assert.match(stats(home, ["baseline", "list"]).stdout, /before\s+2026-11-20\s+2026-11-27\s+7\s+programme prog/);
-  assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-27"]).code, 1);
+  assert.match(stats(home, ["baseline", "list"]).stdout, /before\s+2026-11-20\s+2026-11-26\s+7\s+programme prog/);
+  assert.equal(stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26"]).code, 1);
   assert.equal(stats(home, ["baseline", "delete", "before"]).code, 0);
   assert.equal(stats(home, ["compare", "before"]).code, 1);
 });
 
 test("a baseline whose days have no calls says so and decides nothing", () => {
   const { home } = fixture(CHANGE);
-  stats(home, ["baseline", "save", "old", "--since", "2026-10-01", "--until", "2026-10-08"]);
+  stats(home, ["baseline", "save", "old", "--since", "2026-10-01", "--until", "2026-10-07"]);
   const v = json(home, ["compare", "old"]);
   assert.ok(v.caveats.some((c) => c.includes("no calls")));
   assert.ok(v.metrics.every((m) => m.verdict === "can't decide"));
@@ -152,10 +152,29 @@ test("the Control view's verdicts are `braid stats compare`'s", async () => {
   const none = metricsControl(null, home, NOW, facts);
   assert.equal(none.comparison, null);
   assert.match(none.note ?? "", /braid stats baseline save/);
-  stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-27"]);
+  stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26"]);
   const view = metricsControl("before", home, NOW, facts);
   const cli = json(home, ["compare", "before"]);
   assert.deepEqual(view.comparison?.metrics.map((m) => [m.id, m.verdict]), cli.metrics.map((m) => [m.id, m.verdict]));
   assert.equal(view.selected, "before");
   assert.equal(view.comparison?.metrics.find((m) => m.id === "usage")?.verdict, "better");
+});
+
+test("--until names the last day, included: a Monday-to-Sunday baseline is 7 days and list agrees", () => {
+  const { home } = fixture(CHANGE);
+  const saved = stats(home, ["baseline", "save", "week", "--since", "2026-11-23", "--until", "2026-11-29"]);
+  assert.match(saved.stdout, /2026-11-23 to 2026-11-29 \(7 days/);
+  const list = stats(home, ["baseline", "list"]).stdout;
+  assert.match(list, /2026-11-23\s+2026-11-29\s+7\s/);
+  // `braid stats` reads the same day as included: the 29th's calls are in a range ending on it.
+  const day = JSON.parse(stats(home, ["--by", "day", "--since", "2026-11-29", "--until", "2026-11-29", "--json"]).stdout) as { calls: number };
+  assert.ok(day.calls > 0, "the named day has calls");
+});
+
+test("the default period ends with yesterday: today's partial day is not a whole day", () => {
+  const { home } = fixture(CHANGE);
+  stats(home, ["baseline", "save", "before", "--since", "2026-11-20", "--until", "2026-11-26"]);
+  const later = JSON.parse(stats(home, ["compare", "before", "--json"]).stdout) as { after: { since: string; until: string; days: number } };
+  assert.equal(new Date(later.after.until).getTime(), new Date(2026, 11, 4).getTime(), "ends at today's midnight");
+  assert.equal(later.after.days, 7);
 });

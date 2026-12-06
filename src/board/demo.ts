@@ -211,7 +211,7 @@ export function demoPauses(now: Date = new Date()): Pause[] {
 }
 
 /**
- * The demo's provider readings, as of `now`: Claude_Everix's session is over its threshold (the three demo pauses name it, so it reads
+ * The demo's provider readings, as of `now`: Claude_Everix's session is down to its threshold (the three demo pauses name it, so it reads
  * paused), codex is fine and cursor can't be measured. Built by the same code as a real read; no cache file is touched.
  */
 export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): LimitsView {

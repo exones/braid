@@ -5,7 +5,7 @@
 //   2. resume (0074/D, src/board/resume.ts): a record whose resume time has passed is re-checked; one whose fresh reading is under
 //      the threshold (or no longer has its window) resumes early; one asked for (Resume now) or pending (a failed send) is tried
 //      again. A braid without a PM: each thread its resume text by code; a PM-run braid: one message to the PM;
-//   3. pause: per provider over its threshold, claim a record per braid with a working agent under the lock, then send each target
+//   3. pause: per provider with a window down to its threshold, claim a record per braid with a working agent under the lock, then send each target
 //      its text by code (`t3 thread send`, ids from T3's own output) and each PM one summary;
 //   4. wake: each project's open requests whose "done when" holds are closed and their askers woken (src/board/wake.ts).
 // Signed in to T3 (0080/E, src/board/stop.ts), step 3 and the hold step (a hold record the board hasn't acted on: its texts, counted
@@ -454,7 +454,7 @@ ${c.pause.provider ?? ""}`;
     }
   };
 
-  /** 3. Providers over their threshold: a record per braid with a working agent on it and no record yet, then the texts, sent by code. */
+  /** 3. Providers with a window down to its threshold: a record per braid with a working agent on it and no record yet, then the texts, sent by code. */
   const pause = async (seen: readonly Seen[], at: Date, acts: (provider: string | null) => boolean, mcp: TickMcp): Promise<void> => {
     const over = new Set(seen.flatMap((s) => (s.good.board.limits?.providers ?? []).filter((p) => p.windows.some((w) => w.over) && acts(p.instanceId)).map((p) => p.instanceId)));
     for (const provider of over) {

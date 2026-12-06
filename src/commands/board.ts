@@ -688,7 +688,7 @@ export function limitsLine(mode: "demo" | "off" | "on"): string {
   if (mode === "off") {
     return "Limits: shown only (--no-pause: the board pauses and resumes nothing, and sends no wake, reminder, nudge or hand-off ask)";
   }
-  return "Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and hand-off asks)";
+  return "Limits: pauses the working agents when a window is down to its threshold by sending each its pause text, counts their replies and resumes them after the reset (--no-pause turns this off, and the wakes, reminders, nudges and hand-off asks)";
 }
 
 export function boardNotifier(root: string): (board: BoardData) => void {

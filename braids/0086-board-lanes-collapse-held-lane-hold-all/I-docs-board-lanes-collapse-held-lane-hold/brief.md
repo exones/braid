@@ -39,11 +39,11 @@ Expected size: about 200 lines in 10 files, plus retaken screenshots.
 
 ## Completion
 
-- [ ] Every doc in BRAID.md `docs` is checked and brought up to date for this braid's changes; report.md lists each as updated or unchanged
+- [x] Every doc in BRAID.md `docs` is checked and brought up to date for this braid's changes; report.md lists each as updated or unchanged
   Proof: report.md's list names every doc in `docs`; `rg -n -i "over (its|a|the) threshold"` and `rg -n "opens the PM thread"` over README.md and docs/ find no stale use.
-- [ ] The screenshots named above show today's board, taken on the demo data
+- [x] The screenshots named above show today's board, taken on the demo data
   Proof: the retaken files in the PR, each named in report.md with the demo command used.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

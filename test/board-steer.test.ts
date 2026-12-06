@@ -357,7 +357,7 @@ test("BRAID.md with or without models.steering pauses the same; braid limits say
   cache(withRole.caches, "codex", 20, NOW);
   const out = limitsCommand(withRole.root, [], { caches: withRole.caches, now: NOW });
   assert.match(out.stdout, /codex {2}roles: worker, steering\.fallback \(unused\)/);
-  assert.match(limitsLine("on"), /^Limits: pauses the working agents over a threshold by sending each its pause text, counts their replies/);
+  assert.match(limitsLine("on"), /^Limits: pauses the working agents when a window is down to its threshold by sending each its pause text, counts their replies/);
   assert.doesNotMatch(limitsLine("on"), /steering/);
   assert.match(limitsLine("off"), /--no-pause/);
   assert.match(limitsLine("demo"), /demo/);
