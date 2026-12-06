@@ -37,6 +37,25 @@ export interface Turn {
   readonly link: string | null;
 }
 
+/** One question a thread waits on, as T3's `t3_pending_request` gives it (signed in only). */
+export interface PendingQuestion {
+  readonly id: string;
+  readonly text: string;
+}
+
+/** A thread of an item or braid that waits on the user in T3 (0086/K): a permission prompt or a question. */
+export interface T3Waiting {
+  readonly thread: string;
+  /** The item (`0086/K`), or the braid number for its coordinator. */
+  readonly item: string;
+  readonly role: "worker" | "reviewer" | "researcher" | "coordinator";
+  /** T3's `pendingRequestCount`: approvals and questions together. */
+  readonly pending: number;
+  /** Signed in: the questions T3 lists (it lists no approvals, so the rest of `pending` are approvals). Null signed out: the two can't be told apart. */
+  readonly questions: readonly PendingQuestion[] | null;
+  readonly link: string | null;
+}
+
 export type T3State =
   | { readonly state: "ok" }
   | { readonly state: "unavailable"; readonly reason: string };
@@ -77,6 +96,8 @@ export interface T3 {
   readonly pmChecks?: readonly string[];
   /** The turns under way by thread id: every running thread read that T3 names an active run for. Absent: none known. */
   readonly turns?: ReadonlyMap<string, Turn>;
+  /** The threads of items and coordinators that wait on the user in T3 (`pending` above 0), by thread id (0086/K). Absent: T3 wasn't read so. */
+  readonly waiting?: ReadonlyMap<string, T3Waiting>;
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
 }
@@ -169,6 +190,8 @@ export interface Where {
   readonly activeRun?: string | null;
   /** When that run began (ISO), when the read says it. */
   readonly runStartedAt?: string | null;
+  /** The pending questions, signed in (`t3_pending_request`); null or absent signed out or when T3 didn't give them. */
+  readonly questions?: readonly PendingQuestion[] | null;
 }
 
 /** How long after its record a recorded PM checker is read for: each run of it is a separate task the PM starts, and between runs T3 shows it `completed`, so the record stays until the thread is archived or this passes (bounds the `thread show` reads). Docs: board.md. */
@@ -474,6 +497,8 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     return p !== null && repos.has(p.repo) ? p : null;
   };
   const ideaThreads = new Map<string, T3Coordinator>();
+  /** What `show` said of each thread shown, for the threads that wait on the user. */
+  const shown = new Map<string, Where>();
   const occupied: { id: string; folder: string | null; branch: string | null }[] = [];
   // Running threads are shown (`t3 thread show`: worktree and pending questions). An idle thread is placed by its worker title alone.
   const found = await pool(wanted, async ({ t, id, running }) => {
@@ -481,6 +506,9 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     let key: string | null = null;
     if (running) {
       where = await reads.show(id);
+      if (where !== null) {
+        shown.set(id, where);
+      }
       turnOf(id, where, str(t["link"]));
       // A steering thread (0064) belongs to no item, wherever it runs.
       key = parseSteeringTitle(str(t["title"]) ?? "") !== null ? null : (ownerOf(where?.worktreePath ?? null)?.key ?? null);
@@ -504,6 +532,9 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   const recorded = reviews.filter((r) => !r.id.startsWith("pm/"));
   const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")], async (r) => {
     const where = await reads.show(r.thread);
+    if (where !== null) {
+      shown.set(r.thread, where);
+    }
     if (childRole(r) === "sprinter") {
       const status = where?.status?.toLowerCase() ?? null;
       if (where !== null && status !== "archived" && !r.id.includes("/")) {
@@ -570,5 +601,25 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links) };
+}
+
+/** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */
+export function waitingOf(threads: ReadonlyMap<string, readonly T3Thread[]>, coordinators: ReadonlyMap<string, T3Coordinator>, shown: ReadonlyMap<string, Where>, links: ReadonlyMap<string, string>): Map<string, T3Waiting> {
+  const out = new Map<string, T3Waiting>();
+  const add = (thread: string, item: string, role: T3Waiting["role"], link: string | null): void => {
+    const where = shown.get(thread);
+    if (where !== undefined && where.pending > 0 && !out.has(thread)) {
+      out.set(thread, { thread, item, role, pending: where.pending, questions: where.questions ?? null, link: link ?? where.link ?? links.get(thread) ?? null });
+    }
+  };
+  for (const [item, list] of threads) {
+    for (const t of list) {
+      add(t.id, item, t.role, t.link);
+    }
+  }
+  for (const [number, c] of coordinators) {
+    add(c.id, number, "coordinator", c.link);
+  }
+  return out;
 }

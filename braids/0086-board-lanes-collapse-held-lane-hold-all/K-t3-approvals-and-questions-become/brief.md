@@ -57,7 +57,7 @@ Expected size: about 500 lines in 12 files, tests included.
 
 ## Plan
 
-Stopped at step 1, as the Change section says: T3 shows approvals only as a count, both signed in and signed out. Waiting for the coordinator's choice before building.
+Step 1 found that T3 shows approvals only as a count, signed in and signed out; the PM chose to build on it (gentle-violin-4jae, A).
 
 What T3 gives (2026-12-06, log `Found:`):
 - Signed out (`t3` CLI): `t3 thread show --json` gives `pendingRequestCount` only. No CLI command lists pending requests.
@@ -72,7 +72,7 @@ Proposed build once a form is chosen (option A in the report to the coordinator)
 
 ## Completion
 
-- [ ] Each pending T3 approval or question of a thread of an open braid becomes one "approve in T3" or "answer in T3" request with the text, who, context and "Open the thread in T3" link above, and closes by itself when T3 clears it
+- [ ] A thread of an open braid waiting in T3 becomes requests (PM, gentle-violin-4jae, A: T3 shows approvals only as a count): one per thread with approvals pending, "A worker waits for your approval in T3" (`doneWhen: t3:<thread>`, met when its approval count is 0); signed in, one per pending question with its text (`t3:<thread>/<request id>`, met when no longer listed); signed out, one per waiting thread with the neutral "waits for you in T3 (an approval or a question)"; each with the who, "stopped since" (when the board first saw it; no command) and "Open the thread in T3" link, found again by an open request with the same doneWhen, and closed by itself when T3 clears it
   Proof: tests on a mock T3 (signed in and signed out) for each pending kind: one request with these fields; none duplicated across two refreshes and a board restart; closed `met` once the mock clears the prompt. The plan's finding on what real T3 returns is in the log, with the command and its output.
 - [ ] It shows in the Requests tab, the Questions panel, the badge and Needs You (group "Waits for your approval in T3"); the programme card says the PM needs the user, and the PM is woken
   Proof: tests of the model and the programme card on the board's test data; a test that the PM thread gets one wake; a screenshot of the demo board (`braid board --demo`, never port 7800 or the real `~/.braid`) in the item's `run/` folder.

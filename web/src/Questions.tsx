@@ -11,6 +11,8 @@ import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./C
 import { submit } from "./sends.ts";
 import { openedAfter, sendKey, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
+import { t3codeUrl } from "../../src/board/marks.ts";
+import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme } from "./App.tsx";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
@@ -117,6 +119,18 @@ const AnswerButton = ({ onClick, disabled = false }: { onClick: () => void; disa
   </button>
 );
 
+/** The one action of a T3 approval or question (0086/K): open its thread in T3, where the user approves or answers it. */
+export function OpenInT3({ link }: { link: string | null }) {
+  const app = link === null ? null : t3codeUrl(link);
+  return app === null ? (
+    <span className="text-[11.5px] text-slate-500">Approve or answer it in T3 (the thread's link isn't known)</span>
+  ) : (
+    <a href={app} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-600 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 no-underline hover:bg-blue-50 max-md:min-h-11 max-md:px-3.5 max-md:text-[13px]">
+      {OPEN_IN_T3}
+    </a>
+  );
+}
+
 function Row({ q, onOpen, onClose }: { q: TaggedQuestion; onOpen: () => void; onClose: Close }) {
   const { send, at, disabled, done, sending } = useRequestSend(q.project, q.handle);
   const tone = q.rank === "look" ? "border-l-slate-400 bg-white" : q.escalated !== null ? "border-red-600 bg-red-50" : q.held !== null ? "border-l-sky-600 bg-white" : "border-l-amber-500 bg-white";
@@ -129,7 +143,8 @@ function Row({ q, onOpen, onClose }: { q: TaggedQuestion; onOpen: () => void; on
       <HeldNote q={q} />
       <MergeLine q={q} />
       <div className="mt-1.5 flex flex-wrap justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-        {!done && (
+        {q.t3 && <OpenInT3 link={q.link} />}
+        {!done && !q.t3 && (
           <>
             {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={disabled} sending={sending("ack")} onClose={() => onClose("ack")} />}
             <AnswerButton onClick={onOpen} disabled={disabled} />
@@ -199,7 +214,9 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
       <div className="my-3 break-words text-[15.5px] font-semibold leading-snug">{q.text}</div>
       {q.note !== null && <div className="mb-2 text-xs text-slate-500">The PM's note: {q.note}</div>}
       <MergeLine q={q} />
-      {done ? null : field ? (
+      {q.t3 ? (
+        <div className="mt-2"><OpenInT3 link={q.link} /></div>
+      ) : done ? null : field ? (
         <form onSubmit={send} className="mt-2 flex items-center gap-1.5">
           <input
             aria-label="Your answer"
@@ -234,7 +251,7 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
           </div>
         )
       )}
-      {!done && (
+      {!done && !q.t3 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={busy} sending={sending("ack")} onClose={() => onDone("ack")} />}
           {q.kind === "look" && !field && <AnswerButton onClick={() => setCustom(true)} disabled={busy} />}
@@ -245,7 +262,7 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
       )}
       <SendLine send={pending} at={at} />
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <AskingLink link={q.link} />
+        {!q.t3 && <AskingLink link={q.link} />}
         {q.context === null && <ItemLink q={q} />}
       </div>
     </div>

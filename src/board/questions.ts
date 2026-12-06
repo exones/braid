@@ -1,7 +1,7 @@
 // What the Questions panel lists for one project (docs/board.md, "The Questions panel"): every open request that reaches the
 // user, routed as the cards route it (one the PM is still handling isn't listed), with its rank and who asks; and Decided, the
 // answered requests of braids and programmes. Pure: it reads the signals, the cards, GitHub and T3, and writes nothing.
-import { actOf, age, askerOf, closing, handleOf, isWait, outcomeOf, programmeOf, retryable, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
+import { actOf, age, askerOf, closing, handleOf, isT3Request, isWait, outcomeOf, programmeOf, retryable, undelivered, type Act, type Kind, type Request } from "../braids/requests.js";
 import type { Github } from "./github.js";
 import { linkOfThread, mergeOf, type BraidCard, type MergeInfo, type Signals } from "./model.js";
 import { heldMark, heldNote } from "./pause.js";
@@ -39,6 +39,8 @@ export interface Question {
   readonly options: readonly string[];
   /** The T3 link of the asking thread; null when T3 doesn't list it. */
   readonly link: string | null;
+  /** A T3 approval or question (0086/K): approved or answered in T3, so the panel offers only the thread's link. */
+  readonly t3: boolean;
   /** A review request: the PR and, when GitHub was read, its address; null otherwise. */
   readonly pr: { readonly number: number; readonly url: string | null } | null;
   /** What Merge on request needs, for a review request. */
@@ -78,6 +80,11 @@ function titleOf(cards: ReadonlyMap<string, BraidCard>, id: string): string {
 }
 
 function whoOf(r: Request, cards: ReadonlyMap<string, BraidCard>, tags: ReadonlyMap<string, string>, forwarded: boolean): string {
+  // A T3 approval or question says who waits in its context's first line (src/board/t3-requests.ts).
+  const waiting = isT3Request(r) ? /^\*\*Who:\*\* (.+)$/m.exec(r.context ?? "")?.[1] : undefined;
+  if (waiting !== undefined) {
+    return waiting;
+  }
   const programme = programmeOf(r.id);
   if (programme !== null) {
     return `PM of ${programme}`;
@@ -113,6 +120,9 @@ function rankOf(r: Request, escalated: boolean, blocks: readonly string[], cards
   }
   if (escalated) {
     return "escalated";
+  }
+  if (isT3Request(r)) {
+    return "t3";
   }
   if (programmeOf(r.id) !== null || r.kind === "plan" || stopsABraid(r.id, blocks, cards)) {
     return "stops";
@@ -159,6 +169,7 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
       context: r.context ?? null,
       options: r.options ?? [],
       link: linkOfThread(t3, r.thread),
+      t3: isT3Request(r),
       pr: review === null ? null : { number: review, url: [...gh.prs.values()].find((p) => p.number === review)?.url ?? null },
       merge: review === null || askerOf(r) === "pm" ? null : mergeOf(r.id, gh, sig, t3, r),
     }];

@@ -352,6 +352,7 @@ test("the seam is the only sender of hold, go, pause and limit-resume texts: eve
     "board/nudge.ts": "a nudge",
     "board/notices.ts": "the notice gate: its combined send of the notices it queued",
     "board/valve.ts": "the size valve's ask and fresh start",
+    "board/t3-requests.ts": "the PM's FYI of a thread waiting on the user in T3 (0086/K)",
   };
   const root = fileURLToPath(new URL("../src/", import.meta.url));
   const found: string[] = [];

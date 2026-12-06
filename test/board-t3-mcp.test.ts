@@ -107,6 +107,9 @@ function cliRunner(threads: readonly MockThread[], calls: string[] = []) {
   };
 }
 
+/** A snapshot as the signed-out read gives it: the pending questions only the signed-in read lists (0086/K) read null. */
+const asSignedOut = (t3: any): any => (t3.waiting === undefined ? t3 : { ...t3, waiting: new Map([...t3.waiting].map(([k, v]: [string, any]) => [k, { ...v, questions: null }])) });
+
 async function setup() {
   const t3 = await startT3Mock();
   after(() => t3.close());
@@ -170,7 +173,12 @@ test("the signed-in read builds the snapshot the CLI read builds, without a t3 p
     mock.restoreAll();
     syncBuiltinESMExports();
   }
-  assert.deepEqual(got.out, expected);
+  // The same snapshot, but for what only the signed-in read knows: the pending questions T3 lists (0086/K; signed out, null).
+  const { waiting: inWaiting, ...inRest } = got.out;
+  const { waiting: outWaiting, ...outRest } = expected;
+  assert.deepEqual(inRest, outRest);
+  assert.deepEqual([...inWaiting.values()].map((x: any) => ({ ...x, questions: null })), [...outWaiting.values()]);
+  assert.deepEqual([...inWaiting.values()].map((x: any) => x.questions), [[]]);
   assert.equal(got.out.status.state, "ok");
   assert.deepEqual(w.cliCalls, []);
   assert.deepEqual(sync, []);
@@ -190,7 +198,9 @@ test("a later refresh asks for one live list, reads only what isn't cached, and 
   assert.deepEqual(second.full, []);
   // A pending question is asked about until it is answered; background work that isn't listed live, while it lasts.
   assert.deepEqual(second.reads, ["t-ask", "t-bg"]);
-  assert.equal(second.calls.length, 3);
+  // With them, its pending questions are listed (0086/K): T3 lists none here, so none is read.
+  assert.deepEqual(second.calls.filter((c) => c.name === "t3_pending_request").map((c) => [c.args.action, c.args.threadId]), [["list", "t-ask"]]);
+  assert.equal(second.calls.filter((c) => c.name !== "t3_pending_request").length, 3);
 
   // A thread that finished is read once, and its new status shows.
   const work = w.threads.find((t) => t.threadId === "t-work") as MockThread;
@@ -213,7 +223,7 @@ test("a later refresh asks for one live list, reads only what isn't cached, and 
   w.signed.stale();
   const after5 = await w.read();
   assert.equal(after5.out.states.has("t-idle"), false);
-  assert.deepEqual(after5.out, await w.cli());
+  assert.deepEqual(asSignedOut(after5.out), await w.cli());
 });
 
 test("an event for a served project asks for its refresh and reads that thread; a truncated page reads everything again", async () => {
@@ -255,7 +265,7 @@ test("signed out, refused or unanswered, the read is the CLI's and events ask T3
   const expected = await w.cli();
   w.state.signedIn = false;
   const out = await w.read();
-  assert.deepEqual(out.out, expected);
+  assert.deepEqual(asSignedOut(out.out), expected);
   await w.hub.pollEvents();
   assert.equal(w.t3.requests.length, 0);
   assert.equal(await w.signed.errorOf("t-failed"), "cli");
@@ -263,14 +273,14 @@ test("signed out, refused or unanswered, the read is the CLI's and events ask T3
   w.state.signedIn = true;
   w.t3.switches.unauthorized = true;
   w.cliCalls.length = 0;
-  assert.deepEqual((await w.read()).out, expected);
+  assert.deepEqual(asSignedOut((await w.read()).out), expected);
   assert.ok(w.cliCalls.some((c) => c.startsWith("thread list")));
   assert.equal(await w.signed.errorOf("t-failed"), "cli");
 
   w.t3.switches.unauthorized = false;
   await w.t3.down();
   w.cliCalls.length = 0;
-  assert.deepEqual((await w.read()).out, expected);
+  assert.deepEqual(asSignedOut((await w.read()).out), expected);
   assert.ok(w.cliCalls.some((c) => c.startsWith("thread list")));
   assert.ok(w.state.warned.some((line) => line.includes("by the t3 command line")));
 

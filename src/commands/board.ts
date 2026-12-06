@@ -19,6 +19,7 @@ import { noticeGate, type NoticeGate } from "../board/notices.js";
 import { steerer, type Steerer } from "../board/steerer.js";
 import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard } from "../board/acting.js";
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
+import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
@@ -1579,7 +1580,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(waker(notices.run), reminder(notices.run), nudger(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
+        wake: steps(t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {
