@@ -389,6 +389,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
               relationshipToParent: str(detail?.["relationshipToParent"]),
               parent: str(detail?.["parentThreadId"]),
               provider: str(state?.["providerInstanceId"]),
+              model: str(state?.["model"]) ?? str(detail?.["model"]),
               link: str(state?.["link"]) ?? str(detail?.["link"]),
               error: null,
               activeRun: str(detail?.["activeRunId"]),

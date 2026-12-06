@@ -18,6 +18,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const { boardT3 }: any = await load("../dist/board/t3-mcp.js");
 const { readT3 }: any = await load("../dist/board/t3.js");
 const { failureReader }: any = await load("../dist/board/failure.js");
+const { coordinatorWarning }: any = await load("../dist/board/model.js");
 const { mcpClient }: any = await load("../dist/t3mcp/client.js");
 const boardMod: any = await load("../dist/commands/board.js");
 const { agentsDir }: any = await load("../dist/braids/worktree-folders.js");
@@ -334,4 +335,20 @@ test("the running board refreshes a project within seconds of T3's event, long b
   await until(() => lists() > before, 8_000);
   assert.deepEqual(w.cliCalls, []);
   await started.close();
+});
+
+test("a recorded sprinter read signed in carries its provider and model, so its card warns only on another model (0143)", async () => {
+  const w = await setup();
+  // The item's own coordinator thread is out of the picture: the sprinter stands in for it.
+  w.threads.splice(0, w.threads.length, ...w.threads.filter((t) => !String(t["title"]).includes("coordinator")));
+  const i = w.threads.findIndex((t) => t.threadId === "t-check");
+  w.threads[i] = { ...(w.threads[i] as MockThread), threadId: "t-sprint", providerInstanceId: "Claude_Everix", model: "claude-opus-5-5", status: "running" };
+  writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify([{ id: "0001", thread: "t-sprint", at: new Date(NOW).toISOString(), role: "sprinter", pm: "t-coord" }]));
+  const { out } = await w.read();
+  const coordinator = out.coordinators.get("0001");
+  assert.equal(coordinator?.id, "t-sprint");
+  const ctx = { expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } } as any;
+  assert.equal(coordinator?.model, "claude-opus-5-5");
+  assert.equal(coordinatorWarning(coordinator as any, ctx), null);
+  assert.match(coordinatorWarning(coordinator as any, { expected: { provider: "Claude_Everix", model: "other" } } as any) ?? "", /BRAID\.md names/);
 });
