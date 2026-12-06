@@ -1,0 +1,23 @@
+{
+  "code": "q-wjdm",
+  "item": "0132",
+  "kind": "review",
+  "text": "review PR #508 at f412aad",
+  "context": "Project braid (the braid CLI and board), programme autonomous dev machine. Braid 0132 (Metrics: what the work costs and how it flows) is finished: every strand merged into its braid branch, and its final PR #508 brings the last four (E: the metrics in braid stats; F: the board's Metrics page; G: baselines and the Control view; H: docs) into main. A to D, I, J and K reached main earlier through #495 and #502. Checked: a deep independent review at the head found nothing blocking and re-ran 35 tests; CI is green on Ubuntu and Windows; at Finish, braid trace status on the live machine showed calls from every source back to 2026-11-03 with no failures, and a read-only scan of the trace database found no prose, only id lists. Not seen live: the board's valve, pause, resume and fresh-session events (none fired since the install). One finding is named for the decision: a braid edit that changes nothing now prints Nothing changed and skips the rewrite also with tracing off, against the letter of 'off means unchanged'; recommended as a leftover (harmless, cheap to reverse). The answer unblocks the merge of 0132 into main, after which 0086 can start.",
+  "words": "rainy chair",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:508",
+  "pr": 508,
+  "head": "f412aad690c69887deecd18d1cb1fea879ebab7c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T06:58:44.255Z",
+      "by": "coordinator"
+    }
+  ]
+}
