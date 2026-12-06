@@ -4,7 +4,7 @@
 - `src/board/t3-mcp.ts` (`mcpRead`): a recorded sprinter that is not in the live list, `infos` or `items` is read once with `readThread`; the read is cached in `infos`, so provider, model, link and status are known and it is not read again on later refreshes.
 - `src/board/model.ts` (`coordinatorWarning`): no mismatch warning when provider and model are both unknown; a known different model still warns.
 - Tests in `test/board-t3-mcp.test.ts`: (a) a finished sprinter is read once, its card has provider, model, link and no warning, a second refresh does not read it; (b) the warning cases. Both failed on the code before the change (checked by stashing `src`).
-- Docs checked: `docs/board.md` (sprinter paragraph) updated; `docs/cli.md`, `decisions.md`, `roadmap.md` mention sprinters but not this behaviour, unaffected.
+- Docs checked: `docs/board.md` (sprinter paragraph and the "Each refresh" bullet of "The read over MCP") updated; `docs/cli.md`, `decisions.md`, `roadmap.md` mention sprinters but not this behaviour, unaffected.
 
 ## Verified
 - Tests (a) and (b) fail without the src change (2 failed, 8 passed) and pass with it (10/10): `node --test test/board-t3-mcp.test.ts`.
