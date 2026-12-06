@@ -1,0 +1,7 @@
+## 2026-12-06 21:32Z
+
+Decided: The Sprinters section sits inside the programme's card, under its status line, collapsed to one line (⚡ Sprinters and the count, plus an amber "1 waits for your merge" when one does), and again under the Plan table in the programme's details; on the phone the strip's programme line gains "⚡ 3, 1 to merge". Rows sort waiting for merge, running, done today. Alternative was a separate group in the panel beside Working/Held, rejected because sprinters belong to one programme and the panel lists programmes. Pending the user's verdict on the mockup.
+
+## 2026-12-06 21:32Z checkpoint
+
+checkpoint: Done: mockup docs/design/board-mockups/sprinters.html (+ sprinters.png), plan in the brief. Next: on the user's verdict, the shared programme helper and the non-UI changes, then the section. Open: none.

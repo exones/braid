@@ -78,6 +78,16 @@ Expected size: about 500 to 700 lines (half of it tests) in 15 to 20 files: `src
 
 Before building the section, the worker makes a mockup on realistic test data (one programme with three sprinters: running, waiting for merge, done today; collapsed and opened; desktop and phone width), adds it under `docs/design/board-mockups/`, and stops. The coordinator shows it to the PM, who forwards it to the user. Only after approval is the section built. The non-UI changes may be built before or during that wait.
 
+## Plan
+
+1. Mockup `docs/design/board-mockups/sprinters.html` on test data (one programme, three sprinters: running, waiting for merge, done today; an interim-row sprinter; collapsed and opened; desktop panel, details and phone). Stop for the user's verdict.
+2. `src/board/programme-of.ts` (name to settle): `programmeOfBraid(braid, plans, records)`: a plan row first, else the newest sprinter record whose `pm` is the `thread` of a plan neither done nor stopped. Move `pmThreadOf`, `runByProgramme`, `openBraids`, `programmeMap`, `t3-requests` `pmThreadOf`/`whoLine`, `model` (`nudgeOf`, the 🧭 tag), `remind` and `programme` onto it; the board passes the records it already reads, the CLI paths `loadReviews`. A unit test per behaviour with a record and no row, run once on the old code to show it failing.
+3. `requests.ts` `pmOfBraid`: fall back to the newest sprinter record; refusal names both sources.
+4. `clean.ts`: keep a sprinter record until the day after its PR merged (fixed clock in tests); the cap counts items not Done.
+5. `launch.ts` sprinter: stderr warning when no running plan has the thread; refuse (exit 1, nothing recorded or printed) when `git worktree list --porcelain` has the braid's branch checked out.
+6. After approval: the programme model's `sprinters` list (id, title, thread link, state) and the section in `web/src/App.tsx` (card, details, phone strip), screenshots under `run/`.
+7. braid-pm "Fast lane" and the fast-lane reference; docs (`board.md`, `cli.md`, `decisions.md`, README if needed); gate; report.
+
 ## Completion
 
 - [ ] A sprinter item with no plan row and no `PM-run` line belongs to the programme whose running plan names its PM thread, for every behaviour a plan row gives: stall and reminder escalation, limit-pause resume through the PM, forwarded handovers in the panel, the programme hold, the 🧭 tag, `whoLine` and the trace's programme

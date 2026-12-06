@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>braid board – programme sprinters mockups (0134)</title>
+<style>
+/* Styled after the live board (web/src/App.tsx, Tailwind slate/teal): the programme card, the programme details and the phone strip. */
+:root{--bg:#f1f5f9;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--teal:#0f766e;--tealbg:#f0fdfa;--blue:#2563eb;--amber:#f59e0b;--ambbg:#fffbeb;--green:#16a34a;--violet:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:#cbd5e1;color:var(--ink);padding:20px}
+h1{font-size:18px;margin:0 0 4px}.intro{max-width:1180px;color:#1e293b;margin:0 0 18px}
+.frame{background:var(--bg);border:1px solid #94a3b8;border-radius:10px;overflow:hidden;margin:0 0 28px;display:inline-block;vertical-align:top}
+.cap{padding:8px 14px;color:#334155;font-size:12.5px;background:#fff;border-bottom:1px solid var(--line);max-width:100%}
+.cap b{color:var(--ink)}
+.desk{width:1180px}.phone{width:390px;margin-right:24px}
+header{display:flex;align-items:center;gap:12px;padding:9px 16px;background:#fff;border-bottom:1px solid var(--line)}header b{font-size:15px}.sp{flex:1}
+.mut{color:var(--mut);font-size:12px}
+.btn{font-size:12.5px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#334155;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.btn.pm{border-color:#5eead4;color:var(--teal);font-weight:600}
+.main{display:flex;align-items:stretch;min-height:560px;position:relative}
+/* programmes panel */
+.pp{width:320px;flex:none;background:#fff;border-right:1px solid var(--line);padding:12px}
+.pp .hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}.pp .hd b{font-size:15px}
+.sec{margin:12px 4px 6px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.sec span{display:flex;gap:6px;align-items:center}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.pc{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:#fff;box-shadow:0 1px 2px #0000000d}
+.pc .top{display:flex;align-items:center;gap:6px;font-weight:600}.pc .goal{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.35}
+.bar{height:6px;background:#e2e8f0;border-radius:3px;flex:1;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.row{display:flex;gap:6px;align-items:center}
+.st{font-size:13px;color:#334155;margin-top:4px;line-height:1.35}
+.acts{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+/* the new Sprinters section */
+.sx{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.sx .sh{display:flex;align-items:center;gap:6px;width:100%;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);cursor:pointer}
+.sx .sh .n{color:#334155}
+.sx .sh .hint{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px}
+.hint.amb{color:#92400e}
+.sr{display:flex;align-items:center;gap:6px;padding:5px 2px;border-bottom:1px solid #f1f5f9;font-size:13px}
+.sr:last-child{border-bottom:0}
+.sr .id{font-weight:700;flex:none}.sr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr .s{flex:none;font-size:11.5px}
+.s.run{color:var(--blue)}.s.merge{color:#92400e;font-weight:600}.s.done{color:var(--mut)}
+.ln{flex:none;width:24px;height:22px;border:1px solid var(--line);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#334155;background:#fff}
+.sr2{padding:6px 2px;border-bottom:1px solid #f1f5f9}.sr2:last-child{border-bottom:0}
+.sr2 .l1{display:flex;gap:6px;align-items:center;font-size:13px}.sr2 .l2{font-size:11.5px;color:var(--mut);margin:1px 0 0 14px}
+.sr2 .l1 .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* lanes slice */
+.right{flex:1;min-width:0;padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-content:start}
+.lane{background:#e2e8f0;border-radius:10px;padding:8px}
+.lane h3{margin:2px 4px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:flex;justify-content:space-between}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:8px}
+.card .id{color:var(--mut);font-size:12px}.card .t{font-weight:600;margin:2px 0 6px}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:#e2e8f0;color:#475569}
+.ptag{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid #0d9488;color:#115e59;background:#fff}
+.need{margin-top:6px;font-size:12.5px;border-radius:6px;padding:4px 7px;line-height:1.35;background:#f5f3ff;color:#4c1d95;border-left:3px solid var(--violet)}.need small{display:block;color:var(--mut);font-size:11px}
+/* details side panel */
+.panel{position:absolute;right:0;top:0;bottom:0;width:640px;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 24px #0000001f}
+.panel .ph{display:flex;align-items:center;gap:8px;padding:8px 20px;border-bottom:1px solid var(--line)}.panel .ph b{font-size:17px}
+.panel .body{padding:10px 20px}
+.dh{margin:16px 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.pr{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13.5px}
+.pr .r{width:32px;font-size:12px;color:var(--mut);flex:none}.pr .t{flex:1}.pr .s{font-size:12px;flex:none}
+.dsh{margin:16px 0 4px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.dsh .hint{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;font-size:12px}
+.dsr{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13.5px}
+.dsr .t{flex:1;min-width:0}.dsr .s{font-size:12px;flex:none}
+.note{font-size:12px;color:var(--mut);margin-top:6px}
+/* phone */
+.ph-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.strip{margin:12px 14px 0;border:1px solid #0d9488;border-radius:12px;background:var(--tealbg)}
+.strip .sh{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;font-size:15px}
+.strip .sb{padding:0 10px 10px}
+.prow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px}
+.prow .tx{flex:1;min-width:0}.prow .tx b{display:block}.prow .tx span{display:block;font-size:12px;color:var(--mut)}
+.tap{min-height:44px;min-width:44px;font-size:15px;border-radius:8px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#334155}
+.tap.pm{border-color:#5eead4;color:var(--teal)}
+.pdet{background:#fff;min-height:700px}
+.pdet .ph{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.pdet .body{padding:8px 16px 24px}
+.pdet .dsh{min-height:44px;margin:10px 0 0}
+.pdet .dsr{min-height:52px;align-items:flex-start;flex-direction:column;gap:2px;padding:8px 0}
+.pdet .dsr .l1{display:flex;gap:8px;align-items:center;width:100%}
+.pdet .dsr .l2{font-size:12px;color:var(--mut);margin-left:16px}
+.lnk{color:#1d4ed8}
+</style></head>
+<body>
+<h1>Programme sprinters: the Sprinters section (0134 mockup)</h1>
+<p class="intro">Test data: one programme, <b>autonomous-dev-machine</b> in the braid project, 9 of 14 rows done, 2 braids running. Its PM launched three sprinters: <b>0146</b> is running, <b>0145</b> waits for your merge (the PM forwarded it), <b>0144</b> merged today. <b>0142</b> was a sprinter launched before this change, with an interim <i>(sprinter)</i> plan row: it shows as that row, not in the section. The cards in the lanes don't change. ⚡ marks a sprinter throughout; the thread button (↗) opens the sprinter's thread.</p>
+<div id="out"></div>
+<script>
+const P = {slug:'autonomous-dev-machine', goal:'braid runs its own delivery: the PM plans, launches and checks, and asks only what is expensive to reverse', done:9, total:14, running:2, status:'Next: P55 Metrics page, after 0141 merges'};
+// sprinter items: id, title, state, detail line
+const S = [
+ {id:'0145', title:'braid clean keeps a merged sprinter one day', state:'merge', txt:'waits for your merge', det:'forwarded by the PM 8 min ago · PR #531 at 3f9c2e1'},
+ {id:'0146', title:'Stall line names the PM thread', state:'run', txt:'running', det:'sprinter running 12 min · its reviewer running'},
+ {id:'0144', title:'Recorded sprinter read once after a restart', state:'done', txt:'done 14:20', det:'merged 14:20 · PR #528'},
+];
+const dotOf = s=>({run:'var(--blue)',merge:'var(--amber)',done:'var(--green)'}[s]);
+const hint = `<span class="hint amb">1 waits for your merge</span>`;
+function section(open){
+ return `<div class="sx"><div class="sh" role="button" aria-expanded="${open}"><span>${open?'▾':'▸'}</span><span>⚡ Sprinters</span><span class="n">${S.length}</span>${hint}</div>${open?S.map(x=>`<div class="sr2"><div class="l1"><span class="dot" style="background:${dotOf(x.state)}"></span><b>${x.id}</b><span class="t" title="${x.title}">${x.title}</span><span class="ln" title="Open the sprinter's thread">↗</span></div><div class="l2"><span class="s ${x.state}">${x.txt}</span></div></div>`).join(''):''}</div>`;}
+function pcard(open){
+ return `<div class="pc"><div class="top"><span>🧭</span><span>${P.slug}</span></div><div class="goal">${P.goal}</div>
+ <div class="row" style="margin-top:8px"><div class="bar"><i style="width:${100*P.done/P.total}%"></i></div><span class="mut">${P.done}/${P.total} done · ${P.running} running</span></div>
+ <div class="st">${P.status}</div>${section(open)}
+ <div class="acts"><span class="btn pm">🧭 PM thread</span><span class="btn">◎ Only these</span><span class="btn">≡</span><span class="sp"></span><span class="btn">⏸ Hold</span></div></div>`;}
+function panel(open){return `<aside class="pp"><div class="hd"><span>🧭</span><b>Programmes</b><span class="mut">1</span><span class="sp"></span><span class="btn">«</span></div>
+ <div class="sec"><span><span class="dot" style="background:var(--amber)"></span>Needs you</span><span>0</span></div><p class="mut" style="margin:0 4px">No programme needs you.</p>
+ <div class="sec"><span>▾ <span class="dot" style="background:var(--teal)"></span>Working</span><span>1</span></div>${pcard(open)}</aside>`;}
+const card=(id,t,tier,need)=>`<div class="card"><div class="row"><span class="id">${id}</span><span class="badge">${tier}</span></div><div class="t">${t}</div><div style="margin:-3px 0 5px"><span class="ptag">🧭 ${P.slug}</span></div>${need?`<div class="need">${need}</div>`:''}</div>`;
+const lanes=()=>`<div class="right"><div class="lane"><h3><span>To review</span><span>1</span></h3>${card('0145','braid clean keeps a merged sprinter one day','tier:S','<b>Forwarded by the PM:</b> live check passed · merge PR #531 into main at 3f9c2e1<small>forwarded 8 min ago</small>')}</div>
+ <div class="lane"><h3><span>Working</span><span>3</span></h3>${card('0146','Stall line names the PM thread','tier:S')}${card('0141','Metrics page opens ten times faster','tier:M')}${card('0139','Skills diet 2','tier:L')}</div>
+ <div class="lane"><h3><span>Done</span><span>2</span></h3><div class="mut" style="padding:4px">✓ 0144 Recorded sprinter read once after a restart · today<br>✓ 0142 Live check names its subagent · today</div></div></div>`;
+const head=`<header><b>braid · attention board</b><span class="mut">braid · Each braid sits in the lane where it needs you most.</span><span class="sp"></span><span class="mut">refreshes every 30 s</span></header>`;
+const rows=[['P50','0124','Changes know their impact','done','var(--green)'],['P52','0133','Live checks in a clean subagent','done','var(--green)'],['P53','0142','Live check names its subagent (sprinter)','done','var(--green)'],['P54','0134','Sprinters belong to their programme','running','var(--blue)'],['P55','0141','Metrics page opens ten times faster','running','var(--blue)'],['P56',null,'Skills diet 2 follow-ups','planned',null]];
+function details(open,phone){
+ const plan=rows.map(r=>`<div class="pr"><span class="r">${r[0]}</span>${r[4]?`<span class="dot" style="background:${r[4]}"></span>`:'<span class="dot" style="border:1px dashed #94a3b8"></span>'}${r[1]?`<b>${r[1]}</b>`:''}<span class="t">${r[2]}</span><span class="s mut">${r[3]}</span></div>`).join('');
+ const sec=`<div class="dsh" role="button" aria-expanded="${open}"><span>${open?'▾':'▸'}</span><span>⚡ Sprinters</span><span style="color:#334155">${S.length}</span><span class="hint amb">1 waits for your merge</span></div>`
+  +(open?(phone?S.map(x=>`<div class="dsr"><div class="l1"><span class="dot" style="background:${dotOf(x.state)}"></span><b>${x.id}</b><span class="t">${x.title}</span><span class="tap" style="min-height:40px;min-width:40px">↗</span></div><div class="l2"><span class="s ${x.state}">${x.txt}</span> · ${x.det}</div></div>`).join('')
+   :S.map(x=>`<div class="dsr"><span class="dot" style="background:${dotOf(x.state)}"></span><b>${x.id}</b><span class="t">${x.title}<div class="mut">${x.det}</div></span><span class="s ${x.state}">${x.txt}</span><span class="btn">↗ Sprinter thread</span></div>`).join('')):'');
+ return `<div class="dh">Goal, in your words</div><p style="margin:0">“${P.goal}.”</p><div class="dh">Plan</div>${plan}${sec}<div class="dh">Next</div><p style="margin:0">${P.status.replace('Next: ','')}</p><div class="dh">Last digest · parallel limit · hold</div><p style="margin:0">16:05 · limit 3, 2 running · no hold</p>`;}
+const F = [];
+F.push(`<div class="frame desk"><div class="cap"><b>1 · Desktop, the panel, collapsed (the default).</b> Under the programme's status line, one line: ▸ ⚡ Sprinters and the count. When a sprinter waits for your merge, the line says so in amber, so you needn't open it to know. Opening it is remembered per browser, as the panel's groups are. The lanes are unchanged: 0146 and 0145 keep their cards and 🧭 tag.</div>${head}<div class="main">${panel(false)}${lanes()}</div></div>`);
+F.push(`<div class="frame desk"><div class="cap"><b>2 · Desktop, the panel, opened.</b> Two short lines per sprinter item: a state dot, the id, the title (cut to fit, the whole title on hover) and ↗ to open the sprinter's thread; under it its state (running in blue, waits for your merge in amber, done today in grey). Order: waiting for your merge, running, done today. A click on the id or title opens the item's side panel. Done items leave the section the next day.</div>${head}<div class="main">${panel(true)}${lanes()}</div></div>`);
+F.push(`<div class="frame desk"><div class="cap"><b>3 · Desktop, the programme's details (≡ or its name), Sprinters opened.</b> The section sits under the Plan table, with one more detail per line: what the board knows of the run (the sprinter's time, its reviewer, the forward and its PR and head, the merge). 0142, launched before this change, has its interim (sprinter) row in the Plan and is not listed again. The section's open state is shared with the card's.</div>${head}<div class="main" style="min-height:820px">${panel(false)}${lanes()}<div class="panel"><div class="ph"><b>🧭 ${P.slug}</b><span class="sp"></span><span class="btn pm">🧭 PM thread</span><span class="btn">◎ Only these</span><span class="btn">✕</span></div><div class="body">${details(true,false)}</div></div></div></div>`);
+const phead=`<div class="ph-h"><b>braid</b><span class="sp"></span><span class="badge">Inbox 2</span></div>`;
+F.push(`<div class="frame phone"><div class="cap"><b>4 · Phone, the strip opened.</b> The programme's line gains “⚡ 3”, amber while one waits for your merge. A tap opens the programme's details (5 and 6).</div>${phead}<div class="strip"><div class="sh"><span style="font-size:18px">🧭</span><b style="color:#134e4a">Programmes</b><span class="mut">none needs you · 1 working</span><span class="sp"></span><span class="mut">▴</span></div><div class="sb"><div class="prow"><div class="tx"><b>🧭 ${P.slug}</b><span>${P.running} running · ${P.done}/${P.total} done · <span style="color:#92400e;font-weight:600">⚡ 3, 1 to merge</span></span></div><span class="tap pm">🧭</span><span class="tap">◎</span></div></div></div><div style="padding:12px 14px;color:var(--mut);font-size:12px">… lane tabs and cards as today …</div></div>`);
+F.push(`<div class="frame phone"><div class="cap"><b>5 · Phone, the programme's details, Sprinters collapsed.</b> Full screen, as today; the section header is a 44 px tap target.</div><div class="pdet"><div class="ph"><span class="lnk">← Board</span><b>🧭 ${P.slug}</b><span class="sp"></span><span class="tap" style="min-height:40px;min-width:40px">✕</span></div><div class="body">${details(false,true)}</div></div></div>`);
+F.push(`<div class="frame phone"><div class="cap"><b>6 · Phone, the programme's details, Sprinters opened.</b> Two lines per sprinter: id and title with the 44 px thread button, then its state and detail.</div><div class="pdet"><div class="ph"><span class="lnk">← Board</span><b>🧭 ${P.slug}</b><span class="sp"></span><span class="tap" style="min-height:40px;min-width:40px">✕</span></div><div class="body">${details(true,true)}</div></div></div>`);
+document.getElementById('out').innerHTML = F.join('');
+</script>
+</body></html>
