@@ -23,17 +23,20 @@ export interface StatsDeps extends MetricDeps, CompareDeps {
 type Out = { stdout: string; stderr: string; code: number };
 const SQL_ROWS = 10_000;
 
-/** A time as `parseSince` reads it, except that a bare date (2026-12-01) is local midnight, the day the board and `--by day` use. */
-function when(text: string, now: Date): Date | null {
+/** A time as `parseSince` reads it, except that a bare date (2026-12-01) is local midnight, the day the board and `--by day` use; as an end (`--until`) it is the next midnight, so the named day is included. */
+function when(text: string, now: Date, end = false): Date | null {
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  return date === null ? parseSince(text, now) : new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3]));
+  return date === null ? parseSince(text, now) : new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3]) + (end ? 1 : 0));
 }
+
+/** The last day a period covers: its end is exclusive, so a period ending at a midnight ends the day before. */
+const lastDay = (until: string): string => day(new Date(Date.parse(until) - 1).toISOString());
 
 export function renderStats(s: Stats): string {
   const head = [s.by, "calls", "effective", "share"];
   const rows = s.rows.map((r) => [r.label ?? r.key, String(r.calls), k(r.effective), `${(r.share * 100).toFixed(1)}%`]);
   rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%"]);
-  const lines = [`Effective usage by ${s.by}, ${day(s.since)} to ${day(s.until)}: tokens weighted by price ratios (Sonnet uncached input = 1), the price in force at each call`, table(head, rows)];
+  const lines = [`Effective usage by ${s.by}, ${day(s.since)} to ${lastDay(s.until)}: tokens weighted by price ratios (Sonnet uncached input = 1), the price in force at each call`, table(head, rows)];
   if (s.unpriced.length > 0) {
     lines.push(`Unpriced, counted at the default weights: ${s.unpriced.map((u) => `${u.model} (${u.calls} calls)`).join(", ")}`);
   }
@@ -56,7 +59,7 @@ export function renderWindow(s: Stats, cal: Calibration | null, windowStart: Dat
   rows.push(["total", String(s.calls), k(s.effective), s.effective === 0 ? "0%" : "100%", cell(s.counted ?? 0)]);
   const unseen = cal.unseenShare === null ? "none" : `${(cal.unseenShare * 100).toFixed(0)}%`;
   return [
-    `Effective usage by ${s.by}, ${day(s.since)} to ${day(s.until)}, and its share of the ${cal.provider} ${cal.window} window`,
+    `Effective usage by ${s.by}, ${day(s.since)} to ${lastDay(s.until)}, and its share of the ${cal.provider} ${cal.window} window`,
     table(head, rows),
     `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, ${spread ? `quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread)` : `no spread (${cal.stretches} stretch)`}, from ${cal.stretches} ${cal.stretches === 1 ? "stretch" : "stretches"} between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
     ...(cal.stretches < 5 ? ["Indicative only: fewer than 5 stretches."] : []),
@@ -97,7 +100,7 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
   const json = values.json === true;
   if (positionals[0] === "baseline" || positionals[0] === "compare") {
     const since = str(values, "since") === undefined ? null : when(str(values, "since") as string, now);
-    const until = str(values, "until") === undefined ? null : when(str(values, "until") as string, now);
+    const until = str(values, "until") === undefined ? null : when(str(values, "until") as string, now, true);
     if ((str(values, "since") !== undefined && since === null) || (str(values, "until") !== undefined && until === null)) {
       throw new UsageError(BASELINE_USAGE);
     }
@@ -118,7 +121,7 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
   const asked = str(values, "by");
   const by = (asked ?? "role") as By;
   const since = when(str(values, "since") ?? "7d", now);
-  const until = when(str(values, "until") ?? "0m", now);
+  const until = when(str(values, "until") ?? "0m", now, true);
   if (positionals.length > 0 || !BY.includes(by) || since === null || until === null) {
     throw new UsageError(STATS_USAGE);
   }
