@@ -1,0 +1,11 @@
+{
+  "id": "0141",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T11:46:53.881Z",
+      "thread": "mcp:4c49c8bd-094e-463e-ab02-629208d76786",
+      "branch": "braid/0141-metrics-page-opens-ten-times-faster"
+    }
+  ]
+}
