@@ -352,3 +352,29 @@ test("a recorded sprinter read signed in carries its provider and model, so its 
   assert.equal(coordinatorWarning(coordinator as any, ctx), null);
   assert.match(coordinatorWarning(coordinator as any, { expected: { provider: "Claude_Everix", model: "other" } } as any) ?? "", /BRAID\.md names/);
 });
+
+test("a finished recorded sprinter the signed-in read knows nothing of is read once, then not again (0144)", async () => {
+  const w = await setup();
+  w.threads.splice(0, w.threads.length, ...w.threads.filter((t) => !String(t["title"]).includes("coordinator")));
+  const i = w.threads.findIndex((t) => t.threadId === "t-check");
+  // A finished subagent of the PM: not in the live list, and the project's full list skips subagents.
+  w.threads[i] = { ...(w.threads[i] as MockThread), threadId: "t-sprint", providerInstanceId: "Claude_Everix", model: "claude-opus-5-5", status: "idle", relationshipToParent: "subagent", settled: true };
+  writeFileSync(join(w.root, ".braid", "reviews.json"), JSON.stringify([{ id: "0001", thread: "t-sprint", at: new Date(NOW).toISOString(), role: "sprinter", pm: "t-coord" }]));
+  const first = await w.read();
+  assert.ok(first.reads.includes("t-sprint"));
+  const coordinator = first.out.coordinators.get("0001") ?? first.out.idleCoordinators?.get("0001");
+  assert.equal(coordinator?.id, "t-sprint");
+  assert.equal(coordinator?.provider, "Claude_Everix");
+  assert.equal(coordinator?.model, "claude-opus-5-5");
+  assert.ok(coordinator?.link);
+  assert.equal(coordinatorWarning(coordinator as any, { expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } } as any), null);
+  const second = await w.read();
+  assert.ok(!second.reads.includes("t-sprint"));
+});
+
+test("coordinatorWarning gives no mismatch for a thread T3 can't describe, and still warns on a known other model (0144)", () => {
+  const ctx = { expected: { provider: "Claude_Everix", model: "claude-opus-5-5" } } as any;
+  assert.equal(coordinatorWarning({ provider: null, model: null }, ctx), null);
+  assert.match(coordinatorWarning({ provider: "Claude_Everix", model: "other" }, ctx) ?? "", /BRAID\.md names/);
+  assert.match(coordinatorWarning({ provider: null, model: "other" }, ctx) ?? "", /BRAID\.md names/);
+});
