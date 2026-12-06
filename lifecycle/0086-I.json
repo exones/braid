@@ -1,0 +1,11 @@
+{
+  "id": "0086/I",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T11:11:56.289Z",
+      "thread": null,
+      "branch": "braid/0086/I-docs-board-lanes-collapse-held-lane-hold"
+    }
+  ]
+}
