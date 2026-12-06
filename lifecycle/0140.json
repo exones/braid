@@ -1,0 +1,11 @@
+{
+  "id": "0140",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T07:28:38.141Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "branch": "braid/0140-metrics-whole-days-the-named-until-day"
+    }
+  ]
+}
