@@ -1,0 +1,23 @@
+{
+  "code": "q-sywt",
+  "item": "0132",
+  "kind": "review",
+  "text": "review PR #502 at 6b16d12",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. Braid 0132 (Metrics: what the work costs and how it flows) builds opt-in local tracing of agent usage. This is its second early PR of the braid branch into main (strands 0132/D and 0132/J), handed over again after the PM's live check at 29d30ffa failed: answered, forwarded and withdrawn requests were never collected as messages. Fix strand 0132/K (#504) fixed that, put the braid on answer, withdraw and forward events, stopped refused or no-op commands from writing events, and cut the 'other' message kind from 53% to 8% without a schema change. A delta re-check of this PR at 6b16d125 found nothing blocking, and CI is green on Windows and Ubuntu. Merging lets the installed braid record events and messages fully.",
+  "words": "gentle window",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:502",
+  "pr": 502,
+  "head": "6b16d125071451d07ca1bc0958bdc18006f86f04",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T03:01:38.700Z",
+      "by": "coordinator"
+    }
+  ]
+}
