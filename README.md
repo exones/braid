@@ -35,6 +35,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 - **Plan a goal into reviewed pull requests:** a plan to approve, then one PR per part ([walk-through](#a-walk-through)).
 - **Review before it reaches you:** an independent reviewer on every change, at a depth set by what the change can break, review bots if you choose ([review bots](docs/getting-started.md#braid-on-a-large-repo)).
 - **Questions and requests on the board:** a short line on the board, the full question in chat, saying what the answer unblocks and whether to decide, do or merge, or that it is only an FYI, with likely answers you can pick by letter, each with a name you can say aloud, `yellow-bear-7f3k` (two words and the four characters of its code `q-7f3k`), that `braid ask`, `braid answer` and `braid requests` read and write on a record branch, not in a chat ([questions and answers](docs/getting-started.md#questions-and-answers), [requests](docs/board.md#requests)).
+- **Changes know their impact:** every strand's report names the areas it affects beyond its own code (docs, install, upgrade, data, client communication, or your project's own areas), a shared change lists its other readers and writers, and the coordinator adds them up in the braid's Completion boxes and closing strands; the final review checks every one is handled ([what AGENTS.md holds](docs/agents-md.md)).
 - **Autonomy presets:** a file per project or braid says what the coordinator merges and starts itself and, per stop case, what it decides and what it asks you; decisions it makes are logged ([autonomy](docs/autonomy.md)).
 - **Wakes, reminders and nudges:** a coordinator that waits ends its turn; the running board wakes it when the condition holds or when the PM records an answer for it, reminds whoever it waits for after 1 h, 3 h more, then every 6 h (`braid eta` holds that off), and nudges an agent that has gone quiet before it shows as stalled ([wakes](docs/board.md#wakes), [reminders](docs/board.md#reminders)).
 - **Bounded long threads:** a coordinator or PM thread past `limits.thread-items`, or with a large idle context whose prompt cache is about to expire, is marked on the board and asked once, at a safe moment, for its hand-off; the board then starts it again in a fresh context ([long threads](docs/board.md#long-threads)).
@@ -139,6 +140,7 @@ The full list is in [the CLI reference](docs/cli.md).
 | Page | What's in it |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Installing the skills and CLI, `BRAID.md` (including which docs braid keeps true), setting up a repository, choosing an autonomy preset. |
+| [What AGENTS.md holds](docs/agents-md.md) | A checklist of what a project's `AGENTS.md` holds for braid, including its impact areas. |
 | [CLI reference](docs/cli.md) | Every command, with examples and exit codes. |
 | [The attention board](docs/board.md) | What `braid board` shows, how it decides, and its actions (Start, Merge, Answer, Open thread). |
 | [The braids/ format](docs/braids-format.md) | The files in `braids/`, branches and each command's behaviour. |

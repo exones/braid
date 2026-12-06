@@ -2,7 +2,7 @@ import { loadKnownBraids } from "./branches.js";
 import { availablePresets, delegatedGuarded, parsePreset, projectDefault, projectPresetFiles, PRESET_NAME, type Preset } from "./autonomy.js";
 import { SHIPPED_PRESETS } from "./presets.js";
 import { parseBrief } from "./brief.js";
-import { checkedFrom, evidenceFrom, isChecked, missingProofs } from "./evidence.js";
+import { checkedFrom, evidenceFrom, impactCheckedFrom, impactProblem, isChecked, isImpactChecked, missingProofs } from "./evidence.js";
 import { FormatError } from "./frontmatter.js";
 import { BRAID_FOLDER, fsTree, STRAND_FOLDER, type WorkingFiles } from "./store.js";
 
@@ -21,8 +21,8 @@ interface Checked {
   readonly autonomy: string | null;
 }
 
-/** Validates one brief; returns its file name, `related` ids and preset, or null when it fails. From `proofsFrom` on, each Completion box needs its Proof: line. */
-function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: string, errors: string[]): Checked | null {
+/** Validates one brief; returns its file name, `related` ids and preset, or null when it fails. From `proofsFrom` on, each Completion box needs its Proof: line, and a strand's or story's report (`reportChecked`; not a goal's own) its ## Impact. */
+function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: string, errors: string[], reportChecked = true): Checked | null {
   const name = `${dir}/brief.md`;
   const text = tree.read(name);
   if (text === null) {
@@ -31,6 +31,11 @@ function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: str
   }
   if (isChecked(id, proofsFrom)) {
     errors.push(...missingProofs(text).map(({ line, box }) => `${name}: line ${line}: Completion box has no Proof: line on the next line: "${box}" ${checkedFrom(proofsFrom)}`));
+  }
+  const report = reportChecked && isImpactChecked(id, proofsFrom) ? tree.read(`${dir}/report.md`) : null;
+  const impact = report === null ? null : impactProblem(report);
+  if (impact !== null) {
+    errors.push(`${dir}/report.md: ${impact} ${impactCheckedFrom(proofsFrom)}`);
   }
   try {
     const brief = parseBrief(text, name, id);
@@ -105,7 +110,8 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
     }
     numbers.set(number, entry);
     braids += 1;
-    const link = checkBrief(tree, dir, number, evidence.from, errors);
+    const isGoal = tree.list(dir).some((sub) => sub.isDir && STRAND_FOLDER.test(sub.name));
+    const link = checkBrief(tree, dir, number, evidence.from, errors, !isGoal);
     if (link !== null) {
       links.push(link);
     }

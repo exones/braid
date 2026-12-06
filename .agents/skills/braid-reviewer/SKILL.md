@@ -19,7 +19,7 @@ The review is independent. Form your findings from the brief, the diff and the c
 
 ## Check
 
-First set the depth from the diff, by blast radius: reach and severity, not diff size. For each changed function, file or setting, find its users outside the item (`rg` for callers and importers) and whether it acts outside (send, restart, merge, delete, clean, migrate); verify the report's `## Impact` against that, a shared piece it misses is a finding. Shared beyond the item or acting irreversibly is deep, whatever the tier, brief or `--focus` says; they only set the minimum. The Completion boxes, `Decided:` and Needs the user always apply.
+First set the depth from the diff, by blast radius: reach and severity, not diff size. For each changed function, file or setting, find its users outside the item (`rg` for callers and importers) and whether it acts outside (send, restart, merge, delete, clean, migrate); for a shared piece (stored data, a file format, a contract, a command others call), run your own search for its readers and writers before reading the report's under `## Impact`, and compare. Shared beyond the item or acting irreversibly is deep, whatever the tier, brief or `--focus` says; they only set the minimum. The Completion boxes, `Decided:` and Needs the user always apply.
 
 - Light, for a local, reversible change (one module, no shared users, nothing that acts outside): the diff, the gate result, and whether the tests test something real.
 - Standard, the default: the list below.
@@ -32,6 +32,7 @@ The list:
 - Focus first: correctness, unsafe behavior, missing tests on risky paths, tests weakened or deleted, and scope creep.
 - Read around the diff: whole changed functions, their callers, docs and decisions made stale.
 - Blast radius: for each changed piece other code shares (a common library, cache, base class or default), count its users outside the item, compare old and new behaviour on edge cases (zero, infinite, cancelled, finished, failed) against the old code, and say what changes for those users: results, errors, cancellation, timing, threads, memory, speed. A wide change with no measured benefit for the item's goal is scope: ask to split it.
+- The total, on a final PR or a story's PR: every impact named in the reports and the braid's boxes is handled in the braid or listed as a follow-up with an owner (a leftover or a braid).
 - Docs: check the docs from `docs` in `BRAID.md` (without it, `README.md` and `docs/`); with the brief's docs box, a doc the PR leaves untrue or incomplete fails it.
 - Failure paths: empty or missing input, errors (also swallowed ones), a second or concurrent run, work still running after a cleanup, clear or dispose, Windows against Linux.
 - Test the tests: would each new test fail on the old code? Watch for assertions that can't fail.
@@ -42,7 +43,7 @@ The list:
 - Command output, waiting and command sequences follow [braid-worker](../braid-worker/SKILL.md), "Work".
 - Beyond that re-run of a Verified claim, run code only to confirm a suspicion. CI may still be running at your head: don't wait for it. Rely on it for the full suite (`gh pr checks <pr>`), and report its state at your head; run the gate or targeted tests only to check a specific claim; with `ci: none` in `BRAID.md`, run the gate once at the head commit.
 
-**Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
+**Blocking bar:** a Completion box not met, wrong behavior, a security or data-loss risk, missing tests on a risky path, a broken gate, weakened or deleted tests, a reader or writer of a shared piece that `## Impact` misses, an impact neither handled nor owned (the total), a setup or performance claim without a readiness table (expected next to live), or a performance or spike PR whose log lacks the tried paths and numbers. Everything else is a suggestion.
 
 For an item labelled `experiment`, judge the comparison by [braid-experimenter](../braid-experimenter/SKILL.md): a verdict that breaks it (no A/A run, a verdict the noise doesn't allow, an equality check not shown to compare anything) is blocking.
 

@@ -36,6 +36,17 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 - Using the skills in other projects: [docs/getting-started.md](docs/getting-started.md).
 - Decisions and their reasons: [docs/decisions.md](docs/decisions.md). Later stages: [docs/roadmap.md](docs/roadmap.md).
 
+## Impact areas
+
+The areas a report's `## Impact` names here ([what this file holds](docs/agents-md.md)):
+
+- components: the `braid` CLI, the board, the skills, and the record branches (`braid-requests`, the programmes' `pm/<slug>`).
+- data: briefs, logs and reports in `braids/`, local state in `.braid/`, the record branches.
+- install: the npm package and `scripts/Install-Skills.ps1`.
+- upgrade: older briefs, `.braid/` state and installed skills in other projects still work.
+- docs: `docs` in `BRAID.md`.
+- client communication: news of a skill change to running coordinators and PMs (the PM, after the merge into `main`); the README for users.
+
 ## Providers and roles
 
 The models per role and their settings are `models` in [BRAID.md](BRAID.md); the [braid](.agents/skills/braid/SKILL.md) skill launches them. Don't substitute another model or other settings without the user's agreement.
