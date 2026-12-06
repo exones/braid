@@ -175,6 +175,8 @@ export interface StatRow {
   readonly effective: number;
   /** Share of the range's total effective usage, 0 to 1. */
   readonly share: number;
+  /** With a window filter (`braid stats --window`): the effective usage of the calls that count toward that window. */
+  readonly counted?: number;
 }
 
 export interface Stats {
@@ -185,23 +187,30 @@ export interface Stats {
   readonly effective: number;
   readonly rows: StatRow[];
   readonly unpriced: Read["unpriced"];
+  /** With a window filter: the effective usage of the calls that count toward it, in total. */
+  readonly counted?: number;
 }
 
 /** Effective usage grouped by one dimension: days in date order, everything else heaviest first. */
-export function computeStats(db: DatabaseSync, by: By, q: Query): Stats {
+export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: EffectiveCall) => boolean): Stats {
   const read = readEffective(db, q);
-  const groups = new Map<string, { calls: number; effective: number }>();
+  const groups = new Map<string, { calls: number; effective: number; counted: number }>();
   let effective = 0;
+  let counted = 0;
   for (const c of read.calls) {
-    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0 };
+    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0 };
     g.calls += 1;
     g.effective += c.effective;
+    if (counts?.(c) === true) {
+      g.counted += c.effective;
+      counted += c.effective;
+    }
     groups.set(keyOf(c, by), g);
     effective += c.effective;
   }
-  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective }));
+  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(counts === undefined ? {} : { counted: g.counted }) }));
   rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
-  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced };
+  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, ...(counts === undefined ? {} : { counted }) };
 }
 
 export interface DayByRole {

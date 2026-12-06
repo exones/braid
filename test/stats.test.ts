@@ -288,3 +288,39 @@ test("trace collect ties an inferred thread to the programme whose plan lists it
     rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   }
 });
+
+test("trace collect ties PM threads to their programme by thread id, hand-off, session and spaced title (0132/J)", () => {
+  const root = mkdtempSync(join(tmpdir(), "braid-stats-pm-"));
+  try {
+    const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: root, encoding: "utf8" }).status, 0, args.join(" "));
+    git("init", "-q", "-b", "main");
+    git("config", "user.name", "braid test");
+    git("config", "user.email", "test@example.invalid");
+    git("config", "commit.gpgsign", "false");
+    git("commit", "-q", "--allow-empty", "-m", "init");
+    git("switch", "-q", "-c", "pm/prog-pm");
+    mkdirSync(join(root, "pm", "prog-pm", "handoffs"), { recursive: true });
+    const id = (n: number): string => `${String(n).repeat(8)}-aaaa-bbbb-cccc-${String(n).repeat(12)}`;
+    writeFileSync(join(root, "pm", "prog-pm.md"), ["---", "programme: prog-pm", "title: P", "goal: G", `thread: ${id(1)}`, "state: running", "rows:", "  - P1 | 0007 | Seven | running", "---", "", "## Change log", "", `- 2026-12-01, the earlier PM thread ${id(3)} planned P1.`, ""].join("\n"));
+    writeFileSync(join(root, "pm", "prog-pm", "handoffs", "2026-12-02T0000Z-x.md"), `# PM hand-off\n\n- Thread: ${id(2)}\n`);
+    git("add", "-A");
+    git("commit", "-q", "-m", "plan");
+    git("switch", "-q", "main");
+    const f = fixture("tie-pm", []);
+    const ins = f.db.prepare("INSERT INTO threads (thread, sessions, braid, role, tied, title) VALUES (?, ?, NULL, ?, 'inferred', ?)");
+    ins.run(`t3:${id(1)}`, "sess-a", "pm", "x");
+    ins.run(`t3:${id(2)}`, "", "pm", null);
+    ins.run(`t3:${id(3)}`, "", "pm", null);
+    ins.run("claude:sess-a", "", "pm", null); // a resumed session of the first thread
+    ins.run("claude:s2", "", "pm", "🧭 agento pm: prog pm"); // title only, spaces for the hyphen
+    ins.run("claude:s3", "", "pm", "🧭 other pm: SFIL delivery"); // another programme's PM thread
+    ins.run("claude:s4", "", "worker", "prog-pm worker"); // not a PM thread: title never ties it
+    assert.equal(tie.tieProgrammes(f.db, root), 5);
+    const rows = f.db.prepare("SELECT thread, programme FROM threads WHERE thread LIKE 't3:%-aaaa-%' OR thread LIKE 'claude:s%' ORDER BY rowid").all();
+    assert.deepEqual(rows.map((r) => r.programme), ["prog-pm", "prog-pm", "prog-pm", "prog-pm", "prog-pm", null, null]);
+    assert.equal(tie.tieProgrammes(f.db, root), 0, "a second collect changes nothing");
+    f.db.close();
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
+});

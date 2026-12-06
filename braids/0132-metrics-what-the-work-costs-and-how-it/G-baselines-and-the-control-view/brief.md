@@ -23,6 +23,7 @@ Expected size: about 600 lines in 8 files.
 
 - A `baselines` table (name, scope, from, until, created) through a numbered migration (0132/A's rule), `braid stats baseline save <name> --since --until [--programme]`, `braid stats compare <name> [--since --until]`, and the Control view.
 - The verdict per metric: daily ranges before and after with the median; "better" or "worse" only when the difference is beyond the baseline's own day-to-day spread; otherwise "can't decide"; unequal periods (day count, weekdays, programme scope) are named.
+- From the PM's live check of #502 (2026-12-06): `braid stats --window` over 7 days totalled 100.5% because the current calibration factor is applied to the previous window; cut at the window boundary or say so. The spread can sit far from the point on a short stretch (unweighted quartiles over whole-percent steps, e.g. "43.0 (1944.9 to 5752.7)" on synthetic data): weight or drop short stretches before a baseline's noise is computed.
 
 ## Completion
 

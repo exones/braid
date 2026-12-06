@@ -23,6 +23,8 @@ Expected size: about 800 lines in 10 files.
 
 - `src/trace/metrics`: coordination ratio (PM + coordinators per unit of worker usage), cache hit rate, cold re-reads (a call after a gap past its cache TTL that re-wrote a context over a threshold; their share of usage), context tax (cost per call against context size), cost per merged strand by tier, cost per review and review yield (blocking findings per review, where the review record says), fix rounds, live-check failures, communication between agents (messages and wake cost per role pair and per braid, the share of PM and coordinator usage spent reacting to messages, PM answers against forwards to the user), flow times (launch to PR, PR to merge, waiting on the user, CI wait, held), hand-off effect (context and cost per call before and after a reset), idle-wake cost, burn rate against the weekly pace.
 - `braid stats --metric <name>|--metrics` with the same filters and `--json`.
+- `src/commands/stats.ts`: `--by thread` pads its first column to about 124 characters (64-hex launch thread ids); show a short form (the thread's title, else a shortened id) so the table fits a terminal, with the full id in `--json` (from the PM's live check of #495).
+- The board's own 5-minute `braid trace collect` is not yet checked live (0132/A, 0132/B): on the user's machine, with the board running the installed braid, show from `braid trace status` that the board's collects land about every 5 minutes, as an item under report.md's Verified (from the PM's live check of #495).
 
 ## Already decided
 

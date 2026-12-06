@@ -29,7 +29,7 @@ function place() {
   mkdirSync(p.config, { recursive: true });
   return p;
 }
-const deps = (p: ReturnType<typeof place>) => ({ home: p.home, configDir: p.config, codexHome: p.codex, t3Path: p.t3, now: NOW });
+const deps = (p: ReturnType<typeof place>) => ({ home: p.home, configDir: p.config, codexHome: p.codex, t3Path: p.t3, now: NOW, caches: join(p.base, "no-caches") });
 const query = (file: string, sql: string) => {
   const db = new DatabaseSync(file, { readOnly: true });
   try {

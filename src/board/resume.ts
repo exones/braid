@@ -4,6 +4,7 @@
 // `braid resume <number> --limit`, in its order. A send that fails stays pending on the record (`resuming.failedSince`), and the
 // acting board retries it at each refresh until it is delivered: there is no give-up. A hold is never touched.
 import { clearPause, patchPause, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
+import { recordEventRow } from "../trace/events.js";
 import { resumeAsk, resumeMessage } from "./steer.js";
 import type { T3Runner } from "./t3.js";
 
@@ -171,6 +172,7 @@ export async function resumePauses(items: readonly ResumeItem[], o: ResumeOption
       // Only the same pauser's limit record: a hold (or another pauser's record) that took its place is never cleared here.
       const c = clearPause(i.root, p.braid, (q) => q.by === p.by && reasonOf(q) === "limit");
       if (c !== null) {
+        recordEventRow(() => ({ at: Date.now(), kind: "resume", braid: c.braid, exitCode: 0 }));
         cleared.push({ root: i.root, pause: c });
       }
     } else {
