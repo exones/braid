@@ -63,15 +63,15 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] A strand's or story's report names its impact by area, or the one line "no impact outside its own code", and `braid check` reports a report without `## Impact` from braid 0124 on
+- [x] A strand's or story's report names its impact by area, or the one line "no impact outside its own code", and `braid check` reports a report without `## Impact` from braid 0124 on
   Proof: 0124/A's tests and 0124/B's brief template and braid-worker text; every report.md of this braid has an `## Impact` section and `braid check` prints `braids OK` on the final branch.
-- [ ] The plan request carries an "Impact estimate" per strand, its result is Completion boxes or closing strands, and each merged strand's new impacts become boxes or extend a closing strand by the coordinator's (or PM's) decision, logged, without asking the user; data, security and outward stay with the user
+- [x] The plan request carries an "Impact estimate" per strand, its result is Completion boxes or closing strands, and each merged strand's new impacts become boxes or extend a closing strand by the coordinator's (or PM's) decision, logged, without asking the user; data, security and outward stay with the user
   Proof: 0124/B's diff of the braid and braid-pm skills and the stop cases, and this braid's own plan request and log, which follow it.
-- [ ] A shared change gets a search for every other reader and writer, listed with its evidence, which the reviewer repeats; a data change gets the report-only analysis, test-database proof and the user's go before real data
+- [x] A shared change gets a search for every other reader and writer, listed with its evidence, which the reviewer repeats; a data change gets the report-only analysis, test-database proof and the user's go before real data
   Proof: 0124/B's diff of braid-worker and braid-reviewer.
-- [ ] The reviewer of a final PR or a story's PR checks that every named impact is handled in the braid or listed as a follow-up with an owner
+- [x] The reviewer of a final PR or a story's PR checks that every named impact is handled in the braid or listed as a follow-up with an owner
   Proof: 0124/B's diff of braid-reviewer; this braid's final review applies it.
-- [ ] The docs page holds a checklist of what a project's AGENTS.md should contain, including `## Impact areas`, and braid's own AGENTS.md follows it
+- [x] The docs page holds a checklist of what a project's AGENTS.md should contain, including `## Impact areas`, and braid's own AGENTS.md follows it
   Proof: 0124/C's page and AGENTS.md diff, with its report listing each checklist line against AGENTS.md.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: 0124/C's report lists each doc checked as updated or unchanged.
