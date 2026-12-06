@@ -6,6 +6,13 @@
       "at": "2026-12-06T16:32:37.278Z",
       "thread": "thread:delegated-task:command%3Amcp%3Adf456395-510d-4a94-8aad-0c324613a980%3Adelegate-task%3Ae94be6f2-d1d3-4940-be9a-90f0d21c98c0",
       "branch": "braid/0142-a-programme-held-by-its-plan-has-a-go-on"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-06T17:17:18.118Z",
+      "head": "a7c7bceb5b06bdcc9624166f28628792e9c0ce2c",
+      "review": "https://github.com/exones/braid/pull/518#issuecomment-7461336261",
+      "thread": "thread:delegated-task:command%3Amcp%3Adf456395-510d-4a94-8aad-0c324613a980%3Adelegate-task%3Ae94be6f2-d1d3-4940-be9a-90f0d21c98c0"
     }
   ]
 }
