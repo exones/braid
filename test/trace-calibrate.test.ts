@@ -170,3 +170,21 @@ test("from the database: usage of the provider's own models only, a scoped windo
   assert.match(text, /stretches between/);
   assert.match(renderWindow({ by: "role", since: new Date(START).toISOString(), until: new Date(START + DAY).toISOString(), calls: 0, effective: 0, rows: [], unpriced: [] }, null), /No share of the weekly window yet/);
 });
+
+test("the printed factor lies inside its spread even when the pooled ratio does not", () => {
+  const DAYS = 86_400_000;
+  const reset = 100 * DAYS;
+  // Five stretches [percent gained, effective usage seen]: a short, steep one drags the pooled ratio (0.00344) above its own weighted upper quartile (0.00141).
+  const stretches = [[6, 123], [3, 5726], [5, 3340], [14, 26], [4, 100]] as const;
+  const points = [{ at: reset - 7 * DAYS + 1000, usedPct: 0, resetsAt: reset }];
+  const usage: { at: number; effective: number }[] = [];
+  let used = 0;
+  stretches.forEach(([gained, effective], i) => {
+    used += gained;
+    points.push({ at: reset - (6 - i) * DAYS, usedPct: used, resetsAt: reset });
+    usage.push({ at: reset - (6.5 - i) * DAYS, effective });
+  });
+  const c = calibrate("Claude_X", "seven_day", points, usage) as Cal;
+  assert.ok(c.factor !== null && c.low !== null && c.high !== null);
+  assert.ok(c.low <= c.factor && c.factor <= c.high, `${c.low} <= ${c.factor} <= ${c.high}`);
+});

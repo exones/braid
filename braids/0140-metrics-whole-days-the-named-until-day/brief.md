@@ -44,17 +44,25 @@ Programme pm/autonomous-dev-machine, fast lane. The PM's live check of braid 013
 
 ## Completion
 
-- [ ] The default compare period counts only whole days (or names today as partial), and `--until <date>` includes the named day in baseline save, compare and stats alike; `baseline list`, the output and the docs agree
+- [x] The default compare period counts only whole days (or names today as partial), and `--until <date>` includes the named day in baseline save, compare and stats alike; `baseline list`, the output and the docs agree
   Proof: before/after output of `baseline save --since 2026-11-23 --until 2026-11-29` and `baseline list`, and of a default `compare`, in report.md; the new tests.
-- [ ] The weekly-window factor always lies inside its printed spread
+- [x] The weekly-window factor always lies inside its printed spread
   Proof: a test with the reported case, and `braid stats --window` output in report.md.
-- [ ] Control fits a 390 px wide screen with no sideways page scroll in light and dark theme, and a tile with no data shows "-"
+- [x] Control fits a 390 px wide screen with no sideways page scroll in light and dark theme, and a tile with no data shows "-"
   Proof: screenshots at 390 px, light and dark, in `~/.braid/artifacts/agento/0140/`, named in report.md.
-- [ ] Thread labels named by title carry no id tail in the CLI and the page
+- [x] Thread labels named by title carry no id tail in the CLI and the page
   Proof: a test, and `braid stats --by thread` output in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's exit code and summary lines in report.md.
-- [ ] report.md written with Impact, Verified and Assumed or not checked
+- [x] report.md written with Impact, Verified and Assumed or not checked
   Proof: report.md in the PR.
+
+## Plan
+
+1. A bare `--until <date>` is the next local midnight (stats, baseline save, compare); the default compare period ends at today's midnight; `baseline list` and stats headers print the last included day.
+2. The weekly-window factor is the usage-weighted median, as the quartiles are.
+3. Thread labels by title carry no id tail; the Overview's usage tile shows "-" with no data.
+4. Control's range chart is redrawn 480 units wide (label row, then the two ranges), and its scrollbars follow the theme.
+5. Tests for 1, 2 and 4 (calibrate, compare, stats, trace-metrics); docs.
