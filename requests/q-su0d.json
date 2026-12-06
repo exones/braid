@@ -1,0 +1,26 @@
+{
+  "code": "q-su0d",
+  "item": "0124",
+  "kind": "plan",
+  "text": "Approve the plan of 0124 (Changes know their impact)",
+  "context": "Project braid (the CLI and skills that run AI coding agents as planned braids), programme autonomous dev machine, row P48.\n\nBraid 0124 (Changes know their impact): every strand or story names the areas its change affects (or the one line \"no impact outside its own code\"); a change to something shared gets a search for every other reader and writer, which the reviewer repeats; data changes get a report-only damage analysis and test-database proof before real data; the plan sent for approval carries an \"Impact estimate\"; after each merge the strand's new impacts become the braid's Completion boxes or extend a closing strand, decided by the coordinator or PM without the user (data, security and outward still go to the user); the final review checks the total; each project names its areas in its AGENTS.md, and a docs page gives the checklist of what a project's AGENTS.md should contain.\n\nPlan: a goal with two work strands and a docs strand, on the free preset with the PM-run exceptions; the final PR into main is the user's merge (it changes skills and AGENTS.md).\n- 0124/A (braid check asks every report for its Impact), task, M: braid check reports a report.md without a non-empty Impact section, from braid 0124 on (or a later evidence-from). No new BRAID.md key.\n- 0124/B (Skills: impact per strand, summed in the braid's boxes), task, L, ask:process: the rules in the braid, worker, reviewer and PM skills, the brief template and the stop cases, reusing the report's existing Impact section; skills grow by at most about 400 words; proved by fresh subagents reading only their role's skill.\n- 0124/C (Docs: Changes know their impact), task, L, ask:process, after A and B: the docs pass, a new checklist page for a project's AGENTS.md, and braid's own AGENTS.md following it with an Impact areas section.\n\nImpact estimate:\n- 0124/A: components: braid check, used by every agent and by CI's plan-only path; data: the report format gains a required section from 0124 on (older reports unchecked); upgrade: other projects' reports from their braid 0124 on; docs: format, CLI and decisions docs (in A and C).\n- 0124/B: components: every braid skill, installed into every project using braid; upgrade: running coordinators, workers, reviewers and PMs follow the new rules from their next skill read (skill news is the PM's after the merge into main); docs: getting started, autonomy (in C).\n- 0124/C: docs only, plus AGENTS.md (agent instructions: the user's merge).\n- Install, data migration, security and client communication: none expected.\nClosing work from the estimate: the docs strand 0124/C; the skill news after the final merge stays with the PM.\n\nRelated: 0141 (Metrics page) shares nothing; 0134 (Sprinters belong to their programme) and 0139 (Skills diet 2) edit skills after this braid, which merges into main first.\nHand trial in another programme: set up on three braids; its results were asked of the PM and go into the log when they arrive.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "fresh blanket",
+  "by": "coordinator",
+  "thread": "mcp:655c0040-27fd-4c61-a8a0-80617c19aec2",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T16:05:18.625Z",
+      "by": "coordinator"
+    }
+  ]
+}
