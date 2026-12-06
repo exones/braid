@@ -45,17 +45,24 @@ Expected size: about 150 lines in 5 files.
 - The board's valve, pause, fresh-session and resume events (checked live at Finish, after the install).
 - Any metric (0132/E).
 
+## Plan
+
+1. `safeRequests` reads `loadRecord` (all requests); a `withdrawn` event becomes a row.
+2. `traceCommandEvent` writes nothing for a non-zero exit (except `gate`, `ci-wait`) or output saying "nothing changed"; `answer`, `withdraw`, `forward` take braid and strand from the request their name resolves to (`requestItemOf`).
+3. `classify` splits `other` into the existing kinds by shape (no schema change: the column has a CHECK).
+4. Tests, docs/cli.md, live proof on a copy of the trace database.
+
 ## Completion
 
-- [ ] Closed requests' answers, forwards and withdrawals are collected as messages
+- [x] Closed requests' answers, forwards and withdrawals are collected as messages
   Proof: a test through the real request loader with closed requests fails before the change and passes after; on a copy of the user's trace database and requests branch, the branch build's `braid trace collect` gives answer rows in the dozens since 2026-12-04 (before: 0), output in Verified.
-- [ ] Answer, withdraw and forward events carry their braid; a refused or no-op command writes no event
+- [x] Answer, withdraw and forward events carry their braid; a refused or no-op command writes no event
   Proof: tests for each, with a refused `ask` and a no-op `resume` as known bad cases; a live run of the branch build on a temporary trace setting shows the same.
-- [ ] Fewer messages land in `other`
+- [x] Fewer messages land in `other`
   Proof: the share of `other` before and after on the same copied data, in Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

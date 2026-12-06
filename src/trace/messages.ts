@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { DatabaseSync as Sqlite } from "node:sqlite";
-import { handleOf, loadRequests, type Request } from "../braids/requests.js";
+import { handleOf, loadRecord, type Request } from "../braids/requests.js";
 import { stable, t3DbPath } from "../usage/t3db.js";
 import { DAY_MS } from "./collect.js";
 import { cleanReason } from "./collect-t3.js";
@@ -20,14 +20,16 @@ export type MessageKind = "ask" | "answer" | "report" | "hold-go" | "nudge" | "h
 /**
  * The kind of a message from its shape, in this order: a hold, a pause, a resume or a wake is `hold-go`; a hand-off ask or
  * a fresh-session start is `handoff`; an answer; a report (a final report, a PR line); a nudge (a reminder, a status ping);
- * an ask (a question, a request); else `other`. Only the label leaves this function.
+ * an ask (a question, a request); a line led by a braid id is a report; else `other`. A task brief to a sub-agent is a `handoff`. Only the label leaves this function.
  */
 export function classify(text: string): MessageKind {
   const head = text.trimStart().slice(0, 400);
   if (/^(?:hold|pause|paused|stop|resume|go on|go\b|wake:)/i.test(head) || /\bgo on where you left off\b/i.test(head) || /\bhold from the board\b/i.test(head)) {
     return "hold-go";
   }
-  if (/hand-?off|fresh (?:session|context)/i.test(head)) {
+  // A task brief to a sub-agent or a fresh thread is a hand-off of work: "Act as the review sub-agent for ...", "Use the braid
+  // skill and plan ...", "Read-only research task", "Read and report for EACH ...".
+  if (/hand-?off|fresh (?:session|context)/i.test(head) || /^(?:act as (?:the|a) [\w-]+ sub-?agent|use the [\w-]+ skill|read-only (?:research|code exploration|task)|read (?:these docs )?and report)\b/i.test(head)) {
     return "handoff";
   }
   if (/^(?:answer|answered|re:|reply)\b/i.test(head) || /\b(?:is|was) answered\b/i.test(head) || /^the answer\b/i.test(head)) {
@@ -42,7 +44,7 @@ export function classify(text: string): MessageKind {
   // The shapes the braid agents write to each other: "From the PM, ..." is the PM speaking to a coordinator (an answer or a
   // decision); "From the coordinator: ..." or "Coordinator on 0046/F: ..." is a coordinator to the PM (an ask when it holds a
   // question, else a report).
-  if (/^from the (?:pm|programme manager)\b/i.test(head)) {
+  if (/^(?:(?:correction )?from the [^:,(]{0,60}?(?:pm|programme manager)\b|pm:|(?:skill )?news from the (?:[\w-]+ )?pm\b)/i.test(head)) {
     return "answer";
   }
   if (/^(?:from (?:the |0\d{3}'s )?(?:[\w-]+ )?coordinator|coordinator\b)/i.test(head)) {
@@ -50,6 +52,10 @@ export function classify(text: string): MessageKind {
   }
   if (/\?\s*$/.test(text.trim()) || /^(?:ask|question|request|please (?:decide|answer|review)|decide|review)\b/i.test(head)) {
     return "ask";
+  }
+  // A line led by a braid or strand id ("0132 (Metrics: ...), ...", "**0132/D** ...") is a coordinator's or PM's status line about that item.
+  if (/^[*_\s]*\d{4}(?:\/[A-Z])?\b/.test(head)) {
+    return "report";
   }
   return "other";
 }
@@ -293,10 +299,10 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
   return { status: "ok", t3: nT3, requests: nRequests, carried: used.size };
 }
 
-/** The requests with an event since `fromMs`; none when the checkout holds no record or can't be read. */
+/** The requests, open or closed, with an event since `fromMs`: answers, forwards and withdrawals are on closed ones. None when the checkout holds no record or can't be read. */
 function safeRequests(root: string, fromMs: number): Request[] {
   try {
-    return loadRequests(root).filter((r) => r.events.some((e) => Date.parse(e.at) >= fromMs) || Date.parse(r.at) >= fromMs);
+    return loadRecord(root).requests.filter((r) => r.events.some((e) => Date.parse(e.at) >= fromMs) || Date.parse(r.at) >= fromMs);
   } catch {
     return [];
   }
@@ -322,7 +328,7 @@ const needlesOf = (q: Request): string[] => [q.code, handleOf(q), q.words].filte
 /** A resolved thread keeps its own role; an unknown one takes the role the request says. */
 const known = (w: Who, role: string): Who => (w.role === "unknown" ? { ...w, role } : w);
 
-/** The rows of one request: its opening, its forward to the user and its answer, each with the T3 message that carried it, if any. */
+/** The rows of one request: its opening, its forward to the user, its answer and its withdrawal, each with the T3 message that carried it, if any. */
 function requestRows(q: Request, who: (id: string | null) => Who, wakeOf: (m: T3Msg) => NonNullable<Row["wake"]>, carriers: ReadonlyMap<string, T3Msg>, used: Set<string>): Row[] {
   const item = /^(\d{4})(?:\/([A-Z]))?$/.exec(q.id);
   const base = { project: null, braid: item?.[1] ?? null, strand: item?.[2] ?? null, channel: "request" as const };
@@ -349,6 +355,10 @@ function requestRows(q: Request, who: (id: string | null) => Who, wakeOf: (m: T3
     const at = Date.parse(e.at);
     if (e.event === "forwarded") {
       out.push({ ...base, key: `request:${q.code}:forwarded:${e.at}`, at, sender: pm, receiver: { thread: null, role: "user" }, kind: "ask", length: (e.text ?? q.note ?? "").length, wake: null });
+    } else if (e.event === "withdrawn") {
+      // The asker (or the PM, for a programme request) calls the request back: a notice to whoever it was put to, no agent run woken.
+      const receiver: Who = to === "pm" ? pm : to === "user" ? { thread: null, role: "user" } : { thread: null, role: "coordinator" };
+      out.push({ ...base, key: `request:${q.code}:withdrawn:${e.at}`, at, sender: e.by === "pm" ? pm : e.by === "coordinator" ? asker : { thread: null, role: e.by }, receiver, kind: "report", length: (e.text ?? "").length, wake: null });
     } else if (e.event === "answered") {
       const c = carrier(at);
       const sender: Who = e.by === "pm" ? pm : e.by === "coordinator" ? asker : { thread: null, role: e.by };

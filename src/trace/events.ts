@@ -5,6 +5,7 @@
 // text arguments.
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { loadRecord, resolveName } from "../braids/requests.js";
 import { braidHome } from "../notify/config.js";
 import { noteFailure, traceOn } from "./config.js";
 import { openTrace } from "./db.js";
@@ -137,11 +138,52 @@ export function recordEventRow(build: () => EventRow | null, explicitHome?: stri
   }
 }
 
-/** The event of a finished command; a read-only command writes none. `project` is read only when a row is written. */
-export function traceCommandEvent(argv: readonly string[], startedAt: number, exitCode: number, project: () => string | null, home?: string): void {
+/** Commands whose non-zero exit is itself the result (a red gate, a CI wait that ended red): their event is kept. */
+const KEEP_ON_FAILURE = new Set(["gate", "ci-wait"]);
+
+/**
+ * The braid and strand of the request a command names by its handle, code or words (`answer yellow-bear-7f3k`): read from
+ * the request record, open or closed. null when the command names no request or none is found.
+ */
+export function requestItemOf(root: string, argv: readonly string[]): { braid: string | null; strand: string | null } | null {
+  const name = argv[1];
+  if (name === undefined || name.startsWith("-")) {
+    return null;
+  }
+  try {
+    const found = resolveName(name, loadRecord(root).requests);
+    const id = found !== null && "one" in found ? found.one.id : null;
+    const m = id === null ? null : /^(\d{4})(?:\/([A-Z]))?$/.exec(id);
+    return m === null ? null : { braid: m[1] ?? null, strand: m[2] ?? null };
+  } catch {
+    return null;
+  }
+}
+
+/** What the wrapper knows about the run beyond its arguments and exit code. */
+export interface CommandRun {
+  /** The command said it changed nothing (its output holds "nothing changed"). */
+  readonly changedNothing?: boolean;
+  /** The checkout to read a request's braid from, for the commands that name a request. */
+  readonly root?: () => string | null;
+}
+
+/**
+ * The event of a finished command; a read-only command writes none, and neither does a refused one (non-zero exit, except a
+ * gate or a CI wait, whose exit is their result) or one that changed nothing: `events` records state changes. `project` is
+ * read only when a row is written.
+ */
+export function traceCommandEvent(argv: readonly string[], startedAt: number, exitCode: number, project: () => string | null, home?: string, run: CommandRun = {}): void {
   const kind = eventKindOf(argv);
-  if (kind === null) {
+  if (kind === null || run.changedNothing === true || (exitCode !== 0 && !KEEP_ON_FAILURE.has(kind))) {
     return;
   }
-  recordEventRow(() => ({ at: startedAt, kind, ...itemOfArgs(argv), project: project(), actorThread: threadOfArgs(argv), durationMs: Math.max(0, Date.now() - startedAt), exitCode }), home);
+  recordEventRow(() => {
+    let item = itemOfArgs(argv);
+    if (item.braid === null && (kind === "answer" || kind === "withdraw" || kind === "forward")) {
+      const root = run.root?.() ?? null;
+      item = (root === null ? null : requestItemOf(root, argv)) ?? item;
+    }
+    return { at: startedAt, kind, ...item, project: project(), actorThread: threadOfArgs(argv), durationMs: Math.max(0, Date.now() - startedAt), exitCode };
+  }, home);
 }

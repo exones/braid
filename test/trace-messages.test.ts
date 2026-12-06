@@ -41,7 +41,7 @@ const TEXTS = {
   holdGo: "Hold from the board: SECRET-HOLD the weekly window is near its limit.",
   nudge: "Any update on the review?",
   handoff: "Write your hand-off now: SECRET-HANDOFF context is large.",
-  other: "0046 (UI viewers) SECRET-OTHER start the strand when ready.",
+  other: "Thanks, noted. SECRET-OTHER we can talk about it tomorrow.",
 } as const;
 
 function fixture() {

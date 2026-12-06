@@ -11,7 +11,8 @@ import { load } from "./support/start-fixtures.ts";
 
 // Events and limit snapshots (0132/D): every state-changing command writes one event through the dispatcher's one wrapper,
 // read-only commands none, tracing off writes nothing and changes no output, and snapshots are taken at most every 5 minutes.
-const { eventKindOf, itemOfArgs, threadOfArgs } = (await load("../../dist/trace/events.js")) as {
+const { eventKindOf, itemOfArgs, threadOfArgs, requestItemOf } = (await load("../../dist/trace/events.js")) as {
+  requestItemOf: (root: string, argv: string[]) => { braid: string | null; strand: string | null } | null;
   eventKindOf: (argv: string[]) => string | null;
   itemOfArgs: (argv: string[]) => { braid: string | null; strand: string | null };
   threadOfArgs: (argv: string[]) => string | null;
@@ -100,39 +101,102 @@ const rows = (file: string, sql: string) => {
   }
 };
 
+/** A checkout with braid 0070 started, for commands that must succeed. */
+function repo(): string {
+  const root = mkdtempSync(join(scratch, "repo-"));
+  const git = (...a: string[]) => spawnSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", ...a], { cwd: root, encoding: "utf8" });
+  git("init", "-q", "-b", "main");
+  mkdirSync(join(root, "braids", "0070-a"), { recursive: true });
+  writeFileSync(join(root, "BRAID.md"), ["---", "main: main", "---", ""].join("\n"));
+  writeFileSync(join(root, "braids", "0070-a", "brief.md"), ["---", "id: '0070'", "title: T", "status: In Progress", "labels: []", "dependencies: []", "---", "", "## Goal", "", "x", ""].join("\n"));
+  git("add", "-A");
+  git("commit", "-q", "-m", "x");
+  mkdirSync(join(root, ".braid"), { recursive: true });
+  return root;
+}
+const CONTEXT = "Project braid, item 0070 in plain words: the question and why, what was checked and what the answer unblocks, readable without the chat.";
+/** A hold on braid 0070 in the board's record, so that `resume 0070` has something to clear. */
+const hold = (root: string): void =>
+  writeFileSync(join(root, ".braid", "pauses.json"), JSON.stringify([{ braid: "0070", reason: "hold", words: "w", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "thread-0001", by: "pm", at: "2026-12-05T10:00:00.000Z", targets: [] }]));
+const inRepo = (h: { env: NodeJS.ProcessEnv }, root: string, args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd: root, env: h.env, encoding: "utf8" });
+
 test("through the real dispatcher, a state-changing command writes one event with its code, a read-only one writes none", () => {
   const h = home(true);
-  braid(h, ["list"]);
-  braid(h, ["help"]);
-  braid(h, ["autonomy", "0132"]);
+  const root = repo();
+  inRepo(h, root, ["list"]);
+  inRepo(h, root, ["help"]);
+  inRepo(h, root, ["autonomy", "0070"]);
   assert.equal(rows(h.db, "SELECT COUNT(*) AS n FROM events")[0]?.n, 0, "braid list and the other read-only commands write nothing");
-  const a = braid(h, ["ask", "0132/D", "a secret question text"]);
-  const b = braid(h, ["log", "0132/D", "another secret text", "--thread", "mcp:launch:abc"]);
-  const events = rows(h.db, "SELECT kind, braid, strand, actor_thread, exit_code, duration_ms, project FROM events ORDER BY id");
-  assert.deepEqual(events.map((e) => e.kind), ["ask", "log"]);
-  assert.equal(events[0]?.braid, "0132");
-  assert.equal(events[0]?.strand, "D");
-  assert.equal(events[0]?.exit_code, a.status, "the event holds the command's exit code");
-  assert.equal(events[1]?.actor_thread, "mcp:launch:abc");
-  assert.equal(events[1]?.exit_code, b.status);
+  hold(root);
+  const b = inRepo(h, root, ["resume", "0070"]);
+  assert.equal(b.status, 0, b.stdout + b.stderr);
+  const events = rows(h.db, "SELECT kind, braid, strand, actor_thread, exit_code, duration_ms, project FROM events ORDER BY at, id");
+  assert.deepEqual(events.map((e) => e.kind), ["resume"]);
+  assert.equal(events[0]?.braid, "0070");
+  assert.equal(events[0]?.exit_code, 0, "the event holds the command's exit code");
   assert.ok((events[0]?.duration_ms as number) >= 0);
   // No text argument reaches the database.
   const all = rows(h.db, "SELECT * FROM events").map((e) => JSON.stringify(e)).join("");
   assert.ok(!/secret/.test(all), "an event never holds the command's text arguments");
 });
 
+test("a refused command or one that changed nothing writes no event (0132/K)", () => {
+  const h = home(true);
+  const root = repo();
+  // Known bad cases: a refused ask, hold, forward and edit exit non-zero; resume on a braid that is not paused changes nothing.
+  const refused = [["ask", "9999", "a question"], ["pause", "9999", "--hold", "words", "--thread", "thread-0001"], ["forward", "no-such-name"], ["edit", "9999", "--status", "Done"], ["answer", "no-such-name", "x"], ["withdraw", "no-such-name", "--why", "x"]];
+  for (const args of refused) {
+    const r = inRepo(h, root, args);
+    assert.notEqual(r.status, 0, `${args.join(" ")} must be refused: ${r.stdout}${r.stderr}`);
+  }
+  const noop = inRepo(h, root, ["resume", "0070"]);
+  assert.equal(noop.status, 0);
+  assert.match(noop.stdout, /nothing changed/);
+  assert.equal(rows(h.db, "SELECT COUNT(*) AS n FROM events")[0]?.n, 0, "no row for any refused or no-op command");
+  // The check itself: real commands in the same checkout do write rows.
+  hold(root);
+  assert.equal(inRepo(h, root, ["resume", "0070"]).status, 0);
+  assert.deepEqual(rows(h.db, "SELECT kind FROM events ORDER BY at, id").map((e) => e.kind), ["resume"]);
+  const ask = inRepo(h, root, ["ask", "0070", "a real question", "--context", CONTEXT]);
+  assert.equal(ask.status, 0, ask.stdout + ask.stderr);
+  assert.equal(rows(h.db, "SELECT COUNT(*) AS n FROM events WHERE kind = 'ask'")[0]?.n, 1, "a real ask writes one row");
+});
+
+test("answer, withdraw and forward events carry the braid and strand of the request their name stands for (0132/K)", () => {
+  const h = home(true);
+  const root = repo();
+  const ask = inRepo(h, root, ["ask", "0070", "first question", "--context", CONTEXT]);
+  assert.equal(ask.status, 0, ask.stdout + ask.stderr);
+  const handle = /([a-z]+-[a-z]+-[a-z0-9]{4})/.exec(ask.stdout)?.[1];
+  assert.ok(handle !== undefined, ask.stdout);
+  const ans = inRepo(h, root, ["answer", handle ?? "", "go ahead"]);
+  assert.equal(ans.status, 0, `${ans.stdout}${ans.stderr}`);
+  const second = inRepo(h, root, ["ask", "0070", "second question", "--context", CONTEXT]);
+  const handle2 = /([a-z]+-[a-z]+-[a-z0-9]{4})/.exec(second.stdout)?.[1];
+  const wd = inRepo(h, root, ["withdraw", handle2 ?? "", "--why", "no longer needed"]);
+  assert.equal(wd.status, 0, wd.stdout + wd.stderr);
+  const events = rows(h.db, "SELECT kind, braid, strand FROM events WHERE kind IN ('answer', 'withdraw') ORDER BY at, id");
+  assert.deepEqual(events.map((e) => `${e.kind}/${e.braid}`), ["answer/0070", "withdraw/0070"]);
+  // The request is closed now: its name still stands for its item (a forward's argument is resolved the same way).
+  assert.deepEqual(requestItemOf(root, ["forward", handle ?? ""]), { braid: "0070", strand: null });
+  assert.equal(requestItemOf(root, ["forward", "no-such-name"]), null);
+});
+
 test("with tracing off a command's output and exit code are the same and no database appears", () => {
   const off = home(false);
   const on = home(true);
-  for (const args of [["ask", "0132/D", "text"], ["list"], ["help"], ["log", "0132/D", "x"]]) {
-    const x = braid(off, args);
-    const y = braid(on, args);
+  const roots = [repo(), repo()];
+  hold(roots[0] ?? "");
+  hold(roots[1] ?? "");
+  for (const args of [["resume", "0070"], ["list"], ["help"], ["resume", "0070"]]) {
+    const x = inRepo(off, roots[0] ?? "", args);
+    const y = inRepo(on, roots[1] ?? "", args);
     assert.equal(x.status, y.status, args.join(" "));
-    assert.equal(x.stdout.replace(off.home, "<h>"), y.stdout.replace(on.home, "<h>"), args.join(" "));
-    assert.equal(x.stderr.replaceAll(off.home, "<h>"), y.stderr.replaceAll(on.home, "<h>"), args.join(" "));
+    assert.equal(x.stdout.replaceAll(off.home, "<h>").replaceAll(roots[0] ?? "", "<r>"), y.stdout.replaceAll(on.home, "<h>").replaceAll(roots[1] ?? "", "<r>"), args.join(" "));
+    assert.equal(x.stderr.replaceAll(off.home, "<h>").replaceAll(roots[0] ?? "", "<r>"), y.stderr.replaceAll(on.home, "<h>").replaceAll(roots[1] ?? "", "<r>"), args.join(" "));
   }
   assert.equal(existsSync(off.db), false, "tracing off creates no database");
-  assert.ok((rows(on.db, "SELECT COUNT(*) AS n FROM events")[0]?.n as number) >= 2);
+  assert.equal(rows(on.db, "SELECT COUNT(*) AS n FROM events")[0]?.n, 1, "the resume that cleared the hold; the second changed nothing");
 });
 
 test("a database that can't be written never changes the command's result", () => {

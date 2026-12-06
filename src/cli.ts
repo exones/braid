@@ -571,19 +571,43 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
 async function main(argv: readonly string[]): Promise<void> {
   const startedAt = Date.now();
   let failed = false;
+  // The tail of what the command printed, to tell a command that changed nothing ("...; nothing changed") from one that did.
+  let tail = "";
+  const write = process.stdout.write.bind(process.stdout);
+  process.stdout.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
+    tail = (tail + (typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8"))).slice(-2000);
+    return (write as (...a: unknown[]) => boolean)(chunk, ...rest);
+  }) as typeof process.stdout.write;
   try {
     await dispatchMain(argv);
   } catch (error) {
     failed = true;
     throw error;
   } finally {
-    traceCommandEvent(argv, startedAt, failed ? 5 : Number(process.exitCode ?? 0), () => {
-      try {
-        return originRepoName(findRoot(process.cwd()));
-      } catch {
-        return null;
-      }
-    });
+    process.stdout.write = write;
+    traceCommandEvent(
+      argv,
+      startedAt,
+      failed ? 5 : Number(process.exitCode ?? 0),
+      () => {
+        try {
+          return originRepoName(findRoot(process.cwd()));
+        } catch {
+          return null;
+        }
+      },
+      undefined,
+      {
+        changedNothing: /\bnothing changed\b/.test(tail),
+        root: () => {
+          try {
+            return findRoot(process.cwd());
+          } catch {
+            return null;
+          }
+        },
+      },
+    );
   }
 }
 
