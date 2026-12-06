@@ -9,7 +9,7 @@ import { agentsDir } from "../braids/worktree-folders.js";
 import { normPath } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import { eventsReader, type EventsReader, type T3Event } from "../t3mcp/events.js";
-import { mainCheckout, pool, snapshotOf, statusOf, watchedPr, working, type Json, type PrChecks, type T3, type Where, type WorkingContext } from "./t3.js";
+import { mainCheckout, pool, snapshotOf, statusOf, watchedPr, working, type Json, type PendingQuestion, type PrChecks, type T3, type Where, type WorkingContext } from "./t3.js";
 
 /** T3's live statuses: a list filtered to these costs by the live threads only (0083). */
 export const LIVE_STATUSES = ["queued", "preparing", "starting", "running", "waiting"] as const;
@@ -56,9 +56,49 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
 /** The live threads of every project, subagents included. */
 export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] });
 
+/** What a question's text is read from, first found first: T3 doesn't document the shape of `t3_pending_request` `read`. */
+const QUESTION_FIELDS = ["question", "text", "prompt", "header", "title"] as const;
+/** The text a question gets when T3 gives none it can read. */
+export const QUESTION_FALLBACK = "A question waits for your answer in T3";
+
+/** The words of one pending question as `t3_pending_request` `read` gives it: a text field of it, of its `request`, or of its first `questions` entry. */
+export function questionText(out: Json | null): string {
+  const from = (o: Json | null): string | null => {
+    for (const f of QUESTION_FIELDS) {
+      const v = str(o?.[f]);
+      if (v !== null) {
+        return v;
+      }
+    }
+    return null;
+  };
+  const request = obj(out?.["request"]);
+  const first = (o: Json | null): Json | null => (Array.isArray(o?.["questions"]) ? obj((o["questions"] as unknown[])[0]) : null);
+  return from(first(request)) ?? from(first(out)) ?? from(request) ?? from(out) ?? QUESTION_FALLBACK;
+}
+
+/**
+ * A thread's pending questions (0086/K): `t3_pending_request` lists their ids (never approvals) and reads each. Read only: braid
+ * never answers through it. Null when T3 doesn't give them (the board's sign-in may not call the tool).
+ */
+export async function pendingQuestions(client: McpClient, thread: string): Promise<PendingQuestion[] | null> {
+  try {
+    const listed = obj(await client.callTool("t3_pending_request", { action: "list", threadId: thread }));
+    const ids = Array.isArray(listed?.["requestIds"]) ? (listed["requestIds"] as unknown[]).flatMap((v) => (typeof v === "string" && v !== "" ? [v] : [])) : null;
+    if (ids === null) {
+      return null;
+    }
+    return await Promise.all(ids.map(async (id) => ({ id, text: questionText(obj(await client.callTool("t3_pending_request", { action: "read", threadId: thread, requestId: id }).catch(() => null))) })));
+  } catch {
+    return null;
+  }
+}
+
 /** What one read of a thread said, and what the list said of it then. */
 interface Info {
   readonly detail: Json;
+  /** Its pending questions when `pendingRequestCount` was above 0 (signed in); null when T3 didn't give them. */
+  readonly questions: readonly PendingQuestion[] | null;
   /** When the run of the turn under way began; null when T3 didn't say or no turn is under way. */
   readonly startedAt: string | null;
   /** The status and latest run the read was made for: when they move, the thread is read again. */
@@ -202,6 +242,8 @@ export function boardT3(options: T3HubOptions): T3Hub {
     const infos = new Map<string, Info>();
     /** Threads to read at the next refresh: named by an event, or gone from a list. */
     let dirty = new Set<string>();
+    /** The threads whose `t3_thread_read` failed in the read under way: the board keeps their T3 requests as they are (0086/K). */
+    let failed = new Set<string>();
     /** The threads that worked at the last refresh. */
     let worked = new Set<string>();
     let fullAt = -Infinity;
@@ -262,6 +304,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
         if (error instanceof McpError && error.kind === "error") {
           items.delete(thread);
           infos.delete(thread);
+          failed.add(thread);
           return;
         }
         throw error;
@@ -271,7 +314,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
       }
       const active = str(detail["activeRunId"]);
       const run = (Array.isArray(runs) ? (runs as unknown[]) : []).map(obj).find((r) => active !== null && str(r?.["runId"]) === active);
-      infos.set(thread, { detail, startedAt: str(run?.["startedAt"]), key: key ?? keyOf(detail), at });
+      const pending = detail["pendingRequestCount"];
+      const questions = typeof pending === "number" && pending > 0 ? await pendingQuestions(client, thread) : [];
+      infos.set(thread, { detail, questions, startedAt: str(run?.["startedAt"]), key: key ?? keyOf(detail), at });
       if (detail["archived"] === true) {
         items.delete(thread);
       } else if (detail["relationshipToParent"] !== "subagent" && detail["projectId"] === projectOf) {
@@ -285,6 +330,7 @@ export function boardT3(options: T3HubOptions): T3Hub {
       const all = new Map((await live(LIVE_SHARE_MS, count)).flatMap((t) => (idOf(t) === null ? [] : [[idOf(t) as string, t] as const])));
       const asked = dirty;
       dirty = new Set(); // what an event names while this read runs is read by the next one
+      failed = new Set();
       try {
         await fullList(client, id);
         // What the full list wants verified, and events that came meanwhile, are read now.
@@ -347,6 +393,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
               error: null,
               activeRun: str(detail?.["activeRunId"]),
               runStartedAt: infos.get(thread)?.startedAt ?? null,
+              questions: infos.get(thread)?.questions ?? null,
+              // Its read failed now, or its pending questions couldn't be read (signed in, T3 gives them unless that fails).
+              unread: failed.has(thread) || (typeof pending === "number" && pending > 0 && infos.get(thread)?.questions === null),
             };
           },
           ask: (records) => records,

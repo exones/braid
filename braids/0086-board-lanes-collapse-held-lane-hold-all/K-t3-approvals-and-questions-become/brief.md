@@ -55,19 +55,34 @@ Expected size: about 500 lines in 12 files, tests included.
 - Approving or answering from braid or the board.
 - Interrupting threads (0080/E does it on a hold).
 
+## Plan
+
+Step 1 found that T3 shows approvals only as a count, signed in and signed out; the PM chose to build on it (gentle-violin-4jae, A).
+
+What T3 gives (2026-12-06, log `Found:`):
+- Signed out (`t3` CLI): `t3 thread show --json` gives `pendingRequestCount` only. No CLI command lists pending requests.
+- Signed in (MCP): `t3_pending_request list` lists question ids only; its own description says "approvals are not listed". `read` gives one question by id (not observed: nothing was pending). `t3_thread_read` gives `pendingRequestCount` only. Not checked: whether the board's sign-in session may call `t3_pending_request`.
+- So signed out, approvals and questions can't be told apart. Signed in, approvals = count minus listed questions; an approval has no id, no command and no time.
+
+Proposed build once a form is chosen (option A in the report to the coordinator):
+1. `src/board/t3.ts`/`t3-mcp.ts`: per working thread of an open braid (worker, recorded child, coordinator, delegated child), the pending count, plus question ids and text signed in.
+2. The acting board files one `kind: action` request per pending prompt with the new `doneWhen` form, keyed so a refresh or restart finds the open one instead of filing again; `wake.ts` marks it `met` when T3 no longer shows the prompt.
+3. Model and web: group "Waits for your approval in T3", replacing the generic "An agent asked a question" need; banner and Needs You count from one function; programme card line; PM wake; one push with a Thread button.
+4. Tests on a mock T3 (both reads), the old-reader test, docs.
+
 ## Completion
 
-- [ ] Each pending T3 approval or question of a thread of an open braid becomes one "approve in T3" or "answer in T3" request with the text, who, context and "Open the thread in T3" link above, and closes by itself when T3 clears it
+- [x] A thread of an open braid waiting in T3 becomes requests (PM, gentle-violin-4jae, A: T3 shows approvals only as a count): one per thread with approvals pending, "A worker waits for your approval in T3" (`doneWhen: t3:<thread>`, met when its approval count is 0); signed in, one per pending question with its text (`t3:<thread>/<request id>`, met when no longer listed); signed out, one per waiting thread with the neutral "waits for you in T3 (an approval or a question)"; each with the who, "stopped since" (when the board first saw it; no command) and "Open the thread in T3" link, found again by an open request with the same doneWhen, and closed by itself when T3 clears it
   Proof: tests on a mock T3 (signed in and signed out) for each pending kind: one request with these fields; none duplicated across two refreshes and a board restart; closed `met` once the mock clears the prompt. The plan's finding on what real T3 returns is in the log, with the command and its output.
-- [ ] It shows in the Requests tab, the Questions panel, the badge and Needs You (group "Waits for your approval in T3"); the programme card says the PM needs the user, and the PM is woken
+- [x] It shows in the Requests tab, the Questions panel, the badge and Needs You (group "Waits for your approval in T3"); the programme card says the PM needs the user, and the PM is woken
   Proof: tests of the model and the programme card on the board's test data; a test that the PM thread gets one wake; a screenshot of the demo board (`braid board --demo`, never port 7800 or the real `~/.braid`) in the item's `run/` folder.
-- [ ] One push with only a Thread button; the banner and the Needs You count come from one source, with a test
+- [x] One push with only a Thread button; the banner and the Needs You count come from one source, with a test
   Proof: a test of the push (one per request, a Thread action, no click link, no address or token); a test that the banner and the lane count read the same function and agree on a mixed set.
-- [ ] An older reader tolerates the new done-when form (report.md says how), and braid never approves or denies in T3
+- [x] An older reader tolerates the new done-when form (report.md says how), and braid never approves or denies in T3
   Proof: a test reading a record with the new requests through the reader as it is on `main` before this PR: the other requests read unchanged and nothing fails; `rg` over the diff shows no T3 call but reads.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

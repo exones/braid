@@ -26,7 +26,7 @@ import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from 
 import { holdsOf, openBraids, planHoldReads, releasedIn, withHolds, type Released } from "../braids/holds.js";
 import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
-import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
+import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import type { Good } from "./feed.js";
 import { prOf } from "./signals.js";
@@ -329,7 +329,8 @@ type Archived = (thread: string) => Promise<boolean> | boolean;
 async function tellOwed(t3: T3Runner, root: string, r: Request, at: Date, archived: Archived, coordinators: Coordinators | undefined): Promise<Map<Reader, Told>> {
   const out = new Map<Reader, Told>();
   for (const reader of READERS) {
-    if (owed(r, reader) === null) {
+    // A T3 approval or question (0086/K) is the waiting thread's own prompt: nobody is woken by its closing.
+    if (owed(r, reader) === null || isT3Request(r)) {
       continue;
     }
     const thread = reader === "asker" ? r.thread : (followerOf(r, await loadLifecycleAsync(root), coordinators) ?? null);
@@ -402,7 +403,7 @@ export function waker(t3: T3Runner): Waker {
     // the ones recorded outside the asking thread within the last day (0072/D).
     const since = Math.max(Date.parse(ANSWER_WAKES_FROM), at.getTime() - ANSWER_WAKE_MS);
     let lifecycle: ReadonlyMap<string, Lifecycle> | null = null;
-    for (const r of record) {
+    for (const r of record.filter((x) => !isT3Request(x))) {
       for (const reader of READERS) {
         const due = owed(r, reader);
         const elsewhere = due === null && reader === "asker" && !answerWoken(r) ? answerFromElsewhere(r) : null;

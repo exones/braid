@@ -185,6 +185,21 @@ export async function startT3Mock(options: { readonly kept?: number } = {}) {
         const limit = a.limit ?? 50;
         return done({ threads: matching.slice(from, from + limit).map(listItem), nextCursor: from + limit < matching.length ? from + limit : null });
       }
+      if (world !== null && p["name"] === "t3_pending_request") {
+        // Questions only (0086/K): T3 lists no approvals. A thread's `questions` are `{ id, text }`.
+        const t = world.threads.find((x) => x.threadId === args.threadId);
+        if (t?.["questionsFail"] === true) {
+          // A thread whose pending requests can't be read now (a failed read, 0086/K).
+          return reply({ result: { isError: true, structuredContent: { code: "unavailable" }, content: text({ code: "unavailable" }) } });
+        }
+        const questions = (t?.["questions"] as readonly { id: string; text: string }[] | undefined) ?? [];
+        const a = args as { action?: string; requestId?: string };
+        if (a.action === "list") {
+          return done({ requestIds: questions.map((q) => q.id) });
+        }
+        const q = questions.find((x) => x.id === a.requestId);
+        return q === undefined ? reply({ result: { isError: true, structuredContent: { code: "not_found" }, content: text({ code: "not_found" }) } }) : done({ request: { requestId: q.id, questions: [{ question: q.text }] } });
+      }
       if (world !== null && p["name"] === "t3_thread_read") {
         const t = world.threads.find((x) => x.threadId === args.threadId);
         if (t === undefined) {

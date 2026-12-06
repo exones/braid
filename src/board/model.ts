@@ -6,7 +6,7 @@ import type { Status } from "../braids/brief.js";
 import { braidStatuses, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
 import { NO_INBOX, type InboxData } from "./inbox.js";
-import { actOf, age, askerOf, handleOf, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
+import { actOf, age, askerOf, handleOf, isT3Request, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
@@ -74,6 +74,8 @@ export interface Need {
   readonly failure?: Pick<Failure, "kind" | "full">;
   /** The braid is held or paused for a limit; `quiet`: a request the PM forwarded, which pushes only after the resume. */
   readonly held?: HeldMark;
+  /** A T3 approval or question (0086/K): approved or answered in T3, with only the thread's link as its action. */
+  readonly t3?: true;
   /** A second need shown under this one: a broken wait (past its estimate, or a gone addressee) on a braid that also has a question open; both need the user. */
   readonly also?: Need;
 }
@@ -433,6 +435,10 @@ function needOfRequest(r: Request, now: Date, routed: Routed, t3: T3, blocks: re
   if ("via" in routed) {
     const link = linkOfThread(t3, routed.via === "forwarded" ? r.pm : r.thread);
     return { kind: r.kind, text: `${routed.words} ${text}${viaNote(routed.via, r, now)}`, verb: "asked", age: age(r.at, now), since: routed.since, key: r.key ?? null, pr: r.pr ?? null, who: null, more: 0, via: routed.via, link, ...ids, asking: linkOfThread(t3, r.thread) };
+  }
+  // A T3 approval or question (0086/K) is the waiting thread's, said as it is; it opens that thread.
+  if (isT3Request(r)) {
+    return { kind: r.kind, text, verb: "asked", age: age(r.at, now), since: r.at, key: null, pr: null, who: null, more: 0, link: linkOfThread(t3, r.thread), ...ids, asking: linkOfThread(t3, r.thread), t3: true };
   }
   // A coordinator's action says who asks, as the PM's does.
   return { kind: r.kind, text: r.kind === "action" ? `${ACTION_WORDS} ${text}` : text, verb: "asked", age: age(r.at, now), since: r.at, key: r.key ?? null, pr: r.pr ?? null, who: null, more: 0, link: linkOfThread(t3, r.thread), ...ids, asking: linkOfThread(t3, r.thread) };

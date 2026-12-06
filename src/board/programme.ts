@@ -184,6 +184,21 @@ function requestsOfCard(card: BraidCard): Forward[] {
   return [card, ...card.strands.filter((s) => s.lane !== "Done")].flatMap(({ id, title, asks }) => asks.map((need) => ({ id, title, need })));
 }
 
+/**
+ * The programme card's line for a thread of its braids that waits on the user in T3 (0086/K), the oldest first: "The PM needs
+ * you: a worker of 0086 waits for your approval in T3 (35m)". It opens the waiting thread. Null when none waits.
+ */
+export function pmNeedsYou(requests: readonly Forward[]): Need | null {
+  const first = requests.filter((f) => f.need.t3 === true).sort((a, b) => (a.need.since ?? "").localeCompare(b.need.since ?? ""))[0];
+  if (first === undefined) {
+    return null;
+  }
+  const braid = first.id.slice(0, 4);
+  const said = /^A (\w+) waits for (.+)$/.exec(first.need.text);
+  const what = said === null ? `a thread of ${braid} waits for your answer in T3` : `a ${said[1] ?? "worker"} of ${braid} waits for ${said[2] ?? "you in T3"}`;
+  return { ...first.need, text: `The PM needs you: ${what}${first.need.age === null ? "" : ` (${first.need.age})`}`, by: "pm" };
+}
+
 /** Every coordinator request forwarded to the user through the PM; a newer one still with the PM doesn't hide it. */
 const forwardedOf = (sig: Signals, t3: T3, read: PlanRead): Request[] => openItemRequests(sig).filter((r) => askerOf(r) === "coordinator" && throughPm(r, routeOf(r, sig.now, t3, sig.pauses?.has(r.id.slice(0, 4)) === true), [read], sig.closed));
 
@@ -254,8 +269,9 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
   const long = over || held ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
-  const need = over ? null : (asked ?? longNeed ?? stall);
   const theirs = over ? [] : mine.flatMap(requestsOfCard);
+  const t3Need = pmNeedsYou(theirs);
+  const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
     ? plan.hold !== null

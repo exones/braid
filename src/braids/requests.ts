@@ -96,7 +96,7 @@ export interface Request {
   readonly forwarded?: string;
   /** The PM's note with the forward. */
   readonly note?: string;
-  /** When it is done: `answered` (the default), `pr:<n>` merged, `braid:<number>` merged into main, `time:<iso>`. */
+  /** When it is done: `answered` (the default), `pr:<n>` merged, `braid:<number>` merged into main, `time:<iso>`, or `t3:<thread>[/<request>]` (T3 no longer shows the approval or question; the board closes it, 0086/K). */
   readonly doneWhen: string;
   /** The estimate (ISO): the newest `eta` event's, else the field; null until set. */
   readonly eta: string | null;
@@ -406,6 +406,50 @@ export function openRequest(root: string, request: NewRequest): { readonly code:
   });
   return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, warning: result.warning };
 }
+
+/**
+ * `openRequest` for the board, opening only when no open request has the same "done when" (0086/K: a T3 approval or question
+ * is one request however many refreshes or board restarts see it). Checked inside the write, against the branch as it is then.
+ * Null: one is open already; nothing written.
+ */
+export async function openUniqueAsync(root: string, request: NewRequest & { readonly doneWhen: string }): Promise<{ readonly code: string; readonly handle: string; readonly warning: string | null } | null> {
+  let code = "";
+  let words: string | undefined;
+  let dup = false;
+  const result = await writeRecordAsync(root, (view) => {
+    const all = viewAll(view).requests;
+    dup = all.some((r) => r.state === "open" && r.doneWhen === request.doneWhen);
+    if (dup) {
+      return { files: new Map(), message: "" };
+    }
+    code = newCode((c) => view.has(pathOf(c)));
+    const open = takenWords(all);
+    words = pickWords(code, (w) => open.has(w));
+    return { files: new Map([[pathOf(code), serialise(newRecord({ ...request, code, ...(words === undefined ? {} : { words }) }))]]), message: `docs(requests): ${request.id} ${request.kind} ${code}` };
+  });
+  return dup ? null : { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), warning: result.warning };
+}
+
+/** A T3 "done when" (0086/K): `t3:<thread>` (the thread's pending approvals) or `t3:<thread>/<request id>` (one pending question). */
+export const T3_DONE = "t3:";
+
+/** The thread and, for a question, the request id of a T3 "done when"; null for any other. */
+export function t3DoneOf(doneWhen: string | undefined): { readonly thread: string; readonly request: string | null } | null {
+  if (typeof doneWhen !== "string" || !doneWhen.startsWith(T3_DONE)) {
+    return null;
+  }
+  const rest = doneWhen.slice(T3_DONE.length);
+  // A thread id has no slash (a UUID, or T3's percent-encoded delegated-task id); a request id may.
+  const slash = rest.indexOf("/");
+  const thread = slash < 0 ? rest : rest.slice(0, slash);
+  return thread === "" ? null : { thread, request: slash < 0 ? null : rest.slice(slash + 1) || null };
+}
+
+/** The "done when" of a thread's approvals, or of one of its questions. */
+export const t3Done = (thread: string, request?: string): string => `${T3_DONE}${thread}${request === undefined ? "" : `/${request}`}`;
+
+/** Whether a request is a T3 approval or question (0086/K): approved or answered in T3, never in braid. */
+export const isT3Request = (r: { readonly doneWhen?: string | undefined }): boolean => t3DoneOf(r.doneWhen) !== null;
 
 /** How a request ends: its final state, who ended it, and why or the answer. */
 export interface Ending {

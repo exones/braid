@@ -21,7 +21,7 @@ import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { kindWord, OUTCOME_LABEL, outcomeText, splitQuestions } from "../../src/board/question-list.ts";
+import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, splitQuestions } from "../../src/board/question-list.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme } from "./api.ts";
 import { isStale } from "../../src/board/live.ts";
 
@@ -336,7 +336,7 @@ function NeedLine({ need, braid = false, className = "", footer }: { need: Need;
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       {need.kind === "long turn" ? <LongWords need={need} /> : need.failure === undefined ? need.text : <FailureWords kind={need.failure.kind} short={need.text} full={need.failure.full} />}
       <ContextBox text={need.context} />
-      {need.code !== undefined && <AskingLink link={need.asking ?? null} />}
+      {need.code !== undefined && <AskingLink link={need.asking ?? null} t3={need.t3} />}
       {need.code !== undefined && <CardActions project={project} handle={need.handle ?? need.code} look={need.kind === "look"}>{footer}</CardActions>}
       {parts.length > 0 && <small className="mt-px block text-[11px] text-slate-500">{parts.join(" · ")}</small>}
       {need.also !== undefined && <NeedLine need={need.also} />}
@@ -444,14 +444,14 @@ export function CodeChip({ code }: { code: string }) {
 }
 
 /** "Open asking thread": the T3 app link of the thread that asked; nothing when T3 doesn't list it. */
-export function AskingLink({ link }: { link: string | null }) {
+export function AskingLink({ link, t3 = false }: { link: string | null; t3?: boolean | undefined }) {
   const app = link === null ? null : t3codeUrl(link);
   if (app === null) {
     return null;
   }
   return (
     <a href={app} onClick={(e) => e.stopPropagation()} className="ml-1.5 mt-1 inline-block whitespace-nowrap rounded border border-blue-200 bg-white px-1.5 text-[11.5px] text-blue-600 no-underline hover:border-blue-600">
-      ↗ Open asking thread
+      {t3 ? OPEN_IN_T3 : "↗ Open asking thread"}
     </a>
   );
 }
@@ -1526,7 +1526,7 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
             onClick={() => setActive(lane)}
             className={`flex min-h-12 flex-1 cursor-pointer flex-col items-center justify-center border-b-[3px] text-[11px] ${lane === active ? "border-amber-500 font-semibold text-slate-900" : "border-transparent text-slate-500"}`}
           >
-            <b className="text-base text-slate-900">{data.braids.filter((b) => b.lane === lane).length}</b>
+            <b className="text-base text-slate-900">{lane === "Waiting" ? needsYouCount(data.braids) : laneCards(data.braids, lane).length}</b>
             {SHORT_LABEL[lane]}
           </button>
         ))}
@@ -1549,7 +1549,7 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
         }}
       >
         {data.lanes.map((lane) => {
-          const cards = data.braids.filter((b) => b.lane === lane);
+          const cards = laneCards(data.braids, lane);
           const open = isOpen(lane);
           // A collapsed lane is a strip from `md` up; a phone's tab always shows its lane (Done has its own button there).
           const body =
@@ -1596,7 +1596,7 @@ function SeveralAsks({ asks }: { asks: readonly Need[] }) {
           <br />
           {n.text}
           <br />
-          <AskingLink link={n.asking ?? null} />
+          <AskingLink link={n.asking ?? null} t3={n.t3} />
         </div>
       ))}
       <div className="mt-1.5 text-[11px] text-slate-500">Answer in the Questions panel or the coordinator thread. Say a question's name in any thread to refer to it.</div>
@@ -1644,8 +1644,8 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
           {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
           {need.text}
           {need === banners[0] && also !== undefined && <div className={`mt-2 rounded-md border-l-[3px] px-1.5 py-1 ${toneOf(also)}`}>{also.text}</div>}
-          {need.code !== undefined && <div className="mt-2 flex flex-wrap items-center gap-1.5"><AskingLink link={need.asking ?? null} /><span className="text-[11px] text-slate-500">Say <b>{need.handle ?? need.code}</b> in any thread to refer to it.</span></div>}
-          <div className="mt-1.5 text-[11px] text-slate-500">{item.lane === "Held" ? (need.code === undefined && need.kind !== "review" ? "The braid deals with it after Go or its resume." : "Answer or merge now; the braid acts on it after Go or its resume.") : need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : item.lane === "In Review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
+          {need.code !== undefined && <div className="mt-2 flex flex-wrap items-center gap-1.5"><AskingLink link={need.asking ?? null} t3={need.t3} /><span className="text-[11px] text-slate-500">Say <b>{need.handle ?? need.code}</b> in any thread to refer to it.</span></div>}
+          <div className="mt-1.5 text-[11px] text-slate-500">{need.t3 === true ? "Approve or answer it in T3; the card leaves Needs You when T3 no longer shows it." : item.lane === "Held" ? (need.code === undefined && need.kind !== "review" ? "The braid deals with it after Go or its resume." : "Answer or merge now; the braid acts on it after Go or its resume.") : need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : item.lane === "In Review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
         </div>
       ))}
       <SeveralAsks asks={item.asks.filter((n) => n.by !== "pm")} />
@@ -2310,6 +2310,7 @@ function ProgrammeNeed({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.need?.kind === "stalled" && <OneNeed p={p} need={p.need} />}
+      {p.need?.t3 === true && <div className="mt-1.5 text-[13px] font-semibold leading-snug text-amber-950">{p.need.text}</div>}
       {asked(p).map((f) => (
         <OneNeed key={`${f.id} ${f.need.code}`} p={p} need={f.need} item={f.id} />
       ))}
@@ -2333,7 +2334,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
       {need.held !== undefined && <HeldChip as={need.held.as} />}
       {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
       <b>{lead}</b> {head}
-      {need.code !== undefined && <AskingLink link={need.asking ?? null} />}
+      {need.code !== undefined && <AskingLink link={need.asking ?? null} t3={need.t3} />}
       <ContextBox text={need.context} />
       {options.length > 0 && (
         <ul className="mt-0.5 list-none pl-1">
@@ -2342,7 +2343,7 @@ function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: str
           ))}
         </ul>
       )}
-      <small className="mt-0.5 block text-[11px] text-slate-500">{item === undefined ? "programme" : `from ${item}`} · {ageText(need)} · answer in the Questions panel or the PM thread</small>
+      <small className="mt-0.5 block text-[11px] text-slate-500">{item === undefined ? "programme" : `from ${item}`} · {ageText(need)} · {need.t3 === true ? "approve or answer it in T3" : "answer in the Questions panel or the PM thread"}</small>
     </div>
   );
 }
@@ -2578,7 +2579,8 @@ function FilterBar({ p, count }: { p: TaggedProgramme; count: number }) {
 }
 
 /** The phone: a strip above the lane tabs that opens like a drawer, then the filter chip. */
-function PhoneProgrammes({ list }: { list: readonly TaggedProgramme[] }) {
+/** `needsYou`: the Needs You lane's count (`needsYouCount`), what its line says needs you (0086/K). */
+function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[]; needsYou: number }) {
   const scope = useContext(ScopeContext);
   const filter = useContext(FilterContext);
   const [open, setOpen] = useState(false);
@@ -2593,12 +2595,12 @@ function PhoneProgrammes({ list }: { list: readonly TaggedProgramme[] }) {
   }
   return (
     <div className="px-3.5 pt-3 md:hidden">
-      <div className={`rounded-xl border ${needs.length > 0 && !open ? "border-amber-400 bg-amber-50" : "border-teal-600 bg-teal-50"}`}>
+      <div className={`rounded-xl border ${(needsYou > 0 || needs.length > 0) && !open ? "border-amber-400 bg-amber-50" : "border-teal-600 bg-teal-50"}`}>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-12 w-full cursor-pointer items-center gap-2 px-3.5 text-left">
           <span aria-hidden className="text-lg">🧭</span>
           {open && <b className="text-[15px] text-teal-900">Programmes</b>}
           <span className={open ? "text-xs text-slate-500" : "text-[15px]"}>
-            {needs.length > 0 ? <b className={open ? "font-normal" : "text-amber-950"}>{needs.length} needs you</b> : <b>none needs you</b>}
+            {needsYou > 0 ? <b className={open ? "font-normal" : "text-amber-950"}>{needsYou} needs you</b> : <b>none needs you</b>}
             <span className="text-slate-500"> · {working.length} working</span>
           </span>
           <span className="flex-1" />
@@ -2977,7 +2979,7 @@ export function App() {
                 <div className="flex items-stretch max-md:flex-col">
                   {panel && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
                   <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
-                    {panel && <PhoneProgrammes list={programmes} />}
+                    {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
                     <Board data={board} details={details} />
                   </div>
