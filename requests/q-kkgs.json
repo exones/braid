@@ -1,0 +1,23 @@
+{
+  "code": "q-kkgs",
+  "item": "0132",
+  "kind": "review",
+  "text": "review PR #502 at 29d30ff",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. Braid 0132 (Metrics: what the work costs and how it flows) builds opt-in local tracing of agent usage. This is its second early PR of the braid branch into main, bringing strands 0132/D (events, limit snapshots, the share of the weekly window) and 0132/J (PM threads count toward their programme), so the installed braid records events and messages now. A deep independent review at 633ca136 found nothing blocking (one non-blocking test gap captured as a leftover); the head 29d30ffa adds only two hand-off files under braids/. CI is green on both Windows and Ubuntu at 29d30ffa. The trace schema stays at version 1. Merging unblocks installing D and J for live tracing; the braid's remaining strands (E, F, G, H) go on on the braid branch.",
+  "words": "windy magnet",
+  "by": "coordinator",
+  "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:502",
+  "pr": 502,
+  "head": "29d30ffa1d1b433e2ab362fc3ee550f55b00cd88",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T01:22:01.441Z",
+      "by": "coordinator"
+    }
+  ]
+}
