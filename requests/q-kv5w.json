@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-06T21:13:21.438Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-06T21:14:24.239Z",
+      "by": "pm",
+      "text": "PM recommends A (approve): one story, tier L (braid-pm skill changes), ui mockup first; sprinters tied to their programme by the launch record, no plan row or PM-run line; Sprinters section collapsed; launch refuses a checked-out branch. The user approves this plan themselves."
     }
   ]
 }
