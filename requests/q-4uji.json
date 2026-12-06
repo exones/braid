@@ -1,0 +1,23 @@
+{
+  "code": "q-4uji",
+  "item": "0124",
+  "kind": "review",
+  "text": "review PR #525 at ee898f7",
+  "context": "Project braid (the CLI and skills that run AI coding agents as planned braids), programme autonomous dev machine, row P48. Braid 0124 (Changes know their impact) is finished: its final PR #525 into main waits for the user's merge.\n\nRe-handover: the PR head moved from 1f83c91 to ee898f7 only by the coordinator's hand-off note under braids/ (one file added, no product, skill or doc change), so the board withdrew the earlier handover (fresh-pillow-ohhg). The final review at 1f83c91 stands (nothing blocking); CI is green on ee898f7; the PM's live check at 1f83c91 passed with notes and covers the same code.\n\nWhat it delivers: every strand and story report names its impact by area (or \"no impact outside its own code\"), and braid check reports a strand's or story's report without it from braid 0124 on; shared changes get a reader and writer search that the reviewer repeats; data changes get a report-only analysis and test-database proof before real data; the plan carries an Impact estimate; after each merge new impacts become Completion boxes or extend a closing strand, decided by the coordinator (the PM in PM-run braids), not the user; the reviewer checks the total on a final or story PR; each project names its areas in AGENTS.md, with a new checklist page of what a project's AGENTS.md should contain.\n\nWhy the user: the PR changes the braid skills (including the PM's PM-run line) and AGENTS.md (new Impact areas section); the merge into main is the user's.\nOpen: leftover 2026-12-06-dfpt (the shipped presets' scope text still lists a Completion box change as scope); the hand trial's report never arrived, so its findings stay assumed.\nAfter the merge: skill news to running coordinators and PMs (the PM); 0134 and 0139 start from these skills.",
+  "words": "jolly spoon",
+  "by": "coordinator",
+  "thread": "mcp:655c0040-27fd-4c61-a8a0-80617c19aec2",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:525",
+  "pr": 525,
+  "head": "ee898f74ff231364effcea61c12a3ceb9bb29f9f",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T20:38:26.418Z",
+      "by": "coordinator"
+    }
+  ]
+}
