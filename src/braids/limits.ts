@@ -280,7 +280,7 @@ export interface ProviderReading {
   readonly reason: string | null;
   readonly checkedAt: string | null;
   readonly windows: readonly WindowReading[];
-  /** For `pause`: the window with the latest reset among those over their threshold. */
+  /** For `pause`: the window with the latest reset among those down to their threshold. */
   readonly pauseWindow: string | null;
   /** For `pause`: that window's `resetsAt` plus the buffer, as ISO UTC. */
   readonly resumeAt: string | null;

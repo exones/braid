@@ -97,7 +97,7 @@ export interface Pause {
   readonly words?: string | null;
   /** The provider instance (`Claude_Everix`), as `BRAID.md` `models` and T3's caches name it; null for a hold. */
   readonly provider: string | null;
-  /** The window over its threshold (`five_hour`) and its label (`Session`); null when not known (`--until` without a reading). */
+  /** The window down to its threshold (`five_hour`) and its label (`Session`); null when not known (`--until` without a reading). */
   readonly window: string | null;
   readonly label: string | null;
   /** The window's usage when paused, 0 to 100; null when not known. */
