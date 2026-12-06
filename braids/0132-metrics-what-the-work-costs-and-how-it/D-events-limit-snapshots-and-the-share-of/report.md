@@ -18,7 +18,8 @@ See Verified. Docs checked: `docs/cli.md` (updated: events, limits, messages, `-
 
 ## Open
 
-- The live calibration rests on one stretch (the window start to the first snapshot): the spread needs days of snapshots. The Completion proof's live part ("after an hour of the board running") is only partly met; see Assumed.
+- The live calibration rests on one stretch (the window start to the first snapshot): with one stretch `--window` prints the point and "no spread (1 stretch)"; the spread needs days of snapshots.
+- Review round 1 (PR #499): no spread from one stretch; one `resume` event; skip reasons through `cleanReason`; wider command-kind table; write-failure test pins stdout and stderr; the snapshot rule is now by the readings' own times (see Verified).
 - Gate: the suggested set was every test (shared `src/cli.ts`), so I ran 13 explicit files: the 5 trace files, stats, cli, board-valve, board-steer, board-stop, board-acting, board-wake, pauses (added for the board steps and the dispatcher; dropped the rest, CI runs the full suite). 168 tests, 238 s.
 - `trace.test.ts` and `trace-sources.test.ts` now pass a nonexistent `caches` folder (a collect in a test must not read the real T3 caches) and expect `events 1` (their fixture holds a compaction).
 
@@ -28,7 +29,8 @@ Needs the user: none.
 ## Impact
 
 - `src/cli.ts` `main`: every command now passes through one wrapper; tracing off it reads only `trace.json`; failures are counted, never thrown. Users: every command; output and exit codes unchanged (test compares on and off).
-- `computeStats` gained an optional filter and rows an optional `counted`; its other callers (the Metrics page) get the same result.
+- `computeStats` gained an optional filter and rows an optional `counted`; its callers are `src/commands/stats.ts` and `test/stats.test.ts` (the Metrics page uses `dailyByRole`), both unchanged in result without `--window`.
+- `braid resume --limit` records its `resume` event only in `src/board/resume.ts` (the one resume path); the dispatcher records plain `braid resume`.
 - `src/board/valve.ts`, `steerer.ts`, `resume.ts` call `recordEventRow`, which writes nothing under the test runner unless given a home.
 - `trace collect` also reads T3's `provider_threads` and the caches folder, read-only.
 
@@ -41,11 +43,16 @@ Needs the user: none.
 - Messages: exact rows and kinds for each kind, a request counted once with its carrier, no stored text (every stored string matches an id pattern; the first line of a text fails it), cost by thread row or provider sessions, a running run read again: `test/trace-messages.test.ts`.
 - Live, calibration (log, Measured 2026-12-05): Claude seven_day 37% over 670M effective units since the window start = 0.055 points per million, 1 stretch (no spread), unseen 0%. `braid stats --window --by role` printed 37.2% for 732M effective units since 2026-12-03 (run on a copy of a full collect, `run/` of my artifacts folder).
 - Live, messages for 2026-12-04 (UTC), 589 T3 messages with a sender and 589 rows: other 303, answer 138, report 71, handoff 58, hold-go 11, ask 8. Three rows checked by hand against T3 (answer, handoff, hold-go): sender, thread, length and run end equal; woken calls and output equal a recount from T3's provider session ids (1 call 204 out; 8 calls 2,549 out; 11 calls 4,880 out).
-- Gate: `npm run verify -- -Tests` over 13 files, exit 0, 168 tests, 168 pass, 238 s (`pwsh scripts/Verify.ps1`).
+- Snapshots on the real database, by this branch's built CLI (not the board, which runs the installed braid; the board's own run is checked after install): `node dist/cli.js trace collect --quiet` every 2 minutes, 36 runs from 2026-12-05T23:02Z to 2026-12-06T00:13Z (`run/loop*.txt` in my artifacts folder), all exit 0, `trace status` Failures: none. T3's cache `checkedAt` moved (codex primary 10, 11, 12%, cursor 35.9 to 36.4%; the Claude seven_day stayed at 39%). The first 24 runs showed a window's readings 3.9 minutes apart: the 5-minute rule limited the takes, not the readings' own times (T3 re-checks at its own pace). Fixed (`snapshotLimits` skips a reading within 5 minutes of a stored one) and run again for 12 collects from 23:50Z: 4 readings of each of 7 windows, first 23:50:20Z, last 00:10:58Z, the smallest gap 5.0 minutes, the largest 10.2 (28 rows after the fix; 77 in all, 49 before it, of which some pairs are 3.9 to 4.9 minutes apart and stay). Claude_Everix seven_day: 23:51:28, then every 5.0 to 7.5 minutes, to 00:09:00.
+- Test of the snapshot rule: a reading 3 minutes after a stored one is not kept (`test/trace-events.test.ts`).
+- One resume event: `braid resume 0070 --limit` through the real dispatcher on a fixture repo with one board pause gives one `resume` row; with the old kind table it gave two (the test failed, run 2026-12-06).
+- One stretch has no spread: `test/trace-calibrate.test.ts` (`low` and `high` null, text has "no spread (1 stretch)" and no bracket).
+- Gate: `npm run verify -- -Tests` over 13 files, exit 0, 170 tests, 170 pass, 260 s (`pwsh scripts/Verify.ps1`).
 
 ## Assumed or not checked
 
-- inferred: the live spread and the "after an hour of the board running" snapshot check: a weekly window moves too slowly to show a spread in an hour; it needs days of snapshots. Run `braid stats --window` after a few days.
+- inferred: the live spread: a weekly window moves too slowly to show one in an hour; it needs days of snapshots. Run `braid stats --window` after a few days.
+- not checked: the board's own collector (it runs the installed braid, which has no snapshot code yet); check after the install that the board's collect adds snapshots. The run above is this branch's collector on the real database, which also wrote the other tables into it (messages 6,572 rows, 1 compaction event).
 - assumed: the board's refresh starts `trace collect` from the board's checkout, so `braid-requests` is read there; on the live data only 1 request row came from a stale local branch.
 - assumed: message kinds are right for ratios, not for single messages (a heuristic from opening words).
 - not checked: a board running live with the new hooks (valve ask, pause, resume events); the hooks are one `recordEventRow` call each and covered only by the existing board tests not failing.

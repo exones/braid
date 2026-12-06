@@ -166,6 +166,10 @@ test("snapshots: one row per provider window, at most every 5 minutes, never twi
   assert.equal(snapshotLimits(db, new Date(T0.getTime() + SNAPSHOT_EVERY_MS - 1), caches), 0, "less than 5 minutes later: no take");
   // 6 minutes later, the cache did not refresh: same checkedAt, nothing new.
   assert.equal(snapshotLimits(db, new Date(T0.getTime() + 6 * 60_000), caches), 0);
+  // T3 re-checked 3 minutes after the stored reading and the take is 6 minutes after the last: two readings less than 5 minutes apart are not both kept.
+  const soon = new Date(T0.getTime() + 3 * 60_000);
+  writeCache("Claude_X", soon.toISOString(), [{ id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 37.5, resetsAt: RESET }]);
+  assert.equal(snapshotLimits(db, new Date(T0.getTime() + 6 * 60_000), caches), 0);
   // A refreshed cache after another 5 minutes adds its rows.
   const later = new Date(T0.getTime() + 12 * 60_000);
   writeCache("Claude_X", later.toISOString(), [{ id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 38, resetsAt: RESET }]);

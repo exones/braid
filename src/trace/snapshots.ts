@@ -66,11 +66,12 @@ export function snapshotLimits(db: DatabaseSync, now: Date, caches: string = joi
   if (now.getTime() - last < SNAPSHOT_EVERY_MS) {
     return 0;
   }
-  const have = db.prepare("SELECT 1 FROM limits WHERE provider = ? AND window = ? AND at = ?");
+  // A reading within 5 minutes of one stored (before or after, the same reading included) adds nothing: two snapshots of a window are at least 5 minutes apart by their own times.
+  const have = db.prepare("SELECT 1 FROM limits WHERE provider = ? AND window = ? AND at > ? AND at < ?");
   const insert = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, ?, ?, ?, ?)");
   let added = 0;
   for (const s of readSnapshots(caches, now.getTime())) {
-    if (have.get(s.provider, s.window, s.at) === undefined) {
+    if (have.get(s.provider, s.window, s.at - SNAPSHOT_EVERY_MS, s.at + SNAPSHOT_EVERY_MS) === undefined) {
       insert.run(s.at, s.provider, s.window, s.usedPct, s.resetsAt);
       added += 1;
     }
