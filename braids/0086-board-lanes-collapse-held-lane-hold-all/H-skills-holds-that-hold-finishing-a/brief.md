@@ -43,15 +43,24 @@ Expected size: about 60 lines changed in 8 files, with fewer words in total than
 
 ## Completion
 
-- [ ] The coordinator, worker, sprinter, reviewer and researcher skills say that a hold text wins over queued or woken work and how to answer it, and that a merge asked while held waits for Go
+- [x] The coordinator, worker, sprinter, reviewer and researcher skills say that a hold text wins over queued or woken work and how to answer it, and that a merge asked while held waits for Go
   Proof: the diff of each skill, quoted line by line in report.md; `rg -n "Gentle hourly"` over `.agents/skills` finds nothing.
-- [ ] The PM skill holds and goes by one command each with no hand-sent hold or go messages, writes the plan's `hold:` only for a programme with no open braid, keeps no hand-kept row states but dropped and stopped, and asks once to close a finished programme
+- [x] The PM skill holds and goes by one command each with no hand-sent hold or go messages, writes the plan's `hold:` only for a programme with no open braid, keeps no hand-kept row states but dropped and stopped, and asks once to close a finished programme
   Proof: the diff of braid-pm's SKILL.md, plan-format.md and assets/plan.md in report.md; `braid check --plan` passes on assets/plan.md as changed.
-- [ ] The changed skill files have fewer words in total than before
+- [x] The changed skill files have fewer words in total than before
   Proof: `wc -w` of each changed skill file before and after, in report.md's Verified section, with the totals.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Coordinator (`braid/SKILL.md` "The board's messages" and the long-command line; `references/autonomy.md` "Hold"; `references/fast-lane.md` "Hold"): the hold text wins over any wake, answered with its `Held:` line; Go is a `Go from …` text; a merge asked meanwhile waits for Go; the user's chat hold is `braid pause <n> --hold … --by user`; `Gentle reminder:`; a T3 approval request is the user's; a turn expected past an hour is declared with `braid long`.
+- Worker: the Pause bullet becomes one bullet for the hold and pause texts; `Resume:` or `Go from …` resumes; `braid long` in "Wait once".
+- Reviewer, researcher: one line each (the hold text wins; end with `Held:`).
+- PM: Hold by one command each (`--hold`, `--programme`, `--all`), no hand-sent hold; front matter `state` written `running` or `stopped` only, `hold:` only for a programme with no open braid; row states read from the braids, only `dropped`/`stopped` hand-kept; the close question once every row is done; `Gentle reminder:`; T3 approval FYIs need nothing.
+- `plan-format.md`, `assets/plan.md`: the same, with the plan check run on the template.
+- `wc -w` before and after on each changed file; the gate on the tests that read skill files.
