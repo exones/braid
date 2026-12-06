@@ -199,3 +199,22 @@ test("braid check --plan notes a hand-kept state that disagrees, and still passe
   assert.match(out.stdout, /^plan OK: pm\/working-product/);
   assert.match(out.stderr, /^note: plan\.md: row P1 says planned but braid 0001 is Done: the board reads it done\n$/);
 });
+
+test("a programme closed by the request record isn't live: the unnamed PM checker and a forward through the PM follow the other one", async () => {
+  const pm: any = await load("../dist/board/pm.js");
+  const other = planOf("other", "pm/other", planText(["  - P1 | 0003 | Three | running"]).replace("programme: working-product", "programme: other"));
+  const first = planOf("working-product", "pm/working-product", planText(ROWS));
+  const stalledOther = (closed: any[]) => {
+    const key = "agento/other pm stalled";
+    const clock = signals.brokeClock({ [key]: ago(25), [`${key} nudged`]: ago(11) }, NOW);
+    const sig = { now: NOW, requests: new Map(), programmes: [], closed, pauses: new Map(), alarm: clock.alarm, nudged: clock.nudged };
+    // A checker whose title names neither slug nor braid belongs to the project's only live programme.
+    const t = { ...t3(), pmChecks: ["some check"] };
+    const list = programme.toProgrammes("agento", [first, other], [card("0001", "Done"), card("0002", "Done"), card("0003", "To Do")], t, sig, gh(), []);
+    return list.find((p: any) => p.slug === "other").need?.kind === "stalled";
+  };
+  assert.equal(stalledOther([]), true, "two live programmes: the unnamed checker is nobody's, so the idle one stalls");
+  assert.equal(stalledOther([closeRequest("user")]), false, "one is closed: the other is the only live programme and owns the checker");
+  assert.equal(pm.runByProgramme([first], "0001"), true);
+  assert.equal(pm.runByProgramme([first], "0001", [closeRequest("user")]), false, "a closed programme doesn't run its braids' forwards");
+});

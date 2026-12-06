@@ -164,7 +164,7 @@ const hhmm = (iso: string): string => new Date(iso).toLocaleTimeString("en-GB", 
 export function toProgrammes(repo: string, plans: readonly PlanRead[], cards: readonly BraidCard[], t3: T3, sig: Signals, gh: { readonly status: { readonly state: string } }, alarms: Alarm[] = []): Programme[] {
   const byId = new Map(cards.map((c) => [c.id, c]));
   const requests = (slug: string): Request[] => (sig.programmes ?? []).filter((r) => r.id === `pm/${slug}`).sort((a, b) => b.at.localeCompare(a.at));
-  const live = plans.filter((p) => p.plan === null || p.plan.state === "running" || p.plan.state === "held").length;
+  const live = plans.filter((p) => p.plan === null || ((p.plan.state === "running" || p.plan.state === "held") && closedBy(p.slug, sig.closed ?? []) === null)).length;
   return plans.map((read) => programmeOf(repo, read, byId, requests(read.slug), t3, sig, gh.status.state === "ok", live === 1, alarms));
 }
 
@@ -185,7 +185,7 @@ function requestsOfCard(card: BraidCard): Forward[] {
 }
 
 /** Every coordinator request forwarded to the user through the PM; a newer one still with the PM doesn't hide it. */
-const forwardedOf = (sig: Signals, t3: T3, read: PlanRead): Request[] => openItemRequests(sig).filter((r) => askerOf(r) === "coordinator" && throughPm(r, routeOf(r, sig.now, t3, sig.pauses?.has(r.id.slice(0, 4)) === true), [read]));
+const forwardedOf = (sig: Signals, t3: T3, read: PlanRead): Request[] => openItemRequests(sig).filter((r) => askerOf(r) === "coordinator" && throughPm(r, routeOf(r, sig.now, t3, sig.pauses?.has(r.id.slice(0, 4)) === true), [read], sig.closed));
 
 /** The title of an item (a braid or one of its strands) from the board's cards; the id when the card isn't there. */
 const titleOf = (cards: ReadonlyMap<string, BraidCard>, id: string): string => {
