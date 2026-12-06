@@ -31,6 +31,12 @@
       "at": "2026-12-06T20:34:31.764Z",
       "by": "pm",
       "text": "live check passed with notes · merge PR #525 at 1f83c91c (skills and AGENTS.md: the user's merge)"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-06T20:35:01.579Z",
+      "by": "board",
+      "text": "PR #525 head moved to ee898f7"
     }
   ]
 }
