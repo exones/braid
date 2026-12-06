@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-06T17:22:22.178Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T17:26:15.962Z",
+      "by": "pm",
+      "text": "A: merged by the PM under free mode; live check on the real signed-in board after install (an isolated checker can't sign in to T3).",
+      "reason": "merge now, because the fix is one line, reviewed, CI green, and only the real signed-in board can show it, instead of an isolated check that can't sign in"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T17:26:15.964Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
