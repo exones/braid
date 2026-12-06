@@ -73,6 +73,13 @@ These are leads from reading, `inferred:` only; the measurement decides.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
+## Plan
+
+1. Measured first (log: Found 2026-12-06): the cost is compute over the call rows, not SQL, and it grows faster than the range: grouping appends with `[...old, c]` (quadratic: `all` programmes 14 days 95 s), each call is priced by filtering and sorting the price rows, the limit calibration reads a week of every call per request, every metric rereads the same calls, and the item facts (`gh pr list` by `spawnSync`) block the board's loop for 3 to 5 s of a cold open. The board's own refresh also stalls its loop (up to 15 s of git process starts in one tick).
+2. Fix in order of that share: linear grouping (`src/trace/group.ts`); a per-model, per-day price index (`priceIndex`); the calibration and the range reads kept in the process while the trace database file is unchanged (`src/trace/fingerprint.ts`); the item facts read in a worker thread from the board's start, kept 5 minutes, served stale, the page asking again while they are pending; at most 4 `git` starts at once in the board's reads (`gitio.ts`).
+3. Prove: before and after in a headless browser on the isolated board (run/measure.mjs, run/matrix.mjs: interleaved random order, A/A of the same build), output equality of the endpoints with a known bad case (run/equal.mjs), a test per rewritten function (test/metrics-speed.test.ts), the gate.
+4. No trace schema change; no new state kind (in-process caches only).
+
 ## Autonomy
 
 PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
