@@ -254,19 +254,19 @@ test("a PM checker counts only for its own programme: by slug, by braid number, 
 test("done, stopped and held programmes never stall; an open PM request shows instead of the stall", () => {
   for (const state of ["done", "stopped"]) {
     const { p, seen } = one({ lines: [`state: ${state}`], seen: long });
-    assert.equal(p.section, null, `${state} leaves the panel`);
+    assert.equal(p.section, state === "done" ? "finished" : null, `${state}: done is the Finished group, stopped leaves the panel`);
     assert.equal(p.need, null);
     assert.equal(seen[KEY], undefined);
   }
   const held = one({ lines: ["state: held", "hold: 2026-11-22T11:00:00Z wait for the account"], seen: long }).p;
-  assert.equal(held.section, "working");
+  assert.equal(held.section, "held");
   assert.equal(held.need, null);
   assert.match(held.status, /^On hold since \d\d:\d\d: “wait for the account”$/);
   const plainHeld = one({ lines: ["state: held", "hold:"], seen: long }).p;
-  assert.deepEqual([plainHeld.section, plainHeld.need], ["working", null], "state: held with no words");
+  assert.deepEqual([plainHeld.section, plainHeld.need], ["held", null], "state: held with no words");
   const pause = { braid: "0001", reason: "limit", provider: "Claude", window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: ago(-30), task: null, thread: PM, by: "pm", at: ago(5) };
   const paused = one({ cards: [card("0001", { pause: { record: {} } }), card("0002", { pause: { record: {} } })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
-  assert.equal(paused.section, "working", "every open braid paused counts as held");
+  assert.equal(paused.section, "held", "every open braid paused counts as held");
   assert.equal(paused.paused, true);
   assert.equal(paused.need, null);
   const asking = one({ requests: [{ id: "pm/working-product", kind: "question", by: "pm", text: "A or B?", at: ago(2), thread: PM }], seen: long });

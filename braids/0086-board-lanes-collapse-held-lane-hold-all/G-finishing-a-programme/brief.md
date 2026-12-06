@@ -42,17 +42,25 @@ Expected size: about 400 lines in 10 files, tests included.
 - Settling (archiving) the PM's thread after the close.
 - Hold and Go on the programme card (0086/E).
 
+## Plan
+
+- `src/braids/close.ts`: the close is a request on `pm/<slug>` (key `programme-close`, answered Close); `braid programme close`, the board's `close` action and an answered PM question all write the same record.
+- `src/braids/plan.ts`: `shownState` (a row's state from its braid's lane) and `planNotes` for `braid check --plan`.
+- `src/board/programme.ts`: sections held and finished, `closable` and `closed`, derived row states and counts; `livePm` for the places that meant "not done or stopped".
+- Web: Held / paused and Finished groups (collapsed by default), "Finished? Close it" with Close.
+- Tests, demo board data, docs.
+
 ## Completion
 
-- [ ] The user closes a finished programme from its card or by answering, through `braid programme close`, and the record says who and when
+- [x] The user closes a finished programme from its card or by answering, through `braid programme close`, and the record says who and when
   Proof: tests: the card's Close and an answered close question each write one close request with who and when; a programme with every row done offers Close but stays Working until closed; an old plan with `state: done` reads finished.
-- [ ] The programmes panel shows Held/Paused and Finished groups, collapsed by default, as the approved mockups show
+- [x] The programmes panel shows Held/Paused and Finished groups, collapsed by default, as the approved mockups show
   Proof: tests of `section` for held (records, and a plan `hold:` with no open braid), paused and finished; a screenshot of the demo board (`braid board --demo`) next to frame 7 in the item's `run/` folder.
-- [ ] A row that names a braid takes its state from the braid's lane; only dropped and stopped are hand-kept
+- [x] A row that names a braid takes its state from the braid's lane; only dropped and stopped are hand-kept
   Proof: a table test with one row per lane and one per hand-kept state; `braid check --plan` on a plan whose hand-kept state disagrees prints the note and still passes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

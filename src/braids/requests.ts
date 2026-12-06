@@ -587,6 +587,31 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
   };
 }
 
+/** A request written already answered, in one write (0086/G: `braid programme close` with no question open). The code is picked inside the write. */
+function answeredJob(request: NewRequest, ending: Ending): { change: Change; outcome: (r: WriteResult) => { readonly code: string; readonly warning: string | null } } {
+  let code = "";
+  return {
+    change: (view) => {
+      code = newCode((c) => view.has(pathOf(c)));
+      const record = withEvent(newRecord({ ...request, code }), endEvent(ending, request.at));
+      return { files: new Map([[pathOf(code), serialise(record)]]), message: `docs(requests): ${request.id} ${request.kind} ${code} ${ending.state}` };
+    },
+    outcome: (result) => ({ code, warning: result.warning }),
+  };
+}
+
+/** Writes a request that is answered, withdrawn or met from the start, in one write. */
+export function recordEnded(root: string, request: NewRequest, ending: Ending): { readonly code: string; readonly warning: string | null } {
+  const job = answeredJob(request, ending);
+  return job.outcome(writeRecord(root, job.change));
+}
+
+/** `recordEnded` for the board: the same write, without blocking the process. */
+export async function recordEndedAsync(root: string, request: NewRequest, ending: Ending): Promise<{ readonly code: string; readonly warning: string | null }> {
+  const job = answeredJob(request, ending);
+  return job.outcome(await writeRecordAsync(root, job.change));
+}
+
 /** The event that closed a request, or null while it is open. */
 export const closing = (r: Pick<Request, "events">): RequestEvent | null => r.events.findLast((e) => FINAL[e.event] !== undefined) ?? null;
 

@@ -519,7 +519,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
     coordinators = true;
     const routed = routeOf(r, sig.now, t3, paused);
     // A forwarded request of a braid a programme runs is the PM asking the user: the programmes panel shows it, the card keeps its lane and says so quietly.
-    if (throughPm(r, routed, sig.plans)) {
+    if (throughPm(r, routed, sig.plans, sig.closed)) {
       away = r;
     } else if (!("via" in routed) && routed.to === "pm") {
       // A request to the PM leaves the lane alone until it reaches the user's side; meanwhile something is asked, so nothing reads stalled.

@@ -4,6 +4,7 @@
 // Go clears the hold through `goBraid` / `goProgramme` (a limit pause kept under the hold goes back), then sends the go texts through
 // the seam itself: to the threads that were told of the hold, the braid's coordinator and its PM (the user's Go outranks the PM's
 // hold, Q6). A send that fails is in the reply, never hidden. Go is the only board action that clears a hold.
+import { livePm } from "./programme.js";
 import { UsageError } from "../commands/braids.js";
 import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsOf, openBraids, planHeldOf, planHoldReads, releasedIn, type HoldInput } from "../braids/holds.js";
 import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
@@ -164,7 +165,7 @@ export function limitReaches(limit: Pause | undefined): Set<string> {
 }
 
 /** The PM threads of the board's programmes, for `pmsOf`. */
-const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? []).flatMap((p) => (p.thread === null || p.section === null ? [] : [{ thread: p.thread, braids: p.braids }]));
+const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? []).flatMap((p) => (p.thread === null || !livePm(p) ? [] : [{ thread: p.thread, braids: p.braids }]));
 
 /**
  * The go texts of these released holds (0086/E), sent through the seam: each counted thread that was told of the hold (not one whose

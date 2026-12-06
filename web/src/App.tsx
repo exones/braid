@@ -2221,12 +2221,15 @@ export function goProgramme(key: string): void {
 }
 
 /** Needs you first (newest ask first, across projects), then Working in project order, then slug. */
-function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[] } {
+function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[]; held: TaggedProgramme[]; finished: TaggedProgramme[] } {
   const live = list.filter((p) => p.section !== null);
   const newest = (p: TaggedProgramme): string => [p.need?.since, ...asked(p).map((f) => f.need.since)].filter((s) => s != null).sort().pop() ?? "";
   const needs = live.filter((p) => p.section === "needs").sort((a, b) => newest(b).localeCompare(newest(a)));
-  const working = live.filter((p) => p.section === "working").sort((a, b) => (order.get(a.project) ?? 0) - (order.get(b.project) ?? 0) || a.slug.localeCompare(b.slug));
-  return { needs, working };
+  const inProject = (a: TaggedProgramme, b: TaggedProgramme): number => (order.get(a.project) ?? 0) - (order.get(b.project) ?? 0) || a.slug.localeCompare(b.slug);
+  const working = live.filter((p) => p.section === "working").sort(inProject);
+  const held = live.filter((p) => p.section === "held").sort(inProject);
+  const finished = live.filter((p) => p.section === "finished").sort((a, b) => (b.closed?.at ?? "").localeCompare(a.closed?.at ?? "") || inProject(a, b));
+  return { needs, working, held, finished };
 }
 
 /** The PM thread button: the server opens the thread (`open` with the programme's slug); on a phone or over Tailscale the app link. */
@@ -2363,7 +2366,7 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
  */
 function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
   if (p.held === null) {
-    return p.section === null || p.braids.length === 0 ? null : (
+    return p.section === null || p.section === "finished" || p.braids.length === 0 ? null : (
       <HoldButton
         project={p.project}
         tip="Hold: stop the PM and its open braids"
@@ -2431,6 +2434,8 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.error === null && p.hold === null && <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>}
+      {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
+      {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
       {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
       {programmeSent !== null && <GoSentLine sent={programmeSent} />}
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
@@ -2440,7 +2445,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         <button type="button" data-opens-details aria-label={`Plan of ${p.slug}`} title="Plan: open the programme's details" onClick={() => goProgramme(p.key)} className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[12.5px] text-slate-700 hover:border-blue-600 max-md:min-h-11">
           <span aria-hidden>≡</span> <span className="md:hidden">Plan</span>
         </button>
-        {p.error === null && (p.resume !== null || p.held !== null || (p.section !== null && p.braids.length > 0)) && <span className="flex-1" />}
+        {p.error === null && (p.resume !== null || p.held !== null || (p.section !== null && p.section !== "finished" && p.braids.length > 0)) && <span className="flex-1" />}
         {p.error === null && <ProgrammeHoldGo p={p} />}
         {p.error === null && p.resume !== null && <ProgrammeResumeButton slug={p.slug} resume={p.resume} />}
       </div>
@@ -2457,11 +2462,54 @@ function SectionHead({ label, count, tone }: { label: string; count: number; ton
   );
 }
 
+/** A programmes group that opens and closes (collapsed by default, remembered in this browser): the head says how many it holds. */
+function ProgrammeGroup({ name, label, tone, list, none }: { name: string; label: string; tone: string; list: readonly TaggedProgramme[]; none: string }) {
+  const [state, setState] = useRemembered(`braid.programmes.${name}`, "closed");
+  const open = state === "open";
+  return (
+    <div data-group={name}>
+      <button type="button" aria-expanded={open} aria-label={`${label}, ${list.length}`} onClick={() => setState(open ? "closed" : "open")} className="mx-1 mb-1.5 mt-3 flex w-[calc(100%-0.5rem)] cursor-pointer items-center justify-between text-xs font-semibold tracking-wide text-slate-500 uppercase max-md:min-h-11">
+        <span className="flex items-center gap-1.5"><span aria-hidden>{open ? "▾" : "▸"}</span><span className={`size-2 rounded-full ${tone}`} />{label}</span>
+        <span>{list.length}</span>
+      </button>
+      {open && (list.length === 0 ? <p className="mx-1 text-xs text-slate-500">{none}</p> : list.map((p) => <ProgrammeCard key={p.key} p={p} />))}
+    </div>
+  );
+}
+
+/** Finished? Close it (0086/G): every row done and nobody closed it; Close records the user's close. */
+function ProgrammeClose({ p }: { p: TaggedProgramme }) {
+  const refresh = useContext(RefreshContext);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await postAction("close", { project: p.project, programme: p.slug });
+      refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-1.5 rounded-md border-l-[3px] border-green-600 bg-green-50 px-2 py-1 text-[12.5px] leading-snug text-green-950">
+      <b>Finished? Close it.</b> All {p.total} rows are done.
+      <div className="mt-1 flex items-center gap-2">
+        <button type="button" disabled={busy} onClick={() => void close()} className="cursor-pointer rounded-md border border-green-700 bg-green-700 px-2.5 py-0.5 font-semibold text-white hover:bg-green-800 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11">✓ {busy ? "Closing…" : "Close"}</button>
+        {error !== null && <span role="alert" className="text-red-800">{error}</span>}
+      </div>
+    </div>
+  );
+}
+
 /** The desktop panel left of the lanes: Needs you and Working, or (collapsed) the rail of icons. */
 function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgramme[]; open: boolean; setOpen: (open: boolean) => void }) {
   const scope = useContext(ScopeContext);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
-  const { needs, working } = programmeOrder(list, order);
+  const { needs, working, held, finished } = programmeOrder(list, order);
   if (!open) {
     return (
       <aside aria-label="Programmes" className="flex w-14 flex-none flex-col items-center gap-1.5 self-stretch border-r border-slate-200 bg-white py-3 max-md:hidden">
@@ -2470,6 +2518,8 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
         {needs.map((p) => <RailIcon key={p.key} p={p} />)}
         {working.length > 0 && <span className="mt-2 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Work</span>}
         {working.map((p) => <RailIcon key={p.key} p={p} />)}
+        {held.length > 0 && <span className="mt-2 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Held</span>}
+        {held.map((p) => <RailIcon key={p.key} p={p} />)}
       </aside>
     );
   }
@@ -2478,14 +2528,15 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
       <div className="mb-1 flex items-center gap-2">
         <span aria-hidden>🧭</span>
         <b className="text-[15px]">Programmes</b>
-        <span className="text-xs text-slate-500">{needs.length + working.length}</span>
+        <span className="text-xs text-slate-500">{needs.length + working.length + held.length + finished.length}</span>
         <span className="flex-1" />
         <button type="button" aria-label="Collapse the programmes panel" title="Collapse to icons" onClick={() => setOpen(false)} className="flex size-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-xs hover:border-blue-600">«</button>
       </div>
       <SectionHead label="Needs you" count={needs.length} tone="bg-amber-500" />
       {needs.length === 0 ? <p className="mx-1 text-xs text-slate-500">No programme needs you.</p> : needs.map((p) => <ProgrammeCard key={p.key} p={p} />)}
-      <SectionHead label="Working" count={working.length} tone="bg-teal-700" />
-      {working.length === 0 ? <p className="mx-1 text-xs text-slate-500">No other programme.</p> : working.map((p) => <ProgrammeCard key={p.key} p={p} />)}
+      <ProgrammeGroup name="working" label="Working" tone="bg-teal-700" list={working} none="No other programme." />
+      <ProgrammeGroup name="held" label="Held / paused" tone="bg-sky-600" list={held} none="No programme is held." />
+      <ProgrammeGroup name="finished" label="Finished" tone="bg-green-600" list={finished} none="No programme is finished." />
     </aside>
   );
 }
@@ -2534,7 +2585,10 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
   const filter = useContext(FilterContext);
   const [open, setOpen] = useState(false);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
-  const { needs, working } = programmeOrder(list, order);
+  const ordered = programmeOrder(list, order);
+  const needs = ordered.needs;
+  // The phone strip keeps held programmes with the working ones (it shows them held); finished ones stay off the strip.
+  const working = [...ordered.working, ...ordered.held];
   const filtered = list.find((p) => p.key === filter.key);
   if (needs.length + working.length === 0 && filtered === undefined) {
     return null;
