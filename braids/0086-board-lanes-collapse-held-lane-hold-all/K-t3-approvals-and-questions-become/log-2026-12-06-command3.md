@@ -21,3 +21,7 @@ Decided: process (free preset, logged): the "banner" that said "none needs you" 
 ## 2026-12-06 09:11Z
 
 Found: the signed-in read cannot tell a thread whose `show` failed from one that stopped waiting: both are absent from `waiting`, so the request would be met and a new one opened at the next good read. Accepted as a rare one-refresh blip; logged in the report as open.
+
+## 2026-12-06 09:38Z
+
+Measured: the gate after merging the braid branch (0086/G in) ran every test, not the chosen set: the shell line building the -Tests list failed (a sed quoting error), so -Tests went in empty and the picker took every test (a shared file changed). 1362 tests, 1361 pass, 0 fail, 1 skipped, 696 s, docs-gate passed. Against BRAID.md (no full suite locally), but green and a superset; not rerun. The run before the merge, on the chosen 78 files, had 2 fails (the thread-send allow-list and the demo reasons test), both fixed and rerun green (44/44).
