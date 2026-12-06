@@ -3,6 +3,7 @@
 // clock, which the step after the derivation keeps. A programme isn't a braid: it never sits in a lane, it sits in the panel.
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
+import { planHoldReads } from "../braids/holds.js";
 import { closedBy } from "../braids/close.js";
 import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
@@ -242,8 +243,11 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmRunning = pmState === "running";
   const open = mine.filter((c) => c.lane !== "Done");
   const paused = open.length > 0 && open.every((c) => c.pause !== null);
-  const hold = plan.hold ?? (paused ? holdOfPauses(open, sig) : null);
-  const held = plan.state === "held" || plan.hold !== null || paused;
+  // The plan's own hold, read as the CLI, the wake and holding read it: a Go for the programme (`released`) lets an older plan hold go (0086/M).
+  const planHeld = planHoldReads(read.slug, plan, sig.released);
+  const planHold = planHeld ? plan.hold : null;
+  const hold = planHold ?? (paused ? holdOfPauses(open, sig) : null);
+  const held = planHeld || paused;
   const closed = closedBy(read.slug, sig.closed ?? []);
   const finished = plan.state === "done" || closed !== null;
   // Finished and stopped programmes stop stalls, nudges, forwards and asks.
@@ -274,11 +278,11 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
-    ? plan.hold !== null
-      ? `On hold since ${hhmm(plan.hold.since)}: “${plan.hold.words}”`
+    ? planHold !== null
+      ? `On hold since ${hhmm(planHold.since)}: “${planHold.words}”`
       : (hold?.words ?? "") !== ""
         ? `On hold: “${hold?.words ?? ""}”`
-        : paused && plan.state !== "held"
+        : paused && !planHeld
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
@@ -300,7 +304,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     held: tagged.length === 0 ? null : { who: holderOf(tagged[0] as Pause), since: (tagged[0] as Pause).at, words: (tagged[0] as Pause).words ?? null, waitsFor: (tagged[0] as Pause).waitsFor ?? null, braids: tagged.map((p) => p.braid) },
     holding: holdingSum(tagged.filter((p) => p.fromPlan !== true).map(holdingOf)),
     paused,
-    resume: plan.state === "held" || plan.hold !== null || !paused ? null : resumeOf(open, sig),
+    resume: planHeld || !paused ? null : resumeOf(open, sig),
     next: plan.next,
     digest: plan.digest,
     limit: plan.limit,

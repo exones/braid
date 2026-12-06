@@ -161,9 +161,9 @@ const gh = (): any => ({ status: { state: "ok" }, prs: new Map() });
 const read = (lines: string[] = []): any => planOf("working-product", "pm/working-product", plan(["programme: working-product", "title: W", "goal: G", `thread: ${PM}`, ...(lines.some((l) => l.startsWith("state:")) ? [] : ["state: running"]), ...lines, "rows:", "  - P1 | 0001 | One | running", "  - P2 | 0002 | Two | running"]));
 
 /** One programme read at `now` with a broke clock that starts from `seen`. */
-function one(opts: { cards?: any[]; t3?: any; lines?: string[]; seen?: Record<string, string>; requests?: any[]; pauses?: Map<string, any>; ghOk?: boolean } = {}): { p: any; seen: Record<string, string> } {
+function one(opts: { cards?: any[]; t3?: any; lines?: string[]; seen?: Record<string, string>; requests?: any[]; pauses?: Map<string, any>; ghOk?: boolean; released?: (slug: string) => number } = {}): { p: any; seen: Record<string, string> } {
   const clock = signals.brokeClock(opts.seen ?? {}, NOW);
-  const sig = { now: NOW, requests: new Map(), programmes: opts.requests ?? [], pauses: opts.pauses ?? new Map(), alarm: clock.alarm, nudged: clock.nudged };
+  const sig = { now: NOW, requests: new Map(), programmes: opts.requests ?? [], pauses: opts.pauses ?? new Map(), alarm: clock.alarm, nudged: clock.nudged, ...(opts.released === undefined ? {} : { released: opts.released }) };
   const alarms: unknown[] = [];
   const [p] = programme.toProgrammes("agento", [read(opts.lines)], opts.cards ?? [card("0001"), card("0002")], opts.t3 ?? t3("idle"), sig, { status: { state: opts.ghOk === false ? "unavailable" : "ok" } }, alarms);
   clock.settle(alarms);
@@ -233,6 +233,20 @@ test("a programme with neither its PM nor a braid running reads stalled after te
   assert.equal(unknown.p.need, null, "T3 unread shows nothing");
   assert.equal(unknown.seen[KEY], long[KEY], "and neither starts nor stops the clock");
   assert.equal(one({ ghOk: false, seen: long }).seen[KEY], long[KEY]);
+});
+
+test("a programme held only by its plan leaves Held after Go, and shows held before it (0086/M)", () => {
+  const lines = ["state: held", "hold: 2026-11-22T11:00:00Z wait for the account"];
+  const before = one({ lines }).p;
+  assert.deepEqual([before.section, before.paused, before.resume], ["held", false, null], "before Go: held");
+  assert.match(before.status, /^On hold since \d\d:\d\d: “wait for the account”$/);
+  const after = one({ lines, released: () => Date.parse("2026-11-22T11:30:00Z") }).p;
+  assert.equal(after.section, "working", "after Go the plan's older hold no longer reads");
+  assert.doesNotMatch(after.status, /On hold/);
+  const plain = one({ lines: ["state: held", "hold:"], released: () => Date.parse("2026-11-22T11:30:00Z") }).p;
+  assert.equal(plain.section, "working", "state: held with no hold time: Go releases it too");
+  const again = one({ lines, released: () => Date.parse("2026-11-22T10:30:00Z") }).p;
+  assert.equal(again.section, "held", "a plan hold newer than the Go holds again");
 });
 
 test("a PM checker counts only for its own programme: by slug, by braid number, or as the project's only live programme", () => {
