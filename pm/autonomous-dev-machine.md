@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "P5 · 0086 waits for the user's merge of #513 (0086/H skills, giant-window-fth3), then I (#514) and the final PR; 0086/L merges main first, then K, G, H, I; final PR the user's merge after 11:00Z). 0140 merged; P60 · 0141 running. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
+next: "P5 · 0086 waits for the user's merge of #513 (0086/H skills, giant-window-fth3), then I (#514) and the final PR (PM live check, merges under free mode). P60 · 0141 running. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
