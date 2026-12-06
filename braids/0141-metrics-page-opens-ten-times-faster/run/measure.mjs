@@ -11,13 +11,14 @@ import { spawn, spawnSync } from "node:child_process";
 import { openSync, mkdtempSync, readFileSync, existsSync, statSync, statfsSync, rmSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
 const dist = arg("dist"); const home = arg("home"); const port = Number(arg("port", "7911")); const label = arg("label", "A"); const run = arg("run", "1"); const repo = arg("repo"); const waitWarm = Number(arg("wait-warm", "21"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CHROME = join(process.env.CHROME_DIR ?? "C:/Users/exon/AppData/Local/ms-playwright/chromium-1255/chrome-win64", "chrome.exe");
 const NODE = process.execPath;
-const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData/Roaming"), LOCALAPPDATA: join(home, "AppData/Local"), CLAUDE_CONFIG_DIR: join(home, ".claude"), CODEX_HOME: join(home, ".codex"), T3CODE_HOME: join(home, ".t3"), BRAID_T3_DB: join(home, ".t3/state.sqlite"), BRAID_WORKTREES_DIR: join(home, "worktrees") };
+const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData/Roaming"), LOCALAPPDATA: join(home, "AppData/Local"), CLAUDE_CONFIG_DIR: join(home, ".claude"), CODEX_HOME: join(home, ".codex"), T3CODE_HOME: join(home, ".t3"), BRAID_T3_DB: join(home, ".t3/userdata/statev2.sqlite"), BRAID_WORKTREES_DIR: join(home, "worktrees") };
 
 async function cpuLoad(ms = 1000) {
   const snap = () => cpus().map((c) => c.times);
@@ -34,7 +35,7 @@ const out = { readiness, cases: {}, requests: [], server: {} };
 try {
   // the board, fresh
   const gh = spawnSync("gh", ["auth", "token"], { encoding: "utf8" }).stdout.trim();
-  board = spawn(NODE, ["dist/cli.js", "board", "--no-open", "--no-pause", "--port", String(port)].map((x) => x === "dist/cli.js" ? join(dist, "cli.js") : x), { cwd: repo, env: { ...env, GH_TOKEN: gh }, stdio: ["ignore", openSync(join(home, `board-${label}-${run}.out`), "w"), "inherit"] });
+  board = spawn(NODE, ["dist/cli.js", "board", "--no-open", "--no-pause", "--port", String(port)].map((x) => x === "dist/cli.js" ? join(dist, "cli.js") : x), { cwd: repo, env: { ...env, GH_TOKEN: gh, ...(process.env.LAGPROBE_OUT ? { NODE_OPTIONS: `--import ${pathToFileURL(join(import.meta.dirname, "lagprobe.mjs")).href}` } : {}) }, stdio: ["ignore", openSync(join(home, `board-${label}-${run}.out`), "w"), "inherit"] });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) { try { const r = await fetch(`${base}/`); if (r.ok) { break; } } catch {} await sleep(100); }
   await sleep(1500);
@@ -62,22 +63,21 @@ try {
     window.__watch(() => document.querySelector('svg[aria-label="Effective usage per day by role"] g[data-day]') !== null || document.querySelector('p[role="note"]') !== null, 0);` });
   const waitDrawn = async (limit = 120000) => { const s = Date.now(); for (;;) { const v = await evalJs("window.__drawn"); if (typeof v === "number") { return Math.round(v * 10) / 10; } if (Date.now() - s > limit) { return null; } await sleep(15); } };
   const days = () => "document.querySelectorAll('svg[aria-label=\"Effective usage per day by role\"] g[data-day]').length";
-  const open = async (key) => { reqs.clear(); await send("Page.navigate", { url: `${base}/#/metrics` }); const v = await waitDrawn(); out.cases[key] = v; };
-  // cold open
-  await open("cold-open");
-  out.coldRequests = [...out.requests];
+  const open = async (key, url = `${base}/#/metrics`) => { await send("Page.navigate", { url: "about:blank" }); await sleep(300); reqs.clear(); out.requests = []; await send("Page.navigate", { url }); out.cases[key] = await waitDrawn(); return [...out.requests]; };
+  const g = (p) => encodeURIComponent(p);
+  const switchTo = async (key, hash, cond) => { await evalJs(`(() => { const t0 = performance.now(); window.__drawn = null; location.hash = ${JSON.stringify(hash)}; setTimeout(() => window.__watch(() => ${cond}, t0), 0); })()`); out.cases[key] = await waitDrawn(); };
+  // cold open: the board just started
+  out.coldRequests = await open("cold-open");
   const programme = await evalJs(`document.querySelector('select[aria-label="Programme"]')?.value ?? null`);
   out.programme = programme; out.daysShown = await evalJs(days());
-  // switch days 7 -> 14
-  const switchTo = async (key, hash, cond) => { await evalJs(`(() => { const t0 = performance.now(); window.__drawn = null; location.hash = ${JSON.stringify(hash)}; setTimeout(() => window.__watch(() => ${cond}, t0), 0); })()`); out.cases[key] = await waitDrawn(); };
-  const g = (p) => encodeURIComponent(p);
+  // warm open: past the 20 s answer cache (item facts still kept, 5 min)
+  await send("Page.navigate", { url: "about:blank" }); await sleep(waitWarm * 1000);
+  out.warmRequests = await open("warm-open");
+  // days switch 7 -> 14 (a key the answer cache hasn't seen)
   await switchTo("switch-days", `#/metrics?programme=${g(programme)}&days=14`, `${days()} === 14`);
-  await switchTo("switch-prog", `#/metrics?programme=all&days=14`, `${days()} > 0 && document.querySelector('select[aria-label="Programme"]')?.value === 'all'`);
-  // warm: past the answer cache
-  await sleep(waitWarm * 1000);
-  out.requests = [];
-  await open("warm-open");
-  out.warmRequests = [...out.requests];
+  // programme switch default -> all at 7 days: reload first (not measured), then switch
+  await open("reload-7");
+  await switchTo("switch-prog", `#/metrics?programme=all&days=7`, `${days()} === 7 && document.querySelector('select[aria-label="Programme"]')?.value === 'all'`);
   // server time of each endpoint, answer cache bypassed
   for (const [k, p] of [["metrics7", "/api/metrics?days=7&fresh=1"], ["metrics7compare", "/api/metrics?days=7&compare=1&fresh=1"], ["drill7", "/api/metrics/drill?days=7&fresh=1"], ["control", "/api/metrics/control?fresh=1"]]) {
     const a = performance.now(); const r = await fetch(`${base}${p}`); const bytes = (await r.arrayBuffer()).byteLength; out.server[k] = { ms: Math.round(performance.now() - a), status: r.status, bytes };
