@@ -70,7 +70,7 @@ rows:
   - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
   - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | done
-  - P60 | - | Metrics page opens 10x faster | running
+  - P60 | 0141 | Metrics page opens ten times faster | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
+- 2026-12-06 12:00Z: P60 is 0141 (Metrics page opens ten times faster), one story tier M, experiment label; PM approved its plan (shiny-ladder-uabm): measured before/after cold and warm, ≥10x per case, numbers identical, no schema change. Phase 1 measures now; code waits for #509.
 - 2026-12-06 11:45Z: the user: "just be aware of other running braids". Told P60's coordinator what runs (0086/I, 0140 #509 in its exact files), what is held (0085, 0088, 0089) and waits (0135): measure now, change metrics code only after #509 merges, merge main before its PRs.
 - 2026-12-06 11:00Z: the user: "opening Metrics and showing even last 7 days is very slow, make it at least x10 times faster". PM measured /api/metrics?days=7 2.5 s (compare+fresh 3.8 s, drill 1.2 s). Row P60 added and its coordinator launched now on the user's request (mcp:4c49c8bd-094e-463e-ab02-629208d76786), alongside 0086 (at its docs strand; no file overlap expected): two braids running for now.
 ## Change log
