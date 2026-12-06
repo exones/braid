@@ -13,3 +13,15 @@ Found: Collect does not block the board on this machine. Isolated board (build 7
 ## 2026-12-06 13:26Z
 
 Measured: Before, build 741ba9bf (main with #509 merged, no change of mine), headless Chromium against an isolated board (copy of the real trace database, 44.5 MB, 107,945 calls; copy of the 4.4 GB T3 database; 24-thread machine shared with other agents, CPU 20-76% before each run, 200+ GB free). Two matrices of the same build (A and A2 copies, run in one random order each, 5 + 5 runs, order in run/before-AA.jsonl). A/A: A and A2 medians differ by 17% (cold-open), 41% (switch-days), 29% (switch-prog), warm-open 5.5 s against 10.2 s, so spread is large on this machine; a 10x effect is far outside it. Pooled 10 runs, median and range: cold-open 8.2 s (6.5-12.3); warm-open 6.4 s (2.2-26.9); days switch 7 to 14 days 19.3 s (10.2-26.6); programme switch to all 23.3 s (17.2-32.5). Server time per request (fresh=1): metrics?days=7 3.2 s (2.1-20.2); with compare=1 10.7 s (8.3-18.8); drill 0.28 s; control 13 ms. 10x targets from these medians: cold-open 0.8 s, warm-open 0.6 s, days switch 1.9 s, programme switch 2.3 s. Method: run/measure.mjs, run/matrix.mjs; first runs of the matrix were lost to a POSIX path in the second variant (ECONNREFUSED) and redone, not counted.
+
+## 2026-12-06 17:25Z
+
+Measured: Final interleaved matrix (seed 146, 15 runs, A base b59feb19 and A2 = same build, B = c4304d08; 5 runs each, isolated board on a copy of the trace db, machine load 35-95% before runs; results run/final.jsonl, ratios run/ratios.mjs). Medians in ms, A / A2 / B: cold-open 9895 / 8456 / 722 (13.0x pooled), warm-open 3996 / 3214 / 378 (9.6x pooled; 10.6x vs A, 8.5x vs A2), switch-days 27810 / 19207 / 706 (30.6x), switch-prog 24094 / 18377 / 503 (40.3x). B's and the base's ranges never overlap. The A/A spread is 17-45%, so the machine is noisy. Verdict: faster in all four; at least 10x for cold and both switches; warm-open is just under 10x pooled, so can't decide if it is 10x.
+
+## 2026-12-06 17:25Z
+
+Found: The board's own feed refresh spawns many git and gh processes synchronously, which stalls the event loop for seconds on Windows, and a Metrics request waits behind it. Capping git at 4 at once cut the worst stall from about 15 s to about 1 s. The trace collect is a child process and does not block the page (stalls up to 0.7 s). mergedStrandSpend also read the whole call history to price a few strands; it now reads only those strands' braids. Follow-up proposal: fewer or off-thread spawns in the feed refresh (outside the metrics files).
+
+## 2026-12-06 17:25Z
+
+Decided: Item facts (gh pr list, git) are read in a worker thread with stale-while-revalidate and a pending state the page retries; git is capped at 4 at once; the calibration and the page's reads are kept in the process while the trace db fingerprint is unchanged; a 5 s timer redoes them after a collect writes. No schema change and no collect redesign, so no stop case.

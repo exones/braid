@@ -56,21 +56,21 @@ These are leads from reading, `inferred:` only; the measurement decides.
 
 ## Completion
 
-- [ ] Before: the time to the 7-day Overview drawn (open, and a days or programme switch) and each request's server time on `main` (b59feb19, or `main` after #509 if it merged first, said which), cold and warm, with the split of where one request's time goes
+- [x] Before: the time to the 7-day Overview drawn (open, and a days or programme switch) and each request's server time on `main` (b59feb19, or `main` after #509 if it merged first, said which), cold and warm, with the split of where one request's time goes
   Proof: readiness table first (expected next to live: build and commit, the copied trace database's size, call count and newest call, the temp home, the port, the browser, the machine quiet: no gate or build running, the installed board's collect not mid-run); then at least 5 runs per case (cold: board restarted before each; warm: page reopened past the 20 s cache) with median and spread, after an A/A run of the same case twice to state the noise; the split from timers in the code or a profile, summing to within 10% of the request's time. Records in `run/` and a `Found:` log entry. A run whose spread exceeds the effect is no measurement.
 - [ ] After: the same cases on this branch, same data copy, same machine and method, each at least 10x faster than before (median), cold and warm
   Proof: matching readiness tables on both sides, the before and after medians with spread side by side in report.md's Verified section, and the ratio per case; the verdict per case is "10x met", "not met" or "can't decide" (spreads overlap the 10x line). Any case not met is named with why.
-- [ ] The page's numbers are unchanged: for the same filters the Overview, By braid table and drill show the same figures as `main` and as `braid stats`
+- [x] The page's numbers are unchanged: for the same filters the Overview, By braid table and drill show the same figures as `main` and as `braid stats`
   Proof: the JSON of `/api/metrics?days=7` (with and without `compare=1`), `/api/metrics/drill?days=7` and `/api/metrics/control` from the before and after builds on the same data copy and the same fixed clock, diffed to no difference (apart from fields that state time of answer, named); plus the 0132/F tiles-versus-stats check rerun; a known bad case (one priced call dropped from the copy) shows a difference, so the diff can fail.
-- [ ] Rewritten functions give the same results: a test per rewritten function compares the old and new result on a fixture, and fails on a planted difference
+- [x] Rewritten functions give the same results: a test per rewritten function compares the old and new result on a fixture, and fails on a planted difference
   Proof: the gate's test output; each new test shown failing on a changed fixture in the log.
-- [ ] No trace schema change, or migration 2 approved by the coordinator before it was written
+- [x] No trace schema change, or migration 2 approved by the coordinator before it was written
   Proof: `git diff main -- src/trace/db.ts` in report.md, empty or the approved migration with the coordinator's answer linked.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
