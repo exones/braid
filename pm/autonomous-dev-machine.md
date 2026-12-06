@@ -71,6 +71,7 @@ rows:
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
   - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | done
   - P60 | 0141 | Metrics page opens ten times faster | running
+  - P61 | 0142 | A programme held by its plan has a Go on its card | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -245,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
 - 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
+- 2026-12-06 (real UTC): 0086 live check (after the user's merge, same tree): PASS with notes, all ten boxes live; main CI green on 0fdfde76. Gap: a programme held only by its plan with no open braid has no Go on its card (idea 916r) -> fast lane P61 · 0142 (sprinter launched). Minor findings in idea xqn5. The user merged #515 believing the PM had sent it; the board showed the PM's handover to the user before the check finished (idea 7c2m).
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
 - 2026-12-06 (real UTC): P5 · 0086 done: the user merged #515 from the board (0fdfde76); installed, cleaned; the PM live check started before the merge still runs and its result goes in the recap. Skill news sent to 0141. P48 · 0124 started (coordinator mcp:655c0040-27fd-4c61-a8a0-80617c19aec2), per muddy-candle-u52q B; its plan is forwarded to the user. Limits: Claude 50% weekly left.
 - 2026-12-06 (real UTC): P5 · 0086 (Board lanes collapse, Held lane, Hold all) final PR #515 at 86e2b271 handed over (lazy-carrot-urk5); clean live check launched; merge into main is the user's (skill files). Calibration question (usage per token kind) opened on the board as a decision (A/B/C).
