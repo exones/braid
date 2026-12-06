@@ -100,7 +100,7 @@ It warns, without failing, about a preset that lets the agents decide `security`
 You decide every stop case and every merge, as braid did before presets.
 
 - `merge: none`, `continue: no`.
-- Every case "never" and "always", except `scope`: up to two strands or one prerequisite of tier S or M by itself, logged on the braid and in the next recap; anything more, new tier L work or a change to the goal or a Completion box goes to you.
+- Every case "never" and "always", except `scope`: up to two strands or one prerequisite of tier S or M by itself, logged on the braid and in the next recap; anything more, new tier L work or a change to the goal or a Completion box goes to you, except an impact box (below).
 - Tier L items: always ask.
 
 It is the default when neither the brief nor `BRAID.md` names a preset.
@@ -112,7 +112,7 @@ You look at the result and at the big decisions.
 - `merge: strands`, `continue: yes`.
 - `architecture`: internal shape by itself; anything that breaks an older CLI, file or habit, a new command, storage or process, or a contradiction of [the decisions](decisions.md) goes to you.
 - `dependency`: dev-only tools and patch or minor bumps by itself; a new runtime dependency, a major bump, a licence change or a paid service goes to you.
-- `scope`: absorbs growth within twice the size and up to two S or M strands; a changed goal or Completion box and new tier L work go to you.
+- `scope`: absorbs growth within twice the size and up to two S or M strands; a changed goal or Completion box and new tier L work go to you, except an impact box (below).
 - `process`: added or restructured tests and stricter CI by itself; skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`, a preset, looser CI and deleted or skipped tests go to you at the final PR.
 - `security`, `data`, `outward`: always you.
 - `quality`: you, after two fix rounds.
@@ -128,6 +128,10 @@ The agents decide everything themselves and log it.
 `free` delegates `security`, `data` and `outward`, so `braid check` warns when the project or a braid uses it.
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
+
+### Impact boxes
+
+Under every preset, a Completion box the coordinator adds because a merged strand's report names an impact (docs, install, upgrade, a client notice), or such an impact added to a closing strand's brief, is routine, not a scope change: the coordinator decides it and logs why, and in a PM-run braid the PM decides. That exception comes from the [stop cases](../.agents/skills/braid/references/stop-cases.md) and the `braid` skill's "After the merge"; the shipped presets' own `scope` row still reads "the goal or a Completion box changes". An impact that touches data, security or anything outward still goes to you.
 
 ## Pausing for a provider limit
 
