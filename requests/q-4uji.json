@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-06T20:38:26.418Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-06T20:39:56.037Z",
+      "by": "pm",
+      "text": "live check passed with notes at 1f83c91c; ee898f74 adds only a hand-off file under braids/ (diff checked); CI green · merge PR #525 at ee898f74 (the user's merge: skills, AGENTS.md)"
     }
   ]
 }
