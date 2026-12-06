@@ -180,3 +180,12 @@ test("a strand's report goes by its braid's number, and a later evidence-from mo
   // An earlier evidence-from does not pull the cutoff below 0124.
   assert.deepEqual(check({ ...withReport("0100", "# r\n"), "BRAID.md": md("evidence-from: 0002") }), []);
 });
+
+test("a goal's own report without ## Impact passes while its strand's report fails; a story's is checked", () => {
+  const files = {
+    ...withReport("0124", "# r\n", true),
+    "braids/0124-x/report.md": "# goal total\n",
+  };
+  assert.deepEqual(check(files), [`braids/0124-x/A-part/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
+  assert.deepEqual(check(withReport("0124", "# r\n")), [`braids/0124-x/report.md: lacks ## Impact ${IMPACT_WHY("0124")}`]);
+});

@@ -9,7 +9,7 @@ order: 10
 
 ## Goal
 
-`braid check` reports a strand's, story's or braid's `report.md` that has no `## Impact` section, or an empty one, so a report that skips its impact fails the check that CI and every agent already run. From braid 0124 on (or a later `evidence-from`), so older reports and other projects' earlier braids are never checked.
+`braid check` reports a strand's or story's `report.md` that has no `## Impact` section, or an empty one, so a report that skips its impact fails the check that CI and every agent already run. From braid 0124 on (or a later `evidence-from`), so older reports and other projects' earlier braids are never checked.
 
 Expected size: about 60 to 120 lines in 4 to 6 files, tests included.
 
@@ -29,6 +29,7 @@ Expected size: about 60 to 120 lines in 4 to 6 files, tests included.
 
 ## Already decided
 
+- Only strand and story reports; a goal's own report.md is not checked (a goal's total is the final review's, 0124/B).
 - Only the section's presence and that it isn't empty; never what it says (D0091.1's rule: code checks shape, not truth).
 - `braid check`, not `braid accept`: the check already runs on every PR; `braid accept`'s report check stays as it is.
 - No new `BRAID.md` key: the cutoff reuses `evidence-from` when that is later than 0124.
@@ -41,13 +42,13 @@ Expected size: about 60 to 120 lines in 4 to 6 files, tests included.
 
 ## Completion
 
-- [ ] `braid check` reports a checked item's `report.md` with no `## Impact` or an empty one, and passes one that has it; items below the cutoff and items without a report pass
+- [x] `braid check` reports a checked item's `report.md` with no `## Impact` or an empty one, and passes one that has it; items below the cutoff and items without a report pass
   Proof: new tests in `test/evidence.test.ts` (or a check test) for each case: missing, empty, present, a 0123 braid's report without the section, a strand of 0124, `evidence-from: 0130` moving the cutoff; each new failing test fails before the change.
-- [ ] `braid check` on this repository's `main` with the change still prints `braids OK` (no existing report from 0124 on lacks the section)
+- [x] `braid check` on this repository's `main` with the change still prints `braids OK` (no existing report from 0124 on lacks the section)
   Proof: the command and its output in report.md's Verified section.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
