@@ -12,12 +12,14 @@ type Price = { model: string; since: string; input: number; cache_read: number; 
 const stats = (await load("../../dist/trace/stats.js")) as {
   priceFor(rows: Price[], model: string | null, at: number): Price | null;
   priceIndex(rows: Price[]): (model: string | null, at: number) => Price | null;
+  readUsage(db: DatabaseSync, since: Date, until: Date): { at: number; model: string; effective: number }[];
   loadPrices(db: DatabaseSync): Price[];
   sharingReads<T>(work: () => T): T;
   readEffective(db: DatabaseSync, q: object): { calls: { at: number; model: string; effective: number; priced: boolean; tokens: object }[] };
   effectiveOf(t: object, p: Price): number;
   DEFAULT_PRICE: Price;
 };
+const items = (await load("../../dist/trace/metrics-items.js")) as { mergedStrandSpend(ctx: object, merged: object[]): { spent: { item: { id: string }; effective: number }[]; without: string[] } };
 const { pushTo } = (await load("../../dist/trace/group.js")) as { pushTo<K, V>(m: Map<K, V[]>, k: K, v: V): V[] };
 const cal = (await load("../../dist/trace/calibrate.js")) as { calibrateAll(db: DatabaseSync): object[]; calibrateAllKept(db: DatabaseSync): object[] };
 const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
@@ -199,4 +201,65 @@ test("a range read in one page request is not read again in the next while the d
   assert.equal(again.calls.length, 201, "the new call is in the next request's read");
   assert.notEqual(again, first);
   f.db.close();
+});
+
+test("the calibration's light read of the calls is the usage readEffective gives, call for call", () => {
+  const f = limitsFixture("usage");
+  f.db.prepare("INSERT INTO calls (id, source, granularity, session, model, at, input, cache_read, output, context) VALUES ('nomodel', 'claude', 'call', 's', NULL, ?, 5000, 0, 10, 0)").run(Date.parse("2026-12-02T00:00:00Z"));
+  const since = new Date("2026-11-30T00:00:00Z");
+  const until = new Date("2026-12-10T00:00:00Z");
+  const light = stats.readUsage(f.db, since, until);
+  const full = stats.readEffective(f.db, { since, until }).calls.map((c) => ({ at: c.at, model: c.model, effective: c.effective }));
+  assert.equal(light.length, 201);
+  assert.deepEqual(light, full);
+  // It can fail: a range that leaves a call out is not the full read.
+  assert.notDeepEqual(stats.readUsage(f.db, since, new Date("2026-12-03T00:00:00Z")), full);
+  f.db.close();
+});
+
+test("the strands merged are priced from the calls of their braids only, to the same figures as from every call", () => {
+  const dir = join(scratch, "strands");
+  mkdirSync(dir, { recursive: true });
+  const db = openTrace(join(dir, "trace.sqlite"));
+  const thread = db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES (?, 'braid', ?, ?, ?, ?, 'claude', ?, 'launch', 1, 1)");
+  thread.run("w1", "prog-a", "0001", "A", "worker", "w1");
+  thread.run("r1", "prog-a", "0001", "A", "reviewer", "r1");
+  thread.run("w2", "prog-a", "0001", "B", "worker", "w2");
+  thread.run("c2", "prog-b", "0002", null, "coordinator", "c2");
+  thread.run("w3", "prog-a", "0003", "A", "worker", "w3");
+  thread.run("pm", "prog-a", null, null, "pm", "pm");
+  const call = db.prepare("INSERT INTO calls (id, source, granularity, session, thread, model, at, input, cache_read, output, context) VALUES (?, 'claude', 'call', ?, ?, 'claude-sonnet-5-5', ?, ?, 1000, 100, 0)");
+  let n = 0;
+  for (const t of ["w1", "w1", "r1", "w2", "c2", "c2", "w3", "pm"]) {
+    call.run(`c${n}`, `s${t}`, t, Date.parse("2026-12-01T00:00:00Z") + n * 3_600_000, 1000 + n * 17);
+    n += 1;
+  }
+  call.run("loose", "s-x", null, Date.parse("2026-12-02T00:00:00Z"), 777);
+  const merged = [
+    { id: "0001/A", tier: "S", launched: null, prOpened: null, merged: "2026-12-03T00:00:00" },
+    { id: "0002", tier: "M", launched: null, prOpened: null, merged: "2026-12-03T00:00:00" },
+    { id: "0009/Z", tier: "S", launched: null, prOpened: null, merged: "2026-12-03T00:00:00" },
+  ];
+  for (const programme of [undefined, "prog-a", "prog-b"]) {
+    const ctx = { db, q: { since: new Date("2026-12-01T00:00:00Z"), until: new Date("2026-12-10T00:00:00Z"), programme }, by: null, items: merged, itemsNote: "", now: new Date("2026-12-05T00:00:00Z") };
+    const got = items.mergedStrandSpend(ctx, merged);
+    // The old reading: every call of all time, grouped by its strand key.
+    const everything = stats.readEffective(db, { ...ctx.q, since: new Date(0), programme: undefined }).calls;
+    const cost = new Map<string, number>();
+    for (const c of everything as unknown as { braid: string | null; strand: string | null; effective: number }[]) {
+      const key = c.braid === null ? "none" : c.strand === null || c.strand === "" ? c.braid : `${c.braid}/${c.strand}`;
+      cost.set(key, (cost.get(key) ?? 0) + c.effective);
+    }
+    if (programme === undefined) {
+      assert.deepEqual(got.spent.map((x) => [x.item.id, x.effective]), [["0001/A", cost.get("0001/A")], ["0002", cost.get("0002")]]);
+      assert.deepEqual(got.without, ["0009/Z"]);
+    } else {
+      assert.deepEqual(got.spent.map((x) => x.item.id), programme === "prog-a" ? ["0001/A"] : ["0002"]);
+    }
+    for (const x of got.spent) {
+      assert.equal(x.effective, cost.get(x.item.id));
+    }
+  }
+  assert.ok(stats.readEffective(db, { since: new Date(0), until: new Date(8.64e15), braids: ["0001"] }).calls.length === 4, "only the braid's calls");
+  db.close();
 });

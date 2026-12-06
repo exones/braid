@@ -8,7 +8,8 @@ import { readBaselines, type Baseline } from "../trace/baselines.js";
 import { compare, type Comparison } from "../trace/compare.js";
 import { calibrateAllKept } from "../trace/calibrate.js";
 import { readTrace } from "../trace/config.js";
-import { dailyByRole, openReadOnly, programmesIn, sharingReads, type MetricsView } from "../trace/stats.js";
+import { dataFingerprint } from "../trace/fingerprint.js";
+import { dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, type MetricsView } from "../trace/stats.js";
 import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
 
 export const METRIC_DAYS = [7, 14, 30, 90] as const;
@@ -78,11 +79,23 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
   }
 }
 
-/** Reads what every Metrics request needs and keeps (the limit calibration) once at the board's start, so the first open doesn't pay for it. Never throws. */
-export function warmMetrics(home: string = braidHome()): void {
+let warmedFor: string | null = null;
+
+/** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
+export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
   try {
     reading(home, () => undefined, (db) => {
-      calibrateAllKept(db);
+      const fingerprint = dataFingerprint(db);
+      if (fingerprint !== null && fingerprint === warmedFor) {
+        return;
+      }
+      sharingReads(() => {
+        calibrateAllKept(db);
+        const { since, until } = rangeOf(7, now);
+        const programme = programmesIn(db)[0];
+        readEffective(db, { since, until, programme });
+      });
+      warmedFor = fingerprint;
     });
   } catch {
     // The first request reads it and says what is wrong.

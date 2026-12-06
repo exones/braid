@@ -131,6 +131,8 @@ export interface Query {
   readonly provider?: string | undefined;
   /** One thread: its id, or `session <8 hex>` for calls tied to no thread. */
   readonly thread?: string | undefined;
+  /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
+  readonly braids?: readonly string[] | undefined;
 }
 
 export interface EffectiveCall {
@@ -201,7 +203,7 @@ export function sharingReads<T>(work: () => T): T {
 
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread]);
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
   const had = key === null ? undefined : reads?.get(key);
   if (had !== undefined) {
     return had;
@@ -255,6 +257,10 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
     where.push("t.provider = ?");
     args.push(q.provider);
   }
+  if (q.braids !== undefined) {
+    where.push(`t.braid IN (${q.braids.map(() => "?").join(", ")})`);
+    args.push(...q.braids);
+  }
   if (q.thread !== undefined) {
     if (q.thread.startsWith("session ")) {
       where.push("c.thread IS NULL AND c.session LIKE ?");
@@ -281,6 +287,15 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
     return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null, programme: r.programme, title: r.title, tokens: r, context: r.context, gapMs: r.gap_ms, granularity: r.granularity };
   });
   return { calls, unpriced: [...unpriced].map(([model, n]) => ({ model, calls: n })).sort((a, b) => b.calls - a.calls) };
+}
+
+/** What the calibration reads of every call in a range: when it happened, the model and its effective usage, priced as `readEffective` prices it. No join, no per-call object beyond three fields: the calibration reads every call from a week before the first limit snapshot, which is most of the database. */
+export function readUsage(db: DatabaseSync, since: Date, until: Date): { at: number; model: string; effective: number }[] {
+  const priceOf = priceIndex(loadPrices(db));
+  const rows = db
+    .prepare("SELECT at, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM calls WHERE at >= ? AND at < ? ORDER BY at")
+    .all(since.getTime(), until.getTime()) as unknown as (CallTokens & { at: number; model: string | null })[];
+  return rows.map((r) => ({ at: r.at, model: r.model ?? "unknown", effective: effectiveOf(r, priceOf(r.model, r.at) ?? DEFAULT_PRICE) }));
 }
 
 /** The group key of a call by a dimension; `day` is the local date. */

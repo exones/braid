@@ -10,7 +10,9 @@ const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 /** The strands merged in the range with the effective usage tied to each (and the ids with no traced call); the programme filter picks strands by the programme their calls are tied to. */
 export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spent: { item: ItemFact; effective: number }[]; without: string[] } {
   const cost = new Map<string, { effective: number; programme: string | null }>();
-  for (const c of readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined }).calls) {
+  // Only the calls of the braids the merged strands belong to can be summed into one of them (`keyOf(c, "strand")` starts with the call's braid): reading the whole history to throw most of it away took seconds on the Metrics page (0141).
+  const braids = [...new Set(merged.map((i) => i.id.split("/")[0] ?? i.id))];
+  for (const c of braids.length === 0 ? [] : readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined, braids }).calls) {
     const key = keyOf(c, "strand");
     const had = cost.get(key);
     cost.set(key, { effective: (had?.effective ?? 0) + c.effective, programme: had?.programme ?? c.programme });

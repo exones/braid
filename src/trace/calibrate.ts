@@ -9,7 +9,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { SCOPED_WINDOWS } from "../braids/limits.js";
 import { dataFingerprint } from "./fingerprint.js";
 import { pushTo } from "./group.js";
-import { readEffective } from "./stats.js";
+import { readUsage } from "./stats.js";
 
 export interface Point {
   readonly at: number;
@@ -170,7 +170,7 @@ export function calibrateAll(db: DatabaseSync): Calibration[] {
   // From a week before the earliest reset: a weekly window starts each period at 0%, so its usage is counted from the period start.
   const first = Math.min(...rows.map((r) => (r.resets_at === null ? r.at : Math.min(r.at, r.resets_at - 7 * 86_400_000))));
   const last = rows[rows.length - 1]?.at ?? 0;
-  const calls = readEffective(db, { since: new Date(first), until: new Date(last + 1) }).calls;
+  const calls = readUsage(db, new Date(first), new Date(last + 1));
   return [...groups].map(([key, points]) => {
     const [provider = "", window = ""] = key.split("\u0000");
     return calibrate(provider, window, points, calls.filter((c) => countsFor(provider, window, c.model)).map((c) => ({ at: c.at, effective: c.effective })));

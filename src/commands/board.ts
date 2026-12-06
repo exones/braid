@@ -1091,6 +1091,8 @@ export function startBoardWith(
   const refreshAll = (): void => {
     // Tracing (0132/A): starts `braid trace collect` in its own process at most every 5 minutes; never awaited.
     traceTick?.();
+    // The Metrics page's reads, again after a collect wrote (nothing when the trace database is unchanged).
+    warmMetrics();
     sync();
     for (const entry of feeds.values()) {
       void entry.feed.refresh();
