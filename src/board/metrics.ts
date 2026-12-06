@@ -1,8 +1,11 @@
 // The Metrics page's data (0132/B, F): `GET /api/metrics?programme=<slug|all>&days=<n>&provider=<p>&compare=1` is the Overview (effective
 // usage per day stacked by role, the tiles, the markers) with the By braid table; `/api/metrics/drill?...&group=<braid>` opens a row;
-// `/api/metrics/trace?thread=<id>&day=<date>` is one thread call by call. Read-only; with tracing off or no database the view says how
+// `/api/metrics/trace?thread=<id>&day=<date>` is one thread call by call; `/api/metrics/control?baseline=<name>` is the Control view (the saved baselines and the comparison of the last N days with one). Read-only; with tracing off or no database the view says how
 // to turn tracing on.
 import { braidHome } from "../notify/config.js";
+import { laterPeriod } from "../commands/stats-compare.js";
+import { readBaselines, type Baseline } from "../trace/baselines.js";
+import { compare, type Comparison } from "../trace/compare.js";
 import { readTrace } from "../trace/config.js";
 import { dailyByRole, openReadOnly, programmesIn, sharingReads, type MetricsView } from "../trace/stats.js";
 import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
@@ -12,7 +15,7 @@ export const ALL_PROGRAMMES = "all";
 
 /** The cache key of a page request: its path and its data parameters, sorted; `fresh` and anything else that doesn't change the answer is left out, so a refresh and the live ticks share one entry. */
 export function answerKey(path: string, params: URLSearchParams): string {
-  const data = ["programme", "days", "provider", "compare", "group", "thread", "day"].map((k) => [k, params.get(k)] as const).filter(([, v]) => v !== null);
+  const data = ["programme", "days", "provider", "compare", "group", "thread", "day", "baseline"].map((k) => [k, params.get(k)] as const).filter(([, v]) => v !== null);
   return `${path}?${data.map(([k, v]) => `${k}=${v}`).join("&")}`;
 }
 
@@ -127,6 +130,33 @@ export function metricsTrace(thread: string, day: string | null, home: string = 
     home,
     (note) => ({ note: note ?? "no trace database" }),
     (db) => traceOf(db, thread, day),
+  );
+}
+
+export interface ControlView {
+  readonly on: boolean;
+  readonly note: string | null;
+  readonly baselines: Baseline[];
+  readonly selected: string | null;
+  /** The comparison of the baseline with the last N days (N = its length), the same numbers as `braid stats compare`. */
+  readonly comparison: Comparison | null;
+}
+
+/** The Control view: every saved baseline, and the comparison with the chosen one (the first when none is named). */
+export function metricsControl(baseline: string | null, home: string = braidHome(), now: Date = new Date(), facts: Facts = itemFacts(now.getTime())): ControlView {
+  const baselines = readBaselines(home);
+  const chosen = baselines.find((b) => b.name === baseline) ?? baselines[0] ?? null;
+  const base = { baselines, selected: chosen?.name ?? null };
+  return reading<ControlView>(
+    home,
+    (note, on) => ({ ...base, on, note, comparison: null }),
+    (db) => {
+      if (chosen === null) {
+        return { ...base, on: true, note: "No baseline is saved yet. Save a period to compare later ones with: braid stats baseline save <name> --since <date> --until <date> [--programme <slug>].", comparison: null };
+      }
+      const later = laterPeriod(chosen, null, null, now);
+      return { ...base, on: true, note: null, comparison: sharingReads(() => compare({ db, baseline: chosen, ...later, items: facts.items, itemsNote: facts.itemsNote })) };
+    },
   );
 }
 

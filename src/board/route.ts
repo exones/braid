@@ -73,7 +73,7 @@ export function pushedAfter(pushedOpen: boolean, next: Route): boolean {
   return next.id === null && next.programme === null ? false : pushedOpen;
 }
 
-export const METRICS_TABS = ["overview", "braids", "trace"] as const;
+export const METRICS_TABS = ["overview", "braids", "trace", "control"] as const;
 export interface MetricsRoute {
   readonly programme: string | null;
   readonly days: number;
@@ -84,9 +84,11 @@ export interface MetricsRoute {
   readonly group: string | null;
   readonly thread: string | null;
   readonly day: string | null;
+  /** The saved baseline the Control view compares with. */
+  readonly baseline: string | null;
 }
 
-/** The Metrics page (`#/metrics?programme=<slug|all>&days=<n>&tab=<overview|braids|trace>&compare=1&provider=<p>&group=<braid>&thread=<id>&day=<date>`): its filters, or null for any other hash. A programme left out is the most recently active one. */
+/** The Metrics page (`#/metrics?programme=<slug|all>&days=<n>&tab=<overview|braids|trace|control>&compare=1&provider=<p>&group=<braid>&thread=<id>&day=<date>&baseline=<name>`): its filters, or null for any other hash. A programme left out is the most recently active one. */
 export function metricsRoute(hash: string): MetricsRoute | null {
   const [full = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
   if (full !== "metrics") {
@@ -104,6 +106,7 @@ export function metricsRoute(hash: string): MetricsRoute | null {
     group: params.get("group"),
     thread: params.get("thread"),
     day: params.get("day"),
+    baseline: params.get("baseline"),
   };
 }
 
@@ -122,7 +125,7 @@ export function metricsHash(programme: string | null, days: number, more: Partia
   if (more.compare === true) {
     q.set("compare", "1");
   }
-  for (const key of ["provider", "group", "thread", "day"] as const) {
+  for (const key of ["provider", "group", "thread", "day", "baseline"] as const) {
     const v = more[key];
     if (v !== undefined && v !== null) {
       q.set(key, v);

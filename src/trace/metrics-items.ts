@@ -2,9 +2,36 @@
 // trace tables don't hold (a strand's tier and merge), so they read an injected list of item facts (`braid stats` loads it
 // from the briefs and `braid times`'s sources); without it they say why, never a zero.
 import { keyOf, readEffective, type EffectiveCall } from "./stats.js";
-import { median, type Ctx, type Metric, type MetricRow } from "./metrics.js";
+import { median, type Ctx, type ItemFact, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
+
+/** The strands merged in the range with the effective usage tied to each (and the ids with no traced call); the programme filter picks strands by the programme their calls are tied to. */
+export function mergedStrandSpend(ctx: Ctx, merged: readonly ItemFact[]): { spent: { item: ItemFact; effective: number }[]; without: string[] } {
+  const cost = new Map<string, { effective: number; programme: string | null }>();
+  for (const c of readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined }).calls) {
+    const key = keyOf(c, "strand");
+    const had = cost.get(key);
+    cost.set(key, { effective: (had?.effective ?? 0) + c.effective, programme: had?.programme ?? c.programme });
+  }
+  const spent: { item: ItemFact; effective: number }[] = [];
+  const without: string[] = [];
+  for (const i of merged) {
+    const found = cost.get(i.id);
+    if (found !== undefined && ctx.q.programme !== undefined && found.programme !== ctx.q.programme) {
+      continue;
+    }
+    if (found === undefined && ctx.q.programme !== undefined) {
+      continue;
+    }
+    if (found === undefined) {
+      without.push(i.id);
+      continue;
+    }
+    spent.push({ item: i, effective: found.effective });
+  }
+  return { spent, without };
+}
 
 /** Cost per merged strand by tier: every call tied to a strand (worker, reviewer and researcher threads; coordinators and PMs are tied to the braid, not split) of the strands merged in the range. A strand not merged is not counted. */
 export function costPerMergedStrand(ctx: Ctx): Metric {
@@ -18,30 +45,11 @@ export function costPerMergedStrand(ctx: Ctx): Metric {
   if (merged.length === 0) {
     return { name, title, how, columns: [], rows: [], note: `no strand merged in this range (of ${ctx.items.length} items with a launch or PR record)` };
   }
-  // The programme filter picks strands by the programme their calls are tied to; a strand with no call has none to match.
-  const cost = new Map<string, { effective: number; programme: string | null }>();
-  for (const c of readEffective(ctx.db, { ...ctx.q, since: new Date(0), programme: undefined }).calls) {
-    const key = keyOf(c, "strand");
-    const had = cost.get(key);
-    cost.set(key, { effective: (had?.effective ?? 0) + c.effective, programme: had?.programme ?? c.programme });
-  }
+  const { spent, without } = mergedStrandSpend(ctx, merged);
   const tiers = new Map<string, number[]>();
-  const without: string[] = [];
-  for (const i of merged) {
-    const found = cost.get(i.id);
-    if (found !== undefined && ctx.q.programme !== undefined && found.programme !== ctx.q.programme) {
-      continue;
-    }
-    if (found === undefined && ctx.q.programme !== undefined) {
-      continue;
-    }
-    const spent = found?.effective;
-    if (spent === undefined) {
-      without.push(i.id);
-      continue;
-    }
-    const tier = i.tier ?? "untiered";
-    tiers.set(tier, [...(tiers.get(tier) ?? []), spent]);
+  for (const s of spent) {
+    const tier = s.item.tier ?? "untiered";
+    tiers.set(tier, [...(tiers.get(tier) ?? []), s.effective]);
   }
   const rows: MetricRow[] = [...tiers]
     .sort((a, b) => a[0].localeCompare(b[0]))

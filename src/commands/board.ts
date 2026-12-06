@@ -60,7 +60,7 @@ import { notifier } from "../notify/notifier.js";
 import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
-import { answerKey, kept, metricsDrill, metricsTrace, metricsView } from "../board/metrics.js";
+import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView } from "../board/metrics.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -1116,11 +1116,14 @@ export function startBoardWith(
         ? json(200, { ...combine(all, remote, (asked ?? []).filter((n) => !feeds.has(n)), now), t3SignIn: signin?.view() ?? null })
         : json(200, { remote, projects: all.map((h) => projectInfo(h, now)) });
     }
-    if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace") {
+    if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {
       // Read-only: the trace database's own file; the page's item facts (strands merged) come from the checkout and GitHub at most every 5 minutes. A page's answer is kept 20 s (the page asks every 30 s and again on each filter): it is seconds of reading.
       const days = Number(url.searchParams.get("days") ?? "7");
       const programme = url.searchParams.get("programme");
       return json(200, kept(answerKey(url.pathname, url.searchParams), fresh, () => {
+        if (url.pathname === "/api/metrics/control") {
+          return metricsControl(url.searchParams.get("baseline"));
+        }
         if (url.pathname === "/api/metrics/trace") {
           return metricsTrace(url.searchParams.get("thread") ?? "", url.searchParams.get("day"));
         }

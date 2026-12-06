@@ -3,7 +3,7 @@ import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
-import type { Drill, MetricsPageView, TraceView } from "../../src/board/metrics.ts";
+import type { ControlView, Drill, MetricsPageView, TraceView } from "../../src/board/metrics.ts";
 
 export type { InboxData, InboxEntry } from "../../src/board/inbox.ts";
 export type { BoardData, BraidCard, ItemDetail, Lane, CoordinatorInfo, MergeInfo, Need, StartInfo, StrandCard, ThreadRole } from "../../src/board/model.ts";
@@ -15,7 +15,7 @@ export type { AllBoard, ProjectInfo, TaggedCard, TaggedProgramme } from "../../s
 
 export type { Loaded } from "../../src/board/reply.ts";
 export type { DayByRole } from "../../src/trace/stats.ts";
-export type { BraidRow, Drill, MetricsPageView, Marker, Tile, TraceView } from "../../src/board/metrics.ts";
+export type { BraidRow, ControlView, Drill, MetricsPageView, Marker, Tile, TraceView } from "../../src/board/metrics.ts";
 export type { TraceCall } from "../../src/board/metrics-page.ts";
 
 const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
@@ -127,6 +127,9 @@ export const useDrill = (f: { programme: string | null; days: number; provider: 
 /** One thread call by call on one day (null: none asked yet, nothing fetched). */
 export const useTrace = (thread: string | null, day: string | null, tick: Tick): Loaded<TraceView | { readonly note: string }> =>
   useLoad<TraceView | { readonly note: string }>(thread === null ? null : `/api/metrics/trace?thread=${encodeURIComponent(thread)}${day === null ? "" : `&day=${day}`}`, tick);
+/** The Control view: the saved baselines and the comparison with one (null: the first). */
+export const useControl = (baseline: string | null, tick: Tick): Loaded<ControlView> =>
+  useLoad<ControlView>(`/api/metrics/control${baseline === null ? "" : `?baseline=${encodeURIComponent(baseline)}`}`, tick);
 function metricsQuery(f: { programme: string | null; days: number; provider: string | null }): string {
   return `days=${f.days}${f.programme === null ? "" : `&programme=${encodeURIComponent(f.programme)}`}${f.provider === null ? "" : `&provider=${encodeURIComponent(f.provider)}`}`;
 }

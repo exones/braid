@@ -4,6 +4,7 @@ import { metricsHash, metricsRoute, type MetricsRoute } from "../../src/board/ro
 import { useMetrics, type MetricsPageView, type Tick } from "./api.ts";
 import { Braids } from "./MetricsBraids.tsx";
 import { Legend, axisLabel, fmt, niceTicks, roleColour, useTip } from "./MetricsKit.tsx";
+import { ControlTab } from "./MetricsControl.tsx";
 import { TraceTab } from "./MetricsTrace.tsx";
 
 const W = 1000;
@@ -16,6 +17,7 @@ const TABS = [
   ["overview", "Overview"],
   ["braids", "By braid"],
   ["trace", "Thread trace"],
+  ["control", "Control"],
 ] as const;
 
 /** Effective usage per day, stacked by role, with the markers above the bars. */
@@ -145,6 +147,7 @@ export function MetricsBody({ view, route, tick }: { view: MetricsPageView; rout
           <a key={id} href={metricsHash(route.programme, route.days, { ...route, tab: id })} className={`chip ${route.tab === id ? "on" : ""}`} aria-current={route.tab === id ? "page" : undefined}>{name}</a>
         ))}
       </nav>
+      {route.tab !== "control" && (
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
         <label className="flex items-center gap-1.5">
           Programme
@@ -174,16 +177,18 @@ export function MetricsBody({ view, route, tick }: { view: MetricsPageView; rout
           </select>
         </label>
       </div>
+      )}
       {route.tab === "overview" && <Overview view={view} />}
       {route.tab === "braids" && <Braids view={view} route={route} filter={filter} tick={tick} />}
       {route.tab === "trace" && <TraceTab route={route} filter={filter} tick={tick} />}
+      {route.tab === "control" && <ControlTab route={route} tick={tick} />}
     </>
   );
 }
 
 /** The Metrics page. */
 export function MetricsPage({ hash, tick }: { hash: string; tick: Tick }) {
-  const route = metricsRoute(hash) ?? ({ programme: null, days: 7, tab: "overview", compare: false, provider: null, group: null, thread: null, day: null } satisfies MetricsRoute);
+  const route = metricsRoute(hash) ?? ({ programme: null, days: 7, tab: "overview", compare: false, provider: null, group: null, thread: null, day: null, baseline: null } satisfies MetricsRoute);
   const loaded = useMetrics({ programme: route.programme, days: route.days, provider: route.provider, compare: route.compare }, tick);
   return (
     <div className="metrics">
