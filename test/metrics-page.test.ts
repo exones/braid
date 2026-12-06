@@ -198,3 +198,19 @@ test("GET /api/metrics/trace and /drill read the trace database of the braid hom
     }
   }
 });
+
+test("the page-answer cache: a refresh replaces the entry the live ticks read, and an entry expires after 20 s", () => {
+  const { kept, answerKey } = page as unknown as { kept<T>(key: string, fresh: boolean, compute: () => T, now?: number): T; answerKey(path: string, p: URLSearchParams): string };
+  const key = answerKey("/api/metrics", new URLSearchParams("days=7&fresh=1&programme=a"));
+  assert.equal(key, answerKey("/api/metrics", new URLSearchParams("programme=a&days=7")), "fresh is not part of the key");
+  assert.notEqual(key, answerKey("/api/metrics", new URLSearchParams("programme=b&days=7")));
+  let n = 0;
+  const compute = () => ++n;
+  const t = 1_000_000;
+  assert.equal(kept(key, false, compute, t), 1);
+  assert.equal(kept(key, false, compute, t + 5_000), 1, "a live tick within 20 s reads the entry");
+  assert.equal(kept(key, true, compute, t + 6_000), 2, "a refresh computes again");
+  assert.equal(kept(key, false, compute, t + 7_000), 2, "the next live tick reads the refreshed answer, not the old one");
+  assert.equal(kept(key, false, compute, t + 6_000 + 19_999), 2, "still fresh at 19.999 s");
+  assert.equal(kept(key, false, compute, t + 6_000 + 20_000), 3, "expired after 20 s");
+});

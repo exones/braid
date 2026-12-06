@@ -73,3 +73,7 @@ Needs the user: none.
 - not checked: Linux (CI runs it); a hand-off marker or a valve ask on real data (the user's `events` table has too few rows); the page in Safari or on a real phone (390 px viewport emulation only).
 - not checked: touch tooltips (a tap shows one, a tap on the empty chart hides it) on a real touch screen.
 - inferred: "about 1.2x live" for the reacting metric is 0132/E's re-check figure, not re-measured here.
+
+## Review round 1 (PR #505)
+
+- Blocking: the 20 s page-answer cache keyed on the raw query, `fresh=1` included, so a refresh wrote its own entry and the next live tick served the old answer. The key is now the path and the data parameters only (`answerKey` in `src/board/metrics.ts`), so a refresh replaces the entry the live ticks read. Test: `test/metrics-page.test.ts` "the page-answer cache" (fresh is not in the key; a refresh followed by a plain request returns the fresh answer; an entry is read at 19.999 s and expired at 20 s). Gate: `npm run verify -- -Tests` over `metrics-page`, `stats`, `board`: exit 0, 29 tests, 29 pass, 0 fail.

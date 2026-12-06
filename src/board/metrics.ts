@@ -10,6 +10,12 @@ import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf
 export const METRIC_DAYS = [7, 14, 30, 90] as const;
 export const ALL_PROGRAMMES = "all";
 
+/** The cache key of a page request: its path and its data parameters, sorted; `fresh` and anything else that doesn't change the answer is left out, so a refresh and the live ticks share one entry. */
+export function answerKey(path: string, params: URLSearchParams): string {
+  const data = ["programme", "days", "provider", "compare", "group", "thread", "day"].map((k) => [k, params.get(k)] as const).filter(([, v]) => v !== null);
+  return `${path}?${data.map(([k, v]) => `${k}=${v}`).join("&")}`;
+}
+
 const answers = new Map<string, { at: number; value: unknown }>();
 /** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). */
 export function kept<T>(key: string, fresh: boolean, compute: () => T, now: number = Date.now()): T {
