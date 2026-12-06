@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "P5 · 0086: #513 merged; I (#514) then the final PR (PM live check, merges under free mode). P60 · 0141 running. Then 0124 → P54 · 0134 → 0135 → P59 · 0139 → 0125 → 0130 (the user's order, 12-06; each starts at the user's go); #500 waits for the user's merge; inbox sweep due (144)"
+next: "P5 · 0086: #513 merged; I (#514) then the final PR (PM live check, merges under free mode). P60 · 0141 running. Then 0124 → P54 · 0134 → 0135 → P59 · 0139 → 0125 → 0130 (the user's order, 12-06; each starts by itself when a slot frees, its plan forwarded to the user: muddy-candle-u52q B); #500 waits for the user's merge; inbox sweep due (144)"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
+- 2026-12-06: the user answered muddy-candle-u52q B: the PM starts the queued braids in order without a go each (0124 first when 0086 finishes), but forwards each plan to the user for approval.
 - 2026-12-06: the user: "I would place first 124, then 134, then as you proposed". Order after 0086 and 0141: 0124 (Changes know their impact) → P54 · 0134 (Sprinters belong to their programme) → 0135 (Work at the pace of the usage) → P59 · 0139 (Skills diet 2) → 0125 → 0130. Asked whether 0124 starts without a further go when 0086 finishes.
 - 2026-12-06: the user: "Giant window merge". Recorded giant-window-fth3; PM merged #513 (0086/H skills) into the braid branch at 60ff4b01 (67f42386); sent 0086's fresh session (merge #514, then the final PR).
 - 2026-12-06 12:20Z: 0086/I (Docs) PR #514 reviewed and green at f914b697, built on 0086/H, so it waits for the user's merge of #513 (giant-window-fth3). 0086 coordinator wrote a wait hand-off (69885aa9) and opened a fresh-session request: the PM sends the fresh session once #513 merges.
