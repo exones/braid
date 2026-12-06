@@ -8,7 +8,7 @@ import { loadRecord } from "../braids/requests.js";
 import { findRoot, loadBraids } from "../braids/store.js";
 import { METRICS, METRIC_NAMES } from "../trace/metric-list.js";
 import type { Cell, Col, ItemFact, Metric } from "../trace/metrics.js";
-import type { By, Query } from "../trace/stats.js";
+import { threadLabel, type By, type Query } from "../trace/stats.js";
 import { UsageError } from "./braids.js";
 import { k, table } from "./stats-format.js";
 import { itemTimes, prsByItem, span } from "./times.js";
@@ -75,8 +75,8 @@ export function renderMetric(m: Metric): string {
   if (m.note !== null) {
     return `${head}\n  no data: ${m.note.replace(/^no data: /, "")}\n`;
   }
-  const body = table(["", ...m.columns.map((c) => c.label)], m.rows.map((r) => [r.key, ...m.columns.map((c) => cell(r.values[c.id] ?? null, c))]));
-  const notes = m.rows.filter((r) => r.note !== undefined).map((r) => `  ${r.key}: ${r.note}`);
+  const body = table(["", ...m.columns.map((c) => c.label)], m.rows.map((r) => [r.label ?? r.key, ...m.columns.map((c) => cell(r.values[c.id] ?? null, c))]));
+  const notes = m.rows.filter((r) => r.note !== undefined).map((r) => `  ${r.label ?? r.key}: ${r.note}`);
   return `${head}\n${body}${notes.length > 0 ? `\n${notes.join("\n")}` : ""}\n`;
 }
 
@@ -94,5 +94,11 @@ export function runMetrics(req: MetricRequest, deps: MetricDeps = {}): Metric[] 
   const needsItems = chosen.some((m) => m.name === "cost-per-strand" || m.name === "flow");
   const loaded = !needsItems ? { unavailable: "" } : (deps.items ?? loadItemFacts(deps.cwd ?? process.cwd(), deps.gh));
   const ctx = { db: req.db, q: req.q, by: req.by, items: "facts" in loaded ? loaded.facts : null, itemsNote: "unavailable" in loaded ? loaded.unavailable : "", now: req.now };
-  return chosen.map((m) => m.run(ctx));
+  const out = chosen.map((m) => m.run(ctx));
+  if (req.by !== "thread") {
+    return out;
+  }
+  // --by thread: a 64-hex launch id fills a terminal, so a row carries a short label (the thread's title with its id tail); `key` keeps the whole id.
+  const titles = new Map((req.db.prepare("SELECT thread, title FROM threads").all() as unknown as { thread: string; title: string | null }[]).map((t) => [t.thread, t.title]));
+  return out.map((m) => ({ ...m, rows: m.rows.map((r) => (titles.has(r.key) || r.key.length > 24 ? { ...r, label: threadLabel(r.key, titles.get(r.key) ?? null) } : r)) }));
 }

@@ -123,11 +123,11 @@ export function reactingShare(ctx: Ctx): Metric {
     const own = sum(calls.filter((c: EffectiveCall) => c.role === role).map((c) => c.effective));
     const woken = sum(ms.filter((m) => m.row.receiver_role === role).map((m) => m.effective));
     const mine = ms.filter((m) => m.row.receiver_role === role).length;
-    rows.push(own > 0 ? { key: role, values: { messages: mine, woken, own, share: woken / own } } : { key: role, values: { messages: mine, woken, own: 0, share: null }, note: `no ${role} usage in this range` });
+    rows.push(own > 0 ? { key: role, values: { messages: mine, woken, own, share: woken / own } } : { key: role, values: { messages: mine, woken, own: null, share: null }, note: `no ${role} usage in this range` });
   }
   const own = sum(calls.filter((c) => c.role === "pm" || c.role === "coordinator").map((c) => c.effective));
   const woken = sum(ms.filter((m) => m.row.receiver_role === "pm" || m.row.receiver_role === "coordinator").map((m) => m.effective));
-  rows.push(own > 0 ? { key: "both", values: { messages: ms.filter((m) => m.row.receiver_role === "pm" || m.row.receiver_role === "coordinator").length, woken, own, share: woken / own } } : { key: "both", values: { messages: 0, woken, own: 0, share: null }, note: "no pm or coordinator usage in this range" });
+  rows.push(own > 0 ? { key: "both", values: { messages: ms.filter((m) => m.row.receiver_role === "pm" || m.row.receiver_role === "coordinator").length, woken, own, share: woken / own } } : { key: "both", values: { messages: 0, woken, own: null, share: null }, note: "no pm or coordinator usage in this range" });
   return {
     name,
     title,
@@ -198,7 +198,7 @@ export function answersAndForwards(ctx: Ctx): Metric {
   };
 }
 
-const stat = (xs: readonly number[]): Record<string, Cell> => ({ n: xs.length, median: median(xs), mean: xs.length === 0 ? null : sum(xs) / xs.length, total: xs.length === 0 ? null : sum(xs) });
+const stat = (xs: readonly number[]): Record<string, Cell> => ({ n: xs.length === 0 ? null : xs.length, median: median(xs), mean: xs.length === 0 ? null : sum(xs) / xs.length, total: xs.length === 0 ? null : sum(xs) });
 
 /** The spans of pairs: each `open` event to the next `close` event of the same braid and strand (an unclosed one is left out). */
 function pairs(evs: readonly EventRow[], open: string, close: string, until: number): { spans: number[]; unclosed: number } {

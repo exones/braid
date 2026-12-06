@@ -90,9 +90,9 @@ Flow times
                       n  median   mean  total
 launch to PR         51     12m  2h58m   6d7h
 PR to merge          51     43m  1h53m   4d0h
-waiting on the user   0       -      -      -
-CI wait               0       -      -      -
-held                  0       -      -      -
+waiting on the user   -       -      -      -
+CI wait               -       -      -      -
+held                  -       -      -      -
   waiting on the user: no data: no such events in this range (recorded by a braid with the 0132/D hooks installed)
   CI wait: no data: no such events in this range (recorded by a braid with the 0132/D hooks installed)
   held: no data: no such events in this range (recorded by a braid with the 0132/D hooks installed)

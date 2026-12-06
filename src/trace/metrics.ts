@@ -14,6 +14,8 @@ export interface Col {
 export type Cell = number | string | null;
 export interface MetricRow {
   readonly key: string;
+  /** A short form of the key for a table (a thread's title with its id tail); `key` stays whole for `--json`. */
+  readonly label?: string;
   readonly values: Readonly<Record<string, Cell>>;
   /** Why this row has no figure (printed as "no data: ..."), else absent. */
   readonly note?: string;

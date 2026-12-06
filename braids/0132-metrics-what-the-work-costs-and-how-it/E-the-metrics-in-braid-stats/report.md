@@ -15,7 +15,7 @@ Goal item 4 of braid 0132: make the cost and flow metrics routine and trustworth
 
 See Verified. Docs checked: `docs/cli.md`, `docs/decisions.md` (D0132.5), `README.md` and the CLI help in `src/cli.ts` updated; `docs/board.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/braids-format.md`, `docs/roadmap.md`, `docs/npm-distribution.md` unchanged.
 
-Values on the user's data, programme autonomous-dev-machine, 2026-11-29 to 2026-12-06 UTC (full output in `run/metrics-7d.txt`): coordination ratio 2.53x (PM 135.26M, coordinators 158.65M, workers 116.35M); cache hit rate 97.6%; cold re-reads 12.6% of usage (96 calls); context tax 25k per call under 50k context up to 94k per call at 400k and over; cost per merged strand by tier (this range) L, M, S in the output; PM reacting share 38.9%, coordinators 50.6%; burn: Claude seven_day 40% used at 39.4% of the week, 1.02x, projected 101.6%. Flow launch to PR median 12m, PR to merge 43m. Answers, waiting on the user, CI wait, held, hand-off: no data (see Open).
+Values on the user's data, programme autonomous-dev-machine, 2026-11-29 to 2026-12-06 UTC (full output in `run/metrics-7d.txt`): coordination ratio 2.53x (PM 135.26M, coordinators 158.65M, workers 116.35M); cache hit rate 97.6%; cold re-reads 13.0% of usage (96 calls); context tax 25k per call under 50k context up to 97k per call at 400k and over; cost per merged strand by tier (this range) L, M, S in the output; PM reacting share 38.9%, coordinators 50.6%; burn: Claude seven_day 40% used at 39.4% of the week, 1.02x, projected 101.6%. Flow launch to PR median 12m, PR to merge 43m. Answers, waiting on the user, CI wait, held, hand-off: no data, n and totals printed as "-" (see Open).
 
 ## Open
 
@@ -48,3 +48,9 @@ Needs the user: none.
 - assumed: the collects come from the board's ticker; the samples show the cadence, not the process (no board process was matched by name).
 - not checked: `answers`, waiting on the user, CI wait, held and `handoff` on real data (no events yet); the item metrics when `gh` is unavailable beyond the fixture's `unavailable` path; Linux (CI runs it).
 - inferred: the reviewer thread count equals the review count (761 reviewer threads on the machine, mostly inferred from titles).
+
+## Review round 1 (PR #503)
+
+- A missing source printed 0 in `flow` (n and total) and `reacting` (own usage): now null, printed "-" with the no-data note. `run/metrics-7d.txt` regenerated from one run; the figures above are from it.
+- `--metric/--metrics --by thread` now uses the short thread label (title with id tail) in the table, `--json` keeps the whole id (`key`, plus `label`). Tests: `--metric cache|idle-wake --by thread` (table under 100 columns, no 64-hex id, `--json` key whole); the tracing-off and no-database tests now cover `--metric` and `--metrics`.
+- Gate again: `npm run verify -- -Tests` over the same 10 files.

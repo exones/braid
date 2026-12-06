@@ -208,6 +208,8 @@ test("answers against forwards, and the flow times from items and events, with n
   const bare = run("flow", ctxOf(fixture(ROLES, [{ thread: "pm", input: 1 }]).db));
   assert.ok(row(bare, "launch to PR").note?.startsWith("no data"));
   assert.equal(row(bare, "CI wait").values["total"], null);
+  assert.equal(row(bare, "CI wait").values["n"], null);
+  assert.equal(row(bare, "held").values["n"], null);
   assert.ok(row(bare, "CI wait").note?.startsWith("no data"));
 });
 
@@ -254,6 +256,16 @@ test("braid stats --metric and --metrics: tables, --json, an unknown name, and -
   assert.ok(thread.stdout.split("\n").slice(1).every((l) => l.length < 100), thread.stdout);
   assert.match(thread.stdout, /0132\/E worker \(/);
   assert.match(thread.stdout, /mcp:launch:[0-9a-f]{5}…[0-9a-f]{4}/);
+  // --metric --by thread: the same short form in the table, the whole id in --json.
+  for (const name of ["cache", "idle-wake"]) {
+    const t = statsCommand(["--metric", name, "--by", "thread", ...args], deps);
+    assert.equal(t.code, 0, t.stderr);
+    assert.ok(t.stdout.split("\n").slice(2).every((l) => l.length < 100), t.stdout);
+    assert.ok(!t.stdout.includes(long), t.stdout);
+    assert.match(t.stdout, /0132\/E worker \(0e933a\)/);
+    const j = JSON.parse(statsCommand(["--metric", name, "--by", "thread", ...args, "--json"], deps).stdout) as Metric;
+    assert.ok(j.rows.some((r) => r.key === id), name);
+  }
   const json = JSON.parse(statsCommand(["--by", "thread", ...args, "--json"], deps).stdout) as { rows: { key: string; label: string }[] };
   assert.ok(json.rows.some((r) => r.key === id));
 });

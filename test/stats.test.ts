@@ -169,8 +169,14 @@ test("with tracing off or no database, braid stats says so and creates nothing; 
   assert.equal(out.code, 1);
   assert.match(out.stderr, /braid trace on/);
   assert.equal(statsCommand(["sql", "SELECT 1"], { home }).code, 1);
+  for (const flag of [["--metric", "cache"], ["--metrics"]]) {
+    const m = statsCommand(flag, { home, now: NOW });
+    assert.equal(m.code, 1);
+    assert.match(m.stderr, /braid trace on/);
+  }
   writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: join(home, "missing.sqlite"), keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
   assert.match(statsCommand([], { home }).stderr, /no trace database/);
+  assert.match(statsCommand(["--metric", "cache"], { home }).stderr, /no trace database/);
   const view = metricsView(null, 7, join(scratch, "off-too"), NOW);
   assert.equal(view.on, false);
   assert.match(view.note, /braid trace on/);
