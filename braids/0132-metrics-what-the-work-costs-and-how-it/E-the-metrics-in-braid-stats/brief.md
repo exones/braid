@@ -31,17 +31,26 @@ Expected size: about 800 lines in 10 files.
 - A metric whose source is missing for a period prints "no data" with the reason, never zero.
 - Review yield counts what the review record holds; where a review left no count, the review is counted as "unknown yield", not as zero findings.
 
+## Plan
+
+- No schema change (migration 2 stays with 0135). `src/trace/metrics.ts` holds pure functions over the read-only connection; each metric returns rows, or a note "no data: <reason>" when its source is missing (never a zero).
+- Call metrics: coordination ratio (pm + coordinator over worker), cache hit rate (cache read over input + read + writes), cold re-reads (gap past the TTL: 5 min, or 1 h when the call wrote the 1 h tier; cache writes over 50k tokens; their share of usage), context tax (calls and cost per call by context-size bucket), idle-wake (calls after a gap past their TTL: count, cost, by role).
+- Item metrics from an injected item-facts list (tier from the brief label; launch, PR open and merge from `braid times`'s sources; the CLI loads them, a test passes a list): cost per merged strand by tier (an unmerged strand is not counted), flow launch-to-PR and PR-to-merge. Reviews are an item's `reviewer` threads: cost per review; fix rounds = reviews - 1; yield: the review record holds no count, so each review is "unknown yield".
+- Event metrics (`events`, `messages`): communication per role pair and per braid (messages, wake cost priced by the receiver thread's model), the reacting share of PM and coordinator usage, PM answers against forwards, waiting on the user (ask to answer), CI wait (ci-wait durations), held (hold to resume), hand-off effect (20 calls before and after a fresh-session or compaction event), burn rate (limit snapshots: % used against the share of the week gone). Live-check failures: nothing records a live check's result, so "no data" with that reason.
+- `braid stats --metric <name>|--metrics` with the same filters and `--json`; `--by` groups the call metrics. `--by thread` shows the title (else a shortened id); `--json` keeps the full id.
+- Proof: fixture tests (`test/trace-metrics.test.ts`) with hand-computed values and bad cases; live on `~/.braid/trace.sqlite` with the branch build; the board's collect cadence by sampling `braid trace status`.
+
 ## Completion
 
-- [ ] The communication metrics: messages and wake cost per role pair and per braid, the share of PM and coordinator usage spent reacting to messages, PM answers against forwards to the user
+- [x] The communication metrics: messages and wake cost per role pair and per braid, the share of PM and coordinator usage spent reacting to messages, PM answers against forwards to the user
   Proof: fixture tests with hand-computed values; on the user's data for the last 7 days, the figures in report.md, and the PM's reacting share checked by hand with `braid stats sql`.
-- [ ] Each metric of Goal item 4 is computed and printed by `braid stats`, by the filters, with `--json`
+- [x] Each metric of Goal item 4 is computed and printed by `braid stats`, by the filters, with `--json`
   Proof: per metric, a fixture test with a hand-computed expected value; a known bad case per family (a gap just under the TTL is not a cold re-read; a strand not merged doesn't count in cost per merged strand).
-- [ ] On the user's data, the metrics for the last 7 days of programme autonomous-dev-machine are plausible against a manual check
+- [x] On the user's data, the metrics for the last 7 days of programme autonomous-dev-machine are plausible against a manual check
   Proof: report.md lists each metric's value, and for coordination ratio and cache hit rate the same figure computed by `braid stats sql` by hand.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -48,7 +48,7 @@ export function span(from: string | null | undefined, to: string | null | undefi
 }
 
 /** The PRs of item branches by item key; of several for one key, the newest merged one, else the newest opened. */
-function prsByItem(run: GhRunner, root: string): Map<string, Pr> {
+export function prsByItem(run: GhRunner, root: string): Map<string, Pr> {
   const r = run(root, ["pr", "list", "--state", "all", "--limit", "1000", "--json", "number,headRefName,createdAt,mergedAt"]);
   if (r.error !== undefined || r.status !== 0) {
     throw new UsageError(`can't read the PRs from GitHub: ${(r.stderr.trim().split(/\r?\n/)[0] ?? "") || r.error?.message || "gh failed"}`);

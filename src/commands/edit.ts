@@ -9,6 +9,7 @@ import { loadKnownBraids } from "../braids/branches.js";
 import { fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/numbers.js";
 import { loadBraids, type Braid, type Item } from "../braids/store.js";
 import { checkSectionText, setSection, slugify, writeBrief, type BriefFields } from "../braids/write.js";
+import { markNoChange } from "../trace/nochange.js";
 import { normaliseId, openBraidsLine, UsageError } from "./braids.js";
 import type { Said } from "./inbox.js";
 
@@ -343,7 +344,14 @@ export function editItem(root: string, args: readonly string[]): Said {
   const braids = loadBraids(root);
   const { item, strand } = find(braids, positionals[0], "braid edit");
   const warnings: string[] = [];
-  const fields = applyFields(root, fieldsOf(item), values, braids, strand, warnings);
+  const before = fieldsOf(item);
+  const fields = applyFields(root, before, values, braids, strand, warnings);
+  if (JSON.stringify(fields) === JSON.stringify(before)) {
+    // Nothing to write: say so, and the trace records no event for it (0132/K).
+    markNoChange();
+    return { stdout: `Nothing changed in ${item.brief.id}
+`, stderr: warnings.join("") };
+  }
   writeBrief(join(root, item.folder, "brief.md"), `${item.folder}/brief.md`, fields, item.brief.body);
   return { stdout: `Updated ${item.brief.id}\n`, stderr: warnings.join("") };
 }

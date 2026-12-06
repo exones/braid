@@ -96,6 +96,13 @@ export interface EffectiveCall {
   readonly model: string;
   readonly effective: number;
   readonly priced: boolean;
+  /** What the metrics (0132/E) read besides the usage: the thread's programme and title, the call's tokens, context size, gap since the previous call and granularity. */
+  readonly programme: string | null;
+  readonly title: string | null;
+  readonly tokens: CallTokens;
+  readonly context: number;
+  readonly gapMs: number | null;
+  readonly granularity: string;
 }
 
 export interface Read {
@@ -112,11 +119,21 @@ interface CallRow extends CallTokens {
   readonly role: string | null;
   readonly braid: string | null;
   readonly strand: string | null;
+  readonly programme: string | null;
+  readonly title: string | null;
+  readonly context: number;
+  readonly gap_ms: number | null;
+  readonly granularity: string;
+}
+
+/** Every price row of the database. */
+export function loadPrices(db: DatabaseSync): PriceRow[] {
+  return db.prepare("SELECT model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM prices").all() as unknown as PriceRow[];
 }
 
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const prices = db.prepare("SELECT model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM prices").all() as unknown as PriceRow[];
+  const prices = loadPrices(db);
   const where = ["c.at >= ?", "c.at < ?"];
   const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
   if (q.project !== undefined) {
@@ -129,7 +146,7 @@ export function readEffective(db: DatabaseSync, q: Query): Read {
   }
   const rows = db
     .prepare(
-      `SELECT c.at, c.session, c.model, c.thread, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, t.role, t.braid, t.strand
+      `SELECT c.at, c.session, c.model, c.thread, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, c.context, c.gap_ms, c.granularity, t.role, t.braid, t.strand, t.programme, t.title
        FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE ${where.join(" AND ")} ORDER BY c.at`,
     )
     .all(...args) as unknown as CallRow[];
@@ -141,7 +158,7 @@ export function readEffective(db: DatabaseSync, q: Query): Read {
     if (price === null && effective > 0) {
       unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
     }
-    return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null };
+    return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null, programme: r.programme, title: r.title, tokens: r, context: r.context, gapMs: r.gap_ms, granularity: r.granularity };
   });
   return { calls, unpriced: [...unpriced].map(([model, n]) => ({ model, calls: n })).sort((a, b) => b.calls - a.calls) };
 }
@@ -164,6 +181,13 @@ export function keyOf(c: EffectiveCall, by: By): string {
   }
 }
 
+/** A thread for a table: its title (cut) with the id's tail, else the id shortened; a launch thread's id is 64 hex characters. */
+export function threadLabel(id: string, title: string | null): string {
+  const short = id.length > 24 ? `${id.slice(0, 16)}…${id.slice(-4)}` : id;
+  const name = title?.trim() ?? "";
+  return name === "" ? short : `${name.length > 44 ? `${name.slice(0, 43)}…` : name} (${id.slice(-6)})`;
+}
+
 export function localDay(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -171,6 +195,8 @@ export function localDay(ms: number): string {
 
 export interface StatRow {
   readonly key: string;
+  /** A short form of the key for a table (a thread's title, else a shortened id); `key` stays whole for `--json`. */
+  readonly label?: string;
   readonly calls: number;
   readonly effective: number;
   /** Share of the range's total effective usage, 0 to 1. */
@@ -194,11 +220,11 @@ export interface Stats {
 /** Effective usage grouped by one dimension: days in date order, everything else heaviest first. */
 export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: EffectiveCall) => boolean): Stats {
   const read = readEffective(db, q);
-  const groups = new Map<string, { calls: number; effective: number; counted: number }>();
+  const groups = new Map<string, { calls: number; effective: number; counted: number; label?: string }>();
   let effective = 0;
   let counted = 0;
   for (const c of read.calls) {
-    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0 };
+    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { label: threadLabel(c.thread, c.title) } : {}) };
     g.calls += 1;
     g.effective += c.effective;
     if (counts?.(c) === true) {
@@ -208,7 +234,7 @@ export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: Ef
     groups.set(keyOf(c, by), g);
     effective += c.effective;
   }
-  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(counts === undefined ? {} : { counted: g.counted }) }));
+  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(g.label === undefined ? {} : { label: g.label }), ...(counts === undefined ? {} : { counted: g.counted }) }));
   rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
   return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, ...(counts === undefined ? {} : { counted }) };
 }
