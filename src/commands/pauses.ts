@@ -1,5 +1,6 @@
 // `braid pause <number>` and `braid resume <number>`: the coordinator (or the PM) records that a braid waits for a
 // provider's usage window, and clears it. The store is src/braids/pauses.ts; the values come from `braid limits`.
+import { markNoChange } from "../trace/nochange.js";
 import { join } from "node:path";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
@@ -170,6 +171,7 @@ export async function resumeLimitCommand(root: string, args: readonly string[], 
     const braid = braidOf(root, positionals[0], RESUME_USAGE);
     const record = records.find((p) => p.braid === braid);
     if (record === undefined) {
+      markNoChange();
       return `${braid} was not paused; nothing changed\n`;
     }
     if (reasonOf(record) === "hold") {
@@ -212,6 +214,7 @@ export function resumeCommand(root: string, args: readonly string[], options: Pa
     return `${braid} is held, not paused for a limit; --limit leaves the hold (braid resume ${braid} lifts it)\n`;
   }
   if (cleared === null) {
+    markNoChange();
     return `${braid} was not paused; nothing changed\n`;
   }
   const now = options.now ?? new Date();

@@ -4,7 +4,9 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { acceptCommand, brief, git, hasBoxSection, openBoxes, resetGithubMemory, statusCommand, TICKED, world } from "./support/done-fixtures.ts";
+import { acceptCommand, brief, git, hasBoxSection, load, openBoxes, resetGithubMemory, statusCommand, TICKED, world } from "./support/done-fixtures.ts";
+
+const { changedNothing, clearNoChange } = (await load("../../dist/trace/nochange.js")) as { changedNothing: () => boolean; clearNoChange: () => void };
 
 // `braid accept` of stories, braids' final PRs, refusals and the box check. Strands and presets are in done-merge.test.ts.
 
@@ -58,6 +60,21 @@ test("a story accepted before but not merged: a second call with --merge merges 
   assert.equal(out, `0002 is already accepted at ${head}\nmerged PR #6 at ${head}\n`);
   assert.deepEqual(w.merges[0], ["pr", "merge", "6", "--merge", "--match-head-commit", head]);
   assert.equal(lifecycleOf(w, "0002")?.events.length, 1);
+});
+
+test("an accept that merges is a change; a plain repeat accept changes nothing and says so (0132/K)", async () => {
+  const w = world();
+  const head = w.headOf("braid/0002-story");
+  await acceptCommand(w.root, ["0002", "--head", head], w.opts);
+  clearNoChange();
+  resetGithubMemory();
+  await acceptCommand(w.root, ["0002", "--head", head.slice(0, 7)], w.opts);
+  assert.equal(changedNothing(), true, "a repeat accept at the same head records nothing");
+  clearNoChange();
+  resetGithubMemory();
+  await acceptCommand(w.root, ["0002", "--head", head.slice(0, 7), "--merge"], w.opts);
+  assert.equal(w.merges.length, 1);
+  assert.equal(changedNothing(), false, "the merge is a change, so its event is written");
 });
 
 test("a story with --merge and failing checks is refused before anything is recorded", async () => {
