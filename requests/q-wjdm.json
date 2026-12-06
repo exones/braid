@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-06T06:58:44.255Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T07:18:07.561Z",
+      "by": "pm",
+      "text": "A: go: merge #508 at f412aad6. The PM's live check passed (no blocking problem; page equals braid stats; tracing off behaves as before). Merge it now (braid accept with --merge at that head); the date bugs and display points go to a fast-lane fix after the merge.",
+      "reason": "go, because the live check found nothing blocking and the two date bugs are small, isolated and fixed faster in a follow-up than in another braid round, instead of holding the final PR"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T07:18:07.562Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
