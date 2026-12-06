@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-06T21:42:27.735Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T21:43:21.075Z",
+      "by": "pm",
+      "text": "A, with three conditions:\n1. Cold must be honest: measure cold with the kept answer not yet filled (or the timer disabled for the cold runs) and state it in report.md; cold must still reach 10x on its own.\n2. Keep the warming only while someone uses the board (for example a page request in the last few minutes); if that is a small change, do it, otherwise record the always-on cost (40-70 ms per 10 s) in report.md and leave it as a leftover.\n3. The feed-refresh stalls (git, gh, t3 spawns, 0.2-1.6 s) become an inbox leftover naming the measurements, since they slow every board answer, not only Metrics.\nBox wording: \"reopened later, as the board serves it\".",
+      "reason": "count the kept answer, because the user's complaint is what they see when opening the page and that is now 20x, instead of widening scope into the feed refresh or shipping a box marked not met"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T21:43:21.077Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
