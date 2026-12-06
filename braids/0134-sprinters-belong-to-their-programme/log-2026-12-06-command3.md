@@ -5,3 +5,7 @@ Decided: The Sprinters section sits inside the programme's card, under its statu
 ## 2026-12-06 21:32Z checkpoint
 
 checkpoint: Done: mockup docs/design/board-mockups/sprinters.html (+ sprinters.png), plan in the brief. Next: on the user's verdict, the shared programme helper and the non-UI changes, then the section. Open: none.
+
+## 2026-12-06 21:41Z
+
+Decided: The user approved the Sprinters section mockup with one change: "use the 🏃 icon (the sprinter role's sign in thread titles) instead of ⚡ everywhere (panel, details, phone strip; update the mockup to match)". Building it as mocked with 🏃.

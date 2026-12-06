@@ -5,6 +5,8 @@
 import { catBatch, catBatchSync, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { parsePlan, planPath, type Plan } from "../braids/plan.js";
+import { loadReviews } from "../braids/reviews.js";
+import { tieSprinters, type SprinterLink } from "../braids/sprinters.js";
 
 export interface PlanRead {
   readonly slug: string;
@@ -13,6 +15,8 @@ export interface PlanRead {
   readonly plan: Plan | null;
   /** Why the plan can't be shown: `line 4: state is …`; null when it parsed. */
   readonly error: string | null;
+  /** The braids a sprinter of this plan's PM works on with no row in any plan (0134, `tieSprinters`); absent: none. */
+  readonly sprinters?: readonly SprinterLink[];
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -20,8 +24,15 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** The last plans read per root, with the refs and their commits they were read at. */
 const last = new Map<string, { readonly key: string; readonly plans: readonly PlanRead[] }>();
 
-/** The newest plans of every `pm/*` branch of the repository at `root`, slug order; read again only when a tip moved. */
+/**
+ * The newest plans of every `pm/*` branch of the repository at `root`, slug order, with the sprinter braids of each running plan's
+ * PM tied on from the launch records (0134); the plan files are read again only when a tip moved, the records every time.
+ */
 export async function readPlans(root: string): Promise<PlanRead[]> {
+  return tieSprinters(await readPlanFiles(root), loadReviews(root));
+}
+
+async function readPlanFiles(root: string): Promise<PlanRead[]> {
   const refs = await gitAsync(root, REFS);
   if (refs.status !== 0) {
     return [];
@@ -65,8 +76,12 @@ function chooseRefs(stdout: string): Map<string, string> {
   return chosen;
 }
 
-/** `readPlans` for the CLI (`braid pause --programme`, `braid start`): the same plans, read synchronously and not cached. */
+/** `readPlans` for the CLI (`braid pause --programme`, `braid start`): the same plans with their sprinters, read synchronously and not cached. */
 export function readPlansSync(root: string): PlanRead[] {
+  return tieSprinters(readPlanFilesSync(root), loadReviews(root));
+}
+
+function readPlanFilesSync(root: string): PlanRead[] {
   const refs = gitSync(root, REFS);
   if (refs.status !== 0) {
     return [];

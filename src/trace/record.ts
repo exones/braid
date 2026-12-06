@@ -3,6 +3,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { gitSync } from "../braids/gitio.js";
 import { parsePlan, planPath } from "../braids/plan.js";
+import { loadReviews } from "../braids/reviews.js";
+import { sprinterBraids, tieSprinters, type PlanSource } from "../braids/sprinters.js";
 import { braidHome } from "../notify/config.js";
 import { noteFailure, traceOn } from "./config.js";
 import { openTrace } from "./db.js";
@@ -26,22 +28,37 @@ function planRefs(root: string): { slug: string; ref: string }[] {
   return out;
 }
 
-/** Each braid number in a `pm/*` plan, with the plan's programme slug, read from Git; empty when none or unreadable. */
+/**
+ * Each braid number in a `pm/*` plan, with the plan's programme slug, read from Git; then each braid a sprinter of a running plan's
+ * PM works on with no row in any plan (0134, `tieSprinters`). Empty when none or unreadable.
+ */
 export function programmeMap(root: string): Map<string, string> {
-  const map = new Map<string, string>();
+  const plans: PlanSource[] = [];
   for (const { slug, ref } of planRefs(root)) {
     const text = gitSync(root, ["show", `${ref}:${planPath(slug)}`]);
     if (text.status !== 0) {
       continue;
     }
     try {
-      for (const row of parsePlan(text.stdout, planPath(slug)).rows) {
-        if (row.braid !== null && !map.has(row.braid)) {
-          map.set(row.braid, slug);
-        }
-      }
+      plans.push({ slug, plan: parsePlan(text.stdout, planPath(slug)) });
     } catch {
       // an unreadable plan names no braid
+    }
+  }
+  const map = new Map<string, string>();
+  const tied = tieSprinters(plans, loadReviews(root));
+  for (const p of tied) {
+    for (const row of p.plan?.rows ?? []) {
+      if (row.braid !== null && !map.has(row.braid)) {
+        map.set(row.braid, p.slug);
+      }
+    }
+  }
+  for (const p of tied) {
+    for (const braid of sprinterBraids(p)) {
+      if (!map.has(braid)) {
+        map.set(braid, p.slug);
+      }
     }
   }
   return map;

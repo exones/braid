@@ -9,6 +9,7 @@ import type { PlanRead } from "./plans.js";
 import type { T3, T3Runner, T3Waiting } from "./t3.js";
 import { safeText, type Waker } from "./wake.js";
 import { braidOfId, pmThreadOf } from "./waits.js";
+import { planOfBraid } from "../braids/sprinters.js";
 
 import { OPEN_IN_T3 } from "./question-list.js";
 export { OPEN_IN_T3, T3_GROUP } from "./question-list.js";
@@ -24,7 +25,7 @@ export const approvalText = (role: T3Waiting["role"], known: boolean): string =>
 export function whoLine(w: Pick<T3Waiting, "item" | "role">, cards: readonly BraidCard[], plans: readonly PlanRead[] | undefined): string {
   const number = braidOfId(w.item) ?? w.item;
   const card = cards.find((c) => c.id === number);
-  const plan = (plans ?? []).find((p) => p.plan !== null && p.plan.state !== "done" && p.plan.state !== "stopped" && p.plan.rows.some((r) => r.braid === number));
+  const plan = planOfBraid(number, plans, true);
   const braid = `braid ${number}${card === undefined ? "" : ` ${card.title}`}`;
   const role = w.role === "coordinator" ? "coordinator" : `${w.role} of ${w.item}`;
   return [...(plan === undefined ? [] : [`PM of ${plan.slug}`]), braid, role].join(" · ");

@@ -6,6 +6,7 @@
 // programme (`goProgramme`, or the release of its last tagged hold) stamps `programme:<slug>` in `.braid/resumed.json`: from then
 // on the plan's hold reads again only when its `hold:` time is newer, so a stale plan hold never comes back.
 import type { Plan } from "./plan.js";
+import type { PlanSource, SprinterLink } from "./sprinters.js";
 import { editPauses, knownPauses, loadPauses, markResumed, readablePauses, reasonOf, resumedAt, type Holder, type Pause } from "./pauses.js";
 
 /** When a programme's hold was last let go (ms), or 0: the plan fallback reads only a plan hold newer than this. */
@@ -30,15 +31,13 @@ export function planHoldReads(slug: string, plan: Plan, released: Released = non
   return planSaysHeld(plan) && (gone === 0 || (plan.hold !== null && Date.parse(plan.hold.since) > gone));
 }
 
-/** A programme's plan as the holds read it (the board's `PlanRead` fits). */
-export interface PlanSource {
-  readonly slug: string;
-  readonly plan: Plan | null;
-}
+/** A programme's plan as the holds read it (the board's `PlanRead` fits), with its sprinter braids (0134). */
+export type { PlanSource } from "./sprinters.js";
 
-/** The braids of a plan that are still open: rows with a braid that is neither done nor dropped. */
-export function openBraids(plan: Plan): string[] {
-  return plan.rows.flatMap((r) => (r.braid === null || r.state === "done" || r.state === "dropped" ? [] : [r.braid]));
+/** The braids of a plan that are still open: rows with a braid that is neither done nor dropped, then the sprinter braids tied to it (0134). */
+export function openBraids(plan: Plan, sprinters: readonly SprinterLink[] = []): string[] {
+  const rows = plan.rows.flatMap((r) => (r.braid === null || r.state === "done" || r.state === "dropped" ? [] : [r.braid]));
+  return [...rows, ...sprinters.map((s) => s.braid).filter((b) => !rows.includes(b))];
 }
 
 /** Whether a plan file says it is held (`hold:` or `state: held`), and isn't over. */
@@ -61,11 +60,11 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
     }
   }
   const recorded = new Set(pauses.flatMap((p) => (p.programme === undefined ? [] : [p.programme])));
-  for (const { slug, plan } of plans) {
+  for (const { slug, plan, sprinters } of plans) {
     if (plan === null || recorded.has(slug) || !planHoldReads(slug, plan, released)) {
       continue;
     }
-    for (const braid of openBraids(plan)) {
+    for (const braid of openBraids(plan, sprinters)) {
       if (!out.has(braid)) {
         out.set(braid, planHold(slug, plan, braid, now));
       }

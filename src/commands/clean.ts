@@ -142,11 +142,16 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
  * read, everything is kept. A research child ran in its parent's checkout, as did a child whose checkout was recorded as not its own
  * (`kept`) or is its parent thread's: nothing of it is removed, only its record, and the line names the folder kept and why.
  */
-async function reviewThreads(root: string, yes: boolean, id: string, pr: number, head: string | undefined, t3Ok: boolean, run: T3Runner, listed: readonly Worktree[], held: Held, lines: string[]): Promise<void> {
+async function reviewThreads(root: string, yes: boolean, id: string, pr: number, head: string | undefined, mergedAt: string | undefined, now: Date, t3Ok: boolean, run: T3Runner, listed: readonly Worktree[], held: Held, lines: string[]): Promise<void> {
   const records = loadReviews(root).filter((r) => r.id === id);
   const drop: string[] = [];
   for (const r of records) {
     const label = `${id}: ${childRole(r)} thread ${r.thread}`;
+    // A sprinter's record ties its item to the PM's programme, whose Sprinters section shows it "done today" (0134): kept until the day after the merge.
+    if (childRole(r) === "sprinter" && mergedToday(mergedAt, now)) {
+      lines.push(`keep the record of ${label}: PR #${pr} merged today, and the programme's Sprinters section shows it until tomorrow`);
+      continue;
+    }
     if (!t3Ok) {
       lines.push(`skip ${label}: T3 could not be read, so its checkout is kept`);
       continue;
@@ -236,7 +241,17 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
   }
 }
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env): Promise<string> {
+/** Whether a PR merged on the clock's local day (or later); false when GitHub gave no merge time. */
+export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
+  const at = mergedAt === undefined ? Number.NaN : Date.parse(mergedAt);
+  if (Number.isNaN(at)) {
+    return false;
+  }
+  const day = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return day(new Date(at)) >= day(now);
+}
+
+export async function cleanCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   const yes = args.includes("--yes");
   const ids = args.filter((a) => a !== "--yes");
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(ids[0] ?? "0") : null;
@@ -268,7 +283,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
       if (item.card.pr?.state !== "merged") {
         continue;
       }
-      await reviewThreads(root, yes, item.id, item.card.pr.number, item.card.pr.head, w.t3.status.state === "ok", src.t3 ?? runT3, listed, held, lines);
+      await reviewThreads(root, yes, item.id, item.card.pr.number, item.card.pr.head, item.card.pr.mergedAt, now(), w.t3.status.state === "ok", src.t3 ?? runT3, listed, held, lines);
       // A leftover reviewer checkout from before 0039 (`braid start <id> --review`, detached at the PR head) goes with the merged item.
       const revPath = norm(join(worktreesRoot, reviewFolder(number, item.letter)));
       const rev = listed.find((t) => norm(t.path) === revPath);

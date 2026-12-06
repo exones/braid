@@ -67,11 +67,16 @@ function targetOf(b: Json, verb: string): { readonly braid: string } | { readonl
 
 /** The plan of a programme, refused when it isn't there or can't be read. */
 function planOf(plans: readonly PlanRead[], slug: string, verb: string): NonNullable<PlanRead["plan"]> {
-  const plan = plans.find((p) => p.slug === slug)?.plan ?? null;
-  if (plan === null) {
+  return readOf(plans, slug, verb).plan;
+}
+
+/** The read plan of a programme (with its sprinters), refused when it isn't there or can't be read. */
+function readOf(plans: readonly PlanRead[], slug: string, verb: string): PlanRead & { readonly plan: NonNullable<PlanRead["plan"]> } {
+  const read = plans.find((p) => p.slug === slug);
+  if (read === undefined || read.plan === null) {
     throw new UsageError(`${verb}: no readable plan for programme ${slug}`);
   }
-  return plan;
+  return { ...read, plan: read.plan };
 }
 
 /**
@@ -129,11 +134,11 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null };
     }
     const slug = target.programme;
-    const plan = planOf(plans, slug, "Hold");
+    const read = readOf(plans, slug, "Hold");
     if ([...holds.values()].some((p) => p.programme === slug)) {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
     }
-    const open = openBraids(plan);
+    const open = openBraids(read.plan, read.sprinters);
     if (open.length === 0) {
       throw new UsageError(`Hold: programme ${slug} has no open braid to hold`);
     }

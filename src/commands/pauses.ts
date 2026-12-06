@@ -209,7 +209,7 @@ function holdProgrammeCommand(root: string, slug: string, positionals: readonly 
   if (threadShort(thread) === null) {
     throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread}`);
   }
-  const braids = openBraids(read.plan);
+  const braids = openBraids(read.plan, read.sprinters);
   if (braids.length === 0) {
     return `${slug}: no open braid to hold; nothing changed\n`;
   }

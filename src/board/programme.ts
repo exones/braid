@@ -4,6 +4,7 @@
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
 import { planHoldReads } from "../braids/holds.js";
+import { sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
@@ -228,7 +229,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     const lane = r.braid === null ? null : (cards.get(r.braid)?.lane ?? null);
     return { ...r, state: shownState(r, lane), lane };
   });
-  const braids = rows.flatMap((r) => (r.braid === null ? [] : [r.braid]));
+  // The braids it runs: its rows', then those of its PM's sprinters with no row in any plan (0134).
+  const braids = [...rows.flatMap((r) => (r.braid === null ? [] : [r.braid])), ...sprinterBraids(read)];
   const mine = braids.flatMap((n) => {
     const c = cards.get(n);
     return c === undefined ? [] : [c];
