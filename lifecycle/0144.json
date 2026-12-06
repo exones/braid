@@ -1,0 +1,11 @@
+{
+  "id": "0144",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T17:33:15.137Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Af6f2c908-656a-43b7-897d-9463cd862131%3Adelegate-task%3Add7a8a9b-877b-452f-b80b-73ef8cdf41bd",
+      "branch": "braid/0144-an-idle-sprinter-s-card-knows-its-thread"
+    }
+  ]
+}
