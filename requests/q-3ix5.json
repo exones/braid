@@ -1,0 +1,25 @@
+{
+  "code": "q-3ix5",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Usage calibration (plan explained in chat): which way?",
+  "context": "Project: braid, programme autonomous-dev-machine. Follow-up to funny-lantern-h6p9, where the user asked for the plan to be explained.\nPlan: learn how much each kind of token (cache read, fresh input, cache write, output; per model) really moves the provider's usage percentage, instead of assuming list-price ratios. Step 1 is free: fit the existing trace (per-call tokens) against the recorded usage snapshots and report which per-kind weights the data pins down. Step 2 is paid and optional: short controlled runs that each spend mostly one token kind, with braids held and a no-spend run first to measure drift; about 10-20% of a weekly window. The measured weights become a new versioned prices row, so effective usage and 0135's pacing (how fast and how many braids run) use real numbers.",
+  "options": [
+    "A: own experiment braid after 0124; free fit first, paid runs only on your budget approval",
+    "B: free fit only for now; decide paid runs after its result",
+    "C: fold it into 0135 as its first strand"
+  ],
+  "words": "friendly lemon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T14:43:34.324Z",
+      "by": "pm"
+    }
+  ]
+}
