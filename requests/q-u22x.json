@@ -1,0 +1,26 @@
+{
+  "code": "q-u22x",
+  "item": "0134",
+  "kind": "decision",
+  "text": "Approve the Sprinters section mockup of 0134",
+  "context": "**Project:** braid, programme pm/autonomous-dev-machine (P54). **Item:** braid 0134 \"Sprinters belong to their programme\", a `ui` story: the worker drew the board's new Sprinters section on test data and stopped; nothing is built until the user approves the look.\n\n**The mockup** (docs/design/board-mockups/sprinters.html and sprinters.png on branch braid/0134-sprinters-belong-to-their-programme): inside each programme card, under its status line, one collapsed line `Sprinters 3` with an amber \"1 waits for your merge\" when one does. Opened: per sprinter its id, title, a button to open its thread, and its state (waits for your merge, running, done today), in that order. The programme's details repeat the section under the Plan table with one more line each (run time and reviewer, or forward and PR head, or merge time). Phone: the strip line gains \"3, 1 to merge\". A sprinter that still has an interim plan row shows only as its row. Not chosen: a separate Sprinters group next to Working/Held/Finished.\n\n**Points to judge:** the amber merge hint on the collapsed line; the icon: the mockup uses ⚡, while sprinter thread titles already use 🏃 (coordinator recommends 🏃 for one sign per role); the phone strip suffix.\n\n**Unblocks:** the worker builds the section; the non-UI changes go on meanwhile.",
+  "options": [
+    "Approve, icon 🏃",
+    "Approve as drawn",
+    "Change something"
+  ],
+  "words": "wooden candle",
+  "by": "coordinator",
+  "thread": "mcp:9125cc79-db0d-4e05-ba6b-54e088ea4bc2",
+  "to": "pm",
+  "pm": "<id>",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T21:33:50.880Z",
+      "by": "coordinator"
+    }
+  ]
+}
