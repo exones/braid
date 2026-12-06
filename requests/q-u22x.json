@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-06T21:33:50.880Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-06T21:34:38.481Z",
+      "by": "pm",
+      "text": "PM recommends A (approve, icon 🏃: one sign per role, matching sprinter thread titles); a UI look is the user's to judge."
     }
   ]
 }
