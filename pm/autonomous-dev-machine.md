@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "P5 · 0086 waits for the user's merge of #513 (0086/H skills, giant-window-fth3), then I (#514) and the final PR (PM live check, merges under free mode). P60 · 0141 running. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
+next: "P5 · 0086: #513 merged; I (#514) then the final PR (PM live check, merges under free mode). P60 · 0141 running. Then 0135 at the user's go → P54 · 0134 → P59 · 0139 → 0124 → 0125 → 0130; #500 waits for the user's merge; inbox sweep due (144)"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:05Z: 0126: 0126/C merged into its branch (#477); main merged (docs conflicts, both sides kept); final PR #487 at 947c50f6, review and CI running; handover to the PM next. Leftover oowx (a sprinter on an experiment item also gets the experimenter line).
 - 2026-12-05 06:55Z: why sprinters need rows (checked in the code): the board links a braid to its PM only through plan rows (stall and reminder escalation, resume through the PM, forwarded handovers, programme hold). PM slip: 0133's brief lacked the PM-run line, so its handover --to pm would fail; sent the sprinter the ## Autonomy section to add. Idea for braid launch --role sprinter to check both.
 - 2026-12-05 06:45Z: the user: sprinters get rows in the plan too, so they show under the programme. P53 · 0133 (Live checks in a clean subagent) added, running; every later sprinter gets its row at launch.
+- 2026-12-06: the user: "Giant window merge". Recorded giant-window-fth3; PM merged #513 (0086/H skills) into the braid branch at 60ff4b01 (67f42386); sent 0086's fresh session (merge #514, then the final PR).
 - 2026-12-06 12:20Z: 0086/I (Docs) PR #514 reviewed and green at f914b697, built on 0086/H, so it waits for the user's merge of #513 (giant-window-fth3). 0086 coordinator wrote a wait hand-off (69885aa9) and opened a fresh-session request: the PM sends the fresh session once #513 merges.
 - 2026-12-06 12:30Z: #509 (0140) live check passed (six fixes live; factor fault reproduced on main and fixed); PM merged it under free mode (b92dc47a), answered brown-guitar-nwrt A, installed, cleaned. Leftovers idea 8e2n (Codex range with data 0.00%, duplicate titles, wording). Checker found the board freezing for minutes during its in-process collect: sent to 0141 to measure and fix if it is part of what the user sees. 0141 may now change the metrics files.
 - 2026-12-06 12:00Z: P60 is 0141 (Metrics page opens ten times faster), one story tier M, experiment label; PM approved its plan (shiny-ladder-uabm): measured before/after cold and warm, ≥10x per case, numbers identical, no schema change. Phase 1 measures now; code waits for #509.
