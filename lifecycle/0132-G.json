@@ -1,0 +1,11 @@
+{
+  "id": "0132/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T05:25:48.538Z",
+      "thread": "mcp:launch:9f3a42b6a0dead8bbc1d7e28235d281055ffcec2f23426c0dca231a3940e933a",
+      "branch": "braid/0132/G-baselines-and-the-control-view"
+    }
+  ]
+}
