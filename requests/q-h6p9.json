@@ -1,0 +1,25 @@
+{
+  "code": "q-h6p9",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Usage calibration: measure how each token kind moves the provider's usage, as its own experiment braid?",
+  "context": "Project: braid, programme autonomous-dev-machine.\nGoal (the user's words): see how usage moves and adjust the pace or the number of running braids accordingly, taking into account cached vs uncached tokens and output tokens; probably via experimental runs.\nToday: effective usage weights token kinds by list-price ratios (cache read 0.1, cache write 1.25/2, output 5, Opus x5/3). The only real-world check is one overall factor (~0.057 points per million effective units) from 3 stretches; nothing separates the token kinds.\nProposal: step 1 (free) regress the provider's usage % deltas on per-kind tokens from the existing trace (~106k calls, ~80 limit snapshots); it reports which weights it can't pin down. Step 2 (paid, ~10-20% of a weekly window, about half a day with all braids held) runs controlled single-kind spends per model, with an A/A no-spend run first. Result: a new versioned prices row that effective usage, --window and 0135's pacing use.\nUnblocks: the start of the calibration work and 0135's pacing design.",
+  "options": [
+    "A: experiment braid after 0124, before 0134/0135; paid runs wait for budget approval",
+    "B: only the free fit on existing trace data now; decide paid runs later",
+    "C: first strand inside 0135 (Work at the pace of the usage)"
+  ],
+  "words": "funny lantern",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T14:37:42.735Z",
+      "by": "pm"
+    }
+  ]
+}
