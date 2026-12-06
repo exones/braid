@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "P48 · 0124 planning (coordinator mcp:655c0040-27fd-4c61-a8a0-80617c19aec2; its plan goes to the user). P60 · 0141 running. Then P54 · 0134 → 0135 → P59 · 0139 → 0125 → 0130 (each starts by itself, plan to the user); calibration question friendly-lemon-3ix5 open; #500 waits for the user; inbox sweep due"
+next: "P54 · 0134 planning (coordinator mcp:9125cc79-db0d-4e05-ba6b-54e088ea4bc2; its plan goes to the user). P60 · 0141 PR #521 in review. Then 0135 → P59 · 0139 → 0125 → 0130 (each starts by itself, plan to the user); calibration question friendly-lemon-3ix5 open; #500 waits for the user; inbox sweep due (147)"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -58,13 +58,13 @@ rows:
   - P45 | 0104 | Fast fixes and bounded threads | done
   - P46 | 0011 | Parallel independent strands | planned
   - P47 | 0115 | The board paces work to the weekly usage limit | dropped
-  - P48 | 0124 | Changes know their impact | running
+  - P48 | 0124 | Changes know their impact | done
   - P49 | 0126 | Experiment runner skill (braid-experimenter) | done
   - P50 | 0125 | Autonomy at every level | planned
   - P51 | 0130 | Planning and Moved statuses | planned
   - P52 | 0132 | Metrics: what the work costs and how it flows | done
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
-  - P54 | 0134 | Sprinters belong to their programme | planned
+  - P54 | 0134 | Sprinters belong to their programme | running
   - P55 | 0135 | Work at the pace of the usage | running
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
   - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-06 (real UTC): P48 · 0124 done: the user merged #525 at ee898f74 (jolly-spoon-4uji, 80778e0a); installed, cleaned; skill news to the SFIL PM and 0141. P54 · 0134 started (coordinator mcp:9125cc79-db0d-4e05-ba6b-54e088ea4bc2), plan to the user. Claude weekly 46% left.
 - 2026-12-06 (real UTC): P48 · 0124 final PR #525 at 1f83c91c: live check PASS with notes (braid check cases, skills rules 1-7 placed once, AGENTS.md passes docs/agents-md.md, gate 1373/0 fail); notes in an inbox idea; handover fresh-pillow-ohhg forwarded to the user (skills, AGENTS.md: their merge).
 - 2026-12-06 (real UTC): P63 · 0144 #522 merged by the PM under free mode (34a0757c), installed, checked on the real signed-in board: no coordinator warnings and every coordinator card has its link (everix4 24, agento 8, incl. finished sprinter 0061).
 - 2026-12-06 (real UTC): 0124/B (skills) merged into the braid branch (#523, 1000361). 0124/C (docs, AGENTS.md checklist page) running; then the final PR (the user's merge: skills and AGENTS.md).
