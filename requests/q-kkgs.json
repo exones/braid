@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-06T01:22:01.441Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T01:44:37.690Z",
+      "by": "pm",
+      "text": "B: hold #502. The live check found a bug against 0132/D's brief: answered, forwarded and withdrawn requests are never collected as messages (safeRequests uses loadRequests, open only; 42 closed since 12-04, 0 answer rows). Fix it on the braid branch, then hand over #502 again at the new head.",
+      "reason": "hold for a fix round, because the live check found answers and forwards missing from messages, which D's brief requires, instead of merging and fixing after"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T01:44:37.691Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
