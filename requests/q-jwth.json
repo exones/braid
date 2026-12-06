@@ -1,0 +1,21 @@
+{
+  "code": "q-jwth",
+  "item": "0124",
+  "kind": "plan",
+  "text": "What should change in the plan of 0124 (Changes know their impact)?",
+  "context": "Project braid, programme autonomous dev machine, row P48. Braid 0124 (Changes know their impact): the user answered the plan request fresh-blanket-su0d with \"B. Change something\", without saying what. The plan (three strands: 0124/A braid check asks every report for its Impact; 0124/B the skills; 0124/C docs and the AGENTS.md checklist page) is amended once the change is known, then asked for approval again. Open question still in it: braid check rejects or only warns on a missing Impact section (recommended: rejects).",
+  "words": "fancy dolphin",
+  "by": "coordinator",
+  "thread": "mcp:655c0040-27fd-4c61-a8a0-80617c19aec2",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T17:09:49.994Z",
+      "by": "coordinator"
+    }
+  ]
+}
