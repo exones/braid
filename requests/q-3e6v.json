@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-06T16:33:42.601Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T16:34:22.458Z",
+      "by": "user",
+      "text": "Released: the PM removed the planning worktree fast-prog-go; the branch is free at 4fbb51e7."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T16:34:22.459Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
