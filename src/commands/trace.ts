@@ -12,12 +12,14 @@ import { collectMessages } from "../trace/messages.js";
 import { snapshotLimits } from "../trace/snapshots.js";
 import { tieProgrammes } from "../trace/record.js";
 import { DEFAULT_KEEP_DAYS, defaultDbPath, noteFailure, readFailures, readTrace, traceFile, traceOn, writeTrace } from "../trace/config.js";
+import { insertEvent } from "../trace/events.js";
 import { ALLOWED_COLUMNS, openTrace, SCHEMA_VERSION, TraceError } from "../trace/db.js";
 import { parseSince } from "../usage/transcripts.js";
 import { UsageError } from "./braids.js";
 import { parse, str } from "./edit.js";
 
-const USAGE = "usage: braid trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] [--quiet]";
+const USAGE = "usage: braid trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] [--quiet] | mark \"<label>\" [--programme <slug>] [--at <iso>]";
+export const MARK_MAX = 60;
 
 export interface TraceDeps {
   readonly home?: string;
@@ -85,6 +87,34 @@ export async function traceCommand(args: readonly string[], deps: TraceDeps = {}
       throw new UsageError(USAGE);
     }
     return ok(status(home));
+  }
+  if (sub === "mark") {
+    // A marker for the Metrics page's chart ("size valve on"): an event whose kind is `mark:<label>`. The label is the user's own words, one line, short.
+    const { positionals, values } = parse("braid trace mark", rest, { programme: { type: "string" }, at: { type: "string" } });
+    const label = (positionals[0] ?? "").trim();
+    if (positionals.length !== 1 || label === "" || /[\r\n]/.test(label)) {
+      throw new UsageError(USAGE);
+    }
+    if (label.length > MARK_MAX) {
+      throw new UsageError(`the label is at most ${MARK_MAX} characters (it is a marker name, not a note); got ${label.length}`);
+    }
+    const atText = str(values, "at");
+    const at = atText === undefined ? now : new Date(atText);
+    if (Number.isNaN(at.getTime())) {
+      throw new UsageError(`--at needs an ISO time; got: ${atText ?? ""}`);
+    }
+    const config = traceOn(home);
+    if (config === null) {
+      return { stdout: "", stderr: "Tracing is off: no marker written (braid trace on turns it on).\n", code: 1 };
+    }
+    const db = openTrace(config.path, now);
+    try {
+      insertEvent(db, { at: at.getTime(), kind: `mark:${label}`, programme: str(values, "programme") ?? null, exitCode: 0 });
+    } finally {
+      db.close();
+    }
+    return ok(`Marked ${iso(at.getTime())}: ${label}
+`);
   }
   if (sub === "collect") {
     const { positionals, values } = parse("braid trace collect", rest, { since: { type: "string" }, quiet: { type: "boolean" } });

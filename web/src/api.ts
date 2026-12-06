@@ -3,7 +3,7 @@ import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
-import type { MetricsView } from "../../src/trace/stats.ts";
+import type { Drill, MetricsPageView, TraceView } from "../../src/board/metrics.ts";
 
 export type { InboxData, InboxEntry } from "../../src/board/inbox.ts";
 export type { BoardData, BraidCard, ItemDetail, Lane, CoordinatorInfo, MergeInfo, Need, StartInfo, StrandCard, ThreadRole } from "../../src/board/model.ts";
@@ -14,7 +14,9 @@ export type { SignInView } from "../../src/t3/words.ts";
 export type { AllBoard, ProjectInfo, TaggedCard, TaggedProgramme } from "../../src/board/combined.ts";
 
 export type { Loaded } from "../../src/board/reply.ts";
-export type { MetricsView, DayByRole } from "../../src/trace/stats.ts";
+export type { DayByRole } from "../../src/trace/stats.ts";
+export type { BraidRow, Drill, MetricsPageView, Marker, Tile, TraceView } from "../../src/board/metrics.ts";
+export type { TraceCall } from "../../src/board/metrics-page.ts";
 
 const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
@@ -116,9 +118,18 @@ function useLoad<T>(url: string | null, tick: Tick): Loaded<T> {
 
 /** The combined board of every project served; the page filters it by the address's `?projects=`. */
 export const useAll = (tick: Tick): Loaded<AllBoard> => useLoad<AllBoard>("/api/all", tick);
-/** The Metrics page's data: effective usage per day by role for a programme (null: the most recently active one) over the last `days` days. */
-export const useMetrics = (programme: string | null, days: number, tick: Tick): Loaded<MetricsView> =>
-  useLoad<MetricsView>(`/api/metrics?days=${days}${programme === null ? "" : `&programme=${encodeURIComponent(programme)}`}`, tick);
+/** The Metrics page's Overview and By braid data: a programme (null: the most recently active one) over the last `days` days, one provider or all, optionally with the tiles of the range before. */
+export const useMetrics = (f: { programme: string | null; days: number; provider: string | null; compare: boolean }, tick: Tick): Loaded<MetricsPageView> =>
+  useLoad<MetricsPageView>(`/api/metrics?${metricsQuery(f)}${f.compare ? "&compare=1" : ""}`, tick);
+/** A By braid row opened (or, with no group, the heaviest threads of the range). */
+export const useDrill = (f: { programme: string | null; days: number; provider: string | null }, group: string | null, tick: Tick, enabled = true): Loaded<Drill> =>
+  useLoad<Drill>(!enabled ? null : `/api/metrics/drill?${metricsQuery(f)}${group === null ? "" : `&group=${encodeURIComponent(group)}`}`, tick);
+/** One thread call by call on one day (null: none asked yet, nothing fetched). */
+export const useTrace = (thread: string | null, day: string | null, tick: Tick): Loaded<TraceView | { readonly note: string }> =>
+  useLoad<TraceView | { readonly note: string }>(thread === null ? null : `/api/metrics/trace?thread=${encodeURIComponent(thread)}${day === null ? "" : `&day=${day}`}`, tick);
+function metricsQuery(f: { programme: string | null; days: number; provider: string | null }): string {
+  return `days=${f.days}${f.programme === null ? "" : `&programme=${encodeURIComponent(f.programme)}`}${f.provider === null ? "" : `&provider=${encodeURIComponent(f.provider)}`}`;
+}
 /** One item; with no `project` (an address naming a project that isn't served) nothing is fetched. */
 export const useItem = (id: string, project: string | null, tick: Tick): Loaded<ItemDetail> =>
   useLoad<ItemDetail>(project === null ? null : `/api/item?project=${encodeURIComponent(project)}&id=${encodeURIComponent(id)}`, tick);

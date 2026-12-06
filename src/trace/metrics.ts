@@ -59,6 +59,9 @@ export const COLD_WRITE_TOKENS = 50_000;
 
 const noData = (name: string, title: string, how: string, why: string): Metric => ({ name, title, columns: [], rows: [], note: why, how });
 
+/** A call after a gap past its cache TTL that wrote a context over the threshold: a cold re-read. */
+export const isCold = (c: EffectiveCall): boolean => c.gapMs !== null && c.gapMs > ttlOf(c) && c.tokens.cache_write_5m + c.tokens.cache_write_1h > COLD_WRITE_TOKENS;
+
 /** The TTL a call's cache is read against: 1 hour when the call wrote the 1-hour tier, else 5 minutes. */
 export const ttlOf = (c: EffectiveCall): number => (c.tokens.cache_write_1h > 0 ? TTL_1H_MS : TTL_5M_MS);
 
@@ -169,7 +172,7 @@ export function coldRereads(ctx: Ctx): Metric {
   }
   const rows: MetricRow[] = [];
   for (const [key, cs] of grouped(read.calls, ctx.by)) {
-    const cold = cs.filter((c) => c.gapMs !== null && c.gapMs > ttlOf(c) && c.tokens.cache_write_5m + c.tokens.cache_write_1h > COLD_WRITE_TOKENS);
+    const cold = cs.filter(isCold);
     const total = sum(cs.map((c) => c.effective));
     rows.push({ key, values: { calls: cs.length, cold: cold.length, effective: sum(cold.map((c) => c.effective)), share: total > 0 ? sum(cold.map((c) => c.effective)) / total : null } });
   }
