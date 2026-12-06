@@ -8,7 +8,7 @@ import type { BoardData, Lane, Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
 import type { LongTurn } from "../board/long.js";
 import { ESCALATED_WORDS, FORWARDED_WORDS } from "../board/pm.js";
-import type { Forward } from "../board/programme.js";
+import { livePm, type Forward } from "../board/programme.js";
 
 export interface Push {
   /** What makes this need distinct: a need whose key was sent is not sent again. */
@@ -241,10 +241,10 @@ function pushOf(repo: string, id: string, title: string, lane: Lane, need: Need 
 export function pushesOf(board: BoardData): Push[] {
   const out: Push[] = [];
   const merges = new Map<string, { link: string | null; items: Forward[] }>();
-  const running = new Set((board.programmes ?? []).filter((p) => p.section !== null).map((p) => p.slug));
+  const running = new Set((board.programmes ?? []).filter(livePm).map((p) => p.slug));
   // A programme's own pushes: the PM's request on it, else its stall; what the PM forwarded from its braids. Done and stopped ones push nothing.
   for (const p of board.programmes ?? []) {
-    if (p.section === null) {
+    if (!livePm(p)) {
       continue;
     }
     for (const need of [...p.asks, ...(p.need?.kind === "stalled" ? [p.need] : [])]) {

@@ -21,7 +21,7 @@ import { McpError, type McpClient } from "../t3mcp/client.js";
 import { readT3Usage, stable, t3DbPath, type T3Thread } from "../usage/t3db.js";
 import { readLimits } from "../braids/limits.js";
 import type { BoardData, BraidCard, Signals } from "./model.js";
-import { checkerOf, type Programme } from "./programme.js";
+import { checkerOf, livePm, type Programme } from "./programme.js";
 import { readBrokeNow, writeBroke } from "./signals.js";
 import type { T3, T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -253,10 +253,10 @@ export function watched(board: BoardData, t3: T3, sig: Signals, usage: UsageOf |
     const unsafe = (requests: boolean) => coordinatorUnsafe(card, c.id, t3, sig, requests);
     out.push({ kind: "coordinator", who: card.id, thread: c.id, programme: card.programme, ref: null, items: t3.sizes?.get(c.id) ?? null, usage: usage?.(c.id) ?? null, unsafe: { size: unsafe(true), cache: unsafe(false), restart: unsafe(false) } });
   }
-  const only = board.programmes.filter((p) => p.section !== null).length === 1;
+  const only = board.programmes.filter(livePm).length === 1;
   for (const p of board.programmes) {
     const thread = p.thread;
-    if (p.section === null || thread === null || !live(thread)) {
+    if (!livePm(p) || thread === null || !live(thread)) {
       continue;
     }
     const unsafe = (requests: boolean) => pmUnsafe(p, thread, t3, only, requests);
