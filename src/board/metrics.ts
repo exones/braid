@@ -84,16 +84,19 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
 }
 
 let warmedFor: string | null = null;
+let startedWarm = false;
 /** The key of the request the page makes first: `/api/metrics?days=7`. */
 const DEFAULT_KEY = answerKey("/api/metrics", new URLSearchParams("days=7"));
 const ANSWER_REFRESH_MS = 10_000;
 
 /** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) while the page is in use (a request in the last 5 minutes), when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
 export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
-  // Nobody has asked for a page in the last 5 minutes (or since the board started): nothing is read for it, the next request pays as a cold one.
-  if (now.getTime() - usedAt >= IN_USE_MS) {
+  // The first tick after the board starts reads the calibration and the default range once, as before anyone asks. After that nothing is read while nobody has asked for a page in the last 5 minutes: the next request pays for it.
+  const inUse = now.getTime() - usedAt < IN_USE_MS;
+  if (!inUse && startedWarm) {
     return;
   }
+  startedWarm = true;
   try {
     reading(home, () => undefined, (db) => {
       const fingerprint = dataFingerprint(db);
@@ -108,10 +111,10 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
       });
       warmedFor = fingerprint;
     });
-    // The answer to the page's own first request is kept ready (refreshed after 10 s of a 20 s life), so an open or a reload finds it, however busy the loop is with the board's other work.
+    // The answer to the page's own first request is kept ready while the page is in use (refreshed after 10 s of a 20 s life), so an open or a reload finds it, however busy the loop is with the board's other work. Before the first request nothing is kept: the first open computes its answer.
     const nowMs = now.getTime();
     const had = answers.get(DEFAULT_KEY);
-    if (had === undefined || nowMs - had.at >= ANSWER_REFRESH_MS) {
+    if (inUse && (had === undefined || nowMs - had.at >= ANSWER_REFRESH_MS)) {
       kept(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false }), nowMs);
     }
   } catch {

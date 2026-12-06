@@ -33,3 +33,7 @@ Measured: The warm open of the earlier build (9c60b12d) was 6.2x in a 10-run mat
 ## 2026-12-06 21:31Z
 
 Measured: Final matrix at 8fc3bbdd (warm timer now also keeps the answer to /api/metrics?days=7 ready; run/warm10-final.jsonl, 10 runs per side, A has 9; machine load 14-98%). Medians ms, A / A2 / B: cold-open 6789 / 8757 / 528 (15.3x pooled), warm-open 2516 / 2395 / 126 (20.0x), switch-days 17456 / 13682 / 660 (22.0x), switch-prog 18165 / 15275 / 383 (41.3x). Ranges of B and base do not overlap; A/A spread 5-29%. Verdict: 10x met in all four cases. Equality at this head: 26 answers, 0 differences; known bad case 94; tiles-vs-stats ok (run/equal-final.txt).
+
+## 2026-12-06 21:45Z
+
+Decided: The PM's answer thirsty-potato-7ij6 (option A): warm means 'reopened later, as the board serves it', so the answer the board keeps ready counts as warm (the brief's After box and Already decided said 'past the 20 s answer cache'). Conditions: cold is measured with the kept answer not yet filled and must reach 10x on its own, and the default answer is kept ready only while the page is in use (a request in the last 5 minutes). Applied to the brief; the code gates the warm timer on use.
