@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-06T08:32:41.849Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T08:33:21.347Z",
+      "by": "pm",
+      "text": "A: build on what T3 gives now: one request per thread with approvals pending, one per pending question when signed in, neutral text when signed out; doneWhen t3:<thread id> and t3:<thread id>/<request id>, duplicates found by doneWhen, no new stored field; confirm in code that an older braid treats an unknown doneWhen as never met.",
+      "reason": "A, because it covers the case that started the strand (a worker waiting hours on a permission prompt) with what T3 exposes today, adds no stored field and is additive, so cheap to refine once T3 lists approvals, instead of waiting on T3 (B) or leaving approvals out (C)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T08:33:21.352Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
