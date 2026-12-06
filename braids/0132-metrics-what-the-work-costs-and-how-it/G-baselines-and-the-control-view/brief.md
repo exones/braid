@@ -27,15 +27,24 @@ Expected size: about 600 lines in 8 files.
 
 ## Completion
 
-- [ ] A baseline is saved and compared with a later period, each metric with its ranges and a verdict
+- [x] A baseline is saved and compared with a later period, each metric with its ranges and a verdict
   Proof: a fixture with a clear change gives "better"; a baseline compared with itself gives "can't decide" on every metric (the known bad case); a comparison of 7 days against 3 says the periods differ.
-- [ ] The Control view shows the comparison on the user's data
+- [x] The Control view shows the comparison on the user's data
   Proof: final screen in report.md, its verdicts equal to `braid stats compare`.
-- [ ] Existing trace data is untouched: with no schema change the trace schema version stays 1; with migration 2 every existing row is kept
+- [x] Existing trace data is untouched: with no schema change the trace schema version stays 1; with migration 2 every existing row is kept
   Proof: no schema change: `SCHEMA_VERSION` unchanged and a test reads a fixture database at version 1; migration 2: a test migrates a fixture database at version 1 and compares row counts per table.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Storage, no schema change: baselines live in `~/.braid/baselines.json` (name, scope programme/project, since, until, created), next to `trace.json`. The trace schema version stays 1; saving a baseline never touches the database. Retention (180 days) can prune a baseline's calls: `compare` says so when the baseline's days have no calls.
+- `src/trace/compare.ts`: a daily series per metric (effective usage, coordination ratio, cold re-read share, cache hit rate, usage per merged strand) for a period, from the same calls the metrics read. Verdict per metric: the median and range of the daily values on each side; better/worse only when ranges don't overlap, the difference of medians exceeds the baseline's own day spread (max - min) and 5% of the baseline median; else can't decide. Fewer than 5 days with a value on a side, or periods that aren't like for like (day count, programme/project scope), give can't decide with the reason; weekday mix is named.
+- `braid stats baseline save|list|delete`, `braid stats compare <name> [--since --until]` (default: the last N days, N = the baseline's day count), `--json`.
+- Board: `/api/metrics/control`, a Control tab on the Metrics page following mockup section 4 (range rows per metric, medians, verdict).
+- The PM's two notes: `--window` states when its range starts before the current window began; calibration quartiles are weighted by the usage of each stretch.
+- Proof: tests with a fixture db (clear change = better; baseline against itself = can't decide on every metric; 7 vs 3 days = periods differ), trace version stays 1; real-data run on a VACUUM INTO copy of the user's database.

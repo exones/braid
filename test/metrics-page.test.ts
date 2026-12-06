@@ -167,8 +167,8 @@ test("braid trace mark writes a marker the chart shows on its day; a long label,
 });
 
 test("the Metrics address carries the view and its filters and reads back whole", () => {
-  assert.deepEqual(route.metricsRoute("#/metrics"), { programme: null, days: 7, tab: "overview", compare: false, provider: null, group: null, thread: null, day: null });
-  const more = { tab: "trace", compare: true, provider: "cursor", group: "0001", thread: "claude:abc", day: "2026-12-04" };
+  assert.deepEqual(route.metricsRoute("#/metrics"), { programme: null, days: 7, tab: "overview", compare: false, provider: null, group: null, thread: null, day: null, baseline: null });
+  const more = { tab: "control", compare: true, provider: "cursor", group: "0001", thread: "claude:abc", day: "2026-12-04", baseline: "7 days before the valve" };
   const hash = route.metricsHash("a b", 30, more);
   assert.deepEqual(route.metricsRoute(hash), { programme: "a b", days: 30, ...more });
   assert.equal(route.metricsHash(null, 7, { tab: "overview", compare: false }), "#/metrics");

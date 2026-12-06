@@ -3,7 +3,7 @@
 // (percent gained per unit of effective usage the database saw in it). A stretch where the percentage rose with no usage
 // seen is excluded (not fitted) and its percent is the *unseen share*: usage the database can't see (another machine on the
 // account, a provider it doesn't read). A stretch where the percentage fell (a reset) is excluded too. The factor is
-// sum(percent) over sum(usage) of the kept stretches; its spread is the quartiles of the stretches' own factors, and the
+// sum(percent) over sum(usage) of the kept stretches; its spread is the quartiles of the stretches' own factors, each weighted by the usage it saw (a short stretch counts little), and the
 // number of stretches it rests on is reported with it.
 import type { DatabaseSync } from "node:sqlite";
 import { SCOPED_WINDOWS } from "../braids/limits.js";
@@ -48,11 +48,27 @@ const weekly = (window: string): boolean => /^seven_day/.test(window);
 /** The reset period a point belongs to: its reset time to the 5 minute, so jitter in `resetsAt` does not split a period. */
 const period = (p: Point): number => (p.resetsAt === null ? -1 : Math.round(p.resetsAt / 300_000));
 
-const quantile = (sorted: readonly number[], q: number): number => {
-  const i = (sorted.length - 1) * q;
-  const lo = Math.floor(i);
-  const hi = Math.ceil(i);
-  return (sorted[lo] ?? 0) + ((sorted[hi] ?? 0) - (sorted[lo] ?? 0)) * (i - lo);
+/** The q-quantile of values weighted by `weight` (each value sits at the middle of its share of the total weight, between neighbours interpolated). A short stretch has a noisy factor and little weight, so it can't pull the spread away from the point. */
+const quantile = (sorted: readonly { readonly value: number; readonly weight: number }[], q: number): number => {
+  const total = sorted.reduce((s, x) => s + x.weight, 0);
+  let cum = 0;
+  const at = sorted.map((x) => {
+    const pos = (cum + x.weight / 2) / total;
+    cum += x.weight;
+    return { pos, value: x.value };
+  });
+  const first = at[0] as { pos: number; value: number };
+  if (q <= first.pos) {
+    return first.value;
+  }
+  for (let i = 1; i < at.length; i++) {
+    const a = at[i - 1] as { pos: number; value: number };
+    const b = at[i] as { pos: number; value: number };
+    if (q <= b.pos) {
+      return a.value + ((b.value - a.value) * (q - a.pos)) / (b.pos - a.pos);
+    }
+  }
+  return (at[at.length - 1] as { value: number }).value;
 };
 
 /** The calibration of one window from its snapshots and the usage the database saw; both lists in any order. */
@@ -116,7 +132,7 @@ export function calibrate(provider: string, window: string, points: readonly Poi
   }
   const totalPct = factors.reduce((s, f) => s + f.pct, 0);
   const totalUsed = factors.reduce((s, f) => s + f.used, 0);
-  const own = factors.map((f) => f.pct / f.used).sort((a, b) => a - b);
+  const own = factors.map((f) => ({ value: f.pct / f.used, weight: f.used })).sort((a, b) => a.value - b.value);
   const base = { provider, window, stretches: factors.length, snapshots: points.length, excluded: { noUsage, fell }, unseenShare: gainedPct > 0 ? unseenPct / gainedPct : null };
   if (factors.length < MIN_STRETCHES) {
     return { ...base, factor: null, low: null, high: null, note: `${factors.length} usable stretch${factors.length === 1 ? "" : "es"} between snapshots (needs ${MIN_STRETCHES}); the percentage has changed too rarely, or with no usage seen` };

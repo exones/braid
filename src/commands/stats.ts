@@ -7,14 +7,15 @@ import { traceOn } from "../trace/config.js";
 import { BY, computeStats, openReadOnly, type By, type Stats } from "../trace/stats.js";
 import { parseSince } from "../usage/transcripts.js";
 import { UsageError } from "./braids.js";
+import { baselineCommand, BASELINE_USAGE, compareCommand, type CompareDeps } from "./stats-compare.js";
 import { renderMetric, runMetrics, type MetricDeps } from "./stats-metrics.js";
 import { parse, str } from "./edit.js";
 import { day, k, table } from "./stats-format.js";
 
 export const STATS_USAGE =
-  'usage: braid stats [--by role|braid|strand|thread|model|day] [--since <date|iso|7d|12h>] [--until <date|iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]   |   braid stats --metric <name> | --metrics [--by ...] [--since ...] [--until ...] [--project <name>] [--programme <slug>] [--json]   |   braid stats sql "<select ...>" [--json]';
+  'usage: braid stats [--by role|braid|strand|thread|model|day] [--since <date|iso|7d|12h>] [--until <date|iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]   |   braid stats --metric <name> | --metrics [--by ...] [--since ...] [--until ...] [--project <name>] [--programme <slug>] [--json]   |   braid stats sql "<select ...>" [--json]   |   braid stats baseline save|list|delete ... and braid stats compare <name> (see braid stats baseline)';
 
-export interface StatsDeps extends MetricDeps {
+export interface StatsDeps extends MetricDeps, CompareDeps {
   readonly home?: string;
   readonly now?: Date;
 }
@@ -42,7 +43,7 @@ export function renderStats(s: Stats): string {
 const pct = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
 
 /** The table with a "% of the weekly window" column and the calibration it rests on, stated. */
-export function renderWindow(s: Stats, cal: Calibration | null): string {
+export function renderWindow(s: Stats, cal: Calibration | null, windowStart: Date | null = null): string {
   if (cal === null || cal.factor === null) {
     return `${renderStats(s)}No share of the weekly window yet: ${cal === null ? "no limit snapshots of a Claude weekly window (braid trace collect takes them every 5 minutes while the board runs)" : (cal.note ?? "not calibrated")}.\n`;
   }
@@ -59,8 +60,15 @@ export function renderWindow(s: Stats, cal: Calibration | null): string {
     table(head, rows),
     `Window share: ${(factor * 1e6).toFixed(3)} points per million effective units, ${spread ? `quartiles ${(low * 1e6).toFixed(3)} to ${(high * 1e6).toFixed(3)} (the bracket in each row is that spread)` : `no spread (${cal.stretches} stretch)`}, from ${cal.stretches} ${cal.stretches === 1 ? "stretch" : "stretches"} between ${cal.snapshots} snapshots; unseen share ${unseen} of the points gained (usage the database can't see); excluded: ${cal.excluded.noUsage} with no usage seen, ${cal.excluded.fell} where the percentage fell. Only ${cal.provider}'s own models count toward it.`,
     ...(cal.stretches < 5 ? ["Indicative only: fewer than 5 stretches."] : []),
+    ...(windowStart !== null && new Date(s.since).getTime() < windowStart.getTime() ? [`The range starts before the current window began (${windowStart.toISOString().slice(0, 16).replace("T", " ")} UTC): one factor, the current window's, is applied to all of it, so the shares can add up to more than the 100% a single window holds. For one window, start at that time.`] : []),
     "",
   ].join("\n");
+}
+
+/** When the current period of a calibrated window began: its latest reset time minus a week (null for a window that isn't weekly or has no reset time). */
+function windowStartOf(db: import("node:sqlite").DatabaseSync, cal: Calibration): Date | null {
+  const row = db.prepare("SELECT resets_at FROM limits WHERE provider = ? AND window = ? AND resets_at IS NOT NULL ORDER BY at DESC LIMIT 1").get(cal.provider, cal.window) as { resets_at: number } | undefined;
+  return row === undefined || !/^seven_day/.test(cal.window) ? null : new Date(row.resets_at - 7 * 86_400_000);
 }
 
 /** The trace database path when tracing has a database to read; else the message to print. */
@@ -87,6 +95,19 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     metrics: { type: "boolean" },
   });
   const json = values.json === true;
+  if (positionals[0] === "baseline" || positionals[0] === "compare") {
+    const since = str(values, "since") === undefined ? null : when(str(values, "since") as string, now);
+    const until = str(values, "until") === undefined ? null : when(str(values, "until") as string, now);
+    if ((str(values, "since") !== undefined && since === null) || (str(values, "until") !== undefined && until === null)) {
+      throw new UsageError(BASELINE_USAGE);
+    }
+    const parsed = { since, until, programme: str(values, "programme"), project: str(values, "project"), json };
+    if (positionals[0] === "baseline") {
+      return baselineCommand(positionals, parsed, home, now);
+    }
+    const config = databasePath(home);
+    return "path" in config ? compareCommand(positionals, parsed, home, config.path, now, deps) : { stdout: "", stderr: config.stderr, code: 1 };
+  }
   const found = databasePath(home);
   if (positionals[0] === "sql") {
     if (positionals.length !== 2) {
@@ -124,7 +145,7 @@ export function statsCommand(args: readonly string[], deps: StatsDeps = {}): Out
     const counts = cal === null ? undefined : (c: { model: string }) => countsFor(cal.provider, cal.window, c.model);
     const stats = computeStats(opened.db, by, { since, until, project: str(values, "project"), programme: str(values, "programme") }, counts);
     if (values.window === true) {
-      return { stdout: json ? `${JSON.stringify({ ...stats, window: cal }, null, 2)}\n` : renderWindow(stats, cal), stderr: "", code: 0 };
+      return { stdout: json ? `${JSON.stringify({ ...stats, window: cal }, null, 2)}\n` : renderWindow(stats, cal, cal === null ? null : windowStartOf(opened.db, cal)), stderr: "", code: 0 };
     }
     return { stdout: json ? `${JSON.stringify(stats, null, 2)}\n` : renderStats(stats), stderr: "", code: 0 };
   } finally {
