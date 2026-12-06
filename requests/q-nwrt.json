@@ -20,6 +20,20 @@
       "event": "opened",
       "at": "2026-12-06T08:00:04.377Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-06T11:54:28.279Z",
+      "by": "pm",
+      "text": "A: merge it (the PM merges): #509 at 86e4dcb4 after the PM's live check passed (all six brief fixes work live); leftovers for a Codex range with data reading 0.00%, duplicate thread titles no longer told apart, and two wording slips.",
+      "reason": "merge under the user's free mode, because the live check confirmed every fix the brief asked for and CI is green, instead of another fix round for points outside the brief"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-06T11:54:28.280Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
