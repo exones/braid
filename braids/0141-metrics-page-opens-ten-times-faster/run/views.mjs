@@ -3,7 +3,8 @@ import { pathToFileURL } from "node:url"; import { join } from "node:path";
 const [dist, home] = process.argv.slice(2);
 const m = await import(pathToFileURL(join(dist, "board/metrics.js")).href);
 const p = await import(pathToFileURL(join(dist, "board/metrics-page.js")).href);
-const facts = p.itemFacts(Date.now(), process.cwd());
+let facts = p.itemFacts(Date.now(), process.cwd());
+for (let i = 0; i < 200 && facts.pending === true; i++) { await new Promise((r) => setTimeout(r, 50)); facts = p.itemFacts(Date.now(), process.cwd()); }
 const now = new Date();
 for (const [prog, days, compare] of [[null, 7, false], [null, 14, false], ["all", 14, false], [null, 7, true], ["all", 7, false], [null, 7, false]]) {
   const a = performance.now();

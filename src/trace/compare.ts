@@ -10,6 +10,7 @@
 //   - anything else is "can't decide": the change is inside the day-to-day noise.
 import type { DatabaseSync } from "node:sqlite";
 import { calibrateAll, claudeWeekly, countsFor } from "./calibrate.js";
+import { pushTo } from "./group.js";
 import type { Baseline } from "./baselines.js";
 import { isCold, median, type ItemFact } from "./metrics.js";
 import { mergedStrandSpend } from "./metrics-items.js";
@@ -120,7 +121,7 @@ function seriesFor(db: DatabaseSync, q: Query, items: readonly ItemFact[] | null
   const byDay = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
     const key = localDay(c.at);
-    byDay.set(key, [...(byDay.get(key) ?? []), c]);
+    pushTo(byDay, key, c);
   }
   const out = new Map<string, Map<string, number | null>>(SPECS.map((s) => [s.id, new Map()]));
   const notes = new Map<string, string | null>();
@@ -144,7 +145,7 @@ function seriesFor(db: DatabaseSync, q: Query, items: readonly ItemFact[] | null
     const perDay = new Map<string, number[]>();
     for (const s of spent) {
       const day = localDay(Date.parse(s.item.merged as string));
-      perDay.set(day, [...(perDay.get(day) ?? []), s.effective * scale]);
+      pushTo(perDay, day, s.effective * scale);
     }
     for (const [day, xs] of perDay) {
       out.get("strand")?.set(day, sum(xs) / xs.length);

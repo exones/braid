@@ -60,7 +60,8 @@ import { notifier } from "../notify/notifier.js";
 import { liveAddresses, PROBE_MS, removeAddress, SESSION_PATH, VERSION_HEADER, writeAddress, type Probe } from "../board/address.js";
 import { readVersion } from "../version.js";
 import { traceTicker } from "../trace/ticker.js";
-import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView } from "../board/metrics.js";
+import { itemFacts } from "../board/item-facts.js";
+import { answerKey, kept, metricsControl, metricsDrill, metricsTrace, metricsView, warmMetrics } from "../board/metrics.js";
 import { serviceLog, stopWithConsole } from "./service.js";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -1096,6 +1097,9 @@ export function startBoardWith(
     }
   };
   sync();
+  // The Metrics page's item facts (checkout and GitHub) are read in a worker thread from the start, so the first open finds them or waits only for what is left.
+  void itemFacts();
+  setTimeout(() => warmMetrics(), 0).unref();
   const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined ? ((await f.src.readiness?.(null)) ?? []) : [] });
   /** Answers `/api/board`, `/api/item`, `/api/all` and `/api/projects` from the snapshots: nothing is read from GitHub or T3 here. */
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {

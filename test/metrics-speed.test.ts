@@ -1,0 +1,202 @@
+import "./support/git-pin.ts";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { after, test } from "node:test";
+import { load } from "./support/start-fixtures.ts";
+
+// 0141: the Metrics page opens ten times faster. Each rewritten function is compared with the old one on a fixture and must fail on a planted difference.
+type Price = { model: string; since: string; input: number; cache_read: number; cache_write_5m: number; cache_write_1h: number; output: number; reasoning: number };
+const stats = (await load("../../dist/trace/stats.js")) as {
+  priceFor(rows: Price[], model: string | null, at: number): Price | null;
+  priceIndex(rows: Price[]): (model: string | null, at: number) => Price | null;
+  loadPrices(db: DatabaseSync): Price[];
+  sharingReads<T>(work: () => T): T;
+  readEffective(db: DatabaseSync, q: object): { calls: { at: number; model: string; effective: number; priced: boolean; tokens: object }[] };
+  effectiveOf(t: object, p: Price): number;
+  DEFAULT_PRICE: Price;
+};
+const { pushTo } = (await load("../../dist/trace/group.js")) as { pushTo<K, V>(m: Map<K, V[]>, k: K, v: V): V[] };
+const cal = (await load("../../dist/trace/calibrate.js")) as { calibrateAll(db: DatabaseSync): object[]; calibrateAllKept(db: DatabaseSync): object[] };
+const { openTrace } = (await load("../../dist/trace/db.js")) as { openTrace: (path: string) => DatabaseSync };
+const metrics = (await load("../../dist/board/metrics.js")) as { kept<T>(key: string, fresh: boolean, compute: () => T, now?: number): T; metricsView(p: string | null, d: number, home: string, now: Date, o?: object): Record<string, any> };
+const git = (await load("../../dist/braids/gitio.js")) as { gitAsync(root: string, args: string[]): Promise<{ status: number | null }>; MAX_GIT_AT_ONCE: number; gitInFlight(): number };
+
+const scratch = mkdtempSync(join(tmpdir(), "braid-metrics-speed-"));
+after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+
+const DAY = 86_400_000;
+const price = (model: string, since: string, input: number): Price => ({ model, since, input, cache_read: input / 10, cache_write_5m: input * 1.25, cache_write_1h: input * 2, output: input * 5, reasoning: 0 });
+const ROWS: Price[] = [
+  price("claude-sonnet-5-*", "2026-01-01", 1),
+  price("claude-sonnet-5-5", "2026-01-01", 1.5),
+  price("claude-sonnet-5-5", "2026-12-03", 2),
+  price("claude-opus-*", "2026-06-01", 5),
+  price("claude-opus-5-*", "2026-06-01", 6),
+  price("gpt-5", "2026-02-01", 3),
+];
+
+test("priceIndex gives what priceFor gives, for every model shape and day, and a changed price row shows", () => {
+  const models = [null, "claude-sonnet-5-5", "claude-sonnet-5-4", "claude-opus-4-8", "claude-opus-5-5", "gpt-5", "gpt-6", "unknown-model", ""];
+  const at0 = Date.parse("2026-01-15T10:00:00Z");
+  const index = stats.priceIndex(ROWS);
+  let compared = 0;
+  for (const model of models) {
+    for (let d = 0; d < 360; d += 7) {
+      for (const hour of [0, 13, 23.99]) {
+        const at = at0 + d * DAY + hour * 3_600_000;
+        assert.deepEqual(index(model, at), stats.priceFor(ROWS, model, at), `${model} at day ${d} hour ${hour}`);
+        compared += 1;
+      }
+    }
+  }
+  assert.ok(compared > 1000, `compared ${compared}`);
+  // Before a model's first row its first row counts; a model no row names is unpriced.
+  assert.equal(index("gpt-5", Date.parse("2025-01-01"))?.since, "2026-02-01");
+  assert.equal(index("nothing", Date.parse("2026-05-05")), null);
+  // It can fail: an index built over different rows disagrees with priceFor over the original ones.
+  const changed = stats.priceIndex(ROWS.map((r) => (r.model === "claude-sonnet-5-5" && r.since === "2026-12-03" ? { ...r, input: 9 } : r)));
+  assert.notDeepEqual(changed("claude-sonnet-5-5", Date.parse("2026-12-05")), stats.priceFor(ROWS, "claude-sonnet-5-5", Date.parse("2026-12-05")));
+});
+
+test("readEffective prices every call as priceFor would", () => {
+  const path = join(scratch, "read", "trace.sqlite");
+  mkdirSync(join(scratch, "read"), { recursive: true });
+  const db = openTrace(path);
+  db.exec("DELETE FROM prices");
+  const addPrice = db.prepare("INSERT INTO prices (model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  for (const r of ROWS) {
+    addPrice.run(r.model, r.since, r.input, r.cache_read, r.cache_write_5m, r.cache_write_1h, r.output, r.reasoning);
+  }
+  const insert = db.prepare("INSERT INTO calls (id, source, granularity, session, model, at, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning, context) VALUES (?, 'claude', 'call', 's', ?, ?, ?, ?, ?, ?, ?, ?, 0)");
+  const models = ["claude-sonnet-5-5", "claude-sonnet-5-4", "claude-opus-4-8", "claude-opus-5-5", "gpt-5", "mystery", null];
+  const at0 = Date.parse("2026-11-20T00:00:00Z");
+  for (let i = 0; i < 600; i++) {
+    insert.run(`c${i}`, models[i % models.length] ?? null, at0 + i * 3_600_000 * 1.7, 100 + i, 1000 + i * 3, 50, 10, 20 + (i % 7), i % 3);
+  }
+  const prices = stats.loadPrices(db);
+  const read = stats.readEffective(db, { since: new Date(at0 - DAY), until: new Date(at0 + 100 * DAY) });
+  assert.equal(read.calls.length, 600);
+  for (const c of read.calls) {
+    const p = stats.priceFor(prices, c.model === "unknown" ? null : c.model, c.at);
+    assert.equal(c.priced, p !== null);
+    assert.equal(c.effective, stats.effectiveOf(c.tokens, p ?? stats.DEFAULT_PRICE), `call at ${c.at} (${c.model})`);
+  }
+  assert.ok(read.calls.some((c) => !c.priced) && read.calls.some((c) => c.priced));
+  db.close();
+});
+
+test("pushTo groups like appending a copy did, in linear time", () => {
+  const old = new Map<string, number[]>();
+  const now = new Map<string, number[]>();
+  for (let i = 0; i < 3000; i++) {
+    const key = `k${i % 7}`;
+    old.set(key, [...(old.get(key) ?? []), i]);
+    pushTo(now, key, i);
+  }
+  assert.deepEqual([...now], [...old]);
+  // The old form is quadratic: 200,000 calls in one group took minutes. This one is a few milliseconds; the limit only tells the two apart.
+  const one = new Map<string, number[]>();
+  const t0 = performance.now();
+  for (let i = 0; i < 200_000; i++) {
+    pushTo(one, "all", i);
+  }
+  assert.equal(one.get("all")?.length, 200_000);
+  assert.ok(performance.now() - t0 < 2000, "200,000 appends to one group");
+  // It can fail: a different order of insertion shows.
+  const wrong = new Map<string, number[]>();
+  for (let i = 2999; i >= 0; i--) {
+    pushTo(wrong, `k${i % 7}`, i);
+  }
+  assert.notDeepEqual([...wrong], [...old]);
+});
+
+function limitsFixture(name: string): { db: DatabaseSync; path: string } {
+  const dir = join(scratch, name);
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, "trace.sqlite");
+  const db = openTrace(path);
+  const base = Date.parse("2026-12-01T00:00:00Z");
+  const insertCall = db.prepare("INSERT INTO calls (id, source, granularity, session, model, at, input, cache_read, output, context) VALUES (?, 'claude', 'call', 's', 'claude-sonnet-5-5', ?, 100000, 0, 1000, 0)");
+  for (let i = 0; i < 200; i++) {
+    insertCall.run(`c${i}`, base + i * 30 * 60_000);
+  }
+  const insertLimit = db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'claude', 'seven_day', ?, ?)");
+  for (let i = 0; i < 40; i++) {
+    insertLimit.run(base + i * 2 * 3_600_000, Math.floor(i / 2), base + 6 * DAY);
+  }
+  return { db, path };
+}
+
+test("calibrateAllKept is calibrateAll until the database file changes, and then it is read again", async () => {
+  const f = limitsFixture("kept");
+  const first = cal.calibrateAllKept(f.db);
+  assert.deepEqual(first, cal.calibrateAll(f.db));
+  assert.ok(first.length > 0);
+  assert.equal(cal.calibrateAllKept(f.db), first, "the same object while nothing was written");
+  // A new snapshot is a write: the next call reads again and gives what calibrateAll gives now.
+  await new Promise((r) => setTimeout(r, 30));
+  f.db.prepare("INSERT INTO limits (at, provider, window, used_pct, resets_at) VALUES (?, 'claude', 'seven_day', 31, ?)").run(Date.parse("2026-12-04T00:00:00Z"), Date.parse("2026-12-07T00:00:00Z"));
+  const after = cal.calibrateAllKept(f.db);
+  assert.notEqual(after, first);
+  assert.deepEqual(after, cal.calibrateAll(f.db));
+  assert.notDeepEqual(after, first, "it can fail: the old answer is not the new one");
+  f.db.close();
+});
+
+test("an answer that still waits for the item records is not kept; a finished one is, for 20 s", () => {
+  let computed = 0;
+  const pending = () => ({ itemsPending: true, n: ++computed });
+  assert.equal(metrics.kept("speed-pending", false, pending, 1000).n, 1);
+  assert.equal(metrics.kept("speed-pending", false, pending, 1500).n, 2, "asked again: computed again");
+  const done = () => ({ itemsPending: false, n: ++computed });
+  assert.equal(metrics.kept("speed-done", false, done, 1000).n, 3);
+  assert.equal(metrics.kept("speed-done", false, done, 5000).n, 3, "kept");
+  assert.equal(metrics.kept("speed-done", false, done, 22_000).n, 4, "expired after 20 s");
+});
+
+test("the view says when the item records are still being read", () => {
+  const home = join(scratch, "pending");
+  mkdirSync(home, { recursive: true });
+  const path = join(home, "trace.sqlite");
+  openTrace(path).close();
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const now = new Date("2026-12-05T15:00:00");
+  const waiting = metrics.metricsView(null, 7, home, now, { facts: { items: null, itemsNote: "no data: reading", pending: true } });
+  assert.equal(waiting.itemsPending, true);
+  const settled = metrics.metricsView(null, 7, home, now, { facts: { items: [], itemsNote: "" } });
+  assert.equal(settled.itemsPending, false);
+});
+
+test("git started by the board runs a few at a time, so the event loop is not held by a hundred process starts", async () => {
+  const dir = join(scratch, "git");
+  mkdirSync(dir, { recursive: true });
+  let most = 0;
+  const watch = setInterval(() => {
+    most = Math.max(most, git.gitInFlight());
+  }, 1);
+  const results = await Promise.all(Array.from({ length: 24 }, () => git.gitAsync(dir, ["--version"])));
+  clearInterval(watch);
+  assert.ok(results.every((r) => r.status === 0), "every one ran");
+  assert.ok(most >= 1 && most <= git.MAX_GIT_AT_ONCE, `at most ${git.MAX_GIT_AT_ONCE} at once, saw ${most}`);
+  assert.equal(git.gitInFlight(), 0);
+});
+
+test("a range read in one page request is not read again in the next while the database is unchanged, and is when a call was written", async () => {
+  const f = limitsFixture("reads");
+  const q = { since: new Date("2026-11-30T00:00:00Z"), until: new Date("2026-12-10T00:00:00Z") };
+  const read = (db: DatabaseSync) => stats.sharingReads(() => stats.readEffective(db, q));
+  const first = read(f.db);
+  assert.equal(first.calls.length, 200);
+  assert.equal(read(f.db), first, "the second request gets the same read");
+  // Outside a page request nothing is kept: a reader sees every row it wrote.
+  assert.notEqual(stats.readEffective(f.db, q), first);
+  await new Promise((r) => setTimeout(r, 30));
+  f.db.prepare("INSERT INTO calls (id, source, granularity, session, model, at, input, cache_read, output, context) VALUES ('new', 'claude', 'call', 's', 'claude-sonnet-5-5', ?, 100000, 0, 1000, 0)").run(Date.parse("2026-12-05T00:00:00Z"));
+  const again = read(f.db);
+  assert.equal(again.calls.length, 201, "the new call is in the next request's read");
+  assert.notEqual(again, first);
+  f.db.close();
+});

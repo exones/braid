@@ -78,8 +78,10 @@ try {
   // programme switch default -> all at 7 days: reload first (not measured), then switch
   await open("reload-7");
   await switchTo("switch-prog", `#/metrics?programme=all&days=7`, `${days()} === 7 && document.querySelector('select[aria-label="Programme"]')?.value === 'all'`);
-  // server time of each endpoint, answer cache bypassed
-  for (const [k, p] of [["metrics7", "/api/metrics?days=7&fresh=1"], ["metrics7compare", "/api/metrics?days=7&compare=1&fresh=1"], ["drill7", "/api/metrics/drill?days=7&fresh=1"], ["control", "/api/metrics/control?fresh=1"]]) {
+  // server time of each endpoint at keys the answer cache doesn't hold (a provider filter nothing above asked for), no `fresh` (it would also re-sync the board's feeds)
+  const providers = (await (await fetch(`${base}/api/metrics?days=7`)).json()).providers ?? [];
+  const pv = providers.length > 0 ? `&provider=${encodeURIComponent(providers[0])}` : "&provider=none";
+  for (const [k, p] of [["metrics7", `/api/metrics?days=7${pv}`], ["metrics7compare", `/api/metrics?days=7&compare=1${pv}`], ["drill7", `/api/metrics/drill?days=7${pv}`], ["control", "/api/metrics/control?baseline=none"]]) {
     const a = performance.now(); const r = await fetch(`${base}${p}`); const bytes = (await r.arrayBuffer()).byteLength; out.server[k] = { ms: Math.round(performance.now() - a), status: r.status, bytes };
   }
   readiness.cpuLoadAfter = await cpuLoad(500);

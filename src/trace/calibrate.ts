@@ -7,6 +7,8 @@
 // number of stretches it rests on is reported with it.
 import type { DatabaseSync } from "node:sqlite";
 import { SCOPED_WINDOWS } from "../braids/limits.js";
+import { dataFingerprint } from "./fingerprint.js";
+import { pushTo } from "./group.js";
 import { readEffective } from "./stats.js";
 
 export interface Point {
@@ -88,7 +90,7 @@ export function calibrate(provider: string, window: string, points: readonly Poi
   };
   const byPeriod = new Map<number, Point[]>();
   for (const p of [...points].sort((a, b) => a.at - b.at)) {
-    byPeriod.set(period(p), [...(byPeriod.get(period(p)) ?? []), p]);
+    pushTo(byPeriod, period(p), p);
   }
   // A weekly window starts each period at 0%: that start is a known point, so one snapshot already gives a stretch (the whole period so far).
   if (weekly(window)) {
@@ -160,7 +162,7 @@ export function calibrateAll(db: DatabaseSync): Calibration[] {
   const rows = db.prepare("SELECT provider, window, at, used_pct, resets_at FROM limits WHERE used_pct IS NOT NULL ORDER BY at").all() as unknown as { provider: string; window: string; at: number; used_pct: number; resets_at: number | null }[];
   const groups = new Map<string, Point[]>();
   for (const r of rows) {
-    groups.set(`${r.provider}\u0000${r.window}`, [...(groups.get(`${r.provider}\u0000${r.window}`) ?? []), { at: r.at, usedPct: r.used_pct, resetsAt: r.resets_at }]);
+    pushTo(groups, `${r.provider}\u0000${r.window}`, { at: r.at, usedPct: r.used_pct, resetsAt: r.resets_at });
   }
   if (groups.size === 0) {
     return [];
@@ -173,6 +175,19 @@ export function calibrateAll(db: DatabaseSync): Calibration[] {
     const [provider = "", window = ""] = key.split("\u0000");
     return calibrate(provider, window, points, calls.filter((c) => countsFor(provider, window, c.model)).map((c) => ({ at: c.at, effective: c.effective })));
   });
+}
+
+let keptCalibration: { key: string; value: Calibration[] } | null = null;
+
+/** `calibrateAll`, kept in the process until the database file changes: it reads every call from a week before the first limit snapshot, which the board's Metrics page asked for on every request (0141). The CLI and the tests call `calibrateAll`. */
+export function calibrateAllKept(db: DatabaseSync): Calibration[] {
+  const key = dataFingerprint(db);
+  if (key !== null && keptCalibration?.key === key) {
+    return keptCalibration.value;
+  }
+  const value = calibrateAll(db);
+  keptCalibration = key === null ? null : { key, value };
+  return value;
 }
 
 /** The Claude weekly window's calibration, the one `braid stats --window` uses: `seven_day` first, else any weekly-looking window. */

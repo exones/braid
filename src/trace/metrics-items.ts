@@ -2,6 +2,7 @@
 // trace tables don't hold (a strand's tier and merge), so they read an injected list of item facts (`braid stats` loads it
 // from the briefs and `braid times`'s sources); without it they say why, never a zero.
 import { keyOf, readEffective, type EffectiveCall } from "./stats.js";
+import { pushTo } from "./group.js";
 import { median, type Ctx, type ItemFact, type Metric, type MetricRow } from "./metrics.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
@@ -49,7 +50,7 @@ export function costPerMergedStrand(ctx: Ctx): Metric {
   const tiers = new Map<string, number[]>();
   for (const s of spent) {
     const tier = s.item.tier ?? "untiered";
-    tiers.set(tier, [...(tiers.get(tier) ?? []), s.effective]);
+    pushTo(tiers, tier, s.effective);
   }
   const rows: MetricRow[] = [...tiers]
     .sort((a, b) => a[0].localeCompare(b[0]))
@@ -81,11 +82,11 @@ interface ReviewThread {
 
 /** The reviewer threads with calls in the range, each once, with the item it reviews. */
 function reviewerThreads(ctx: Ctx): ReviewThread[] {
-  const byThread = new Map<string, { calls: EffectiveCall[] }>();
+  const byThread = new Map<string, EffectiveCall[]>();
   for (const c of readEffective(ctx.db, ctx.q).calls.filter((x) => x.role === "reviewer")) {
-    byThread.set(c.thread, { calls: [...(byThread.get(c.thread)?.calls ?? []), c] });
+    pushTo(byThread, c.thread, c);
   }
-  return [...byThread].map(([thread, { calls }]) => {
+  return [...byThread].map(([thread, calls]) => {
     const first = calls[0] as EffectiveCall;
     return { thread, group: ctx.by === null ? "all" : keyOf(first, ctx.by), item: keyOf(first, "strand"), effective: sum(calls.map((c) => c.effective)) };
   });
@@ -102,7 +103,7 @@ export function reviews(ctx: Ctx): Metric {
   }
   const groups = new Map<string, ReviewThread[]>();
   for (const t of threads) {
-    groups.set(t.group, [...(groups.get(t.group) ?? []), t]);
+    pushTo(groups, t.group, t);
   }
   const rows: MetricRow[] = [...groups].map(([key, ts]) => ({ key, values: { reviews: ts.length, effective: sum(ts.map((t) => t.effective)), perReview: sum(ts.map((t) => t.effective)) / ts.length, yield: `unknown (${ts.length})` } }));
   return {
