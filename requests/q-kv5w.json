@@ -1,0 +1,26 @@
+{
+  "code": "q-kv5w",
+  "item": "0134",
+  "kind": "plan",
+  "text": "Approve the plan of 0134 (Sprinters belong to their programme)",
+  "context": "**Project:** braid (programme pm/autonomous-dev-machine, row P54).\n\n**What:** braid 0134 \"Sprinters belong to their programme\", planned from its outline. A fast-lane sprinter (a PM's subagent for a small diagnosed fix) should belong to the PM's programme without the PM adding a plan row and a `PM-run` line by hand, as it did for 0133, 0142, 0143 and 0144.\n\n**Shape:** one story, tier L (it edits the braid-pm skill: agent instructions are tier L), labels `ui` (a new panel section, mockup first) and `ask:process` (skill change: the user merges). Preset `free` with the PM-run exception line.\n\n**Changes:** (1) one shared \"which programme runs this braid\" answer: a plan row first, else the sprinter's launch record whose PM thread a running plan names; every row-based behaviour uses it (escalation, reminders, limit resume, forwarded handovers, programme hold, tag, trace). (2) `braid ask|handover --to pm` fall back to the launch record. (3) A Sprinters section in the programme panel, collapsed by default: running, waiting for the user's merge, done today. (4) `braid launch --role sprinter` warns when no running plan has the PM thread, and refuses when the story branch is checked out in a worktree (idea fn1w). (5) braid-pm Fast lane: no row, no line, branch not left checked out. `braid clean` keeps a sprinter's record until the day after its merge for \"done today\".\n\n**Impact estimate:** CLI and board; local state (`.braid/reviews.json` retention); skills (braid-pm); docs (board, cli, decisions); client communication (tell the PM after the merge that its interim steps go). No install or upgrade change: old rows and lines keep working.\n\n**Unblocks:** the worker launch; the mockup round comes back to the PM and the user.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "clever panda",
+  "by": "coordinator",
+  "thread": "mcp:9125cc79-db0d-4e05-ba6b-54e088ea4bc2",
+  "to": "pm",
+  "pm": "<id>",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-06T21:13:21.438Z",
+      "by": "coordinator"
+    }
+  ]
+}
