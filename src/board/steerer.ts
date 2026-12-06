@@ -20,6 +20,7 @@ import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { byBoard, claimPauses, clearPause, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type Replies, type Stop } from "../braids/pauses.js";
+import { recordEventRow } from "../trace/events.js";
 import type { McpClient } from "../t3mcp/client.js";
 import { failureOf } from "./failure.js";
 import type { Good } from "./feed.js";
@@ -482,6 +483,10 @@ ${c.pause.provider ?? ""}`;
         }
       }
       const claimed: Held[] = wanted.flatMap((x) => claimPauses(x.at.project.root, x.records).map((pause) => ({ at: x.at, pause })));
+      for (const h of claimed) {
+        // A board pause is a state change the CLI wrapper never sees (0132/D).
+        recordEventRow(() => ({ at: Date.now(), kind: "pause", braid: h.pause.braid, actorThread: null, exitCode: 0 }));
+      }
       const first = wanted.find((x) => claimed.some((h) => h.at === x.at));
       if (first === undefined || claimed.length === 0) {
         continue; // another board (or a race) holds them all
