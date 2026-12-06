@@ -1,0 +1,11 @@
+{
+  "id": "0086/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-06T08:34:16.094Z",
+      "thread": "mcp:launch:7909c884628e4ae88bd8816ea77e3afc1c467ec7e93b7b6d4546ad7143b853e4",
+      "branch": "braid/0086/G-finishing-a-programme"
+    }
+  ]
+}
