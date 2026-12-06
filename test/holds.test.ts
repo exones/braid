@@ -1,6 +1,7 @@
 // 0086/C: one hold record. A hold lives in `.braid/pauses.json` with its words, who held it, since when, what it waits for and an
 // optional programme; a programme's hold is one record per open braid; `holdsOf` reads every hold, an older plan's too; and an
 // older `braid` (its `valid()` copied below) still reads a record of the new shape as a hold.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

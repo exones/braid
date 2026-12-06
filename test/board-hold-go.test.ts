@@ -2,6 +2,7 @@
 // braid on every provider, its coordinator even when idle, and its PM through one delivery seam, and counts the `Held:` replies;
 // the card says who answered, who still works and who couldn't be told. Go clears only that hold (a limit pause kept under it goes
 // back) and sends go texts to those told, the coordinator and the PM. No test reaches a real T3: the `t3` command line is faked.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -349,6 +350,8 @@ test("the seam is the only sender of hold, go, pause and limit-resume texts: eve
     "board/wake.ts": "a request's wake",
     "board/remind.ts": "a reminder",
     "board/nudge.ts": "a nudge",
+    "board/notices.ts": "the notice gate: its combined send of the notices it queued",
+    "board/valve.ts": "the size valve's ask and fresh start",
   };
   const root = fileURLToPath(new URL("../src/", import.meta.url));
   const found: string[] = [];

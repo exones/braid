@@ -2,6 +2,7 @@
 // Go all releases only those. The hold texts, counts and go texts are 0086/E's. The progress view says "held" only when T3 shows none
 // of those braids' threads running. And an unreadable .braid/pauses.json is "unknown", never "no hold": nothing is released or sent.
 // No test reaches a real T3 or GitHub.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

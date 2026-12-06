@@ -48,3 +48,7 @@ Expected size: one merge commit; the resolutions themselves about 300 lines in 2
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Merge origin/main (b59feb19) into this branch, resolve every conflict keeping both sides, fix what breaks without a conflict, run the gate, report each conflicted file and wemj.
