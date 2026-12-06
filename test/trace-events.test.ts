@@ -166,12 +166,16 @@ test("snapshots: one row per provider window, at most every 5 minutes, never twi
   assert.equal(snapshotLimits(db, new Date(T0.getTime() + SNAPSHOT_EVERY_MS - 1), caches), 0, "less than 5 minutes later: no take");
   // 6 minutes later, the cache did not refresh: same checkedAt, nothing new.
   assert.equal(snapshotLimits(db, new Date(T0.getTime() + 6 * 60_000), caches), 0);
-  // T3 re-checked 3 minutes after the stored reading and the take is 6 minutes after the last: two readings less than 5 minutes apart are not both kept.
+  // T3 re-checked 3 minutes after the stored reading (stamped T0+3) and this take is 12 minutes in, 6 after the last take, so the
+  // take gate (limits_last) is open and only the per-reading rule can keep the new reading out: two readings of a window less than 5
+  // minutes apart are not both kept.
   const soon = new Date(T0.getTime() + 3 * 60_000);
   writeCache("Claude_X", soon.toISOString(), [{ id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 37.5, resetsAt: RESET }]);
-  assert.equal(snapshotLimits(db, new Date(T0.getTime() + 6 * 60_000), caches), 0);
+  const before = (db.prepare("SELECT COUNT(*) AS n FROM limits").get() as { n: number }).n;
+  assert.equal(snapshotLimits(db, new Date(T0.getTime() + 12 * 60_000), caches), 0);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM limits").get() as { n: number }).n, before, "no new limits row");
   // A refreshed cache after another 5 minutes adds its rows.
-  const later = new Date(T0.getTime() + 12 * 60_000);
+  const later = new Date(T0.getTime() + 18 * 60_000);
   writeCache("Claude_X", later.toISOString(), [{ id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 38, resetsAt: RESET }]);
   assert.equal(snapshotLimits(db, later, caches), 1);
   const got = db.prepare("SELECT provider, window, used_pct, at FROM limits ORDER BY at, window").all() as Record<string, any>[];
