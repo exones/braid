@@ -9,3 +9,7 @@ Measured: The board's collect cadence. Sampling braid trace status every 30 s fo
 ## 2026-12-06 01:31Z
 
 Found: The installed braid has no 0132/D hooks yet, so events holds 1 row: answers, waits, CI wait, held and hand-off print no data with the reason until #502 is installed. Cost per merged strand must keep only strands whose programme matches the filter, else other programmes' strands show as having no calls.
+
+## 2026-12-06 04:03Z
+
+Measured: After merging 0132/K, on a VACUUM INTO copy of the live trace database collected with this branch's build, the PM's reacting share rose from 38.9% to 78.4% (coordinators 50.6% to 77.0%) because closed requests are now messages (pm -> pm, user -> pm); the PM's answers against forwards, 27 against 74, come from request messages, as the events table still holds none.

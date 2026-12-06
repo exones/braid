@@ -289,6 +289,8 @@ export function collectMessages(db: DatabaseSync, config: TraceConfig, opts: Mes
     if (newest > 0) {
       db.prepare("INSERT INTO meta (key, value) VALUES ('messages_watermark', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(newest));
     }
+    // The project of a row is its sender's thread's, else its receiver's; rows written before this existed are filled here too, with no re-read.
+    db.exec("UPDATE messages SET project = COALESCE((SELECT project FROM threads WHERE thread = messages.sender_thread), (SELECT project FROM threads WHERE thread = messages.receiver_thread)) WHERE project IS NULL");
     db.prepare("DELETE FROM messages WHERE at < ?").run(cutoff);
     mark.run("ok");
     db.exec("COMMIT");

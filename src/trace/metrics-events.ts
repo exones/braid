@@ -167,14 +167,33 @@ function events(db: DatabaseSync, ctx: Ctx, kinds: readonly string[], extend = 0
   return db.prepare(`SELECT at, braid, strand, kind, actor_thread, duration_ms FROM events WHERE ${where.join(" AND ")} ORDER BY at, id`).all(...args) as unknown as EventRow[];
 }
 
-/** PM answers against forwards to the user, from the `answer` and `forward` events. */
+/** The PM's request rows of the range: its answers, and its forwards to the user (a request put to the user). */
+function pmRequestRows(db: DatabaseSync, ctx: Ctx): { at: number; braid: string | null; kind: "answer" | "forward" }[] {
+  const where = ["m.channel = 'request'", "m.sender_role = 'pm'", "m.at >= ?", "m.at < ?", "(m.kind = 'answer' OR (m.kind = 'ask' AND m.receiver_role = 'user'))"];
+  const args: (string | number)[] = [ctx.q.since.getTime(), ctx.q.until.getTime()];
+  if (ctx.q.project !== undefined) {
+    where.push("m.project = ?");
+    args.push(ctx.q.project);
+  }
+  if (ctx.q.programme !== undefined) {
+    where.push("(r.programme = ? OR s.programme = ?)");
+    args.push(ctx.q.programme, ctx.q.programme);
+  }
+  const rows = db
+    .prepare(`SELECT m.at, m.braid, m.kind FROM messages m LEFT JOIN threads r ON r.thread = m.receiver_thread LEFT JOIN threads s ON s.thread = m.sender_thread WHERE ${where.join(" AND ")}`)
+    .all(...args) as unknown as { at: number; braid: string | null; kind: string }[];
+  return rows.map((r) => ({ at: r.at, braid: r.braid, kind: r.kind === "answer" ? "answer" : "forward" }));
+}
+
+/** PM answers against forwards to the user: from the request rows of `messages` (they also cover the days before the events existed), else from the `answer` and `forward` events. */
 export function answersAndForwards(ctx: Ctx): Metric {
   const name = "answers";
   const title = "PM answers against forwards to the user";
-  const how = "events of kind answer and forward (a braid command); share = forwards over answers + forwards";
-  const evs = events(ctx.db, ctx, ["answer", "forward"]);
+  const how = "the PM's request rows in messages (an answer; a request forwarded to the user), else the answer and forward events; share = forwards over answers + forwards";
+  const fromMessages = pmRequestRows(ctx.db, ctx);
+  const evs = fromMessages.length > 0 ? fromMessages : events(ctx.db, ctx, ["answer", "forward"]);
   if (evs.length === 0) {
-    return { name, title, how, columns: [], rows: [], note: "no answer or forward events in this range (they are recorded by a braid with the 0132/D hooks installed)" };
+    return { name, title, how, columns: [], rows: [], note: "no PM answer or forward in this range (neither request messages nor answer and forward events)" };
   }
   const groups = new Map<string, { answers: number; forwards: number }>();
   for (const e of evs) {

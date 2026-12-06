@@ -184,7 +184,7 @@ function events(db: DatabaseSync, rows: { kind: string; at: number; braid?: stri
 
 test("answers against forwards, and the flow times from items and events, with no-data notes", () => {
   const { db } = fixture(ROLES, [{ thread: "pm", input: 1 }]);
-  assert.ok(run("answers", ctxOf(db)).note?.startsWith("no answer or forward events"));
+  assert.ok(run("answers", ctxOf(db)).note?.startsWith("no PM answer or forward"));
   events(db, [
     { kind: "answer", at: T0 }, { kind: "answer", at: T0 + 1 }, { kind: "answer", at: T0 + 2 }, { kind: "forward", at: T0 + 3 },
     { kind: "ask", at: T0 + 10 * MIN }, { kind: "answer", at: T0 + 20 * MIN },
@@ -194,6 +194,11 @@ test("answers against forwards, and the flow times from items and events, with n
   ]);
   const a = row(run("answers", ctxOf(db)), "all").values;
   assert.deepEqual([a["answers"], a["forwards"], a["share"]], [4, 1, 0.2]);
+  // The request rows of messages are the first source (they cover the days before the events existed): 3 PM answers, 2 forwards to the user; a coordinator's ask to the PM and a user's answer are neither.
+  const req = db.prepare("INSERT INTO messages (id, at, project, braid, sender_role, receiver_role, channel, kind, length) VALUES (?, ?, 'braid', '0001', ?, ?, 'request', ?, 5)");
+  ([["pm", "coordinator", "answer"], ["pm", "coordinator", "answer"], ["pm", "coordinator", "answer"], ["pm", "user", "ask"], ["pm", "user", "ask"], ["coordinator", "pm", "ask"], ["user", "pm", "answer"]] as [string, string, string][]).forEach(([s, r, k], i) => req.run(100 + i, T0 + i, s, r, k));
+  const fromMessages = row(run("answers", ctxOf(db)), "all").values;
+  assert.deepEqual([fromMessages["answers"], fromMessages["forwards"], fromMessages["share"]], [3, 2, 0.4]);
   const items = [{ id: "0001/A", tier: "M", launched: "2026-12-05T10:00:00Z", prOpened: "2026-12-05T10:30:00Z", merged: "2026-12-05T12:00:00Z" }];
   const flow = run("flow", ctxOf(db, { items }));
   assert.equal(row(flow, "launch to PR").values["median"], 30 * MIN);

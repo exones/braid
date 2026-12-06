@@ -230,3 +230,17 @@ test("the woken cost also finds the calls of the provider sessions behind a long
   const row = all(f.db, "SELECT receiver_role, receiver_thread, woken_calls, woken_input, woken_output FROM messages")[0];
   assert.deepEqual([row?.receiver_role, row?.receiver_thread, row?.woken_calls, row?.woken_input, row?.woken_output], ["coordinator", "claude:sess-b", 2, 12, 14]);
 });
+
+test("a message's project is its sender's thread's, else its receiver's, and an older row with none is filled at the next collect", () => {
+  const f = fixture();
+  f.db.exec("INSERT INTO threads (thread, sessions, role, tied, first_seen, last_seen, project) VALUES ('mcp:other1', '', 'worker', 'launch', 0, 0, 'other-project')");
+  f.say("m1", "mcp:pm1", "r1", 1, TEXTS.ask, "coord1");
+  f.say("m2", "mcp:other1", "r2", 2, TEXTS.report, "nobody"); // the sender is no known thread: the receiver's project
+  collect(f);
+  const projects = all(f.db, "SELECT project FROM messages ORDER BY at").map((x) => x.project);
+  assert.deepEqual(projects, ["braid", "other-project"]);
+  // A row an earlier braid wrote with no project (an old message, outside the re-read window) is filled by the next collect.
+  f.db.exec(`INSERT INTO messages (id, at, sender_thread, receiver_thread, channel, kind, length) VALUES (7, ${ms(30)}, 'mcp:coord1', 'mcp:pm1', 't3', 'ask', 3)`);
+  collect(f);
+  assert.equal(all(f.db, "SELECT project FROM messages WHERE id = 7")[0]?.project, "braid");
+});
