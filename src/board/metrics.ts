@@ -80,6 +80,9 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
 }
 
 let warmedFor: string | null = null;
+/** The key of the request the page makes first: `/api/metrics?days=7`. */
+const DEFAULT_KEY = answerKey("/api/metrics", new URLSearchParams("days=7"));
+const ANSWER_REFRESH_MS = 10_000;
 
 /** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
 export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
@@ -97,6 +100,12 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
       });
       warmedFor = fingerprint;
     });
+    // The answer to the page's own first request is kept ready (refreshed after 10 s of a 20 s life), so an open or a reload finds it, however busy the loop is with the board's other work.
+    const nowMs = now.getTime();
+    const had = answers.get(DEFAULT_KEY);
+    if (had === undefined || nowMs - had.at >= ANSWER_REFRESH_MS) {
+      kept(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false }), nowMs);
+    }
   } catch {
     // The first request reads it and says what is wrong.
   }

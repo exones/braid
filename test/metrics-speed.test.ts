@@ -284,3 +284,17 @@ test("warming the page's reads changes no figure, and does nothing without a dat
   assert.deepEqual(metrics.metricsView(null, 7, home, now, { facts }), cold);
   assert.ok(cold.days.some((d: { total: number }) => d.total > 0), "the fixture has usage in the range");
 });
+
+test("warming keeps the answer of the page's first request ready, and it is the same answer", () => {
+  const f = limitsFixture("warm-answer");
+  f.db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES ('t', 'braid', 'prog-a', '0001', 'A', 'worker', 'claude', 't', 'launch', 1, 1)").run();
+  f.db.prepare("UPDATE calls SET thread = 't'").run();
+  f.db.close();
+  const home = join(scratch, "warm-answer");
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const now = new Date("2026-12-07T15:00:00");
+  metrics.warmMetrics(home, now);
+  const asked = metrics.kept("/api/metrics?days=7", false, () => assert.fail("the request computed instead of finding the warmed answer"), now.getTime() + 1_000);
+  assert.deepEqual(asked, metrics.metricsView(null, 7, home, now, { provider: null, compare: false }));
+  assert.ok(asked.days.some((d: { total: number }) => d.total > 0), "the answer has the fixture's usage");
+});
