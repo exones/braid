@@ -3,6 +3,7 @@
 // is never printed as zero. The call metrics (this file) read calls, the item metrics read an injected list of item facts
 // (tier, PR and merge times), the event metrics (metrics-events.ts) read events, messages and limits.
 import type { DatabaseSync } from "node:sqlite";
+import { pushTo } from "./group.js";
 import { keyOf, readEffective, type By, type EffectiveCall, type Query } from "./stats.js";
 
 export type ColKind = "int" | "usage" | "share" | "pct" | "ratio" | "dur" | "text";
@@ -92,7 +93,7 @@ function grouped(calls: readonly EffectiveCall[], by: By | null): Map<string, Ef
   const out = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
     const key = by === null ? "all" : keyOf(c, by);
-    out.set(key, [...(out.get(key) ?? []), c]);
+    pushTo(out, key, c);
   }
   return by === "day" ? new Map([...out].sort((a, b) => a[0].localeCompare(b[0]))) : out;
 }

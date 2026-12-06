@@ -6,8 +6,10 @@ import { braidHome } from "../notify/config.js";
 import { laterPeriod } from "../commands/stats-compare.js";
 import { readBaselines, type Baseline } from "../trace/baselines.js";
 import { compare, type Comparison } from "../trace/compare.js";
+import { calibrateAllKept } from "../trace/calibrate.js";
 import { readTrace } from "../trace/config.js";
-import { dailyByRole, openReadOnly, programmesIn, sharingReads, type MetricsView } from "../trace/stats.js";
+import { dataFingerprint } from "../trace/fingerprint.js";
+import { dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, type MetricsView } from "../trace/stats.js";
 import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
 
 export const METRIC_DAYS = [7, 14, 30, 90] as const;
@@ -27,6 +29,11 @@ export function kept<T>(key: string, fresh: boolean, compute: () => T, now: numb
     return had.value as T;
   }
   const value = compute();
+  // An answer still waiting for the item records is not kept: the page asks again in a moment and gets the finished one.
+  if ((value as { itemsPending?: boolean } | null)?.itemsPending === true) {
+    answers.delete(key);
+    return value;
+  }
   answers.set(key, { at: now, value });
   if (answers.size > 200) {
     answers.delete(answers.keys().next().value as string);
@@ -42,6 +49,8 @@ export interface MetricsPageView extends MetricsView {
   readonly braids: BraidRow[];
   /** Whether the tiles carry the compared range's figures, and the range they are compared with. */
   readonly compare: { readonly since: string; readonly until: string } | null;
+  /** True while the item records are still being read for the first time: the strand figures wait for them and the page asks again. */
+  readonly itemsPending: boolean;
 }
 
 export interface PageOptions {
@@ -51,7 +60,7 @@ export interface PageOptions {
   readonly facts?: Facts;
 }
 
-const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null });
+const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
 
 /** Opens the database for a read; the callback's result, or the view that says why there is none. */
 function reading<T>(home: string, fallback: (note: string | null, on: boolean) => T, use: (db: import("node:sqlite").DatabaseSync) => T): T {
@@ -67,6 +76,29 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
     return use(opened.db);
   } finally {
     opened.db.close();
+  }
+}
+
+let warmedFor: string | null = null;
+
+/** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
+export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
+  try {
+    reading(home, () => undefined, (db) => {
+      const fingerprint = dataFingerprint(db);
+      if (fingerprint !== null && fingerprint === warmedFor) {
+        return;
+      }
+      sharingReads(() => {
+        calibrateAllKept(db);
+        const { since, until } = rangeOf(7, now);
+        const programme = programmesIn(db)[0];
+        readEffective(db, { since, until, programme });
+      });
+      warmedFor = fingerprint;
+    });
+  } catch {
+    // The first request reads it and says what is wrong.
   }
 }
 
@@ -105,6 +137,7 @@ export function metricsView(programme: string | null, days: number, home: string
         markers: markersOf(db, q),
         braids: braidRows(db, q, facts, now),
         compare: prev === null ? null : { since: prev.since.toISOString(), until: prev.until.toISOString() },
+        itemsPending: facts.pending === true,
       };
     }),
   );

@@ -1,5 +1,6 @@
 // The Metrics page (0132/B, F): Overview, By braid and Thread trace, from `/api/metrics` and its drill and trace endpoints, which read the
 // trace database. With tracing off the page says how to turn it on. The filters and the open view live in the address (`#/metrics?...`).
+import { useEffect, useMemo, useState } from "react";
 import { metricsHash, metricsRoute, type MetricsRoute } from "../../src/board/route.ts";
 import { useMetrics, type MetricsPageView, type Tick } from "./api.ts";
 import { Braids } from "./MetricsBraids.tsx";
@@ -189,7 +190,18 @@ export function MetricsBody({ view, route, tick }: { view: MetricsPageView; rout
 /** The Metrics page. */
 export function MetricsPage({ hash, tick }: { hash: string; tick: Tick }) {
   const route = metricsRoute(hash) ?? ({ programme: null, days: 7, tab: "overview", compare: false, provider: null, group: null, thread: null, day: null, baseline: null } satisfies MetricsRoute);
-  const loaded = useMetrics({ programme: route.programme, days: route.days, provider: route.provider, compare: route.compare }, tick);
+  // While the board is still reading the item records for the first time, the answer says so: ask again shortly.
+  const [again, setAgain] = useState(0);
+  const shifted = useMemo(() => ({ n: tick.n + again, fresh: tick.fresh }), [tick.n, tick.fresh, again]);
+  const loaded = useMetrics({ programme: route.programme, days: route.days, provider: route.provider, compare: route.compare }, shifted);
+  const pending = loaded.state === "ready" && loaded.data.itemsPending;
+  useEffect(() => {
+    if (!pending) {
+      return;
+    }
+    const timer = window.setTimeout(() => setAgain((n) => n + 1), 1500);
+    return () => window.clearTimeout(timer);
+  }, [pending, again]);
   return (
     <div className="metrics">
       <main className="mx-auto max-w-[1100px] p-5 max-md:px-4">

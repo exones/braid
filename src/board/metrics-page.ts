@@ -3,10 +3,12 @@
 // themselves (the same functions, the same formatting), so a tile and the CLI print one number.
 import type { DatabaseSync } from "node:sqlite";
 import { k } from "../commands/stats-format.js";
-import { cell, loadItemFacts } from "../commands/stats-metrics.js";
-import { calibrateAll, claudeWeekly, countsFor } from "../trace/calibrate.js";
+import { cell } from "../commands/stats-metrics.js";
+import { calibrateAllKept, claudeWeekly, countsFor } from "../trace/calibrate.js";
+import { pushTo } from "../trace/group.js";
 import { METRICS } from "../trace/metric-list.js";
-import { isCold, ttlOf, type Ctx, type ItemFact, type Metric } from "../trace/metrics.js";
+import { isCold, ttlOf, type Ctx, type Metric } from "../trace/metrics.js";
+import type { Facts } from "./item-facts.js";
 import { DEFAULT_PRICE, loadPrices, localDay, priceFor, readEffective, threadLabel, type EffectiveCall, type Query } from "../trace/stats.js";
 
 export interface Tile {
@@ -56,10 +58,7 @@ export interface Drill {
   readonly threads: ThreadRow[];
 }
 
-export interface Facts {
-  readonly items: readonly ItemFact[] | null;
-  readonly itemsNote: string;
-}
+export { itemFacts, type Facts } from "./item-facts.js";
 
 const sum = (xs: readonly number[]): number => xs.reduce((s, x) => s + x, 0);
 const pct = (n: number): string => (n >= 10 ? n.toFixed(1) : n.toFixed(2));
@@ -79,25 +78,9 @@ function figure(m: Metric, key: string, col: string): { text: string } | { why: 
   return value === null ? { why: row.note ?? "no figure" } : { text: cell(value, spec) };
 }
 
-/** The item facts, read at most every 5 minutes: they come from the checkout and GitHub, which the page must not hit on every refresh. */
-let cached: { at: number; facts: Facts } | null = null;
-export function itemFacts(now: number = Date.now(), cwd: string = process.cwd()): Facts {
-  if (cached !== null && now - cached.at < 300_000) {
-    return cached.facts;
-  }
-  // Under the test runner nothing reaches GitHub or the checkout: a test that wants the facts passes them.
-  if (process.env.NODE_TEST_CONTEXT !== undefined) {
-    return { items: null, itemsNote: "no data: the item records are not read under the test runner" };
-  }
-  const loaded = loadItemFacts(cwd);
-  const facts: Facts = "facts" in loaded ? { items: loaded.facts, itemsNote: "" } : { items: null, itemsNote: loaded.unavailable };
-  cached = { at: now, facts };
-  return facts;
-}
-
 /** The five tiles of the Overview for a range, from the same metric functions `braid stats --metric` runs. */
 export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, prev: Query | null): Tile[] {
-  const cal = claudeWeekly(calibrateAll(db));
+  const cal = claudeWeekly(calibrateAllKept(db));
   const build = (range: Query): { id: string; label: string; value: string; detail: string; note: string | null }[] => {
     const ctx: Ctx = { db, q: range, by: null, items: facts.items, itemsNote: facts.itemsNote, now };
     const calls = readEffective(db, range).calls;
@@ -164,7 +147,7 @@ export function braidRows(db: DatabaseSync, q: Query, facts: Facts, now: Date): 
   const calls = readEffective(db, q).calls;
   const groups = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
-    groups.set(groupOf(c), [...(groups.get(groupOf(c)) ?? []), c]);
+    pushTo(groups, groupOf(c), c);
   }
   const ctx: Ctx = { db, q, by: "braid", items: facts.items, itemsNote: facts.itemsNote, now };
   const rounds = run("fix-rounds", ctx);
@@ -193,8 +176,8 @@ export function drillOf(db: DatabaseSync, q: Query, group: string | null): Drill
   const threads = new Map<string, EffectiveCall[]>();
   for (const c of calls) {
     const key = c.braid === null ? "none" : c.strand === null || c.strand === "" ? `${c.braid} (braid level)` : `${c.braid}/${c.strand}`;
-    strands.set(key, [...(strands.get(key) ?? []), c]);
-    threads.set(c.thread, [...(threads.get(c.thread) ?? []), c]);
+    pushTo(strands, key, c);
+    pushTo(threads, c.thread, c);
   }
   return {
     group,
