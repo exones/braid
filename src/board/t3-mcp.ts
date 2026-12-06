@@ -4,7 +4,7 @@
 // worktree, branch or pending count isn't cached. The full list (idle threads, titles) every 5 minutes or after a `braids/`
 // change. T3's events (hints, never state) mark what to read again and refresh a project within seconds. Signed out, refused
 // or unanswered, a read is the CLI's, as before. Nothing here runs on the request path: the feed calls it.
-import { loadReviews } from "../braids/reviews.js";
+import { childRole, loadReviews } from "../braids/reviews.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { normPath } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
@@ -362,7 +362,9 @@ export function boardT3(options: T3HubOptions): T3Hub {
           // A pending question is read again until it is answered, and always while the events don't cover the time since the read.
           return had === undefined || had.key !== keyOf(all.get(thread) as Json) || had.detail["pendingRequestCount"] !== 0 || coveredSince === null || had.at < coveredSince;
         });
-        await pool([...new Set([...stale, ...asked])], (thread) => readThread(client, thread, all.has(thread) ? keyOf(all.get(thread) as Json) : null, id));
+        // A recorded sprinter is a subagent of the PM, so neither the live list nor the project's list names it once it has finished: one read, kept in `infos`, gives its provider, model, link and status (0144).
+        const unknownSprinters = reviews.filter((r) => childRole(r) === "sprinter" && !all.has(r.thread) && !infos.has(r.thread) && !items.has(r.thread)).map((r) => r.thread);
+        await pool([...new Set([...stale, ...asked, ...unknownSprinters])], (thread) => readThread(client, thread, all.has(thread) ? keyOf(all.get(thread) as Json) : null, id));
         // The live list is the newest word on the threads it names.
         for (const [thread, t] of mine) {
           items.set(thread, { ...items.get(thread), ...t });

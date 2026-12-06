@@ -42,13 +42,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] On the signed-in path a finished sprinter's card knows its provider, model and thread link after one read, and finished sprinters are not read on every refresh
+- [x] On the signed-in path a finished sprinter's card knows its provider, model and thread link after one read, and finished sprinters are not read on every refresh
   Proof: test (a), failing before; report.md quotes it.
-- [ ] No mismatch warning when both provider and model are unknown; a known different model still warns
+- [x] No mismatch warning when both provider and model are unknown; a known different model still warns
   Proof: test (b), failing before.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's exit code and summary lines in report.md.
-- [ ] report.md written with Impact, Verified and Assumed or not checked
+- [x] report.md written with Impact, Verified and Assumed or not checked
   Proof: report.md in the PR.
