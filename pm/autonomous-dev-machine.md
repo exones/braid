@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-06 (real UTC): P48 · 0124 final PR #525 at 1f83c91c: live check PASS with notes (braid check cases, skills rules 1-7 placed once, AGENTS.md passes docs/agents-md.md, gate 1373/0 fail); notes in an inbox idea; handover fresh-pillow-ohhg forwarded to the user (skills, AGENTS.md: their merge).
 - 2026-12-06 (real UTC): P63 · 0144 #522 merged by the PM under free mode (34a0757c), installed, checked on the real signed-in board: no coordinator warnings and every coordinator card has its link (everix4 24, agento 8, incl. finished sprinter 0061).
 - 2026-12-06 (real UTC): 0124/B (skills) merged into the braid branch (#523, 1000361). 0124/C (docs, AGENTS.md checklist page) running; then the final PR (the user's merge: skills and AGENTS.md).
 - 2026-12-06 (real UTC): PM decided friendly-lamp-m8j5 (0124/B box 2 proof) A: reword the proof to what the change adds (impact by area, listed search with evidence, data steps), since main's skill already finds the second reader; the report says so.
