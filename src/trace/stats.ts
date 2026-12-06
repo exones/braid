@@ -226,11 +226,11 @@ export function keyOf(c: EffectiveCall, by: By): string {
   }
 }
 
-/** A thread for a table: its title (cut) with the id's tail, else the id shortened; a launch thread's id is 64 hex characters. */
+/** A thread for a table: its title (cut), else the id shortened; a launch thread's id is 64 hex characters. */
 export function threadLabel(id: string, title: string | null): string {
   const short = id.length > 24 ? `${id.slice(0, 16)}…${id.slice(-4)}` : id;
   const name = title?.trim() ?? "";
-  return name === "" ? short : `${name.length > 44 ? `${name.slice(0, 43)}…` : name} (${id.slice(-6)})`;
+  return name === "" ? short : name.length > 44 ? `${name.slice(0, 43)}…` : name;
 }
 
 export function localDay(ms: number): string {

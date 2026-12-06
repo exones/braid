@@ -137,7 +137,8 @@ export function calibrate(provider: string, window: string, points: readonly Poi
   if (factors.length < MIN_STRETCHES) {
     return { ...base, factor: null, low: null, high: null, note: `${factors.length} usable stretch${factors.length === 1 ? "" : "es"} between snapshots (needs ${MIN_STRETCHES}); the percentage has changed too rarely, or with no usage seen` };
   }
-  return { ...base, factor: totalPct / totalUsed, low: own.length < 2 ? null : quantile(own, 0.25), high: own.length < 2 ? null : quantile(own, 0.75), note: null };
+  // The point is the weighted median, the same weighting as the spread, so it always lies inside the quartiles (the pooled ratio can fall outside them).
+  return { ...base, factor: own.length < 2 ? totalPct / totalUsed : quantile(own, 0.5), low: own.length < 2 ? null : quantile(own, 0.25), high: own.length < 2 ? null : quantile(own, 0.75), note: null };
 }
 
 /** Whether a call's model counts toward a provider's window: the provider's family, and a scoped window's own models. */

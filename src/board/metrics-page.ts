@@ -118,7 +118,7 @@ export function tilesOf(db: DatabaseSync, q: Query, facts: Facts, now: Date, pre
     const strandCount = sum(strands.map((r) => r.values["strands"] as number));
     const perTier = strands.map((r) => `${r.key} ${k(r.values["median"] as number)}`).join(" · ");
     return [
-      { id: "usage", label: "Effective usage", value: factor !== null && cal !== null ? `${pct(counted * factor)}%` : k(total), detail: `${k(total)} effective${factor !== null ? " · % of the Claude weekly window" : " · no share of the weekly window yet"}${paceText}`, note: null },
+      { id: "usage", label: "Effective usage", value: total === 0 ? "-" : factor !== null && cal !== null ? `${pct(counted * factor)}%` : k(total), detail: `${k(total)} effective${factor !== null ? " · % of the Claude weekly window" : " · no share of the weekly window yet"}${paceText}`, note: null },
       tile("coordination", "Coordination ratio", run("coordination", ctx), "all", "ratio", "PM + coordinators per unit of worker usage"),
       tile("cache", "Cache hit rate", run("cache", ctx), "all", "rate", "of input tokens read from cache"),
       tile("cold", "Cold re-reads", run("cold", ctx), "all", "share", "of effective usage: large contexts re-read after the cache expired"),

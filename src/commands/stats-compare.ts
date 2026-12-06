@@ -41,7 +41,7 @@ export function baselineCommand(positionals: readonly string[], p: Parsed, home:
     if (p.json) {
       return { stdout: `${JSON.stringify(list, null, 2)}\n`, stderr: "", code: 0 };
     }
-    return { stdout: list.length === 0 ? "No baselines saved. Save one: braid stats baseline save <name> --since <date> --until <date>\n" : `${table(["name", "from", "until", "days", "scope"], list.map((b) => [b.name, day(b.since), day(b.until), String(dayCount(new Date(b.since), new Date(b.until))), scopeText(b)]))}\n`, stderr: "", code: 0 };
+    return { stdout: list.length === 0 ? "No baselines saved. Save one: braid stats baseline save <name> --since <date> --until <date>\n" : `${table(["name", "from", "to", "days", "scope"], list.map((b) => [b.name, day(b.since), day(new Date(Date.parse(b.until) - 1).toISOString()), String(dayCount(new Date(b.since), new Date(b.until))), scopeText(b)]))}\n`, stderr: "", code: 0 };
   }
   const name = positionals[2];
   if (name === undefined || positionals.length !== 3) {
@@ -54,7 +54,7 @@ export function baselineCommand(positionals: readonly string[], p: Parsed, home:
     throw new UsageError(BASELINE_USAGE);
   }
   const since = midnight(p.since);
-  const until = ceilDay(p.until ?? now);
+  const until = p.until === null ? midnight(now) : ceilDay(p.until);
   if (until.getTime() <= since.getTime()) {
     throw new UsageError("--until must be after --since");
   }
@@ -82,7 +82,8 @@ export function laterPeriod(baseline: Baseline, since: Date | null, until: Date 
     const end = ceilDay(until);
     return { since: addDays(end, -n), until: end };
   }
-  return { since: addDays(midnight(now), -(n - 1)), until: addDays(midnight(now), 1) };
+  // Whole days only: today has part of its data, so the default period ends at the end of yesterday.
+  return { since: addDays(midnight(now), -n), until: midnight(now) };
 }
 
 export function formatValue(v: number | null, unit: Unit): string {

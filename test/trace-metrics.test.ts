@@ -259,7 +259,8 @@ test("braid stats --metric and --metrics: tables, --json, an unknown name, and -
   assert.throws(() => statsCommand(["--metric", "nope", ...args], deps), /unknown metric: nope; the metrics are coordination, cache/);
   const thread = statsCommand(["--by", "thread", ...args], deps);
   assert.ok(thread.stdout.split("\n").slice(1).every((l) => l.length < 100), thread.stdout);
-  assert.match(thread.stdout, /0132\/E worker \(/);
+  assert.match(thread.stdout, /0132\/E worker +\d/);
+  assert.doesNotMatch(thread.stdout, /0132\/E worker \(/, "a title carries no id tail");
   assert.match(thread.stdout, /mcp:launch:[0-9a-f]{5}…[0-9a-f]{4}/);
   // --metric --by thread: the same short form in the table, the whole id in --json.
   for (const name of ["cache", "idle-wake"]) {
@@ -267,7 +268,7 @@ test("braid stats --metric and --metrics: tables, --json, an unknown name, and -
     assert.equal(t.code, 0, t.stderr);
     assert.ok(t.stdout.split("\n").slice(2).every((l) => l.length < 100), t.stdout);
     assert.ok(!t.stdout.includes(long), t.stdout);
-    assert.match(t.stdout, /0132\/E worker \(0e933a\)/);
+    assert.match(t.stdout, /0132\/E worker +\d/);
     const j = JSON.parse(statsCommand(["--metric", name, "--by", "thread", ...args, "--json"], deps).stdout) as Metric;
     assert.ok(j.rows.some((r) => r.key === id), name);
   }
