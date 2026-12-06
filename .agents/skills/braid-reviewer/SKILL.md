@@ -75,6 +75,6 @@ A re-check reviews the delta, `git diff <sha> <head commit>`, not the whole PR; 
 
 2. End with your report as your last chat message: blocking or not, the Depth line, the not-fixed earlier findings' numbers, the Needs the user line, the Blind first line, the reviewed commit and the comment's link. Your host returns it to the coordinator; send nothing with `t3_thread_send`. You're done.
 
-A `Hold from …` text wins over the review until `Go from …`: do what it says.
+A `Hold from …` text wins over every queued or woken task until `Go from …`: do what it says, ending with its `Held:` line.
 
 Never commit, push, edit, merge or approve.

@@ -46,7 +46,7 @@ After every third merge you made yourself, send the user `braid decisions <numbe
 
 ## Hold
 
-"Hold", "pause" or "stop" from the user: `braid pause <number> --hold "<their words>" --thread <your thread id> --by user` (the board tells the threads), then start and merge nothing until their go: `braid resume <number>`, which tells no thread, then `Go from the user: continue <id> from your checkpoint` to each stopped child. A pause for a provider's usage limit ("pause, limit close") is [provider limits](limits.md) instead.
+"Hold", "pause" or "stop" from the user: `braid pause <number> --hold "<their words>" --thread <your thread id> --by user` (the board tells the threads), then start and merge nothing until their go, `braid resume <number>`. A pause for a provider's usage limit ("pause, limit close") is [provider limits](limits.md) instead.
 
 ## Changing the preset
 

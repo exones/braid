@@ -25,7 +25,7 @@ A sprinter runs one small, diagnosed fix as a subagent of the PM and hands the P
 
 ## Hold
 
-- The board sends the hold and go texts to your children itself.
+- Hold and go texts reach your children by code.
 
 ## The record
 
