@@ -37,3 +37,7 @@ Measured: Final matrix at 8fc3bbdd (warm timer now also keeps the answer to /api
 ## 2026-12-06 21:45Z
 
 Decided: The PM's answer thirsty-potato-7ij6 (option A): warm means 'reopened later, as the board serves it', so the answer the board keeps ready counts as warm (the brief's After box and Already decided said 'past the 20 s answer cache'). Conditions: cold is measured with the kept answer not yet filled and must reach 10x on its own, and the default answer is kept ready only while the page is in use (a request in the last 5 minutes). Applied to the brief; the code gates the warm timer on use.
+
+## 2026-12-07 00:51Z
+
+Measured: Cold with the kept answer not yet filled, and the final matrix at 1d2946c0 (run/final-gated.jsonl, 10 runs per side per case, interleaved, load 12-97%). The first try (1f2d07b6: no read at all before the first request) gave cold 1320 vs 9662/11977 ms, 8.6x pooled, so the first warm tick after the start still reads once. Final, medians ms A / A2 / B: cold 6680 / 8328 / 508 (14.8x pooled), warm 2360 / 2941 / 109 (24.8x), switch-days 13693 / 14088 / 725 (19.2x), switch-prog 14651 / 14303 / 380 (38.6x); B's ranges do not overlap the base's. Cold is the request that computes the answer: the board keeps it ready only after a page request. Equality 0 of 26 differences, known bad case 94, tiles-vs-stats ok. Gate 190 pass.
