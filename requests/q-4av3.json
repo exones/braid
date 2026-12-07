@@ -1,0 +1,23 @@
+{
+  "code": "q-4av3",
+  "item": "0134",
+  "kind": "review",
+  "text": "review PR #526 at 33bb661",
+  "context": "**Project:** braid, programme pm/autonomous-dev-machine (P54). **Item:** braid 0134 \"Sprinters belong to their programme\", one story PR (#526) into main.\n\n**What it does:** a fast-lane sprinter belongs to its PM's programme through its launch record, so the PM adds no plan row and no PM-run line per sprinter. Every programme lookup (escalation, reminders, limit resume, forwarded handovers, holds, the programme tag, trace) uses a plan row first, then the sprinter record. `braid ask|handover --to pm` fall back to the record. A collapsed Sprinters section (🏃, as the user approved) shows running, waiting for merge and done today. `braid launch --role sprinter` warns when no running plan has the PM thread and refuses while the story branch is checked out in a worktree. The braid-pm Fast lane text drops the interim steps.\n\n**Checked:** independent review (deep, then two re-checks after two fix rounds: Done sprinters left out of holds, Done read from the merged PR); nothing blocking at 33bb661e. CI green on Ubuntu and Windows at that head. One gap kept as a leftover (older plans' own hold: line read outside the board inputs).\n\n**Why the user:** the PR edits the braid-pm skill and its plan-format reference (agent instructions), which the user merges.\n\n**Unblocks:** 0139 (Skills diet 2) builds on it; after the merge the PM drops its interim sprinter rows and lines.",
+  "words": "funny ladder",
+  "by": "coordinator",
+  "thread": "mcp:9125cc79-db0d-4e05-ba6b-54e088ea4bc2",
+  "to": "pm",
+  "pm": "<id>",
+  "doneWhen": "pr:526",
+  "pr": 526,
+  "head": "33bb661eb042e24c3f4737abbb8d40af05ba22b8",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T00:10:47.762Z",
+      "by": "coordinator"
+    }
+  ]
+}
