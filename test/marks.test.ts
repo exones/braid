@@ -63,8 +63,8 @@ const cards = model.toBoard("demo", demo.demoBraids(), demo.demoGithub(), demo.d
 const card = (id: string): Card => cards.find((c) => c.id === id) as Card;
 const strand = (id: string): Strand => cards.flatMap((c) => c.strands).find((s) => s.id === id) as Strand;
 
-test("lanes show as Needs You, To Review, Working, Held, To Do, Done", () => {
-  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Held", "To Do", "Done"]);
+test("lanes show as Needs You, To Review, Working, Queued, Held, To Do, Done", () => {
+  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Queued", "Held", "To Do", "Done"]);
 });
 
 test("strand rows carry the live lane, not the stored status", () => {

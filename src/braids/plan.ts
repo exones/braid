@@ -156,12 +156,12 @@ function rowLines(text: string, keyLine: number): number[] {
 /** The plan file's path on its branch. */
 export const planPath = (slug: string): string => `pm/${slug}.md`;
 
-/** What a row shows: its state, or `held` for a braid in the Held lane (0086/G). */
-export type ShownState = RowState | "held";
+/** What a row shows: its state, `held` for a braid in the Held lane (0086/G), or `queued` for one in the Queued lane (0145). */
+export type ShownState = RowState | "held" | "queued";
 
 /**
  * A row's state as the board reads it (0086/G): a row that names a braid on the board takes its state from the braid's lane
- * (Done: done; Held: held; Waiting or In Review: waiting on user; In Progress: running; To Do: planned), a row with no braid reads
+ * (Done: done; Held: held; Queued: queued; Waiting or In Review: waiting on user; In Progress: running; To Do: planned), a row with no braid reads
  * planned. Only `dropped` and `stopped` are kept by hand, and a hand-kept state that disagrees is ignored. A braid the board doesn't
  * hold (`lane` null) keeps the plan's own state, so an older plan with its braids archived still reads.
  */
@@ -177,6 +177,8 @@ export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string |
       return "done";
     case "Held":
       return "held";
+    case "Queued":
+      return "queued";
     case "Waiting":
     case "In Review":
       return "waiting on user";

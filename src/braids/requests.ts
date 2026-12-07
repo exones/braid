@@ -102,7 +102,19 @@ export interface Request {
   readonly eta: string | null;
   readonly state: State;
   readonly events: readonly RequestEvent[];
+  /** A queued record (`braid queue`, 0145): the braid waits on purpose for `for` (the PM's go), until `until` (ISO) or open-ended. Stored with `to: self`, so an older braid reads it as a timed wait: no user need, no reminder. */
+  readonly queue?: Queue;
 }
+
+/** What a queued braid waits for: the PM's go (0135 adds more), and until when. */
+export interface Queue {
+  readonly for: "pm";
+  /** ISO; null: no until time. */
+  readonly until: string | null;
+}
+
+/** The "done when" of a queued record without an until time: no condition an older reader knows, so it stays open until lifted. */
+export const QUEUE_OPEN = "queued";
 
 /** What a caller gives to open a request; the rest comes from the record. */
 export type NewRequest = Omit<Request, "code" | "words" | "forwarded" | "note" | "doneWhen" | "eta" | "state" | "events"> & { readonly doneWhen?: string };
@@ -135,6 +147,7 @@ interface RecordFile {
   readonly head?: string;
   readonly eta: string | null;
   readonly events: readonly RequestEvent[];
+  readonly queue?: Queue;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -159,6 +172,7 @@ function toFile(r: Request): RecordFile {
     ...(r.head === undefined ? {} : { head: r.head }),
     eta: r.eta,
     events: r.events,
+    ...(r.queue === undefined ? {} : { queue: r.queue }),
   };
 }
 
@@ -220,7 +234,17 @@ export function parseRecord(file: string, text: string): Request | RecordProblem
     eta: list.findLast((e) => e.event === "eta")?.text ?? (typeof v["eta"] === "string" ? v["eta"] : null),
     state: final === undefined ? "open" : (FINAL[final.event] ?? "open"),
     events: list,
+    ...queueOf(v["queue"], to),
   };
+}
+
+/** A record's queue, read leniently: only on a record to `self`, for the PM, with an until time or none. */
+function queueOf(v: unknown, to: string | undefined): { readonly queue?: Queue } {
+  if (to !== SELF || !isObj(v) || v["for"] !== "pm") {
+    return {};
+  }
+  const until = typeof v["until"] === "string" && !Number.isNaN(Date.parse(v["until"])) ? v["until"] : null;
+  return { queue: { for: "pm", until } };
 }
 
 export const isRecordProblem = (r: Request | RecordProblem): r is RecordProblem => "message" in r;
@@ -274,8 +298,14 @@ export const isWait = (r: Pick<Request, "to">): boolean => r.to !== undefined &&
 /** A timed wait (`braid ask <id> "<why>" --to self --done-when time:<iso>`): the asker waits on purpose until a time. */
 export const isTimedWait = (r: Pick<Request, "to">): boolean => r.to === SELF;
 
-/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait, a review a review. A question replaces nothing. */
+/** A queued record (`braid queue`, 0145): the braid waits on purpose for its PM's go. An older braid reads it as a timed wait. */
+export const isQueued = (r: Pick<Request, "to"> & { readonly queue?: Queue | undefined }): r is Pick<Request, "to"> & { readonly queue: Queue } => r.to === SELF && r.queue !== undefined;
+
+/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait (a queued record one too), a review a review. A question replaces nothing. */
 const replaces = (r: Request, next: Pick<Request, "to" | "kind">): boolean => (isWait(next) && r.to === next.to) || (next.kind === "review" && r.kind === "review");
+
+/** A queued record replaces its asker's open queued records and timed waits on any item of the braid (0145). */
+const queueReplaces = (r: Request, next: NewRequest): boolean => isQueued(next) && isTimedWait(r) && askerOf(r) === askerOf(next) && r.id.slice(0, 4) === next.id.slice(0, 4);
 
 /** Every request and the files that can't be read, from texts by path. */
 function parseAll(texts: ReadonlyMap<string, string>): { requests: Request[]; problems: RecordProblem[] } {
@@ -396,7 +426,7 @@ export function openRequest(root: string, request: NewRequest): { readonly code:
     const by = askerOf(request);
     const files = new Map<string, string>();
     const handle = handleOf({ code, ...(words === undefined ? {} : { words }) });
-    const old = all.filter((r) => r.state === "open" && same(r, request.id, by) && replaces(r, request));
+    const old = all.filter((r) => r.state === "open" && ((same(r, request.id, by) && replaces(r, request)) || queueReplaces(r, request)));
     replaced = old.map(handleOf);
     for (const r of old) {
       files.set(pathOf(r.code), serialise(withEvent(r, { event: "withdrawn", at: request.at, by, text: `replaced by ${handle}` })));
@@ -542,6 +572,27 @@ export function closeRequest(root: string, id: string, by: Asker | undefined, en
     return { files, message: `docs(requests): ${id} closed` };
   });
   return { found: result.commit !== null, warning: result.warning };
+}
+
+/**
+ * Lifts the open queued records of braid `number` (on the braid or any of its items, 0145): each is met, by `who`, with
+ * `text` (`lifted by the PM`, `launched worker 0042/C`). Nothing open: no lock, no write. The handles lifted.
+ */
+export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date()): { readonly lifted: readonly string[]; readonly warning: string | null } {
+  const lifts = (r: Request): boolean => r.state === "open" && isQueued(r) && r.id.slice(0, 4) === number;
+  if (!loadRequests(root).some(lifts)) {
+    return { lifted: [], warning: null };
+  }
+  const lifted: string[] = [];
+  const result = writeRecord(root, (view) => {
+    const files = new Map<string, string>();
+    for (const r of viewAll(view).requests.filter(lifts)) {
+      lifted.push(handleOf(r));
+      files.set(pathOf(r.code), serialise(withEvent(r, { event: "met", at: at.toISOString(), by: who, text })));
+    }
+    return { files, message: `docs(requests): ${number} queue lifted` };
+  });
+  return { lifted, warning: result.warning };
 }
 
 /**
@@ -780,7 +831,7 @@ export function forwardRequest(root: string, id: string, at: string, note: strin
 }
 
 /** The fields the PR checks read. */
-type PrFields = Pick<Request, "kind" | "head" | "pr"> & { readonly doneWhen?: string };
+type PrFields = Pick<Request, "kind" | "head" | "pr"> & { readonly doneWhen?: string; readonly to?: To | undefined; readonly queue?: Queue | undefined };
 
 /** The PR a request waits on: a `pr:<n>` "done when", else a review's PR. */
 export function conditionPr(request: PrFields): number | undefined {
@@ -833,6 +884,10 @@ const conditionsOf = (check: Check): Conditions => (typeof check === "function" 
  * after it. Null while it doesn't hold, can't be told, or the request waits for an answer.
  */
 export function conditionEnding(request: PrFields, check: Check): Ending | null {
+  // A queued record ends when it is lifted, never by its time: past its until the PM is reminded once (0145).
+  if (request.to !== undefined && isQueued({ to: request.to, queue: request.queue })) {
+    return null;
+  }
   const c = conditionsOf(check);
   const n = conditionPr(request);
   if (n !== undefined) {

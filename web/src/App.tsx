@@ -10,7 +10,7 @@ import { MetricsPage } from "./Metrics.tsx";
 import { LANE_LABEL, ageText, cardMarks, leadOf, questionsIn, splitId, strandMarks, t3codeUrl, threadEmoji, type Marks } from "../../src/board/marks.ts";
 import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
-import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks } from "../../src/board/model.ts";
+import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks, type QueueView } from "../../src/board/model.ts";
 import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
@@ -79,6 +79,7 @@ function Status<T>({ loaded, children }: { loaded: Loaded<T>; children: (data: T
 const LANE_DOT: Record<Lane, string> = {
   "To Do": "bg-slate-300",
   "In Progress": "bg-blue-600",
+  Queued: "bg-slate-500",
   "In Review": "bg-violet-600",
   Held: "bg-sky-600",
   Waiting: "bg-amber-500",
@@ -1063,6 +1064,27 @@ function PrLink({ pr }: { pr: PullRequest | null }) {
   );
 }
 
+/** "12-08" for an until time, in local time. */
+const untilDay = (iso: string): string => {
+  const d = new Date(iso);
+  return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** A queued braid's line (0145): ⏳ queued · reason · since · until (· passed), and the coordinator's words under it. */
+export function QueuedLine({ queue }: { queue: QueueView }) {
+  return (
+    <div role="note" className="mt-1.5 text-xs leading-snug text-slate-700">
+      <div className="flex flex-wrap items-center gap-1">
+        <span aria-hidden>⏳</span>
+        <b className="font-semibold text-slate-600">queued</b>· {queue.label} · since {queue.age}
+        {queue.until !== null && queue.reason === "pm-go" && <> · until {untilDay(queue.until)}</>}
+        {queue.passed && <> · <b className="font-semibold text-amber-700" title="The until time has passed: the PM was reminded once">passed</b></>}
+      </div>
+      {queue.words !== null && <div className="italic text-slate-500">“{queue.words}”</div>}
+    </div>
+  );
+}
+
 function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
   const scope = useContext(ScopeContext);
   const [open, setOpen] = useState(false);
@@ -1077,7 +1099,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
     <ProjectContext value={braid.project}>
     <div
       data-opens-details
-      className={`mb-2 cursor-pointer rounded-lg border bg-white p-2.5 shadow-sm hover:border-blue-600 ${stale ? "border-dashed border-slate-300" : "border-slate-200"}`}
+      className={`mb-2 cursor-pointer rounded-lg border p-2.5 shadow-sm hover:border-blue-600 ${braid.lane === "Queued" ? "bg-slate-50" : "bg-white"} ${stale ? "border-dashed border-slate-300" : braid.lane === "Queued" ? "border-slate-300" : "border-slate-200"}`}
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
@@ -1125,6 +1147,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} />}
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
+      {braid.queued != null && braid.lane !== "Done" && braid.lane !== "Held" && <QueuedLine queue={braid.queued} />}
       {details && !open && (braid.lane === "Waiting" || braid.lane === "In Review" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
       {!open && asking.map((s) => (
         <div key={s.id}>
@@ -1393,7 +1416,7 @@ function InboxPage({ inbox }: { inbox: MergedInbox }) {
   );
 }
 
-const SHORT_LABEL: Record<Lane, string> = { Waiting: "Needs you", "In Review": "Review", "In Progress": "Working", Held: "Held", "To Do": "To Do", Done: "Done" };
+const SHORT_LABEL: Record<Lane, string> = { Waiting: "Needs you", "In Review": "Review", "In Progress": "Working", Queued: "Queued", Held: "Held", "To Do": "To Do", Done: "Done" };
 
 /** Touches starting within this many px of the left or right screen edge are the browser's back and forward gestures, not swipes. */
 const EDGE = 30;
@@ -1982,7 +2005,7 @@ function readiness(info: ProjectInfo): { tone: Tone; text: string; age: string }
 
 const TONE: Record<Tone, string> = { ok: "text-green-800", nr: "text-amber-800", fail: "font-semibold text-red-800", none: "text-slate-500" };
 const TONE_MARK: Record<Tone, string> = { ok: "✓", nr: "▲", fail: "✕", none: "…" };
-const LANES_ORDER: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"];
+const LANES_ORDER: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"];
 
 function ReadinessText({ info }: { info: ProjectInfo }) {
   const r = readiness(info);
@@ -2423,7 +2446,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
             <div className="h-full bg-green-600" style={{ width: `${p.total === 0 ? 0 : (p.done / p.total) * 100}%` }} />
           </div>
           <span className="text-xs whitespace-nowrap text-slate-500">
-            {p.done}/{p.total} done · {p.running} running
+            {p.done}/{p.total} done{p.running > 0 ? ` · ${p.running} running` : ""}{p.queued > 0 ? ` · ${p.queued} queued` : ""}{p.onHold > 0 ? ` · ${p.onHold} held` : ""}
           </span>
         </div>
       )}
@@ -2454,9 +2477,9 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   );
 }
 
-const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", done: "bg-green-600" } as const;
-const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", done: "text-slate-500" } as const;
-const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
+const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", queued: "bg-slate-500", done: "bg-green-600" } as const;
+const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", queued: "text-slate-600", done: "text-slate-500" } as const;
+const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "queued" ? `⏳ ${s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
 /** "1 waits for your merge" in the section's head, or nothing. */
 const toMerge = (list: readonly SprinterItem[]): string | null => {
   const n = list.filter((s) => s.state === "merge").length;
@@ -2740,7 +2763,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                     <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
                     <span className="block truncate text-xs text-slate-500">
                       {scope.several ? `${p.project} · ` : ""}
-                      {p.hold !== null ? "on hold" : `${p.running} running · ${p.done}/${p.total} done`}
+                      {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} queued` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
                       {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
                     </span>
                   </button>
@@ -2828,7 +2851,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
                   {r.lane !== null ? <LaneDot lane={r.lane} /> : <span aria-hidden className="size-2 flex-none rounded-full border border-dashed border-slate-400" />}
                   {r.braid !== null && <b className="flex-none">{r.braid}</b>}
                   <span className="min-w-0 flex-1">{r.title}</span>
-                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.state}</span>
+                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.queued == null ? r.state : `⏳ queued · ${r.queued.label}${r.queued.until !== null && r.queued.reason === "pm-go" ? ` · until ${untilDay(r.queued.until)}` : ""}${r.queued.passed ? " · passed" : ""}`}</span>
                 </button>
               ))}
               <SprintersSection p={p} details />
@@ -2839,7 +2862,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
               {p.error === null && <DetailHead>Last digest · parallel limit · hold</DetailHead>}
               {p.error === null && (
                 <p>
-                  {p.digest ?? "no digest yet"} · {p.limit === null ? "no limit recorded" : `limit ${p.limit}`}, {p.running} running · {p.hold === null ? "no hold" : `held since ${clock(p.hold.since)}${p.hold.words === "" ? "" : `: “${p.hold.words}”`}`}
+                  {p.digest ?? "no digest yet"} · {p.limit === null ? "no limit recorded" : `limit ${p.limit}`}, {p.running} running · {p.queued} queued · {p.hold === null ? "no hold" : `held since ${clock(p.hold.since)}${p.hold.words === "" ? "" : `: “${p.hold.words}”`}`}
                 </p>
               )}
               <p className="mt-3 inline-block rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600">Plan file pm/{p.slug}.md on {p.branch}</p>

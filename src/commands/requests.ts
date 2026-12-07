@@ -7,7 +7,7 @@ import { braidAt, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch, fetchBranchAsync, git } from "../braids/gitbranch.js";
 import { readFileSync } from "node:fs";
 import { kindWord } from "../board/question-list.js";
-import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
+import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
 import type { Braid } from "../braids/store.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
 import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
@@ -38,7 +38,7 @@ export interface RequestOptions {
   readonly warn?: (line: string) => void;
 }
 
-function threadOf(values: Parameters<typeof str>[0]): string | null {
+export function threadOf(values: Parameters<typeof str>[0]): string | null {
   const thread = str(values, "thread");
   if (threadShort(thread) === null) {
     throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);
@@ -47,7 +47,7 @@ function threadOf(values: Parameters<typeof str>[0]): string | null {
 }
 
 /** The thread this command runs in, as the host gives it to an agent (T3 sets `T3CODE_THREAD_ID`); null outside one. */
-function hostThread(opts: RequestOptions): string | null {
+export function hostThread(opts: RequestOptions): string | null {
   const id = (opts.env ?? process.env)["T3CODE_THREAD_ID"];
   return id === undefined || id === "" || threadShort(id) === null ? null : id;
 }
@@ -75,7 +75,7 @@ function braidOf(root: string, number: string): Braid | undefined {
 }
 
 /** The PM's thread named by the braid's brief (`PM-run (thread <id>)`), or null. */
-function pmOfBraid(root: string, id: string): string | null {
+export function pmOfBraid(root: string, id: string): string | null {
   const braid = braidOf(root, id.slice(0, 4));
   if (braid === undefined) {
     return null;
@@ -515,7 +515,7 @@ function prsOf(root: string, run: GhRunner): ReadonlyMap<string, PullRequest> {
 /** One of several open requests, as a refusal lists it: its name, whose it is and its kind. */
 function listed(r: Request): string {
   const whose = askerOf(r) === "pm" ? "the PM's" : "the coordinator's";
-  const what = isTimedWait(r) ? " timed wait" : isWait(r) ? `, waiting on braid ${r.to ?? ""}` : ` ${kindWord(r.kind)}`;
+  const what = isQueued(r) ? " queue" : isTimedWait(r) ? " timed wait" : isWait(r) ? `, waiting on braid ${r.to ?? ""}` : ` ${kindWord(r.kind)}`;
   return `${handleOf(r)} (${whose}${what})`;
 }
 
@@ -858,7 +858,7 @@ export function etaCommand(root: string, args: readonly string[], opts: RequestO
 
 /** Whom a request is for, as `braid requests` says it. */
 function whomOf(r: Request): string {
-  return askerOf(r) === "pm" ? "from the PM  " : r.forwarded !== undefined ? "forwarded by the PM  " : r.to === "pm" ? "to the PM  " : isTimedWait(r) ? `waiting until ${stamp(r.doneWhen.slice(5))}  ` : r.to !== undefined && BRAID_TO.test(r.to) ? `to braid ${r.to}  ` : "";
+  return askerOf(r) === "pm" ? "from the PM  " : r.forwarded !== undefined ? "forwarded by the PM  " : r.to === "pm" ? "to the PM  " : isQueued(r) ? `queued for the PM's go${r.queue.until === null ? "" : ` until ${stamp(r.queue.until)}`}  ` : isTimedWait(r) ? `waiting until ${stamp(r.doneWhen.slice(5))}  ` : r.to !== undefined && BRAID_TO.test(r.to) ? `to braid ${r.to}  ` : "";
 }
 
 /** Who an event is by; an estimate's coordinator is named by its braid (the addressee's), as the board's details panel says. */
@@ -870,7 +870,7 @@ function whoOf(r: Request, event: string, by: Who): string {
 function history(r: Request, unblocks: string): string {
   const facts = [
     `asked by ${WHO[askerOf(r)]}`,
-    isTimedWait(r) ? "a timed wait, nobody asked" : `for ${r.to === undefined || r.to === "user" ? "the user" : r.to === "pm" ? "the PM" : `braid ${r.to}`}`,
+    isQueued(r) ? "queued for the PM's go, nobody asked" : isTimedWait(r) ? "a timed wait, nobody asked" : `for ${r.to === undefined || r.to === "user" ? "the user" : r.to === "pm" ? "the PM" : `braid ${r.to}`}`,
     `done when ${r.doneWhen}`,
     ...(r.key === undefined ? [] : [`stop case ${r.key}`]),
     ...(r.pr === undefined ? [] : [`PR #${r.pr}${r.head === undefined ? "" : ` at ${r.head.slice(0, 7)}`}`]),

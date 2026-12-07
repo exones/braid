@@ -10,6 +10,7 @@ export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   Waiting: "Needs You",
   "In Review": "To Review",
   "In Progress": "Working",
+  Queued: "Queued",
   Held: "Held",
   "To Do": "To Do",
   Done: "Done",

@@ -7,7 +7,7 @@ import { planHoldReads } from "../braids/holds.js";
 import { sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
-import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
+import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type QueueView, type Raise, type Signals } from "./model.js";
 import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
@@ -30,6 +30,8 @@ export interface ProgrammeRow extends Omit<PlanRow, "state"> {
   readonly state: ShownState;
   /** The braid's lane on the board; null when the row has no braid or the braid isn't on the board. */
   readonly lane: Lane | null;
+  /** What a queued braid waits for (0145); null unless its lane is Queued. */
+  readonly queued: QueueView | null;
 }
 
 export interface Programme {
@@ -67,8 +69,12 @@ export interface Programme {
   readonly closable: boolean;
   /** Who closed it and when (the close request, src/braids/close.ts); null when not closed by a record (an older plan's `state: done` is finished with no record). */
   readonly closed: { readonly by: Who; readonly at: string } | null;
-  /** Its braids that are live: started, not Done, with an agent, pending checks, a coordinator working or waiting, or the PM handling it. */
+  /** Its braids that are live: started, not Done, not Queued, with an agent, pending checks, a coordinator working or waiting, or the PM handling it. */
   readonly running: number;
+  /** Its braids in the Queued lane (0145): started, nothing running, waiting on purpose; a sprinter's item too. */
+  readonly queued: number;
+  /** Its braids in the Held lane. */
+  readonly onHold: number;
   /** The oldest open programme request, the PM's long turn, or the stall; null otherwise. */
   readonly need: Need | null;
   /** The PM thread's long turn (0086/J); null when it has none, or the programme is held or over. */
@@ -97,8 +103,8 @@ export interface Programme {
 export interface SprinterItem {
   readonly id: string;
   readonly title: string;
-  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; else `running`. */
-  readonly state: "merge" | "running" | "done";
+  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; `queued`: in the Queued lane (0145); else `running`. */
+  readonly state: "merge" | "running" | "queued" | "done";
   /** The sprinter's thread and its T3 link (null when it can't be built). */
   readonly thread: string;
   readonly link: string | null;
@@ -155,7 +161,8 @@ const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwar
 function runs(card: BraidCard, t3: T3): boolean {
   // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
   // reach everyone counts, while something of the braid is in fact busy.
-  if (card.lane === "Held") {
+  // A queued braid waits on purpose with nothing of it running (0145).
+  if (card.lane === "Held" || card.lane === "Queued") {
     return false;
   }
   if (card.pause !== null && card.lane !== "Done") {
@@ -236,13 +243,14 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     raise(clock, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
-      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, need: asked, long: null, asks, forwards: [], requests: [], sprinters: [],
+      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, queued: 0, onHold: 0, need: asked, long: null, asks, forwards: [], requests: [], sprinters: [],
       status: `plan unreadable: ${read.error ?? "unknown"}`, handling: [], seen: null, error: `plan unreadable: ${read.error ?? "unknown"}`,
     };
   }
   const rows = plan.rows.map((r): ProgrammeRow => {
-    const lane = r.braid === null ? null : (cards.get(r.braid)?.lane ?? null);
-    return { ...r, state: shownState(r, lane), lane };
+    const card = r.braid === null ? undefined : cards.get(r.braid);
+    const lane = card?.lane ?? null;
+    return { ...r, state: shownState(r, lane), lane, queued: lane === "Queued" ? (card?.queued ?? null) : null };
   });
   // The braids it runs: its rows', then those of its PM's sprinters with no row in any plan (0134).
   const braids = [...rows.flatMap((r) => (r.braid === null ? [] : [r.braid])), ...sprinterBraids(read)];
@@ -253,6 +261,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const counted = rows.filter((r) => r.state !== "dropped");
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
+  const queued = mine.filter((c) => c.lane === "Queued").length;
+  const onHold = mine.filter((c) => c.lane === "Held").length;
   const t3ok = t3.status.state === "ok";
   const thread = plan.thread ?? request?.thread ?? null;
   const pmState = !t3ok || thread === null ? null : (t3.states?.get(thread) ?? "unknown");
@@ -303,7 +313,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
-      ? `No braid running${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
+      ? `No braid running${queued > 0 ? ` · ${queued} queued` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
       : plan.next === null
         ? `${running} braid${running === 1 ? "" : "s"} running`
         : `Next: ${plan.next}`;
@@ -332,6 +342,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     closable: !over && counted.length > 0 && done === counted.length,
     closed,
     running,
+    queued,
+    onHold,
     need,
     long,
     asks: over ? [] : asks,
@@ -345,7 +357,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   };
 }
 
-const ORDER = { merge: 0, running: 1, done: 2 } as const;
+const ORDER = { merge: 0, running: 1, queued: 2, done: 3 } as const;
 /** The local day of a time, for "done today". */
 const dayOf = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
@@ -367,6 +379,9 @@ export function sprintersOf(read: PlanRead, cards: ReadonlyMap<string, BraidCard
         const pr = card.merge === null ? "" : `PR #${card.merge.pr}${card.merge.head === null ? "" : ` at ${card.merge.head.slice(0, 7)}`}`;
         const by = forward === undefined ? "handed over" : `forwarded by the PM ${forward.need.age} ago`;
         return [{ id: card.id, title: card.title, state: "merge", thread: s.thread, link, detail: [by, pr].filter((x) => x !== "").join(" · ") }];
+      }
+      if (card.lane === "Queued" && card.queued !== null) {
+        return [{ id: card.id, title: card.title, state: "queued", thread: s.thread, link, detail: `queued · ${card.queued.label} · since ${card.queued.age}` }];
       }
       const state = t3.states?.get(s.thread);
       return [{ id: card.id, title: card.title, state: "running", thread: s.thread, link, detail: state === undefined ? "sprinter thread not known" : `sprinter ${state}` }];
