@@ -165,6 +165,10 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0028", "Working"], // working-product's sprinters (0134): its sprinter runs as its coordinator
     ["0029", "To Review"], // handed over for your merge
     ["0030", "Done"], // merged today
+    ["0031", "Queued"], // 0145: nothing runs, waits for the PM's go
+    ["0032", "Queued"], // the PM's go, until five days ahead
+    ["0033", "Queued"], // the PM's go, its until time passed
+    ["0034", "Queued"], // its PR handed to the PM for the live check
   ]);
 });
 
