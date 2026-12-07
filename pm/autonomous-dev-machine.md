@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Held except P64 · 0145 (plan waits for the user: wooden-pebble-nayb) and P65 · 0146 (fast lane running). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits"
+next: "Held except P64 · 0145 (mockup round running; mockups go to the user) and P65 · 0146 (fast lane running). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
+- 2026-12-07 17:25Z: the user: wooden-pebble-nayb A (0145 plan approved). Coordinator told to push and run the mockup round; mockups come to the user.
 - 2026-12-07 17:15Z: the user: jolly-mitten-k3q9 A. PM merged #528 (9d9d8723); P65 · 0146 fast lane: brief pushed on braid/0146-antigravity-and-gemini-get-the-braid, sprinter launched (thread:delegated-task:…01ed72f9). PM stopgap: installed skills copied into ~/.gemini/config/skills, ~/.gemini/antigravity/skills, ~/.gemini/skills. P64 · 0145 plan (one story, tier L, mockups first; braid queue record; placements A lane / B section) forwarded to the user as wooden-pebble-nayb, PM recommends A with placement A.
 - 2026-12-07 16:45Z: the user: shiny-candle-4ydf A (merge outline, plan 0145 now as the one exception to the hold; plan and mockups to the user). PM merged #527 (4f6b2e62, CI green). P64 · 0145 planning coordinator launched: thread mcp:46ab2c0c-be1d-451e-8275-f6c20854bc57 (limits ok, weekly 39% left).
 - 2026-12-07 16:30Z: the user: "we are not shipping skills for Antigravity and Google models". Outline P65 · 0146 (PR #528): installer targets for Antigravity (global path to verify) and Gemini CLI (~/.gemini/skills), docs, a live check in a T3 antigravity thread; Gemini roles stay the user's choice. Programme stays held; asked whether to plan it.
