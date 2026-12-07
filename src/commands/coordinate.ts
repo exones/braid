@@ -10,7 +10,7 @@ import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
 import { kindWord } from "../board/question-list.js";
-import { age, askerOf, handleOf, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
+import { age, askerOf, handleOf, isQueued, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
 import { askWords, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
@@ -196,7 +196,10 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const ask = card.ask === null ? "" : `  ask:${card.ask}`;
   const head = `${card.id}  ${card.status}  ${lane}${ask}  branch ${where}  PR ${pr}  ci ${checksText(names, card)}  thread ${thread}  ${card.title}`;
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
-  return [head, ...pause, ...requestLines(w, card)];
+  // A queued braid (0145): what it waits for, since and until, in one line under the braid.
+  const q = letter === null && "queued" in card ? card.queued : null;
+  const queue = q === null ? [] : [`    ⏳ queued · ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
+  return [head, ...pause, ...queue, ...requestLines(w, card)];
 }
 
 /**
@@ -227,7 +230,7 @@ function requestLines(w: World, card: StrandCard | BraidCard): string[] {
 /** An open request the card doesn't show, in words: whom or what it waits for, its text and age. */
 function openLine(r: Request, now: Date): string {
   const whom = askerOf(r) === "pm" ? `${askWords(r.kind)} ` : r.forwarded !== undefined ? "forwarded by the PM: " : r.to === "pm" ? "to the PM: " : r.kind === "action" ? "The coordinator asks you to: " : "";
-  const wait = isTimedWait(r) ? `waiting until ${clock(r.doneWhen.slice(5), now)}: ` : isWait(r) ? `waiting on braid ${r.to ?? ""}: ` : "";
+  const wait = isQueued(r) ? `queued for the PM's go${r.queue.until === null ? "" : ` until ${clock(r.queue.until, now)}`}: ` : isTimedWait(r) ? `waiting until ${clock(r.doneWhen.slice(5), now)}: ` : isWait(r) ? `waiting on braid ${r.to ?? ""}: ` : "";
   const text = r.kind === "review" && r.pr !== undefined ? `Merge PR #${r.pr}` : r.text;
   return needLine({ kind: "question", text: `${whom}${wait}${text}`, verb: "asked", age: age(r.at, now), since: r.at, key: null, pr: null, who: null, more: 0 });
 }

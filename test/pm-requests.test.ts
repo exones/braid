@@ -137,12 +137,12 @@ const braidOf = (strands: boolean): any => ({
 
 test("a braid card shows its strand's PM line; the braid's own request to the PM leaves the card's lane alone", () => {
   const card = model.toCard(braidOf(true), gh(PR), t3(), sig([request("question", 3)]));
-  assert.equal(card.lane, "In Progress");
+  assert.equal(card.lane, "Queued", "queued on the PM, nothing running (0145)");
   assert.equal(card.strands[0].pm.text, "The PM is handling: a question text");
   assert.equal(card.pm.text, card.strands[0].pm.text);
   assert.equal(card.need, null);
   const own = model.toCard(braidOf(true), gh(PR), t3(), sig([{ ...request("plan", 3), id: "0001" }]));
-  assert.equal(own.lane, "In Progress");
+  assert.equal(own.lane, "Queued");
   assert.equal(own.pm.text, "The PM is handling: a plan text");
   const late = model.toCard(braidOf(true), gh(PR), t3(), sig([{ ...request("plan", 30), id: "0001" }]));
   assert.equal(late.lane, "Waiting");
@@ -484,7 +484,7 @@ test("0078/G: a stored Done whose PR the lookup missed, its review with the PM o
   const forwarded = { ...withPm, to: "user", forwarded: ago(1) };
   const underProgramme = { ...sig([forwarded]), plans: [{ plan: { slug: "w", state: "active", rows: [{ braid: "0001" }] } }] };
   for (const s of [sig([withPm]), underProgramme]) {
-    for (const [braid, lane] of [[goal, "In Progress"], [story, "To Do"]]) {
+    for (const [braid, lane] of [[goal, s === underProgramme ? "In Progress" : "Queued"], [story, "To Do"]]) {
       const card = model.toCard(braid, gh(), t3(), s);
       assert.deepEqual([card.lane, card.need, card.pm !== null], [lane, null, true]);
     }

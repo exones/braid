@@ -68,7 +68,7 @@ test("a pause whose resume never came still needs the user", () => {
 
 test("the lane counts leave held and paused braids out of Working", () => {
   const board = model.toBoard("shop", [braid()], gh(), t3(), sig([], [hold()]));
-  assert.deepEqual(board.lanes, ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"]);
+  assert.deepEqual(board.lanes, ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"]);
   const counts = combined.projectInfo({ name: "shop", repo: "shop", board, readAt: null, failure: null, problems: [] }).counts;
   assert.equal(counts["In Progress"], 0);
   assert.equal(counts.Held, 1);

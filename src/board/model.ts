@@ -6,7 +6,7 @@ import type { Status } from "../braids/brief.js";
 import { braidStatuses, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
 import { NO_INBOX, type InboxData } from "./inbox.js";
-import { actOf, age, askerOf, handleOf, isT3Request, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
+import { actOf, age, askerOf, BRAID_TO, handleOf, isQueued, isT3Request, isTimedWait, unblocksOf, type Act, type Request } from "../braids/requests.js";
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
@@ -22,9 +22,31 @@ import { longTurnOf, type LongTurn } from "./long.js";
 import type { LongRun } from "../braids/longruns.js";
 import { t3codeUrl } from "./marks.js";
 
-/** Left to right, what needs the user most first. The board shows Waiting as Needs You, In Review as To Review, In Progress as Working. Held: braids under a hold or a limit pause. */
-export const LANES = ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"] as const;
+/**
+ * Left to right, what needs the user most first. The board shows Waiting as Needs You, In Review as To Review, In Progress as Working
+ * (something of the braid runs). Queued (0145): started, nothing of it running, waiting on purpose (`QueueView`). Held: braids under a hold or a limit pause.
+ */
+export const LANES = ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"] as const;
 export type Lane = (typeof LANES)[number];
+
+/** Why a queued braid waits, first match winning: `pm-go` (its open `braid queue` record), `pm` (a request of it to the PM), `braid` (a wait on another braid), `time` (a timed wait still ahead). An open set: 0135 adds `pace`. */
+export type QueueReason = "pm-go" | "pm" | "braid" | "time" | (string & {});
+
+/** What a queued card says: "queued · PM's go · since 3h · until 12-08 · <words>" (0145). */
+export interface QueueView {
+  readonly reason: QueueReason;
+  /** The reason in words: `PM's go`, `the PM`, `braid 0306`, `until 18:00`. */
+  readonly label: string;
+  /** The coordinator's own words (what it waits for); null when it gave none. */
+  readonly words: string | null;
+  /** Since when (ISO) and its age (`3h`). */
+  readonly since: string;
+  readonly age: string;
+  /** The until time (ISO) of a `PM's go` record; null when it has none. */
+  readonly until: string | null;
+  /** The until time has passed with the record open: the PM was reminded once. */
+  readonly passed: boolean;
+}
 
 /** What an item shows as the reason it is on the user's side: a request's kind (`look`: a look request or an FYI, which blocks nothing), or a broke alarm. */
 export type Reason = "question" | "decision" | "plan" | "action" | "look" | "checks failed" | "stalled" | "limit" | "long turn";
@@ -211,6 +233,8 @@ export interface BraidCard {
   readonly long: readonly LongTurn[];
   /** The size valve's mark (src/board/valve.ts) when the coordinator's thread is long or its context large, or its hand-off is pending; absent otherwise. */
   readonly valve?: string | null;
+  /** Started, nothing of it running, and waiting on purpose (0145): in the Queued lane, or kept as a line on a card that needs you; null otherwise. */
+  readonly queued: QueueView | null;
 }
 
 export interface BoardData {
@@ -281,7 +305,7 @@ export interface ItemDetail {
 }
 
 /** The lane a stored status shows in. Outline shows in To Do. */
-export function laneOfStatus(status: Status): Exclude<Lane, "Held"> {
+export function laneOfStatus(status: Status): Exclude<Lane, "Held" | "Queued"> {
   return status === "Outline" || status === "To Do" ? "To Do" : status;
 }
 
@@ -756,7 +780,8 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   // `awake` names every thread, the coordinator's in wrap-up too.
   const long = longsOf(key, awake, sig, alarms, braidDone);
   const own = withLong(paused === null ? stalled : held(stalled, stalls), long, sig.now);
-  const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 || pr?.state === "open" ? "In Progress" : laneOfStatus(status));
+  // Started or an agent running is Working; an open PR alone is not (0145): a postponed braid is a hold, a waiting one Queued.
+  const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 ? "In Progress" : laneOfStatus(status));
   const pause = paused === null ? null : pauseView(paused, sig.now);
   const reason = own?.reason ?? null;
   const need = own?.need ?? null;
@@ -764,7 +789,7 @@ export function derive(status: Status, labels: readonly string[], key: string, g
 }
 
 /** Most urgent first. */
-const URGENCY: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Held", "To Do", "Done"];
+const URGENCY: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"];
 
 /** A braid with strands sits in its most urgent strand's lane, in Done when all are done. */
 export function laneOfLanes(lanes: readonly Lane[]): Lane {
@@ -948,8 +973,10 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     alarms.push(...derived.alarms);
     // A held or paused braid with nothing to show is Held too (derive gave it that lane), so planning lifts only a To Do one.
     const lift = planned(braid.number, derived.lane, gh, t3);
-    const own = lift === null ? derived : { ...derived, ...lift };
-    return { id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms };
+    const lifted = lift === null ? derived : { ...derived, ...lift };
+    const queue = queueOf(braid.number, lifted.lane, gh, t3, sig);
+    const own = { ...lifted, lane: queuedLane(lifted.lane, queue) };
+    return { queued: queue, id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms };
   }
   // A braid with strands is never worked on by a thread of its own (a thread on its branch is the coordinator),
   // so its own derive sees no agents. It counts when it has a request, or when its final PR is open with every
@@ -1011,8 +1038,11 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const base = braidLane(self.status, strands, own);
   const lift = planned(braid.number, base, gh, t3);
   // A held or paused braid that isn't Done is in Held, unless a pause alarm needs the user.
-  const lane: Lane = paused !== null && base !== "Done" ? (candidates.some((c) => c.lane === "Waiting") ? "Waiting" : "Held") : (lift?.lane ?? base);
+  const unqueued: Lane = paused !== null && base !== "Done" ? (candidates.some((c) => c.lane === "Waiting") ? "Waiting" : "Held") : (lift?.lane ?? base);
+  const queue = queueOf(braid.number, unqueued, gh, t3, sig);
+  const lane = queuedLane(unqueued, queue);
   return {
+    queued: queue,
     id: braid.brief.id,
     title: braid.brief.title,
     status: self.status,
@@ -1052,8 +1082,55 @@ const timeAhead = (r: Request, now: Date): boolean => {
   return !Number.isNaN(due) && now.getTime() < due;
 };
 
-/** The open waits of braid `number` and its strands: on another braid, or a timed wait whose time is still to come. Either is the coordinator waiting on purpose. */
-const waits = (number: string, sig: Signals): Request[] => (sig.waits ?? []).filter((r) => braidOfId(r.id) === number && (!isTimedWait(r) || timeAhead(r, sig.now)));
+/** The open waits of braid `number` and its strands: on another braid, a timed wait whose time is still to come, or a queued record (open until lifted, 0145). Each is the coordinator waiting on purpose. */
+const waits = (number: string, sig: Signals): Request[] => (sig.waits ?? []).filter((r) => braidOfId(r.id) === number && (!isTimedWait(r) || isQueued(r) || timeAhead(r, sig.now)));
+
+/**
+ * Whether something of braid `number` runs now (0145): its coordinator's thread (a sprinter's too), an agent of one of its items, the PM's
+ * checker naming it, or a PR of it (its planning PR too) with checks pending. Working means this; started alone is not.
+ */
+export function runsNow(number: string, gh: Github, t3: T3): boolean {
+  return (
+    t3.coordinators?.has(number) === true ||
+    [...t3.threads].some(([key, agents]) => key.slice(0, 4) === number && agents.length > 0) ||
+    (t3.pmChecks ?? []).some((text) => new RegExp(`(^|\\D)${number}(\\D|$)`).test(text)) ||
+    [...gh.prs].some(([key, p]) => key.slice(0, 4) === number && p.state === "open" && p.checks === "pending") ||
+    gh.planning?.get(number)?.checks === "pending"
+  );
+}
+
+/**
+ * Why braid `number` waits on purpose, first match winning (0145): its open queued record (the PM's go), an open request of it to the
+ * PM, an open wait on another braid, a timed wait still ahead. Null when it isn't started, is Done or Held, something of it runs, T3
+ * can't be read (so what runs can't be told), or it waits for none of these.
+ */
+export function queueOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals): QueueView | null {
+  if (lane === "Done" || lane === "Held" || lane === "To Do" || t3.status.state !== "ok" || runsNow(number, gh, t3)) {
+    return null;
+  }
+  const now = sig.now;
+  const mine = (r: Request): boolean => braidOfId(r.id) === number;
+  const view = (reason: QueueReason, label: string, r: Request, until: string | null = null): QueueView => ({ reason, label, words: r.text.trim() === "" ? null : r.text, since: r.at, age: age(r.at, now), until, passed: until !== null && now.getTime() >= Date.parse(until) });
+  const open = (sig.waits ?? []).filter(mine);
+  const queued = open.filter((r) => isQueued(r)).at(-1);
+  if (queued !== undefined) {
+    return view("pm-go", "PM's go", queued, queued.queue?.until ?? null);
+  }
+  // Still with the PM: not forwarded, and not escalated to the user by its timeout or a gone PM.
+  const toPm = openItemRequests(sig).find((r) => mine(r) && askerOf(r) === "coordinator" && r.to === "pm" && !("via" in routeOf(r, now, t3, pausedBraid(number, sig))));
+  if (toPm !== undefined) {
+    return { ...view("pm", "the PM", toPm), ...(toPm.kind === "review" && toPm.pr !== undefined ? { words: `PR #${toPm.pr} handed to the PM` } : {}) };
+  }
+  const onBraid = open.find((r) => r.to !== undefined && BRAID_TO.test(r.to));
+  if (onBraid !== undefined) {
+    return view("braid", `braid ${onBraid.to ?? ""}`, onBraid);
+  }
+  const timed = open.find((r) => isTimedWait(r) && !isQueued(r) && timeAhead(r, now));
+  return timed === undefined ? null : view("time", `until ${clock(timed.doneWhen.slice("time:".length), now)}`, timed, timed.doneWhen.slice("time:".length));
+}
+
+/** The lane a queued braid moves to: Working becomes Queued; every other lane keeps it (a question Needs You, a hold Held). */
+const queuedLane = (lane: Lane, queue: QueueView | null): Lane => (lane === "In Progress" && queue !== null ? "Queued" : lane);
 
 /**
  * What a broken wait of braid `number` reads as: the stall, with its reason. Past its estimate at once; a gone addressee
@@ -1075,8 +1152,9 @@ function waitStall(number: string, sig: Signals, t3: T3, raise: Raise): Need | n
 }
 
 /** The open requests of a braid and its strands that wait on another braid, and its timed waits. */
+// A queued record is not among them: the card's queued line says it (0145).
 const waitsOf = (number: string, sig: Signals, t3: T3): RequestRow[] =>
-  (sig.waits ?? []).filter((r) => r.id === number || r.id.startsWith(`${number}/`)).map((r) => rowOf(r, sig.now, t3));
+  (sig.waits ?? []).filter((r) => (r.id === number || r.id.startsWith(`${number}/`)) && !isQueued(r)).map((r) => rowOf(r, sig.now, t3));
 
 /**
  * The Done strands of a braid that isn't Done and still ask something: their line shows on the compact card whatever the

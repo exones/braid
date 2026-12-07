@@ -1,6 +1,6 @@
 // A request as the board shows it: one row per request on an item's Requests tab and on the asking braid's card.
 // Pure: it reads the signals (the open requests and the closed ones) and T3's thread links, and writes nothing.
-import { actOf, age, askerOf, closing, handleOf, isTimedWait, isWait, outcomeOf, programmeOf, retryable, undelivered, type Asker, type Request, type State, type Who } from "../braids/requests.js";
+import { actOf, age, askerOf, closing, handleOf, isQueued, isTimedWait, isWait, outcomeOf, programmeOf, retryable, undelivered, type Asker, type Request, type State, type Who } from "../braids/requests.js";
 import type { Signals } from "./model.js";
 import { linkOfThread } from "./model.js";
 import { clock } from "./pause.js";
@@ -67,7 +67,7 @@ export interface RequestsView {
 
 /** What happens about a request, in a few words: a wait says what it waits for, from its own meaning; anything else `actOf` its kind. */
 export const actWord = (r: Pick<Request, "kind" | "to" | "doneWhen">, now: Date): string =>
-  isTimedWait(r) ? `until ${clock(r.doneWhen.slice("time:".length), now)}` : isWait(r) ? `waits for ${r.to ?? ""}` : actOf(r.kind);
+  isQueued(r) ? `queued for the PM's go${r.queue.until === null ? "" : ` until ${clock(r.queue.until, now)}`}` : isTimedWait(r) ? `until ${clock(r.doneWhen.slice("time:".length), now)}` : isWait(r) ? `waits for ${r.to ?? ""}` : actOf(r.kind);
 
 /** The mark of an open request that reached the user from the PM (`routeOf`); a forward's note has its own line, so `why` is an escalation's only. */
 function markOf(r: Request, now: Date, t3: T3, paused: boolean): RequestRow["mark"] {

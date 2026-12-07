@@ -6,10 +6,10 @@
 //     event with the cause as its reason.
 // A held or paused braid, asking or waited on, is skipped. Nothing goes to the user. As the wake: send first, record after
 // (the event is the memory); a failed send records nothing and is tried at the next refresh.
-import { addEventAsync, handleOf, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
+import { addEventAsync, handleOf, isQueued, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
 import { clock } from "./pause.js";
 import type { T3Runner } from "./t3.js";
-import { addresseeOf, braidOfId, escalated, missedEta, pmThreadOf, remindable, reminderDue, type Addressee } from "./waits.js";
+import { addresseeOf, braidOfId, escalated, missedEta, pmThreadOf, queueReminderDue, remindable, reminderDue, type Addressee } from "./waits.js";
 import { safeText, type Waker } from "./wake.js";
 
 /** "braid 0002 is merged into main", "PR #5 is merged", "answered". */
@@ -36,10 +36,21 @@ export function escalationMessage(r: Request, missed: string, now: Date): string
   return `From the board: ${asker} waits on braid ${r.to ?? ""} (${handleOf(r)}: ${safeText(r.text)}) past its estimate ${clock(missed, now)}. The ${r.to ?? ""} coordinator keeps getting reminders. See braid requests ${handleOf(r)}.`;
 }
 
+/** The one reminder the PM gets when a braid queued for its go is still queued at its until time (0145). */
+export function queueReminderMessage(r: Request, now: Date): string {
+  const braid = braidOfId(r.id) ?? r.id;
+  const until = isQueued(r) && r.queue.until !== null ? clock(r.queue.until, now) : "";
+  return `Gentle reminder: braid ${braid} is still queued for your go, past its until time ${until} (${handleOf(r)}: ${sentence(safeText(r.text))}) Give the go (braid launch, or braid queue ${braid} --lift --by pm), or tell its coordinator to queue it again with a new --until.`;
+}
+
 /** What one refresh sends for a request: the thread, the message and the event that records it; none when nothing is due. */
 export function remindersOf(r: Request, a: Addressee | null, pm: string | null, now: Date): { thread: string; message: string; event: RequestEvent }[] {
   if (a === null) {
     return [];
+  }
+  // A queued record: one reminder to its PM once the until time passed, never another.
+  if (isQueued(r)) {
+    return a.to === "pm" && queueReminderDue(r, now) ? [{ thread: a.thread, message: queueReminderMessage(r, now), event: { event: "reminded", at: now.toISOString(), by: "board", text: "sent to the PM", reason: "until passed" } }] : [];
   }
   const out: { thread: string; message: string; event: RequestEvent }[] = [];
   const at = now.toISOString();

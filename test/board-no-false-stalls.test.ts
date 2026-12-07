@@ -166,7 +166,7 @@ test("0012/B: a timed wait shows quietly as waiting until its time, is never pus
   };
   for (const m of [0, 10, 14]) {
     const { sig, card } = await run(m);
-    assert.deepEqual([card.lane, card.reason, card.need], ["In Progress", null, null], `minute ${m}: no lane change, no need, so no push`);
+    assert.deepEqual([card.lane, card.reason, card.need], ["Queued", null, null], `minute ${m}: queued until its time (0145), no need, so no push`);
     assert.equal(sig.requests.has("0007"), false, "not a request to the user");
     assert.deepEqual(card.waits.map((r: any) => [r.to, r.doneWhen]), [["self", `time:${until.toISOString()}`]], "the card's quiet wait line");
     assert.equal(remindable(sig.waits[0]), false, "nobody to remind");

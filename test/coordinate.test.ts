@@ -138,7 +138,7 @@ test("next skips a strand with an open PR, a pushed branch or an Outline, and sa
   git(root, "update-ref", "refs/remotes/origin/braid/0001/B-s", git(root, "rev-parse", "HEAD"));
   const out = await nextCommand(root, ["1"], src([pr(9, "braid/0001/A-s", [])]));
   assert.match(out, /^none ready in 0001:\n/);
-  assert.match(out, /0001\/A: PR #9 is open \(Working\)/);
+  assert.match(out, /0001\/A: PR #9 is open \(To Do\)/);
   assert.match(out, /0001\/B: branch already pushed/);
   assert.match(out, /0001\/C: blocked by 0001\/B/);
   assert.match(out, /0001\/D: Outline/);

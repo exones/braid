@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>braid board – queued mockups (0145)</title>
+<style>
+/* Styled after the live board (web/src/App.tsx, Tailwind slate; lane dots: Needs you amber, Review violet, Working blue, Held sky, To Do slate, Done green). Queued is new: slate-500 with ⏳. */
+:root{--bg:#f1f5f9;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--teal:#0f766e;--tealbg:#f0fdfa;--blue:#2563eb;--amber:#f59e0b;--violet:#7c3aed;--sky:#0284c7;--green:#16a34a;--q:#64748b;--qbg:#f8fafc}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:#cbd5e1;color:var(--ink);padding:20px}
+h1{font-size:18px;margin:0 0 4px}.intro{max-width:1400px;color:#1e293b;margin:0 0 18px}
+h2{font-size:16px;margin:8px 0 10px}
+.frame{background:var(--bg);border:1px solid #94a3b8;border-radius:10px;overflow:hidden;margin:0 24px 28px 0;display:inline-block;vertical-align:top}
+.cap{padding:8px 14px;color:#334155;font-size:12.5px;background:#fff;border-bottom:1px solid var(--line)}.cap b{color:var(--ink)}
+.desk{width:1440px}.half{width:700px}.phone{width:390px}
+header{display:flex;align-items:center;gap:12px;padding:9px 16px;background:#fff;border-bottom:1px solid var(--line)}header b{font-size:15px}.sp{flex:1}
+.mut{color:var(--mut);font-size:12px}
+.btn{font-size:12.5px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#334155;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.btn.pm{border-color:#5eead4;color:var(--teal);font-weight:600}
+.main{display:flex;align-items:stretch;min-height:600px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.row{display:flex;gap:6px;align-items:center}
+/* programmes panel */
+.pp{width:300px;flex:none;background:#fff;border-right:1px solid var(--line);padding:12px}
+.pp .hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}.pp .hd b{font-size:15px}
+.sec{margin:12px 4px 6px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}.sec span{display:flex;gap:6px;align-items:center}
+.pc{border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;background:#fff;box-shadow:0 1px 2px #0000000d}
+.pc .top{display:flex;align-items:center;gap:6px;font-weight:600}.pc .goal{font-size:12px;color:var(--mut);margin-top:2px;line-height:1.35}
+.bar{height:6px;background:#e2e8f0;border-radius:3px;flex:1;overflow:hidden;display:flex}.bar i{display:block;height:100%}
+.counts{font-size:12px;color:#334155;margin-top:4px}.counts .r{color:var(--blue);font-weight:600}.counts .q{color:var(--q);font-weight:600}.counts .h{color:var(--sky);font-weight:600}
+.st{font-size:13px;color:#334155;margin-top:4px;line-height:1.35}
+.acts{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+/* lanes */
+.lanes{flex:1;min-width:0;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.lane{background:#e2e8f0;border-radius:10px;padding:8px;flex:1;min-width:0}
+.lane.slim{flex:none;width:44px;padding:8px 4px;writing-mode:vertical-rl;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:flex;gap:8px;align-items:center;min-height:200px}
+.lane h3{margin:2px 4px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);display:flex;gap:6px;align-items:center}
+.lane h3 .n{margin-left:auto}
+.lane.ql{background:#e8edf3;border:1px dashed #94a3b8}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:8px}
+.card .id{color:var(--mut);font-size:12px}.card .t{font-weight:600;margin:2px 0 6px;line-height:1.3}
+.card.qc{background:var(--qbg);border-color:#cbd5e1}
+.card.qc .t{color:#334155}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:#e2e8f0;color:#475569}
+.ptag{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid #0d9488;color:#115e59;background:#fff}
+.proj{font-size:11px;color:var(--mut)}
+.act{font-size:12px;color:var(--blue);margin-top:5px;display:flex;gap:5px;align-items:center}
+.act .pulse{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px #bfdbfe}
+/* the queued line */
+.ql1{font-size:12px;color:#334155;margin-top:5px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.ql1 .k{font-weight:600;color:#475569}
+.ql1 .ps{color:#b45309;font-weight:600}
+.ql2{font-size:12px;color:var(--mut);margin-top:2px;font-style:italic;line-height:1.35}
+.need{margin-top:6px;font-size:12.5px;border-radius:6px;padding:4px 7px;line-height:1.35;background:#fffbeb;color:#78350f;border-left:3px solid var(--amber)}
+.hold{margin-top:6px;font-size:12.5px;border-radius:6px;padding:4px 7px;background:#f0f9ff;color:#075985;border-left:3px solid var(--sky)}
+/* B: section at the foot of Working */
+.qs{margin-top:4px;border-top:1px dashed #94a3b8;padding-top:6px}
+.qs .sh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);padding:2px 4px}
+.qs .sh{flex-wrap:wrap}.qs .sh .hint{flex-basis:100%;padding-left:18px;text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px}
+.qr{background:var(--qbg);border:1px solid #cbd5e1;border-radius:6px;padding:5px 7px;margin:5px 0;font-size:12.5px}
+.qr .l1{display:flex;gap:6px}.qr .l1 b{flex:none}.qr .l1 .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qr .l2{font-size:11.5px;color:var(--mut)}
+/* phone */
+.ph-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:6px;overflow:hidden;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.tab{flex:none;min-height:36px;padding:0 10px;border-radius:99px;border:1px solid var(--line);display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#334155;background:#fff}
+.tab.on{background:#0f172a;color:#fff;border-color:#0f172a}
+.pbody{padding:12px}
+.strip{margin:12px 12px 0;border:1px solid #0d9488;border-radius:12px;background:var(--tealbg)}
+.strip .sh{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;font-size:15px}
+.strip .sb{padding:0 10px 10px}
+.prow{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+.prow .tx{flex:1;min-width:0}.prow .tx b{display:block}.prow .tx span{display:block;font-size:12px;color:var(--mut)}
+.tap{min-height:44px;min-width:44px;font-size:15px;border-radius:8px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;background:#fff;color:#334155}
+/* details & text */
+.det{background:#fff;padding:12px 20px}
+.dh{margin:12px 0 4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.pr{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13.5px}
+.pr .r{width:32px;font-size:12px;color:var(--mut);flex:none}.pr .t{flex:1}.pr .s{font-size:12px;flex:none;width:250px;text-align:right}
+pre{margin:0;padding:12px 16px;background:#0f172a;color:#e2e8f0;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow:hidden}
+.chat{background:#fff;padding:12px 16px;font-size:13.5px;line-height:1.5}.chat p{margin:0 0 6px}.chat ul{margin:0 0 6px;padding-left:20px}
+</style></head>
+<body>
+<h1>Queued: a braid waiting for its PM's go is not Working (0145 mockup)</h1>
+<p class="intro">Test data, shaped like the PM's eight cases of 2026-12-07 (made-up titles, numbers and projects <b>atlas</b> and <b>kiln</b>). Now: 2026-12-07 16:40. Programme <b>dev-machine</b>, 3 of 10 rows done. <b>0301</b> a worker runs (0301/B) · <b>0302</b> its coordinator watches a follow-up PR, checks pending · <b>0303</b> a sprinter whose PR waits for its PM's live check · <b>0304</b>, <b>0305</b>, <b>0306</b>, <b>0307</b> each wait for the PM's go (<code>braid queue … --for pm --until …</code>) · <b>0308</b> postponed by the user, recorded as a hold, its PR still open. Today all eight sit in Working; with this change only 0301 and 0302 do. Placement <b>A</b> (recommended by the PM): a Queued lane of its own between Working and Held. Placement <b>B</b>: a collapsed Queued section at the foot of Working.</p>
+<div id="out"></div>
+<script>
+const PROG='dev-machine';
+const W=[
+ {id:'0301',p:'atlas',t:'Import keeps the original timestamps',tier:'L',act:'worker 0301/B running · 14 min'},
+ {id:'0302',p:'atlas',t:'Search results page in one request',tier:'M',act:'coordinator running · PR #88 checks pending'},
+];
+const Q=[
+ {id:'0303',p:'kiln',t:'Retry a failed upload once',tier:'S',spr:true,k:'the PM',since:'25 min',until:null,w:'PR #91 handed to the PM for its live check'},
+ {id:'0304',p:'atlas',t:'Export to CSV with filters',tier:'L',k:"PM's go",since:'3 h',until:'12-08',w:'the PM\'s go for strand 0304/C when a slot frees'},
+ {id:'0305',p:'atlas',t:'Settings page split in tabs',tier:'M',k:"PM's go",since:'3 d',until:'12-12',w:'the PM\'s go for strand 0305/B'},
+ {id:'0306',p:'kiln',t:'Nightly build on two runners',tier:'M',k:"PM's go",since:'5 h',until:'12-12',w:'the PM\'s go at the build slot'},
+ {id:'0307',p:'kiln',t:'Onboarding tour, second pass',tier:'M',k:"PM's go",since:'1 d',until:'12-12',w:'after the demo on 12-12 (the PM\'s order)'},
+];
+const H=[{id:'0308',p:'atlas',t:'Legacy importer removed',tier:'M',hold:'⏸ Held by you 12-05: “postpone until after the release” · PR #74 open'}];
+const tag=x=>`<div style="margin:-3px 0 4px;display:flex;gap:6px;align-items:center"><span class="ptag">🧭 ${PROG}</span>${x.spr?'<span class="badge">🏃 sprinter</span>':''}<span class="proj">${x.p}</span></div>`;
+const qline=(x,o={})=>`<div class="ql1"><span>⏳</span><span class="k">queued</span>·<span>${x.k}</span>·<span>since ${x.since}</span>${x.until?`·<span>until ${x.until}</span>`:''}${o.passed?'·<span class="ps">passed</span>':''}</div><div class="ql2">“${x.w}”</div>`;
+const wcard=x=>`<div class="card"><div class="row"><span class="id">${x.id}</span><span class="badge">tier:${x.tier}</span></div><div class="t">${x.t}</div>${tag(x)}<div class="act"><span class="pulse"></span>${x.act}</div></div>`;
+const qcard=(x,o={})=>`<div class="card qc"><div class="row"><span class="id">${x.id}</span><span class="badge">tier:${x.tier}</span></div><div class="t">${x.t}</div>${tag(x)}${qline(x,o)}${o.extra||''}</div>`;
+const hcard=x=>`<div class="card"><div class="row"><span class="id">${x.id}</span><span class="badge">tier:${x.tier}</span></div><div class="t">${x.t}</div>${tag(x)}<div class="hold">${x.hold}</div></div>`;
+const lh=(name,col,n,extra='')=>`<h3><span class="dot" style="background:${col}"></span>${name}${extra}<span class="n">${n}</span></h3>`;
+const slim=(name,col,n)=>`<div class="lane slim"><span class="dot" style="background:${col}"></span>${name} · ${n}</div>`;
+const needs=`<div class="lane">${lh('Needs you','var(--amber)',1)}<div class="card"><div class="row"><span class="id">0299</span><span class="badge">tier:S</span></div><div class="t">Release notes from the changelog</div><div class="need"><b>Question:</b> Keep the old section names?</div></div></div>`;
+const review=`<div class="lane">${lh('Review','var(--violet)',0)}<div class="mut" style="padding:4px">Nothing to review.</div></div>`;
+const counts=`<span class="r">2 running</span> · <span class="q">5 queued</span> · <span class="h">1 held</span>`;
+function pcard(){return `<div class="pc"><div class="top"><span>🧭</span><span>${PROG}</span></div><div class="goal">The team's backlog runs itself: the PM plans, launches and checks.</div>
+ <div class="row" style="margin-top:8px"><div class="bar"><i style="width:30%;background:var(--green)"></i><i style="width:20%;background:var(--blue)"></i><i style="width:45%;background:#94a3b8"></i><i style="width:5%;background:var(--sky)"></i></div></div>
+ <div class="counts">3/10 done · ${counts}</div>
+ <div class="st">Next: 0304/C at the next free slot (until 12-08)</div>
+ <div class="acts"><span class="btn pm">🧭 PM thread</span><span class="btn">◎ Only these</span><span class="btn">≡</span><span class="sp"></span><span class="btn">⏸ Hold</span></div></div>`;}
+const panel=()=>`<aside class="pp"><div class="hd"><span>🧭</span><b>Programmes</b><span class="mut">1</span><span class="sp"></span><span class="btn">«</span></div><div class="sec"><span><span class="dot" style="background:var(--teal)"></span>Working</span><span>1</span></div>${pcard()}</aside>`;
+const head=`<header><b>braid · attention board</b><span class="mut">All projects · atlas, kiln</span><span class="sp"></span><span class="mut">refreshes every 30 s</span></header>`;
+const F=[];
+// A desktop
+F.push(`<h2>Placement A — a Queued lane between Working and Held (recommended)</h2>`);
+F.push(`<div class="frame desk"><div class="cap"><b>A1 · Desktop.</b> Working holds only what runs, each card naming what runs (pulsing dot). Queued is its own lane, greyed cards, each with one line: ⏳ queued · reason · since · until, and the coordinator's words under it. Ordered by until date, soonest first. The lane collapses and is remembered like any other (0086); To Do and Done are shown collapsed here to fit. 0308 is Held only: Held wins over Queued.</div>${head}<div class="main">${panel()}<div class="lanes">${needs}${review}
+ <div class="lane">${lh('Working','var(--blue)',2)}${W.map(wcard).join('')}</div>
+ <div class="lane ql">${lh('Queued','var(--q)',5,' <span style="text-transform:none;letter-spacing:0">⏳</span>')}${Q.map(x=>qcard(x)).join('')}</div>
+ <div class="lane">${lh('Held','var(--sky)',1)}${H.map(hcard).join('')}</div>
+ ${slim('To Do','#cbd5e1',4)}${slim('Done','var(--green)',3)}</div></div></div>`);
+// B desktop collapsed + open
+const qrow=x=>`<div class="qr"><div class="l1"><b>${x.id}</b><span class="t">${x.t}</span>${x.spr?'🏃':''}</div><div class="l2">⏳ ${x.k} · since ${x.since}${x.until?` · until ${x.until}`:''}</div></div>`;
+const qsec=open=>`<div class="qs"><div class="sh"><span>${open?'▾':'▸'}</span><span>⏳ Queued</span><span style="color:#334155">5</span><span class="hint">4 for the PM's go · 1 on the PM</span></div>${open?Q.map(qrow).join(''):''}</div>`;
+F.push(`<h2>Placement B — a collapsed Queued section at the foot of Working</h2>`);
+F.push(`<div class="frame desk"><div class="cap"><b>B1 · Desktop, the section collapsed (the default).</b> The lanes stay six. Working shows what runs, then one line: ▸ ⏳ Queued 5 and what they wait for. Its count in the lane header is what runs (2); the queued count sits on the section line. Opening it is remembered per browser.</div>${head}<div class="main">${panel()}<div class="lanes">${needs}${review}
+ <div class="lane">${lh('Working','var(--blue)',2)}${W.map(wcard).join('')}${qsec(false)}</div>
+ <div class="lane">${lh('Held','var(--sky)',1)}${H.map(hcard).join('')}</div>
+ ${slim('To Do','#cbd5e1',4)}${slim('Done','var(--green)',3)}</div></div></div>`);
+F.push(`<div class="frame half"><div class="cap"><b>B2 · The section opened.</b> Compact rows (two lines each) so the lane stays short: id, title, then reason · since · until. A click opens the braid's side panel, where the card's full queued line and words show.</div><div class="lanes" style="background:var(--bg)"><div class="lane">${lh('Working','var(--blue)',2)}${W.map(wcard).join('')}${qsec(true)}</div></div></div>`);
+// card variants
+const V=[
+ [qcard(Q[1]),'PM\'s go, until ahead'],
+ [qcard({...Q[1],id:'0309',t:'Audit log retention',since:'2 d',until:'12-07 09:00'},{passed:true}),'PM\'s go, until passed: the PM was reminded once (Gentle reminder:); still no stall'],
+ [qcard(Q[0]),'the PM: a request to the PM is open (sprinter PR handed over)'],
+ [qcard({id:'0310',p:'kiln',t:'Shared theme tokens',tier:'M',k:'another braid',since:'40 min',until:null,w:'waits on 0306 (wait --to 0306)'}),'another braid'],
+ [qcard({id:'0311',p:'atlas',t:'Weekly report email',tier:'S',k:'until 18:00',since:'2 h',until:null,w:'CI quota resets at 18:00'}),'a timed wait still ahead'],
+ [`<div class="card"><div class="row"><span class="id">0305</span><span class="badge">tier:M</span></div><div class="t">Settings page split in tabs</div><div class="need"><b>Question:</b> Two tabs or three?</div>${qline(Q[2])}</div>`,'queued and asking you: Needs you lane, the queued line stays'],
+];
+F.push(`<h2>The queued card, both placements</h2>`);
+F.push(`<div class="frame" style="width:1440px"><div class="cap"><b>C · Card variants.</b> One state, several reasons (first match wins: PM's go, the PM, another braid, a time). The card keeps its other state: a question to you puts it in Needs you with the queued line kept; Held wins over Queued. A started braid with nothing running and no reason is caught by the stall rule as today (Needs you, stalled).</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:12px">${V.map(v=>`<div>${v[0]}<div class="mut">${v[1]}</div></div>`).join('')}</div></div>`);
+// phone
+const phead=`<div class="ph-h"><b>braid</b><span class="sp"></span><span class="badge">Inbox 2</span></div>`;
+const strip=`<div class="strip"><div class="sh"><span style="font-size:18px">🧭</span><b style="color:#134e4a">Programmes</b><span class="mut">1 working</span><span class="sp"></span><span class="mut">▴</span></div><div class="sb"><div class="prow"><div class="tx"><b>🧭 ${PROG}</b><span>3/10 done · 2 running · 5 queued · 1 held</span></div><span class="tap" style="color:var(--teal)">🧭</span></div></div></div>`;
+const tabsA=on=>`<div class="tabs">${[['Needs you','var(--amber)',1],['Working','var(--blue)',2],['Queued','var(--q)',5],['Held','var(--sky)',1],['To Do','#cbd5e1',4]].map(t=>`<span class="tab ${t[0]===on?'on':''}"><span class="dot" style="background:${t[1]}"></span>${t[0]} ${t[2]}</span>`).join('')}</div>`;
+const tabsB=on=>`<div class="tabs">${[['Needs you','var(--amber)','1'],['Working','var(--blue)','2 · ⏳5'],['Held','var(--sky)','1'],['To Do','#cbd5e1','4']].map(t=>`<span class="tab ${t[0]===on?'on':''}"><span class="dot" style="background:${t[1]}"></span>${t[0]} ${t[2]}</span>`).join('')}</div>`;
+F.push(`<h2>Phone</h2>`);
+F.push(`<div class="frame phone"><div class="cap"><b>A2 · Phone, A.</b> Queued is a tab of its own after Working (Review 0 is hidden, as today).</div>${phead}${strip}${tabsA('Queued')}<div class="pbody">${Q.slice(0,3).map(x=>qcard(x)).join('')}</div></div>`);
+F.push(`<div class="frame phone"><div class="cap"><b>A3 · Phone, A, the Working tab.</b> Only what runs.</div>${phead}${strip}${tabsA('Working')}<div class="pbody">${W.map(wcard).join('')}</div></div>`);
+F.push(`<div class="frame phone"><div class="cap"><b>B3 · Phone, B.</b> The Working tab reads “2 · ⏳5”; the section sits under the running cards, 44 px tap target.</div>${phead}${strip}${tabsB('Working')}<div class="pbody">${W.map(wcard).join('')}${qsec(false).replace('class="sh"','class="sh" style="min-height:44px"')}</div></div>`);
+// programme details
+const rows=[['P1','0298','Sign-in with one link','done','var(--green)'],['P2','0297','Faster cold start','done','var(--green)'],['P3','0296','Dark theme','done','var(--green)'],['P4','0301','Import keeps the original timestamps','running','var(--blue)'],['P5','0302','Search results page in one request','running','var(--blue)'],['P6','0304','Export to CSV with filters','⏳ queued · PM\'s go · until 12-08','var(--q)'],['P7','0305','Settings page split in tabs','⏳ queued · PM\'s go · until 12-12','var(--q)'],['P8','0306','Nightly build on two runners','⏳ queued · PM\'s go · until 12-12','var(--q)'],['P9','0307','Onboarding tour, second pass','⏳ queued · PM\'s go · until 12-12','var(--q)'],['P10','0308','Legacy importer removed','held','var(--sky)']];
+F.push(`<h2>Programme card and details (both placements)</h2>`);
+F.push(`<div class="frame half"><div class="cap"><b>P · The programme's details.</b> The card line reads “3/10 done · 2 running · 5 queued · 1 held” (a 0 is left out). The sprinter 0303 counts in queued (its Sprinters section says “on the PM”). A plan row of a queued braid reads queued with its reason and until; the plan file's own row states don't change — the board reads the braid.</div><div class="det"><div class="row"><b style="font-size:16px">🧭 ${PROG}</b><span class="sp"></span><span class="btn pm">🧭 PM thread</span></div><div class="counts" style="margin-top:6px">3/10 done · ${counts}</div><div class="dh">Plan</div>${rows.map(r=>`<div class="pr"><span class="r">${r[0]}</span><span class="dot" style="background:${r[4]}"></span><b>${r[1]}</b><span class="t">${r[2]}</span><span class="s mut">${r[3]}</span></div>`).join('')}<div class="dh">🏃 Sprinters 1</div><div class="pr"><span class="dot" style="background:var(--q)"></span><b>0303</b><span class="t">Retry a failed upload once</span><span class="s mut">⏳ queued · the PM · since 25 min</span></div><div class="dh">Last digest</div><p style="margin:0">16:30 · 3 done · 2 running · 5 queued · 1 held · 4 PM decisions</p></div></div>`);
+// digest + CLI
+F.push(`<h2>The PM's digest and the CLI (text)</h2>`);
+F.push(`<div class="frame half"><div class="cap"><b>D · The PM's digest in chat (queued part).</b> From <code>braid queue</code>; a passed until time would be listed first, as the PM's to act on (none here).</div><div class="chat"><p><b>dev-machine · 16:30</b> — 3 done · 2 running · 5 queued · 1 held</p><p><b>Running:</b> 0301 (worker 0301/B), 0302 (follow-up PR #88).</p><p><b>Queued:</b></p><ul><li>0303 on me: PR #91's live check — next.</li><li>0304 for my go, strand 0304/C, until 12-08 — next free slot.</li><li>0305 for my go, strand 0305/B, until 12-12.</li><li>0306 for my go at the build slot, until 12-12.</li><li>0307 for my go after the demo, until 12-12.</li></ul><p><b>Held:</b> 0308 (yours, 12-05).</p></div></div>`);
+F.push(`<div class="frame" style="width:1440px"><div class="cap"><b>E · The CLI.</b></div><pre>$ braid queue 0304 "the PM's go for strand 0304/C when a slot frees" --for pm --until 2026-12-08T18:00 --thread 5c1e…
+Queued 0304 for the PM's go until 2026-12-08 18:00 (request q-7f3a).
+Replaced its timed wait w-21c9.
+
+$ braid queue
+Braid  Reason    Since             Until             Thread    Waits for
+0304   PM's go   2026-12-07 13:40  2026-12-08 18:00  5c1e…    the PM's go for strand 0304/C when a slot frees
+0305   PM's go   2026-12-04 15:02  2026-12-12 09:00  a9d2…    the PM's go for strand 0305/B
+0306   PM's go   2026-12-07 11:35  2026-12-12 09:00  77b0…    the PM's go at the build slot
+0307   PM's go   2026-12-06 16:10  2026-12-12 09:00  e41f…    after the demo on 12-12
+4 queued for the PM's go.
+
+$ braid queue 0306 --lift --by pm
+Lifted the queue of 0306 (by the PM).
+
+$ braid launch worker 0304/C …
+Launched the worker of 0304/C; lifted the queue of 0304.
+
+$ braid status 0304
+0304  Export to CSV with filters   Queued · PM's go · since 3 h · until 12-08
+      "the PM's go for strand 0304/C when a slot frees"</pre></div>`);
+// #a, #b, #card, #phone, #prog, #text show one section only (for screenshots)
+const S={a:[0,1],b:[2,3,4],card:[5,6],phone:[7,8,9,10],prog:[11,12],text:[13,14,15]}[location.hash.slice(1)];
+if(S){document.querySelector('.intro').style.display='none';}
+document.getElementById('out').innerHTML=(S?F.filter((_,i)=>S.includes(i)):F).join('');
+</script>
+</body></html>

@@ -68,6 +68,13 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0028-sample-retry/brief.md": brief("0028", "Sample retry on a 502", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   "braids/0029-sample-date-format/brief.md": brief("0029", "Sample date format in exports", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   "braids/0030-sample-footer/brief.md": brief("0030", "Sample typo in the invoice footer", "Done", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
+  // Queued (0145): started, nothing of them running, waiting on purpose: 0031 to 0033 for the PM's go (0033 past its until time), 0034 on the PM's live check.
+  "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0032-sample-nightly-build/brief.md": brief("0032", "Sample nightly build", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0032-sample-nightly-build/A-runner/brief.md": brief("0032/A", "Second runner", "Done", "order: 1\n"),
+  "braids/0032-sample-nightly-build/B-schedule/brief.md": brief("0032/B", "Nightly schedule", "To Do", "order: 2\n"),
+  "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0034-sample-upload-retry/brief.md": brief("0034", "Sample upload retry", "In Progress", "labels:\n  - tier:S\n"),
 };
 
 /** Older Done braids, so the Done lane has more than a page: number, title, days since it was merged. */
@@ -150,6 +157,7 @@ export function demoGithub(): Github {
       ["0008", pr(16, "merged", "passing")],
       ["0029", pr(20, "open", "passing")],
       ["0030", pr(21, "merged", "passing")],
+      ["0034", pr(22, "open", "passing")],
       ...OLDER_DONE.map(([number], i) => [number, pr(30 + i, "merged", "passing")] as const),
     ]),
   };
@@ -172,6 +180,8 @@ const demoCoordinators = new Map<string, T3Coordinator>([
 /** Idle coordinators: 0010's thread is waiting (not running, not archived); it only gets the Coordinator button. */
 const demoIdleCoordinators = new Map<string, T3Coordinator>([
   ["0010", { id: "demo-9", link: "https://t3.example/thread/demo-9", provider: "Claude_Everix", model: "claude-opus-5-5" }],
+  // The queued braids' coordinators (0145): idle, waiting for the PM's go.
+  ...["0031", "0032", "0033", "0034"].map((n): [string, T3Coordinator] => [n, { id: `demo-co-${n}`, link: `https://t3.example/thread/demo-co-${n}`, provider: "Claude_Everix", model: "claude-opus-5-5" }]),
 ]);
 
 /** 0011's coordinator has been on one turn for 72 minutes (a Long turn); agents: 0002/A, 0009/A and 0009/B run, 0003/A asks a question, 0010/A is being reviewed; 0002/B has failing checks and an idle worker thread (Open thread only). */
@@ -337,6 +347,11 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
   ended.push(closed("pm/working-product", "Should billing wait for the export?", 900, 880, { state: "answered", by: "user", text: "A. Yes: export first, billing after" }, { by: "pm", thread: "demo-pm-1" }));
   // A sprinter's fix handed over for your merge (0134); made last, so the other samples keep their codes.
   requests.push(request("0029", "review", "merge PR #20 at 0000014", 8, { pr: 20, head: demoHead(20), thread: "demo-sprinter-29" }));
+  // The queued braids (0145), made after the others so their codes stay: three for the PM's go (0033's until time passed), one on the PM.
+  const until = (minutes: number): string => new Date(now.getTime() + minutes * MIN).toISOString();
+  const queued = (id: string, text: string, minutes: number, ahead: number): Request => request(id, "question", text, minutes, { to: "self", doneWhen: `time:${until(ahead)}`, queue: { for: "pm", until: until(ahead) }, thread: `demo-co-${id}`, pm: "demo-pm-1" });
+  waits.push(queued("0031", "the PM's go for strand 0031/B when a slot frees", 180, 20 * 60), queued("0032", "the PM's go at the build slot", 300, 5 * 1440), queued("0033", "after the demo, the PM's order", 1440, -30));
+  requests.push(request("0034", "review", "review PR #22 at 0000016", 25, { pr: 22, head: demoHead(22), thread: "demo-co-0034", to: "pm", pm: "demo-pm-1" }));
   const began: Readonly<Record<string, number>> = { "0002/B": 14, "0004/A": 25, "demo/inbox-sweep pm": 14 };
   return {
     now,
@@ -462,6 +477,10 @@ function demoPlanFiles(now: Date): PlanRead[] {
         "  - P5 | 0004 | Sample billing | waiting on user",
         "  - P4 | - | Packaging for Windows | planned",
         "  - P6 | - | Settings and first run | planned",
+        "  - P7 | 0031 | Sample settings tabs | running",
+        "  - P8 | 0032 | Sample nightly build | running",
+        "  - P9 | 0033 | Sample onboarding tour | running",
+        "  - P10 | 0034 | Sample upload retry | running",
       ]),
     ),
   ];

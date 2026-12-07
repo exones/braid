@@ -63,8 +63,8 @@ const cards = model.toBoard("demo", demo.demoBraids(), demo.demoGithub(), demo.d
 const card = (id: string): Card => cards.find((c) => c.id === id) as Card;
 const strand = (id: string): Strand => cards.flatMap((c) => c.strands).find((s) => s.id === id) as Strand;
 
-test("lanes show as Needs You, To Review, Working, Held, To Do, Done", () => {
-  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Held", "To Do", "Done"]);
+test("lanes show as Needs You, To Review, Working, Queued, Held, To Do, Done", () => {
+  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Queued", "Held", "To Do", "Done"]);
 });
 
 test("strand rows carry the live lane, not the stored status", () => {
@@ -165,6 +165,10 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0028", "Working"], // working-product's sprinters (0134): its sprinter runs as its coordinator
     ["0029", "To Review"], // handed over for your merge
     ["0030", "Done"], // merged today
+    ["0031", "Queued"], // 0145: nothing runs, waits for the PM's go
+    ["0032", "Queued"], // the PM's go, until five days ahead
+    ["0033", "Queued"], // the PM's go, its until time passed
+    ["0034", "Queued"], // its PR handed to the PM for the live check
   ]);
 });
 

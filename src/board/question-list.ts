@@ -14,7 +14,11 @@ export const T3_GROUP = "Waits for your approval in T3";
 export const OPEN_IN_T3 = "Open the thread in T3 ↗";
 
 /** The cards of one lane, as the lane shows them. */
-export const laneCards = <T extends { readonly lane: string }>(cards: readonly T[], lane: string): T[] => cards.filter((c) => c.lane === lane);
+export const laneCards = <T extends { readonly lane: string; readonly queued?: { readonly until: string | null } | null }>(cards: readonly T[], lane: string): T[] => {
+  const shown = cards.filter((c) => c.lane === lane);
+  // The Queued lane (0145): the soonest until time first, those without one last.
+  return lane === "Queued" ? [...shown].sort((a, b) => (a.queued?.until ?? "~").localeCompare(b.queued?.until ?? "~")) : shown;
+};
 
 /** The one count of what needs you (0086/K): the Needs You lane's cards. The lane's header and the programmes strip both read it, so they can't disagree. */
 export const needsYouCount = (cards: readonly { readonly lane: string }[]): number => laneCards(cards, "Waiting").length;

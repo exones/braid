@@ -107,7 +107,7 @@ test("a request to another braid shows on the asking braid's card with its done-
   const card = b.braids.find((c: any) => c.id === "0001");
   assert.deepEqual(card.waits.map((r: any) => [r.code, r.item, r.to, r.doneWhen, r.link]), [[code, "0001/A", "0002", "braid:0002", base + ASKER]]);
   assert.equal(card.need, null);
-  assert.equal(card.lane, "In Progress");
+  assert.equal(card.lane, "Queued", "waits on another braid with nothing running (0145)");
   assert.deepEqual(message.pushesOf(b), []);
   assert.deepEqual(b.braids.find((c: any) => c.id === "0002").waits, []);
   const tab = view.requestsOf((id: string) => id.startsWith("0001"), readSignals(w.root, github()), t3);
