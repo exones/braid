@@ -56,7 +56,7 @@ Then build what the user approved:
   2. `the PM`: an open request of the braid to the PM (a handover waiting for the PM's live check, a question), so a sprinter's PR handed to its PM (0070's case) is queued on the PM.
   3. `another braid`: an open wait on another braid (`--to <n>`).
   4. `until <time>`: an open timed wait still ahead.
-  
+
   A Queued card shows "queued · <reason> · since <age> · until <date> · <words>". It keeps its other state: a handover to the user is still To Review, a question to the user Needs You, a hold Held (Held wins over Queued). A started braid with nothing running and none of these reasons is what the stall rules already catch: Needs You `stalled` after ten minutes, as today. An open PR alone no longer makes Working (rule 7): 0117's case is a postponement by the user, which the PM records as a hold (Held), not a new rule.
 - **Nudges and the until time.** A queued braid is never stalled or nudged. When a `PM's go` record's until time passes with the record open, the board reminds the PM once (the existing reminder path, `Gentle reminder:`), and the card reads "until 12-12 · passed". A timed wait past its time wakes its coordinator as today.
 - **The programme card and the digest.** The card's line reads "3/10 done · 2 running · 4 queued · 1 held" (a count of 0 left out); a plan row of a queued braid reads `queued` on the card (the plan file's row states stay as they are: the board reads the state from the braid). The PM's digest data (`braid queue` and the plan's `digest` summary) names each queued braid with what it waits for and until when.
@@ -96,25 +96,25 @@ Then build what the user approved:
 
 ## Completion
 
-- [ ] Mockups on test data (the PM's eight cases, made-up names) show both placements, the queued card, the Working lane with only what runs, the programme counts, the phone, and the digest lines; the user approved one design, recorded in the log
+- [x] Mockups on test data (the PM's eight cases, made-up names) show both placements, the queued card, the Working lane with only what runs, the programme counts, the phone, and the digest lines; the user approved one design, recorded in the log
   Proof: `docs/design/board-mockups/queued.html` and its screenshots in the PR; the log entry quoting the user's verdict before any build commit.
-- [ ] `braid queue` opens, replaces, lists and lifts a queued record; `braid launch` on the braid lifts it; an older reader neither reminds of it nor shows it to the user
+- [x] `braid queue` opens, replaces, lists and lifts a queued record; `braid launch` on the braid lifts it; an older reader neither reminds of it nor shows it to the user
   Proof: new tests on a temporary record branch: open, replace (also an open timed wait), list, `--lift`, a launch lifting it; and a test parsing the record with the request reader as it was before this change (a fixture of the old `isWait`/`remindable` logic) that shows no reminder and no user need. Each fails before the change.
-- [ ] Working holds only braids with something running, and each of the PM's eight cases lands where the approved design says (0022 and 0056 Working, 0070 queued on the PM, 0044, 0027, 0054, 0055 queued for the PM's go with their until dates, 0117 Held once its postponement is recorded as a hold)
+- [x] Working holds only braids with something running, and each of the PM's eight cases lands where the approved design says (0022 and 0056 Working, 0070 queued on the PM, 0044, 0027, 0054, 0055 queued for the PM's go with their until dates, 0117 Held once its postponement is recorded as a hold)
   Proof: a table test in `test/` with the eight cases as fixtures (T3 threads, PRs, requests, pauses), one row each, failing on today's `derive`; plus the existing lane tests passing unchanged except where a rule changed on purpose, each such change named in report.md.
-- [ ] A queued braid is never stalled or nudged; a `PM's go` record past its until time reminds the PM once and the card says "passed"
+- [x] A queued braid is never stalled or nudged; a `PM's go` record past its until time reminds the PM once and the card says "passed"
   Proof: tests on a fake clock: no stall alarm and no nudge over an hour queued; one `Gentle reminder:` to the PM thread after the until time, none on the next refresh.
-- [ ] The programme card counts running, queued and held, a queued braid's row reads queued, and both projects and a sprinter's item count right
+- [x] The programme card counts running, queued and held, a queued braid's row reads queued, and both projects and a sprinter's item count right
   Proof: programme tests with a running, a queued, a held and a sprinter item across two projects; the demo board screenshot of the card in report.md.
-- [ ] The board shows the approved design live: the demo board (`braid board --demo`) and the user's real board with the eight cases' kind of braids
+- [x] The board shows the approved design live: the demo board (`braid board --demo`) and the user's real board with the eight cases' kind of braids
   Proof: screenshots of the demo board (desktop and phone width) in the PR; on the user's machine, the real board screenshot after installing from the branch, naming which braids read Working and Queued and matching each to `braid queue` and T3's running threads at the same minute (or `assumed:` with why, if the install can't run there).
-- [ ] The braid and braid-pm skills tell the coordinator to `braid queue` when it waits for the PM's go and the PM to lift it and list the queued in its digest
+- [x] The braid and braid-pm skills tell the coordinator to `braid queue` when it waits for the PM's go and the PM to lift it and list the queued in its digest
   Proof: the skill diff in the PR; `npm run verify` includes the skills' link and lint checks.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (board lanes and rules, the CLI's `braid queue`, the requests format, the decisions record, the roadmap), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (board lanes and rules, the CLI's `braid queue`, the requests format, the decisions record, the roadmap), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy
