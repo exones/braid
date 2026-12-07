@@ -1,8 +1,8 @@
 ---
 id: '0146'
 title: "Antigravity and Gemini get the braid skills"
-status: Outline
-labels: ["kind:story"]
+status: To Do
+labels: ["kind:story", "tier:S", "sprinter"]
 dependencies: []
 related: ['0132', '0135']
 delivery: epic
@@ -10,36 +10,55 @@ delivery: epic
 
 ## Goal
 
-Programme pm/autonomous-dev-machine. The user, 2026-12-07: "we are not shipping skills for Antigravity and Google models".
+Programme pm/autonomous-dev-machine, fast lane. The user, 2026-12-07: "we are not shipping skills for Antigravity and Google models", then jolly-mitten-k3q9 A: run it now as a fast lane (installer, docs, live check in an Antigravity thread).
 
-An agent running in Google Antigravity or Gemini CLI, in any project, finds and uses the braid skills the same way Claude, Codex and Cursor agents do, and braid can run its roles on Gemini models through T3 when the user chooses to.
+An agent running in Google Antigravity (through T3's `antigravity` provider) or in Gemini CLI, in any project, finds the braid skills, the same way Claude, Codex and Cursor agents do, and every `scripts/Install-Skills.ps1` run keeps them current.
 
 ## What the PM found (2026-12-07)
 
-- `scripts/Install-Skills.ps1` installs the skills into `~/.cursor/skills`, `~/.codex/skills`, `~/.claude/skills` and `~/.braid/skills` only. The README and getting-started say "Claude, Codex and Cursor".
-- Antigravity reads skills (a folder with `SKILL.md`, `name` and `description` front matter, the same shape as ours) from the workspace's `.agents/skills/` (so this repository already works) and from a global folder. Its docs name `~/.gemini/config/skills/` now; older versions used `~/.gemini/antigravity/skills/`; one docs variant names `~/.gemini/antigravity-cli/skills/`. A forum report says global skills were not found on Windows in one version. Which path the installed version reads must be checked on a real install, not taken from the docs.
-- Gemini CLI reads user skills from `~/.gemini/skills/` (one folder deep), lists them with `/skills` or `gemini skills list`, and asks before activating one.
-- T3 offers an `antigravity` provider (Gemini 4 Neon, Carbon, Hydrogen and Orchestrator models, option `thought_level`) that can run child tasks, and Cursor offers Gemini models too. `BRAID.md` `models` names no Google model today.
-- Usage and tracing: braid reads Claude Code and Codex calls directly and T3's per-turn totals for the rest (Cursor included); Antigravity threads should show through T3's totals, unchecked. Provider limits for an unmeasured provider show "not measured" (as for Cursor).
+- `scripts/Install-Skills.ps1` (default `$Target`, about line 130) installs into `~/.cursor/skills`, `~/.codex/skills`, `~/.claude/skills` and `~/.braid/skills` only. README.md (the "Claude, Codex and Cursor" bullet and the install line) and docs/getting-started.md (the install section) say the same.
+- The user ran a PM and two coordinators on T3's `antigravity` provider (Gemini 4 Neon) in another project: T3's skill picker (`$`) said "No skills found". No `~/.gemini/config/skills`, `~/.gemini/antigravity/skills` or `~/.gemini/skills` existed.
+- Antigravity reads a workspace's `.agents/skills/` (this repository already works) and a global folder: its current docs name `~/.gemini/config/skills/`; older versions used `~/.gemini/antigravity/skills/` (one docs variant names `~/.gemini/antigravity-cli/skills/`). Gemini CLI reads `~/.gemini/skills/` (one folder deep). Sources: https://antigravity.google/docs/skills.md, https://geminicli.com/docs/cli/skills/.
+- As a stopgap the PM copied the installed skills (main e9b5ddaf) into `~/.gemini/config/skills`, `~/.gemini/antigravity/skills` and `~/.gemini/skills` on this machine; whether T3's picker now lists them is not yet known.
 
-## Change (to settle at planning)
+## Start here
 
-- The installer also installs into the Antigravity global folder(s) and `~/.gemini/skills`, with the same `.braid-install.json` record; the docs and README name Antigravity and Gemini CLI.
-- Check the skills read correctly there: front matter accepted, references found by relative path, and the T3 tools they name (`delegate_task`, `t3_thread_send` …) work from an Antigravity thread in T3. List what differs (tool names, wait behaviour, compaction) and fix the skill text only where needed (the skills are the user's merge).
-- The board and `braid usage`/`braid stats` show Antigravity threads with their provider and model; limits show "not measured" unless T3 reports them.
-- Whether any role runs on a Gemini model by default is the user's choice (`BRAID.md` `models`); this story only makes it possible and documents the option names.
+- `scripts/Install-Skills.ps1` (the default targets; how each target gets `.braid-install.json`), its Pester suite under `test/pester/` if one covers the targets, README.md, docs/getting-started.md.
+- T3's `antigravity` provider in `delegate_task` (`orchestrator_capabilities`): models `gemini-4-neon` and others, option `thought_level`.
+
+## Change
+
+- Add the Antigravity global folders (`~/.gemini/config/skills` and the legacy `~/.gemini/antigravity/skills`) and Gemini CLI's `~/.gemini/skills` to the default targets, created when missing, with the same `.braid-install.json`. Keep `-Target` working as today. A test (Pester, or the existing fixture) that fails before: the default target list includes them.
+- README.md and docs/getting-started.md name Antigravity and Gemini CLI next to Claude, Codex and Cursor, with the folders.
+- Live check (the proof that matters), read-only on the real machine: launch one short child with `delegate_task` on provider `antigravity`, model `gemini-4-neon` (`thought_level` low), `isolation: worktree`, task: "List the agent skills available to you by name, and print the `description` line of the skill named braid-worker. Change nothing." Quote its answer in report.md. The PM's stopgap copy is already in all three folders, so this shows which path Antigravity reads (if it lists none, say so plainly and stop: tell the PM "not small after all" with what you saw). Do not install into the real home from your branch; the PM installs from main after the merge.
+- Never stop processes by image name; stop only processes you started, by PID. Never touch drive F:, the real `~/.braid` state or the board on port 7800. Drive C: is low on space: keep temp folders small and delete them.
 
 ## Already decided
 
-- Same skills for every agent; no Gemini-only copies.
-- Nothing on drive F:; checks use a temp home.
+- Same skills for every agent; no Gemini-only copies, and no change to `.agents/skills/` text in this braid (a needed skill change goes to "For later items" in report.md).
+- Which roles, if any, run on a Gemini model is the user's choice (`BRAID.md` `models`); not changed here.
+- Fast lane: one worker, one reviewer, one PR into `main`; the PM checks it live and merges under the programme's free mode (no skill, AGENTS.md, CLAUDE.md or BRAID.md file is touched).
 
-## Open questions
+## Out of scope
 
-- Which global path(s) to install into (all known ones, or detect the installed version)?
-- Does Gemini CLI need anything beyond the folder (e.g. `gemini skills link`), and does it count as a supported agent or only Antigravity?
-- Should the user try a role on Gemini (for example a reviewer on Gemini 4 Neon) as part of this story's proof?
+- Usage, tracing and limits for Antigravity threads (note what you see in report.md under "For later items").
+- `.agents/skills/` text, `BRAID.md`.
 
-## Size
+## Autonomy
 
-Expected: one story, tier S or M (installer, docs, a live check in a real Antigravity thread, possibly small skill fixes). Could run as a fast lane once the open questions are settled.
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes, except impact boxes, which the PM decides; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
+
+## Completion
+
+- [x] `Install-Skills.ps1` installs the braid skills into `~/.gemini/config/skills`, `~/.gemini/antigravity/skills` and `~/.gemini/skills` by default, with `.braid-install.json`
+  Proof: a test that fails before; report.md quotes it.
+- [x] An Antigravity agent in T3 lists the braid skills
+  Proof: the `antigravity` child's answer quoted in report.md.
+- [x] README.md and docs/getting-started.md name Antigravity and Gemini CLI and their folders
+  Proof: the diff.
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked.
+- [x] The gate command from BRAID.md passes
+  Proof: the gate's exit code and summary lines in report.md.
+- [x] report.md written with Impact, Verified and Assumed or not checked
+  Proof: report.md in the PR.
