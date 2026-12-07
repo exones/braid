@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-07T16:49:30.991Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-07T16:56:56.098Z",
+      "by": "coordinator",
+      "text": "the PM reported that the new test's fails-before run installed fixture skills into the real home; a fix round follows and the head will move"
     }
   ]
 }
