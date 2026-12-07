@@ -53,6 +53,7 @@ Each change follows a rule this story changed, and each carries a comment citing
 - `test/board-projects.test.ts:120`, `test/board.test.ts:136`, `test/held-lane.test.ts:71`, `test/marks.test.ts:66–67`: the lane list and labels include Queued.
 - `test/coordinate.test.ts:141`: "(Working)" is now "(To Do)", because an open PR alone no longer makes Working.
 - `test/marks.test.ts:166`: the demo board's lanes list the four new queued sample braids.
+- `test/t3.test.ts:241`: the demo has 34 braids, not 30, with the four queued sample braids. The gate's picked set dropped `t3.test.ts` as a T3-client test, but it also counts the demo data; CI caught it.
 
 ### New tests
 
@@ -71,7 +72,7 @@ Each change follows a rule this story changed, and each carries a comment citing
 
 The quick gate's picker suggested every test (`src/cli.ts` and `web/src/App.tsx` are shared or unclassified). I ran an explicit set of 86 files, and CI runs the full suite.
 - **Kept:** every `board-*` test, the lanes, marks, held, queue, launch, coordinate, PM, programme, sprinter, requests, notify, pause, hold, done, start, wait, review, open, inbox and cli tests, plus `check-changed`, `decisions`, `long-turn`, `metrics-page` and `thread-check`. These read the model, the requests record, the demo data, the CLI dispatch or the docs.
-- **Dropped:** trace, stats, usage, T3 client, limits, gate, git, import, backlog, md, edit, lock, title, times, branches, facts, evidence, projects, readiness, lifecycle, github, pr-wait and merge-gate. None of them reads the files this change touches.
+- **Dropped:** trace, stats, usage, T3 client (`t3.test.ts` was a wrong drop: it counts the demo braids; fixed after CI), limits, gate, git, import, backlog, md, edit, lock, title, times, branches, facts, evidence, projects, readiness, lifecycle, github, pr-wait and merge-gate. None of them reads the files this change touches.
 
 ## Decisions
 
