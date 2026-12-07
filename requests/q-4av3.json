@@ -24,6 +24,12 @@
       "at": "2026-12-07T00:22:20.003Z",
       "by": "pm",
       "text": "live check passed with notes · merge PR #526 at 33bb661e"
+    },
+    {
+      "event": "met",
+      "at": "2026-12-07T10:06:21.822Z",
+      "by": "board",
+      "text": "PR #526 merged"
     }
   ]
 }
