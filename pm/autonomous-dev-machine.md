@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Finish in flight, then hold (the user, 23:15Z): P54 · 0134 PR #526 at 33bb661e live check passed, waits for the user's merge (funny-ladder-4av3); P60 · 0141 PR #521 fix round, then PM live check and merge. Nothing new starts: 0135 held, 0139 · 0125 · 0130 planned, no auto-start; friendly-lemon-3ix5 parked; #500 waits for the user"
+next: "Hold after in-flight (the user, 23:15Z): P54 · 0134 PR #526 at 33bb661e live check passed, waits for the user's merge (funny-ladder-4av3); then the programme holds. 0135 held, 0139 · 0125 · 0130 planned, no auto-start; friendly-lemon-3ix5 parked; #500 waits for the user"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -70,7 +70,7 @@ rows:
   - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
   - P57 | 0137 | Coordinators show their launcher and wait on the right signal (sprinter) | done
-  - P60 | 0141 | Metrics page opens ten times faster | running
+  - P60 | 0141 | Metrics page opens ten times faster | done
   - P61 | 0142 | A programme held by its plan has a Go on its card | done
   - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | done
   - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-07 03:00Z: P60 · 0141 done: the PM merged #521 at a68ceeab (a30fb42e) under free mode (the coordinator refused a PM go as not the user's merge; idea logged); installed from main. Left in flight: P54 · 0134, #526 waits for the user's merge.
 - 2026-12-07 02:45Z: PM live check of #521 (0141) at 8971e74a: PASS with notes (numbers identical, warm 14.7x, programme switch 30x, heavy days ~100x, timer stops after 5 min idle; light cases cold 5.9x and default-programme days 3.5x miss 10x on today's data, idea m4qt). grumpy-pencil-fwbt answered A; coordinator told to merge #521 at a68ceeab (hand-off-only commit after the check).
 - 2026-12-07 00:45Z: PM answered clever-monkey-361v (0141 quality stop, review still blocking at ae44e9a0) A: one fix round so only page requests count as use; cold caveat accepted if report.md states 14.8x after the start-time read and 8.6x without, and the read runs once; if the re-check still blocks, record the cost (B) instead of another round.
 - 2026-12-07 00:30Z: PM live check of #526 (0134) at 33bb661e: PASS with notes (sprinter panel without a row works; notes as idea 43a9). Handover funny-ladder-4av3 forwarded to the user: merge PR #526 at 33bb661e.
