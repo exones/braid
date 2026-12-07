@@ -1,0 +1,25 @@
+{
+  "code": "q-k3q9",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "0146 (Antigravity and Gemini get the braid skills): plan it now or keep it as an outline?",
+  "context": "braid installs its skills for Claude, Codex and Cursor only. Antigravity reads skills from the workspace .agents/skills (this repository already works) and from a global folder whose path changed across versions; Gemini CLI reads ~/.gemini/skills. T3 already offers an antigravity provider with Gemini models. Which roles, if any, run on Gemini stays the user's choice.",
+  "options": [
+    "A: merge the outline (PR #528) and run it now as a fast lane (installer, docs, live check in an Antigravity thread)",
+    "B: merge the outline, plan it after 0145",
+    "C: keep it held with the rest"
+  ],
+  "words": "jolly mitten",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T15:52:43.851Z",
+      "by": "pm"
+    }
+  ]
+}
