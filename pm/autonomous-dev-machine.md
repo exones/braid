@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Held except P64 · 0145 (building placement A (a Queued lane); PR into main is the user's merge (skills)). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits"
+next: "Held except P64 · 0145 (PR #530 at b303f322 live check passed, waits for the user's merge (windy-garden-jlya)). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
+- 2026-12-07 19:30Z: PM live check of #530 (0145) at b303f322: PASS with notes (eight cases right, launch lifts, one reminder, new tests fail on main; notes idea 7jwr). Handover windy-garden-jlya forwarded to the user: merge PR #530 at b303f322 (skills).
 - 2026-12-07 17:55Z: P65 · 0146 done: PM live check PASS with notes at 7ec02a2d (real profile unchanged, Pester 33/33); friendly-cookie-v9ju answered by the PM; PM merged #529 (e3d674c2, free mode, no skill files) and installed from main into all seven folders. Notified the running PMs (SFIL, XVA) as the user asked; idle PMs (Everix Cloud v1, dctl-studio, everix.io audit) reread at their next go. Antigravity global-folder check from a scratch thread launched (o603).
 - 2026-12-07 17:15Z: incident: the 0146 worker's installer test (red-before run on the old script) installed a fixture into the real skill folders 16:18-17:05Z; PM reinstalled from main 9d9d8723 and verified all seven folders; told the SFIL PM (skills ok), 0145 and 0146; idea nsha. The user: "When fixed, notify all PMs": after #529 merges and is installed, tell every PM thread (🧭) what happened and that skills are current.
 - 2026-12-07 18:00Z: the user: fancy-blanket-q2o7 A (0145 mockups: a Queued lane between Working and Held). Coordinator told to build.
