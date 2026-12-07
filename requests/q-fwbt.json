@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-07T02:20:56.365Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-07T02:32:04.013Z",
+      "by": "pm",
+      "text": "A",
+      "reason": "PM live check PASS with notes at 8971e74a (product-identical to a68ceeab): numbers identical to main (21 endpoints, 0 differences), warm open 14.7x, programme switch 30x, heavy days switch ~100x, warm timer stops 5 min after the last request. On today's data the light cases missed 10x (cold 5.9x, default-programme days switch 3.5x, both now under 0.5 s) because the default programme is light; recorded as a leftover, not a blocker: nothing got slower and the slow cases the user saw are 30-100x faster."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T02:32:04.014Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
