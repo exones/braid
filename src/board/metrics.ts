@@ -6,8 +6,10 @@ import { braidHome } from "../notify/config.js";
 import { laterPeriod } from "../commands/stats-compare.js";
 import { readBaselines, type Baseline } from "../trace/baselines.js";
 import { compare, type Comparison } from "../trace/compare.js";
+import { calibrateAllKept } from "../trace/calibrate.js";
 import { readTrace } from "../trace/config.js";
-import { dailyByRole, openReadOnly, programmesIn, sharingReads, type MetricsView } from "../trace/stats.js";
+import { dataFingerprint } from "../trace/fingerprint.js";
+import { dailyByRole, openReadOnly, programmesIn, readEffective, sharingReads, type MetricsView } from "../trace/stats.js";
 import { braidRows, drillOf, itemFacts, markersOf, providersIn, tilesOf, traceOf, type BraidRow, type Drill, type Facts, type Marker, type Tile, type TraceView } from "./metrics-page.js";
 
 export const METRIC_DAYS = [7, 14, 30, 90] as const;
@@ -20,13 +22,27 @@ export function answerKey(path: string, params: URLSearchParams): string {
 }
 
 const answers = new Map<string, { at: number; value: unknown }>();
-/** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). */
+/** When a page request last came (a `kept` call; the board's own refresh uses `keep` and does not count): the board warms the page's reads only while someone uses it. */
+let usedAt = Number.NEGATIVE_INFINITY;
+const IN_USE_MS = 300_000;
+/** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). A page request: it marks the page as in use. */
 export function kept<T>(key: string, fresh: boolean, compute: () => T, now: number = Date.now()): T {
+  usedAt = now;
+  return keep(key, fresh, compute, now);
+}
+
+/** `kept` without marking use: what the board's own warm tick calls, so its refresh cannot keep itself going. */
+function keep<T>(key: string, fresh: boolean, compute: () => T, now: number): T {
   const had = answers.get(key);
   if (!fresh && had !== undefined && now - had.at < 20_000) {
     return had.value as T;
   }
   const value = compute();
+  // An answer still waiting for the item records is not kept: the page asks again in a moment and gets the finished one.
+  if ((value as { itemsPending?: boolean } | null)?.itemsPending === true) {
+    answers.delete(key);
+    return value;
+  }
   answers.set(key, { at: now, value });
   if (answers.size > 200) {
     answers.delete(answers.keys().next().value as string);
@@ -42,6 +58,8 @@ export interface MetricsPageView extends MetricsView {
   readonly braids: BraidRow[];
   /** Whether the tiles carry the compared range's figures, and the range they are compared with. */
   readonly compare: { readonly since: string; readonly until: string } | null;
+  /** True while the item records are still being read for the first time: the strand figures wait for them and the page asks again. */
+  readonly itemsPending: boolean;
 }
 
 export interface PageOptions {
@@ -51,7 +69,7 @@ export interface PageOptions {
   readonly facts?: Facts;
 }
 
-const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null });
+const empty = (now: Date, note: string | null, on: boolean): MetricsPageView => ({ on, note, programmes: [], programme: null, since: now.toISOString(), until: now.toISOString(), roles: [], days: [], total: 0, unpriced: [], providers: [], provider: null, tiles: [], markers: [], braids: [], compare: null, itemsPending: false });
 
 /** Opens the database for a read; the callback's result, or the view that says why there is none. */
 function reading<T>(home: string, fallback: (note: string | null, on: boolean) => T, use: (db: import("node:sqlite").DatabaseSync) => T): T {
@@ -67,6 +85,48 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
     return use(opened.db);
   } finally {
     opened.db.close();
+  }
+}
+
+let warmedFor: string | null = null;
+let startedWarm = false;
+/** How many times the warm tick read the calibration and the range (the tests count them). */
+export const warmReads = { count: 0 };
+/** The key of the request the page makes first: `/api/metrics?days=7`. */
+const DEFAULT_KEY = answerKey("/api/metrics", new URLSearchParams("days=7"));
+const ANSWER_REFRESH_MS = 10_000;
+
+/** Reads what every Metrics request needs and keeps (the limit calibration, and the default view's 7-day range of calls) while the page is in use (a request in the last 5 minutes), when the trace database has changed since the last time, so the request that follows a collect finds them and doesn't pay for them. Cheap when nothing changed (a stat and a count). Never throws. */
+export function warmMetrics(home: string = braidHome(), now: Date = new Date()): void {
+  // The first tick after the board starts reads the calibration and the default range once, as before anyone asks. After that nothing is read while nobody has asked for a page in the last 5 minutes: the next request pays for it.
+  const inUse = now.getTime() - usedAt < IN_USE_MS;
+  if (!inUse && startedWarm) {
+    return;
+  }
+  startedWarm = true;
+  try {
+    reading(home, () => undefined, (db) => {
+      const fingerprint = dataFingerprint(db);
+      if (fingerprint !== null && fingerprint === warmedFor) {
+        return;
+      }
+      warmReads.count += 1;
+      sharingReads(() => {
+        calibrateAllKept(db);
+        const { since, until } = rangeOf(7, now);
+        const programme = programmesIn(db)[0];
+        readEffective(db, { since, until, programme });
+      });
+      warmedFor = fingerprint;
+    });
+    // The answer to the page's own first request is kept ready while the page is in use (refreshed after 10 s of a 20 s life), so an open or a reload finds it, however busy the loop is with the board's other work. Before the first request nothing is kept: the first open computes its answer.
+    const nowMs = now.getTime();
+    const had = answers.get(DEFAULT_KEY);
+    if (inUse && (had === undefined || nowMs - had.at >= ANSWER_REFRESH_MS)) {
+      keep(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false }), nowMs);
+    }
+  } catch {
+    // The first request reads it and says what is wrong.
   }
 }
 
@@ -105,6 +165,7 @@ export function metricsView(programme: string | null, days: number, home: string
         markers: markersOf(db, q),
         braids: braidRows(db, q, facts, now),
         compare: prev === null ? null : { since: prev.since.toISOString(), until: prev.until.toISOString() },
+        itemsPending: facts.pending === true,
       };
     }),
   );

@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { SCHEMA_VERSION, TraceError } from "./db.js";
+import { dataFingerprint } from "./fingerprint.js";
 
 export const BY = ["role", "braid", "strand", "thread", "model", "day"] as const;
 export type By = (typeof BY)[number];
@@ -52,6 +53,47 @@ export function priceFor(rows: readonly PriceRow[], model: string | null, atMs: 
   return inForce.length > 0 ? (inForce[inForce.length - 1] as PriceRow) : (named[0] as PriceRow);
 }
 
+/** The same lookup as `priceFor` over one set of price rows, resolved per model once (the rows in force per model, sorted by `since`) and per day once, instead of filtering and sorting every row for every call. */
+export function priceIndex(rows: readonly PriceRow[]): (model: string | null, atMs: number) => PriceRow | null {
+  const perModel = new Map<string, readonly PriceRow[] | null>();
+  const days = new Map<number, string>();
+  const namedFor = (model: string): readonly PriceRow[] | null => {
+    const mine = rows.filter((r) => (r.model.endsWith("*") ? model.startsWith(r.model.slice(0, -1)) : r.model === model));
+    if (mine.length === 0) {
+      return null;
+    }
+    const specificity = (r: PriceRow): number => (r.model.endsWith("*") ? r.model.length - 1 : Number.MAX_SAFE_INTEGER);
+    const best = Math.max(...mine.map(specificity));
+    return mine.filter((r) => specificity(r) === best).sort((x, y) => x.since.localeCompare(y.since));
+  };
+  return (model, atMs) => {
+    if (model === null) {
+      return null;
+    }
+    let named = perModel.get(model);
+    if (named === undefined) {
+      named = namedFor(model);
+      perModel.set(model, named);
+    }
+    if (named === null) {
+      return null;
+    }
+    const bucket = Math.floor(atMs / 86_400_000);
+    let day = days.get(bucket);
+    if (day === undefined) {
+      day = dayOf(atMs);
+      days.set(bucket, day);
+    }
+    let inForce: PriceRow | null = null;
+    for (const r of named) {
+      if (r.since <= day) {
+        inForce = r;
+      }
+    }
+    return inForce ?? (named[0] as PriceRow);
+  };
+}
+
 /** A call's effective usage: each token kind times its weight. */
 export const effectiveOf = (t: CallTokens, p: PriceRow): number =>
   t.input * p.input + t.cache_read * p.cache_read + t.cache_write_5m * p.cache_write_5m + t.cache_write_1h * p.cache_write_1h + t.output * p.output + t.reasoning * p.reasoning;
@@ -89,6 +131,8 @@ export interface Query {
   readonly provider?: string | undefined;
   /** One thread: its id, or `session <8 hex>` for calls tied to no thread. */
   readonly thread?: string | undefined;
+  /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
+  readonly braids?: readonly string[] | undefined;
 }
 
 export interface EffectiveCall {
@@ -136,36 +180,69 @@ export function loadPrices(db: DatabaseSync): PriceRow[] {
 }
 
 let reads: Map<string, Read> | null = null;
+/** The database's fingerprint for the running `sharingReads`, told once (the same database for the whole request). */
+let sharedFingerprint: string | null | undefined;
+/** Reads kept between requests, newest last: `fingerprint|query` to the read. Only while a `sharingReads` runs (the board's pages); the CLI and every writer read afresh. */
+const keptReads = new Map<string, Read>();
+const KEPT_READS_MAX_CALLS = 150_000;
 
-/** Runs `work` with identical reads of one connection shared: the Metrics page asks for the same range many times in one request. Off otherwise, so a writer that reads again sees its own rows. */
+/** Runs `work` with identical reads of one connection shared: the Metrics page asks for the same range many times in one request. Off otherwise, so a writer that reads again sees its own rows. The reads are also kept between requests while the database file is unchanged (see `dataFingerprint`): a request after a quiet minute doesn't read the range again. */
 export function sharingReads<T>(work: () => T): T {
   if (reads !== null) {
     return work();
   }
   reads = new Map();
+  sharedFingerprint = undefined;
   try {
     return work();
   } finally {
     reads = null;
+    sharedFingerprint = undefined;
   }
 }
 
 /** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
 export function readEffective(db: DatabaseSync, q: Query): Read {
-  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread]);
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
   const had = key === null ? undefined : reads?.get(key);
   if (had !== undefined) {
     return had;
+  }
+  let kept: string | null = null;
+  if (key !== null) {
+    sharedFingerprint ??= dataFingerprint(db);
+    kept = sharedFingerprint === null ? null : `${sharedFingerprint}|${key}`;
+    const old = kept === null ? undefined : keptReads.get(kept);
+    if (old !== undefined) {
+      keptReads.delete(kept as string);
+      keptReads.set(kept as string, old);
+      reads?.set(key, old);
+      return old;
+    }
   }
   const read = readEffectiveNow(db, q);
   if (key !== null) {
     reads?.set(key, read);
   }
+  if (kept !== null) {
+    keptReads.set(kept, read);
+    let held = 0;
+    for (const r of keptReads.values()) {
+      held += r.calls.length;
+    }
+    for (const k of keptReads.keys()) {
+      if (held <= KEPT_READS_MAX_CALLS || keptReads.size <= 1) {
+        break;
+      }
+      held -= keptReads.get(k)?.calls.length ?? 0;
+      keptReads.delete(k);
+    }
+  }
   return read;
 }
 
 function readEffectiveNow(db: DatabaseSync, q: Query): Read {
-  const prices = loadPrices(db);
+  const priceOf = priceIndex(loadPrices(db));
   const where = ["c.at >= ?", "c.at < ?"];
   const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
   if (q.project !== undefined) {
@@ -179,6 +256,10 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
   if (q.provider !== undefined) {
     where.push("t.provider = ?");
     args.push(q.provider);
+  }
+  if (q.braids !== undefined) {
+    where.push(`t.braid IN (${q.braids.map(() => "?").join(", ")})`);
+    args.push(...q.braids);
   }
   if (q.thread !== undefined) {
     if (q.thread.startsWith("session ")) {
@@ -197,7 +278,7 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
     .all(...args) as unknown as CallRow[];
   const unpriced = new Map<string, number>();
   const calls = rows.map((r): EffectiveCall => {
-    const price = priceFor(prices, r.model, r.at);
+    const price = priceOf(r.model, r.at);
     const effective = effectiveOf(r, price ?? DEFAULT_PRICE);
     const model = r.model ?? "unknown";
     if (price === null && effective > 0) {
@@ -206,6 +287,15 @@ function readEffectiveNow(db: DatabaseSync, q: Query): Read {
     return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null, programme: r.programme, title: r.title, tokens: r, context: r.context, gapMs: r.gap_ms, granularity: r.granularity };
   });
   return { calls, unpriced: [...unpriced].map(([model, n]) => ({ model, calls: n })).sort((a, b) => b.calls - a.calls) };
+}
+
+/** What the calibration reads of every call in a range: when it happened, the model and its effective usage, priced as `readEffective` prices it. No join, no per-call object beyond three fields: the calibration reads every call from a week before the first limit snapshot, which is most of the database. */
+export function readUsage(db: DatabaseSync, since: Date, until: Date): { at: number; model: string; effective: number }[] {
+  const priceOf = priceIndex(loadPrices(db));
+  const rows = db
+    .prepare("SELECT at, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM calls WHERE at >= ? AND at < ? ORDER BY at")
+    .all(since.getTime(), until.getTime()) as unknown as (CallTokens & { at: number; model: string | null })[];
+  return rows.map((r) => ({ at: r.at, model: r.model ?? "unknown", effective: effectiveOf(r, priceOf(r.model, r.at) ?? DEFAULT_PRICE) }));
 }
 
 /** The group key of a call by a dimension; `day` is the local date. */

@@ -54,26 +54,49 @@ export function gitSync(root: string, args: readonly string[], options: GitSyncO
 /** How long `git cat-file --batch` may run before it is killed. */
 export const BATCH_TIMEOUT_MS = 60_000;
 
+/** How many `git` processes this file runs at once. Starting a process blocks the event loop for the call itself (on Windows a CreateProcess of 100 to 300 ms on a busy machine), so a read that starts a hundred at once, as the board's refresh does, stops the whole board for the sum of them: 15 s in one stall measured on a loaded machine (0141). A few at a time lets the loop answer requests in between. */
+export const MAX_GIT_AT_ONCE = 4;
+let gitRunning = 0;
+const gitWaiting: (() => void)[] = [];
+
+/** How many `git` processes this file has running now (tests). */
+export const gitInFlight = (): number => gitRunning;
+
+async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  if (gitRunning >= MAX_GIT_AT_ONCE) {
+    await new Promise<void>((resume) => gitWaiting.push(resume));
+  }
+  gitRunning += 1;
+  try {
+    return await run();
+  } finally {
+    gitRunning -= 1;
+    gitWaiting.shift()?.();
+  }
+}
+
 /** Runs `git` in `root` without blocking; never rejects. `input` goes to its standard input. */
 export function gitAsync(root: string, args: readonly string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitOut> {
   spy?.(args);
-  return Promise.resolve(before?.(args)).then(
-    () =>
-      new Promise((done) => {
-        const child = execFile(
-          "git",
-          ["-c", "core.quotePath=false", ...args],
-          { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
-          (error, stdout, stderr) => {
-            const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;
-            done({ status: code, stdout, stderr });
-          },
-        );
-        if (input !== undefined) {
-          child.stdin?.on("error", () => {});
-          child.stdin?.end(input);
-        }
-      }),
+  return Promise.resolve(before?.(args)).then(() =>
+    inTurn(
+      () =>
+        new Promise<GitOut>((done) => {
+          const child = execFile(
+            "git",
+            ["-c", "core.quotePath=false", ...args],
+            { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
+            (error, stdout, stderr) => {
+              const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;
+              done({ status: code, stdout, stderr });
+            },
+          );
+          if (input !== undefined) {
+            child.stdin?.on("error", () => {});
+            child.stdin?.end(input);
+          }
+        }),
+    ),
   );
 }
 
