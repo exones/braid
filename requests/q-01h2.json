@@ -1,0 +1,26 @@
+{
+  "code": "q-01h2",
+  "item": "0141",
+  "kind": "decision",
+  "text": "Merge PR #521 into main needs the user's own request",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0141 (Metrics page opens ten times faster), PR #521 into main at a68ceeab, accepted, CI green, the PM's live check passed. The PM answered the handover with its go, but a merge into main needs the user's own request under the project's rules (AGENTS.md); the PM's go alone does not count. This asks for the user's merge request relayed in their words, or for the user or the PM to merge. The answer unblocks 0141's close-out.",
+  "options": [
+    "relay the user's merge request",
+    "the user merges it",
+    "the PM merges it"
+  ],
+  "words": "warm penguin",
+  "by": "coordinator",
+  "thread": "mcp:4c49c8bd-094e-463e-ab02-629208d76786",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T02:33:05.493Z",
+      "by": "coordinator"
+    }
+  ]
+}
