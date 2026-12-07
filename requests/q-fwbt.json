@@ -1,0 +1,23 @@
+{
+  "code": "q-fwbt",
+  "item": "0141",
+  "kind": "review",
+  "text": "review PR #521 at a68ceea",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0141 (Metrics page opens ten times faster), a story: the user asked that the board's Metrics page open and show the last 7 days at least 10 times faster. PR #521 into main, now at a68ceeab; the only change since the reviewed and accepted head 8971e74a is the coordinator's hand-off file under braids/ (no product or report change), so no new review was needed; CI green on both platforms at a68ceeab; mergeable. Measured in a headless browser on an isolated board with a copy of the real trace database, 10 interleaved runs per side with an A/A run of main, pooled medians: cold open 14.8x (8.6x without the board's one-time start-time read), warm open 24.8x (reopened later, as the board serves it, per the PM's decision), switch days 19.2x, switch programme 38.6x. Numbers unchanged: 26 endpoint answers equal, a planted bad case differs. No trace schema change. Reviewed by an independent reviewer over four rounds, last not blocking. The merge into main waits for the PM's go after its live check.",
+  "words": "grumpy pencil",
+  "by": "coordinator",
+  "thread": "mcp:4c49c8bd-094e-463e-ab02-629208d76786",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:521",
+  "pr": 521,
+  "head": "a68ceeabfa01b2c70d1d2d347bfee67291875901",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T02:20:56.365Z",
+      "by": "coordinator"
+    }
+  ]
+}
