@@ -1,0 +1,25 @@
+{
+  "code": "q-4ydf",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "0145 (Queued: a braid waiting for its PM's go is not Working): plan it now or keep it as an outline?",
+  "context": "The Working lane mixes braids with a running agent and braids whose coordinators are idle waiting for their PM's go (on 2026-12-07: 8 cards, 2 running). Outline 0145 proposes a Queued state with what each braid waits for and until when, and Working meaning an agent runs. It comes before 0135 (Work at the pace of the usage), which later adds its scheduler reasons to the same state. The programme is held since the user's decision on 2026-12-06 to finish what was in flight and stop.",
+  "options": [
+    "A: merge the outline (PR #527) and plan it now as the one exception to the hold; the plan and the mockups come to you",
+    "B: merge the outline, keep it held with the rest until you resume",
+    "C: change the outline first"
+  ],
+  "words": "shiny candle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T15:48:39.347Z",
+      "by": "pm"
+    }
+  ]
+}
