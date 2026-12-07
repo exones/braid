@@ -83,6 +83,21 @@ test("a worker launch starts the branch with no worktree and prints the delegate
   assert.equal(events(root).length, 1);
 });
 
+test("a launch on a queued braid lifts its queue (0145): the go has come", async () => {
+  const { root, opts } = project();
+  const Queue = (await load("../../dist/commands/queue.js")) as { queueCommand: (root: string, args: string[], opts?: object) => string };
+  const Rec = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { state: string; queue?: object }[]; loadRecord: (root: string) => { requests: { queue?: object; state: string; events: { by: string; text?: string }[] }[] } };
+  Queue.queueCommand(root, ["1", "the PM's go for 0001/B", "--for", "pm", "--thread", "mcp:launch:coord1234"], { now: () => NOW, env: {} });
+  assert.equal(Rec.loadRequests(root).filter((r) => r.queue !== undefined).length, 1);
+  const { code, stderr } = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.equal(code, 0);
+  assert.match(stderr, /^lifted the queue of 0001: \S+\n$/);
+  const lifted = Rec.loadRecord(root).requests.find((r) => r.queue !== undefined);
+  assert.deepEqual([lifted?.state, lifted?.events.at(-1)?.by, lifted?.events.at(-1)?.text], ["met", "coordinator", "launched worker 0001/B"]);
+  const again = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.equal(again.stderr, "", "nothing left to lift");
+});
+
 test("a second worker launch is a no-op start and prints the same input", async () => {
   const { root, opts } = project();
   const args = ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"];

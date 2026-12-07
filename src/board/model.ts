@@ -1116,7 +1116,8 @@ export function queueOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Sig
   if (queued !== undefined) {
     return view("pm-go", "PM's go", queued, queued.queue?.until ?? null);
   }
-  const toPm = openItemRequests(sig).find((r) => mine(r) && askerOf(r) === "coordinator" && r.to === "pm" && r.forwarded === undefined);
+  // Still with the PM: not forwarded, and not escalated to the user by its timeout or a gone PM.
+  const toPm = openItemRequests(sig).find((r) => mine(r) && askerOf(r) === "coordinator" && r.to === "pm" && !("via" in routeOf(r, now, t3, pausedBraid(number, sig))));
   if (toPm !== undefined) {
     return { ...view("pm", "the PM", toPm), ...(toPm.kind === "review" && toPm.pr !== undefined ? { words: `PR #${toPm.pr} handed to the PM` } : {}) };
   }
