@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Held until the user says (the user, 2026-12-06 23:15Z: finish in flight, then stop). Nothing running. Planned: 0135 (held), P59 · 0139, 0125, 0130; friendly-lemon-3ix5 parked; #500 waits for the user"
+next: "Held except P64 · 0145 (planning, coordinator mcp:46ab2c0c-be1d-451e-8275-f6c20854bc57; plan and mockups go to the user). jolly-mitten-k3q9 (0146 Antigravity) open; 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 and #528 wait"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -74,7 +74,7 @@ rows:
   - P61 | 0142 | A programme held by its plan has a Go on its card | done
   - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | done
   - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | done
-  - P64 | 0145 | Queued: a braid waiting for its PM's go is not Working | planned
+  - P64 | 0145 | Queued: a braid waiting for its PM's go is not Working | running
   - P65 | 0146 | Antigravity and Gemini get the braid skills | planned
 ---
 # PM plan: Autonomous dev machine
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
+- 2026-12-07 16:45Z: the user: shiny-candle-4ydf A (merge outline, plan 0145 now as the one exception to the hold; plan and mockups to the user). PM merged #527 (4f6b2e62, CI green). P64 · 0145 planning coordinator launched: thread mcp:46ab2c0c-be1d-451e-8275-f6c20854bc57 (limits ok, weekly 39% left).
 - 2026-12-07 16:30Z: the user: "we are not shipping skills for Antigravity and Google models". Outline P65 · 0146 (PR #528): installer targets for Antigravity (global path to verify) and Gemini CLI (~/.gemini/skills), docs, a live check in a T3 antigravity thread; Gemini roles stay the user's choice. Programme stays held; asked whether to plan it.
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-07 16:00Z: the user: the Working lane needs too much attention to tell working from idle-waiting braids, "time for some queued story for PMs". Outline P64 · 0145 (PR #527): Queued state for braids waiting for their PM's go, Working means alive; before 0135, mockups first. Programme stays held; asked the user whether to plan it now.
