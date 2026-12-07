@@ -74,6 +74,7 @@ rows:
   - P61 | 0142 | A programme held by its plan has a Go on its card | done
   - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | done
   - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | done
+  - P64 | 0145 | Queued: a braid waiting for its PM's go is not Working | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -245,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
+- 2026-12-07 16:00Z: the user: the Working lane needs too much attention to tell working from idle-waiting braids, "time for some queued story for PMs". Outline P64 · 0145 (PR #527): Queued state for braids waiting for their PM's go, Working means alive; before 0135, mockups first. Programme stays held; asked the user whether to plan it now.
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
 - 2026-12-07 11:15Z: P54 · 0134 done: the user merged #526 at 33bb661e (e9b5ddaf). Install first failed (Volta could not remove the package folder, board down ~1 min; idea m9rb), rerun succeeded. Skill news (braid-pm Fast lane) sent to the SFIL PM. Both in-flight braids done; programme held (braid pause --programme) as the user decided 2026-12-06 23:15Z.
 - 2026-12-07 03:00Z: P60 · 0141 done: the PM merged #521 at a68ceeab (a30fb42e) under free mode (the coordinator refused a PM go as not the user's merge; idea logged); installed from main. Left in flight: P54 · 0134, #526 waits for the user's merge.
