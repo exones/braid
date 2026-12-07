@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Held except P64 · 0145 (building placement A (a Queued lane); PR into main is the user's merge (skills)) and P65 · 0146 (fast lane running). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits"
+next: "Held except P64 · 0145 (building placement A (a Queued lane); PR into main is the user's merge (skills)) and P65 · 0146 (fast lane running). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits; when #529 is merged and installed: notify all PMs (the user)"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
+- 2026-12-07 17:15Z: incident: the 0146 worker's installer test (red-before run on the old script) installed a fixture into the real skill folders 16:18-17:05Z; PM reinstalled from main 9d9d8723 and verified all seven folders; told the SFIL PM (skills ok), 0145 and 0146; idea nsha. The user: "When fixed, notify all PMs": after #529 merges and is installed, tell every PM thread (🧭) what happened and that skills are current.
 - 2026-12-07 18:00Z: the user: fancy-blanket-q2o7 A (0145 mockups: a Queued lane between Working and Held). Coordinator told to build.
 - 2026-12-07 17:25Z: the user: wooden-pebble-nayb A (0145 plan approved). Coordinator told to push and run the mockup round; mockups come to the user.
 - 2026-12-07 17:15Z: the user: jolly-mitten-k3q9 A. PM merged #528 (9d9d8723); P65 · 0146 fast lane: brief pushed on braid/0146-antigravity-and-gemini-get-the-braid, sprinter launched (thread:delegated-task:…01ed72f9). PM stopgap: installed skills copied into ~/.gemini/config/skills, ~/.gemini/antigravity/skills, ~/.gemini/skills. P64 · 0145 plan (one story, tier L, mockups first; braid queue record; placements A lane / B section) forwarded to the user as wooden-pebble-nayb, PM recommends A with placement A.
