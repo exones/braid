@@ -22,12 +22,17 @@ export function answerKey(path: string, params: URLSearchParams): string {
 }
 
 const answers = new Map<string, { at: number; value: unknown }>();
-/** When a page request last came (any `kept` call): the board warms the page's reads only while someone uses it. */
+/** When a page request last came (a `kept` call; the board's own refresh uses `keep` and does not count): the board warms the page's reads only while someone uses it. */
 let usedAt = Number.NEGATIVE_INFINITY;
 const IN_USE_MS = 300_000;
-/** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). */
+/** An answer computed at most every 20 s per key (a refresh asks `fresh` and gets a new one). A page request: it marks the page as in use. */
 export function kept<T>(key: string, fresh: boolean, compute: () => T, now: number = Date.now()): T {
   usedAt = now;
+  return keep(key, fresh, compute, now);
+}
+
+/** `kept` without marking use: what the board's own warm tick calls, so its refresh cannot keep itself going. */
+function keep<T>(key: string, fresh: boolean, compute: () => T, now: number): T {
   const had = answers.get(key);
   if (!fresh && had !== undefined && now - had.at < 20_000) {
     return had.value as T;
@@ -85,6 +90,8 @@ function reading<T>(home: string, fallback: (note: string | null, on: boolean) =
 
 let warmedFor: string | null = null;
 let startedWarm = false;
+/** How many times the warm tick read the calibration and the range (the tests count them). */
+export const warmReads = { count: 0 };
 /** The key of the request the page makes first: `/api/metrics?days=7`. */
 const DEFAULT_KEY = answerKey("/api/metrics", new URLSearchParams("days=7"));
 const ANSWER_REFRESH_MS = 10_000;
@@ -103,6 +110,7 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
       if (fingerprint !== null && fingerprint === warmedFor) {
         return;
       }
+      warmReads.count += 1;
       sharingReads(() => {
         calibrateAllKept(db);
         const { since, until } = rangeOf(7, now);
@@ -115,7 +123,7 @@ export function warmMetrics(home: string = braidHome(), now: Date = new Date()):
     const nowMs = now.getTime();
     const had = answers.get(DEFAULT_KEY);
     if (inUse && (had === undefined || nowMs - had.at >= ANSWER_REFRESH_MS)) {
-      kept(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false }), nowMs);
+      keep(DEFAULT_KEY, true, () => metricsView(null, 7, home, now, { provider: null, compare: false }), nowMs);
     }
   } catch {
     // The first request reads it and says what is wrong.

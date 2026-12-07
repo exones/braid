@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { load } from "./support/start-fixtures.ts";
@@ -320,4 +321,45 @@ test("the warming stops when nobody has used the page for 5 minutes, and starts 
   metrics.kept("/api/metrics?days=30", false, () => 1, later.getTime() + 1_000);
   metrics.warmMetrics(home, new Date(later.getTime() + 2_000));
   metrics.kept(key, false, () => assert.fail("the answer was not kept ready while the page is in use"), later.getTime() + 3_000);
+});
+
+test("the warm tick alone never keeps the page in use: after one request, ticks past 5 minutes stop the warming", () => {
+  const f = limitsFixture("warm-alone");
+  f.db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES ('t', 'braid', 'prog-n', '0001', 'A', 'worker', 'claude', 't', 'launch', 1, 1)").run();
+  f.db.prepare("UPDATE calls SET thread = 't'").run();
+  f.db.close();
+  const home = join(scratch, "warm-alone");
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const t0 = new Date("2026-12-11T15:00:00").getTime();
+  metrics.kept("/api/metrics?days=30", false, () => 1, t0);
+  // only the timer from here on, every 10 s for 6 minutes
+  for (let at = t0 + 10_000; at <= t0 + 360_000; at += 10_000) {
+    metrics.warmMetrics(home, new Date(at));
+  }
+  let computed = 0;
+  metrics.kept("/api/metrics?days=7", false, () => { computed += 1; return { itemsPending: true }; }, t0 + 361_000);
+  assert.equal(computed, 1, "the timer kept refreshing the answer past 5 minutes after the last request");
+});
+
+test("the start-time read happens once, and again only for a database that changed while the page is in use", async () => {
+  const fresh = (await import(`${pathToFileURL(fileURLToPath(new URL("../dist/board/metrics.js", import.meta.url))).href}?once`)) as typeof metrics & { warmReads: { count: number } };
+  const f = limitsFixture("warm-once");
+  f.db.prepare("INSERT INTO threads (thread, project, programme, braid, strand, role, provider, title, tied, first_seen, last_seen) VALUES ('t', 'braid', 'prog-o', '0001', 'A', 'worker', 'claude', 't', 'launch', 1, 1)").run();
+  f.db.prepare("UPDATE calls SET thread = 't'").run();
+  const home = join(scratch, "warm-once");
+  writeFileSync(join(home, "trace.json"), JSON.stringify({ enabled: true, path: f.path, keepDays: 180, since: "2026-01-01T00:00:00.000Z" }));
+  const t0 = new Date("2026-12-12T15:00:00").getTime();
+  fresh.warmMetrics(home, new Date(t0));
+  assert.equal(fresh.warmReads.count, 1, "the first tick reads, as the board starts");
+  f.db.prepare("INSERT INTO calls (id, source, granularity, session, model, at, input, cache_read, output, context, thread) VALUES ('new', 'claude', 'call', 's', 'claude-sonnet-5-5', ?, 1, 0, 1, 0, 't')").run(t0 - 1_000);
+  for (let k = 1; k <= 5; k++) {
+    fresh.warmMetrics(home, new Date(t0 + k * 5_000));
+  }
+  assert.equal(fresh.warmReads.count, 1, "unused, a changed database is not read again");
+  fresh.kept("/api/metrics?days=30", false, () => 1, t0 + 40_000);
+  fresh.warmMetrics(home, new Date(t0 + 45_000));
+  assert.equal(fresh.warmReads.count, 2, "in use, a changed database is read once");
+  fresh.warmMetrics(home, new Date(t0 + 50_000));
+  assert.equal(fresh.warmReads.count, 2, "and not again while it is unchanged");
+  f.db.close();
 });
