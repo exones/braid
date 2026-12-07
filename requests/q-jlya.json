@@ -1,0 +1,23 @@
+{
+  "code": "q-jlya",
+  "item": "0145",
+  "kind": "review",
+  "text": "review PR #530 at b303f32",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0145 (one story, tier L, ui): the board's Working lane now shows only braids where something runs; a started braid that waits on purpose reads Queued, a lane of its own between Working and Held (the user's design choice A), with reason, since and until; braid queue records the wait for the PM's go and braid launch lifts it; the programme card counts running, queued and held; the braid and braid-pm skills tell coordinators and the PM to use it. PR #530 into main at b303f322: deep review not blocking after one fix (the demo count test), re-check not blocking, CI green on ubuntu and windows. For the user at merge: process (skill changes) and data (an optional queue field on braid-requests timed-wait records; older braid reads it as a timed wait). Not checked: the user's real board with this branch (the demo board stands in), left for the PM's live check. The merge into main is the user's.",
+  "words": "windy garden",
+  "by": "coordinator",
+  "thread": "mcp:46ab2c0c-be1d-451e-8275-f6c20854bc57",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:530",
+  "pr": 530,
+  "head": "b303f3225b56fc4a4435a1344b6918262e5fdf34",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T18:46:16.101Z",
+      "by": "coordinator"
+    }
+  ]
+}
