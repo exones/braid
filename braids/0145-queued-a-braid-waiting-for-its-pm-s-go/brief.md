@@ -89,6 +89,11 @@ Then build what the user approved:
 - Starting or launching anything from the board.
 - Changing the PM's `limit` or how the PM picks the next braid.
 
+## Plan
+
+1. Mockup round (this run): `docs/design/board-mockups/queued.html`, one page with both placements (A a Queued lane, B a section at the foot of Working), the queued card's reasons, the phone tabs, the programme card and details, the PM's digest lines and the CLI's output, on made-up projects `atlas` and `kiln` with eight braids shaped like the PM's table. Screenshots per section (`#a`, `#b`, `#card`, `#phone`, `#prog`, `#text`) beside it. Stop for the user's verdict.
+2. After approval: the queued record and `braid queue` (requests.ts, a command), the lift in `braid launch`; `derive`/`braidLane` read "something runs" and the reasons; no stall or nudge while queued, one reminder past `until`; programme counts and row states; the web lane or section; skills, docs, tests as Completion says.
+
 ## Completion
 
 - [ ] Mockups on test data (the PM's eight cases, made-up names) show both placements, the queued card, the Working lane with only what runs, the programme counts, the phone, and the digest lines; the user approved one design, recorded in the log
