@@ -1,0 +1,23 @@
+{
+  "code": "q-v9ju",
+  "item": "0146",
+  "kind": "review",
+  "text": "review PR #529 at 7ec02a2",
+  "context": "Project: braid (the CLI and skills that run coding agents). Programme: autonomous dev machine, fast lane.\nItem: 0146 makes the skill installer also install the braid skills into the global folders Google Antigravity and Gemini CLI read (~/.gemini/config/skills, ~/.gemini/antigravity/skills, ~/.gemini/skills), and the README and getting-started docs name them.\nPR #529 into main at 7ec02a2, after one fix round: the new test's earlier fails-before run had installed fixture skills into the real home through the old installer; the test now only calls a new -ListTargets switch that exits before any install work, and an older installer rejects that switch. Every other installer test passes -Target.\nIndependent re-check not blocking, CI green on Ubuntu and Windows.\nLive check: an Antigravity child listed all seven braid skills, but from this repository's workspace skills; which global folder it reads is not shown yet (leftover 2026-12-07-o603).",
+  "words": "friendly cookie",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A343e983e-096f-4a88-b186-04c6083050ed%3Adelegate-task%3A01ed72f9-a252-489a-8c0c-7bed4bec082c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:529",
+  "pr": 529,
+  "head": "7ec02a2d3bfb7620c37ca0352dd1d1e0a10db801",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T17:30:22.456Z",
+      "by": "coordinator"
+    }
+  ]
+}
