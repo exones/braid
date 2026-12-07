@@ -58,6 +58,13 @@
       "by": "board",
       "text": "answer not delivered to the PM or coordinator thread",
       "reason": "send failed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T10:17:11.884Z",
+      "by": "board",
+      "text": "answer not delivered to the PM or coordinator thread",
+      "reason": "braid held"
     }
   ]
 }
