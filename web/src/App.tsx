@@ -14,7 +14,7 @@ import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks } from "../../src/board
 import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
-import type { ProgrammeResume } from "../../src/board/programme.ts";
+import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, closedOf } from "./Questions.tsx";
@@ -2436,6 +2436,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       {p.error === null && p.hold === null && <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>}
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
+      {p.error === null && <SprintersSection p={p} />}
       {p.error === null && p.holding !== null && <HoldingBox holding={p.holding} />}
       {programmeSent !== null && <GoSentLine sent={programmeSent} />}
       {(p.valve ?? null) !== null && <LongThread text={p.valve ?? ""} />}
@@ -2449,6 +2450,112 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         {p.error === null && <ProgrammeHoldGo p={p} />}
         {p.error === null && p.resume !== null && <ProgrammeResumeButton slug={p.slug} resume={p.resume} />}
       </div>
+    </div>
+  );
+}
+
+const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", done: "bg-green-600" } as const;
+const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", done: "text-slate-500" } as const;
+const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
+/** "1 waits for your merge" in the section's head, or nothing. */
+const toMerge = (list: readonly SprinterItem[]): string | null => {
+  const n = list.filter((s) => s.state === "merge").length;
+  return n === 0 ? null : `${n} wait${n === 1 ? "s" : ""} for your merge`;
+};
+
+/** The sprinter's thread (the item's coordinator on the board): the server opens it; on a phone or over Tailscale the app link. */
+function SprinterThread({ project, s, big = false }: { project: string; s: SprinterItem; big?: boolean }) {
+  const remoteBoard = useContext(RemoteContext);
+  const [error, setError] = useState<string | null>(null);
+  if (s.link === null) {
+    return null;
+  }
+  const app = t3codeUrl(s.link);
+  const look = `inline-flex flex-none items-center justify-center gap-1 whitespace-nowrap rounded-md border bg-white text-[12px] hover:border-blue-600 ${error === null ? "border-slate-200 text-slate-700" : "border-red-600 text-red-700"} ${big ? "px-2 py-0.5" : "size-6"} max-md:min-h-11 max-md:min-w-11`;
+  const what = `Open the sprinter's thread of ${s.id}`;
+  return (
+    <>
+      {app !== null && (
+        <a href={app} onClick={(e) => e.stopPropagation()} aria-label={`${what} in the T3 app`} title={`${what} in the T3 app`} className={`${look} no-underline ${remoteBoard ? "" : "md:hidden"}`}>
+          ↗{big && <span className="max-md:hidden"> Sprinter thread</span>}
+        </a>
+      )}
+      {!remoteBoard && (
+        <button
+          type="button"
+          aria-label={`${what} in T3`}
+          title={error ?? `${what} in T3`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setError(null);
+            postAction("open", { project, id: s.id, thread: "coordinator" }).catch((err: unknown) => setError(err instanceof Error ? err.message : "failed"));
+          }}
+          className={`${look} cursor-pointer ${app === null ? "" : "max-md:hidden"}`}
+        >
+          ↗{big && <span> Sprinter thread</span>}
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * The programme's Sprinters section (0134, docs/design/board-mockups/sprinters.html): its PM's fast-lane items with no plan row,
+ * collapsed by default to one line (🏃 Sprinters, the count, and how many wait for your merge); opened, one entry per item.
+ * The card and the details share the open state, remembered in this browser per programme.
+ */
+function SprintersSection({ p, details = false }: { p: TaggedProgramme; details?: boolean }) {
+  const [state, setState] = useRemembered(`braid.programmes.sprinters.${p.key}`, "closed");
+  const list = p.sprinters;
+  if (list.length === 0) {
+    return null;
+  }
+  const open = state === "open";
+  const hint = toMerge(list);
+  return (
+    <div data-sprinters={p.key} className={details ? "" : "mt-2 border-t border-dashed border-slate-200 pt-1.5"}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Sprinters, ${list.length}${hint === null ? "" : `, ${hint}`}`}
+        onClick={() => setState(open ? "closed" : "open")}
+        className={`flex w-full cursor-pointer items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase max-md:min-h-11 ${details ? "mb-1 mt-4" : ""}`}
+      >
+        <span aria-hidden>{open ? "▾" : "▸"}</span>
+        <span aria-hidden>🏃</span>
+        <span>Sprinters</span>
+        <span className="text-slate-700">{list.length}</span>
+        {hint !== null && <span className="ml-auto font-medium tracking-normal text-amber-800 normal-case">{hint}</span>}
+      </button>
+      {open &&
+        list.map((s) =>
+          details ? (
+            <div key={s.id} data-sprinter={s.id} className="flex items-center gap-2 border-b border-slate-200 py-1.5 text-[13.5px] max-md:flex-wrap">
+              <span aria-hidden className={`size-2 flex-none rounded-full ${SPRINTER_DOT[s.state]}`} />
+              <button type="button" data-opens-details onClick={() => go(s.id, "brief", p.project)} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 text-left hover:underline">
+                <b className="flex-none">{s.id}</b>
+                <span className="min-w-0">
+                  {s.title}
+                  <span className="block text-xs text-slate-500">{s.detail}</span>
+                </span>
+              </button>
+              <span className={`flex-none text-xs ${SPRINTER_TONE[s.state]}`}>{sprinterWord(s)}</span>
+              <SprinterThread project={p.project} s={s} big />
+            </div>
+          ) : (
+            <div key={s.id} data-sprinter={s.id} className="border-b border-slate-100 py-1 last:border-b-0">
+              <div className="flex items-center gap-1.5 text-[13px]">
+                <span aria-hidden className={`size-2 flex-none rounded-full ${SPRINTER_DOT[s.state]}`} />
+                <button type="button" data-opens-details title={s.title} onClick={() => go(s.id, "brief", p.project)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left hover:underline">
+                  <b className="flex-none">{s.id}</b>
+                  <span className="truncate">{s.title}</span>
+                </button>
+                <SprinterThread project={p.project} s={s} />
+              </div>
+              <div className={`ml-3.5 text-[11.5px] ${SPRINTER_TONE[s.state]}`}>{sprinterWord(s)}</div>
+            </div>
+          ),
+        )}
     </div>
   );
 }
@@ -2617,6 +2724,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   <ProgrammeMark p={p} />
                 </div>
                 <ProgrammeNeed p={p} />
+                <SprintersSection p={p} />
                 <div className="mt-2 flex gap-2">
                   <PmThread p={p} big />
                   <OnlyThese p={p} short />
@@ -2630,7 +2738,11 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   {scope.several && <span className={`size-2 flex-none rounded-full ${c.dot}`} />}
                   <button type="button" data-opens-details onClick={() => goProgramme(p.key)} className="min-w-0 flex-1 cursor-pointer text-left">
                     <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
-                    <span className="block truncate text-xs text-slate-500">{scope.several ? `${p.project} · ` : ""}{p.hold !== null ? "on hold" : `${p.running} running · ${p.done}/${p.total} done`}</span>
+                    <span className="block truncate text-xs text-slate-500">
+                      {scope.several ? `${p.project} · ` : ""}
+                      {p.hold !== null ? "on hold" : `${p.running} running · ${p.done}/${p.total} done`}
+                      {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
+                    </span>
                   </button>
                   <PmThread p={p} icon />
                   <OnlyThese p={p} icon />
@@ -2719,6 +2831,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
                   <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.state}</span>
                 </button>
               ))}
+              <SprintersSection p={p} details />
               {p.next !== null && <DetailHead>Next</DetailHead>}
               {p.next !== null && <p>{p.next}</p>}
               {p.handling.length > 0 && <DetailHead>The PM is handling</DetailHead>}

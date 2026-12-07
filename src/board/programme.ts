@@ -4,6 +4,7 @@
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
 import { planHoldReads } from "../braids/holds.js";
+import { sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type Raise, type Signals } from "./model.js";
@@ -88,6 +89,21 @@ export interface Programme {
   readonly error: string | null;
   /** The size valve's mark (src/board/valve.ts) when the PM's thread is long or its context large, or its hand-off is pending; absent otherwise. */
   readonly valve?: string | null;
+  /** Its PM's sprinter items with no plan row (0134): waiting for the user's merge, running, then done today; the panel's Sprinters section. */
+  readonly sprinters: readonly SprinterItem[];
+}
+
+/** One sprinter item of a programme, as its Sprinters section shows it (0134). */
+export interface SprinterItem {
+  readonly id: string;
+  readonly title: string;
+  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; else `running`. */
+  readonly state: "merge" | "running" | "done";
+  /** The sprinter's thread and its T3 link (null when it can't be built). */
+  readonly thread: string;
+  readonly link: string | null;
+  /** The line under it: the sprinter's state, the forward and its PR and head, or the merge. */
+  readonly detail: string;
 }
 
 /** A programme's own hold as its card and Go dialog show it. */
@@ -220,7 +236,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     raise(clock, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
-      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, need: asked, long: null, asks, forwards: [], requests: [],
+      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, need: asked, long: null, asks, forwards: [], requests: [], sprinters: [],
       status: `plan unreadable: ${read.error ?? "unknown"}`, handling: [], seen: null, error: `plan unreadable: ${read.error ?? "unknown"}`,
     };
   }
@@ -228,7 +244,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     const lane = r.braid === null ? null : (cards.get(r.braid)?.lane ?? null);
     return { ...r, state: shownState(r, lane), lane };
   });
-  const braids = rows.flatMap((r) => (r.braid === null ? [] : [r.braid]));
+  // The braids it runs: its rows', then those of its PM's sprinters with no row in any plan (0134).
+  const braids = [...rows.flatMap((r) => (r.braid === null ? [] : [r.braid])), ...sprinterBraids(read)];
   const mine = braids.flatMap((n) => {
     const c = cards.get(n);
     return c === undefined ? [] : [c];
@@ -324,7 +341,37 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     handling,
     seen: stall === null ? null : `${pmWords} · no braid running: no agent thread, no check, no PR checks pending`,
     error: null,
+    sprinters: sprintersOf(read, cards, forwards, t3, sig.now),
   };
+}
+
+const ORDER = { merge: 0, running: 1, done: 2 } as const;
+/** The local day of a time, for "done today". */
+const dayOf = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** The Sprinters section (0134): each sprinter braid tied to the plan with its card, waiting for the user's merge first; one Done before today drops out. */
+export function sprintersOf(read: PlanRead, cards: ReadonlyMap<string, BraidCard>, forwards: readonly Forward[], t3: T3, now: Date): SprinterItem[] {
+  return (read.sprinters ?? [])
+    .flatMap((s): SprinterItem[] => {
+      const card = cards.get(s.braid);
+      if (card === undefined) {
+        return [];
+      }
+      const link = linkOfThread(t3, s.thread);
+      if (card.lane === "Done") {
+        const at = card.doneAt ?? card.pr?.mergedAt ?? null;
+        return at !== null && dayOf(new Date(at)) === dayOf(now) ? [{ id: card.id, title: card.title, state: "done", thread: s.thread, link, detail: `merged ${hhmm(at)}${card.pr === null ? "" : ` · PR #${card.pr.number}`}` }] : [];
+      }
+      const forward = forwards.find((f) => f.id === card.id);
+      if (card.merge !== null || forward !== undefined) {
+        const pr = card.merge === null ? "" : `PR #${card.merge.pr}${card.merge.head === null ? "" : ` at ${card.merge.head.slice(0, 7)}`}`;
+        const by = forward === undefined ? "handed over" : `forwarded by the PM ${forward.need.age} ago`;
+        return [{ id: card.id, title: card.title, state: "merge", thread: s.thread, link, detail: [by, pr].filter((x) => x !== "").join(" · ") }];
+      }
+      const state = t3.states?.get(s.thread);
+      return [{ id: card.id, title: card.title, state: "running", thread: s.thread, link, detail: state === undefined ? "sprinter thread not known" : `sprinter ${state}` }];
+    })
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.id.localeCompare(b.id));
 }
 
 /** The programme card's Resume now: its open braids' limit records (null when any is held), with the line under the paused box. */

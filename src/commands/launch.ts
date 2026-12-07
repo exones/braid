@@ -3,7 +3,10 @@
 // records the child `delegate_task` returned. It prints; it never calls T3 to launch.
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
+import { gitSync } from "../braids/gitio.js";
 import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
+import { planRuns } from "../braids/sprinters.js";
+import { readPlansSync } from "../board/plans.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
 import { runGh, type GhRunner } from "../board/github.js";
 import { live, normaliseId, UsageError } from "./braids.js";
@@ -81,8 +84,11 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   const label = (key: string) => item.brief.labels.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1) ?? null;
 
   // The fast lane: a story braid labelled `sprinter`, tier S, launched under a PM's thread, at most three in flight under it.
+  let warning = "";
   if (role === "sprinter") {
     fastLaneCheck(root, id, item.brief.labels, item.brief.title, str(values, "thread"), opts.gh ?? runGh);
+    checkedOutCheck(root, id);
+    warning = programmeWarning(root, str(values, "thread") ?? "");
   }
   const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
 
@@ -158,7 +164,34 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     target: { providerInstanceId: model.instanceId, model: model.model, options: model.options },
     task,
   };
-  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: "", code: 0 };
+  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: warning, code: 0 };
+}
+
+/**
+ * A sprinter's worker switches T3's checkout to the story's branch, which git refuses while another worktree has it checked out
+ * (idea 2026-12-06-fn1w): the launch is refused first, naming the folder.
+ */
+function checkedOutCheck(root: string, id: string): void {
+  const r = gitSync(root, ["worktree", "list", "--porcelain"]);
+  if (r.status !== 0) {
+    return;
+  }
+  const story = new RegExp(`^braid/${id}-[^/]+$`);
+  for (const block of r.stdout.split(/\r?\n\r?\n/)) {
+    const folder = /^worktree (.*)$/m.exec(block)?.[1]?.trim();
+    const branch = /^branch refs\/heads\/(.*)$/m.exec(block)?.[1]?.trim();
+    if (folder !== undefined && branch !== undefined && story.test(branch)) {
+      throw new UsageError(
+        `braid launch --role sprinter: ${branch} is checked out in ${folder}, so the sprinter's worker can't switch to it; push it and free it first (git worktree remove "${folder}", or git -C "${folder}" switch --detach); nothing was started`,
+      );
+    }
+  }
+}
+
+/** The warning when no running programme's plan names the PM thread: the board then ties the sprinter to no programme (0134). */
+function programmeWarning(root: string, thread: string): string {
+  const named = readPlansSync(root).some((p) => planRuns(p.plan) && p.plan.thread === thread);
+  return named ? "" : `warning: no running programme has the PM thread ${thread} in its plan, so the board ties this sprinter to none\n`;
 }
 
 /** The fast lane's refusals: the item is a tier S `sprinter` story, `--thread` (the PM's) is given, and fewer than three fast-lane fixes are in flight under that PM. */

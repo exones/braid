@@ -14,6 +14,7 @@ import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading 
 import { leftOf } from "../braids/percent.js";
 import { holdRecord } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
+import { tieSprinters } from "../braids/sprinters.js";
 
 const brief = (id: string, title: string, status: string, extra = ""): string =>
   `---\nid: '${id}'\ntitle: ${title}\nstatus: ${status}\n${extra}---\n\n## Goal\n\n${title}. Sample text from \`braid board --demo\`.\n\n## Acceptance\n\n- It works.\n`;
@@ -63,6 +64,10 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0026-sample-webhooks/A-sender/brief.md": brief("0026/A", "Webhook sender", "In Progress"),
   "braids/0027-sample-quotas/brief.md": brief("0027", "Sample quotas", "In Progress", "labels:\n  - tier:S\n"),
   "braids/0027-sample-quotas/A-counter/brief.md": brief("0027/A", "Quota counter", "In Progress"),
+  // Fast-lane fixes of working-product's PM (0134): its sprinters, with no plan row; one running, one waiting for your merge, one done today.
+  "braids/0028-sample-retry/brief.md": brief("0028", "Sample retry on a 502", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
+  "braids/0029-sample-date-format/brief.md": brief("0029", "Sample date format in exports", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
+  "braids/0030-sample-footer/brief.md": brief("0030", "Sample typo in the invoice footer", "Done", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
 };
 
 /** Older Done braids, so the Done lane has more than a page: number, title, days since it was merged. */
@@ -85,7 +90,7 @@ const FILES: Readonly<Record<string, string>> = {
 };
 
 /** Days since each Done sample braid's brief was set Done (the demo has no history to read). */
-const DONE_DAYS: Readonly<Record<string, number>> = { "0008": 1, ...Object.fromEntries(OLDER_DONE.map(([number, , days]) => [number, days])) };
+const DONE_DAYS: Readonly<Record<string, number>> = { "0008": 1, "0030": 0, ...Object.fromEntries(OLDER_DONE.map(([number, , days]) => [number, days])) };
 
 /** The sample files as a read-only tree; no disk is touched. */
 export function demoTree(): Tree {
@@ -143,6 +148,8 @@ export function demoGithub(): Github {
       ["0010/A", pr(19, "open", "passing")],
       ["0008/A", pr(15, "merged", "passing")],
       ["0008", pr(16, "merged", "passing")],
+      ["0029", pr(20, "open", "passing")],
+      ["0030", pr(21, "merged", "passing")],
       ...OLDER_DONE.map(([number], i) => [number, pr(30 + i, "merged", "passing")] as const),
     ]),
   };
@@ -158,6 +165,8 @@ const demoCoordinators = new Map<string, T3Coordinator>([
   ["0009", { id: "demo-10", link: "https://t3.example/thread/demo-10", provider: "Claude_Everix", model: "claude-opus-5-5" }],
   ["0011", { id: "demo-6", link: "https://t3.example/thread/demo-6", provider: "Claude_Everix", model: "claude-opus-5-5" }],
   ["0013", { id: "demo-7", link: "https://t3.example/thread/demo-7", provider: "Claude_Everix", model: "claude-sonnet-5-5" }],
+  // A sprinter is its fast-lane item's coordinator (0104/B).
+  ["0028", { id: "demo-sprinter-28", link: "https://t3.example/thread/demo-sprinter-28", provider: "Claude_Everix", model: "claude-opus-5-5" }],
 ]);
 
 /** Idle coordinators: 0010's thread is waiting (not running, not archived); it only gets the Coordinator button. */
@@ -176,8 +185,8 @@ export function demoT3(down = false, now: Date = new Date()): T3 {
     turns: new Map([["demo-6", { run: "demo-run-1", startedAt: new Date(now.getTime() - 72 * MIN).toISOString(), pending: 0, link: "https://t3.example/thread/demo-6" }]]),
     idleCoordinators: demoIdleCoordinators,
     // The programmes' PM threads: all idle (a PM waits between messages); `inbox-sweep`'s braids don't run either, so it reads stalled.
-    states: new Map([["demo-pm-1", "idle"], ["demo-pm-2", "idle"], ["demo-pm-3", "idle"]]),
-    links: new Map(["demo-pm-1", "demo-pm-2", "demo-pm-3"].map((id) => [id, `https://t3.example/thread/${id}`])),
+    states: new Map([["demo-pm-1", "idle"], ["demo-pm-2", "idle"], ["demo-pm-3", "idle"], ...SPRINTERS.map((s) => [s.thread, s.braid === "0028" ? "running" : "idle"] as [string, string])]),
+    links: new Map(["demo-pm-1", "demo-pm-2", "demo-pm-3", ...SPRINTERS.map((s) => s.thread)].map((id) => [id, `https://t3.example/thread/${id}`])),
     // The idea "Run two workers at once" is being planned (Promote to Braid): its row shows that and Open thread.
     ideaThreads: new Map<string, T3Coordinator>([["coordinator/idea-2026-11-15-w8nn", { id: "demo-11", link: "https://t3.example/thread/demo-11", provider: "Claude_Everix", model: "claude-opus-5-5" }]]),
     idle: new Map<string, readonly T3Thread[]>([["0002/B", [thread("demo-8", "worker")]]]),
@@ -326,6 +335,8 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
   ended.push({ ...seen, kind: "look" });
   // Decided lists a programme's answered requests too: no item's Requests tab does.
   ended.push(closed("pm/working-product", "Should billing wait for the export?", 900, 880, { state: "answered", by: "user", text: "A. Yes: export first, billing after" }, { by: "pm", thread: "demo-pm-1" }));
+  // A sprinter's fix handed over for your merge (0134); made last, so the other samples keep their codes.
+  requests.push(request("0029", "review", "merge PR #20 at 0000014", 8, { pr: 20, head: demoHead(20), thread: "demo-sprinter-29" }));
   const began: Readonly<Record<string, number>> = { "0002/B": 14, "0004/A": 25, "demo/inbox-sweep pm": 14 };
   return {
     now,
@@ -416,7 +427,15 @@ const plan = (fields: readonly string[]): string => `---\n${fields.join("\n")}\n
  * idle and none of its braids runs), `ios-beta` is held (its braid 0005 shows paused), `launch-v1` was closed by the user (the Finished group;
  * its braids carry the 🧭 tag in Done), `docs-site` has every row done and offers Close.
  */
+/** The launch records of working-product's sprinters (0134): they tie 0028 to 0030 to its programme. */
+const SPRINTERS = ["0028", "0029", "0030"].map((braid) => ({ braid, thread: `demo-sprinter-${braid.slice(2)}` }));
+
 export function demoPlans(now: Date = new Date()): PlanRead[] {
+  const records = SPRINTERS.map((s) => ({ id: s.braid, thread: s.thread, at: new Date(now.getTime() - 60 * MIN).toISOString(), role: "sprinter" as const, pm: "demo-pm-1" }));
+  return tieSprinters(demoPlanFiles(now), records, (b) => b === "0030");
+}
+
+function demoPlanFiles(now: Date): PlanRead[] {
   const since = new Date(now.getTime() - 95 * MIN).toISOString();
   return [
     planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | waiting on user", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),

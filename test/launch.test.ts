@@ -270,3 +270,33 @@ test("a sprinter --child without --thread is refused and records nothing", async
   await assert.rejects(launchCommand(root, ["0002", "--role", "sprinter", "--child", "mcp:child:sprinter0002"], { ...opts, t3: t3shows }), /needs --thread/);
   assert.deepEqual(loadReviews(root), []);
 });
+
+// 0134: a sprinter launch warns when no running programme names its PM thread, and refuses while the story's branch is checked out.
+test("a sprinter launch warns on stderr when no running plan has the PM thread, still printing the launch; a plan that names it is quiet", async () => {
+  const { root, opts } = fastProject();
+  const bare = await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts);
+  assert.equal(bare.code, 0);
+  assert.ok(bare.json, "the launch is still printed");
+  assert.equal(bare.stderr, `warning: no running programme has the PM thread ${PM} in its plan, so the board ties this sprinter to none\n`);
+  git(root, "switch", "-q", "-c", "pm/p");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm/p.md"), ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | - | Later | planned", "---", ""].join("\n"));
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "plan");
+  git(root, "switch", "-q", "main");
+  assert.equal((await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts)).stderr, "");
+});
+
+test("a sprinter launch is refused, starting nothing, while the story's branch is checked out in a worktree, naming the folder", async () => {
+  const { root, opts } = fastProject();
+  const folder = join(root, "..", "wt-0002");
+  git(root, "branch", "braid/0002-story");
+  git(root, "worktree", "add", "-q", folder, "braid/0002-story");
+  await assert.rejects(launchCommand(root, ["0002", "--role", "sprinter", "--thread", PM], opts), (e: Error) => {
+    assert.match(e.message, /braid\/0002-story is checked out in .*wt-0002, so the sprinter's worker can't switch to it.*git worktree remove.*nothing was started/);
+    return true;
+  });
+  assert.deepEqual(loadReviews(root), [], "no record");
+  git(root, "worktree", "remove", folder);
+  assert.equal((await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts)).code, 0, "freed, it launches");
+});

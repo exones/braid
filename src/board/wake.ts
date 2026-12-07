@@ -116,11 +116,12 @@ export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<Re
  */
 export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[] | undefined, held: ReadonlyMap<string, Pause>, released?: Released): boolean {
   const slug = programmeOf(r.id);
-  const plan = slug === null ? undefined : plans?.find((p) => p.slug === slug)?.plan;
+  const read = slug === null ? undefined : plans?.find((p) => p.slug === slug);
+  const plan = read?.plan;
   if (plan === undefined || plan === null) {
     return false;
   }
-  const open = openBraids(plan);
+  const open = openBraids(plan, read?.sprinters);
   if (open.length === 0) {
     return slug !== null && planHoldReads(slug, plan, released);
   }

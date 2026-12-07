@@ -17,7 +17,9 @@ import { resumePauses, type ResumeItem } from "../board/resume.js";
 import { readSignals } from "../board/signals.js";
 import { readT3, runT3, type T3Runner } from "../board/t3.js";
 import { titleRepoName } from "../braids/title.js";
-import { UsageError } from "./braids.js";
+import { live, UsageError } from "./braids.js";
+import { loadBraids } from "../braids/store.js";
+import { markDone } from "../braids/sprinters.js";
 import { parse, str } from "./edit.js";
 
 export interface PauseOptions {
@@ -183,6 +185,15 @@ function waitsForOf(values: Values): string | null {
 }
 
 /** `braid pause --programme <slug> --hold "<words>"`: one hold per open braid of the programme's plan, tagged with it. */
+/** Which of these braids read Done (`live`); briefs that can't be read count as open, so the hold still reaches them. */
+function doneOf(root: string, numbers: ReadonlySet<string>, gh: GhRunner): string[] {
+  try {
+    return live(root, loadBraids(root).filter((b) => numbers.has(b.number)), gh).flatMap((b) => (b.brief.status === "Done" ? [b.number] : []));
+  } catch {
+    return [];
+  }
+}
+
 function holdProgrammeCommand(root: string, slug: string, positionals: readonly string[], values: Values, options: PauseOptions): string {
   const hold = str(values, "hold")?.replace(/\s+/g, " ").trim();
   if (positionals.length !== 0 || hold === undefined || ["provider", "window", "until", "task"].some((k) => str(values, k) !== undefined)) {
@@ -209,7 +220,11 @@ function holdProgrammeCommand(root: string, slug: string, positionals: readonly 
   if (threadShort(thread) === null) {
     throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread}`);
   }
-  const braids = openBraids(read.plan);
+  // A sprinter braid is Done as braid reads it (`live`: its merged PR, else the stored status), so a merged one isn't held.
+  const tied = new Set((read.sprinters ?? []).map((s) => s.braid));
+  const done = new Set(tied.size === 0 ? [] : doneOf(root, tied, options.gh ?? runGh));
+  const [marked] = markDone([read], (n) => done.has(n));
+  const braids = openBraids(read.plan, marked?.sprinters);
   if (braids.length === 0) {
     return `${slug}: no open braid to hold; nothing changed\n`;
   }

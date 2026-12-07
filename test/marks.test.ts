@@ -162,17 +162,20 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0025", "Held"], // paused: its pause holds back stalled
     ["0026", "Held"], // paused, resume overdue: still not stalled
     ["0027", "Needs You"], // the resume never came: stalled, naming the pause
+    ["0028", "Working"], // working-product's sprinters (0134): its sprinter runs as its coordinator
+    ["0029", "To Review"], // handed over for your merge
+    ["0030", "Done"], // merged today
   ]);
 });
 
 test("the Done lane lists the newest first by the day it became Done: 10 shown, the rest behind Show more", () => {
   const done = cards.filter((c) => c.lane === "Done");
-  assert.equal(done.length, 12);
+  assert.equal(done.length, 13);
   const sorted = model.doneNewestFirst(done);
-  assert.deepEqual(sorted.slice(0, 3).map((c) => c.id), ["0008", "0014", "0015"]); // merged 1, 2, 3 days ago
+  assert.deepEqual(sorted.slice(0, 3).map((c) => c.id), ["0030", "0008", "0014"]); // merged today, 1 and 2 days ago
   assert.deepEqual(sorted.map((c) => c.doneAt), [...sorted.map((c) => c.doneAt)].sort().reverse());
   assert.equal(sorted.slice(0, model.DONE_PAGE).length, 10);
-  assert.deepEqual(sorted.slice(model.DONE_PAGE).map((c) => c.id), ["0023", "0024"]); // the 2 oldest
+  assert.deepEqual(sorted.slice(model.DONE_PAGE).map((c) => c.id), ["0022", "0023", "0024"]); // the 3 oldest
 });
 
 test("Done without a date comes last, highest number first; only Done braids carry a date", () => {

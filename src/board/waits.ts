@@ -2,6 +2,7 @@
 // the record: who gets its reminders, whether its estimate has passed, and when it was last reminded or escalated
 // (docs/board.md "Reminders"). Pure: the reminder step (src/board/remind.ts) and the cards (src/board/model.ts) both read it.
 import { BRAID_TO, isTimedWait, isWait, type Request } from "../braids/requests.js";
+import { planOfBraid } from "../braids/sprinters.js";
 import type { PlanRead } from "./plans.js";
 import type { T3 } from "./t3.js";
 
@@ -21,14 +22,9 @@ export const braidOfId = (id: string): string | null => /^(\d{4})(?:\/|$)/.exec(
 /** Whether the board reminds this request: an open wait on a braid, or an open request to the PM it hasn't forwarded. Never one to the user, nor a timed wait (no one to remind). */
 export const remindable = (r: Request): boolean => r.state === "open" && braidOfId(r.id) !== null && ((isWait(r) && !isTimedWait(r)) || (r.to === "pm" && r.forwarded === undefined));
 
-/** The PM thread of a PM-run braid: the thread of the plan that has it as a row; null when no plan does. */
+/** The PM thread of a PM-run braid: the thread of the plan that has it as a row, else of the running plan its sprinter was launched under (0134); null when none. */
 export function pmThreadOf(braid: string, plans: readonly PlanRead[] | undefined): string | null {
-  for (const p of plans ?? []) {
-    if (p.plan !== null && p.plan.thread !== null && p.plan.rows.some((row) => row.braid === braid)) {
-      return p.plan.thread;
-    }
-  }
-  return null;
+  return planOfBraid(braid, (plans ?? []).filter((p) => p.plan !== null && p.plan.thread !== null))?.plan?.thread ?? null;
 }
 
 /** Whether T3 lists the thread and it isn't archived. */

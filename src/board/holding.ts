@@ -11,6 +11,7 @@ import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/p
 import { holderOf } from "./pause.js";
 import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
+import { markDone } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
 import { goText, pmGoText, pmsOf, type PmThread } from "./steer.js";
 import type { T3, T3Runner } from "./t3.js";
@@ -67,11 +68,16 @@ function targetOf(b: Json, verb: string): { readonly braid: string } | { readonl
 
 /** The plan of a programme, refused when it isn't there or can't be read. */
 function planOf(plans: readonly PlanRead[], slug: string, verb: string): NonNullable<PlanRead["plan"]> {
-  const plan = plans.find((p) => p.slug === slug)?.plan ?? null;
-  if (plan === null) {
+  return readOf(plans, slug, verb).plan;
+}
+
+/** The read plan of a programme (with its sprinters), refused when it isn't there or can't be read. */
+function readOf(plans: readonly PlanRead[], slug: string, verb: string): PlanRead & { readonly plan: NonNullable<PlanRead["plan"]> } {
+  const read = plans.find((p) => p.slug === slug);
+  if (read === undefined || read.plan === null) {
     throw new UsageError(`${verb}: no readable plan for programme ${slug}`);
   }
-  return plan;
+  return { ...read, plan: read.plan };
 }
 
 /**
@@ -129,11 +135,13 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       return { ok: true, braids: [target.braid], kept: [], limit: record.limit?.provider ?? null };
     }
     const slug = target.programme;
-    const plan = planOf(plans, slug, "Hold");
+    // A sprinter braid the board shows Done (its PR merged) is not held with its programme.
+    const cards = (board === undefined ? null : await board())?.braids ?? [];
+    const read = readOf(markDone(plans, (n) => cards.some((c) => c.id === n && (c.lane === "Done" || c.status === "Done"))), slug, "Hold");
     if ([...holds.values()].some((p) => p.programme === slug)) {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
     }
-    const open = openBraids(plan);
+    const open = openBraids(read.plan, read.sprinters);
     if (open.length === 0) {
       throw new UsageError(`Hold: programme ${slug} has no open braid to hold`);
     }

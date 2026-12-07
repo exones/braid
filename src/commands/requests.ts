@@ -22,6 +22,7 @@ import { checksProblem, view } from "./done.js";
 import { find, parse, readText, str } from "./edit.js";
 import { mainBranch } from "./start.js";
 import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js";
+import { sprinterLinks } from "../braids/sprinters.js";
 import { recapCommand } from "./facts.js";
 
 /** A push that didn't happen: the request is on the local branch, and the next write pushes it. */
@@ -76,13 +77,17 @@ function braidOf(root: string, number: string): Braid | undefined {
 /** The PM's thread named by the braid's brief (`PM-run (thread <id>)`), or null. */
 function pmOfBraid(root: string, id: string): string | null {
   const braid = braidOf(root, id.slice(0, 4));
-  return braid === undefined ? null : (PM_RUN.exec(braid.brief.body)?.[1] ?? null);
+  if (braid === undefined) {
+    return null;
+  }
+  // The brief's line wins; else the PM a sprinter of the braid was launched under (0134), the newest launch when several.
+  return PM_RUN.exec(braid.brief.body)?.[1] ?? sprinterLinks(loadReviews(root)).get(braid.number)?.pm ?? null;
 }
 
 /**
- * `--to user|pm|<braid number>`: whom the request is for. `pm` needs the PM's thread from the braid's
- * `PM-run (thread <id>)` line, and fails (opening nothing) without it. A braid number is another braid's
- * coordinator, stored as the number; nothing routes it yet.
+ * `--to user|pm|<braid number>`: whom the request is for. `pm` needs the PM's thread: from the braid's
+ * `PM-run (thread <id>)` line, else from its sprinter's launch record; it fails (opening nothing) without
+ * either. A braid number is another braid's coordinator, stored as the number; nothing routes it yet.
  */
 function addressee(root: string, values: Parameters<typeof str>[0], id: string): { to?: string; pm?: string } {
   const to = str(values, "to");
@@ -101,7 +106,7 @@ function addressee(root: string, values: Parameters<typeof str>[0], id: string):
   }
   const pm = pmOfBraid(root, id);
   if (pm === null) {
-    throw new UsageError(`${id} not opened: --to pm needs braid ${id.slice(0, 4)}'s brief to have a "PM-run (thread <id>)" line, and it has none; nothing changed`);
+    throw new UsageError(`${id} not opened: --to pm needs the PM's thread: braid ${id.slice(0, 4)}'s brief has no "PM-run (thread <id>)" line and no sprinter of it was launched under a PM (braid launch --role sprinter --thread <pm>); nothing changed`);
   }
   return { to: "pm", pm };
 }

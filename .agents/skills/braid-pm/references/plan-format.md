@@ -27,5 +27,5 @@ rows:
 - `state` (required): `running`, or `stopped` when the user ends the programme (older plans: `held`, `done`).
 - `hold`: empty, or `<ISO time> <the user's words>` for a held programme with no open braid.
 - `next`: what starts next. `digest`: the PM's latest one-line summary.
-- `rows`: one per plan row, `P<n> | <braid number or -> | <title> | <state>`, the state one of `planned`, `running`, `waiting on user`, `ready to merge`, `done`, `stopped`, `dropped`. The board reads it from the braid; only `dropped` and `stopped` are kept by hand. A braid number may appear in one row only. The rows are what ties a braid to its programme (its 🧭 tag, Only these).
+- `rows`: one per plan row, `P<n> | <braid number or -> | <title> | <state>`, the state one of `planned`, `running`, `waiting on user`, `ready to merge`, `done`, `stopped`, `dropped`. The board reads it from the braid; only `dropped` and `stopped` are kept by hand. A braid number may appear in one row only. The rows tie a braid to its programme (its 🧭 tag, Only these); so does a fast-lane sprinter's launch record under the plan's `thread` (`braid launch --role sprinter --thread <pm>`), with no row (0134).
 - Any other key, a missing required key or a bad value is an error naming its line. `-` or an empty value means none. `braid check --plan <file>` checks a plan file.

@@ -12,6 +12,7 @@ import type { Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
 import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type HeldMark, type PauseView } from "./pause.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
+import { planOfBraid } from "../braids/sprinters.js";
 import { forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
 import type { PlanRead } from "./plans.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
@@ -1138,7 +1139,7 @@ export const toBoard = (...args: Parameters<typeof deriveBoard>): BoardData => d
 
 export function toDetail(tree: Tree, braid: Braid, item: Item, gh: Github, t3: T3 = NO_T3, signals: Signals = noSignals(), ctx: StartContext = NO_START): ItemDetail {
   const sig = withUnblocks([braid], gh, signals);
-  const tag = (sig.plans ?? []).find((p) => p.plan?.rows.some((r) => r.braid === braid.number) === true)?.slug ?? null;
+  const tag = planOfBraid(braid.number, sig.plans)?.slug ?? null;
   const { alarms: _seen, ...base } = toCard(braid, gh, t3, sig, ctx);
   const card = { ...base, programme: tag };
   const own = item === braid ? card : card.strands.find((s) => s.id === item.brief.id);

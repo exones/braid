@@ -679,3 +679,17 @@ test("clean keeps a parent's checkout that an older record, or T3 at clean time,
   assert.notEqual(git(root, "branch", "--list", "t3/par"), "");
   assert.deepEqual(loadReviews(root), []);
 });
+
+test("clean keeps a merged sprinter's record on the day of the merge, for the programme's Sprinters section, and drops it the next day (0134)", async () => {
+  const { root, env } = await mergedWithChildren([]);
+  recordReview(root, "0001/B", child(1), undefined, null, "sprinter");
+  const pr = { ...merged(6, "braid/0001/B-second"), mergedAt: new Date(2026, 10, 19, 12, 0).toISOString() };
+  const src = { gh: () => ok([pr]), t3: t3({ [child(1)]: kid({ status: "completed" }) }) };
+  const same = await (cleanCommand as (...a: unknown[]) => Promise<string>)(root, ["--yes"], src, env, () => new Date(2026, 10, 19, 23, 0));
+  assert.match(same, new RegExp(`keep the record of 0001/B: sprinter thread ${child(1).replace(/[%.]/g, "\$&")}: PR #6 merged today`));
+  assert.equal(loadReviews(root).length, 1, "kept on the merge day");
+  resetGithubMemory();
+  const next = await (cleanCommand as (...a: unknown[]) => Promise<string>)(root, ["--yes"], src, env, () => new Date(2026, 10, 20, 8, 0));
+  assert.match(next, /removed 0001\/B: sprinter thread .*\(PR #6 merged\)/);
+  assert.deepEqual(loadReviews(root), [], "dropped the next day");
+});

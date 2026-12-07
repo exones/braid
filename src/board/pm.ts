@@ -3,6 +3,7 @@
 import { age, awaited, type Request } from "../braids/requests.js";
 import { closedBy } from "../braids/close.js";
 import type { HeldMark } from "./pause.js";
+import { planOfBraid } from "../braids/sprinters.js";
 import type { PlanRead } from "./plans.js";
 import type { T3 } from "./t3.js";
 
@@ -30,10 +31,10 @@ export const ESCALATED_WORDS = "Escalated to you:";
 /** What a forwarded request's line starts with on the braid's own card. */
 export const FORWARDED_WORDS = "Forwarded by the PM:";
 
-/** Whether a programme that runs now (a plan neither done nor stopped) lists the braid of this item. */
+/** Whether a programme that runs now (a plan neither done nor stopped) runs the braid of this item: a row, or its sprinter (0134). */
 export function runByProgramme(plans: readonly PlanRead[] | undefined, id: string, closed: readonly Request[] = []): boolean {
   const number = id.slice(0, 4);
-  return (plans ?? []).some((p) => p.plan !== null && p.plan.state !== "done" && p.plan.state !== "stopped" && closedBy(p.slug, closed) === null && p.plan.rows.some((r) => r.braid === number));
+  return planOfBraid(number, (plans ?? []).filter((p) => closedBy(p.slug, closed) === null), true) !== undefined;
 }
 
 /**
