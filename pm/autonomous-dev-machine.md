@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Held except P64 · 0145 (PR #530 at b303f322 live check passed, waits for the user's merge (windy-garden-jlya)). 0135 held, 0139 · 0125 · 0130 planned; friendly-lemon-3ix5 parked; #500 waits"
+next: "Held (the user, 2026-12-06 23:15Z). Nothing runs. Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -74,7 +74,7 @@ rows:
   - P61 | 0142 | A programme held by its plan has a Go on its card | done
   - P62 | 0143 | The board knows a sprinter's model when signed in to T3 | done
   - P63 | 0144 | An idle sprinter's card knows its thread when signed in to T3 | done
-  - P64 | 0145 | Queued: a braid waiting for its PM's go is not Working | running
+  - P64 | 0145 | Queued: a braid waiting for its PM's go is not Working | done
   - P65 | 0146 | Antigravity and Gemini get the braid skills | done
 ---
 # PM plan: Autonomous dev machine
@@ -85,7 +85,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-06T0105Z-free-night.md` (only that hand-off) and continue from it: free mode until the user says otherwise (since 2026-12-06 10:45Z).
+Read `pm/autonomous-dev-machine/handoffs/2026-12-07T1950Z-held-after-0145.md` (only that hand-off) and continue from it: the programme is held; act on the user's word.
 
 ## Goal
 
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-05 07:45Z: the user merged #488 (outline 0134).
 - 2026-12-05 07:35Z: the user: keep using sprinters with the interim manual steps (row + PM-run line), and put the fix soon after Metrics. Outline P54 · 0134 "Sprinters belong to their programme" (PR #488, ideas qvkw and 4epi); order: right after 0132, before 0124.
 
+- 2026-12-07 19:50Z: the user: "If it's ready merge, please, I don't have human tokens for today. After that install and hand over and reset your session." Recorded on windy-garden-jlya; PM merged #530 (6f6cab98), installed (all seven folders), real board 4 Working / 7 Queued; skill news to the SFIL and XVA PMs; 0145 coordinator told to close out. P64 · 0145 done. PM hand-off written; ## Resuming names it.
 - 2026-12-07 19:30Z: PM live check of #530 (0145) at b303f322: PASS with notes (eight cases right, launch lifts, one reminder, new tests fail on main; notes idea 7jwr). Handover windy-garden-jlya forwarded to the user: merge PR #530 at b303f322 (skills).
 - 2026-12-07 17:55Z: P65 · 0146 done: PM live check PASS with notes at 7ec02a2d (real profile unchanged, Pester 33/33); friendly-cookie-v9ju answered by the PM; PM merged #529 (e3d674c2, free mode, no skill files) and installed from main into all seven folders. Notified the running PMs (SFIL, XVA) as the user asked; idle PMs (Everix Cloud v1, dctl-studio, everix.io audit) reread at their next go. Antigravity global-folder check from a scratch thread launched (o603).
 - 2026-12-07 17:15Z: incident: the 0146 worker's installer test (red-before run on the old script) installed a fixture into the real skill folders 16:18-17:05Z; PM reinstalled from main 9d9d8723 and verified all seven folders; told the SFIL PM (skills ok), 0145 and 0146; idea nsha. The user: "When fixed, notify all PMs": after #529 merges and is installed, tell every PM thread (🧭) what happened and that skills are current.
