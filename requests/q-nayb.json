@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-07T16:05:08.786Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-07T16:07:04.648Z",
+      "by": "pm",
+      "text": "PM recommends A, with placement A (a Queued lane between Working and Held); the user reviews this plan themselves"
     }
   ]
 }
