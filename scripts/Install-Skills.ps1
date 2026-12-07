@@ -32,7 +32,8 @@
 # the local main, which can be stale. -Ref origin/<branch> fetches that branch
 # first and a failed fetch stops the install; any other ref (a local branch, a
 # tag, a commit) is installed as it is.
-# -SkipCli leaves the CLI alone. -NpmCommand, -BraidCommand and -SchtasksCommand
+# -ListTargets prints the target folders and exits before any git, npm or file
+# work (a test seam: it cannot install). -SkipCli leaves the CLI alone. -NpmCommand, -BraidCommand and -SchtasksCommand
 # are test seams.
 #Requires -Version 7.6
 [CmdletBinding()]
@@ -42,6 +43,7 @@ param(
   [string]$RepositoryRoot = (Split-Path -Parent $PSScriptRoot),
   [switch]$Force,
   [switch]$SkipCli,
+  [switch]$ListTargets,
   [string]$NpmCommand = 'npm',
   [string]$BraidCommand = 'braid',
   [string]$SchtasksCommand = $(if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32/schtasks.exe' } else { 'schtasks' })
@@ -139,6 +141,11 @@ if ($Target.Count -eq 0) {
     (Join-Path $userHome '.gemini/skills'),
     (Join-Path $userHome '.braid/skills')
   )
+}
+
+if ($ListTargets) {
+  $Target | ForEach-Object { Write-Output ([System.IO.Path]::GetFullPath($_)) }
+  exit 0
 }
 
 if (-not $Ref) {
