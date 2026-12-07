@@ -1,0 +1,27 @@
+{
+  "code": "q-361v",
+  "item": "0141",
+  "kind": "decision",
+  "text": "0141 (Metrics page opens ten times faster): still blocking after two fix rounds; one more round on the warming gate, or record the always-on cost?",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0141 (Metrics page opens ten times faster), PR #521 at ae44e9a0. Final medians against main: cold open 14.8x, warm open 24.8x, switch days 19.2x, switch programme 38.6x; numbers unchanged (26 answers equal, planted bad case 94 differences). The third review (re-check) is blocking, which makes this a quality stop after two fix rounds. The PM's conditions on the warm definition: 1 (honest cold) is met as worded, since no answer is kept before the first request; but the board's first warm tick still pre-reads the limit calibration and the default 7-day range of calls before any request, and without that read cold was 8.6x, so the cold figure is for a board that did that start-time read. 3 (the feed-refresh stalls as a leftover) is met. 2 (warm only while the board is in use) is not met: the in-use check reads a time that the answer cache sets on every computation, and the timer itself refreshes the answer through that cache, so after the first Metrics request the warming never stops. The fix is small: the timer's own refresh must not count as use (only page requests do), with the existing test extended to catch it. Options: A, one more fix round on the gate (and the cold note in report.md); B, take the path the PM's condition 2 already allowed: remove or keep the gate and record the always-on cost (about 40 to 70 ms every 10 s) as not checked plus a leftover; C, stop here.",
+  "options": [
+    "Fix the gate, one round",
+    "Record the cost, stop",
+    "Stop here"
+  ],
+  "words": "clever monkey",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:4c49c8bd-094e-463e-ab02-629208d76786",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-07T00:59:42.087Z",
+      "by": "coordinator"
+    }
+  ]
+}
