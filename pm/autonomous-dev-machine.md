@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Finish in flight, then hold (the user, 23:15Z): P54 · 0134 PR #526 in review (the user merges, skills); P60 · 0141 PR #521 fix round, then PM live check and merge. Nothing new starts: 0135 held, 0139 · 0125 · 0130 planned, no auto-start; friendly-lemon-3ix5 parked; #500 waits for the user"
+next: "Finish in flight, then hold (the user, 23:15Z): P54 · 0134 PR #526 at 33bb661e live check passed, waits for the user's merge (funny-ladder-4av3); P60 · 0141 PR #521 fix round, then PM live check and merge. Nothing new starts: 0135 held, 0139 · 0125 · 0130 planned, no auto-start; friendly-lemon-3ix5 parked; #500 waits for the user"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -246,6 +246,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 
 - 2026-12-05 07:25Z: the user: the PM does its own hand-off and context reset once the 0133 sprinter finishes (after its ready-to-merge message is handled).
 - 2026-12-05 07:20Z: the user: keep the valve's item metric; later it triggers the move to a new thread (idea akaa, addition noted); no change now.
+- 2026-12-07 00:30Z: PM live check of #526 (0134) at 33bb661e: PASS with notes (sprinter panel without a row works; notes as idea 43a9). Handover funny-ladder-4av3 forwarded to the user: merge PR #526 at 33bb661e.
 - 2026-12-06 23:15Z: the user: "finish all braids in flight and stop: I don't have sufficient visibility for the future items". In flight: P54 · 0134 (#526, the user merges: skills) and P60 · 0141 (#521, the PM merges after its live check). Nothing new starts after them: 0135 stays held (wooden-cactus-m0oz unanswered), P59 · 0139, 0125, 0130 stay planned; the auto-start of queued braids (muddy-candle-u52q B) is off; friendly-lemon-3ix5 (calibration) parked. After both finish the programme holds until the user says.
 - 2026-12-06 (real UTC): PM decided thirsty-potato-7ij6 (0141 warm open) A: count the board's kept answer (20x as the user sees it), on condition cold is measured without it and still >=10x, warming only while the board is used if small (else cost recorded + leftover), feed-refresh stalls a leftover.
 - 2026-12-06 (real UTC): the user approved the 0134 Sprinters mockup (wooden-candle-u22x A, icon 🏃).
