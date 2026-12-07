@@ -50,15 +50,15 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] `Install-Skills.ps1` installs the braid skills into `~/.gemini/config/skills`, `~/.gemini/antigravity/skills` and `~/.gemini/skills` by default, with `.braid-install.json`
+- [x] `Install-Skills.ps1` installs the braid skills into `~/.gemini/config/skills`, `~/.gemini/antigravity/skills` and `~/.gemini/skills` by default, with `.braid-install.json`
   Proof: a test that fails before; report.md quotes it.
-- [ ] An Antigravity agent in T3 lists the braid skills
+- [x] An Antigravity agent in T3 lists the braid skills
   Proof: the `antigravity` child's answer quoted in report.md.
-- [ ] README.md and docs/getting-started.md name Antigravity and Gemini CLI and their folders
+- [x] README.md and docs/getting-started.md name Antigravity and Gemini CLI and their folders
   Proof: the diff.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's exit code and summary lines in report.md.
-- [ ] report.md written with Impact, Verified and Assumed or not checked
+- [x] report.md written with Impact, Verified and Assumed or not checked
   Proof: report.md in the PR.

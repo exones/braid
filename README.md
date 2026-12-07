@@ -50,7 +50,7 @@ Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me 
 - **The attention board:** lanes by what needs you (collapsible, with a Held lane for held and limit-paused braids, a Long turn mark on threads that run past an hour, and T3 approvals shown as requests), Open thread, merge on request, Hold (with a reason) and Go on a braid's or a programme's card that tell its threads by code and count their `Held:` replies ([Hold and Go](docs/board.md#hold-and-go)), Hold all and Go all from the header or `braid pause --all` ([Hold all](docs/board.md#hold-all)), a programmes panel, a Questions panel that ranks every open question and takes your answer (or Dismiss, or Acknowledge) in one click, and a phone layout with a Board | Requests switch that `braid board --host tailscale` serves to your own login ([lanes](docs/board.md#lanes), [the Questions panel](docs/board.md#the-questions-panel), [Open thread and Merge on request](docs/board.md#open-thread-and-merge-on-request), [Tailscale](docs/board.md#on-tailscale)); on Windows `braid board service install` runs it at logon ([run at login](docs/board.md#run-the-board-at-login)); `braid t3 login` or its T3 button signs it in to T3's MCP, the token only in the OS secret store, so that a hold or a limit pause stops running agents and their subagents and the board hears T3's events ([T3 sign-in](docs/board.md#t3-sign-in)).
 - **The ideas inbox:** `$braid-idea` and `braid note` park an idea or a leftover where the board shows it ([the inbox](docs/board.md#the-inbox)).
 - **Resume from the files:** briefs, logs and reports live in `braids/`, so any agent continues after a crash ([the braids/ format](docs/braids-format.md)).
-- **Claude, Codex and Cursor:** agent skills plus a CLI that does the bookkeeping; agents run as threads in [T3 Code](https://github.com/pingdotgg/t3code) ([getting started](docs/getting-started.md)).
+- **Claude, Codex, Cursor, Antigravity and Gemini CLI:** agent skills plus a CLI that does the bookkeeping; agents run as threads in [T3 Code](https://github.com/pingdotgg/t3code) ([getting started](docs/getting-started.md)).
 
 ## Why braid
 
@@ -112,7 +112,7 @@ You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+ and Git. The current CLI isn'
 ```powershell
 git clone https://github.com/exones/braid.git
 cd braid
-pwsh -NoProfile -File .\scripts\Install-Skills.ps1   # the skills for Claude, Codex and Cursor, plus the braid CLI
+pwsh -NoProfile -File .\scripts\Install-Skills.ps1   # the skills for Claude, Codex, Cursor, Antigravity and Gemini CLI, plus the braid CLI
 ```
 
 Then, in the repository you want braid to work on:

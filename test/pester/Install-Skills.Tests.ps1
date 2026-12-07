@@ -204,6 +204,23 @@ Describe 'Install-Skills.ps1' {
     (& git -C $script:Repo rev-parse main).Trim() | Should -Be $script:First
   }
 
+  It 'installs into the Antigravity and Gemini CLI folders by default, stamped' {
+    $fakeHome = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Force -Path $fakeHome | Out-Null
+    $oldProfile = $env:USERPROFILE; $oldHome = $env:HOME
+    try {
+      $env:USERPROFILE = $fakeHome; $env:HOME = $fakeHome
+      $lines = @(& pwsh -NoProfile -File $script:Installer -RepositoryRoot $script:Repo -SkipCli 2>&1)
+      $code = $LASTEXITCODE
+    } finally {
+      $env:USERPROFILE = $oldProfile; $env:HOME = $oldHome
+    }
+    $code | Should -Be 0 -Because (($lines | ForEach-Object { "$_" }) -join "`n")
+    foreach ($folder in @('.cursor/skills', '.codex/skills', '.claude/skills', '.braid/skills', '.gemini/config/skills', '.gemini/antigravity/skills', '.gemini/skills')) {
+      Test-Path -LiteralPath (Join-Path $fakeHome "$folder/braid-demo/.braid-install.json") -PathType Leaf | Should -BeTrue -Because $folder
+    }
+  }
+
   It 'with -Ref origin/main fetches first and installs the remote head, not a stale origin/main' {
     $other = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
     & git clone -q (Join-Path (Split-Path -Parent $script:Repo) 'origin.git') $other
