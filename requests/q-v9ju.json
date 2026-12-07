@@ -18,6 +18,19 @@
       "event": "opened",
       "at": "2026-12-07T17:30:22.456Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-07T17:44:39.979Z",
+      "by": "pm",
+      "text": "A",
+      "reason": "PM live check PASS with notes at 7ec02a2d: -ListTargets stays in the temp home, default install fills all seven folders, -Target alone, Pester 33/33, real profile unchanged; no skill files, so the PM merges under free mode"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T17:44:39.979Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
