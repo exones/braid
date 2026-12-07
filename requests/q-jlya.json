@@ -24,6 +24,25 @@
       "at": "2026-12-07T19:19:33.322Z",
       "by": "pm",
       "text": "live check passed with notes · merge PR #530 at b303f322 (skills change: yours)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-07T19:48:54.116Z",
+      "by": "user",
+      "text": "merge (the user: If it's ready merge, please, I don't have human tokens for today)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T19:48:54.118Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T19:48:54.118Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
