@@ -1,0 +1,11 @@
+{
+  "id": "0145",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-07T16:12:51.584Z",
+      "thread": "mcp:46ab2c0c-be1d-451e-8275-f6c20854bc57",
+      "branch": "braid/0145-queued-a-braid-waiting-for-its-pm-s-go"
+    }
+  ]
+}
