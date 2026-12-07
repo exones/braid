@@ -27,6 +27,25 @@
       "at": "2026-12-07T16:07:04.648Z",
       "by": "pm",
       "text": "PM recommends A, with placement A (a Queued lane between Working and Held); the user reviews this plan themselves"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-07T16:10:22.499Z",
+      "by": "user",
+      "text": "A. Approve"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T16:10:22.501Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-07T16:10:22.501Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
