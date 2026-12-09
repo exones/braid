@@ -1,0 +1,23 @@
+{
+  "code": "q-e6q6",
+  "item": "0085",
+  "kind": "review",
+  "text": "review PR #535 at 58e82c8",
+  "context": "Project braid, programme autonomous dev machine. Braid 0085 (braid clean works in repos with submodules): the final PR into main, after C: filled up twice in a day. Strands A (safe removal with submodules), B (sweep of every finished item, remote-based merged check, unrecorded t3-* checkouts no live thread uses), C (one cleanup request per project for what clean can't remove, no local paths) and D (docs) are merged into the braid branch, each reviewed and green on Linux and Windows CI. The final PR's integration review found nothing blocking and its CI is green at the head. Merging it into main makes the fix installable; the dry run in the project with submodules follows the reinstall.",
+  "words": "bright monkey",
+  "by": "coordinator",
+  "thread": "mcp:launch:473f5b8708edbd228684ca3081f8c0b88457a28574741c6d1cdc78602f672f2f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:535",
+  "pr": 535,
+  "head": "58e82c837cbe7de8683ce1e0c3325343dcac001a",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-09T12:03:08.307Z",
+      "by": "coordinator"
+    }
+  ]
+}
