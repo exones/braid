@@ -39,15 +39,22 @@ Expected size: about 150 lines in 2-3 files, tests included.
 
 - Opening requests for the user: 0085/C.
 
+## Plan
+
+1. Merged check in clean's item and plan loops: the branch tip in `origin/<base>` (a strand's braid branch, else main; the local base too), or the merged PR's head (squash); `git branch -D` once merged.
+2. T3 folders: the braid worktree folder plus the parent folder of every `t3-*` checkout a child record holds or a running thread uses; a merged item's worktree there is cleaned without naming the strand.
+3. After items and plans (no number): every other worktree once, an unrecorded `t3-*` in a T3 folder removed under the four conditions (running subagent children read from the running threads' `pendingBackgroundTasks`), the rest named `keep <path>: <why>`; a count line.
+4. Tests in `test/clean-sweep.test.ts` (temp repo with a submodule, faked GitHub and T3); update `start-clean`, `reviews`; docs `cli.md`, `braids-format.md`, `board.md`, `decisions.md`, CLI help.
+
 ## Completion
 
-- [ ] `braid clean` without a number cleans a finished braid's leftovers that it misses today, with a test
-- [ ] It leaves another coordinator's unfinished braid and its running threads' checkouts alone, with a test
-- [ ] It removes an unrecorded `t3-*` checkout in the braid worktree folder only when HEAD is on a remote branch, the work is merged (a strand's into its braid branch), it and its submodules have no uncommitted or unpushed work, and no running T3 thread uses it; otherwise, and when T3 can't be read, it keeps it with the reason
+- [x] `braid clean` without a number cleans a finished braid's leftovers that it misses today, with a test
+- [x] It leaves another coordinator's unfinished braid and its running threads' checkouts alone, with a test
+- [x] It removes an unrecorded `t3-*` checkout in the braid worktree folder only when HEAD is on a remote branch, the work is merged (a strand's into its braid branch), it and its submodules have no uncommitted or unpushed work, and no running T3 thread uses it; otherwise, and when T3 can't be read, it keeps it with the reason
   Proof: new tests on a temp repo with submodules and faked T3: one removed case, and one kept case per failed condition (HEAD on no remote, strand not in its braid branch, dirty submodule, running thread, T3 unreadable); each kept line names its reason.
-- [ ] A merged item counts as merged when the main checkout's local HEAD is behind `origin/<base>`, and when its PR was squash-merged
+- [x] A merged item counts as merged when the main checkout's local HEAD is behind `origin/<base>`, and when its PR was squash-merged
   Proof: tests on a temp repo with a remote: the local base behind origin with the item merged on origin is removed; a squash-merged item is removed; an unmerged item with the same file changes is kept with its reason.
-- [ ] Every worktree it keeps gets exactly one line with its reason, dry run and `--yes`, with a test
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] Every worktree it keeps gets exactly one line with its reason, dry run and `--yes`, with a test
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
