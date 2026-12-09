@@ -1,0 +1,11 @@
+{
+  "id": "0147",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-09T15:15:49.526Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A01ef0c87-db1b-40e2-9ff0-2ed7b647e29f%3Adelegate-task%3A3632eb23-e3c9-4b3a-8423-064a14d719c0",
+      "branch": "braid/0147-braid-clean-reads-large-repositories"
+    }
+  ]
+}
