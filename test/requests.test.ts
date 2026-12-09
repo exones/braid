@@ -1,10 +1,12 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, realpathSync, utimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, utimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-requests-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -20,11 +22,9 @@ const { handoverCommand, askCommand, requestsCommand, answerCommand } = (await l
 const { startCommand } = (await load("../dist/commands/start.js")) as { startCommand: (root: string, args: string[], src: object, env: object) => Promise<string> };
 const { acceptCommand } = (await load("../dist/commands/done.js")) as { acceptCommand: Cmd };
 const { resetGithubMemory } = (await load("../dist/board/github.js")) as { resetGithubMemory: () => void };
-const { loadRequests, loadRecord, legacyFile, openRequest, holding, filterLive, age, locked, handleOf } = (await load("../dist/braids/requests.js")) as {
-  loadRequests: (root: string) => { id: string; kind: string; text: string; head?: string }[];
-  handleOf: (r: { code: string }) => string;
+const { loadRequests, loadRecord, openRequest, holding, filterLive, age, locked } = (await load("../dist/braids/requests.js")) as {
+  loadRequests: (root: string) => { id: string; kind: string; text: string; head?: string; thread?: string | null }[];
   loadRecord: (root: string) => { requests: { code: string; id: string; state: string; events: { event: string; at: string; by: string; text?: string }[] }[] };
-  legacyFile: (root: string) => string;
   openRequest: (root: string, request: object) => { code: string };
   holding: (requests: object[], prOf: (n: number) => { state: string; headRefOid: string } | null) => Map<string, { state: string }>;
   filterLive: (requests: object[], prOf: (n: number) => { state: string; headRefOid: string } | null) => object[];
@@ -43,6 +43,8 @@ const git = (cwd: string, ...args: string[]) => {
 const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
 const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
 const THREAD = "mcp:launch:aaaaaaaa11111111";
+// A run inside T3 names its thread; requests in tests name theirs, or none.
+delete process.env.T3CODE_THREAD_ID;
 const NOW = new Date("2026-11-15T12:00:00Z");
 
 interface Pr {
@@ -52,7 +54,7 @@ interface Pr {
 }
 
 /** The lock file the record's writers take turns with, in the main checkout's `.braid/`. */
-const lockOf = (root: string) => join(dirname(legacyFile(root)), "requests.lock");
+const lockOf = (root: string) => join(root, ".braid", "requests.lock");
 
 /** A repository with braid 0001 (strand A, PR #5 on its branch), a bare remote, and a second worktree of it. */
 function world() {
@@ -65,9 +67,7 @@ function world() {
   };
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", remote);
+  configureRepo(root, { user: ["t", "t@example.com"], origin: remote });
   put("BRAID.md", "---\nmain: main\nci: [verify]\n---\n");
   put("braids/0001-alpha/brief.md", brief("0001", "In Progress"));
   put("braids/0001-alpha/A-first/brief.md", brief("0001/A", "To Do"));
@@ -101,43 +101,41 @@ function world() {
   return { root, other, pr, gh, first, green, clock: () => NOW };
 }
 
-test("ask opens a request that every worktree shares; a new ask replaces it; answer closes it", async () => {
+test("ask opens a request that every worktree shares; a new ask leaves it open; answer closes it", async () => {
   const w = world();
-  const asked = askCommand(w.root, ["0001/A", "Which   name\nshould it have?", "--kind", "decision", "--key", "scope", "--thread", THREAD], { now: w.clock }) as string;
+  const asked = askCommand(w.root, ["--context", "Why.", "0001/A", "Which   name\nshould it have?", "--kind", "decision", "--key", "scope", "--thread", THREAD], { now: w.clock }) as string;
   assert.match(asked, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: decision request opened: Which name should it have\?/);
   const handle = /^(\S+)/.exec(asked)?.[1] ?? "";
   const code = `q-${handle.slice(-4)}`;
   assert.ok(git(w.root, "ls-tree", "-r", "--name-only", "origin/braid-requests").split("\n").includes(`requests/${code}.json`), "pushed to the record's branch");
   assert.equal(existsSync(join(w.other, ".braid")), false, "nothing is kept in the worktree");
-  assert.equal(realpathSync.native(dirname(dirname(legacyFile(w.other)))), realpathSync.native(w.root), "found from any worktree");
   const listed = (await requestsCommand(w.other, [], { gh: w.gh, now: () => new Date("2026-11-15T12:30:00Z") })) as string;
-  assert.equal(listed, `${handle}  0001/A  decision  30m  blocks 0001/A · decide  Which name should it have?\n`);
-  askCommand(w.other, ["0001/A", "Plan ok?", "--kind", "plan"], { now: w.clock });
-  assert.deepEqual(loadRequests(w.root).map((r) => [r.id, r.kind, r.text]), [["0001/A", "plan", "Plan ok?"]]);
+  assert.equal(listed, `${handle}  0001/A  decision  30m  blocks 0001/A · decide  Which name should it have?\n    context stored: braid requests <name> prints it\n`);
+  askCommand(w.other, ["--context", "Why.", "0001/A", "Plan ok?", "--kind", "plan"], { now: w.clock });
+  assert.deepEqual(loadRequests(w.root).map((r) => r.text).sort(), ["Plan ok?", "Which name should it have?"], "the first stays open");
   assert.equal(readdirSync(join(w.root, ".braid")).filter((n) => n.endsWith(".tmp")).length, 0);
+  assert.match(answerCommand(w.other, w.other, [handle]), /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: answered by the user\n$/);
+  assert.deepEqual(loadRequests(w.root).map((r) => r.text), ["Plan ok?"]);
   assert.match(answerCommand(w.other, w.other, ["0001/A"]), /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: answered by the user\n$/);
   assert.equal(await requestsCommand(w.root, [], { gh: w.gh }), "no open requests\n");
   assert.match(answerCommand(w.root, w.root, ["0001/A"]), /no open request/);
-  // Nothing is deleted: the first is withdrawn as replaced, the second answered.
+  // Nothing is deleted: both stay on the record, answered.
   const all = loadRecord(w.root).requests;
-  const first = all.find((r) => r.code === code);
-  const second = all.find((r) => r.code !== code);
-  assert.deepEqual([all.length, first?.state, second?.state], [2, "withdrawn", "answered"]);
-  assert.equal(first?.events.at(-1)?.text, `replaced by ${handleOf(second!)}`);
+  assert.deepEqual([all.length, ...all.map((r) => r.state), all.some((r) => r.code === code)], [2, "answered", "answered", true]);
 });
 
 test("ask refuses a bad kind, an empty text, an unknown item and a bad thread", () => {
   const w = world();
-  assert.throws(() => askCommand(w.root, ["0001/A", "x", "--kind", "review"]), /--kind is question, decision, plan, action or look/);
-  assert.throws(() => askCommand(w.root, ["0001/A", "  "]), /must not be empty/);
-  assert.throws(() => askCommand(w.root, ["0009", "x"]), /no braid 0009/);
-  assert.throws(() => askCommand(w.root, ["0001/A", "x", "--thread", "abc"]), /--thread needs an id/);
+  assert.throws(() => askCommand(w.root, ["--context", "Why.", "0001/A", "x", "--kind", "review"]), /--kind is question, decision, plan, action or fyi/);
+  assert.throws(() => askCommand(w.root, ["--context", "Why.", "0001/A", "  "]), /must not be empty/);
+  assert.throws(() => askCommand(w.root, ["--context", "Why.", "0009", "x"]), /no braid 0009/);
+  assert.throws(() => askCommand(w.root, ["--context", "Why.", "0001/A", "x", "--thread", "abc"]), /--thread needs an id/);
   assert.deepEqual(loadRequests(w.root), []);
 });
 
 test("answer --log is the answer's text on the record: no braid log, no commit; an unreadable file leaves the request open", () => {
   const w = world();
-  askCommand(w.root, ["0001", "Approve the plan?", "--kind", "plan"], { now: w.clock });
+  askCommand(w.root, ["--context", "Why.", "0001", "Approve the plan?", "--kind", "plan"], { now: w.clock });
   assert.throws(() => answerCommand(w.root, w.root, ["0001", "--log", join(w.root, "nope.txt")]), /can't read/);
   assert.equal(loadRequests(w.root).length, 1);
   writeFileSync(join(w.root, "decision.txt"), "User approved the plan.\n");
@@ -147,13 +145,13 @@ test("answer --log is the answer's text on the record: no braid log, no commit; 
   assert.equal(readdirSync(join(w.root, "braids/0001-alpha")).some((n) => n.startsWith("log-")), false, "no braid log entry");
   assert.equal(git(w.root, "rev-parse", "HEAD"), head, "no commit on the checkout's branch");
   assert.deepEqual(loadRequests(w.root), []);
-  const e = loadRecord(w.root).requests[0]?.events.at(-1);
+  const e = loadRecord(w.root).requests[0]?.events.find((x) => x.event === "answered");
   assert.deepEqual([e?.event, e?.by, e?.text], ["answered", "user", "User approved the plan."]);
 });
 
 test("handover opens a review request and prints the recap draft", async () => {
   const w = world();
-  const out = (await handoverCommand(w.other, ["0001/A", "--head", w.first.slice(0, 7), "--thread", THREAD], { gh: w.gh, now: w.clock })) as string;
+  const out = (await handoverCommand(w.other, ["--context", "Why.", "0001/A", "--head", w.first.slice(0, 7), "--thread", THREAD], { gh: w.gh, now: w.clock })) as string;
   assert.match(out, new RegExp(`^[a-z]+-[a-z]+-[a-z0-9]{4} 0001/A: review request opened for PR #5 at ${w.first}`));
   assert.match(out, /ready for your merge/);
   assert.match(out, /braid log line:/);
@@ -162,9 +160,38 @@ test("handover opens a review request and prints the recap draft", async () => {
   assert.equal(r?.head, w.first);
 });
 
+test("ask and handover without --thread take the host's T3CODE_THREAD_ID; --thread wins", async () => {
+  const w = world();
+  const warned: string[] = [];
+  const opts = { gh: w.gh, now: w.clock, env: { T3CODE_THREAD_ID: "host-thread-4444" }, warn: (line: string) => warned.push(line) };
+  askCommand(w.root, ["--context", "Why.", "0001", "From the host?"], opts);
+  askCommand(w.root, ["--context", "Why.", "0001", "The PM's?", "--by", "pm"], opts);
+  askCommand(w.root, ["--context", "Why.", "0001", "Named?", "--thread", THREAD], opts);
+  await handoverCommand(w.root, ["0001/A", "--head", w.first, "--context", "Why it merges."], opts);
+  assert.deepEqual(loadRequests(w.root).map((r) => r.thread).sort(), ["host-thread-4444", "host-thread-4444", "host-thread-4444", THREAD].sort());
+  assert.deepEqual(warned, []);
+});
+
+test("with no thread at all, ask and handover open the request and warn, naming it and the fix; a timed wait doesn't", async () => {
+  const w = world();
+  const warned: string[] = [];
+  const opts = { gh: w.gh, now: w.clock, env: {}, warn: (line: string) => warned.push(line) };
+  askCommand(w.root, ["0001", "Wait", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], opts);
+  assert.deepEqual(warned, []);
+  const asked = askCommand(w.root, ["--context", "Why.", "0001", "Anyone?"], opts) as string;
+  await handoverCommand(w.root, ["0001/A", "--head", w.first, "--context", "Why it merges."], opts);
+  assert.equal(loadRequests(w.root).length, 3, "every request opens");
+  const [first = "", second = ""] = warned;
+  const name = asked.split(" ")[0] ?? "";
+  assert.ok(first.startsWith(`WARNING: ${name} (0001) names no asking thread`), first);
+  assert.ok(first.includes(`braid withdraw ${name} --why`) && first.includes("--thread <your thread id>"), first);
+  assert.ok(second.includes(`braid handover 0001/A --head ${w.first} --context-file <file>|- --thread <your thread id>`), second);
+  assert.equal(warned.length, 2);
+});
+
 test("handover refuses a PR that is not open, not at the head or not green, and changes nothing", async () => {
   const w = world();
-  const go = (head = w.first) => handoverCommand(w.root, ["0001/A", "--head", head], { gh: w.gh, now: w.clock }) as Promise<string>;
+  const go = (head = w.first) => handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", head], { gh: w.gh, now: w.clock }) as Promise<string>;
   await assert.rejects(go("deadbeef"), /head is .*, not deadbeef/);
   w.pr.checks = "FAILURE";
   await assert.rejects(go(), /not green.*verify failing/);
@@ -176,14 +203,14 @@ test("handover refuses a PR that is not open, not at the head or not green, and 
   w.pr.state = "CLOSED";
   await assert.rejects(go(), /PR #5 is closed/);
   assert.deepEqual(loadRequests(w.root), []);
-  await assert.rejects(handoverCommand(w.root, ["0001/A"], { gh: w.gh }) as Promise<string>, /usage: braid handover/);
+  await assert.rejects(handoverCommand(w.root, ["--context", "Why.", "0001/A"], { gh: w.gh }) as Promise<string>, /usage: braid handover/);
 });
 
 test("a review request is void after a merge, a close or a moved head", async () => {
   const changes: ((p: Pr) => void)[] = [(p) => (p.state = "MERGED"), (p) => (p.state = "CLOSED"), (p) => (p.head = "f".repeat(40))];
   for (const change of changes) {
     const w = world();
-    await handoverCommand(w.root, ["0001/A", "--head", w.first], { gh: w.gh, now: w.clock });
+    await handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", w.first], { gh: w.gh, now: w.clock });
     assert.match((await requestsCommand(w.root, [], { gh: w.gh, now: w.clock })) as string, /^[a-z]+-[a-z]+-[a-z0-9]{4}  0001\/A  review  0m  blocks 0001\/A · merge {2}review PR #5/);
     change(w.pr);
     // A read closes nothing: the request stays open, marked, for the board's tick to record.
@@ -197,8 +224,8 @@ test("a review request is void after a merge, a close or a moved head", async ()
 
 test("a review request stays when GitHub can't be read; a question never self-closes on a PR", async () => {
   const w = world();
-  await handoverCommand(w.root, ["0001/A", "--head", w.first], { gh: w.gh, now: w.clock });
-  askCommand(w.root, ["0001", "Decide?", "--kind", "decision"], { now: w.clock });
+  await handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", w.first], { gh: w.gh, now: w.clock });
+  askCommand(w.root, ["--context", "Why.", "0001", "Decide?", "--kind", "decision"], { now: w.clock });
   w.pr.state = "MERGED";
   const down = () => ({ status: 1, stdout: "", stderr: "offline" });
   const out = (await requestsCommand(w.root, [], { gh: down, now: w.clock })) as string;
@@ -211,8 +238,9 @@ test("a review request stays when GitHub can't be read; a question never self-cl
 
 test("braid start closes the request of the item it starts, and only that one", async () => {
   const w = world();
-  askCommand(w.root, ["0001/A", "Start it?", "--kind", "decision"], { now: w.clock });
-  askCommand(w.root, ["0001", "Other braid question", "--kind", "question"], { now: w.clock });
+  // A wait: starting answers it (a question to the user stays open: requests-awaited.test.ts).
+  askCommand(w.root, ["0001/A", "Start it later", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], { now: w.clock });
+  askCommand(w.root, ["--context", "Why.", "0001", "Other braid question", "--kind", "question"], { now: w.clock });
   const env = { BRAID_WORKTREES_DIR: join(dirname(w.root), "trees") };
   git(w.root, "branch", "-D", "braid/0001/A-first");
   git(w.root, "push", "-q", "origin", ":refs/heads/braid/0001/A-first");
@@ -227,7 +255,7 @@ test("braid start closes the request of the item it starts, and only that one", 
 
 test("braid accept closes the request when the item is accepted; a refused accept leaves it", async () => {
   const w = world();
-  askCommand(w.root, ["0001/A", "Merge?", "--kind", "decision"], { now: w.clock });
+  askCommand(w.root, ["0001/A", "Look again later", "--to", "self", "--done-when", "time:2030-01-01T00:00:00Z"], { now: w.clock });
   const t3 = async () => ({ status: 1, stdout: "", stderr: "no t3" });
   // No PR for the item: refused.
   await assert.rejects(acceptCommand(w.root, ["0001/A", "--thread", THREAD], { gh: () => ok([]), t3 }) as Promise<string>, /has no PR/);
@@ -259,13 +287,26 @@ test("holding writes nothing: a void request stays open on the record", () => {
   assert.deepEqual(loadRequests(w.root).map((r) => r.id), ["0001/A"], "still open");
 });
 
+/** Runs one writer process; a non-zero exit prints the writer's stderr, so a failure says why. */
+const writer = (script: string, root: string, id: string) =>
+  new Promise<number | null>((done) => {
+    const child = spawn(process.execPath, [script, root, id]);
+    let err = "";
+    child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+    child.on("close", (code) => {
+      if (code !== 0) console.error(`writer ${id} exited ${code}:
+${err}`);
+      done(code);
+    });
+  });
+
 test("overlapping writers in separate processes lose no update", async () => {
   const w = world();
   const script = join(scratch, "writer.mjs");
   writeFileSync(script, `import { openRequest } from ${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/requests.js", import.meta.url))).href)};
 const [root, id] = process.argv.slice(2);
 for (let i = 0; i < 4; i++) openRequest(root, { id: id + i, kind: "question", text: "x", at: "2026-11-15T12:00:00Z", thread: null });`);
-  const run = (id: string) => new Promise<number | null>((done) => spawn(process.execPath, [script, w.root, id]).on("close", done));
+  const run = (id: string) => writer(script, w.root, id);
   const codes = await Promise.all(["0001/A", "0002/B", "0003/C", "0004/D"].map(run));
   assert.deepEqual(codes, [0, 0, 0, 0]);
   assert.equal(loadRequests(w.root).length, 16);
@@ -394,7 +435,7 @@ test("overlapping writers in separate processes lose no update when they start o
   writeFileSync(script, `import { openRequest } from ${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/requests.js", import.meta.url))).href)};
 const [root, id] = process.argv.slice(2);
 for (let i = 0; i < 3; i++) openRequest(root, { id: id + i, kind: "question", text: "x", at: "2026-11-15T12:00:00Z", thread: null });`);
-  const run = (id: string) => new Promise<number | null>((done) => spawn(process.execPath, [script, w.root, id]).on("close", done));
+  const run = (id: string) => writer(script, w.root, id);
   const codes = await Promise.all(["0001/A", "0002/B", "0003/C", "0004/D", "0005/E", "0006/F"].map(run));
   assert.deepEqual(codes, [0, 0, 0, 0, 0, 0]);
   assert.equal(loadRequests(w.root).length, 18);
@@ -404,7 +445,7 @@ for (let i = 0; i < 3; i++) openRequest(root, { id: id + i, kind: "question", te
 test("the state folder ignores itself, so it never shows as untracked", () => {
   const w = world();
   openRequest(w.root, req("0001"));
-  assert.equal(readFileSync(join(dirname(legacyFile(w.root)), ".gitignore"), "utf8"), "*\n");
+  assert.equal(readFileSync(join(w.root, ".braid", ".gitignore"), "utf8"), "*\n");
   assert.equal(git(w.root, "status", "--porcelain", "--untracked-files=all"), "");
 });
 
@@ -423,19 +464,19 @@ test("handover passes a head with no checks that only adds braids/ changes on a 
   };
   w.pr.head = on("braids/0001-alpha/A-first/report.md");
   w.pr.checks = "PENDING";
-  const out = (await handoverCommand(w.root, ["0001/A", "--head", w.pr.head], { gh: w.gh, now: w.clock })) as string;
+  const out = (await handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", w.pr.head], { gh: w.gh, now: w.clock })) as string;
   assert.match(out, new RegExp("checks skipped on " + w.pr.head.slice(0, 7) + ": only braids/ changed since " + w.first.slice(0, 7)));
   // A code change on top refuses; so does a failed check on the head.
   w.pr.head = on("code.txt");
-  await assert.rejects(handoverCommand(w.root, ["0001/A", "--head", w.pr.head], { gh: w.gh, now: w.clock }) as Promise<string>, /verify pending/);
+  await assert.rejects(handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", w.pr.head], { gh: w.gh, now: w.clock }) as Promise<string>, /verify pending/);
   w.pr.head = on("braids/0001-alpha/A-first/report.md");
   w.pr.checks = "FAILURE";
-  await assert.rejects(handoverCommand(w.root, ["0001/A", "--head", w.pr.head], { gh: w.gh, now: w.clock }) as Promise<string>, /verify failing/);
+  await assert.rejects(handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", w.pr.head], { gh: w.gh, now: w.clock }) as Promise<string>, /verify failing/);
 });
 
 test("handover: a cancelled, action-required or stale ci check is not green; success, neutral and skipped are", async () => {
   const w = world();
-  const go = () => handoverCommand(w.root, ["0001/A", "--head", w.first], { gh: w.gh, now: w.clock }) as Promise<string>;
+  const go = () => handoverCommand(w.root, ["--context", "Why.", "0001/A", "--head", w.first], { gh: w.gh, now: w.clock }) as Promise<string>;
   for (const conclusion of ["CANCELLED", "ACTION_REQUIRED", "STALE"]) {
     w.pr.checks = conclusion;
     await assert.rejects(go(), /not green.*verify failing/, conclusion);
@@ -458,8 +499,8 @@ test("ask and answer find a braid that lives only on its branch, from the main c
   git(w.root, "checkout", "-q", "main");
   git(w.root, "branch", "-D", "braid/0002-beta");
   assert.equal(existsSync(join(w.root, "braids", "0002-beta")), false, "not in the working tree");
-  assert.match(askCommand(w.root, ["0002", "Go?", "--kind", "decision"], { now: w.clock }) as string, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0002: decision request opened/);
+  assert.match(askCommand(w.root, ["--context", "Why.", "0002", "Go?", "--kind", "decision"], { now: w.clock }) as string, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0002: decision request opened/);
   assert.deepEqual(loadRequests(w.root).map((r) => r.id), ["0002"]);
   assert.match(answerCommand(w.root, w.root, ["0002"]), /answered by the user/);
-  assert.throws(() => askCommand(w.root, ["0009", "x"]), /no braid 0009/);
+  assert.throws(() => askCommand(w.root, ["--context", "Why.", "0009", "x"]), /no braid 0009/);
 });

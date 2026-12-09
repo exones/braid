@@ -34,7 +34,7 @@ export function parseHash(hash: string): Route {
   const scoped = /^p\/([^/]+)\/(.*)$/.exec(full);
   const path = scoped === null ? full : (scoped[2] ?? "");
   return {
-    id: path === "" || path === "inbox" ? null : path,
+    id: path === "" || path === "inbox" || path === "metrics" ? null : path,
     inbox: path === "inbox",
     tab: new URLSearchParams(query).get("tab") ?? "brief",
     project: scoped === null ? null : decodeProject(scoped[1] ?? ""),
@@ -71,4 +71,66 @@ export function closeMode(pushedOpen: boolean): "back" | "replace" {
 /** Whether the open details count as pushed after the route changed: reaching the bare board forgets it, so a later link opened on the board starts fresh. */
 export function pushedAfter(pushedOpen: boolean, next: Route): boolean {
   return next.id === null && next.programme === null ? false : pushedOpen;
+}
+
+export const METRICS_TABS = ["overview", "braids", "trace", "control"] as const;
+export interface MetricsRoute {
+  readonly programme: string | null;
+  readonly days: number;
+  readonly tab: (typeof METRICS_TABS)[number];
+  readonly compare: boolean;
+  readonly provider: string | null;
+  /** The opened By braid row. */
+  readonly group: string | null;
+  readonly thread: string | null;
+  readonly day: string | null;
+  /** The saved baseline the Control view compares with. */
+  readonly baseline: string | null;
+}
+
+/** The Metrics page (`#/metrics?programme=<slug|all>&days=<n>&tab=<overview|braids|trace|control>&compare=1&provider=<p>&group=<braid>&thread=<id>&day=<date>&baseline=<name>`): its filters, or null for any other hash. A programme left out is the most recently active one. */
+export function metricsRoute(hash: string): MetricsRoute | null {
+  const [full = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  if (full !== "metrics") {
+    return null;
+  }
+  const params = new URLSearchParams(query);
+  const days = Number(params.get("days") ?? "7");
+  const tab = params.get("tab");
+  return {
+    programme: params.get("programme"),
+    days: Number.isInteger(days) && days > 0 ? days : 7,
+    tab: METRICS_TABS.find((t) => t === tab) ?? "overview",
+    compare: params.get("compare") === "1",
+    provider: params.get("provider"),
+    group: params.get("group"),
+    thread: params.get("thread"),
+    day: params.get("day"),
+    baseline: params.get("baseline"),
+  };
+}
+
+/** The hash of the Metrics page with its filters; what is the default is left out. */
+export function metricsHash(programme: string | null, days: number, more: Partial<Omit<MetricsRoute, "programme" | "days">> = {}): string {
+  const q = new URLSearchParams();
+  if (programme !== null) {
+    q.set("programme", programme);
+  }
+  if (days !== 7) {
+    q.set("days", String(days));
+  }
+  if (more.tab !== undefined && more.tab !== "overview") {
+    q.set("tab", more.tab);
+  }
+  if (more.compare === true) {
+    q.set("compare", "1");
+  }
+  for (const key of ["provider", "group", "thread", "day", "baseline"] as const) {
+    const v = more[key];
+    if (v !== undefined && v !== null) {
+      q.set(key, v);
+    }
+  }
+  const text = q.toString();
+  return text === "" ? "#/metrics" : `#/metrics?${text}`;
 }

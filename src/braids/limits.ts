@@ -3,19 +3,44 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { percent } from "./percent.js";
+import { leftOf, percent, thresholdText } from "./percent.js";
 
 export type Verdict = "ok" | "pause" | "unknown";
 
-/** Thresholds (percent used) and times (minutes) from BRAID.md's `limits:` key. */
+/** Thresholds and times (minutes) from BRAID.md's `limits:` key. */
 export interface Limits {
+  /** The percent **left** at which agents hold. */
+  readonly sessionLeft: number;
+  readonly weeklyLeft: number;
+  /** The same thresholds as percent used (100 minus the left value), as `--json` has always given them. */
   readonly session: number;
   readonly weekly: number;
   readonly buffer: number;
   readonly stale: number;
+  /** The keys BRAID.md gives in the old form, a bare number of percent used. */
+  readonly oldForm: readonly ("session" | "weekly")[];
+  /** Minutes between two agents' resumes when a window reopens (the board's timer; 0108). */
+  readonly resumeGap: number;
+  /** `thread-items`: the T3 item count past which the board marks a coordinator or PM thread and asks for its hand-off (src/board/valve.ts). */
+  readonly threadItems: number;
+  /** `handoff-context`: the context size (tokens) at which an idle coordinator or PM thread with a warm prompt cache is asked for its hand-off. */
+  readonly handoffContext: number;
+  /** `handoff-idle`: minutes idle before that ask, below the prompt cache's 60-minute life. */
+  readonly handoffIdle: number;
+  /** `border-reset-context`: the context size (tokens) above which a coordinator resets its context at a strand or wave border (the hand-off reference). */
+  readonly borderResetContext: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { session: 90, weekly: 90, buffer: 5, stale: 10 };
+export const DEFAULT_LIMITS: Limits = { sessionLeft: 10, weeklyLeft: 10, session: 90, weekly: 90, buffer: 5, stale: 10, resumeGap: 3, threadItems: 3000, handoffContext: 300_000, handoffIdle: 45, borderResetContext: 140_000, oldForm: [] };
+
+/** The one line `braid limits` prints for the old form; null when BRAID.md uses none. */
+export function oldFormNote(limits: Limits): string | null {
+  if (limits.oldForm.length === 0) {
+    return null;
+  }
+  const write = limits.oldForm.map((k) => `${k}: ${thresholdText(limits[`${k}Left`])}% left`).join(" and ");
+  return `note: BRAID.md limits uses the old form (percent used), read as percent left; write instead: ${write}`;
+}
 
 /** Models billed under Cursor's "Cursor Models" (auto) pool; every other Cursor model is billed under "Other Models" (API). */
 const CURSOR_POOL = /grok|composer|auto/;
@@ -77,39 +102,67 @@ function block(front: string, key: string): { inline: string; lines: string[] } 
 
 const unquote = (v: string) => v.replace(/^(["'])(.*)\1$/, "$2");
 
+interface Rule {
+  readonly field: keyof Limits;
+  readonly min: number;
+  readonly max: number;
+  readonly whole?: boolean;
+  readonly what: string;
+}
+
+/** The `limits:` keys as BRAID.md spells them, and their ranges. */
+const RULES: Readonly<Record<string, Rule>> = {
+  session: { field: "session", min: 1, max: 100, what: "the percent left at which agents hold, `0% left` to `99% left` (or, in the old form, percent used from 1 to 100)" },
+  weekly: { field: "weekly", min: 1, max: 100, what: "the percent left at which agents hold, `0% left` to `99% left` (or, in the old form, percent used from 1 to 100)" },
+  buffer: { field: "buffer", min: 0, max: Infinity, what: "minutes, 0 or more" },
+  stale: { field: "stale", min: 1, max: Infinity, what: "minutes, 1 or more" },
+  resumeGap: { field: "resumeGap", min: 0, max: Infinity, what: "minutes, 0 or more" },
+  "thread-items": { field: "threadItems", min: 100, max: Infinity, whole: true, what: "a whole number of T3 items, 100 or more" },
+  "handoff-context": { field: "handoffContext", min: 1000, max: Infinity, whole: true, what: "a whole number of tokens, 1000 or more" },
+  // Below the prompt cache's 60-minute life: the ask must land while the cache is warm.
+  "handoff-idle": { field: "handoffIdle", min: 1, max: 59, what: "minutes from 1 to 59" },
+  "border-reset-context": { field: "borderResetContext", min: 1000, max: Infinity, whole: true, what: "a whole number of tokens, 1000 or more" },
+};
+const KEYS = Object.keys(RULES).join(", ");
+
 /** The `limits:` key of BRAID.md; absent or partial keys use the defaults, an invalid value is an error naming the key. */
 export function readLimits(root: string): Limits {
   const found = block(frontMatter(root), "limits");
-  const result = { ...DEFAULT_LIMITS };
+  const result = { ...DEFAULT_LIMITS, oldForm: [] as ("session" | "weekly")[] };
   if (found === null) {
     return result;
   }
   if (found.inline !== "") {
-    throw new LimitsError(`BRAID.md: limits must be a nested key with session, weekly, buffer and stale; got: ${found.inline}`);
+    throw new LimitsError(`BRAID.md: limits must be a nested key with ${KEYS}; got: ${found.inline}`);
   }
-  const rules: Record<keyof Limits, { min: number; max: number; what: string }> = {
-    session: { min: 1, max: 100, what: "a percentage from 1 to 100" },
-    weekly: { min: 1, max: 100, what: "a percentage from 1 to 100" },
-    buffer: { min: 0, max: Infinity, what: "minutes, 0 or more" },
-    stale: { min: 1, max: Infinity, what: "minutes, 1 or more" },
-  };
-  const mutable: Record<string, number> = result;
+  const mutable: Record<string, number | readonly string[]> = result;
   for (const line of found.lines) {
     if (line.trim() === "" || /^\s*#/.test(line)) {
       continue;
     }
     const m = /^[ \t]+([A-Za-z_][\w-]*):[ \t]*(.*?)[ \t]*$/.exec(line);
     const key = m?.[1] ?? "";
-    if (!Object.hasOwn(rules, key)) {
-      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (session, weekly, buffer, stale)`);
+    if (!Object.hasOwn(RULES, key)) {
+      throw new LimitsError(`BRAID.md: limits.${key === "" ? line.trim() : key} is not a limits key (${KEYS})`);
     }
     const raw = unquote((m?.[2] ?? "").replace(/[ \t]+#.*$/, ""));
-    const rule = rules[key as keyof Limits];
-    const value = raw === "" ? Number.NaN : Number(raw);
-    if (!Number.isFinite(value) || value < rule.min || value > rule.max) {
+    const rule = RULES[key] as Rule;
+    // `3% left` or `3 left`: the new form of a threshold. A bare number keeps its old meaning, percent used.
+    const thresholdKey = key === "session" || key === "weekly";
+    const left = thresholdKey ? /^(\d+(?:\.\d+)?)[ 	]*%?[ 	]*left$/.exec(raw)?.[1] : undefined;
+    const value = left !== undefined ? Number(left) : raw === "" ? Number.NaN : Number(raw);
+    const [min, max] = left !== undefined ? [0, 99] : [rule.min, rule.max];
+    if (!Number.isFinite(value) || value < min || value > max || (left === undefined && rule.whole === true && !Number.isInteger(value))) {
       throw new LimitsError(`BRAID.md: limits.${key} must be ${rule.what}; got: ${raw === "" ? "nothing" : raw}`);
     }
-    mutable[key] = value;
+    if (thresholdKey) {
+      const name = key as "session" | "weekly";
+      result[name] = left !== undefined ? leftOf(value) : value;
+      result[`${name}Left`] = left !== undefined ? value : leftOf(value);
+      result.oldForm = [...result.oldForm.filter((k) => k !== name), ...(left !== undefined ? [] : [name])];
+      continue;
+    }
+    mutable[rule.field] = value;
   }
   return result;
 }
@@ -204,11 +257,16 @@ export interface WindowReading {
   readonly label: string;
   /** Usage after the reading rules: 0 once `resetsAt` is past. */
   readonly usedPercent: number;
+  /** The threshold as percent used. */
   readonly threshold: number;
+  /** What is left of the window (100 minus `usedPercent`), and the percent left at which agents hold. */
+  readonly leftPercent: number;
+  readonly thresholdLeft: number;
   /** `null`: the provider shows no reset for this window. */
   readonly resetsAt: string | null;
   /** True when `resetsAt` is past, so the cached usage was replaced by 0. */
   readonly reset: boolean;
+  /** The percent left is at or below the threshold. */
   readonly over: boolean;
 }
 
@@ -222,7 +280,7 @@ export interface ProviderReading {
   readonly reason: string | null;
   readonly checkedAt: string | null;
   readonly windows: readonly WindowReading[];
-  /** For `pause`: the window with the latest reset among those over their threshold. */
+  /** For `pause`: the window with the latest reset among those down to their threshold. */
   readonly pauseWindow: string | null;
   /** For `pause`: that window's `resetsAt` plus the buffer, as ISO UTC. */
   readonly resumeAt: string | null;
@@ -337,7 +395,9 @@ function readUsage(caches: string, instanceId: string, lines: readonly ModelLine
       const usedPercent = reset ? 0 : w.usedPercent;
       const kind = w.kind === "weekly" ? "weekly" : "session";
       const threshold = limits[kind];
-      return { id: w.id, kind, label: w.label, usedPercent, threshold, resetsAt: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString(), reset, over: usedPercent >= threshold };
+      const leftPercent = leftOf(usedPercent);
+      const thresholdLeft = limits[`${kind}Left`];
+      return { id: w.id, kind, label: w.label, usedPercent, threshold, leftPercent, thresholdLeft, resetsAt: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString(), reset, over: leftPercent <= thresholdLeft };
     });
   const over = windows.filter((w) => w.over);
   if (over.length === 0) {
@@ -357,7 +417,7 @@ function readUsage(caches: string, instanceId: string, lines: readonly ModelLine
   });
   if (timed.length === 0) {
     const w = over[0] as WindowReading;
-    return unknownReading(instanceId, roles, models, `${w.label} (${w.id}) is at ${percent(w.usedPercent)}% but shows no reset time`, checkedAt);
+    return unknownReading(instanceId, roles, models, `${w.label} (${w.id}) has ${percent(w.leftPercent)}% left but shows no reset time`, checkedAt);
   }
   const latest = timed.reduce((a, b) => (b.at > a.at ? b : a));
   const resumeAt = new Date(latest.at + limits.buffer * 60000).toISOString();
@@ -366,7 +426,7 @@ function readUsage(caches: string, instanceId: string, lines: readonly ModelLine
     roles,
     models,
     verdict: "pause",
-    reason: `${latest.w.label} (${latest.w.id}) is at ${percent(latest.w.usedPercent)}%, threshold ${latest.w.threshold}%`,
+    reason: `${latest.w.label} (${latest.w.id}) has ${percent(latest.w.leftPercent)}% left, holds at ${thresholdText(latest.w.thresholdLeft)}% left`,
     checkedAt,
     windows,
     pauseWindow: latest.w.id,

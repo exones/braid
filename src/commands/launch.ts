@@ -3,10 +3,14 @@
 // records the child `delegate_task` returned. It prints; it never calls T3 to launch.
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
-import type { ChildRole } from "../braids/reviews.js";
+import { gitSync } from "../braids/gitio.js";
+import { liftQueue } from "../braids/requests.js";
+import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
+import { planRuns } from "../braids/sprinters.js";
+import { readPlansSync } from "../board/plans.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { normaliseId, UsageError } from "./braids.js";
+import { live, normaliseId, UsageError } from "./braids.js";
 import { read, type Sources } from "./coordinate.js";
 import { view } from "./done.js";
 import { find, parse, str } from "./edit.js";
@@ -14,15 +18,23 @@ import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
 import type { T3Runner } from "../board/t3.js";
 import { startBranch, target } from "./start.js";
+import { programmeOf, recordThread } from "../trace/record.js";
+import { traceRole, type ThreadRow } from "../trace/threads.js";
 
-const USAGE = "usage: braid launch <id> --role worker|review|research [--thread <coordinator thread id>] [--pr <n>] [--focus <text>] [--question <text>] | braid launch <id> --role <role> --child <thread id>";
+const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>] [--focus <text>] [--question <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
 
 /** The role's key in BRAID.md `models`, its `delegate_task` role, isolation, title role and skill. */
 const ROLES = {
   worker: { models: "worker", task: "implementation", isolation: "worktree", title: "worker", skill: "braid-worker" },
   review: { models: "reviewer", task: "review", isolation: "worktree", title: "review", skill: "braid-reviewer" },
   research: { models: "researcher", task: "research", isolation: "shared", title: "research", skill: "braid-researcher" },
+  // A fast-lane sprinter: a subagent of the PM on the coordinator's model (`models.sprinter` when BRAID.md has one), holding no branch (its worker does).
+  sprinter: { models: "coordinator", task: "implementation", isolation: "shared", title: "sprinter", skill: "braid" },
 } as const;
+
+/** The most fast-lane fixes in flight under one PM thread. */
+export const FAST_LANE_CAP = 3;
+const FAST_REFERENCE = ".agents/skills/braid/references/fast-lane.md";
 
 export interface LaunchOptions {
   /** The provider caches folder, as `braid limits` reads it. */
@@ -31,6 +43,8 @@ export interface LaunchOptions {
   readonly src?: Sources;
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
+  /** Where `trace.json` is read (default `~/.braid`). */
+  readonly traceHome?: string;
 }
 
 export interface LaunchResult {
@@ -55,7 +69,14 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   const r = ROLES[role as ChildRole];
   const child = str(values, "child");
   if (child !== undefined) {
-    return { stdout: await recordChild(root, itemId(root, positionals[0], "braid launch"), child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }) }), stderr: "", code: 0 };
+    const pmThread = role === "sprinter" ? str(values, "thread") : undefined;
+    if (role === "sprinter" && (pmThread === undefined || pmThread === "")) {
+      throw new UsageError("braid launch --role sprinter --child needs --thread <the PM's thread id> (the cap counts by it); nothing was recorded");
+    }
+    const childId = itemId(root, positionals[0], "braid launch");
+    const stdout = await recordChild(root, childId, child, role as ChildRole, false, { ...(opts.now === undefined ? {} : { now: opts.now }), ...(opts.t3 === undefined ? {} : { t3: opts.t3 }), ...(pmThread === undefined ? {} : { pmThread }) });
+    recordThread(() => launchedRow(root, childId, child, role as ChildRole, (opts.now ?? (() => new Date()))()), opts.traceHome);
+    return { stdout, stderr: "", code: 0 };
   }
 
   const id = normaliseId(positionals[0] ?? "");
@@ -63,19 +84,28 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   const item = find(loadKnownBraids(root, number), id, "braid launch").item;
   const label = (key: string) => item.brief.labels.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1) ?? null;
 
+  // The fast lane: a story braid labelled `sprinter`, tier S, launched under a PM's thread, at most three in flight under it.
+  let warning = "";
+  if (role === "sprinter") {
+    fastLaneCheck(root, id, item.brief.labels, item.brief.title, str(values, "thread"), opts.gh ?? runGh);
+    checkedOutCheck(root, id);
+    warning = programmeWarning(root, str(values, "thread") ?? "");
+  }
+  const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
+
   // 1. The limits check for the role's model.
-  const checked = limitsCommand(root, ["--role", r.models, ...(label("tier") === null ? [] : ["--tier", label("tier") ?? ""]), ...(label("kind") === null ? [] : ["--kind", label("kind") ?? ""])], { ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.now === undefined ? {} : { now: opts.now() }) });
+  const checked = limitsCommand(root, ["--role", modelsKey, ...(label("tier") === null ? [] : ["--tier", label("tier") ?? ""]), ...(label("kind") === null ? [] : ["--kind", label("kind") ?? ""])], { ...(opts.caches === undefined ? {} : { caches: opts.caches }), ...(opts.now === undefined ? {} : { now: opts.now() }) });
   if (checked.code === PAUSE_EXIT) {
     return { stdout: "", stderr: `${checked.stdout}nothing was started: the provider is paused\n`, code: PAUSE_EXIT };
   }
   let line: ModelLine[];
   try {
-    line = roleLines(readModelLines(root), r.models, label("tier"), label("kind"));
+    line = roleLines(readModelLines(root), modelsKey, label("tier"), label("kind"));
   } catch (error) {
     throw error instanceof LimitsError ? new UsageError(error.message) : error;
   }
   if (line.length !== 1 || line[0]?.model == null) {
-    throw new UsageError(`BRAID.md models.${r.models} gives ${line.length} lines for ${id}; give the item a tier:<S|M|L> or kind:<kind> label (or one plain model line)`);
+    throw new UsageError(`BRAID.md models.${modelsKey} gives ${line.length} lines for ${id}; give the item a tier:<S|M|L> or kind:<kind> label (or one plain model line)`);
   }
   const model = line[0];
   const thread = str(values, "thread") ?? null;
@@ -110,11 +140,21 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
     ].join("\n");
+  } else if (role === "sprinter") {
+    task = [
+      `You are the sprinter for ${id}, a fast-lane fix. Use the ${r.skill} skill and ${FAST_REFERENCE}.`,
+      `Brief: \`braid view ${id}\`. The PM's thread: ${thread ?? ""}. Launch the worker and the reviewer with \`braid launch\`, wait for CI, and report ready to merge to the PM; the merge stays the user's.`,
+    ].join("\n");
   } else {
     task = [
       `You are a braid researcher for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `Question: ${need("--question <text>", str(values, "question"))}. Decision it feeds: the plan of ${id}. Time box: 20 minutes. Source ids start at S1.`,
     ].join("\n");
+  }
+
+  // An item that measures or compares (its own `experiment` label) has its worker and reviewer load braid-experimenter too.
+  if (role !== "research" && item.brief.labels.includes("experiment")) {
+    task += "\nAlso use the braid-experimenter skill (sibling folder): this item measures or compares.";
   }
 
   const input = {
@@ -125,5 +165,98 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     target: { providerInstanceId: model.instanceId, model: model.model, options: model.options },
     task,
   };
-  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: "", code: 0 };
+  // The go has come (0145): the braid's open queue is lifted where the launch happens, so nobody has a step to forget.
+  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}`, code: 0 };
+}
+
+/** Lifts braid `number`'s open queue for a launch; what it lifted, or why it couldn't, as a line for standard error. */
+function liftOnLaunch(root: string, number: string, role: string, id: string, now: (() => Date) | undefined): string {
+  try {
+    const out = liftQueue(root, number, "coordinator", `launched ${role} ${id}`, (now ?? (() => new Date()))());
+    return `${out.lifted.length === 0 ? "" : `lifted the queue of ${number}: ${out.lifted.join(", ")}\n`}${out.warning === null ? "" : `warning: ${out.warning}\n`}`;
+  } catch (error) {
+    return `warning: the queue of ${number} couldn't be lifted (${error instanceof Error ? error.message : String(error)}); run braid queue ${number} --lift\n`;
+  }
+}
+
+/**
+ * A sprinter's worker switches T3's checkout to the story's branch, which git refuses while another worktree has it checked out
+ * (idea 2026-12-06-fn1w): the launch is refused first, naming the folder.
+ */
+function checkedOutCheck(root: string, id: string): void {
+  const r = gitSync(root, ["worktree", "list", "--porcelain"]);
+  if (r.status !== 0) {
+    return;
+  }
+  const story = new RegExp(`^braid/${id}-[^/]+$`);
+  for (const block of r.stdout.split(/\r?\n\r?\n/)) {
+    const folder = /^worktree (.*)$/m.exec(block)?.[1]?.trim();
+    const branch = /^branch refs\/heads\/(.*)$/m.exec(block)?.[1]?.trim();
+    if (folder !== undefined && branch !== undefined && story.test(branch)) {
+      throw new UsageError(
+        `braid launch --role sprinter: ${branch} is checked out in ${folder}, so the sprinter's worker can't switch to it; push it and free it first (git worktree remove "${folder}", or git -C "${folder}" switch --detach); nothing was started`,
+      );
+    }
+  }
+}
+
+/** The warning when no running programme's plan names the PM thread: the board then ties the sprinter to no programme (0134). */
+function programmeWarning(root: string, thread: string): string {
+  const named = readPlansSync(root).some((p) => planRuns(p.plan) && p.plan.thread === thread);
+  return named ? "" : `warning: no running programme has the PM thread ${thread} in its plan, so the board ties this sprinter to none\n`;
+}
+
+/** The fast lane's refusals: the item is a tier S `sprinter` story, `--thread` (the PM's) is given, and fewer than three fast-lane fixes are in flight under that PM. */
+function fastLaneCheck(root: string, id: string, labels: readonly string[], title: string, thread: string | undefined, gh: GhRunner): void {
+  const has = (l: string) => labels.includes(l);
+  if (id.includes("/") || !has("kind:story") || !has("tier:S") || !has("sprinter")) {
+    throw new UsageError(`braid launch --role sprinter: ${id} (${title}) is no sprinter item: it must be a story braid labelled kind:story, tier:S and sprinter (not fast, the label is renamed); nothing was started`);
+  }
+  if (thread === undefined || thread === "") {
+    throw new UsageError(`braid launch --role sprinter needs --thread <the PM's thread id>; nothing was started`);
+  }
+  // Done as every reader sees it: the record, the merged PR and the stored status (`live`), not the stored status alone.
+  const braids = live(root, loadKnownBraids(root), gh);
+  const inFlight = [
+    ...new Set(
+      loadReviews(root)
+        .filter((r) => childRole(r) === "sprinter" && r.pm === thread && r.id !== id)
+        .map((r) => r.id),
+    ),
+  ].filter((fixId) => braids.find((b) => b.number === fixId)?.brief.status !== "Done");
+  if (inFlight.length >= FAST_LANE_CAP) {
+    throw new UsageError(`braid launch --role sprinter: ${FAST_LANE_CAP} fast-lane fixes are already in flight under this PM (${inFlight.join(", ")}); finish one (merged, or Done) before starting ${id}; nothing was started`);
+  }
+}
+
+/** The trace row of a launched child (0132/A): its item, role, and the provider, model and settings BRAID.md gives that role for the item's tier and kind. */
+function launchedRow(root: string, id: string, thread: string, role: ChildRole, at: Date): ThreadRow {
+  const [number = "", letter = null] = id.split("/");
+  const item = find(loadKnownBraids(root, number), id, "braid launch").item;
+  const label = (key: string) => item.brief.labels.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1) ?? null;
+  const r = ROLES[role];
+  let model: ModelLine | null = null;
+  try {
+    const lines = readModelLines(root);
+    const key = role === "sprinter" && lines.some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
+    const found = roleLines(lines, key, label("tier"), label("kind"));
+    model = found.length === 1 ? (found[0] ?? null) : null;
+  } catch {
+    model = null;
+  }
+  const repo = titleRepoName(root);
+  return {
+    thread,
+    project: repo,
+    programme: programmeOf(root, number),
+    braid: number,
+    strand: letter,
+    role: traceRole(r.title),
+    provider: model?.instanceId ?? null,
+    model: model?.model ?? null,
+    settings: model === null ? null : JSON.stringify(model.options),
+    title: threadTitle(repo, id, r.title, item.brief.title),
+    tied: "launch",
+    at: at.getTime(),
+  };
 }

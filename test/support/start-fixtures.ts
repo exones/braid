@@ -1,10 +1,12 @@
+import "./git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo, retargetOrigin } from "./git-setup.ts";
 
 // Fixtures shared by start.test.ts and start-clean.test.ts. Each test file runs in its own process,
 // so each gets its own scratch folder (removed after its tests).
@@ -36,11 +38,28 @@ export const src = (prs: object[] = []) => ({
 });
 
 let n = 0;
+const templates = new Map<boolean, string>();
+
 /** A repository named `proj` with a bare local remote; braid 0001 has strands A (Done), B (ready), C (blocked by B) and a braid branch, else a story 0002. */
 export function repo(withStrands = true): { root: string; env: Record<string, string>; wt: string } {
   const base = join(scratch, `t${++n}`);
   const root = join(base, "proj");
   const wt = join(base, "wt");
+  // Made once per shape, then copied: making it takes about 15 git processes.
+  let template = templates.get(withStrands);
+  if (template === undefined) {
+    template = join(scratch, `template-${withStrands}`);
+    buildRepo(template, withStrands);
+    templates.set(withStrands, template);
+  }
+  cpSync(template, base, { recursive: true });
+  retargetOrigin(root, join(base, "remote.git"));
+  return { root, env: { BRAID_WORKTREES_DIR: wt }, wt };
+}
+
+/** Makes `proj` and its bare `remote.git` in `base`. */
+function buildRepo(base: string, withStrands: boolean): void {
+  const root = join(base, "proj");
   const put = (path: string, text: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
@@ -59,26 +78,24 @@ export function repo(withStrands = true): { root: string; env: Record<string, st
   mkdirSync(base, { recursive: true });
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", join(base, "remote.git"));
+  configureRepo(root, { user: ["t", "t@example.com"], origin: join(base, "remote.git") });
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "init");
-  git(root, "push", "-q", "origin", "main");
   if (withStrands) {
     git(root, "checkout", "-q", "-b", "braid/0001-alpha");
     git(root, "commit", "-q", "--allow-empty", "-m", "braid tip");
-    git(root, "push", "-q", "origin", "braid/0001-alpha");
+    git(root, "push", "-q", "origin", "main", "braid/0001-alpha");
     git(root, "checkout", "-q", "main");
     git(root, "commit", "-q", "--allow-empty", "-m", "main moves on");
+  } else {
+    git(root, "push", "-q", "origin", "main");
   }
-  return { root, env: { BRAID_WORKTREES_DIR: wt }, wt };
 }
 
 
 export const gone = (root: string, branch: string) => git(root, "branch", "--list", branch) === "";
 
-export const { agentsDirs } = (await load("../../dist/braids/worktree-folders.js")) as { agentsDirs: (root: string, env: Record<string, string>) => string[] };
+export const { agentsDir } = (await load("../../dist/braids/worktree-folders.js")) as { agentsDir: (root: string, env: Record<string, string>) => string };
 
 let homes = 0;
 /** Runs `body` with a project list in a scratch home (homedir() follows HOME and USERPROFILE). */

@@ -1,0 +1,8 @@
+n_per_side  P(no overlap by chance) = min two-sided p
+         2  0.33333
+         3  0.10000
+         4  0.02857
+         5  0.00794
+         6  0.00216
+         8  0.00016
+        10  0.00001

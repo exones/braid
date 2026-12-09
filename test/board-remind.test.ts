@@ -24,7 +24,7 @@ const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
 const codeOf = (out: string): string => `q-${/^(?:[a-z]+-[a-z]+-|q-)([a-z0-9]{4,})\b/.exec(out)?.[1] ?? assert.fail(`no code in: ${out}`)}`;
 const recordOf = (root: string, code: string): any => Rec.loadRecord(root).requests.find((r: any) => r.code === code);
 const nameOf = (root: string, code: string): string => Rec.handleOf(recordOf(root, code));
-const FIRST = "Gentle hourly reminder: I'm still waiting for you.";
+const FIRST = "Gentle reminder: I'm still waiting for you.";
 
 /** A wait of 0001 on 0002, opened at T0. */
 const waitOn2 = (root: string): string => codeOf(Cmd.askCommand(root, ["0001", "Can search ship before reports?", "--to", "0002", "--done-when", "braid:0002", "--thread", ASKER], { now: () => T0 }));
@@ -105,7 +105,7 @@ const warnings: string[] = [];
 const warn = (line: string) => void warnings.push(line);
 const reminded = (root: string, code: string) => recordOf(root, code).events.filter((e: any) => e.event === "reminded");
 
-test("the addressee is reminded an hour after the wait opened, then at most hourly, each recorded as reminded by the board", async () => {
+test("the addressee is reminded an hour after the wait opened, then 3 hours after that, each recorded as reminded by the board", async () => {
   const w = world();
   const code = waitOn2(w.root);
   const s = sender();
@@ -121,13 +121,14 @@ test("the addressee is reminded an hour after the wait opened, then at most hour
   assert.deepEqual(reminded(w.root, code), [{ event: "reminded", at: at(60).toISOString(), by: "board", text: "sent to the 0002 coordinator" }]);
   await step({ root: w.root, good: g }, at(100), warn);
   await reminder(s.t3)({ root: w.root, good: g }, at(110), warn);
-  assert.equal(s.sent.length, 1, "within the hour nothing more, also from a restarted board");
-  await step({ root: w.root, good: g }, at(121), warn);
+  await step({ root: w.root, good: g }, at(239), warn);
+  assert.equal(s.sent.length, 1, "within three hours nothing more, also from a restarted board");
+  await step({ root: w.root, good: g }, at(240), warn);
   assert.equal(s.sent.length, 2);
   assert.equal(reminded(w.root, code).length, 2);
 });
 
-test("not before the estimate; once it has passed, reminded hourly, the PM told once per estimate, a new estimate starts again", async () => {
+test("not before the estimate; once it has passed, reminded at growing gaps, the PM told once per estimate, a new estimate starts again", async () => {
   const w = world();
   const code = waitOn2(w.root);
   eta(w.root, [code, "3h", "after 0002/C"], at(10)); // expected at(190)
@@ -139,15 +140,15 @@ test("not before the estimate; once it has passed, reminded hourly, the PM told 
   await step({ root: w.root, good: g }, at(190), warn);
   const missed = clock(at(190).toISOString(), at(190));
   assert.deepEqual(s.sent.map((x) => x.thread), [PM, CO2]);
-  assert.equal(s.sent[0]?.text, `From the board: 0001 waits on braid 0002 (${nameOf(w.root, code)}: Can search ship before reports?) past its estimate ${missed}. The 0002 coordinator is reminded hourly. See braid requests ${nameOf(w.root, code)}.`);
+  assert.equal(s.sent[0]?.text, `From the board: 0001 waits on braid 0002 (${nameOf(w.root, code)}: Can search ship before reports?) past its estimate ${missed}. The 0002 coordinator keeps getting reminders. See braid requests ${nameOf(w.root, code)}.`);
   assert.match(s.sent[1]?.text ?? "", new RegExp(`Your estimate ${missed} has passed; set a new one: braid eta ${nameOf(w.root, code)} 2h 'why'\\.$`));
   assert.deepEqual(reminded(w.root, code).map((e: any) => [e.text, e.reason]), [["sent to the PM", `missed its estimate ${missed}`], ["sent to the 0002 coordinator", undefined]]);
-  await step({ root: w.root, good: g }, at(251), warn);
-  assert.deepEqual(s.sent.map((x) => x.thread), [PM, CO2, CO2], "the PM once; the coordinator hourly");
-  eta(w.root, [code, "1h"], at(260)); // expected at(320)
-  await step({ root: w.root, good: g }, at(319), warn);
+  await step({ root: w.root, good: g }, at(370), warn);
+  assert.deepEqual(s.sent.map((x) => x.thread), [PM, CO2, CO2], "the PM once; the coordinator again three hours later");
+  eta(w.root, [code, "1h"], at(380)); // expected at(440)
+  await step({ root: w.root, good: g }, at(439), warn);
   assert.equal(s.sent.length, 3);
-  await step({ root: w.root, good: g }, at(320), warn);
+  await step({ root: w.root, good: g }, at(440), warn);
   assert.deepEqual(s.sent.slice(3).map((x) => x.thread), [PM, CO2], "a second miss escalates again");
 });
 
@@ -170,7 +171,7 @@ test("a waited-on braid with no coordinator: the PM of a PM-run braid is reminde
 test("never a held or paused braid, asking or waited on, and never the user; a request to the PM reminds the PM", async () => {
   const w = world();
   waitOn2(w.root);
-  codeOf(Cmd.askCommand(w.root, ["0001/A", "Which rounding?", "--thread", ASKER], { now: () => T0 }));
+  codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which rounding?", "--thread", ASKER], { now: () => T0 }));
   const s = sender();
   await reminder(s.t3)({ root: w.root, good: good({ coordinators: { "0002": CO2 }, paused: ["0001"] }) }, at(200), warn);
   await reminder(s.t3)({ root: w.root, good: good({ coordinators: { "0002": CO2 }, paused: ["0002"] }) }, at(200), warn);
@@ -225,7 +226,7 @@ test("a wait past its estimate reads stalled at once, with the estimate; a new e
   for (const b of [braid(), braid(false)]) {
     const missed = model.toCard(b, GH, T3(), sig([wait({ eta: ago(20) })]));
     assert.deepEqual([missed.lane, missed.reason, missed.need?.text, missed.need?.since], ["Waiting", "stalled", `Stalled: waiting on braid 0002 past its estimate ${clock(ago(20), NOW)}`, ago(20)]);
-    assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(-30) })])).lane, "In Progress", "an estimate still to come");
+    assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(-30) })])).lane, "Queued", "an estimate still to come: queued on another braid (0145)");
     assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(20) })], {}, ["0007"])).reason, null, "held: no stall");
     assert.equal(model.toCard(b, GH, T3(), sig([wait({ eta: ago(20) })], {}, ["0002"])).reason, null, "the braid it waits on is held: no stall");
   }
@@ -251,14 +252,14 @@ test("a wait whose addressee is gone reads stalled after ten minutes, naming the
     const first = sig([wait()]);
     const firstCard = model.toCard(b, GH, T3(false), first);
     first.clock.settle(firstCard.alarms);
-    assert.equal(firstCard.lane, "In Progress", "not at once");
+    assert.equal(firstCard.lane, "Queued", "not at once: queued on another braid (0145)");
     assert.ok(Object.hasOwn(first.clock.seen(), "0007 wait stalled"), "its clock starts");
     const gone = model.toCard(b, GH, T3(false), sig([wait()], { "0007 wait stalled": 12 }));
     assert.deepEqual([gone.lane, gone.reason, gone.need?.text, gone.need?.since], ["Waiting", "stalled", "Stalled: waiting on braid 0002, whose coordinator is gone", ago(12)]);
     const back = sig([wait()], { "0007 wait stalled": 12 });
     const backCard = model.toCard(b, GH, T3(true), back);
     back.clock.settle(backCard.alarms);
-    assert.equal(backCard.lane, "In Progress", "a coordinator thread again");
+    assert.equal(backCard.lane, "Queued", "a coordinator thread again, idle: queued (0145)");
     assert.ok(!Object.hasOwn(back.clock.seen(), "0007 wait stalled"), "clock cleared");
     assert.equal(model.toCard(b, GH, T3(false, false), sig([wait()], { "0007 wait stalled": 12 })).reason, null, "T3 unread: can't be told");
   }
@@ -273,4 +274,56 @@ test("braid eta works through the CLI: sets the estimate on an open request", as
   assert.ok(r.stdout.startsWith(`${nameOf(w.root, code)} (0001, to braid 0002): expected by `), r.stdout);
   assert.match(r.stdout, /\(in 2h\)/);
   assert.ok(recordOf(w.root, code).eta, "the estimate is set");
+});
+
+test("the limit clash (0080/E): an addressee whose last run failed on a usage limit counts as paused and isn't reminded", async () => {
+  const w = world();
+  waitOn2(w.root);
+  const s = sender();
+  const g = good({ coordinators: { "0002": CO2 } });
+  const limited = { ...g, sig: { ...g.sig, failures: new Map([[CO2, { kind: "limit", short: "Usage limit", full: "You've hit your usage limit" }]]) } };
+  await reminder(s.t3)({ root: w.root, good: limited }, at(60), warn);
+  assert.equal(s.sent.length, 0, "only the resume reaches it");
+  const other = { ...g, sig: { ...g.sig, failures: new Map([[CO2, { kind: "provider", short: "Provider rate limit", full: "429" }]]) } };
+  await reminder(s.t3)({ root: w.root, good: other }, at(60), warn);
+  assert.equal(s.sent.length, 1, "a provider's 429 is not the account's limit: reminded as before");
+});
+
+// 0108: through the notice gate (src/board/notices.ts): the reminder goes at the refresh's flush and is recorded at the next ask;
+// a failed send reaches the sender (warned, nothing recorded) and is sent again, once.
+test("through the gate: the reminder is sent at the flush, recorded at the next refresh, once; a failed send is retried and recorded once", async () => {
+  const { noticeGate }: any = await load("../../dist/board/notices.js");
+  const w = world();
+  const code = waitOn2(w.root);
+  const sent: string[] = [];
+  let fail = 1;
+  const gate = noticeGate(
+    (_root: string, args: readonly string[], input?: string) => {
+      if (fail > 0) {
+        fail--;
+        return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
+      }
+      sent.push(`${args[2]}: ${input}`);
+      return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+    },
+    { flushAfterMs: 0 },
+  );
+  const step = reminder(gate.run);
+  const g = good({ coordinators: { "0002": CO2 } });
+  const run = async (m: number) => {
+    await step({ root: w.root, good: g }, at(m), warn);
+    await gate.flush(at(m));
+  };
+  await run(60);
+  assert.deepEqual([sent.length, reminded(w.root, code).length], [0, 0], "the first combined send failed: nothing sent, nothing recorded");
+  await run(61);
+  assert.equal(reminded(w.root, code).length, 0, "the sender was told of the failure and recorded nothing");
+  assert.ok(warnings.some((l) => l.includes("the reminder of") && l.includes("t3 is not running")), "warned");
+  await run(62);
+  assert.equal(sent.length, 1, "sent once");
+  assert.ok(sent[0]?.startsWith(`${CO2}: ${FIRST}`));
+  await run(63);
+  assert.equal(reminded(w.root, code).length, 1, "recorded once, after the message went");
+  await run(64);
+  assert.deepEqual([sent.length, reminded(w.root, code).length], [1, 1]);
 });

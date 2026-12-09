@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { locked, mainCheckout } from "./requests.js";
 
 /** What the recorded child does for the item; a record without one is a reviewer's. */
-export type ChildRole = "worker" | "review" | "research";
+export type ChildRole = "worker" | "review" | "research" | "sprinter";
 
 export interface ReviewRecord {
   /** The item: `0015` or `0015/C`. */
@@ -23,6 +23,8 @@ export interface ReviewRecord {
   readonly kept?: { readonly folder: string; readonly why: string };
   /** The child's role; missing in older records, which read as `review`. */
   readonly role?: ChildRole;
+  /** A sprinter's PM thread (`braid launch --role sprinter --thread <pm>`), which the cap of three fast-lane fixes in flight counts by. */
+  readonly pm?: string;
 }
 
 /** The record's role, `review` when it has none. */
@@ -68,7 +70,7 @@ export function loadReviews(root: string): ReviewRecord[] {
 }
 
 /** Records a child thread of the item (a reviewer, worker or researcher); the same thread twice is kept once, at the time of the latest call, which makes the board ask T3 about a finished one again (a checker keeps its first time: its 24 h cap counts from it). A PM's checker (`pm/<slug>`) replaces the item's older record: the PM has one checker at a time (0071/E, ozjp). */
-export function recordReview(root: string, id: string, thread: string, at: string = new Date().toISOString(), where: { folder: string; branch: string | null } | { kept: { folder: string; why: string } } | null = null, role: ChildRole = "review"): boolean {
+export function recordReview(root: string, id: string, thread: string, at: string = new Date().toISOString(), where: { folder: string; branch: string | null } | { kept: { folder: string; why: string } } | null = null, role: ChildRole = "review", pm: string | null = null): boolean {
   let added = false;
   update(reviewsFile(root), (list) => {
     const same = list.find((r) => r.thread === thread && r.id === id);
@@ -77,7 +79,7 @@ export function recordReview(root: string, id: string, thread: string, at: strin
       return id.startsWith("pm/") ? null : list.map((r) => (r === same ? { ...r, at } : r));
     }
     const kept = id.startsWith("pm/") ? list.filter((r) => r.id !== id) : list;
-    return [...kept, { id, thread, at, ...(role === "review" ? {} : { role }), ...where }];
+    return [...kept, { id, thread, at, ...(role === "review" ? {} : { role }), ...(pm === null ? {} : { pm }), ...where }];
   });
   return added;
 }

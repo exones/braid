@@ -1,8 +1,8 @@
 // `braid limits [<instanceId>] [--role <role> [--tier <T>] [--kind <kind>]] [--json]`: may an agent be launched on a provider?
 // Reads T3's provider caches only. Exit 0 for ok and unknown, PAUSE_EXIT when any listed provider says pause.
 import { join } from "node:path";
-import { LimitsError, readLimits, readModelLines, readProviders, roleLines, t3Home, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
-import { percent } from "../braids/percent.js";
+import { LimitsError, oldFormNote, readLimits, readModelLines, readProviders, roleLines, t3Home, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
+import { percent, thresholdText } from "../braids/percent.js";
 import { parse, str } from "./edit.js";
 import { UsageError } from "./braids.js";
 
@@ -19,8 +19,8 @@ export function localTime(iso: string): string {
 }
 
 function windowLine(w: WindowReading): string {
-  const used = `${percent(w.usedPercent)}%${w.reset ? " (reset)" : ""}`;
-  return `  ${w.label} (${w.id})`.padEnd(34) + `${used.padStart(12)} of ${String(w.threshold).padStart(3)}%   ${w.resetsAt === null ? "no reset shown" : `resets ${localTime(w.resetsAt)}`}${w.over ? "   OVER" : ""}`;
+  const left = `${percent(w.leftPercent)}% left${w.reset ? " (reset)" : ""}`;
+  return `  ${w.label} (${w.id})`.padEnd(34) + ` ${left.padEnd(16)} holds at ${thresholdText(w.thresholdLeft).padStart(2)}% left   ${w.resetsAt === null ? "no reset shown" : `resets ${localTime(w.resetsAt)}`}${w.over ? "   HOLDS" : ""}`;
 }
 
 function block(r: ProviderReading): string {
@@ -78,7 +78,10 @@ export function limitsCommand(root: string, args: readonly string[], options: Li
     }
     const readings = readProviders(options.caches ?? join(t3Home(), "caches"), lines, limits, options.now ?? new Date());
     const pausing = readings.some((r) => r.verdict === "pause");
-    const stdout = values.json === true ? `${JSON.stringify({ limits, providers: readings }, null, 2)}\n` : `${readings.map(block).join("\n\n")}\n`;
+    const note = oldFormNote(limits);
+    const stdout = values.json === true
+      ? `${JSON.stringify({ limits, providers: readings, ...(note === null ? {} : { note }) }, null, 2)}\n`
+      : `${[...readings.map(block), ...(note === null ? [] : [note])].join("\n\n")}\n`;
     return { stdout, stderr: "", code: pausing ? PAUSE_EXIT : 0 };
   } catch (error) {
     if (error instanceof LimitsError) {

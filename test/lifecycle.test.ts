@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 // 0075/B: lifecycle events on the record branch (`lifecycle/<item>.json` on braid-requests) and the one status function.
 
@@ -54,9 +56,7 @@ function clones(n: number): { remote: string; roots: string[] } {
   const roots = Array.from({ length: n }, (_, i) => {
     const root = join(base, `c${i}`);
     git(base, "init", "-q", "-b", "main", root);
-    git(root, "config", "user.email", "t@example.com");
-    git(root, "config", "user.name", "t");
-    git(root, "remote", "add", "origin", remote);
+    configureRepo(root, { user: ["t", "t@example.com"], origin: remote });
     git(root, "commit", "-q", "--allow-empty", "-m", "init");
     return root;
   });

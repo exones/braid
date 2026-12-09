@@ -1,6 +1,7 @@
 // The combined board of several projects (docs/board.md, "Several projects"): each project's lanes are derived
 // as for one project; combining only tags each card with its project and merges them in list order.
 import type { Problem } from "../braids/readiness.js";
+import type { HoldAllView } from "./holdall.js";
 import type { Github } from "./github.js";
 import type { InboxData } from "./inbox.js";
 import { LANES, type BoardData, type BraidCard, type Lane } from "./model.js";
@@ -9,6 +10,7 @@ import type { Programme } from "./programme.js";
 import { mergeLimits, type LimitsView } from "./limits.js";
 import { rankQuestions } from "./question-list.js";
 import type { Decided, Question } from "./questions.js";
+import type { SignInView } from "../t3/words.js";
 
 /** What the board knows about one served project, besides its cards. */
 export interface ProjectInfo {
@@ -20,6 +22,8 @@ export interface ProjectInfo {
   readonly counts: Readonly<Record<Lane, number>>;
   /** What stops the project from working as a braid project; empty when nothing does. */
   readonly problems: readonly Problem[];
+  /** Warnings that leave the project ready (the Claude wait settings); empty when none. */
+  readonly warnings: readonly string[];
   readonly github: Github["status"] | null;
   readonly t3: T3["status"] | null;
   /** When the snapshot shown was read (ISO time); null when no read succeeded yet. */
@@ -32,6 +36,8 @@ export interface ProjectInfo {
   readonly inbox: InboxData | null;
   /** Why its `.braid/pauses.json` was read as no pauses; null when it read cleanly, is missing, or there is no snapshot. */
   readonly pausesNote: string | null;
+  /** Hold all of the project (0086/F); null with no snapshot. */
+  readonly holdAll: HoldAllView | null;
 }
 
 /** A card of the combined board: the project's own card, tagged with the project's name. */
@@ -63,6 +69,8 @@ export interface AllBoard {
   readonly missing: readonly string[];
   /** The providers' limits of those projects as one list (a provider spans projects); null when none was read. */
   readonly limits: LimitsView | null;
+  /** The board's T3 sign-in (docs/board.md, "T3 sign-in"), added by the server; null or absent: the board has none. Never the token. */
+  readonly t3SignIn?: SignInView | null;
 }
 
 /** One project as the server holds it: its name, its last good board (or none) and how its reads went. */
@@ -86,6 +94,7 @@ export function projectInfo(held: Held, now: number = Date.now()): ProjectInfo {
     repo: held.board?.repo ?? held.repo,
     counts,
     problems: held.board?.problems ?? held.problems,
+    warnings: held.board?.warnings ?? [],
     github: held.board?.github ?? null,
     t3: held.board?.t3 ?? null,
     readAt: held.readAt === null ? null : new Date(held.readAt).toISOString(),
@@ -93,6 +102,7 @@ export function projectInfo(held: Held, now: number = Date.now()): ProjectInfo {
     failure: held.failure,
     inbox: held.board?.inbox ?? null,
     pausesNote: held.board?.pausesNote ?? null,
+    holdAll: held.board?.holdAll ?? null,
   };
 }
 

@@ -11,3 +11,16 @@ export function Md({ text, empty }: { text: string | null; empty: string }) {
     </div>
   );
 }
+
+/** A request's context where the board shows it (a card, the details, the programme's panel), the forward's note beside it. */
+export function ContextBox({ text, note }: { text: string | null | undefined; note?: string | null | undefined }) {
+  if (text === null || text === undefined) {
+    return null;
+  }
+  return (
+    <div className="my-1 max-h-40 overflow-y-auto break-words rounded border border-slate-200 bg-white px-1.5 py-1 text-[12px] font-normal text-slate-700">
+      <Md text={text} empty="" />
+      {note !== null && note !== undefined && <div className="mt-1 text-[11px] text-slate-500">The PM's note: {note}</div>}
+    </div>
+  );
+}

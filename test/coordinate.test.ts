@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-coordinate-"));
 // braid's worktrees are `<worktrees>/<repo>/<NNNN>[-<L>]`: that is where a worker of an item lives.
@@ -58,8 +60,7 @@ function repo(strands: Strand[], ci = "[verify (ubuntu-latest), verify (windows-
     put(`braids/0001-a/${s.letter}-s/brief.md`, brief(`0001/${s.letter}`, s.status, deps, `order: ${s.order}\n`, s.labels));
   }
   git(root, "init", "-q", "-b", "main");
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
+  configureRepo(root, { user: ["t", "t@example.com"] });
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "init");
   return root;
@@ -137,7 +138,7 @@ test("next skips a strand with an open PR, a pushed branch or an Outline, and sa
   git(root, "update-ref", "refs/remotes/origin/braid/0001/B-s", git(root, "rev-parse", "HEAD"));
   const out = await nextCommand(root, ["1"], src([pr(9, "braid/0001/A-s", [])]));
   assert.match(out, /^none ready in 0001:\n/);
-  assert.match(out, /0001\/A: PR #9 is open \(Working\)/);
+  assert.match(out, /0001\/A: PR #9 is open \(To Do\)/);
   assert.match(out, /0001\/B: branch already pushed/);
   assert.match(out, /0001\/C: blocked by 0001\/B/);
   assert.match(out, /0001\/D: Outline/);
@@ -224,10 +225,10 @@ test("status prints the request's text and age under its item, as the board show
   const out = await statusCommand(root, ["1"], src());
   const lines = out.split("\n");
   assert.match(lines[0] ?? "", /^0001 {2}In Progress {2}Needs You \(plan\) /); // the braid's own request first on a tie
-  assert.equal(lines[1], "    Approve the plan: 2 strands (asked 20 min ago)");
+  assert.match(lines[1] ?? "", /^ {4}[a-z]+-[a-z]+-[a-z0-9]{4} {2}Approve the plan: 2 strands \(asked 20 min ago\)$/); // its name first
   const b = lines.findIndex((l) => l.includes("0001/B"));
   assert.match(lines[b] ?? "", /^ {2}0001\/B {2}To Do {2}Needs You \(question\) /);
-  assert.equal(lines[b + 1], "      Which date format, ISO or local? (asked 35 min ago)");
+  assert.match(lines[b + 1] ?? "", /^ {6}[a-z]+-[a-z]+-[a-z0-9]{4} {2}Which date format, ISO or local\? \(asked 35 min ago\)$/);
 });
 
 test("stalled and checks failed show only after the condition has held for ten minutes", async () => {

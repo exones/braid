@@ -1,20 +1,24 @@
 import { useEffect, useState } from "react";
 import type { ItemDetail } from "../../src/board/model.ts";
-import { readReply } from "../../src/board/reply.ts";
+import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
+import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
+import type { ControlView, Drill, MetricsPageView, TraceView } from "../../src/board/metrics.ts";
 
 export type { InboxData, InboxEntry } from "../../src/board/inbox.ts";
 export type { BoardData, BraidCard, ItemDetail, Lane, CoordinatorInfo, MergeInfo, Need, StartInfo, StrandCard, ThreadRole } from "../../src/board/model.ts";
 export type { PullRequest } from "../../src/board/github.ts";
 export type { LimitsView, ProviderView } from "../../src/board/limits.ts";
 export type { WindowReading } from "../../src/braids/limits.ts";
+export type { SignInView } from "../../src/t3/words.ts";
 export type { AllBoard, ProjectInfo, TaggedCard, TaggedProgramme } from "../../src/board/combined.ts";
 
-export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; data: T };
+export type { Loaded } from "../../src/board/reply.ts";
+export type { DayByRole } from "../../src/trace/stats.ts";
+export type { BraidRow, ControlView, Drill, MetricsPageView, Marker, Tile, TraceView } from "../../src/board/metrics.ts";
+export type { TraceCall } from "../../src/board/metrics-page.ts";
 
-async function get<T>(url: string): Promise<T> {
-  return readReply<T>(await fetch(url));
-}
+const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
 const TOKEN_KEY = "braid-token";
 
@@ -36,6 +40,16 @@ export async function postAction<T = unknown>(name: string, body: object = {}): 
     // x-braid-request: a header a cross-site page can't send without a CORS preflight; the Tailscale listener requires it (D60).
     headers: { "content-type": "application/json", "x-braid-token": sessionToken() ?? "", "x-braid-request": "1" },
     body: JSON.stringify(body),
+  });
+  return readReply<T>(response);
+}
+
+/** Runs a T3 sign-in action (`login`, `cancel`, `logout`) with the session token, gated like every board action. */
+export async function postT3<T = unknown>(verb: "login" | "cancel" | "logout"): Promise<T> {
+  const response = await fetch(`/api/t3/${verb}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-braid-token": sessionToken() ?? "", "x-braid-request": "1" },
+    body: "{}",
   });
   return readReply<T>(response);
 }
@@ -67,6 +81,16 @@ export async function answerRequest(project: string, handle: string, text: strin
   return postAction<Answered>("answer", { project, handle, text: answer });
 }
 
+/** Closes an open request without an answer (0084/C): `ack` (an FYI, seen) or `dismiss`. */
+export function closeRequest(project: string, handle: string, close: "ack" | "dismiss"): Promise<Answered> {
+  return postAction<Answered>("answer", { project, handle, close });
+}
+
+/** Sends again the wakes of an answered request the record has as not delivered. */
+export function retryWake(project: string, handle: string): Promise<Answered> {
+  return postAction<Answered>("retry", { project, handle });
+}
+
 /** A reload request: `n` changes on every one; `fresh` skips the server's short-lived reads. */
 export interface Tick {
   readonly n: number;
@@ -75,16 +99,15 @@ export interface Tick {
 
 /** Loads `url` and again on each tick; a null `url` fetches nothing and stays loading. */
 function useLoad<T>(url: string | null, tick: Tick): Loaded<T> {
-  const [result, setResult] = useState<{ url: string; value: Loaded<T> } | null>(null);
+  const [result, setResult] = useState<Shown<T> | null>(null);
   useEffect(() => {
     if (url === null) {
       return;
     }
     let live = true;
     get<T>(tick.fresh ? `${url}${url.includes("?") ? "&" : "?"}fresh=1` : url).then(
-      (data) => live && setResult({ url, value: { state: "ready", data } }),
-      (error: unknown) =>
-        live && setResult({ url, value: { state: "error", message: error instanceof Error ? error.message : String(error) } }),
+      (data) => live && setResult({ url, value: { state: "ready", data, at: Date.now() } }),
+      (error: unknown) => live && setResult((shown) => failedRead(shown, url, error)),
     );
     return () => {
       live = false;
@@ -95,17 +118,56 @@ function useLoad<T>(url: string | null, tick: Tick): Loaded<T> {
 
 /** The combined board of every project served; the page filters it by the address's `?projects=`. */
 export const useAll = (tick: Tick): Loaded<AllBoard> => useLoad<AllBoard>("/api/all", tick);
+/** The Metrics page's Overview and By braid data: a programme (null: the most recently active one) over the last `days` days, one provider or all, optionally with the tiles of the range before. */
+export const useMetrics = (f: { programme: string | null; days: number; provider: string | null; compare: boolean }, tick: Tick): Loaded<MetricsPageView> =>
+  useLoad<MetricsPageView>(`/api/metrics?${metricsQuery(f)}${f.compare ? "&compare=1" : ""}`, tick);
+/** A By braid row opened (or, with no group, the heaviest threads of the range). */
+export const useDrill = (f: { programme: string | null; days: number; provider: string | null }, group: string | null, tick: Tick, enabled = true): Loaded<Drill> =>
+  useLoad<Drill>(!enabled ? null : `/api/metrics/drill?${metricsQuery(f)}${group === null ? "" : `&group=${encodeURIComponent(group)}`}`, tick);
+/** One thread call by call on one day (null: none asked yet, nothing fetched). */
+export const useTrace = (thread: string | null, day: string | null, tick: Tick): Loaded<TraceView | { readonly note: string }> =>
+  useLoad<TraceView | { readonly note: string }>(thread === null ? null : `/api/metrics/trace?thread=${encodeURIComponent(thread)}${day === null ? "" : `&day=${day}`}`, tick);
+/** The Control view: the saved baselines and the comparison with one (null: the first). */
+export const useControl = (baseline: string | null, tick: Tick): Loaded<ControlView> =>
+  useLoad<ControlView>(`/api/metrics/control${baseline === null ? "" : `?baseline=${encodeURIComponent(baseline)}`}`, tick);
+function metricsQuery(f: { programme: string | null; days: number; provider: string | null }): string {
+  return `days=${f.days}${f.programme === null ? "" : `&programme=${encodeURIComponent(f.programme)}`}${f.provider === null ? "" : `&provider=${encodeURIComponent(f.provider)}`}`;
+}
 /** One item; with no `project` (an address naming a project that isn't served) nothing is fetched. */
 export const useItem = (id: string, project: string | null, tick: Tick): Loaded<ItemDetail> =>
   useLoad<ItemDetail>(project === null ? null : `/api/item?project=${encodeURIComponent(project)}&id=${encodeURIComponent(id)}`, tick);
 
-/** The reload requests: the server pushes one every 30 s and when a braid file changes; `refresh` is the button. */
+/** The browser's side of `keepLive`. */
+const browser: LiveEnv = {
+  openStream: (on) => {
+    const events = new EventSource("/api/events");
+    events.onopen = on.open;
+    events.onmessage = on.message;
+    events.onerror = on.error;
+    return { closed: () => events.readyState === EventSource.CLOSED, close: () => events.close() };
+  },
+  now: () => Date.now(),
+  visible: () => document.visibilityState === "visible",
+  onResume: (resume) => {
+    const visibility = () => void (document.visibilityState === "visible" && resume());
+    // A first load also fires `pageshow`; only a page brought back from the back-forward cache needs it.
+    const shown = (event: PageTransitionEvent) => void (event.persisted && resume());
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", shown);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", shown);
+    };
+  },
+  setTimeout: (run, ms) => window.setTimeout(run, ms),
+  clearTimeout: (timer) => window.clearTimeout(timer as number | undefined),
+};
+
+/** The reload requests: the server pushes one every 30 s and when a braid file changes, and the page asks one itself when it resumes or polls (src/board/live.ts); `refresh` is the button. */
 export function useTick(): { tick: Tick; refresh: () => void } {
   const [tick, setTick] = useState<Tick>({ n: 0, fresh: false });
-  useEffect(() => {
-    const events = new EventSource("/api/events");
-    events.onmessage = () => setTick((t) => ({ n: t.n + 1, fresh: false }));
-    return () => events.close();
-  }, []);
+  useEffect(() => keepLive(browser, (fresh) => setTick((t) => ({ n: t.n + 1, fresh }))), []);
   return { tick, refresh: () => setTick((t) => ({ n: t.n + 1, fresh: true })) };
 }

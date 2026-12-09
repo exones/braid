@@ -1,7 +1,8 @@
 // The words of the limits chips and panel (docs/board.md, "Provider limits"). Pure (no Node.js), so the page uses it too.
-import { percent } from "../braids/percent.js";
+import { percent, thresholdText } from "../braids/percent.js";
 import { clock, noAnswerItem } from "./pause.js";
 import type { ChipState, LimitsView, ProviderView } from "./limits.js";
+import type { WindowReading } from "../braids/limits.js";
 
 const MIN = 60_000;
 
@@ -64,14 +65,44 @@ export function badgeText(p: ProviderView, now: Date): string {
   return p.state === "paused" ? chipNote(p, now) : p.state === "unmeasured" ? "not measured" : p.state === "unknown" ? "unknown" : p.state;
 }
 
+/** How close above its threshold (percentage points left) a window is called near. */
+export const NEAR_POINTS = 10;
+
+/** Whether a window is within `NEAR_POINTS` above its threshold, or past it. */
+export const isNear = (w: WindowReading): boolean => w.leftPercent <= w.thresholdLeft + NEAR_POINTS;
+
+/** One window's meter: what is left (`85%`), the filled share and the threshold tick (both percent of the track), and its colour. */
+export interface Meter {
+  readonly text: string;
+  readonly share: number;
+  readonly tick: number;
+  readonly tone: "slate" | "amber" | "red" | "sky";
+}
+
+/**
+ * The bar starts full and shrinks from right to left to the tick (0086/B). Only the window concerned turns red (at or below its
+ * threshold) or amber (near it); on a paused provider every bar stays sky (the pause is handled).
+ */
+export function meterOf(w: WindowReading, state: ChipState): Meter {
+  const tone = state === "paused" ? "sky" : w.over ? "red" : isNear(w) ? "amber" : "slate";
+  return { text: `${percent(w.leftPercent)}%`, share: Math.min(100, Math.max(0, w.leftPercent)), tick: w.thresholdLeft, tone };
+}
+
+/** The chip's numbers in one line: `S 85% · W 20%`; empty without windows. */
+export function chipText(p: ProviderView): string {
+  const part = (label: string, w: ProviderView["session"]): string[] => (w === null ? [] : [`${label} ${percent(w.leftPercent)}%`]);
+  return [...part("S", p.session), ...part("W", p.weekly)].join(" · ");
+}
+
 /** The chip's hover text: the numbers in words. */
 export function chipTitle(p: ProviderView, now: Date = new Date()): string {
   if (p.state === "blind") {
     return `${p.instanceId}: limits ${chipNote(p, now)}: ${blindReason(p, now)}. Nothing pauses on ${p.instanceId} until it reads again.`;
   }
-  const part = (label: string, w: ProviderView["session"]): string => (w === null ? "" : `${label} ${percent(w.usedPercent)}% of ${w.threshold}%`);
-  const nums = [part("Session", p.session), part("Weekly", p.weekly)].filter((s) => s !== "").join(", ");
-  return `${p.instanceId}: ${nums === "" ? (p.reason ?? p.state) : nums}`;
+  const part = (of: string, w: ProviderView["session"]): string[] =>
+    w === null ? [] : [`${p.instanceId}: ${percent(w.leftPercent)}% left of the ${of}, holds at ${thresholdText(w.thresholdLeft)}% left, ${w.resetsAt === null ? "no reset shown" : w.reset ? "reset" : `resets ${whenText(w.resetsAt, now)}`}`];
+  const lines = [...part("session", p.session), ...part("week", p.weekly)];
+  return lines.length === 0 ? `${p.instanceId}: ${p.reason ?? p.state}` : lines.join("\n");
 }
 
 /** `resets 13:50 (in 52 min)` for a window. */

@@ -9,10 +9,12 @@ import { readGithub, runGh, type GhRunner, type Github } from "../board/github.j
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
-import { toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
+import { kindWord } from "../board/question-list.js";
+import { age, askerOf, handleOf, isQueued, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
+import { askWords, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
-import { laneNote, statusLine } from "../board/pause.js";
+import { clock, laneNote, statusLine } from "../board/pause.js";
 import { readT3, runT3, type T3, type T3Runner } from "../board/t3.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./braids.js";
@@ -20,27 +22,82 @@ import { UsageError } from "./braids.js";
 export interface Sources {
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
+  /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
+  readonly t3Limit?: number;
 }
 
-/** The `ci` check names of BRAID.md; empty when it names none. */
-export function ciChecks(root: string): string[] {
-  const file = join(root, "BRAID.md");
-  if (!existsSync(file)) {
-    return [];
+/** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
+export const T3_LIMIT_MS = 60_000;
+
+/** `read`, or T3 as unavailable when it doesn't finish in `ms`. */
+function withinLimit(read: Promise<T3>, ms: number): Promise<T3> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<T3>((resolve) => {
+    timer = setTimeout(() => resolve({ status: { state: "unavailable", reason: `T3 didn't answer within ${ms / 1000} s` }, threads: new Map() }), ms);
+    timer.unref();
+  });
+  read.catch(() => {});
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The value of BRAID.md's `ci`: the inline form (`ci: [..]`, `ci: all`, `ci: none`) or, in the section form
+ * (`ci:` with indented keys), the value of its `checks:` key. Null when `ci` or `checks` is absent. A trailing ` # comment` is dropped.
+ */
+export function ciValue(front: string): string | null {
+  const lines = front.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^ci:/.test(l));
+  if (at < 0) {
+    return null;
   }
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "";
-  const list = /^ci:\s*\[(.*)\]\s*$/m.exec(front)?.[1];
+  // A list keeps everything up to its closing `]` outside quotes (a check name may hold ` #`); only what follows may be a comment.
+  const clean = (v: string): string => {
+    const value = v.trim();
+    if (value.startsWith("[")) {
+      let quote = "";
+      for (let i = 1; i < value.length; i += 1) {
+        const c = value[i] ?? "";
+        if (quote !== "") {
+          quote = c === quote ? "" : quote;
+        } else if (c === "\"" || c === "'") {
+          quote = c;
+        } else if (c === "]") {
+          return value.slice(0, i + 1);
+        }
+      }
+    }
+    return value.replace(/\s+#.*$/, "").trim();
+  };
+  const inline = clean((lines[at] ?? "").slice(3));
+  if (inline !== "") {
+    return inline;
+  }
+  for (const line of lines.slice(at + 1)) {
+    if (/^\S/.test(line)) {
+      break;
+    }
+    const checks = /^\s+checks:(.*)$/.exec(line);
+    if (checks !== null) {
+      return clean(checks[1] ?? "");
+    }
+  }
+  return null;
+}
+
+function braidMdFront(root: string): string {
+  const file = join(root, "BRAID.md");
+  return existsSync(file) ? (/^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "") : "";
+}
+
+/** The `ci` check names of BRAID.md, in the inline or the section form (`ci:` → `checks:`); empty when it names none. */
+export function ciChecks(root: string): string[] {
+  const list = /^\[(.*)\]$/.exec(ciValue(braidMdFront(root)) ?? "")?.[1];
   return list === undefined ? [] : list.split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter((s) => s !== "");
 }
 
-/** Whether `ci: all` is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then). */
+/** Whether `ci: all` (or `checks: all` in the section form) is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then). */
 export function ciAll(root: string): boolean {
-  const file = join(root, "BRAID.md");
-  if (!existsSync(file)) {
-    return false;
-  }
-  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "";
-  return /^ci:\s*["']?all["']?\s*$/m.test(front);
+  return /^["']?all["']?$/.test(ciValue(braidMdFront(root)) ?? "");
 }
 
 function braidNumber(args: readonly string[], command: string): string {
@@ -59,6 +116,8 @@ export interface World {
   readonly refs: readonly BranchRef[];
   readonly github: Github;
   readonly t3: T3;
+  /** Every open request on the record that the board doesn't read as closed (`braid status` lists them). */
+  readonly requests: readonly Request[];
   /** Why `.braid/pauses.json` was read as no pauses; null when it read cleanly or is missing. */
   readonly pausesNote: string | null;
   readonly now: Date;
@@ -70,7 +129,7 @@ export async function read(root: string, number: string, command: string, src: S
     {
       braids: () => loadLiveBraids(root),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0),
-      t3: () => (reuse === undefined ? readT3(root, { run: src.t3 ?? runT3 }) : Promise.resolve(reuse.t3)),
+      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3 ?? runT3, ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: (g) => readSignals(root, g),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
@@ -95,7 +154,7 @@ export async function read(root: string, number: string, command: string, src: S
     }
   }
   sig.commit(alarms);
-  return { braid, card: card as BraidCard, cards, refs: braidBranches(root), github, t3, pausesNote: sig.pausesNote ?? null, now: sig.now };
+  return { braid, card: card as BraidCard, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
 export function branchState(refs: readonly BranchRef[], number: string, letter: string | null): { local: boolean; pushed: boolean } {
@@ -133,14 +192,47 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const thread = w.t3.status.state !== "ok" ? "?" : threads.some((t) => t.role === "worker") ? "running" : threads.some((t) => t.role === "reviewer") ? "review running" : threads.length > 0 ? "research running" : "-";
   const where = b.local ? (b.pushed ? "local+pushed" : "local") : b.pushed ? "+pushed" : "-";
   const pr = card.pr === null ? "-" : `#${card.pr.number} ${card.pr.state}`;
-  const lane = card.reason !== null ? `${LANE_LABEL[card.lane]} (${card.reason})` : card.pause !== null ? `${LANE_LABEL[card.lane]} (${laneNote(card.pause)})` : LANE_LABEL[card.lane];
+  const lane = card.reason !== null ? `${LANE_LABEL[card.lane]} (${kindWord(card.reason)})` : card.pause !== null && laneNote(card.pause) !== "held" ? `${LANE_LABEL[card.lane]} (${laneNote(card.pause)})` : LANE_LABEL[card.lane];
   const ask = card.ask === null ? "" : `  ask:${card.ask}`;
   const head = `${card.id}  ${card.status}  ${lane}${ask}  branch ${where}  PR ${pr}  ci ${checksText(names, card)}  thread ${thread}  ${card.title}`;
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
-  const pm = card.pm === null ? [] : [`    🧭 ${card.pm.text} (to the PM ${card.pm.age} ago)`];
+  // A queued braid (0145): what it waits for, since and until, in one line under the braid.
+  const q = letter === null && "queued" in card ? card.queued : null;
+  const queue = q === null ? [] : [`    ⏳ queued · ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
+  return [head, ...pause, ...queue, ...requestLines(w, card)];
+}
+
+/**
+ * The lines under an item: the card's (the request the PM handles, the need, the PM's own request), each with its request's
+ * name, then one line for every other open request of the item. The card's own lines name only some of them; the record may hold more.
+ */
+function requestLines(w: World, card: StrandCard | BraidCard): string[] {
+  const own = w.requests.filter((r) => r.id === card.id);
+  const shown = new Set<string>();
+  const named = (handle: string | undefined): string => {
+    if (handle === undefined) {
+      return "";
+    }
+    shown.add(handle);
+    return `${handle}  `;
+  };
+  // The card's quiet PM line names the request it is about: the one sent (or forwarded) at its time.
+  const line = card.pm;
+  const handled = line === null ? undefined : own.findLast((r) => askerOf(r) === "coordinator" && !isWait(r) && (line.forwarded === true ? (r.forwarded ?? r.at) : r.at) === line.since);
+  const pm = card.pm === null ? [] : [`    🧭 ${named(handled === undefined ? undefined : handleOf(handled))}${card.pm.text} (to the PM ${card.pm.age} ago)`];
+  const need = card.need === null ? [] : [`    ${named(card.need.handle)}${needLine(card.need)}`];
   // The PM's own request, when the need line is another one (the coordinator's).
-  const pmAsk = card.pmAsk === null || card.need === card.pmAsk || card.need?.by === "pm" ? [] : [`    🧭 ${needLine(card.pmAsk)}`];
-  return [head, ...pause, ...pm, ...(card.need === null ? [] : [`    ${needLine(card.need)}`]), ...pmAsk];
+  const pmAsk = card.pmAsk === null || card.need === card.pmAsk || card.need?.by === "pm" ? [] : [`    🧭 ${named(card.pmAsk.handle)}${needLine(card.pmAsk)}`];
+  const rest = own.filter((r) => !shown.has(handleOf(r))).map((r) => `    ${handleOf(r)}  ${openLine(r, w.now)}`);
+  return [...pm, ...need, ...pmAsk, ...rest];
+}
+
+/** An open request the card doesn't show, in words: whom or what it waits for, its text and age. */
+function openLine(r: Request, now: Date): string {
+  const whom = askerOf(r) === "pm" ? `${askWords(r.kind)} ` : r.forwarded !== undefined ? "forwarded by the PM: " : r.to === "pm" ? "to the PM: " : r.kind === "action" ? "The coordinator asks you to: " : "";
+  const wait = isQueued(r) ? `queued for the PM's go${r.queue.until === null ? "" : ` until ${clock(r.queue.until, now)}`}: ` : isTimedWait(r) ? `waiting until ${clock(r.doneWhen.slice(5), now)}: ` : isWait(r) ? `waiting on braid ${r.to ?? ""}: ` : "";
+  const text = r.kind === "review" && r.pr !== undefined ? `Merge PR #${r.pr}` : r.text;
+  return needLine({ kind: "question", text: `${whom}${wait}${text}`, verb: "asked", age: age(r.at, now), since: r.at, key: null, pr: null, who: null, more: 0 });
 }
 
 /** The notes for a source that couldn't be read; `next` also says what that hides. */
@@ -173,6 +265,16 @@ async function readOrProblems(root: string, number: string, src: Sources): Promi
   }
 }
 
+/** The open requests, without those the board already reads as closed; none outside a repository, as the board reads it. */
+function openRequests(root: string, closed: readonly Request[]): Request[] {
+  const done = new Set(closed.map((r) => r.code));
+  try {
+    return loadRequests(root).filter((r) => !done.has(r.code));
+  } catch {
+    return [];
+  }
+}
+
 export async function statusCommand(root: string, args: readonly string[], src: Sources = {}): Promise<string> {
   const number = braidNumber(args, "status");
   const w = await readOrProblems(root, number, src);
@@ -180,7 +282,7 @@ export async function statusCommand(root: string, args: readonly string[], src: 
     return w;
   }
   const names = ciChecks(root);
-  const pauses = w.pausesNote === null ? [] : [`note: ${w.pausesNote}; read as no pauses`];
+  const pauses = w.pausesNote === null ? [] : [`note: ${w.pausesNote}; who is held is unknown until it is repaired`];
   const out = [...readiness(root, w.github).map(problemLine), ...pauses, ...line(names, w, w.card, null), ...w.card.strands.flatMap((s) => line(names, w, s, s.id.slice(5)).map((l) => `  ${l}`))];
   // Unreadable GitHub is already the `not ready:` line above (readiness), so no second note.
   if (w.t3.status.state !== "ok") {
@@ -218,6 +320,13 @@ export function notReady(w: World, s: StrandCard): string | null {
 export async function nextCommand(root: string, args: readonly string[], src: Sources = {}): Promise<string> {
   const number = braidNumber(args, "next");
   const w = await read(root, number, "next", src);
+  if (w.card.strands.length === 0) {
+    // A story has no strands to start; it is the item itself, so say where it stands instead of "all strands done".
+    const pr = w.card.pr === null ? "no PR" : `PR #${w.card.pr.number} ${w.card.pr.state}`;
+    return `none: ${number} is a story (no strands); status ${w.card.status}, ${pr}
+${unreadable(w, true)}${freshness(root)}
+`;
+  }
   const notes: string[] = [];
   for (const s of w.card.strands) {
     if (s.lane === "Done") {

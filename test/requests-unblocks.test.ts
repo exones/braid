@@ -46,11 +46,11 @@ test("an act word per kind", () => {
 
 test("braid ask and braid requests say what the request blocks and decide, do or merge", async () => {
   const w = world();
-  const first = askCommand(w.root, ["0001/A", "Which name?", "--kind", "decision"]);
-  assert.match(first, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: decision request opened: Which name\?\nblocks 0001\/A · decide\n/);
+  const first = askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?", "--kind", "decision"]);
+  assert.match(first, /^[a-z]+-[a-z]+-[a-z0-9]{4} 0001\/A: decision request opened: Which name\?\ncontext stored \(4 characters\)\nblocks 0001\/A · decide\n/);
   const handle = /^(\S+)/.exec(first)?.[1] ?? "";
   // A coordinator may ask the user to do something outside braid.
-  assert.match(askCommand(w.root, ["0002", "Add secret X", "--kind", "action"]), /action request opened: Add secret X\nblocks 0002 · do\n/);
+  assert.match(askCommand(w.root, ["--context", "Why.", "0002", "Add secret X", "--kind", "action"]), /action request opened: Add secret X\ncontext stored \(4 characters\)\nblocks 0002 · do\n/);
   const list = (await requestsCommand(w.root, [], { gh: w.opts.gh })) as string;
   assert.match(list, new RegExp(`^${handle} {2}0001/A {2}decision {2}\\d+m {2}blocks 0001/A · decide {2}Which name\\?$`, "m"));
   assert.match(list, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0002 {2}action {2}\d+m {2}blocks 0002 · do {2}Add secret X$/m);
@@ -60,12 +60,12 @@ test("braid ask and braid requests say what the request blocks and decide, do or
 
 test("a request code in any letter case is found, and a malformed one is refused as no request named so", async () => {
   const w = world();
-  const handle = /^(\S+)/.exec(askCommand(w.root, ["0001/A", "Which name?"]))?.[1] ?? "";
+  const handle = /^(\S+)/.exec(askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?"]))?.[1] ?? "";
   const upper = `Q-${handle.slice(-4).toUpperCase()}`;
   assert.match(etaCommand(w.root, [upper, "2h"]), new RegExp(`^${handle} `));
   assert.match((await requestsCommand(w.root, [upper], { gh: w.opts.gh })) as string, new RegExp(`^${handle} `));
   assert.match(answerCommand(w.root, w.root, [upper, "--log", "-"].slice(0, 1)), new RegExp(`^${handle} 0001/A: answered`));
-  const again = askCommand(w.root, ["0001/A", "Another?"]);
+  const again = askCommand(w.root, ["--context", "Why.", "0001/A", "Another?"]);
   const second = /^(\S+)/.exec(again)?.[1] ?? "";
   assert.match(withdrawCommand(w.root, [`Q-${second.slice(-4).toUpperCase()}`, "--why", "no"]), new RegExp(`^${second} 0001/A: withdrawn`));
   for (const bad of ["Q-!!", "q-ab", "Q-"]) {
@@ -80,13 +80,13 @@ test("braid ask reads Done from a merged PR, as braid requests does, and still a
   const { resetGithubMemory }: any = await load("../../dist/board/github.js");
   const w = world();
   resetGithubMemory();
-  assert.match(askCommand(w.root, ["0001/A", "Open one", "--kind", "decision"], { gh: w.opts.gh }), /\nblocks 0001\/A · decide\n/);
+  assert.match(askCommand(w.root, ["--context", "Why.", "0001/A", "Open one", "--kind", "decision"], { gh: w.opts.gh }), /\nblocks 0001\/A · decide\n/);
   (w.prs[0] as { state: string }).state = "MERGED";
   resetGithubMemory();
-  const merged = askCommand(w.root, ["0001/A", "After the merge", "--kind", "decision", "--by", "pm"], { gh: w.opts.gh });
+  const merged = askCommand(w.root, ["--context", "Why.", "0001/A", "After the merge", "--kind", "decision", "--by", "pm"], { gh: w.opts.gh });
   assert.match(merged, /\ndecide\n/);
   assert.doesNotMatch(merged, /blocks/);
   assert.match((await requestsCommand(w.root, [], { gh: w.opts.gh })) as string, /0001\/A {2}decision {2}\d+m {2}decide {2}from the PM {2}After the merge/);
   resetGithubMemory();
-  assert.match(askCommand(w.root, ["0002", "No GitHub", "--kind", "decision"], { gh: () => ({ status: 1, stdout: "", stderr: "down" }) }), /\nblocks 0002 · decide\n/);
+  assert.match(askCommand(w.root, ["--context", "Why.", "0002", "No GitHub", "--kind", "decision"], { gh: () => ({ status: 1, stdout: "", stderr: "down" }) }), /\nblocks 0002 · decide\n/);
 });

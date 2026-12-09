@@ -29,7 +29,7 @@ interface Card extends Strand {
   strands: Strand[];
 }
 interface Marks {
-  reasons: { kind: string; tooltip: string }[];
+  reasons: { kind: string; tooltip: string; count?: number }[];
   review: string | null;
   activities: { kind: string; tooltip: string }[];
   done: boolean;
@@ -63,8 +63,8 @@ const cards = model.toBoard("demo", demo.demoBraids(), demo.demoGithub(), demo.d
 const card = (id: string): Card => cards.find((c) => c.id === id) as Card;
 const strand = (id: string): Strand => cards.flatMap((c) => c.strands).find((s) => s.id === id) as Strand;
 
-test("lanes show as Needs You, To Review, Working, To Do, Done", () => {
-  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "To Do", "Done"]);
+test("lanes show as Needs You, To Review, Working, Queued, Held, To Do, Done", () => {
+  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Queued", "Held", "To Do", "Done"]);
 });
 
 test("strand rows carry the live lane, not the stored status", () => {
@@ -79,7 +79,7 @@ test("strand rows carry the live lane, not the stored status", () => {
 test("each reason has its icon and a hover text", () => {
   const kind = (id: string) => marks.strandMarks(strand(id)).reasons.map((r) => r.kind);
   assert.deepEqual(kind("0003/A"), ["question"]); // the agent's pending question
-  assert.deepEqual(kind("0004/B"), ["question"]); // a question request
+  assert.deepEqual(kind("0004/B"), ["ask"]); // the newest of its three open requests is the PM's ask
   assert.deepEqual(kind("0002/B"), ["checks"]);
   assert.deepEqual(kind("0004/A"), ["stalled"]);
   assert.deepEqual(kind("0003/B"), ["ask"]); // a decision request; the ask label adds no second flag
@@ -98,8 +98,8 @@ test("an ask label without a request is only a flag; it never moves the lane", (
 
 test("the request line carries its text, age and strand", () => {
   const need = strand("0004/B").need as Need;
-  assert.equal(need.text, "Which rounding rule should refunds use, half-up or banker's?");
-  assert.equal(marks.ageText(need), "asked 35 min ago");
+  assert.equal(need.text, "The PM asks you to: install the runner on the build machine", "the newest of its three open requests");
+  assert.equal(marks.ageText(need), "asked 8 min ago");
   assert.equal(marks.ageText(strand("0002/B").need as Need), "for 14 min");
   assert.equal(marks.ageText(strand("0001/B").need as Need), "asked 2 h ago");
   assert.equal(strand("0001/B").need?.text, "Merge PR #12");
@@ -114,7 +114,11 @@ test("the request line carries its text, age and strand", () => {
 test("with Details off the text moves into the icon's tooltip", () => {
   assert.equal(marks.cardMarks(card("0004"), false).reasons[0]?.tooltip, "Stalled: nobody is working and nothing was asked — strand 0004/A · for 25 min (+1 more in strands)");
   assert.equal(marks.cardMarks(card("0007"), false).reasons[0]?.tooltip, "Approve the plan: 3 strands, A to C — braid, no strand involved · asked 20 min ago");
-  assert.equal(marks.strandMarks(strand("0004/B"), false).reasons[0]?.tooltip, "Which rounding rule should refunds use, half-up or banker's? — asked 35 min ago");
+  // 0004/B has three open requests: the icon counts them and its tooltip lists each.
+  const several = marks.strandMarks(strand("0004/B"), false).reasons[0];
+  assert.equal(several?.count, 3);
+  assert.deepEqual(several?.tooltip.split("\n"), ["q-d009 The PM asks you to: install the runner on the build machine — asked 8 min ago", "q-d008 Does a refund of a partly paid order go to the card or to credit? — asked 20 min ago", "q-d004 Which rounding rule should refunds use, half-up or banker's? — asked 35 min ago"]);
+  assert.equal(marks.strandMarks(strand("0001/B"), false).review, "Merge PR #12 — asked 2 h ago");
   assert.equal(marks.cardMarks(card("0001"), false).review, "Merge PR #12 — strand 0001/B · asked 2 h ago");
 });
 
@@ -151,24 +155,31 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0008", "Done"],
     ["0009", "Working"],
     ["0010", "Working"],
-    ["0011", "Working"], // To Do, but its coordinator runs
+    ["0011", "Needs You"], // To Do, its coordinator on one turn for 72 minutes
     ["0012", "To Do"],
     ["0013", "Working"], // To Do, but its coordinator runs
     ...Array.from({ length: 11 }, (_, i) => [`00${14 + i}`, "Done"]), // older Done braids
-    ["0025", "Working"], // paused: its pause holds back stalled
-    ["0026", "Working"], // paused, resume overdue: still not stalled
+    ["0025", "Held"], // paused: its pause holds back stalled
+    ["0026", "Held"], // paused, resume overdue: still not stalled
     ["0027", "Needs You"], // the resume never came: stalled, naming the pause
+    ["0028", "Working"], // working-product's sprinters (0134): its sprinter runs as its coordinator
+    ["0029", "To Review"], // handed over for your merge
+    ["0030", "Done"], // merged today
+    ["0031", "Queued"], // 0145: nothing runs, waits for the PM's go
+    ["0032", "Queued"], // the PM's go, until five days ahead
+    ["0033", "Queued"], // the PM's go, its until time passed
+    ["0034", "Queued"], // its PR handed to the PM for the live check
   ]);
 });
 
 test("the Done lane lists the newest first by the day it became Done: 10 shown, the rest behind Show more", () => {
   const done = cards.filter((c) => c.lane === "Done");
-  assert.equal(done.length, 12);
+  assert.equal(done.length, 13);
   const sorted = model.doneNewestFirst(done);
-  assert.deepEqual(sorted.slice(0, 3).map((c) => c.id), ["0008", "0014", "0015"]); // merged 1, 2, 3 days ago
+  assert.deepEqual(sorted.slice(0, 3).map((c) => c.id), ["0030", "0008", "0014"]); // merged today, 1 and 2 days ago
   assert.deepEqual(sorted.map((c) => c.doneAt), [...sorted.map((c) => c.doneAt)].sort().reverse());
   assert.equal(sorted.slice(0, model.DONE_PAGE).length, 10);
-  assert.deepEqual(sorted.slice(model.DONE_PAGE).map((c) => c.id), ["0023", "0024"]); // the 2 oldest
+  assert.deepEqual(sorted.slice(model.DONE_PAGE).map((c) => c.id), ["0022", "0023", "0024"]); // the 3 oldest
 });
 
 test("Done without a date comes last, highest number first; only Done braids carry a date", () => {
