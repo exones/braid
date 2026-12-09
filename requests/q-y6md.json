@@ -1,0 +1,21 @@
+{
+  "code": "q-y6md",
+  "item": "0085",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "0085 hand-off (daily) at 5d9e7d72 on braid/0085-braid-clean-works-in-repos-with; the hold is released, main is merged into the braid branch, a fresh session is needed to continue strand 0085/A.",
+  "words": "happy puppy",
+  "by": "coordinator",
+  "thread": "mcp:launch:473f5b8708edbd228684ca3081f8c0b88457a28574741c6d1cdc78602f672f2f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-09T07:01:58.029Z",
+      "by": "coordinator"
+    }
+  ]
+}
