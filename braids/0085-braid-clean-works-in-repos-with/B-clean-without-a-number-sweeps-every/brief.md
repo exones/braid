@@ -25,6 +25,8 @@ Expected size: about 150 lines in 2-3 files, tests included.
 - After its removals, clean lists each remaining worktree of the repository (other than the main checkout) once, with why it stays: the item isn't finished, a thread runs in it, in use, has work (0085/A's reason), not a braid worktree (no record, not in a braid worktree folder), or the reason git gave. One line per worktree, never two; a dry run says the same.
 - Unrecorded T3 subagent checkouts (scope widened by the user, request shiny-lantern-f5fi, 2026-12-03): a `t3-*` worktree in the braid worktree folder that braid has no record of is removed through 0085/A's safe removal only when all of these hold: its HEAD is contained in a remote branch (`git branch -r --contains`); its work is merged (a strand's commits are in its braid branch; a detached checkout counts once its commit is pushed); it and every submodule have no uncommitted or unpushed work; and no running T3 thread uses it (ask T3 for threads whose worktree is this path that are running or have running children). When T3 can't be read, keep it and say why. Any failed condition keeps it with that reason.
 - A short count at the end: removed, kept.
+- The merged check (in clean's item and plan loops, not in 0085/A's safe removal) compares against the remote base, `origin/<base>` after the caller's fetch, never the main checkout's local HEAD, and treats a squash merge explicitly (for example the PR merged on GitHub, or the patch-id contained in the base); say which in report.md. The PM measured 2026-12-09 that 39 merged branches were skipped as "not merged" because the local HEAD was 7 commits behind origin, and squash-merged PRs the same way (braid log, Decided:).
+- Tracked files are never deleted: no sweep removes anything inside a worktree other than through `git worktree remove` after the checks (a tracked folder named `bin` exists in that project).
 
 ## Already decided
 
@@ -43,6 +45,8 @@ Expected size: about 150 lines in 2-3 files, tests included.
 - [ ] It leaves another coordinator's unfinished braid and its running threads' checkouts alone, with a test
 - [ ] It removes an unrecorded `t3-*` checkout in the braid worktree folder only when HEAD is on a remote branch, the work is merged (a strand's into its braid branch), it and its submodules have no uncommitted or unpushed work, and no running T3 thread uses it; otherwise, and when T3 can't be read, it keeps it with the reason
   Proof: new tests on a temp repo with submodules and faked T3: one removed case, and one kept case per failed condition (HEAD on no remote, strand not in its braid branch, dirty submodule, running thread, T3 unreadable); each kept line names its reason.
+- [ ] A merged item counts as merged when the main checkout's local HEAD is behind `origin/<base>`, and when its PR was squash-merged
+  Proof: tests on a temp repo with a remote: the local base behind origin with the item merged on origin is removed; a squash-merged item is removed; an unmerged item with the same file changes is kept with its reason.
 - [ ] Every worktree it keeps gets exactly one line with its reason, dry run and `--yes`, with a test
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
 - [ ] The gate command from BRAID.md passes
