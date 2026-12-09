@@ -7,7 +7,7 @@ limit: 1
 state: running
 hold: ""
 
-next: "Held (the user, 2026-12-06 23:15Z). Nothing runs. Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
+next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
 digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -293,6 +293,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-06 11:45Z: the user: "just be aware of other running braids". Told P60's coordinator what runs (0086/I, 0140 #509 in its exact files), what is held (0085, 0088, 0089) and waits (0135): measure now, change metrics code only after #509 merges, merge main before its PRs.
 - 2026-12-06 11:00Z: the user: "opening Metrics and showing even last 7 days is very slow, make it at least x10 times faster". PM measured /api/metrics?days=7 2.5 s (compare+fresh 3.8 s, drill 1.2 s). Row P60 added and its coordinator launched now on the user's request (mcp:4c49c8bd-094e-463e-ab02-629208d76786), alongside 0086 (at its docs strand; no file overlap expected): two braids running for now.
 ## Change log
+- 2026-12-09 08:05Z: the user, after C: filled twice (cleanup by hand freed ~500 GB in the other project: 167 of 177 worktrees): "So we have to fix braid clean". P30 · 0085 resumed as an exception to the hold (braid resume 0085); coordinator told to merge main, continue 0085/A, and given the measured causes: submodule refusal (~123 skips) and the merged check using the stale local HEAD instead of origin, squash merges too (39 skips). Weekly Claude 14% left (holds at 10%, resets 2026-12-10 07:00).
 - 2026-12-07 19:58Z: PM fresh session in the same thread (resumed from handoffs/2026-12-07T1950Z-held-after-0145.md); 0145 Done, its coordinator closing out. Programme stays held; o603 Antigravity rerun due after ~20:10Z.
 - 2026-12-06 10:50Z: the user: "Just let me know when you finish things and give recap with screenshots if applicable. Notify via board". The PM reports at each finish (merged into main): chat recap with screenshots, plus braid notify send.
 - 2026-12-06 10:45Z: the user: "continue in free mode until I say otherwise". Free mode (PM decides, merges into main after its live check; forwards only publish, deploy, data loss) now has no end time; skill changes stay the user's merge (AGENTS.md), so #513 stays with the user; a new braid (0135) still needs the user's go. Told 0086's coordinator. PM live check of #509 (0140) launched; brown-guitar-nwrt to be answered by the PM with its result.
