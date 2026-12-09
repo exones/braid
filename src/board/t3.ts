@@ -12,7 +12,7 @@ import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
 import { mainCheckout as baseMainCheckout } from "../braids/repo.js";
 import { parseSteeringTitle, parseThreadTitle, titleRepoName } from "../braids/title.js";
 import { itemOfFolder, normPath, repoNameOf } from "../braids/worktrees.js";
-import { agentsDirs } from "../braids/worktree-folders.js";
+import { agentsDir } from "../braids/worktree-folders.js";
 
 export interface T3Thread {
   readonly id: string;
@@ -26,6 +26,34 @@ export interface T3Thread {
   readonly title?: string | undefined;
   /** The provider instance it runs on (`Claude_Everix`), as T3 lists it; null or absent when T3 doesn't say. The limits view and the steering targets read it. */
   readonly provider?: string | null | undefined;
+}
+
+/** A thread's turn under way: T3's active run, when the read says when it began, and what it waits on. */
+export interface Turn {
+  readonly run: string;
+  /** When the run began (ISO); only the signed-in MCP read says it. */
+  readonly startedAt: string | null;
+  readonly pending: number;
+  readonly link: string | null;
+}
+
+/** One question a thread waits on, as T3's `t3_pending_request` gives it (signed in only). */
+export interface PendingQuestion {
+  readonly id: string;
+  readonly text: string;
+}
+
+/** A thread of an item or braid that waits on the user in T3 (0086/K): a permission prompt or a question. */
+export interface T3Waiting {
+  readonly thread: string;
+  /** The item (`0086/K`), or the braid number for its coordinator. */
+  readonly item: string;
+  readonly role: "worker" | "reviewer" | "researcher" | "coordinator";
+  /** T3's `pendingRequestCount`: approvals and questions together. */
+  readonly pending: number;
+  /** Signed in: the questions T3 lists (it lists no approvals, so the rest of `pending` are approvals). Null signed out: the two can't be told apart. */
+  readonly questions: readonly PendingQuestion[] | null;
+  readonly link: string | null;
 }
 
 export type T3State =
@@ -62,8 +90,19 @@ export interface T3 {
   readonly links?: ReadonlyMap<string, string>;
   /** The provider instance of every thread `thread list` named that says one, by id: the steering targets read a PM thread's here (0064). */
   readonly providers?: ReadonlyMap<string, string>;
+  /** T3's item count (`itemCount`) of every listed thread that gives one, by id: the size valve reads the coordinator and PM threads' here (src/board/valve.ts). */
+  readonly sizes?: ReadonlyMap<string, number>;
   /** What each running PM checker thread of this repository checks: the text after `🧭 <repo> pm check: `. A programme whose checker runs is running. */
   readonly pmChecks?: readonly string[];
+  /** The turns under way by thread id: every running thread read that T3 names an active run for. Absent: none known. */
+  readonly turns?: ReadonlyMap<string, Turn>;
+  /** The threads of items and coordinators that wait on the user in T3 (`pending` above 0), by thread id (0086/K). Absent: T3 wasn't read so. */
+  readonly waiting?: ReadonlyMap<string, T3Waiting>;
+  /**
+   * Threads whose read failed in this snapshot (`thread show` or `t3_thread_read` failed, or, signed in, their pending
+   * questions couldn't be read): what they wait on is unknown, so their T3 requests stay as they are (0086/K). Absent when none.
+   */
+  readonly unread?: ReadonlySet<string>;
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
 }
@@ -88,6 +127,8 @@ export interface T3Result {
   readonly stdout: string;
   readonly stderr: string;
   readonly error?: Error | undefined;
+  /** Set by the notice gate (src/board/notices.ts): the send waits for its thread's window and is asked for again; not a failure. */
+  readonly queued?: boolean;
 }
 
 /** Runs `t3` with these arguments in `root`, with `input` on its standard input when given; replaced in tests. */
@@ -117,7 +158,7 @@ export const runT3: T3Runner = (root, args, input) =>
     child.stdin?.end(input ?? "");
   });
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
@@ -144,8 +185,20 @@ export interface Where {
   readonly parent: string | null;
   /** The provider instance the thread runs on. */
   readonly provider: string | null;
+  /** The model the thread runs on, when T3 says. */
+  readonly model?: string | null;
   /** T3's link to the thread (`<base>/<env>/<thread>`). */
   readonly link: string | null;
+  /** The latest run's error once it ended without completing; null otherwise. */
+  readonly error: string | null;
+  /** The run of the turn under way (`activeRunId`); null or absent between turns. */
+  readonly activeRun?: string | null;
+  /** When that run began (ISO), when the read says it. */
+  readonly runStartedAt?: string | null;
+  /** The pending questions, signed in (`t3_pending_request`); null or absent signed out or when T3 didn't give them. */
+  readonly questions?: readonly PendingQuestion[] | null;
+  /** True when this thread's read failed (signed in: `t3_thread_read` or its pending questions); what it waits on is unknown. */
+  readonly unread?: boolean;
 }
 
 /** How long after its record a recorded PM checker is read for: each run of it is a separate task the PM starts, and between runs T3 shows it `completed`, so the record stays until the thread is archived or this passes (bounds the `thread show` reads). Docs: board.md. */
@@ -178,7 +231,11 @@ export async function showThread(run: T3Runner, root: string, id: string): Promi
       relationshipToParent: str(t["relationshipToParent"]),
       parent: str(t["parentThreadId"]),
       provider: str(t["providerInstanceId"]),
+      model: str(t["model"]),
       link: str(t["link"]),
+      error: str(top?.["error"]),
+      activeRun: str(t["activeRunId"]),
+      runStartedAt: null,
     };
   } catch {
     return null;
@@ -236,7 +293,7 @@ export async function parentsCheckout(run: T3Runner, root: string, parent: strin
 }
 
 /** Runs `work` over `items`, a few at a time. */
-async function pool<T, R>(items: readonly T[], work: (item: T) => Promise<R>, size = 6): Promise<R[]> {
+export async function pool<T, R>(items: readonly T[], work: (item: T) => Promise<R>, size = 6): Promise<R[]> {
   const out: R[] = new Array<R>(items.length);
   let next = 0;
   await Promise.all(
@@ -253,13 +310,15 @@ async function pool<T, R>(items: readonly T[], work: (item: T) => Promise<R>, si
 export interface T3Options {
   readonly run?: T3Runner;
   /** The folder holding the worktrees braid created (`<worktrees>/<repo>`); derived from the repository when not given. */
-  readonly agents?: string | readonly string[];
+  readonly agents?: string;
   /** The T3 project folder; the main checkout when not given. */
   readonly project?: string;
   /** The recorded review threads; read from `.braid/reviews.json` of the main checkout when not given. */
   readonly reviews?: readonly ReviewRecord[];
   /** The clock for the checker cap; now when not given. */
   readonly now?: Date;
+  /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
+  readonly prs?: PrChecks;
 }
 
 /**
@@ -267,25 +326,66 @@ export interface T3Options {
  * `unavailable` with the reason, never an error.
  */
 export function readT3(root: string, options: T3Options = {}): Promise<T3> {
-  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDirs(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date());
+  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date(), options.prs);
 }
 
 /** T3's statuses of a thread whose turn is under way: `running`, or `waiting` (its turn waits on a background task it awaits). */
 const BUSY = new Set(["running", "waiting"]);
 
-/**
- * Whether a thread works: T3 says `running` or `waiting`, or it has background work pending (a background command or a subagent:
- * `pendingBackgroundTasks`), or it is blocked on a thread wait (`blockedOnThreadWait`). T3 shows such a thread `completed` or
- * `waiting` between turns, yet it is working (0075/G). The one rule for "running" wherever the board decides it.
- */
-export function working(t: Json): boolean {
+/** Asks for the checks of the PRs the board reads (PR number to whether its checks are pending); null when not known. */
+export type PrChecks = () => Promise<ReadonlyMap<number, boolean> | null>;
+/** How deep a subagent's child is followed (a child's own subagent tasks, and so on). */
+const CHILD_DEPTH = 3;
+
+/** What `working` may look up: the threads read (by id) for a subagent's child, and the checks of the PRs read (true: pending). */
+export interface WorkingContext {
+  readonly threads?: ReadonlyMap<string, Json>;
+  /** PR number to whether its checks are pending; a PR absent from it isn't read by the board. */
+  readonly prs?: ReadonlyMap<number, boolean>;
+}
+
+/** The PR number a monitor task watches ("Watching pull request #1851"), else null. */
+export function watchedPr(task: Json): number | null {
+  const m = task["kind"] === "monitor" ? /pull request #(\d+)/i.exec(str(task["description"]) ?? "") : null;
+  return m === null ? null : Number(m[1]);
+}
+
+/** Whether a thread's pending background tasks keep it working (0136): a subagent's by its child, a PR watch by its PR's checks, any other task, or one nothing can check, always. */
+function tasksWork(t: Json, ctx: WorkingContext, depth: number): boolean {
   const tasks = t["pendingBackgroundTasks"];
-  return BUSY.has(str(t["status"])?.toLowerCase() ?? "") || (Array.isArray(tasks) && tasks.length > 0) || t["blockedOnThreadWait"] === true;
+  if (!Array.isArray(tasks)) {
+    return false;
+  }
+  return tasks.some((x) => {
+    const task = obj(x) ?? {};
+    const child = task["kind"] === "subagent" ? str(task["childThreadId"]) : null;
+    const known = child === null ? undefined : ctx.threads?.get(child);
+    if (known !== undefined) {
+      return depth < CHILD_DEPTH && workingAt(known, ctx, depth + 1);
+    }
+    const pr = watchedPr(task);
+    const pending = pr === null ? undefined : ctx.prs?.get(pr);
+    return pending === undefined ? true : pending;
+  });
+}
+
+function workingAt(t: Json, ctx: WorkingContext, depth: number): boolean {
+  return BUSY.has(str(t["status"])?.toLowerCase() ?? "") || t["blockedOnThreadWait"] === true || tasksWork(t, ctx, depth);
+}
+
+/**
+ * Whether a thread works: T3 says `running` or `waiting`, or it is blocked on a thread wait (`blockedOnThreadWait`), or it has background work pending
+ * (`pendingBackgroundTasks`) that lives (0075/G, 0136): a subagent whose child thread works, a PR watch while that PR's checks are pending, any other task
+ * (or a child or PR the board can't read) always. T3 shows such a thread `completed` or `waiting` between turns,
+ * yet it is working. The one rule for "running" wherever the board decides it.
+ */
+export function working(t: Json, ctx: WorkingContext = {}): boolean {
+  return workingAt(t, ctx, 0);
 }
 
 /** A thread's status as the board reads it: `archived` for an archived one, `running` for one that works (`working`), else T3's status. */
-function statusOf(t: Json): string | null {
-  return archived(t) ? "archived" : working(t) ? "running" : str(t["status"]);
+export function statusOf(t: Json, ctx: WorkingContext = {}): string | null {
+  return archived(t) ? "archived" : working(t, ctx) ? "running" : str(t["status"]);
 }
 
 /** A thread T3 marks archived (`archived: true`, an `archivedAt` time, or the status `archived`): it gets no button. */
@@ -293,7 +393,7 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string | readonly string[], project: string, reviews: readonly ReviewRecord[], now: Date): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date, prs?: PrChecks): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const listed = await run(root, ["thread", "list", "--project", project, "--json"]);
   if (listed.error !== undefined) {
@@ -311,17 +411,68 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
   }
   const all = Array.isArray(raw) ? raw : (obj(raw)?.["threads"] ?? []);
   const named = (Array.isArray(all) ? all : []).map(obj).filter((t): t is Json => t !== null);
-  const states = new Map<string, string>();
-  const links = new Map<string, string>();
-  const providers = new Map<string, string>();
+  return snapshotOf({
+    root,
+    named,
+    show: (id) => showThread(run, root, id),
+    ask: (records, states) => toShow(records, states, now.getTime()),
+    seen: (r, where) => remember(r, where, now.getTime()),
+    agents,
+    reviews,
+    now,
+    ...(prs === undefined ? {} : { prs }),
+  });
+}
+
+/** What a read (the CLI's or the MCP one, src/board/t3-mcp.ts) gives the one assembly of the snapshot. */
+export interface SnapshotReads {
+  readonly root: string;
+  /** The threads of the project, newest first, as `thread list` gives them (subagents left out). */
+  readonly named: readonly Json[];
+  /** One thread as `thread show` gives it; null when it isn't known. */
+  show(id: string): Promise<Where | null>;
+  /** The recorded reviewers to ask about now. */
+  ask(records: readonly ReviewRecord[], states: ReadonlyMap<string, string>): readonly ReviewRecord[];
+  /** What was said of a record asked about. */
+  seen(record: ReviewRecord, where: Where | null): void;
+  readonly agents: string;
+  readonly reviews: readonly ReviewRecord[];
+  readonly now: Date;
+  /** The checks of the PRs the board reads (true: pending), asked only when a thread has a PR watch pending; absent or null: none known. */
+  readonly prs?: PrChecks;
+  /** Other threads T3 shows live (a subagent's child isn't in `named`), by id, for a subagent task's child. */
+  readonly known?: ReadonlyMap<string, Json>;
+}
+
+/** The snapshot the lanes read, from the listed threads and what each is asked. */
+export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
+  const { root, named, agents, reviews, now } = reads;
+  const byId = new Map<string, Json>(reads.known ?? []);
   for (const t of named) {
     const id = str(t["threadId"]) ?? str(t["id"]);
     if (id !== null) {
+      byId.set(id, t);
+    }
+  }
+  const watching = named.some((t) => Array.isArray(t["pendingBackgroundTasks"]) && t["pendingBackgroundTasks"].some((x) => obj(x) !== null && watchedPr(obj(x) as Json) !== null));
+  const checks = watching && reads.prs !== undefined ? await reads.prs().catch(() => null) : null;
+  const ctx: WorkingContext = { threads: byId, ...(checks === null ? {} : { prs: checks }) };
+  const states = new Map<string, string>();
+  const links = new Map<string, string>();
+  const providers = new Map<string, string>();
+  const sizes = new Map<string, number>();
+  for (const t of named) {
+    const id = str(t["threadId"]) ?? str(t["id"]);
+    if (id !== null) {
+      const items = t["itemCount"];
+      if (typeof items === "number" && Number.isFinite(items)) {
+        sizes.set(id, items);
+      }
       const link = str(t["link"]);
       if (link !== null) {
         links.set(id, link);
       }
-      states.set(id, (statusOf(t) ?? "unknown").toLowerCase());
+      states.set(id, (statusOf(t, ctx) ?? "unknown").toLowerCase());
       const provider = str(t["providerInstanceId"]);
       if (provider !== null) {
         providers.set(id, provider);
@@ -332,14 +483,19 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
     .filter((t) => !archived(t))
     .map((t) => ({ t, id: str(t["threadId"]) ?? str(t["id"]) }))
     .filter((x): x is { t: Json; id: string } => x.id !== null)
-    .map((x) => ({ ...x, running: working(x.t) }));
+    .map((x) => ({ ...x, running: working(x.t, ctx) }));
 
-  const mine = (typeof agents === "string" ? [agents] : agents).map(norm);
+  const turns = new Map<string, Turn>();
+  const turnOf = (id: string, where: Where | null, link: string | null): void => {
+    if (where?.activeRun != null) {
+      turns.set(id, { run: where.activeRun, startedAt: where.runStartedAt ?? null, pending: where.pending, link: where.link ?? link });
+    }
+  };
+  const mine = norm(agents);
   // Only a worker's worktree directly inside the braid worktree folder, named for an item, is an agent's; a leftover `-review` checkout is no one's.
   const ownerOf = (path: string | null) => {
     const folder = path === null ? null : norm(path);
-    const dir = folder === null ? undefined : mine.find((m) => folder.startsWith(`${m}/`));
-    return path !== null && folder !== null && dir !== undefined && !folder.slice(dir.length + 1).includes("/") ? itemOfFolder(basename(resolve(path))) : null;
+    return path !== null && folder !== null && folder.startsWith(`${mine}/`) && !folder.slice(mine.length + 1).includes("/") ? itemOfFolder(basename(resolve(path))) : null;
   };
   const repos = new Set([titleRepoName(root), repoNameOf(root) ?? basename(root)]);
   // The title of a braid thread of this repository (`<emoji> <repo> <id> <role>: <title>`); other titles are no braid thread's.
@@ -348,13 +504,27 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
     return p !== null && repos.has(p.repo) ? p : null;
   };
   const ideaThreads = new Map<string, T3Coordinator>();
+  /** What `show` said of each thread shown, for the threads that wait on the user. */
+  const shown = new Map<string, Where>();
+  /** The threads whose read failed (a failed `show`, or one that says so): their T3 requests are kept as they are. */
+  const unread = new Set<string>();
+  const note = (id: string, where: Where | null): void => {
+    if (where === null || where.unread === true) {
+      unread.add(id);
+    }
+  };
   const occupied: { id: string; folder: string | null; branch: string | null }[] = [];
   // Running threads are shown (`t3 thread show`: worktree and pending questions). An idle thread is placed by its worker title alone.
   const found = await pool(wanted, async ({ t, id, running }) => {
     let where: Where | null = null;
     let key: string | null = null;
     if (running) {
-      where = await showThread(run, root, id);
+      where = await reads.show(id);
+      note(id, where);
+      if (where !== null) {
+        shown.set(id, where);
+      }
+      turnOf(id, where, str(t["link"]));
       // A steering thread (0064) belongs to no item, wherever it runs.
       key = parseSteeringTitle(str(t["title"]) ?? "") !== null ? null : (ownerOf(where?.worktreePath ?? null)?.key ?? null);
     } else {
@@ -372,14 +542,29 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
   });
   // A recorded child thread is its item's reviewer (or its worker or researcher, by the record's role) while T3 says it runs; one that has ended, or that T3 doesn't know, counts for nothing.
   // One seen finished is skipped (`toShow`): a read's calls don't grow with the records a project has gathered.
-  const reviewing = await pool(toShow(reviews.filter((r) => !r.id.startsWith("pm/")), states, now.getTime()), async (r) => {
-    const where = await showThread(run, root, r.thread);
-    remember(r, where, now.getTime());
+  // A sprinter (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
+  const fixCoordinators: { number: string; running: boolean; coordinator: T3Coordinator }[] = [];
+  const recorded = reviews.filter((r) => !r.id.startsWith("pm/"));
+  const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")], async (r) => {
+    const where = await reads.show(r.thread);
+    note(r.thread, where);
+    if (where !== null) {
+      shown.set(r.thread, where);
+    }
+    if (childRole(r) === "sprinter") {
+      const status = where?.status?.toLowerCase() ?? null;
+      if (where !== null && status !== "archived" && !r.id.includes("/")) {
+        fixCoordinators.push({ number: r.id, running: status === "running", coordinator: { id: r.thread, link: where.link, provider: where.provider, model: where.model ?? null } });
+      }
+      return null;
+    }
+    reads.seen(r, where);
     if (where?.status !== "running") {
       return null;
     }
     occupied.push({ id: r.thread, folder: where.worktreePath, branch: where.branch });
-    const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r)];
+    turnOf(r.thread, where, null);
+    const role = ({ worker: "worker", review: "reviewer", research: "researcher" } as const)[childRole(r) as "worker" | "review" | "research"];
     return { key: r.id, running: true, thread: { id: r.thread, role, pending: where.pending, link: where.link, provider: where.provider } satisfies T3Thread };
   });
   const coordinators = new Map<string, T3Coordinator>();
@@ -390,6 +575,12 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
     const into = running ? coordinators : idleCoordinators;
     if (number !== undefined && !into.has(number)) {
       into.set(number, { id, link: str(t["link"]), provider: str(t["providerInstanceId"]), model: str(t["model"]) });
+    }
+  }
+  for (const f of fixCoordinators) {
+    const into = f.running ? coordinators : idleCoordinators;
+    if (!into.has(f.number)) {
+      into.set(f.number, f.coordinator);
     }
   }
   const threads = new Map<string, T3Thread[]>();
@@ -408,7 +599,7 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
   // Each run of it is a task the PM starts and T3 shows it `completed` between runs, so the record is kept (uncounted) until the thread is archived or 24 h pass since the record (0075/A, fwoa).
   const ended: string[] = [];
   const recordedChecks = await pool(reviews.filter((r) => r.id.startsWith("pm/")), async (r) => {
-    const where = await showThread(run, root, r.thread);
+    const where = await reads.show(r.thread);
     const what = where === null ? "kept" : checkerRecord(where, r.at, now);
     if (what === "counts") {
       return [r.id];
@@ -426,5 +617,25 @@ async function readFresh(root: string, run: T3Runner, agents: string | readonly 
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, pmChecks, occupied };
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
+}
+
+/** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */
+export function waitingOf(threads: ReadonlyMap<string, readonly T3Thread[]>, coordinators: ReadonlyMap<string, T3Coordinator>, shown: ReadonlyMap<string, Where>, links: ReadonlyMap<string, string>): Map<string, T3Waiting> {
+  const out = new Map<string, T3Waiting>();
+  const add = (thread: string, item: string, role: T3Waiting["role"], link: string | null): void => {
+    const where = shown.get(thread);
+    if (where !== undefined && where.pending > 0 && !out.has(thread)) {
+      out.set(thread, { thread, item, role, pending: where.pending, questions: where.questions ?? null, link: link ?? where.link ?? links.get(thread) ?? null });
+    }
+  };
+  for (const [item, list] of threads) {
+    for (const t of list) {
+      add(t.id, item, t.role, t.link);
+    }
+  }
+  for (const [number, c] of coordinators) {
+    add(c.id, number, "coordinator", c.link);
+  }
+  return out;
 }

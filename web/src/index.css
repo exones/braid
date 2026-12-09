@@ -32,3 +32,41 @@
     transform: rotate(-12deg);
   }
 }
+
+/* The Metrics page (0132/F): the mockups' colour tokens, light and dark by the system's setting. The board's frame around it has no dark theme. */
+.metrics {
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11, 11, 11, 0.1);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --crit: #dc3c3d; --good: #006c10;
+  background: var(--page);
+  color: var(--ink);
+  min-height: calc(100vh - 3rem);
+}
+@media (prefers-color-scheme: dark) {
+  .metrics {
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747; --ring: rgba(255, 255, 255, 0.1);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --good: #53c556;
+  }
+}
+.metrics .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
+.metrics .sub { color: var(--ink2); }
+.metrics .chip, .metrics select { border: 1px solid var(--ring); border-radius: 999px; padding: 3px 10px; color: var(--ink); background: var(--surface); font-size: 13px; }
+.metrics a.chip.on { font-weight: 600; border-color: var(--ink2); }
+.metrics .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.metrics .tiles .card { margin: 0; }
+.metrics .tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.metrics .tile .l, .metrics .tile .d, .metrics .note { color: var(--ink2); font-size: 12.5px; }
+.metrics .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--ink2); font-size: 12.5px; margin: 4px 0 6px; }
+.metrics .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.metrics svg text { fill: var(--ink2); font-size: 16px; }
+.metrics .scroll { overflow-x: auto; scrollbar-color: var(--axis) transparent; }
+.metrics .scroll.fit > svg { min-width: 0; }
+.metrics .scroll > svg { min-width: 640px; display: block; width: 100%; height: auto; overflow: visible; }
+.metrics table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.metrics td, .metrics th { padding: 6px 6px; border-bottom: 1px solid var(--grid); text-align: left; font-size: 13px; }
+.metrics th { color: var(--ink2); font-weight: 500; }
+.metrics tr.pick { cursor: pointer; }
+.metrics tr.pick:hover td, .metrics tr.on td { background: var(--page); }
+.metrics .bar { display: flex; height: 12px; border-radius: 4px; overflow: hidden; gap: 2px; min-width: 120px; }
+.metrics .bar span { display: block; height: 100%; }
+.metrics a { color: inherit; text-decoration: underline; text-decoration-color: var(--axis); }
+.metrics .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); z-index: 30; max-width: 280px; }

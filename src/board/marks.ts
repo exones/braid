@@ -2,6 +2,7 @@
 // a PR to review, the activity icon (an agent, a review or CI running), the tick for Done, and the
 // line saying what is needed. Pure, so tests can check them on the demo data; the page only draws them.
 import { ROLES } from "../braids/roles.js";
+import { FYI } from "./question-list.js";
 import type { Activity, BraidCard, Lane, Need, StrandCard, ThreadRole } from "./model.js";
 
 /** The words the board shows for each lane; the stored statuses and internal lanes keep their names. */
@@ -9,16 +10,20 @@ export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   Waiting: "Needs You",
   "In Review": "To Review",
   "In Progress": "Working",
+  Queued: "Queued",
+  Held: "Held",
   "To Do": "To Do",
   Done: "Done",
 };
 
-export type ReasonKind = "question" | "checks" | "stalled" | "ask" | "plan" | "look" | "limit";
+export type ReasonKind = "question" | "checks" | "stalled" | "ask" | "plan" | "look" | "limit" | "long" | `failed-${NonNullable<Need["failure"]>["kind"]}`;
 
 export interface ReasonIcon {
   readonly kind: ReasonKind;
-  /** The hover text and the aria-label. */
+  /** The hover text and the aria-label; several open questions are one line each. */
   readonly tooltip: string;
+  /** How many questions the icon stands for, with Details off and more than one open. */
+  readonly count?: number;
 }
 
 export interface ActivityIcon {
@@ -53,15 +58,15 @@ function span(age: string): string {
   return `${age.slice(0, -1)} ${unit === "m" ? "min" : unit}`;
 }
 
-/** The words a programme's need box starts with, and the rest: the need's own lead, else who asks (a PM's, else a coordinator's). */
-export function leadOf(need: Pick<Need, "text" | "by">): { readonly lead: string; readonly rest: string } {
-  const words = /^((?:The (?:PM|coordinator) asks you(?: to)?|Escalated to you):)\s*(.*)$/s.exec(need.text);
-  return { lead: words?.[1] ?? (need.by === "pm" ? "The PM asks you:" : "The coordinator asks you:"), rest: words?.[2] ?? need.text };
+/** The words a programme's need box starts with, and the rest: the need's own lead, else who asks (a PM's, else a coordinator's; a thread waiting in T3, 0086/K). */
+export function leadOf(need: Pick<Need, "text" | "by" | "t3">): { readonly lead: string; readonly rest: string } {
+  const words = /^((?:The (?:PM|coordinator) asks you(?: to)?|The PM needs you|Escalated to you):)\s*(.*)$/s.exec(need.text);
+  return { lead: words?.[1] ?? (need.t3 === true ? "Waits in T3:" : need.by === "pm" ? "The PM asks you:" : "The coordinator asks you:"), rest: words?.[2] ?? need.text };
 }
 
 /** "asked 35 min ago" for a request, "for 14 min" for a broke alarm; empty when the time isn't known. */
 export function ageText(need: Need): string {
-  return need.age === null ? "" : need.verb === "asked" ? `asked ${span(need.age)} ago` : `for ${span(need.age)}`;
+  return need.age === null ? "" : need.verb === "asked" ? `asked ${span(need.age)} ago` : `${need.failure === undefined ? "" : "stalled "}for ${span(need.age)}`;
 }
 
 /** The line `braid status` prints under an item: the text, with the strand and the age when known. */
@@ -73,11 +78,13 @@ export function needLine(need: Need): string {
 /** The full text of a need as a tooltip when the lines are hidden: on a braid card it also says which strand, and how many more. */
 export function needTip(need: Need, braid: boolean): string {
   const age = ageText(need);
+  // A second alarm under the need (a broken wait or pause) has its own line.
+  const also = need.also === undefined ? "" : `\n${needTip(need.also, false)}`;
   if (!braid) {
-    return age === "" ? need.text : `${need.text} — ${age}`;
+    return `${age === "" ? need.text : `${need.text} — ${age}`}${also}`;
   }
   const where = need.who === null ? "braid, no strand involved" : `strand ${need.who}`;
-  return `${need.text} — ${where}${age === "" ? "" : ` · ${age}`}${need.more > 0 ? ` (+${need.more} more in strands)` : ""}`;
+  return `${need.text} — ${where}${age === "" ? "" : ` · ${age}`}${need.more > 0 ? ` (+${need.more} more in strands)` : ""}${also}`;
 }
 
 export function reasonIcon(reason: string, failed: readonly string[] = [], key: string | null = null): ReasonIcon {
@@ -91,7 +98,7 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
     return { kind: "ask", tooltip: key === null ? "Decision needed" : `Decision needed: ${key}` };
   }
   if (reason === "look") {
-    return { kind: "look", tooltip: "Look: for you to see; nothing waits on it" };
+    return { kind: "look", tooltip: `${FYI}: for you to see; nothing waits on it` };
   }
   if (reason === "action") {
     return { kind: "ask", tooltip: "The PM asks you to do something" };
@@ -102,6 +109,9 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
   if (reason === "checks failed") {
     return { kind: "checks", tooltip: failed.length > 0 ? `Checks failed: ${failed.join(", ")}` : "Checks failed" };
   }
+  if (reason === "long turn") {
+    return { kind: "long", tooltip: "Long turn: a thread has run for over an hour on one turn" };
+  }
   return { kind: "stalled", tooltip: "Stalled: nobody is working and nothing was asked" };
 }
 
@@ -110,7 +120,24 @@ export function askTooltip(key: string): string {
   return `Will need your decision: ${key}`;
 }
 
-export type Row = Pick<StrandCard, "lane" | "reason" | "need" | "ask" | "pr" | "activity" | "pause" | "pm">;
+export type Row = Pick<StrandCard, "lane" | "reason" | "need" | "ask" | "pr" | "activity" | "pause" | "pm"> & { readonly asks?: StrandCard["asks"] };
+
+/** The questions of the open requests, newest first: what a card shows one of, beside any handover. */
+export const questionsIn = (asks: readonly Need[]): Need[] => asks.filter((n) => n.kind !== "review");
+
+/** With several questions open, the tooltip names each; a braid card ends with where they are. */
+function severalTip(row: Row, questions: readonly Need[], braid: boolean): string {
+  const lines = questions.map((n) => `${n.handle === undefined ? "" : `${n.handle} `}${n.text}${ageText(n) === "" ? "" : ` — ${ageText(n)}`}`);
+  const need = row.need;
+  if (braid && need !== null) {
+    lines.push(`${need.more > 0 ? `+${need.more} more in strands · ` : ""}${need.who === null ? "braid, no strand involved" : `strand ${need.who}`}`);
+  }
+  // A second alarm under the need (a broken wait or pause) is said here too.
+  for (let also = need?.also; also !== undefined; also = also.also) {
+    lines.push(also.text);
+  }
+  return lines.join("\n");
+}
 
 const pmTip = (pm: Row["pm"]): string | null => (pm === null ? null : `${pm.text} · to the PM ${pm.age} ago`);
 
@@ -127,14 +154,21 @@ function ofRow(row: Row, details: boolean, braid: boolean): { reasons: ReasonIco
   if (row.ask !== null && row.reason !== "decision") {
     reasons.push({ kind: "ask", tooltip: askTooltip(row.ask) });
   }
-  let review = row.lane === "In Review" ? reviewTip(row) : null;
+  let review = row.lane === "In Review" || (row.lane === "Held" && row.need?.kind === "review") ? reviewTip(row) : null;
   if (!details && row.need !== null) {
-    const tip = needTip(row.need, braid);
+    const questions = questionsIn(row.asks ?? []);
+    const several = questions.length > 1;
+    const tip = several ? severalTip(row, questions, braid) : needTip(row.need, braid);
     if (reasons[0] !== undefined && row.reason !== null) {
-      reasons[0] = { ...reasons[0], tooltip: tip };
+      reasons[0] = { ...reasons[0], tooltip: tip, ...(several ? { count: questions.length } : {}) };
     } else if (review !== null) {
       review = tip;
     }
+  }
+  // A failed thread: the stall's icon is its reason's, and the tooltip T3's whole error.
+  const failure = row.need?.failure;
+  if (row.reason === "stalled" && failure !== undefined && reasons[0] !== undefined) {
+    reasons[0] = { kind: `failed-${failure.kind}`, tooltip: failure.full };
   }
   return { reasons, review };
 }
@@ -149,19 +183,41 @@ export function strandMarks(strand: Row, details = true): Marks {
 
 /**
  * A card on the user's side (Needs You, To Review) carries only its most urgent icon, the one of the
- * request or alarm it shows. Any other card shows each distinct activity of its strands once.
+ * request or alarm it shows. Any other card shows each distinct activity of its strands once. A Held card keeps its pause
+ * icon and adds the icon of what it asks and, with a PR to merge anywhere in it, the review mark.
  */
+/** The row a card's need comes from, as the card shows it. */
+function needRow(card: BraidCard): Row {
+  const who = card.need?.who ?? null;
+  const source: Row = who === null ? card : (card.strands.find((s) => s.id === who) ?? card);
+  return { lane: card.lane, reason: card.reason, need: card.need, ask: null, pr: source.pr, activity: null, pause: null, pm: null, asks: source.asks ?? [] };
+}
+
+/** The review mark of a Held card: its first PR to merge, whether or not a question is shown before it. */
+function heldReview(card: BraidCard, details: boolean): string | null {
+  for (const item of [card, ...card.strands.filter((s) => s.lane !== "Done")]) {
+    const need = [...(item.need === null ? [] : [item.need]), ...item.asks].find((n) => n.kind === "review");
+    if (need !== undefined) {
+      const row = { need, pr: item.pr };
+      return !details && card.need?.kind === "review" ? needTip(card.need, true) : reviewTip(row);
+    }
+  }
+  return null;
+}
+
 export function cardMarks(card: BraidCard, details = true): Marks {
   if ((card.lane === "Waiting" || card.lane === "In Review") && card.need !== null) {
-    const who = card.need.who;
-    const source: Row = who === null ? card : (card.strands.find((s) => s.id === who) ?? card);
-    const row: Row = { lane: card.lane, reason: card.reason, need: card.need, ask: null, pr: source.pr, activity: null, pause: null, pm: null };
-    const { reasons, review } = ofRow(row, details, true);
+    const { reasons, review } = ofRow(needRow(card), details, true);
     return { reasons: reasons.slice(0, 1), paused: null, pm: null, review, activities: [], done: false };
   }
   const rows: Row[] = card.strands.length === 0 ? [card] : [...card.strands];
   const reasons = new Map<ReasonKind, ReasonIcon>();
   const activities = new Map<Activity, ActivityIcon>();
+  const asking = card.lane === "Held" && card.need !== null;
+  // The card's own need first, so a goal's own question keeps its icon and its text.
+  for (const r of asking ? ofRow(needRow(card), details, true).reasons : []) {
+    reasons.set(r.kind, r);
+  }
   for (const row of rows) {
     for (const r of ofRow(row, details, false).reasons) {
       if (!reasons.has(r.kind)) {
@@ -172,7 +228,7 @@ export function cardMarks(card: BraidCard, details = true): Marks {
       activities.set(a.kind, a);
     }
   }
-  return { reasons: [...reasons.values()], paused: pausedOf(card.pause, !details), pm: pmTip(card.pm), review: null, activities: [...activities.values()], done: card.lane === "Done" };
+  return { reasons: [...reasons.values()], paused: pausedOf(card.pause, !details), pm: pmTip(card.pm), review: card.lane === "Held" ? heldReview(card, details) : null, activities: [...activities.values()], done: card.lane === "Done" };
 }
 
 const T3_SEGMENT = /^[\w.%~-]+$/;

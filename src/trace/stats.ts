@@ -1,0 +1,422 @@
+// Effective usage from the trace database (0132/B): each call's tokens weighted by the price in force at its time, summed by a
+// dimension. Read-only: every function takes a connection and never writes. A price row is `(model, since)`; a model ending in
+// `*` is a prefix; the row in force is the longest matching model with the latest `since` not after the call. A model with no
+// row is counted at the default (Sonnet's) and listed as unpriced. Read-only on a database a newer braid wrote is refused.
+import { existsSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { SCHEMA_VERSION, TraceError } from "./db.js";
+import { dataFingerprint } from "./fingerprint.js";
+
+export const BY = ["role", "braid", "strand", "thread", "model", "day"] as const;
+export type By = (typeof BY)[number];
+
+export interface PriceRow {
+  readonly model: string;
+  readonly since: string;
+  readonly input: number;
+  readonly cache_read: number;
+  readonly cache_write_5m: number;
+  readonly cache_write_1h: number;
+  readonly output: number;
+  readonly reasoning: number;
+}
+
+/** What an unpriced model is counted at: Sonnet's weights (input 1, read 0.1, writes 1.25 and 2, output 5). */
+export const DEFAULT_PRICE: PriceRow = { model: "default", since: "", input: 1, cache_read: 0.1, cache_write_5m: 1.25, cache_write_1h: 2, output: 5, reasoning: 0 };
+
+export interface CallTokens {
+  readonly input: number;
+  readonly cache_read: number;
+  readonly cache_write_5m: number;
+  readonly cache_write_1h: number;
+  readonly output: number;
+  readonly reasoning: number;
+}
+
+const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** The price row in force for `model` at `atMs`, or null when no row names the model (it is unpriced). Before a model's first row, the first row counts. */
+export function priceFor(rows: readonly PriceRow[], model: string | null, atMs: number): PriceRow | null {
+  if (model === null) {
+    return null;
+  }
+  const mine = rows.filter((r) => (r.model.endsWith("*") ? model.startsWith(r.model.slice(0, -1)) : r.model === model));
+  if (mine.length === 0) {
+    return null;
+  }
+  // The most specific model name wins (an exact name, else the longest prefix), then the latest `since` not after the call.
+  const specificity = (r: PriceRow): number => (r.model.endsWith("*") ? r.model.length - 1 : Number.MAX_SAFE_INTEGER);
+  const best = Math.max(...mine.map(specificity));
+  const named = mine.filter((r) => specificity(r) === best).sort((a, b) => a.since.localeCompare(b.since));
+  const day = dayOf(atMs);
+  const inForce = named.filter((r) => r.since <= day);
+  return inForce.length > 0 ? (inForce[inForce.length - 1] as PriceRow) : (named[0] as PriceRow);
+}
+
+/** The same lookup as `priceFor` over one set of price rows, resolved per model once (the rows in force per model, sorted by `since`) and per day once, instead of filtering and sorting every row for every call. */
+export function priceIndex(rows: readonly PriceRow[]): (model: string | null, atMs: number) => PriceRow | null {
+  const perModel = new Map<string, readonly PriceRow[] | null>();
+  const days = new Map<number, string>();
+  const namedFor = (model: string): readonly PriceRow[] | null => {
+    const mine = rows.filter((r) => (r.model.endsWith("*") ? model.startsWith(r.model.slice(0, -1)) : r.model === model));
+    if (mine.length === 0) {
+      return null;
+    }
+    const specificity = (r: PriceRow): number => (r.model.endsWith("*") ? r.model.length - 1 : Number.MAX_SAFE_INTEGER);
+    const best = Math.max(...mine.map(specificity));
+    return mine.filter((r) => specificity(r) === best).sort((x, y) => x.since.localeCompare(y.since));
+  };
+  return (model, atMs) => {
+    if (model === null) {
+      return null;
+    }
+    let named = perModel.get(model);
+    if (named === undefined) {
+      named = namedFor(model);
+      perModel.set(model, named);
+    }
+    if (named === null) {
+      return null;
+    }
+    const bucket = Math.floor(atMs / 86_400_000);
+    let day = days.get(bucket);
+    if (day === undefined) {
+      day = dayOf(atMs);
+      days.set(bucket, day);
+    }
+    let inForce: PriceRow | null = null;
+    for (const r of named) {
+      if (r.since <= day) {
+        inForce = r;
+      }
+    }
+    return inForce ?? (named[0] as PriceRow);
+  };
+}
+
+/** A call's effective usage: each token kind times its weight. */
+export const effectiveOf = (t: CallTokens, p: PriceRow): number =>
+  t.input * p.input + t.cache_read * p.cache_read + t.cache_write_5m * p.cache_write_5m + t.cache_write_1h * p.cache_write_1h + t.output * p.output + t.reasoning * p.reasoning;
+
+/** Opens the database for reading only; null (with the reason) when it can't be read. Never creates it. */
+export function openReadOnly(path: string): { readonly db: DatabaseSync } | { readonly unavailable: string } {
+  if (!existsSync(path)) {
+    return { unavailable: `no trace database at ${path} yet` };
+  }
+  try {
+    const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 });
+    try {
+      db.exec("PRAGMA query_only = ON");
+      const row = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as { value?: string } | undefined;
+      const version = Number(row?.value ?? 0);
+      if (version > SCHEMA_VERSION) {
+        throw new TraceError(`the trace database has schema version ${version}, newer than this braid's ${SCHEMA_VERSION}: update braid`);
+      }
+      return { db };
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+  } catch (error) {
+    return { unavailable: `the trace database can't be read: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+export interface Query {
+  readonly since: Date;
+  readonly until: Date;
+  readonly project?: string | undefined;
+  readonly programme?: string | undefined;
+  /** The thread's provider (a thread with no known provider matches none). */
+  readonly provider?: string | undefined;
+  /** One thread: its id, or `session <8 hex>` for calls tied to no thread. */
+  readonly thread?: string | undefined;
+  /** Only the calls of threads tied to one of these braids (a story's number, as the threads name it). */
+  readonly braids?: readonly string[] | undefined;
+}
+
+export interface EffectiveCall {
+  readonly at: number;
+  readonly role: string;
+  readonly braid: string | null;
+  readonly strand: string | null;
+  readonly thread: string;
+  readonly model: string;
+  readonly effective: number;
+  readonly priced: boolean;
+  /** What the metrics (0132/E) read besides the usage: the thread's programme and title, the call's tokens, context size, gap since the previous call and granularity. */
+  readonly programme: string | null;
+  readonly title: string | null;
+  readonly tokens: CallTokens;
+  readonly context: number;
+  readonly gapMs: number | null;
+  readonly granularity: string;
+}
+
+export interface Read {
+  readonly calls: EffectiveCall[];
+  /** Models counted at the default, with their call counts (calls with no tokens don't count). */
+  readonly unpriced: { readonly model: string; readonly calls: number }[];
+}
+
+interface CallRow extends CallTokens {
+  readonly at: number;
+  readonly session: string | null;
+  readonly model: string | null;
+  readonly thread: string | null;
+  readonly role: string | null;
+  readonly braid: string | null;
+  readonly strand: string | null;
+  readonly programme: string | null;
+  readonly title: string | null;
+  readonly context: number;
+  readonly gap_ms: number | null;
+  readonly granularity: string;
+}
+
+/** Every price row of the database. */
+export function loadPrices(db: DatabaseSync): PriceRow[] {
+  return db.prepare("SELECT model, since, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM prices").all() as unknown as PriceRow[];
+}
+
+let reads: Map<string, Read> | null = null;
+/** The database's fingerprint for the running `sharingReads`, told once (the same database for the whole request). */
+let sharedFingerprint: string | null | undefined;
+/** Reads kept between requests, newest last: `fingerprint|query` to the read. Only while a `sharingReads` runs (the board's pages); the CLI and every writer read afresh. */
+const keptReads = new Map<string, Read>();
+const KEPT_READS_MAX_CALLS = 150_000;
+
+/** Runs `work` with identical reads of one connection shared: the Metrics page asks for the same range many times in one request. Off otherwise, so a writer that reads again sees its own rows. The reads are also kept between requests while the database file is unchanged (see `dataFingerprint`): a request after a quiet minute doesn't read the range again. */
+export function sharingReads<T>(work: () => T): T {
+  if (reads !== null) {
+    return work();
+  }
+  reads = new Map();
+  sharedFingerprint = undefined;
+  try {
+    return work();
+  } finally {
+    reads = null;
+    sharedFingerprint = undefined;
+  }
+}
+
+/** Every call in the range with its effective usage. The filters narrow by the thread's programme and its (or the call's) project. */
+export function readEffective(db: DatabaseSync, q: Query): Read {
+  const key = reads === null ? null : JSON.stringify([q.since.getTime(), q.until.getTime(), q.project, q.programme, q.provider, q.thread, q.braids]);
+  const had = key === null ? undefined : reads?.get(key);
+  if (had !== undefined) {
+    return had;
+  }
+  let kept: string | null = null;
+  if (key !== null) {
+    sharedFingerprint ??= dataFingerprint(db);
+    kept = sharedFingerprint === null ? null : `${sharedFingerprint}|${key}`;
+    const old = kept === null ? undefined : keptReads.get(kept);
+    if (old !== undefined) {
+      keptReads.delete(kept as string);
+      keptReads.set(kept as string, old);
+      reads?.set(key, old);
+      return old;
+    }
+  }
+  const read = readEffectiveNow(db, q);
+  if (key !== null) {
+    reads?.set(key, read);
+  }
+  if (kept !== null) {
+    keptReads.set(kept, read);
+    let held = 0;
+    for (const r of keptReads.values()) {
+      held += r.calls.length;
+    }
+    for (const k of keptReads.keys()) {
+      if (held <= KEPT_READS_MAX_CALLS || keptReads.size <= 1) {
+        break;
+      }
+      held -= keptReads.get(k)?.calls.length ?? 0;
+      keptReads.delete(k);
+    }
+  }
+  return read;
+}
+
+function readEffectiveNow(db: DatabaseSync, q: Query): Read {
+  const priceOf = priceIndex(loadPrices(db));
+  const where = ["c.at >= ?", "c.at < ?"];
+  const args: (string | number)[] = [q.since.getTime(), q.until.getTime()];
+  if (q.project !== undefined) {
+    where.push("COALESCE(t.project, c.project) = ?");
+    args.push(q.project);
+  }
+  if (q.programme !== undefined) {
+    where.push("t.programme = ?");
+    args.push(q.programme);
+  }
+  if (q.provider !== undefined) {
+    where.push("t.provider = ?");
+    args.push(q.provider);
+  }
+  if (q.braids !== undefined) {
+    where.push(`t.braid IN (${q.braids.map(() => "?").join(", ")})`);
+    args.push(...q.braids);
+  }
+  if (q.thread !== undefined) {
+    if (q.thread.startsWith("session ")) {
+      where.push("c.thread IS NULL AND c.session LIKE ?");
+      args.push(`${q.thread.slice(8).replace(/[%_]/g, "")}%`);
+    } else {
+      where.push("c.thread = ?");
+      args.push(q.thread);
+    }
+  }
+  const rows = db
+    .prepare(
+      `SELECT c.at, c.session, c.model, c.thread, c.input, c.cache_read, c.cache_write_5m, c.cache_write_1h, c.output, c.reasoning, c.context, c.gap_ms, c.granularity, t.role, t.braid, t.strand, t.programme, t.title
+       FROM calls c LEFT JOIN threads t ON t.thread = c.thread WHERE ${where.join(" AND ")} ORDER BY c.at`,
+    )
+    .all(...args) as unknown as CallRow[];
+  const unpriced = new Map<string, number>();
+  const calls = rows.map((r): EffectiveCall => {
+    const price = priceOf(r.model, r.at);
+    const effective = effectiveOf(r, price ?? DEFAULT_PRICE);
+    const model = r.model ?? "unknown";
+    if (price === null && effective > 0) {
+      unpriced.set(model, (unpriced.get(model) ?? 0) + 1);
+    }
+    return { at: r.at, role: r.role ?? "unknown", braid: r.braid, strand: r.strand, thread: r.thread ?? (r.session === null ? "unknown" : `session ${r.session.slice(0, 8)}`), model, effective, priced: price !== null, programme: r.programme, title: r.title, tokens: r, context: r.context, gapMs: r.gap_ms, granularity: r.granularity };
+  });
+  return { calls, unpriced: [...unpriced].map(([model, n]) => ({ model, calls: n })).sort((a, b) => b.calls - a.calls) };
+}
+
+/** What the calibration reads of every call in a range: when it happened, the model and its effective usage, priced as `readEffective` prices it. No join, no per-call object beyond three fields: the calibration reads every call from a week before the first limit snapshot, which is most of the database. */
+export function readUsage(db: DatabaseSync, since: Date, until: Date): { at: number; model: string; effective: number }[] {
+  const priceOf = priceIndex(loadPrices(db));
+  const rows = db
+    .prepare("SELECT at, model, input, cache_read, cache_write_5m, cache_write_1h, output, reasoning FROM calls WHERE at >= ? AND at < ? ORDER BY at")
+    .all(since.getTime(), until.getTime()) as unknown as (CallTokens & { at: number; model: string | null })[];
+  return rows.map((r) => ({ at: r.at, model: r.model ?? "unknown", effective: effectiveOf(r, priceOf(r.model, r.at) ?? DEFAULT_PRICE) }));
+}
+
+/** The group key of a call by a dimension; `day` is the local date. */
+export function keyOf(c: EffectiveCall, by: By): string {
+  switch (by) {
+    case "role":
+      return c.role;
+    case "braid":
+      return c.braid ?? "none";
+    case "strand":
+      return c.braid === null ? "none" : c.strand === null || c.strand === "" ? c.braid : `${c.braid}/${c.strand}`;
+    case "thread":
+      return c.thread;
+    case "model":
+      return c.model;
+    case "day":
+      return localDay(c.at);
+  }
+}
+
+/** A thread for a table: its title (cut), else the id shortened; a launch thread's id is 64 hex characters. */
+export function threadLabel(id: string, title: string | null): string {
+  const short = id.length > 24 ? `${id.slice(0, 16)}…${id.slice(-4)}` : id;
+  const name = title?.trim() ?? "";
+  return name === "" ? short : name.length > 44 ? `${name.slice(0, 43)}…` : name;
+}
+
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export interface StatRow {
+  readonly key: string;
+  /** A short form of the key for a table (a thread's title, else a shortened id); `key` stays whole for `--json`. */
+  readonly label?: string;
+  readonly calls: number;
+  readonly effective: number;
+  /** Share of the range's total effective usage, 0 to 1. */
+  readonly share: number;
+  /** With a window filter (`braid stats --window`): the effective usage of the calls that count toward that window. */
+  readonly counted?: number;
+}
+
+export interface Stats {
+  readonly by: By;
+  readonly since: string;
+  readonly until: string;
+  readonly calls: number;
+  readonly effective: number;
+  readonly rows: StatRow[];
+  readonly unpriced: Read["unpriced"];
+  /** With a window filter: the effective usage of the calls that count toward it, in total. */
+  readonly counted?: number;
+}
+
+/** Effective usage grouped by one dimension: days in date order, everything else heaviest first. */
+export function computeStats(db: DatabaseSync, by: By, q: Query, counts?: (c: EffectiveCall) => boolean): Stats {
+  const read = readEffective(db, q);
+  const groups = new Map<string, { calls: number; effective: number; counted: number; label?: string }>();
+  let effective = 0;
+  let counted = 0;
+  for (const c of read.calls) {
+    const g = groups.get(keyOf(c, by)) ?? { calls: 0, effective: 0, counted: 0, ...(by === "thread" ? { label: threadLabel(c.thread, c.title) } : {}) };
+    g.calls += 1;
+    g.effective += c.effective;
+    if (counts?.(c) === true) {
+      g.counted += c.effective;
+      counted += c.effective;
+    }
+    groups.set(keyOf(c, by), g);
+    effective += c.effective;
+  }
+  const rows = [...groups].map(([key, g]): StatRow => ({ key, calls: g.calls, effective: g.effective, share: effective === 0 ? 0 : g.effective / effective, ...(g.label === undefined ? {} : { label: g.label }), ...(counts === undefined ? {} : { counted: g.counted }) }));
+  rows.sort(by === "day" ? (a, b) => a.key.localeCompare(b.key) : (a, b) => b.effective - a.effective || a.key.localeCompare(b.key));
+  return { by, since: q.since.toISOString(), until: q.until.toISOString(), calls: read.calls.length, effective, rows, unpriced: read.unpriced, ...(counts === undefined ? {} : { counted }) };
+}
+
+export interface DayByRole {
+  readonly day: string;
+  readonly total: number;
+  readonly roles: Readonly<Record<string, number>>;
+}
+
+export interface MetricsView {
+  readonly on: boolean;
+  /** Why there is nothing to show (tracing off, no database), else null. */
+  readonly note: string | null;
+  readonly programmes: string[];
+  readonly programme: string | null;
+  readonly since: string;
+  readonly until: string;
+  readonly roles: string[];
+  readonly days: DayByRole[];
+  readonly total: number;
+  readonly unpriced: Read["unpriced"];
+}
+
+/** Effective usage per local day stacked by role, every day of the range present (a quiet day is 0). */
+export function dailyByRole(db: DatabaseSync, q: Query): Pick<MetricsView, "roles" | "days" | "total" | "unpriced"> {
+  const read = readEffective(db, q);
+  const perDay = new Map<string, Record<string, number>>();
+  const totals = new Map<string, number>();
+  for (let t = new Date(q.since.getFullYear(), q.since.getMonth(), q.since.getDate()); t.getTime() < q.until.getTime(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1)) {
+    perDay.set(localDay(t.getTime()), {});
+  }
+  let total = 0;
+  for (const c of read.calls) {
+    const day = perDay.get(localDay(c.at)) ?? {};
+    day[c.role] = (day[c.role] ?? 0) + c.effective;
+    perDay.set(localDay(c.at), day);
+    totals.set(c.role, (totals.get(c.role) ?? 0) + c.effective);
+    total += c.effective;
+  }
+  const roles = [...totals].sort((a, b) => b[1] - a[1]).map(([r]) => r);
+  const days = [...perDay].sort((a, b) => a[0].localeCompare(b[0])).map(([day, r]) => ({ day, total: Object.values(r).reduce((s, n) => s + n, 0), roles: r }));
+  return { roles, days, total, unpriced: read.unpriced };
+}
+
+/** The programmes any thread names, most recently active first. */
+export function programmesIn(db: DatabaseSync): string[] {
+  const rows = db.prepare("SELECT programme FROM threads WHERE programme IS NOT NULL AND programme <> '' GROUP BY programme ORDER BY MAX(last_seen) DESC").all() as unknown as { programme: string }[];
+  return rows.map((r) => r.programme);
+}

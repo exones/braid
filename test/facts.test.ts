@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-facts-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -34,8 +36,7 @@ function world(size: string, change: (put: (path: string, text: string) => void,
   git(base, "init", "-q", "--bare", "-b", "main", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
   for (const dir of [root]) {
-    git(dir, "config", "user.email", "t@example.com");
-    git(dir, "config", "user.name", "t");
+    configureRepo(dir, { user: ["t", "t@example.com"] });
   }
   const put = (dir: string) => (path: string, text: string) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -49,8 +50,7 @@ function world(size: string, change: (put: (path: string, text: string) => void,
   git(root, "remote", "add", "origin", join(base, "remote.git"));
   git(root, "push", "-q", "origin", "main");
   git(base, "clone", "-q", join(base, "remote.git"), "worker");
-  git(worker, "config", "user.email", "w@example.com");
-  git(worker, "config", "user.name", "w");
+  configureRepo(worker, { user: ["w", "w@example.com"] });
   git(worker, "checkout", "-q", "-b", "braid/0001-alpha");
   change(put(worker), (path) => rmSync(join(worker, path)));
   if (report !== "") {
@@ -200,6 +200,24 @@ test("braid recap: carries the item's Decided: entries under Decisions, a final 
   assert.deepEqual(decided, ["- 2026-11-19 0001: Decided: kept the old flag. Second line.", "- 2026-11-20 0001/A: Decided: strand choice", "- 2026-11-21 0001: Decided: braid-level choice"]);
   assert.ok(out.indexOf("**Decisions:**") < out.indexOf("- 2026-11-19 0001"));
   assert.doesNotMatch(out, /Merged strand A/);
+});
+
+test("braid recap: a strand-only recap puts the Decided: lines first under Decisions, never below the placeholder", async () => {
+  const log = "## 2026-11-20 11:30Z\n\nDecided: strand choice\n";
+  const files = (put: (path: string, text: string) => void) => put("braids/0001-alpha/A-first/brief.md", "---\nid: '0001/A'\ntitle: \"A\"\nstatus: Done\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n");
+  const recap = async (report: string) => {
+    resetGithubMemory();
+    const w = world("about 10 lines", (put) => {
+      files(put);
+      put("braids/0001-alpha/A-first/log-2026-11-20-12345678.md", log);
+    }, report);
+    const out = await recapCommand(w.root, ["0001"], { gh: w.gh });
+    return out.slice(out.indexOf("**Decisions:**"), out.indexOf("**Deviations:**"));
+  };
+  const line = "- 2026-11-20 0001/A: Decided: strand choice\n";
+  assert.equal(await recap(""), `**Decisions:**\n${line}`);
+  assert.equal(await recap("# Report\n\nDecisions: None.\n"), `**Decisions:**\n${line}`);
+  assert.equal(await recap("# Report\n\nDecisions: kept the name\n"), `**Decisions:**\n${line}- kept the name\n`);
 });
 
 test("braid facts: with ci: all, no reported check is not green, and all green is", async () => {

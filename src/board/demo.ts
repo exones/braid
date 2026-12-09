@@ -2,8 +2,8 @@
 // reason shows. Nothing here reads the repository, `gh` or `t3`, and nothing is written.
 import { loadTree, type Braid, type Tree } from "../braids/store.js";
 import { GITHUB_TODO, type Problem } from "../braids/readiness.js";
-import { newRecord, type NewRequest, type Request } from "../braids/requests.js";
-import type { Pause } from "../braids/pauses.js";
+import { ACKNOWLEDGED, DISMISSED, newRecord, type NewRequest, type Request } from "../braids/requests.js";
+import type { Pause, PauseTarget } from "../braids/pauses.js";
 import type { InboxData } from "./inbox.js";
 import type { Github } from "./github.js";
 import type { ReadSignals } from "./signals.js";
@@ -11,7 +11,10 @@ import type { StartContext } from "./model.js";
 import type { T3, T3Coordinator, T3Thread } from "./t3.js";
 import { buildView, type LimitsView } from "./limits.js";
 import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading } from "../braids/limits.js";
+import { leftOf } from "../braids/percent.js";
+import { holdRecord } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
+import { tieSprinters } from "../braids/sprinters.js";
 
 const brief = (id: string, title: string, status: string, extra = ""): string =>
   `---\nid: '${id}'\ntitle: ${title}\nstatus: ${status}\n${extra}---\n\n## Goal\n\n${title}. Sample text from \`braid board --demo\`.\n\n## Acceptance\n\n- It works.\n`;
@@ -61,6 +64,17 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0026-sample-webhooks/A-sender/brief.md": brief("0026/A", "Webhook sender", "In Progress"),
   "braids/0027-sample-quotas/brief.md": brief("0027", "Sample quotas", "In Progress", "labels:\n  - tier:S\n"),
   "braids/0027-sample-quotas/A-counter/brief.md": brief("0027/A", "Quota counter", "In Progress"),
+  // Fast-lane fixes of working-product's PM (0134): its sprinters, with no plan row; one running, one waiting for your merge, one done today.
+  "braids/0028-sample-retry/brief.md": brief("0028", "Sample retry on a 502", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
+  "braids/0029-sample-date-format/brief.md": brief("0029", "Sample date format in exports", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
+  "braids/0030-sample-footer/brief.md": brief("0030", "Sample typo in the invoice footer", "Done", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
+  // Queued (0145): started, nothing of them running, waiting on purpose: 0031 to 0033 for the PM's go (0033 past its until time), 0034 on the PM's live check.
+  "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0032-sample-nightly-build/brief.md": brief("0032", "Sample nightly build", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0032-sample-nightly-build/A-runner/brief.md": brief("0032/A", "Second runner", "Done", "order: 1\n"),
+  "braids/0032-sample-nightly-build/B-schedule/brief.md": brief("0032/B", "Nightly schedule", "To Do", "order: 2\n"),
+  "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n"),
+  "braids/0034-sample-upload-retry/brief.md": brief("0034", "Sample upload retry", "In Progress", "labels:\n  - tier:S\n"),
 };
 
 /** Older Done braids, so the Done lane has more than a page: number, title, days since it was merged. */
@@ -83,7 +97,7 @@ const FILES: Readonly<Record<string, string>> = {
 };
 
 /** Days since each Done sample braid's brief was set Done (the demo has no history to read). */
-const DONE_DAYS: Readonly<Record<string, number>> = { "0008": 1, ...Object.fromEntries(OLDER_DONE.map(([number, , days]) => [number, days])) };
+const DONE_DAYS: Readonly<Record<string, number>> = { "0008": 1, "0030": 0, ...Object.fromEntries(OLDER_DONE.map(([number, , days]) => [number, days])) };
 
 /** The sample files as a read-only tree; no disk is touched. */
 export function demoTree(): Tree {
@@ -141,6 +155,9 @@ export function demoGithub(): Github {
       ["0010/A", pr(19, "open", "passing")],
       ["0008/A", pr(15, "merged", "passing")],
       ["0008", pr(16, "merged", "passing")],
+      ["0029", pr(20, "open", "passing")],
+      ["0030", pr(21, "merged", "passing")],
+      ["0034", pr(22, "open", "passing")],
       ...OLDER_DONE.map(([number], i) => [number, pr(30 + i, "merged", "passing")] as const),
     ]),
   };
@@ -156,25 +173,30 @@ const demoCoordinators = new Map<string, T3Coordinator>([
   ["0009", { id: "demo-10", link: "https://t3.example/thread/demo-10", provider: "Claude_Everix", model: "claude-opus-5-5" }],
   ["0011", { id: "demo-6", link: "https://t3.example/thread/demo-6", provider: "Claude_Everix", model: "claude-opus-5-5" }],
   ["0013", { id: "demo-7", link: "https://t3.example/thread/demo-7", provider: "Claude_Everix", model: "claude-sonnet-5-5" }],
+  // A sprinter is its fast-lane item's coordinator (0104/B).
+  ["0028", { id: "demo-sprinter-28", link: "https://t3.example/thread/demo-sprinter-28", provider: "Claude_Everix", model: "claude-opus-5-5" }],
 ]);
 
 /** Idle coordinators: 0010's thread is waiting (not running, not archived); it only gets the Coordinator button. */
 const demoIdleCoordinators = new Map<string, T3Coordinator>([
   ["0010", { id: "demo-9", link: "https://t3.example/thread/demo-9", provider: "Claude_Everix", model: "claude-opus-5-5" }],
+  // The queued braids' coordinators (0145): idle, waiting for the PM's go.
+  ...["0031", "0032", "0033", "0034"].map((n): [string, T3Coordinator] => [n, { id: `demo-co-${n}`, link: `https://t3.example/thread/demo-co-${n}`, provider: "Claude_Everix", model: "claude-opus-5-5" }]),
 ]);
 
-/** Agents: 0002/A, 0009/A and 0009/B run, 0003/A asks a question, 0010/A is being reviewed; 0002/B has failing checks and an idle worker thread (Open thread only). */
-export function demoT3(down = false): T3 {
+/** 0011's coordinator has been on one turn for 72 minutes (a Long turn); agents: 0002/A, 0009/A and 0009/B run, 0003/A asks a question, 0010/A is being reviewed; 0002/B has failing checks and an idle worker thread (Open thread only). */
+export function demoT3(down = false, now: Date = new Date()): T3 {
   if (down) {
     return { status: { state: "unavailable", reason: "T3 is not running" }, threads: new Map(), coordinators: new Map() };
   }
   return {
     status: { state: "ok" },
     coordinators: demoCoordinators,
+    turns: new Map([["demo-6", { run: "demo-run-1", startedAt: new Date(now.getTime() - 72 * MIN).toISOString(), pending: 0, link: "https://t3.example/thread/demo-6" }]]),
     idleCoordinators: demoIdleCoordinators,
     // The programmes' PM threads: all idle (a PM waits between messages); `inbox-sweep`'s braids don't run either, so it reads stalled.
-    states: new Map([["demo-pm-1", "idle"], ["demo-pm-2", "idle"], ["demo-pm-3", "idle"]]),
-    links: new Map(["demo-pm-1", "demo-pm-2", "demo-pm-3"].map((id) => [id, `https://t3.example/thread/${id}`])),
+    states: new Map([["demo-pm-1", "idle"], ["demo-pm-2", "idle"], ["demo-pm-3", "idle"], ...SPRINTERS.map((s) => [s.thread, s.braid === "0028" ? "running" : "idle"] as [string, string])]),
+    links: new Map(["demo-pm-1", "demo-pm-2", "demo-pm-3", ...SPRINTERS.map((s) => s.thread)].map((id) => [id, `https://t3.example/thread/${id}`])),
     // The idea "Run two workers at once" is being planned (Promote to Braid): its row shows that and Open thread.
     ideaThreads: new Map<string, T3Coordinator>([["coordinator/idea-2026-11-15-w8nn", { id: "demo-11", link: "https://t3.example/thread/demo-11", provider: "Claude_Everix", model: "claude-opus-5-5" }]]),
     idle: new Map<string, readonly T3Thread[]>([["0002/B", [thread("demo-8", "worker")]]]),
@@ -208,13 +230,15 @@ export function demoPauses(now: Date = new Date()): Pause[] {
 }
 
 /**
- * The demo's provider readings, as of `now`: Claude_Everix's session is over its threshold (the three demo pauses name it, so it reads
+ * The demo's provider readings, as of `now`: Claude_Everix's session is down to its threshold (the three demo pauses name it, so it reads
  * paused), codex is fine and cursor can't be measured. Built by the same code as a real read; no cache file is touched.
  */
 export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): LimitsView {
   const window = (id: string, kind: WindowReading["kind"], label: string, used: number, resetMinutes: number): WindowReading => {
     const threshold = DEFAULT_LIMITS[kind];
-    return { id, kind, label, usedPercent: used, threshold, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, over: used >= threshold };
+    const thresholdLeft = DEFAULT_LIMITS[`${kind}Left`];
+    const leftPercent = leftOf(used);
+    return { id, kind, label, usedPercent: used, threshold, leftPercent, thresholdLeft, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, over: leftPercent <= thresholdLeft };
   };
   const checkedAt = new Date(now.getTime() - 20_000).toISOString();
   const claude = [window("five_hour", "session", "Session", 98, 52), window("seven_day", "weekly", "Weekly", 72, 2 * 24 * 60 + 20 * 60), window("seven_day_fable", "weekly", "Weekly · Fable", 8, 2 * 24 * 60 + 20 * 60)];
@@ -222,10 +246,49 @@ export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date
   const reading = (instanceId: string, roles: string[], models: string[], windows: WindowReading[]): ProviderReading => {
     const over = windows.filter((w) => w.over);
     const latest = over.at(0);
-    return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) is at ${latest.usedPercent}%, threshold ${latest.threshold}%`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
+    return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) has ${latest.leftPercent}% left, holds at ${latest.thresholdLeft}% left`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
   };
   const cursor: ProviderReading = { instanceId: "cursor", roles: ["reviewer"], models: ["grok-4.6"], verdict: "unknown", reason: `${NOT_MEASURED} (unsupported)`, checkedAt: null, windows: [], pauseWindow: null, resumeAt: null, blindSince: null };
   return buildView([reading("Claude_Everix", ["coordinator", "worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], claude), reading("codex", ["worker.task"], ["gpt-6-luna"], codex), cursor], DEFAULT_LIMITS, t3, pauses, now);
+}
+
+/**
+ * What `braid board --demo` serves: `demoSignals` and two more samples (0084/G). A question the PM forwarded, with its
+ * context and the PM's note, and an answer whose wake didn't go (Decided and the Requests tab: "answer not delivered", Retry).
+ */
+export function demoShown(now: Date = new Date()): ReadSignals {
+  const at = (minutes: number): string => new Date(now.getTime() - minutes * MIN).toISOString();
+  const sig = demoSignals(now);
+  const note = "Data, so yours: I recommend keeping a day";
+  const asked = newRecord({ id: "0002/A", kind: "decision", text: "Keep search queries in the log for a week?", context: "The index keeps **no history** today. A week of queries would help tuning, and holds what people typed.", at: at(11), thread: null, code: "q-f001", to: "pm", pm: "demo-pm-1" });
+  const forwarded: Request = { ...asked, to: "user", forwarded: at(9), note, events: [...asked.events, { event: "forwarded", at: at(9), by: "pm", text: note }] };
+  const answered = newRecord({ id: "0004/A", kind: "question", text: "Show the tax line on the invoice page?", at: at(90), thread: "demo-coordinator", code: "q-f002" });
+  const unsent: Request = { ...answered, state: "answered", events: [...answered.events, { event: "answered", at: at(80), by: "user", text: "Yes, under the subtotal." }, { event: "reminded", at: at(79), by: "board", text: "answer not delivered to the asking thread", reason: "send failed" }] };
+  // The Held lane (0086/D): 0001 held by the user, with its PR to merge and a question the PM forwarded; 0005 held by a PM for
+  // its programme. 0025 (above) is paused for a limit.
+  const cookie = newRecord({ id: "0001/B", kind: "decision", text: "Keep the session in a cookie or in the database?", at: at(40), thread: "demo-coordinator", code: "q-f003", to: "pm", pm: "demo-pm-1" });
+  const held: Request = { ...cookie, to: "user", forwarded: at(38), events: [...cookie.events, { event: "forwarded", at: at(38), by: "pm" }] };
+  const mine = holdRecord("0001", { words: "Freeze for the T3 restart: nothing may write", who: "user", waitsFor: "the T3 restart", thread: "demo-coordinator-thread", at: new Date(at(3)) });
+  const theirs = holdRecord("0005", { words: "iOS beta waits until the App Store account is approved", who: "pm", waitsFor: "the App Store account", thread: "demo-pm-3", at: new Date(at(235)) }, "ios-beta");
+  // 0001's hold is being counted (0086/E, frame 4c): the reviewer answered Held, the worker and the coordinator still work, and the
+  // PM was told; the hold text to a researcher didn't go.
+  const link = (id: string): string => `https://app.t3.codes/threads/demo/${id}`;
+  const targets: PauseTarget[] = [
+    { thread: "demo-coordinator", kind: "coordinator", item: "0001", link: link("demo-coordinator") },
+    { thread: "demo-worker-1b", kind: "worker", item: "0001/B", link: link("demo-worker-1b") },
+    { thread: "demo-reviewer-1a", kind: "reviewer", item: "0001/A", link: link("demo-reviewer-1a") },
+    { thread: "demo-researcher-1b", kind: "researcher", item: "0001/B", link: null },
+    { thread: "demo-pm-1", kind: "pm", item: "0001", link: null },
+  ];
+  const counting = { sent: at(2), outcome: "pausing" as const, answered: 0, total: 4, got: ["demo-reviewer-1a"], failed: ["demo-researcher-1b"], noAnswer: [], reason: null };
+  const pauses = new Map([...(sig.pauses ?? []), [mine.braid, { ...mine, targets, replies: counting }], [theirs.braid, { ...theirs, targets: [{ thread: "demo-coordinator-5", kind: "coordinator" as const, item: "0005", link: null }, { thread: "demo-worker-5a", kind: "worker" as const, item: "0005/A", link: null }], replies: { sent: at(234), outcome: "paused" as const, answered: 2, total: 2, got: ["demo-coordinator-5", "demo-worker-5a"], failed: [], noAnswer: [], reason: null } }]]);
+  // 0010's PR is handed over, so To Review keeps a card of its own now that 0001 is held.
+  const handover = newRecord({ id: "0010/A", kind: "review", text: "review PR #19 at 0000019", pr: 19, head: demoHead(19), at: at(50), thread: "demo-coordinator", code: "q-f004" });
+  // Threads waiting on the user in T3 (0086/K): 0009/B's worker on a permission prompt (0003/A's keeps the generic agent question), and inbox-sweep's 0006 coordinator on a
+  // question asked in T3, which the programme card names ("The PM needs you").
+  const approval = newRecord({ id: "0009/B", kind: "action", text: "A worker waits for your approval in T3", context: `**Who:** braid 0009 Sample reports · worker of 0009/B\n\nStopped since ${at(26).slice(0, 10)} ${at(26).slice(11, 16)} UTC.\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves. The board closes this request when T3 no longer shows it.`, at: at(26), thread: "demo-4", code: "q-f005", words: "amber kettle", doneWhen: "t3:demo-4" });
+  const inT3 = newRecord({ id: "0006", kind: "action", text: "Which audit events should be kept longer than 90 days?", context: `**Who:** PM of inbox-sweep · braid 0006 Sample audit log · coordinator\n\nStopped since ${at(7).slice(0, 10)} ${at(7).slice(11, 16)} UTC.\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves. The board closes this request when T3 no longer shows it.`, at: at(7), thread: "demo-6", code: "q-f006", words: "quiet harbor", doneWhen: "t3:demo-6/req-1" });
+  return { ...sig, pauses, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3], closed: [unsent, ...(sig.closed ?? [])] };
 }
 
 /** The requests and broke alarms of the demo, as of `now`: every kind of request, both alarms. Nothing is read or written. */
@@ -251,6 +314,8 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
     // A question the PM answers first: the card keeps its lane and shows the teal "The PM is handling" line, with 🧭.
     request("0009/A", "question", "Should the report totals include refunds?", 3, { to: "pm", pm: "demo-pm-1" }),
   ];
+  // 0004/B has three open requests: the question above, this one and the PM's.
+  requests.push(request("0004/B", "question", "Does a refund of a partly paid order go to the card or to credit?", 20));
   const asks: Request[] = [request("0004/B", "action", "install the runner on the build machine", 8, { by: "pm" })];
   // A request to another braid's coordinator: not the user's; the asking braid's card shows it quietly, with its "done when".
   // The wait was reminded once, and 0002's coordinator gave an estimate: the Requests tab lists both.
@@ -268,14 +333,31 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
     closed("0004/B", "Which locale for the invoice dates?", 200, 190, { state: "withdrawn", by: "coordinator", text: "the brief already says en-GB" }),
     closed("0003/A", "Wait for the search index", 1500, 1400, { state: "met", by: "board", text: "PR #31 merged" }, { to: "0002", doneWhen: "pr:31" }),
   ];
-  const programmes: Request[] = [request("pm/working-product", "decision", "Should the export ship before billing? A. Yes: export first, billing after B. No: billing first C. Both at once, with the limit raised to 3", 12, { by: "pm", thread: "demo-pm-1" })];
+  // `launch-v1` was closed by the user (its close request, read as Finished with who and when); `docs-site` has every row done and offers Close.
+  ended.push(closed("pm/launch-v1", "launch-v1 is finished: close it?", 120, 100, { state: "answered", by: "user", text: "A. Close" }, { by: "pm", thread: "demo-pm-4", key: "programme-close", options: ["Close", "Not yet"] }));
+  const programmes: Request[] = [
+    request("pm/working-product", "decision", "Should the export ship before billing? A. Yes: export first, billing after B. No: billing first C. Both at once, with the limit raised to 3", 12, { by: "pm", thread: "demo-pm-1" }),
+    request("pm/working-product", "question", "Run the inbox sweep now, or after billing?", 5, { by: "pm", thread: "demo-pm-1" }),
+  ];
+  // Closed without an answer: one dismissed, one acknowledged; both read under Decided.
+  ended.push(closed("0004/B", "Should refunds show on the invoice PDF?", 330, 320, { state: "withdrawn", by: "user", text: DISMISSED }));
+  const seen = closed("0006", "The spike's notes are in its report; read them when you like.", 400, 380, { state: "answered", by: "user", text: ACKNOWLEDGED });
+  ended.push({ ...seen, kind: "look" });
   // Decided lists a programme's answered requests too: no item's Requests tab does.
   ended.push(closed("pm/working-product", "Should billing wait for the export?", 900, 880, { state: "answered", by: "user", text: "A. Yes: export first, billing after" }, { by: "pm", thread: "demo-pm-1" }));
+  // A sprinter's fix handed over for your merge (0134); made last, so the other samples keep their codes.
+  requests.push(request("0029", "review", "merge PR #20 at 0000014", 8, { pr: 20, head: demoHead(20), thread: "demo-sprinter-29" }));
+  // The queued braids (0145), made after the others so their codes stay: three for the PM's go (0033's until time passed), one on the PM.
+  const until = (minutes: number): string => new Date(now.getTime() + minutes * MIN).toISOString();
+  const queued = (id: string, text: string, minutes: number, ahead: number): Request => request(id, "question", text, minutes, { to: "self", doneWhen: `time:${until(ahead)}`, queue: { for: "pm", until: until(ahead) }, thread: `demo-co-${id}`, pm: "demo-pm-1" });
+  waits.push(queued("0031", "the PM's go for strand 0031/B when a slot frees", 180, 20 * 60), queued("0032", "the PM's go at the build slot", 300, 5 * 1440), queued("0033", "after the demo, the PM's order", 1440, -30));
+  requests.push(request("0034", "review", "review PR #22 at 0000016", 25, { pr: 22, head: demoHead(22), thread: "demo-co-0034", to: "pm", pm: "demo-pm-1" }));
   const began: Readonly<Record<string, number>> = { "0002/B": 14, "0004/A": 25, "demo/inbox-sweep pm": 14 };
   return {
     now,
     requests: new Map(requests.map((r) => [r.id, r])),
     asks: new Map(asks.map((r) => [r.id, r])),
+    open: [...requests, ...asks].sort((a, b) => b.at.localeCompare(a.at)),
     programmes,
     waits,
     closed: ended,
@@ -357,15 +439,24 @@ const plan = (fields: readonly string[]): string => `---\n${fields.join("\n")}\n
 
 /**
  * The demo's programmes: `working-product` asks you (its request is in `demoSignals`), `inbox-sweep` is stalled (its PM is
- * idle and none of its braids runs), `ios-beta` is held (its braid 0005 shows paused), `launch-v1` is done (off the panel;
- * its braids carry the 🧭 tag in Done).
+ * idle and none of its braids runs), `ios-beta` is held (its braid 0005 shows paused), `launch-v1` was closed by the user (the Finished group;
+ * its braids carry the 🧭 tag in Done), `docs-site` has every row done and offers Close.
  */
+/** The launch records of working-product's sprinters (0134): they tie 0028 to 0030 to its programme. */
+const SPRINTERS = ["0028", "0029", "0030"].map((braid) => ({ braid, thread: `demo-sprinter-${braid.slice(2)}` }));
+
 export function demoPlans(now: Date = new Date()): PlanRead[] {
+  const records = SPRINTERS.map((s) => ({ id: s.braid, thread: s.thread, at: new Date(now.getTime() - 60 * MIN).toISOString(), role: "sprinter" as const, pm: "demo-pm-1" }));
+  return tieSprinters(demoPlanFiles(now), records, (b) => b === "0030");
+}
+
+function demoPlanFiles(now: Date): PlanRead[] {
   const since = new Date(now.getTime() - 95 * MIN).toISOString();
   return [
     planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | waiting on user", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
     planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: iOS beta", "goal: An iOS beta on TestFlight", "thread: demo-pm-3", "limit: 1", "state: held", `hold: ${since} wait until the App Store account is approved`, "rows:", "  - P1 | 0005 | Sample themes | running", "  - P2 | - | TestFlight build | planned"])),
-    planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: done", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
+    planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: running", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
+    planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done"])),
     planOf(
       "working-product",
       "pm/working-product",
@@ -386,6 +477,10 @@ export function demoPlans(now: Date = new Date()): PlanRead[] {
         "  - P5 | 0004 | Sample billing | waiting on user",
         "  - P4 | - | Packaging for Windows | planned",
         "  - P6 | - | Settings and first run | planned",
+        "  - P7 | 0031 | Sample settings tabs | running",
+        "  - P8 | 0032 | Sample nightly build | running",
+        "  - P9 | 0033 | Sample onboarding tour | running",
+        "  - P10 | 0034 | Sample upload retry | running",
       ]),
     ),
   ];

@@ -1,5 +1,6 @@
 // One board for several projects (0049/C, docs/board.md "Several projects"): the combined board, boards per
 // project, actions by project name, pushes per project, and the failure modes the brief names.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request, type Server } from "node:http";
@@ -116,7 +117,7 @@ test("with two projects, /api/all is one combined board in the usual lanes, tagg
   const { get } = await serve(() => members);
   const all = await get<All>("api/all");
   assert.equal(all.status, 200);
-  assert.deepEqual(all.body.lanes, ["Waiting", "In Review", "In Progress", "To Do", "Done"]);
+  assert.deepEqual(all.body.lanes, ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"]);
   assert.deepEqual(all.body.projects.map((p) => p.name), ["demo", "api"]);
   const demo = await get<Board>("api/board?project=demo");
   const api = await get<Board>("api/board?project=api");
@@ -186,8 +187,8 @@ test("pushes for both projects come from one board, each with its keys in its ow
   assert.ok(sent.some((t) => t.startsWith("demo ")), sent.join("; "));
   assert.ok(sent.some((t) => /^api 0001\/B: /.test(t)), sent.join("; "));
   const keys = folders.map((f) => Object.keys((JSON.parse(readFileSync(join(f, "notified.json"), "utf8")) as { keys: Record<string, string> }).keys));
-  assert.ok(keys[1]!.some((k) => k.startsWith("0001/B|")), "api's key in api's file");
-  assert.ok(!keys[0]!.some((k) => k.startsWith("0001/B|Waiting|question")), "api's question key is not in demo's file");
+  assert.ok(keys[1]!.some((k) => k.startsWith("0001/B#")), "api's key in api's file");
+  assert.ok(!keys[0]!.some((k) => k.startsWith("0001/B#q-a001|")), "api's question key is not in demo's file");
 });
 
 test("failure mode: one project's read hangs; the other still refreshes and pushes, the hung one shows its failure and its snapshot's age", async () => {

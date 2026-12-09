@@ -25,7 +25,7 @@ export const SEND_MAX = 200;
 
 /**
  * `braid notify send "<line>" --thread <id> [--programme <slug>]`: the PM's own push with no board item (its digest, "nothing can
- * run until you act"), sent at once without the board: `<repo> pm/<slug>: the PM`, the line, 🧭, high, opening the thread. One
+ * run until you act"), sent at once without the board: `<repo> pm/<slug>: the PM`, the line, 🧭, high, with a Thread button for the thread. One
  * sequence ID per programme, so a newer line replaces the older. Off, not set up or a failed send print why and return: a PM never
  * fails on it. The output names the server's host, never the topic or the token.
  */
@@ -52,7 +52,7 @@ async function sendLine(args: readonly string[], home: string, env: NodeJS.Proce
   const root = deps.root ?? findRoot(process.cwd());
   const repo = titleRepoName(root);
   const where = await showThread(deps.t3 ?? runT3, root, thread);
-  const click = where?.link == null ? null : t3codeUrl(where.link);
+  const open = where?.link == null ? null : t3codeUrl(where.link);
   const cut = line.length > SEND_MAX ? `${line.slice(0, SEND_MAX - 1)}…` : line;
   const send = deps.send ?? ntfySender();
   const host = new URL(config.server).host;
@@ -61,18 +61,18 @@ async function sendLine(args: readonly string[], home: string, env: NodeJS.Proce
       config,
       {
         title: slug === undefined ? `${repo}: the PM` : `${repo} pm/${slug}: the PM`,
-        body: click === null ? `${cut}\nOpen the board` : cut,
+        body: open === null ? `${cut}\nOpen the board` : cut,
         tags: ["compass"],
         priority: "high",
-        click,
-        sequence: sequenceOf(repo, `pm/${slug ?? "-"}#send`),
+        thread: open,
+        sequence: sequenceOf(repo, slug === undefined ? "pm#send" : `pm/${slug}#send`),
       },
       tokenOf(env),
     );
   } catch (e) {
     return `Not sent: ${e instanceof Error ? e.message : String(e)}.\n`;
   }
-  return `Sent to ${host}${click === null ? " (T3 doesn't know the thread: no link; the push says to open the board)" : ""}.\n`;
+  return `Sent to ${host}${open === null ? " (T3 doesn't know the thread: no link; the push says to open the board)" : ""}.\n`;
 }
 
 /** The one line `braid board` prints about notifications. */
@@ -176,14 +176,14 @@ export async function notifyCommand(args: readonly string[], deps: NotifyDeps = 
   }
   const send = deps.send ?? ntfySender();
   try {
-    await send(config, { title: "braid: test", body: "Notifications from braid board reach this device.", tags: ["white_check_mark"], priority: "default", click: null, sequence: null }, tokenOf(env));
+    await send(config, { title: "braid: test", body: "Notifications from braid board reach this device.", tags: ["white_check_mark"], priority: "default", thread: null, sequence: null }, tokenOf(env));
   } catch (e) {
     throw new UsageError(`the test push failed: ${e instanceof Error ? e.message : String(e)}`);
   }
   // The second step: a push with a sequence ID, then its clear, so the clear a gone need relies on can be seen on a real topic.
   const clear = deps.clear ?? ntfyClearer();
   try {
-    await send(config, { title: "braid: test clear", body: "This push should leave the device a moment after it arrives.", tags: ["wastebasket"], priority: "default", click: null, sequence: TEST_SEQUENCE }, tokenOf(env));
+    await send(config, { title: "braid: test clear", body: "This push should leave the device a moment after it arrives.", tags: ["wastebasket"], priority: "default", thread: null, sequence: TEST_SEQUENCE }, tokenOf(env));
     await clear(config, TEST_SEQUENCE, tokenOf(env));
   } catch (e) {
     throw new UsageError(`the test push was sent, but the clear step failed: ${e instanceof Error ? e.message : String(e)}`);

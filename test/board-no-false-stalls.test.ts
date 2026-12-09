@@ -3,6 +3,7 @@
 // running for workers, reviewers, coordinators and the PM (the 0010/B case). A timed wait (`braid ask <id> "<why>" --to self
 // --done-when time:<iso>`) asks nobody: it shows quietly as "waiting until", is never pushed, keeps the item from reading
 // stalled until its time, and the board's time wake ends it; after that the stall reads as before (the 0012/B case).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
@@ -131,7 +132,7 @@ test("0010/B: a worker `completed` with a background command, a coordinator bloc
   }
   // The PM, with none of its braids running: it works in the background, so its programme isn't stalled.
   const read = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"));
-  const idleCard = { id: "0001", title: "B 0001", lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, strands: [] };
+  const idleCard = { id: "0001", title: "B 0001", lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [] };
   for (const m of [80, 90, 100, 110]) {
     const sig = signals.readSignals(w.root, GH, at(m));
     const alarms: any[] = [];
@@ -165,7 +166,7 @@ test("0012/B: a timed wait shows quietly as waiting until its time, is never pus
   };
   for (const m of [0, 10, 14]) {
     const { sig, card } = await run(m);
-    assert.deepEqual([card.lane, card.reason, card.need], ["In Progress", null, null], `minute ${m}: no lane change, no need, so no push`);
+    assert.deepEqual([card.lane, card.reason, card.need], ["Queued", null, null], `minute ${m}: queued until its time (0145), no need, so no push`);
     assert.equal(sig.requests.has("0007"), false, "not a request to the user");
     assert.deepEqual(card.waits.map((r: any) => [r.to, r.doneWhen]), [["self", `time:${until.toISOString()}`]], "the card's quiet wait line");
     assert.equal(remindable(sig.waits[0]), false, "nobody to remind");
@@ -209,8 +210,54 @@ test("braid ask --to self: a timed wait needs a time, opens as one, and braid re
   assert.match(R.requestsCommand(w.root, [], { now: () => at(0) }), new RegExp(`^${Rec.handleOf(r)}  0002  wait  0m  waiting until 2026-11-24 04:15Z  idle until my wake\\n$`));
   assert.match(R.requestsCommand(w.root, [r.code]), /a timed wait, nobody asked/);
   // A question to the user beside it doesn't replace it, and a new timed wait does.
-  R.askCommand(w.root, ["0002", "Which name?"], { now: () => at(1) });
+  R.askCommand(w.root, ["--context", "Why.", "0002", "Which name?"], { now: () => at(1) });
   R.askCommand(w.root, ["0002", "idle a bit longer", "--to", "self", "--done-when", "time:2026-11-24T05:00:00Z"], { now: () => at(2) });
   const open = Rec.loadRecord(w.root).requests.filter((x: any) => x.state === "open");
   assert.deepEqual(open.map((x: any) => [x.to ?? "user", x.text]).sort(), [["self", "idle a bit longer"], ["user", "Which name?"]]);
+});
+
+// 0078/N (the everix 0035/A case): a strand parked behind its coordinator's work or a sibling it depends on is not stalled.
+const T3none = (): any => ({ status: { state: "ok" }, threads: new Map(), coordinators: new Map(), idleCoordinators: new Map(), states: new Map(), links: new Map() });
+
+/** Strand A depends on strand B; reads the board at minute 0 and 25, past both ten-minute clocks, and returns the last card. */
+function parked(a: string, b: string, t3: any = T3none()): any {
+  const w = world();
+  const [first, second] = base.strands;
+  const strands = [
+    { ...first, brief: { ...first.brief, status: a, dependencies: [`0007/${second.letter}`] } },
+    { ...second, brief: { ...second.brief, status: b, dependencies: [] } },
+  ];
+  let card: any;
+  for (const m of [0, 25]) {
+    const sig = signals.readSignals(w.root, GH, at(m));
+    card = model.toCard({ ...braided, strands }, GH, t3, sig);
+    sig.commit(card.alarms);
+  }
+  return card;
+}
+const dep = `0007/${base.strands[1].letter}`;
+
+test("a strand whose coordinator works doesn't read stalled", async () => {
+  const w = world();
+  const list = [{ threadId: CO7, status: "completed", pendingBackgroundTasks: [{ taskId: "w", kind: "subagent" }], title: `🧠 ${titleRepoName(w.root)} 0007 coordinator: Seven` }];
+  const t3 = await readFrom(w.root, list, {});
+  const card = parked("In Progress", "Done", t3);
+  assert.deepEqual([card.strands[0].reason, card.strands[0].need, card.strands[0].waitingOn, card.reason], [null, null, null, null]);
+});
+
+test("a strand behind a sibling that isn't Done reads as waiting on it, not stalled", () => {
+  const card = parked("In Progress", "In Progress", { ...T3none(), threads: new Map([[dep, [{ id: "t", role: "worker", pending: 0, link: null }]]]) });
+  assert.deepEqual([card.strands[0].lane, card.strands[0].reason, card.strands[0].need, card.strands[0].waitingOn], ["In Progress", null, null, dep]);
+  assert.equal(card.reason, null);
+});
+
+test("real stalls stay: no unfinished dependency stalls the strand; behind a sibling nobody started, the idle coordinator's braid reads stalled", () => {
+  const free = parked("In Progress", "Done");
+  assert.deepEqual([free.strands[0].reason, free.strands[0].waitingOn], ["stalled", null]);
+  // The sibling in progress with nobody on it is the one that stalls, not the strand behind it.
+  const behind = parked("In Progress", "In Progress");
+  assert.deepEqual(behind.strands.map((s: any) => s.reason), [null, "stalled"]);
+  const unstarted = parked("In Progress", "To Do");
+  assert.deepEqual([unstarted.strands[0].reason, unstarted.strands[0].waitingOn, unstarted.reason], [null, dep, "stalled"]);
+  assert.equal(unstarted.need.text, "Stalled: the coordinator stopped and nothing was asked");
 });

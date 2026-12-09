@@ -56,7 +56,9 @@ A braid's preset is set only at your request, in the plan you approve or later i
 
 `braid autonomy --list` names the presets available in the project and marks the default. Agents read a preset only through `braid autonomy <number>`, never by opening a file, so the shipped presets need no copy in the skills. A change under `autonomy/` is a `process` fact in `braid facts`, so an agent's change to a preset always reaches you.
 
-## `braid autonomy <number>`
+## `braid autonomy <id>`
+
+The id is a braid number, or a strand id (`0031/B`), which prints its braid's preset.
 
 ```text
 Preset: steady
@@ -74,6 +76,14 @@ architecture: ask for everything in 0031/B
 
 `Name from` is `the brief of <number>`, `BRAID.md (the project default)` or `the built-in default`. `Text from` is `shipped with braid`, `autonomy/<name>.md`, or `autonomy/<name>.md (replaces the shipped one)`. `This braid:` appears only when the brief has a `## Autonomy` section. A name that no preset has is an error (exit 1); a broken project file is an error with its file and line (exit 2).
 
+## The base decides
+
+A PR can't loosen the preset it is judged by: `braid autonomy` reads it as `origin/<base>` has it, as last fetched. The base is `main` for a braid number, and the braid branch for a strand id (`main` with `delivery: main`). The preset files, the `BRAID.md` default and the braid's brief come from there, and the output adds `Base: origin/<base>`. When the checkout or the braid's branch says something else, a `Differs here:` line names its preset; it counts once it is on the base. Without that ref (no remote, nothing pushed) the checkout is read.
+
+`braid accept --merge --preset` fetches the PR's base and merges only when both the base's preset and the checkout's allow the merge, so a looser preset waits for the base and a stricter one holds at once.
+
+One gap is left: a goal's braid brief, and a story's, are not on `main` before their own PR into it. Their `autonomy` and `## Autonomy` are then read from the brief that PR brings (the `Base:` line says so); only the preset files and the project default are protected.
+
 ## Checks
 
 `braid check` reports as errors:
@@ -90,7 +100,7 @@ It warns, without failing, about a preset that lets the agents decide `security`
 You decide every stop case and every merge, as braid did before presets.
 
 - `merge: none`, `continue: no`.
-- Every case "never" and "always", except `scope`: up to two strands or one prerequisite of tier S or M by itself, logged on the braid and in the next recap; anything more, new tier L work or a change to the goal or a Completion box goes to you.
+- Every case "never" and "always", except `scope`: up to two strands or one prerequisite of tier S or M by itself, logged on the braid and in the next recap; anything more, new tier L work or a change to the goal or a Completion box goes to you, except an impact box (below).
 - Tier L items: always ask.
 
 It is the default when neither the brief nor `BRAID.md` names a preset.
@@ -102,7 +112,7 @@ You look at the result and at the big decisions.
 - `merge: strands`, `continue: yes`.
 - `architecture`: internal shape by itself; anything that breaks an older CLI, file or habit, a new command, storage or process, or a contradiction of [the decisions](decisions.md) goes to you.
 - `dependency`: dev-only tools and patch or minor bumps by itself; a new runtime dependency, a major bump, a licence change or a paid service goes to you.
-- `scope`: absorbs growth within twice the size and up to two S or M strands; a changed goal or Completion box and new tier L work go to you.
+- `scope`: absorbs growth within twice the size and up to two S or M strands; a changed goal or Completion box and new tier L work go to you, except an impact box (below).
 - `process`: added or restructured tests and stricter CI by itself; skills, `AGENTS.md`, `CLAUDE.md`, `BRAID.md`, a preset, looser CI and deleted or skipped tests go to you at the final PR.
 - `security`, `data`, `outward`: always you.
 - `quality`: you, after two fix rounds.
@@ -119,9 +129,13 @@ The agents decide everything themselves and log it.
 
 Print any of them in full with `braid autonomy <number>` on a braid that runs on it.
 
+### Impact boxes
+
+Under every preset, a Completion box the coordinator adds because a merged strand's report names an impact (docs, install, upgrade, a client notice), or such an impact added to a closing strand's brief, is routine, not a scope change: the coordinator decides it and logs why, and in a PM-run braid the PM decides. That exception comes from the [stop cases](../.agents/skills/braid/references/stop-cases.md) and the `braid` skill's "After the merge"; the shipped presets' own `scope` row still reads "the goal or a Completion box changes". An impact that touches data, security or anything outward still goes to you.
+
 ## Pausing for a provider limit
 
-A pause for a provider's usage limit is not part of a preset: every preset pauses and resumes by itself, since it needs no decision. The running board does it: over a threshold it sends each working agent of the braid its pause text by code, counts the replies, and resumes them at the reset plus a buffer, early when usage drops, or on your Resume now; a PM-run braid resumes through its PM, in the PM's order ([the board](board.md#the-board-pauses-and-resumes), D108, D109). The coordinator runs `braid limits` only before a launch and, over a threshold, launches nothing on that provider, says so once and ends its turn; a PM-run coordinator also tells its PM. Coordinators and PMs follow the board's pause and resume texts and keep no check task and no resume task. Without a running board nothing pauses and you say go on. Two cases are the exception, whatever the preset: a weekly window, where the board shows the braid in Needs You until the reset, and a pause that didn't reach everyone (a failed send, or an agent without its `Paused:` line in 10 minutes, so it may still run), where it shows Needs You with each silent agent's thread link so you can pause it by hand; the board also tells the PM (or the coordinator). Moving a role to another provider is your edit of `BRAID.md`. A "hold" is separate: it is your request, recorded with `braid pause <number> --hold "<words>"` and cleared by `braid resume`, and a resume after a limit is no go for held work. A hold outlives a limit pause: `braid pause --provider` refuses a held braid, `braid resume --limit` clears only a limit pause, and the board's own limits pause skips a held braid ([the board](board.md#the-board-pauses-and-resumes)). See [the CLI](cli.md#provider-limits) and [decision D90](decisions.md).
+A pause for a provider's usage limit is not part of a preset: every preset pauses and resumes by itself, since it needs no decision. The running board does it: when a window is down to its threshold it sends each working agent of the braid its pause text by code, counts the replies, and resumes them at the reset plus a buffer, early when usage drops, or on your Resume now; a PM-run braid resumes through its PM, in the PM's order ([the board](board.md#the-board-pauses-and-resumes), D108, D109). The coordinator runs `braid limits` only before a launch and, with a window down to its threshold, launches nothing on that provider, says so once and ends its turn; a PM-run coordinator also tells its PM. Coordinators and PMs follow the board's pause and resume texts and keep no check task and no resume task. Without a running board nothing pauses and you say go on. Two cases are the exception, whatever the preset: a weekly window, where the board shows the braid in Needs You until the reset, and a pause that didn't reach everyone (a failed send, or an agent without its `Paused:` line in 10 minutes, so it may still run), where it shows Needs You with each silent agent's thread link so you can pause it by hand; the board also tells the PM (or the coordinator). Moving a role to another provider is your edit of `BRAID.md`. A "hold" is separate: it is your request, recorded with `braid pause <number> --hold "<words>"` or the board's Hold and cleared by `braid resume` or the board's Go ([Hold and Go](board.md#hold-and-go)), and a resume after a limit is no go for held work. A hold outlives a limit pause: `braid pause --provider` refuses a held braid, `braid resume --limit` clears only a limit pause, and the board's own limits pause skips a held braid ([the board](board.md#the-board-pauses-and-resumes)). See [the CLI](cli.md#provider-limits) and [decision D90](decisions.md).
 
 ## What the CLI enforces
 
@@ -130,4 +144,4 @@ A pause for a provider's usage limit is not part of a preset: every preset pause
 - A project's `merge-gate:` in `BRAID.md` ([decision D102](decisions.md)) runs before every merge `braid accept --merge` makes, a strand's into its braid branch and any into `main` unless `merge-gate-on` narrows it. It runs under every preset and when you ask for the merge; no preset or flag skips it, and a failing gate (exit code other than 0, or no answer in 9 minutes) refuses the merge, changing nothing. Merges made elsewhere (GitHub's button) are the project's branch protection's to guard.
 - With `reviewer-with-bots: L-only` in `BRAID.md` ([decision D104](decisions.md)), a tier S or M item the review bots reviewed gets no braid reviewer: the bots' review, with every thread resolved by the worker, is its independent review for a merge under a preset. The default, `always`, keeps the braid reviewer. The CLI doesn't check it: picking the review is the coordinator's step.
 - Whether a stop case needs you stays the coordinator's judgement against the preset's table; the CLI checks only the `merge` value.
-- A decision made under a preset is logged as an ordinary log entry whose text starts with `Decided:` (`braid log <id> "Decided: ..."`). Your answers and the PM's (with its reason) are on [the request record](braids-format.md#the-request-record), recorded with `braid answer <name>`. `braid decisions <number> [--since <date or sha>]` lists both, the `Decided:` entries and the answered requests, and the recap draft carries them under Decisions, so you read them in one place.
+- A decision made under a preset is logged as an ordinary log entry whose text starts with `Decided:` (`braid log <id> "Decided: ..."`). Your answers and the PM's (with its reason) are on [the request record](braids-format.md#the-request-record), recorded with `braid answer <name>`. `braid decisions <id> [--since <date, time or sha>]` lists both, the `Decided:` entries and the answered requests, and the recap draft carries them under Decisions, so you read them in one place.

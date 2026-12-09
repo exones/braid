@@ -3,12 +3,10 @@
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, renameSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch, catBatchSync } from "./gitio.js";
 import { currentFiles, currentFilesAsync, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeLifecycle } from "./lifecycle.js";
-import { mainCheckout } from "./state.js";
 import { handleOf, pickWords, WORDS } from "./words.js";
 
 export { ensureStateDir, LockError, locked, mainCheckout, takeOverStale } from "./state.js";
@@ -62,7 +60,7 @@ export const REQUESTS_BRANCH = "braid-requests";
 const FOLDER = "requests";
 /** The items' lifecycle files on the same branch (src/braids/lifecycle.ts). */
 export const LIFECYCLE_FOLDER = "lifecycle";
-/** `q-` and four lowercase letters or digits. */
+/** `q-` and four lowercase letters or digits; a new one has a letter (`newCode`), an older one may not. */
 export const CODE = /^q-[a-z0-9]{4,}$/;
 
 export interface Request {
@@ -72,7 +70,7 @@ export interface Request {
   readonly id: string;
   /** Its two spoken words (`yellow bear`), unique among the project's open requests when it opened (src/braids/words.ts); absent on a record written before. */
   readonly words?: string;
-  /** Who asks: a record without it is the coordinator's. An item has at most one open request per asker. */
+  /** Who asks: a record without it is the coordinator's. */
   readonly by?: Asker;
   readonly kind: Kind;
   /** One line: what is needed. */
@@ -98,13 +96,25 @@ export interface Request {
   readonly forwarded?: string;
   /** The PM's note with the forward. */
   readonly note?: string;
-  /** When it is done: `answered` (the default), `pr:<n>` merged, `braid:<number>` merged into main, `time:<iso>`. */
+  /** When it is done: `answered` (the default), `pr:<n>` merged, `braid:<number>` merged into main, `time:<iso>`, or `t3:<thread>[/<request>]` (T3 no longer shows the approval or question; the board closes it, 0086/K). */
   readonly doneWhen: string;
   /** The estimate (ISO): the newest `eta` event's, else the field; null until set. */
   readonly eta: string | null;
   readonly state: State;
   readonly events: readonly RequestEvent[];
+  /** A queued record (`braid queue`, 0145): the braid waits on purpose for `for` (the PM's go), until `until` (ISO) or open-ended. Stored with `to: self`, so an older braid reads it as a timed wait: no user need, no reminder. */
+  readonly queue?: Queue;
 }
+
+/** What a queued braid waits for: the PM's go (0135 adds more), and until when. */
+export interface Queue {
+  readonly for: "pm";
+  /** ISO; null: no until time. */
+  readonly until: string | null;
+}
+
+/** The "done when" of a queued record without an until time: no condition an older reader knows, so it stays open until lifted. */
+export const QUEUE_OPEN = "queued";
 
 /** What a caller gives to open a request; the rest comes from the record. */
 export type NewRequest = Omit<Request, "code" | "words" | "forwarded" | "note" | "doneWhen" | "eta" | "state" | "events"> & { readonly doneWhen?: string };
@@ -137,6 +147,7 @@ interface RecordFile {
   readonly head?: string;
   readonly eta: string | null;
   readonly events: readonly RequestEvent[];
+  readonly queue?: Queue;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -161,6 +172,7 @@ function toFile(r: Request): RecordFile {
     ...(r.head === undefined ? {} : { head: r.head }),
     eta: r.eta,
     events: r.events,
+    ...(r.queue === undefined ? {} : { queue: r.queue }),
   };
 }
 
@@ -222,7 +234,17 @@ export function parseRecord(file: string, text: string): Request | RecordProblem
     eta: list.findLast((e) => e.event === "eta")?.text ?? (typeof v["eta"] === "string" ? v["eta"] : null),
     state: final === undefined ? "open" : (FINAL[final.event] ?? "open"),
     events: list,
+    ...queueOf(v["queue"], to),
   };
+}
+
+/** A record's queue, read leniently: only on a record to `self`, for the PM, with an until time or none. */
+function queueOf(v: unknown, to: string | undefined): { readonly queue?: Queue } {
+  if (to !== SELF || !isObj(v) || v["for"] !== "pm") {
+    return {};
+  }
+  const until = typeof v["until"] === "string" && !Number.isNaN(Date.parse(v["until"])) ? v["until"] : null;
+  return { queue: { for: "pm", until } };
 }
 
 export const isRecordProblem = (r: Request | RecordProblem): r is RecordProblem => "message" in r;
@@ -276,8 +298,14 @@ export const isWait = (r: Pick<Request, "to">): boolean => r.to !== undefined &&
 /** A timed wait (`braid ask <id> "<why>" --to self --done-when time:<iso>`): the asker waits on purpose until a time. */
 export const isTimedWait = (r: Pick<Request, "to">): boolean => r.to === SELF;
 
-/** Whether a new request replaces an open one of its asker on its item: a question (to the user or the PM) replaces a question, a wait a wait to the same braid, a timed wait a timed wait. */
-const replaces = (r: Request, next: Pick<Request, "to">): boolean => (isWait(next) ? r.to === next.to : !isWait(r));
+/** A queued record (`braid queue`, 0145): the braid waits on purpose for its PM's go. An older braid reads it as a timed wait. */
+export const isQueued = (r: Pick<Request, "to"> & { readonly queue?: Queue | undefined }): r is Pick<Request, "to"> & { readonly queue: Queue } => r.to === SELF && r.queue !== undefined;
+
+/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait (a queued record one too), a review a review. A question replaces nothing. */
+const replaces = (r: Request, next: Pick<Request, "to" | "kind">): boolean => (isWait(next) && r.to === next.to) || (next.kind === "review" && r.kind === "review");
+
+/** A queued record replaces its asker's open queued records and timed waits on any item of the braid (0145). */
+const queueReplaces = (r: Request, next: NewRequest): boolean => isQueued(next) && isTimedWait(r) && askerOf(r) === askerOf(next) && r.id.slice(0, 4) === next.id.slice(0, 4);
 
 /** Every request and the files that can't be read, from texts by path. */
 function parseAll(texts: ReadonlyMap<string, string>): { requests: Request[]; problems: RecordProblem[] } {
@@ -302,37 +330,15 @@ function viewAll(view: BranchView): { requests: Request[]; problems: RecordProbl
   return parseAll(new Map(paths.flatMap((p, i) => (texts[i] === null || texts[i] === undefined ? [] : [[p, texts[i]] as const]))));
 }
 
-/** The old local store, carried over once. */
-export function legacyFile(root: string): string {
-  let main = mains.get(root);
-  if (main === undefined) {
-    main = mainCheckout(root);
-    mains.set(root, main);
-  }
-  return join(main, ".braid", "requests.json");
-}
-
-/** The main checkout of each root asked for: it doesn't change, and the board asks on every read. */
-const mains = new Map<string, string>();
-
-/** The name the old store keeps after it was carried over. */
-export const MIGRATED = "requests.migrated.json";
-
-function readLegacy(file: string): Record<string, unknown>[] {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-    return Array.isArray(parsed) ? parsed.filter(isObj) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** A new code, unused on the branch. */
-function newCode(taken: (code: string) => boolean): string {
+/**
+ * A new code, unused on the branch, with at least one letter: four digits would read as a braid number.
+ * `random` is replaced in tests.
+ */
+export function newCode(taken: (code: string) => boolean, random: (size: number) => Uint8Array = randomBytes): string {
   for (let size = 4; ; size++) {
     for (let tries = 0; tries < 20; tries++) {
-      const code = `q-${[...randomBytes(size)].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("")}`;
-      if (!taken(code)) {
+      const code = `q-${[...random(size)].map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("")}`;
+      if (/[a-z]/.test(code.slice(2)) && !taken(code)) {
         return code;
       }
     }
@@ -341,104 +347,8 @@ function newCode(taken: (code: string) => boolean): string {
 
 const pathOf = (code: string): string => `${FOLDER}/${code}.json`;
 
-/** The one commit that carries the old store's open requests onto the branch; `carried` counts them once `change` ran. */
-function carryOver(file: string): { readonly old: number; readonly change: (view: BranchView) => { files: Map<string, string>; message: string }; carried(): number } {
-  const old = readLegacy(file);
-  let carried = 0;
-  const change = (view: BranchView): { files: Map<string, string>; message: string } => {
-    const known = new Set(viewAll(view).requests.map((r) => `${r.id} ${askerOf(r)} ${r.at}`));
-    const files = new Map<string, string>();
-    for (const o of old) {
-      const id = o["id"];
-      const at = o["at"];
-      const by: Asker = o["by"] === "pm" ? "pm" : "coordinator";
-      if (typeof id !== "string" || typeof at !== "string" || known.has(`${id} ${by} ${at}`)) {
-        continue;
-      }
-      known.add(`${id} ${by} ${at}`);
-      const code = newCode((c) => view.has(pathOf(c)) || files.has(pathOf(c)));
-      const forwarded = typeof o["forwarded"] === "string" ? o["forwarded"] : undefined;
-      const note = typeof o["note"] === "string" ? o["note"] : undefined;
-      const kind = KINDS.includes(o["kind"] as Kind) ? (o["kind"] as Kind) : "question";
-      const pr = typeof o["pr"] === "number" ? o["pr"] : undefined;
-      const r: Request = {
-        code,
-        id,
-        ...(by === "pm" ? { by } : {}),
-        kind,
-        text: typeof o["text"] === "string" ? o["text"] : "",
-        ...(typeof o["key"] === "string" ? { key: o["key"] } : {}),
-        at,
-        thread: typeof o["thread"] === "string" ? o["thread"] : null,
-        ...(pr === undefined ? {} : { pr }),
-        ...(typeof o["head"] === "string" ? { head: o["head"] } : {}),
-        ...(o["to"] === "pm" ? { to: "pm" as const } : {}),
-        ...(typeof o["pm"] === "string" ? { pm: o["pm"] } : {}),
-        doneWhen: pr === undefined ? "answered" : `pr:${pr}`,
-        eta: null,
-        state: "open",
-        events: [
-          { event: "opened", at, by },
-          ...(forwarded === undefined ? [] : [{ event: "forwarded" as const, at: forwarded, by: "pm" as const, ...(note === undefined ? {} : { text: note }) }]),
-        ],
-      };
-      files.set(pathOf(code), serialise(r));
-    }
-    carried = files.size;
-    return { files, message: `docs(requests): carry over ${files.size} from .braid/requests.json` };
-  };
-  return { old: old.length, change, carried: () => carried };
-}
-
-const retire = (file: string): void => renameSync(file, join(dirname(file), MIGRATED));
-
-/**
- * Carries the open requests of an old `.braid/requests.json` onto the branch, once: each one opened with a
- * code and its original times, in one commit; then the file is renamed `requests.migrated.json`. A record
- * already on the branch (same item, asker and opening time, as a run that died before the rename left it)
- * isn't added again. With `push: false` (the board's read) the commit stays local until the next write.
- * Returns how many it carried over.
- */
-export function migrate(root: string, options: { push?: boolean } = {}): number {
-  const file = legacyFile(root);
-  if (!existsSync(file)) {
-    return 0;
-  }
-  return lockedBranch(root, REQUESTS, () => {
-    if (!existsSync(file)) {
-      return 0;
-    }
-    const over = carryOver(file);
-    if (over.old > 0) {
-      writeBranchUnlocked(root, REQUESTS, over.change, options);
-    }
-    retire(file);
-    return over.carried();
-  });
-}
-
-/** `migrate` for the board: the same commit, without blocking the process. */
-export async function migrateAsync(root: string, options: { push?: boolean } = {}): Promise<number> {
-  const file = legacyFile(root);
-  if (!existsSync(file)) {
-    return 0;
-  }
-  return lockedBranchAsync(root, REQUESTS, async () => {
-    if (!existsSync(file)) {
-      return 0;
-    }
-    const over = carryOver(file);
-    if (over.old > 0) {
-      await writeBranchUnlockedAsync(root, REQUESTS, over.change, options);
-    }
-    retire(file);
-    return over.carried();
-  });
-}
-
 /** The whole record from the local refs (no fetch): every request, open or closed, and the files that can't be read. */
-export function loadRecord(root: string, options: { push?: boolean } = {}): { requests: Request[]; problems: RecordProblem[] } {
-  migrate(root, { push: options.push ?? false });
+export function loadRecord(root: string): { requests: Request[]; problems: RecordProblem[] } {
   // The refs are one process; the files are read again only when a tip moved.
   const at = tips(root, REQUESTS);
   const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
@@ -454,8 +364,7 @@ export function loadRecord(root: string, options: { push?: boolean } = {}): { re
 }
 
 /** `loadRecord` for the board: the same record, read without blocking the process. */
-export async function loadRecordAsync(root: string, options: { push?: boolean } = {}): Promise<{ requests: Request[]; problems: RecordProblem[] }> {
-  await migrateAsync(root, { push: options.push ?? false }); // a no-op unless an old local store is still there, once
+export async function loadRecordAsync(root: string): Promise<{ requests: Request[]; problems: RecordProblem[] }> {
   const at = await tipsAsync(root, REQUESTS);
   const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
   const cached = records.get(root);
@@ -477,15 +386,13 @@ export function loadRequests(root: string): Request[] {
   return loadRecord(root).requests.filter((r) => r.state === "open");
 }
 
-/** One write to the record, holding its lock; an old local store is carried over first. */
+/** One write to the record, holding its lock. */
 function writeRecord(root: string, change: (view: BranchView) => { files: Map<string, string>; message: string }): WriteResult {
-  migrate(root);
   return lockedBranch(root, REQUESTS, () => writeBranchUnlocked(root, REQUESTS, change));
 }
 
 /** `writeRecord` for the board: waits for the lock and runs every `git` call without blocking the process. */
 async function writeRecordAsync(root: string, change: (view: BranchView) => { files: Map<string, string>; message: string }): Promise<WriteResult> {
-  await migrateAsync(root);
   return lockedBranchAsync(root, REQUESTS, () => writeBranchUnlockedAsync(root, REQUESTS, change));
 }
 
@@ -502,9 +409,9 @@ export const takenWords = (requests: readonly Pick<Request, "words" | "state">[]
 
 /**
  * Opens a request and returns its code and handle (`yellow-bear-5asx`). Its words are picked inside the write, against
- * the open requests on the branch as it is then, so two requests opened at once never share them. The open one on the
- * same item from the same asker is withdrawn, "replaced by <handle>", when it is of the same sort: a question (to the user
- * or the PM) replaces a question, a wait (to a braid) replaces the wait to that braid. The other asker's stays.
+ * the open requests on the branch as it is then, so two requests opened at once never share them. Any number stay open per
+ * item and asker: only a wait (to the same braid, or a timed wait) or a review withdraws its asker's earlier one on the item,
+ * "replaced by <handle>"; a question withdraws nothing, and the other asker's stays.
  * `replaced`: the handles of those withdrawn.
  */
 export function openRequest(root: string, request: NewRequest): { readonly code: string; readonly handle: string; readonly replaced: readonly string[]; readonly warning: string | null } {
@@ -519,7 +426,7 @@ export function openRequest(root: string, request: NewRequest): { readonly code:
     const by = askerOf(request);
     const files = new Map<string, string>();
     const handle = handleOf({ code, ...(words === undefined ? {} : { words }) });
-    const old = all.filter((r) => r.state === "open" && same(r, request.id, by) && replaces(r, request));
+    const old = all.filter((r) => r.state === "open" && ((same(r, request.id, by) && replaces(r, request)) || queueReplaces(r, request)));
     replaced = old.map(handleOf);
     for (const r of old) {
       files.set(pathOf(r.code), serialise(withEvent(r, { event: "withdrawn", at: request.at, by, text: `replaced by ${handle}` })));
@@ -530,6 +437,50 @@ export function openRequest(root: string, request: NewRequest): { readonly code:
   return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, warning: result.warning };
 }
 
+/**
+ * `openRequest` for the board, opening only when no open request has the same "done when" (0086/K: a T3 approval or question
+ * is one request however many refreshes or board restarts see it). Checked inside the write, against the branch as it is then.
+ * Null: one is open already; nothing written.
+ */
+export async function openUniqueAsync(root: string, request: NewRequest & { readonly doneWhen: string }): Promise<{ readonly code: string; readonly handle: string; readonly warning: string | null } | null> {
+  let code = "";
+  let words: string | undefined;
+  let dup = false;
+  const result = await writeRecordAsync(root, (view) => {
+    const all = viewAll(view).requests;
+    dup = all.some((r) => r.state === "open" && r.doneWhen === request.doneWhen);
+    if (dup) {
+      return { files: new Map(), message: "" };
+    }
+    code = newCode((c) => view.has(pathOf(c)));
+    const open = takenWords(all);
+    words = pickWords(code, (w) => open.has(w));
+    return { files: new Map([[pathOf(code), serialise(newRecord({ ...request, code, ...(words === undefined ? {} : { words }) }))]]), message: `docs(requests): ${request.id} ${request.kind} ${code}` };
+  });
+  return dup ? null : { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), warning: result.warning };
+}
+
+/** A T3 "done when" (0086/K): `t3:<thread>` (the thread's pending approvals) or `t3:<thread>/<request id>` (one pending question). */
+export const T3_DONE = "t3:";
+
+/** The thread and, for a question, the request id of a T3 "done when"; null for any other. */
+export function t3DoneOf(doneWhen: string | undefined): { readonly thread: string; readonly request: string | null } | null {
+  if (typeof doneWhen !== "string" || !doneWhen.startsWith(T3_DONE)) {
+    return null;
+  }
+  const rest = doneWhen.slice(T3_DONE.length);
+  // A thread id has no slash (a UUID, or T3's percent-encoded delegated-task id); a request id may.
+  const slash = rest.indexOf("/");
+  const thread = slash < 0 ? rest : rest.slice(0, slash);
+  return thread === "" ? null : { thread, request: slash < 0 ? null : rest.slice(slash + 1) || null };
+}
+
+/** The "done when" of a thread's approvals, or of one of its questions. */
+export const t3Done = (thread: string, request?: string): string => `${T3_DONE}${thread}${request === undefined ? "" : `/${request}`}`;
+
+/** Whether a request is a T3 approval or question (0086/K): approved or answered in T3, never in braid. */
+export const isT3Request = (r: { readonly doneWhen?: string | undefined }): boolean => t3DoneOf(r.doneWhen) !== null;
+
 /** How a request ends: its final state, who ended it, and why or the answer. */
 export interface Ending {
   readonly state: "answered" | "withdrawn" | "met";
@@ -538,29 +489,110 @@ export interface Ending {
   /** The PM's reason, when the PM answered for the user. */
   readonly reason?: string;
   readonly at?: string;
+  /** Also record the answer's wake as delivered (`ANSWER_WOKEN`), in the same write: nobody is to be woken (an acknowledgement). */
+  readonly woken?: true;
+  /** An answer given by `braid answer` or the board's page: record who must still hear it (`owedEvents`). */
+  readonly tell?: Tell;
 }
+
+/** Who records an answer and who else follows the request. */
+export interface Tell {
+  /** The thread recording it, when known: that thread needs no wake. */
+  readonly recorder: string | null;
+  /** The thread besides the asker's that follows the request (the PM that forwarded it); null when one should but none is found yet; undefined when nobody does. */
+  readonly follower: (r: Request) => string | null | undefined;
+}
+
+/**
+ * Why an answer's wake wasn't delivered. A failure's reason on the record is one of these and nothing else (a `sent` mark
+ * written by the reader's own thread has the fixed `recorded in that thread`): the record is pushed with the project,
+ * which may be public, and an error's own words can name paths, users and hosts (they go to the board's log only).
+ */
+export const REASONS = {
+  noThread: "no asking thread",
+  noCoordinator: "no coordinator thread",
+  archived: "thread archived",
+  held: "braid held",
+  failed: "send failed",
+  timedOut: "send timed out",
+  tooLate: "too late",
+} as const;
+export type Reason = (typeof REASONS)[keyof typeof REASONS];
+
+/** Whom an answer reaches by a wake: the asking thread, and the `follower` of the request. */
+export type Reader = "asker" | "follower";
+export const READERS: readonly Reader[] = ["asker", "follower"];
+
+/** The texts of the `reminded` events that say where an answer's wake stands, per reader. */
+const MARKS: Readonly<Record<Reader, { readonly due: string; readonly sent: string; readonly failed: string }>> = {
+  asker: { due: "answer to send to the asking thread", sent: "answer sent to the asking thread", failed: "answer not delivered to the asking thread" },
+  follower: { due: "answer to send to the PM or coordinator thread", sent: "answer sent to the PM or coordinator thread", failed: "answer not delivered to the PM or coordinator thread" },
+};
+
+/** The answer an acknowledged look or FYI records: seen by the user, nothing to say (0084/C). */
+export const ACKNOWLEDGED = "Acknowledged";
+/** The reason a request the user dismissed without an answer is withdrawn with (0084/C). */
+export const DISMISSED = "dismissed by the user without an answer";
+
+/** How the user closed a request without answering it: acknowledged (a look, seen) or dismissed; null for any other ending. */
+export function outcomeOf(r: Pick<Request, "state" | "kind" | "events">): "acknowledged" | "dismissed" | null {
+  const e = closing(r);
+  if (e === null || e.by !== "user") {
+    return null;
+  }
+  return r.state === "answered" && r.kind === "look" && e.text === ACKNOWLEDGED ? "acknowledged" : r.state === "withdrawn" && e.text === DISMISSED ? "dismissed" : null;
+}
+
+/** The user dismisses a request: withdrawn, with no answer. The asking thread is told once (src/board/wake.ts). */
+export const dismissEnding = (): Ending => ({ state: "withdrawn", who: "user", text: DISMISSED });
+
+/** The user acknowledges a look or an FYI: answered, and no one is woken. Any other kind is refused by the caller. */
+export const acknowledgeEnding = (): Ending => ({ state: "answered", who: "user", text: ACKNOWLEDGED, woken: true });
 
 /** The event an ending appends. */
 const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at: e.at ?? at, by: e.who, ...(e.text === undefined ? {} : { text: e.text }), ...(e.reason === undefined ? {} : { reason: e.reason }) });
 
 /**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
- * when there was one. `end` may depend on the request (a review is met, a question withdrawn).
+ * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep` holds
+ * true for stays open (`start` and `accept` keep those that are `awaited`).
  */
-export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending)): { readonly found: boolean; readonly warning: string | null } {
+export function closeRequest(root: string, id: string, by: Asker | undefined, end: Ending | ((r: Request) => Ending), keep: (r: Request) => boolean = () => false): { readonly found: boolean; readonly warning: string | null } {
+  const closes = (r: Request): boolean => same(r, id, by) && !keep(r);
   // Nothing to close: no lock, no write (start and accept call this on every item).
-  if (!loadRequests(root).some((r) => same(r, id, by))) {
+  if (!loadRequests(root).some(closes)) {
     return { found: false, warning: null };
   }
   const at = new Date().toISOString();
   const result = writeRecord(root, (view) => {
     const files = new Map<string, string>();
-    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && same(x, id, by))) {
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && closes(x))) {
       files.set(pathOf(r.code), serialise(withEvent(r, endEvent(typeof end === "function" ? end(r) : end, at))));
     }
     return { files, message: `docs(requests): ${id} closed` };
   });
   return { found: result.commit !== null, warning: result.warning };
+}
+
+/**
+ * Lifts the open queued records of braid `number` (on the braid or any of its items, 0145): each is met, by `who`, with
+ * `text` (`lifted by the PM`, `launched worker 0042/C`). Nothing open: no lock, no write. The handles lifted.
+ */
+export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date()): { readonly lifted: readonly string[]; readonly warning: string | null } {
+  const lifts = (r: Request): boolean => r.state === "open" && isQueued(r) && r.id.slice(0, 4) === number;
+  if (!loadRequests(root).some(lifts)) {
+    return { lifted: [], warning: null };
+  }
+  const lifted: string[] = [];
+  const result = writeRecord(root, (view) => {
+    const files = new Map<string, string>();
+    for (const r of viewAll(view).requests.filter(lifts)) {
+      lifted.push(handleOf(r));
+      files.set(pathOf(r.code), serialise(withEvent(r, { event: "met", at: at.toISOString(), by: who, text })));
+    }
+    return { files, message: `docs(requests): ${number} queue lifted` };
+  });
+  return { lifted, warning: result.warning };
 }
 
 /**
@@ -593,7 +625,9 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
         return { files: new Map(), message: "" };
       }
       const e = typeof end === "function" ? end(found) : end;
-      const next = serialise(withEvent(found, endEvent(e, new Date().toISOString())));
+      const closed = withEvent(found, endEvent(e, new Date().toISOString()));
+      const marked = [...(e.woken === true && !(e.tell !== undefined && closed.thread === null) ? [boardMark(e.at, ANSWER_WOKEN)] : []), ...(e.tell === undefined ? [] : owedEvents(closed, e, e.tell))];
+      const next = serialise(marked.reduce(withEvent, closed));
       found = parseRecord(pathOf(code), next) as Request;
       return { files: new Map([[pathOf(code), next]]), message: `docs(requests): ${found.id} ${code} ${e.state}` };
     },
@@ -602,6 +636,31 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
       return request === null ? null : { request, ended, warning: result.warning };
     },
   };
+}
+
+/** A request written already answered, in one write (0086/G: `braid programme close` with no question open). The code is picked inside the write. */
+function answeredJob(request: NewRequest, ending: Ending): { change: Change; outcome: (r: WriteResult) => { readonly code: string; readonly warning: string | null } } {
+  let code = "";
+  return {
+    change: (view) => {
+      code = newCode((c) => view.has(pathOf(c)));
+      const record = withEvent(newRecord({ ...request, code }), endEvent(ending, request.at));
+      return { files: new Map([[pathOf(code), serialise(record)]]), message: `docs(requests): ${request.id} ${request.kind} ${code} ${ending.state}` };
+    },
+    outcome: (result) => ({ code, warning: result.warning }),
+  };
+}
+
+/** Writes a request that is answered, withdrawn or met from the start, in one write. */
+export function recordEnded(root: string, request: NewRequest, ending: Ending): { readonly code: string; readonly warning: string | null } {
+  const job = answeredJob(request, ending);
+  return job.outcome(writeRecord(root, job.change));
+}
+
+/** `recordEnded` for the board: the same write, without blocking the process. */
+export async function recordEndedAsync(root: string, request: NewRequest, ending: Ending): Promise<{ readonly code: string; readonly warning: string | null }> {
+  const job = answeredJob(request, ending);
+  return job.outcome(await writeRecordAsync(root, job.change));
 }
 
 /** The event that closed a request, or null while it is open. */
@@ -646,28 +705,93 @@ function addJob(code: string, event: RequestEvent): { change: Change; outcome: (
 }
 
 /** The text of the `reminded` event that says the board delivered an answer's wake to the asking thread (src/board/wake.ts). */
-export const ANSWER_WOKEN = "answer sent to the asking thread";
+export const ANSWER_WOKEN = MARKS.asker.sent;
 
-/** Whether the board already delivered this answered request's wake: a `reminded` event with `ANSWER_WOKEN` after the answer. */
-export const answerWoken = (r: Pick<Request, "events">): boolean => r.events.some((e) => e.event === "reminded" && e.text === ANSWER_WOKEN);
+const boardMark = (at: string | undefined, text: string, reason?: string): RequestEvent => ({ event: "reminded", at: at ?? new Date().toISOString(), by: "board", text, ...(reason === undefined ? {} : { reason }) });
+
+const marked = (r: Pick<Request, "events">, text: string): RequestEvent | undefined => r.events.findLast((e) => e.event === "reminded" && e.text === text);
+
+/** Whether this reader already has the answer: its wake was delivered, or it recorded the answer itself. */
+export const answerWoken = (r: Pick<Request, "events">, reader: Reader = "asker"): boolean => marked(r, MARKS[reader].sent) !== undefined;
+
+/** What the record says of a wake still owed to a reader: when it became due, and why the last try didn't go (null: not tried). Null: nothing owed. */
+export function owed(r: Pick<Request, "events">, reader: Reader): { readonly at: string; readonly failed: { readonly at: string; readonly reason: string } | null } | null {
+  const due = marked(r, MARKS[reader].due);
+  const failed = marked(r, MARKS[reader].failed);
+  const first = due ?? failed;
+  return first === undefined || answerWoken(r, reader) ? null : { at: first.at, failed: failed === undefined ? null : { at: failed.at, reason: failed.reason ?? "" } };
+}
 
 /**
- * Records that the board delivered an answered request's wake: a `reminded` event by `board` (a kind older braid versions
- * read; on a closed request nothing but the history reads it). Checked again inside the write: a request that isn't
- * answered, or already carries the mark, is left and returned with `added: false`. Null: no such code.
+ * The marks an answer or a dismissal is recorded with: for each reader that must hear it, "to send", or "sent" when
+ * that reader's own thread records it. An acknowledgement tells the asker nothing; the follower hears of it too. A request
+ * with no asking thread is recorded at once as not delivered to it, the acknowledged one too.
  */
-export function markAnswerWoken(root: string, code: string, at: string): { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null {
-  const job = wokenJob(code, at);
+function owedEvents(r: Request, e: Ending, tell: Tell): RequestEvent[] {
+  if (e.state !== "answered" && !(e.state === "withdrawn" && e.who === "user" && e.text === DISMISSED)) {
+    return [];
+  }
+  const follower = tell.follower(r);
+  const mark = (reader: Reader, thread: string | null): RequestEvent => (thread !== null && thread === tell.recorder ? boardMark(e.at, MARKS[reader].sent, "recorded in that thread") : boardMark(e.at, MARKS[reader].due));
+  const asker = r.thread === null ? [boardMark(e.at, MARKS.asker.failed, REASONS.noThread)] : e.woken === true ? [] : [mark("asker", r.thread)];
+  return [...asker, ...(follower === undefined || (follower !== null && follower === r.thread) ? [] : [mark("follower", follower)])];
+}
+
+/** Why the record says an answer wasn't delivered, the asker's before the follower's; null when every wake went or is still to be tried. */
+export function undelivered(r: Pick<Request, "events">): string | null {
+  const asker = owed(r, "asker")?.failed?.reason;
+  const follower = owed(r, "follower")?.failed?.reason;
+  return asker ?? (follower === undefined ? null : `to the PM or coordinator thread: ${follower}`);
+}
+
+/**
+ * A request `start` and `accept` may not close, as the user can see it and it must not vanish under them: the PM asked or
+ * forwarded it, or the coordinator asked the user. They close only a coordinator's question the PM was never forwarded
+ * from, its waits and its own handover; a stale one of the others is withdrawn with a reason (`braid withdraw`).
+ */
+export const awaited = (r: Pick<Request, "by" | "forwarded" | "to" | "kind">): boolean => askerOf(r) === "pm" || r.forwarded !== undefined || ((r.to === undefined || r.to === "user") && r.kind !== "review");
+
+/** The open requests of an item that `holds` is true for: by default the ones `awaited` by their record alone. */
+export const awaitedOn = (root: string, id: string, holds: (r: Request) => boolean = awaited): Request[] => loadRequests(root).filter((r) => r.id === id && holds(r));
+
+/** An awaited request as `accept` and `start` name it: its handle, kind and who holds it. */
+export const heldLine = (r: Pick<Request, "code" | "words" | "kind" | "by" | "forwarded" | "to">): string =>
+  `${handleOf(r)} (${kindWord(r.kind)}, with the user: ${askerOf(r) === "pm" ? "the PM asked it" : r.forwarded !== undefined ? "the PM forwarded it" : r.to === "pm" ? "escalated from the PM" : "the coordinator asked it"})`;
+
+/** Whether the record has an undelivered wake that can be sent again: anything but a request with no asking thread. */
+export const retryable = (r: Pick<Request, "events">): boolean => READERS.some((reader) => {
+  const failed = owed(r, reader)?.failed;
+  return failed !== undefined && failed !== null && failed.reason !== REASONS.noThread;
+});
+
+type Marked = { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null;
+
+/**
+ * Records that an answered or dismissed request's wake was delivered: a `reminded` event by `board` (a kind older braid
+ * versions read; on a closed request nothing but the history reads it). Checked again inside the write: a request that is
+ * neither, or already carries the mark, is left and returned with `added: false`. Null: no such code.
+ */
+export function markAnswerWoken(root: string, code: string, at: string, reader: Reader = "asker"): Marked {
+  const job = markJob(code, boardMark(at, MARKS[reader].sent), reader);
   return job.outcome(writeRecord(root, job.change));
 }
 
 /** `markAnswerWoken` for the board: the same write, without blocking the process. */
-export async function markAnswerWokenAsync(root: string, code: string, at: string): Promise<{ readonly request: Request; readonly added: boolean; readonly warning: string | null } | null> {
-  const job = wokenJob(code, at);
+export async function markAnswerWokenAsync(root: string, code: string, at: string, reader: Reader = "asker"): Promise<Marked> {
+  const job = markJob(code, boardMark(at, MARKS[reader].sent), reader);
   return job.outcome(await writeRecordAsync(root, job.change));
 }
 
-function wokenJob(code: string, at: string): { change: Change; outcome: (r: WriteResult) => { readonly request: Request; readonly added: boolean; readonly warning: string | null } | null } {
+/** Records why a wake didn't go. The same cause as the last one is not written again, so its time stays the first. */
+export async function markAnswerFailedAsync(root: string, code: string, at: string, reader: Reader, reason: Reason): Promise<Marked> {
+  const job = markJob(code, boardMark(at, MARKS[reader].failed, reason), reader);
+  return job.outcome(await writeRecordAsync(root, job.change));
+}
+
+/** A failed send and a timed-out one are one cause: the first stays, and with it the time its day of retries counts from. */
+export const cause = (reason: string | undefined): string | undefined => (reason === REASONS.timedOut ? REASONS.failed : reason);
+
+function markJob(code: string, event: RequestEvent, reader: Reader): { change: Change; outcome: (r: WriteResult) => Marked } {
   let found: Request | null = null;
   let added = false;
   return {
@@ -675,13 +799,13 @@ function wokenJob(code: string, at: string): { change: Change; outcome: (r: Writ
       const text = view.read(pathOf(code));
       const r = text === null ? null : parseRecord(pathOf(code), text);
       found = r === null || isRecordProblem(r) ? null : r;
-      added = found !== null && found.state === "answered" && !answerWoken(found);
+      added = found !== null && (found.state === "answered" || outcomeOf(found) === "dismissed") && !answerWoken(found, reader) && (event.reason === undefined || cause(marked(found, event.text ?? "")?.reason) !== cause(event.reason));
       if (found === null || !added) {
         return { files: new Map(), message: "" };
       }
-      const next = withEvent(found, { event: "reminded", at, by: "board", text: ANSWER_WOKEN });
+      const next = withEvent(found, event);
       found = next;
-      return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} answer woken` };
+      return { files: new Map([[pathOf(code), serialise(next)]]), message: `docs(requests): ${next.id} ${code} ${event.reason === undefined ? "answer woken" : "answer not delivered"}` };
     },
     outcome: (result) => {
       const request: Request | null = found;
@@ -690,11 +814,11 @@ function wokenJob(code: string, at: string): { change: Change; outcome: (r: Writ
   };
 }
 
-/** Hands the item's request to the user (`braid forward`): a `forwarded` event with the note. Null when there is no open request. */
-export function forwardRequest(root: string, id: string, at: string, note: string | undefined): { readonly request: Request | null; readonly warning: string | null } {
+/** Hands a request of the item to the user (`braid forward`): the one `code` names, else the oldest that isn't a wait, with a `forwarded` event and the note. Null when it isn't open. */
+export function forwardRequest(root: string, id: string, at: string, note: string | undefined, code?: string): { readonly request: Request | null; readonly warning: string | null } {
   let out: Request | null = null;
   const result = writeRecord(root, (view) => {
-    const old = viewAll(view).requests.find((r) => r.state === "open" && same(r, id, "coordinator") && !isWait(r));
+    const old = viewAll(view).requests.find((r) => r.state === "open" && same(r, id, "coordinator") && !isWait(r) && (code === undefined || r.code === code));
     if (old === undefined) {
       out = null;
       return { files: new Map(), message: "" };
@@ -707,7 +831,7 @@ export function forwardRequest(root: string, id: string, at: string, note: strin
 }
 
 /** The fields the PR checks read. */
-type PrFields = Pick<Request, "kind" | "head" | "pr"> & { readonly doneWhen?: string };
+type PrFields = Pick<Request, "kind" | "head" | "pr"> & { readonly doneWhen?: string; readonly to?: To | undefined; readonly queue?: Queue | undefined };
 
 /** The PR a request waits on: a `pr:<n>` "done when", else a review's PR. */
 export function conditionPr(request: PrFields): number | undefined {
@@ -760,6 +884,10 @@ const conditionsOf = (check: Check): Conditions => (typeof check === "function" 
  * after it. Null while it doesn't hold, can't be told, or the request waits for an answer.
  */
 export function conditionEnding(request: PrFields, check: Check): Ending | null {
+  // A queued record ends when it is lifted, never by its time: past its until the PM is reminded once (0145).
+  if (request.to !== undefined && isQueued({ to: request.to, queue: request.queue })) {
+    return null;
+  }
   const c = conditionsOf(check);
   const n = conditionPr(request);
   if (n !== undefined) {
@@ -822,10 +950,10 @@ export function age(at: string, now: Date): string {
 }
 
 /** What the user does about a request. */
-export type Act = "do" | "merge" | "decide" | "look";
+export type Act = "do" | "merge" | "decide" | typeof FYI;
 
-/** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` something to `look` at (it blocks nothing), every other kind something to `decide`. */
-export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? "look" : "decide");
+/** The act word of a request: `action` is something to `do` outside braid, `review` a PR to `merge`, `look` an `FYI` (it blocks nothing), every other kind something to `decide`. */
+export const actOf = (kind: Kind): Act => (kind === "action" ? "do" : kind === "review" ? "merge" : kind === "look" ? FYI : "decide");
 
 /** An answer that is a lone letter of one of the request's stored options (`a`, `B.`) as that option, `A. <text>`; any other answer as it is. */
 export function optionAnswer(r: Pick<Request, "options">, text: string): string {

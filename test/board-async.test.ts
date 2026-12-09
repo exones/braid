@@ -48,7 +48,7 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   const w = world();
   // A braid waiting on another braid (the wake reads `main` as origin has it), a timed wait that is due, and a To Do braid to start.
   Cmd.askCommand(w.root, ["0001", "Wait for the story", "--to", "0002", "--done-when", "braid:0002", "--thread", ASKER]);
-  Cmd.askCommand(w.root, ["0001/A", "Look again", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Look again", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]);
   mkdirSync(join(w.root, "braids", "0003-new"), { recursive: true });
   // It names a related braid, so the readiness check (`braid check`) also looks at every braid and plan/ branch; a plan branch has a braid of its own.
   writeFileSync(join(w.root, "braids", "0003-new", "brief.md"), brief("0003", "To Do").replace("labels: []", "labels: []\nrelated: ['0001', '0004']"));
@@ -62,7 +62,7 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   git(join(scratch, "plan-four"), "add", "-A");
   git(join(scratch, "plan-four"), "commit", "-q", "-m", "docs: plan 0004");
   // An open question the board's page answers.
-  const question = /^\S+/.exec(Cmd.askCommand(w.root, ["0002", "Ship it?", "--option", "Yes", "--thread", ASKER]))?.[0] ?? "";
+  const question = /^\S+/.exec(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Ship it?", "--option", "Yes", "--thread", ASKER]))?.[0] ?? "";
   const sent: string[] = [];
   const t3 = (_root: string, args: readonly string[]) => {
     if (args[1] === "list") {
@@ -169,23 +169,4 @@ test("a gh call that times out reads as not answering within 30 s; only a missin
   // The blocking runner of the CLI commands reports its timeout as ETIMEDOUT.
   const sync = github.readGithub("/nowhere-gh-c", () => ({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync gh ETIMEDOUT"), { code: "ETIMEDOUT" }) }));
   assert.equal(sync.status.reason, "GitHub didn't answer within 30 s; retrying");
-});
-
-test("an old .braid/requests.json is carried over by the board's read without a synchronous process", async () => {
-  const w = world();
-  const requests: any = await load("../../dist/braids/requests.js");
-  mkdirSync(join(w.root, ".braid"), { recursive: true });
-  writeFileSync(join(w.root, ".braid", "requests.json"), JSON.stringify([{ id: "0001", kind: "question", text: "carried", at: "2026-11-01T00:00:00Z", thread: ASKER }]));
-  // The main checkout is asked of Git once, when a project is set up.
-  requests.legacyFile(w.root);
-  board.repoSources(w.root, w.opts.gh, w.opts.t3);
-  const watch = watchSync();
-  let record: any;
-  try {
-    record = await requests.loadRecordAsync(w.root);
-  } finally {
-    watch.stop();
-  }
-  assert.deepEqual(watch.calls, [], `synchronous processes ran: ${JSON.stringify(watch.calls)}`);
-  assert.deepEqual(record.requests.map((r: any) => r.text), ["carried"]);
 });
