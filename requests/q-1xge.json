@@ -27,6 +27,25 @@
       "at": "2026-12-09T07:24:12.009Z",
       "by": "pm",
       "text": "PM recommends B with codex / gpt-6-luna / effort=high as reviewer until Cursor resets (2027-01-03): another provider keeps the review independent, codex has 38% weekly left; Claude has 14% and the coordinator and workers need it"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-09T07:51:35.097Z",
+      "by": "user",
+      "text": "B: the user: \"Sonnet 5.5 medium\". Reviewer for 0085 is Claude_Everix / claude-sonnet-5-5 / effort=medium until Cursor resets (2027-01-03); an override for this programme, BRAID.md unchanged."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-09T07:51:35.098Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-09T07:51:35.098Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
