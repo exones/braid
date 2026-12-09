@@ -24,6 +24,25 @@
       "at": "2026-12-09T13:24:55.119Z",
       "by": "pm",
       "text": "live check passed · merge PR #535 at 87313c0f"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-09T14:57:48.017Z",
+      "by": "user",
+      "text": "The user, from the board: Merge #535 at 87313c0f5718d8e0b47a4203731824e138304eaf."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-09T14:57:48.019Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-09T14:57:48.019Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
