@@ -23,9 +23,9 @@ After this story, in a repository whose index listing is larger than 1 MB, `brai
 
 ## Completion
 
-- [ ] `braid clean` reads a worktree whose `git ls-files --stage` output is over 1 MB and removes it when it is safe
+- [x] `braid clean` reads a worktree whose `git ls-files --stage` output is over 1 MB and removes it when it is safe
   Proof: a test with a fixture whose index listing passes 1 MB (generated files in one commit), failing on the old code.
-- [ ] A "can't be read" reason is one line of at most about 200 characters and never holds command output
+- [x] A "can't be read" reason is one line of at most about 200 characters and never holds command output
   Proof: a unit test on the reason with a forced failure.
-- [ ] report.md written: what changed, Verified, Assumed or not checked
+- [x] report.md written: what changed, Verified, Assumed or not checked
   Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.

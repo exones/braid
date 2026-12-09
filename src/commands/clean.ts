@@ -29,7 +29,7 @@ interface Worktree {
 }
 
 function git(root: string, args: readonly string[]) {
-  return gitSync(root, args);
+  return gitSync(root, args, { maxBuffer: 256 * 1024 * 1024 });
 }
 
 function worktrees(root: string): Worktree[] {
