@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "10:40 · 0132 done · 0086 at I · #509 and #513 wait for the user · 9 PM decisions overnight"
+digest: "2026-12-09 · 0085 ready to merge (#535 at 87313c0f, checked live) · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -293,6 +293,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-06 11:45Z: the user: "just be aware of other running braids". Told P60's coordinator what runs (0086/I, 0140 #509 in its exact files), what is held (0085, 0088, 0089) and waits (0135): measure now, change metrics code only after #509 merges, merge main before its PRs.
 - 2026-12-06 11:00Z: the user: "opening Metrics and showing even last 7 days is very slow, make it at least x10 times faster". PM measured /api/metrics?days=7 2.5 s (compare+fresh 3.8 s, drill 1.2 s). Row P60 added and its coordinator launched now on the user's request (mcp:4c49c8bd-094e-463e-ab02-629208d76786), alongside 0086 (at its docs strand; no file overlap expected): two braids running for now.
 ## Change log
+- 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
 - 2026-12-09 08:30Z: 0085/A PR #531 (baf5cbae) open; Cursor at 7% (holds at 10%, resets 2027-01-03). The user on early-camel-1xge: "Sonnet 5.5 medium": reviewers for 0085 on Claude_Everix / claude-sonnet-5-5 / effort=medium until Cursor resets (override, BRAID.md unchanged). The origin-based merged check moved to 0085/B (it lives in clean's item and plan loops).
