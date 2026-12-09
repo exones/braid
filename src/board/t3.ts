@@ -105,6 +105,8 @@ export interface T3 {
   readonly unread?: ReadonlySet<string>;
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
+  /** The subagent child threads (`childThreadId`) of the running listed threads, which `thread list` leaves out; `braid clean` asks T3 for their checkouts. Absent: none. */
+  readonly children?: readonly string[];
 }
 
 export const IDEA_BRANCH = "coordinator/idea-";
@@ -617,7 +619,18 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
+  const children = [
+    ...new Set(
+      wanted
+        .filter((x) => x.running)
+        .flatMap(({ t }) => (Array.isArray(t["pendingBackgroundTasks"]) ? t["pendingBackgroundTasks"] : []))
+        .map((x) => obj(x) ?? {})
+        .filter((task) => task["kind"] === "subagent")
+        .map((task) => str(task["childThreadId"]))
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, ...(children.length === 0 ? {} : { children }), waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */

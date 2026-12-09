@@ -27,7 +27,9 @@ test("clean is a dry run: it lists merged items' worktrees and branches and chan
   const { root, env, wt, prs } = await started();
   const out = await cleanCommand(root, [], src(prs), env);
   assert.match(out, /would remove 0001\/A: worktree .*0001-A and branch braid\/0001\/A-first \(PR #5 merged\)/);
-  assert.doesNotMatch(out, /0001\/C/);
+  assert.doesNotMatch(out, /would remove .*0001-C/);
+  assert.match(out, /keep .*0001-C: its item 0001\/C isn't finished/);
+  assert.match(out, /worktrees: 2 would be removed, 1 kept/);
   assert.match(out, /dry run: run again with --yes/);
   assert.ok(existsSync(join(wt, "proj", "0001-A")));
   assert.equal(gone(root, "braid/0001/A-first"), false);
@@ -42,7 +44,9 @@ test("clean --yes removes merged worktrees and local branches, not unmerged item
   assert.ok(existsSync(join(wt, "proj", "0001-C")));
   assert.equal(gone(root, "braid/0001/C-third"), false);
   assert.notEqual(git(root, "ls-remote", "--heads", "origin", "braid/0001/A-first"), "");
-  assert.match(await cleanCommand(root, ["--yes"], src(prs), env), /nothing to clean/);
+  const again = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.doesNotMatch(again, /^removed/m);
+  assert.match(again, /worktrees: 0 removed, 1 kept/);
 });
 
 test("clean keeps a worktree with changes and a branch with commits that are not in HEAD", async () => {
@@ -53,30 +57,37 @@ test("clean keeps a worktree with changes and a branch with commits that are not
   const out = await cleanCommand(root, ["0001", "--yes"], src(prs), env);
   assert.match(out, /skip 0001\/A: .*its worktree has uncommitted changes or untracked files/);
   assert.ok(existsSync(a));
-  assert.match(out, /skip 0001\/B: .*merged on GitHub, but its commits are not in this checkout/);
+  assert.match(out, /skip 0001\/B: .*merged on GitHub, but its commits are not in origin\/braid\/0001-alpha or origin\/main and its tip is not the merged PR's head/);
   assert.equal(gone(root, "braid/0001/B-second-one"), false);
 });
 
-test("clean keeps a squash-merged branch that is pushed and tracked, and removes a merge-commit one", async () => {
+test("clean removes a squash-merged branch whose tip is the merged PR's head, and keeps one with commits after it", async () => {
   const { root, env, wt, prs } = await started();
   const b = join(wt, "proj", "0001-B");
   writeFileSync(join(b, "work.txt"), "work");
   git(b, "add", "work.txt");
   git(b, "commit", "-q", "-m", "work");
   git(b, "push", "-q");
-  // upstream has the commit, so git branch -d alone would accept it
+  // GitHub squash-merged it: the base holds the change in a new commit, the branch's commits are in no base.
   git(root, "merge", "-q", "--squash", "braid/0001/B-second-one");
   git(root, "commit", "-q", "-m", "squash B");
-  const dry = await cleanCommand(root, [], src(prs), env);
+  const head = git(b, "rev-parse", "HEAD");
+  const squashed = [merged(5, "braid/0001/A-first"), { ...merged(6, "braid/0001/B-second-one"), headRefOid: head }];
+  // Without the PR's head the merge can't be told: kept.
+  assert.match(await cleanCommand(root, [], src(prs), env), /skip 0001\/B: .*its tip is not the merged PR's head: fetch first, or delete it by hand/);
+  const dry = await cleanCommand(root, [], src(squashed), env);
   assert.match(dry, /would remove 0001\/A:/);
-  assert.match(dry, /skip 0001\/B: .*squash-merged/);
-  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(dry, /would remove 0001\/B: worktree .*0001-B and branch braid\/0001\/B-second-one/);
+  // A commit after the PR's head is work the merge doesn't hold.
+  git(b, "commit", "-q", "--allow-empty", "-m", "after the PR");
+  const out = await cleanCommand(root, ["--yes"], src(squashed), env);
   assert.match(out, /removed 0001\/A:/);
-  assert.match(out, /skip 0001\/B: .*delete it by hand/);
-  assert.ok(gone(root, "braid/0001/A-first"));
-  assert.equal(gone(root, "braid/0001/B-second-one"), false);
+  assert.match(out, /skip 0001\/B: .*its tip is not the merged PR's head/);
   assert.ok(existsSync(b));
-  assert.equal(git(b, "log", "-1", "--format=%s"), "work");
+  git(b, "reset", "-q", "--hard", "HEAD~1");
+  assert.match(await cleanCommand(root, ["--yes"], src(squashed), env), /removed 0001\/B: worktree .*0001-B and branch braid\/0001\/B-second-one/);
+  assert.ok(gone(root, "braid/0001/B-second-one"));
+  assert.equal(existsSync(b), false);
 });
 
 test("clean leaves a worktree outside the worktree folder unless the strand is named", async () => {
