@@ -6,6 +6,7 @@
 - **0085/B (PR #532):** `braid clean` without a number sweeps every finished item. Merged means the tip is in `origin/<base>` (a strand's braid branch, then main) or the local base, or, for a squash merge, the tip is the merged PR's head or an ancestor of it; never this checkout's HEAD. Unrecorded `t3-*` checkouts are removed only when T3's live-thread list (`src/t3/live.ts`: every T3 project, subagents at any depth, matched by folder) shows no thread in them, HEAD is on a remote branch, the work is merged and nothing is uncommitted or unpushed; without braid's T3 sign-in, or `access: cli`, all are kept. One `keep <path>: <why>` line per worktree, then a count (D0085.2).
 - **0085/C (PR #533):** what clean should remove but can't becomes one `action` request per project (key `cleanup`) to the user, listing each folder by its own name and item with size and reason; no local paths reach the public request record. Each run without a number opens, replaces, leaves or withdraws it (D0085.3).
 - **0085/D (PR #534):** the docs read as a whole and brought up to date.
+- **0085/E (PR #536):** fix from the PM's live check of the final PR: the cleanup request opens on the newest braid among the kept folders' items, else the project's newest Done braid, else none (clean says why), never on a running braid; a kept worktree whose submodule pointer changed says so.
 
 ## Why
 
@@ -22,7 +23,7 @@ Updated by D and the strands: `README.md`, `docs/cli.md`, `docs/braids-format.md
 
 ## Open
 
-- Leftovers: 2026-12-09-qaam (unpushed submodule tags still go with a worktree), 2026-12-09-4x01 (two edges of the path scrub in the cleanup request).
+- Leftovers: 2026-12-09-qaam (unpushed submodule tags still go with a worktree), 2026-12-09-4x01 (two edges of the path scrub in the cleanup request), 2026-12-09-u4a8 (two cleanup request edges after 0085/E).
 - Not live until this PR merges into main and braid is reinstalled (`scripts/Install-Skills.ps1`); the installed `braid` is main's.
 
 ## Decisions
@@ -40,11 +41,11 @@ Updated by D and the strands: `README.md`, `docs/cli.md`, `docs/braids-format.md
 
 ## Verified
 
-- CI green at each strand's merged head: #531 968b1eff, #532 37eb3484, #533 206024ef, #534 eeb7afe4 (`gh pr checks`), `verify` on ubuntu-latest and windows-latest.
+- CI green at each strand's merged head: #531 968b1eff, #532 37eb3484, #533 206024ef, #534 eeb7afe4, #536 2e39c3ef (`gh pr checks`), `verify` on ubuntu-latest and windows-latest.
 - `braid wait 0085 --timeout 0.25`: exit 0, green at eeb7afe on the braid branch.
-- Reviews: #531 https://github.com/exones/braid/pull/531#issuecomment-7544595243, #532 https://github.com/exones/braid/pull/532#issuecomment-7547103300, #533 https://github.com/exones/braid/pull/533#issuecomment-7548677694, #534 https://github.com/exones/braid/pull/534#issuecomment-7549392237.
+- Reviews: #531 https://github.com/exones/braid/pull/531#issuecomment-7544595243, #532 https://github.com/exones/braid/pull/532#issuecomment-7547103300, #533 https://github.com/exones/braid/pull/533#issuecomment-7548677694, #534 https://github.com/exones/braid/pull/534#issuecomment-7549392237, #536 https://github.com/exones/braid/pull/536#issuecomment-7551198242 (the new tests fail on the old code, measured by the reviewer). The PM's live check of #535 at 58e82c83 (fixture with submodules, dry run here: 71 would go, 17 kept) passed except the request's item, fixed in 0085/E.
 
 ## Assumed or not checked
 
 - assumed: the fixes free the space the PM measured in the project with submodules; not run there (that repository is read-only for agents). The check is a dry run there after the install.
-- not checked: a live board showing the cleanup request; covered by tests on a temp request record only.
+- not checked by me: a live board showing the cleanup request; the PM's live check saw it on a fixture.
