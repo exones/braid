@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { cleanCommand, git, gone, load, repo, src, startCommand } from "./suppor
 // and removed as in a small one, and a "can't be read" reason is one short line. Fixture repositories only.
 
 const { failureReason } = (await load("../../dist/braids/remove-worktree.js")) as {
-  failureReason: (r: { stderr: string; error?: string }) => string;
+  failureReason: (r: { stderr: string; error?: string; status?: number | null; signal?: string | null }) => string;
 };
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -19,8 +20,8 @@ test("clean removes a safe worktree whose index listing is over 1 MB", async () 
   git(r.root, "checkout", "-q", "braid/0001-alpha");
   const dir = join(r.root, "bulk");
   mkdirSync(dir);
-  for (let i = 0; i < 5000; i++) {
-    writeFileSync(join(dir, `${"long-generated-name-".repeat(9)}${String(i).padStart(6, "0")}.txt`), "");
+  for (let i = 0; i < 8000; i++) {
+    writeFileSync(join(dir, `${"generated-name-for-a-large-index-listing-".repeat(2)}${String(i).padStart(6, "0")}.txt`), "");
   }
   git(r.root, "add", "-A");
   git(r.root, "commit", "-q", "-m", "bulk");
@@ -46,5 +47,7 @@ test("a failure reason is one short line: the spawn error first, never command o
   assert.equal(failureReason({ stderr: big }).includes("\n"), false);
   assert.ok(failureReason({ stderr: "x".repeat(5000) }).length <= 200);
   assert.ok(failureReason({ stderr: big, error: "e".repeat(5000) }).length <= 200);
+  assert.equal(failureReason({ stderr: "", status: 3 }), "exit 3");
+  assert.equal(failureReason({ stderr: "", status: null, signal: "SIGKILL" }), "signal SIGKILL");
   assert.equal(failureReason({ stderr: "fatal: bad\nsecond line" }), "fatal: bad");
 });
