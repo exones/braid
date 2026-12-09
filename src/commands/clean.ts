@@ -4,7 +4,8 @@
 // changes is kept, and remote branches stay. A worktree goes through `removeWorktree`: with submodules too, once
 // neither it nor any submodule has uncommitted, untracked or unpushed work (`worktreeKept`, which a dry run also asks).
 // Without a number it also removes unrecorded T3 subagent checkouts (`t3-*`) whose work is pushed and merged and that no running thread uses,
-// then names every other worktree it keeps, one line each, and ends with a count.
+// then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
+// settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
 import { gitSync } from "../braids/gitio.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -18,6 +19,7 @@ import { childRole, dropReviews, loadReviews } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { removeWorktree, worktreeKept } from "../braids/remove-worktree.js";
+import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 
 interface Worktree {
@@ -63,10 +65,19 @@ interface Out {
   readonly lines: string[];
   /** By normalised path: "removed" (or would be, in a dry run) or "kept". */
   readonly said: Map<string, "removed" | "kept">;
+  /** By normalised path: a kept worktree only the user can settle (work in it, or a folder git won't remove), the line that names it, and its item. */
+  readonly needs: Map<string, { readonly path: string; readonly why: string; readonly line: number; readonly item: string | null }>;
 }
 
 function mark(out: Out, path: string, what: "removed" | "kept"): void {
   out.said.set(norm(path), what);
+}
+
+/** The worktree the line just pushed names stays because of `why`, which only the user can settle (0085/C). */
+function need(out: Out, path: string, why: string | null, item: string | null): void {
+  if (why !== null && userCanAct(why)) {
+    out.needs.set(norm(path), { path, why, line: out.lines.length - 1, item });
+  }
 }
 
 /**
@@ -163,6 +174,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
     const what = `planning branch ${branch}${tree === undefined ? "" : ` and worktree ${tree.path}`} (PR #${pr} merged)`;
     const why = held(tree?.path ?? null, branch);
     let skip: string | null = null;
+    let fromGit = false;
     if (tree !== undefined && norm(tree.path) === here) {
       skip = "checked out in this checkout";
     } else if (why !== null) {
@@ -171,7 +183,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
       // A planning PR merges into a braid branch or main; GitHub gives no head for it here, so a squash-merged one is kept.
       skip = `merged on GitHub, but its commits are in no braid branch on origin and not in origin/${bases[0] ?? "main"}: fetch first, or delete it by hand`;
     } else if (tree !== undefined && existsSync(tree.path) && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
-      // set in the condition: a dry run names what --yes would keep
+      fromGit = true;
     } else if (tree !== undefined && existsSync(tree.path) && yes && !free(tree.path)) {
       skip = "still in use, retry later";
     }
@@ -179,6 +191,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
       lines.push(`skip ${what}: ${skip}`);
       if (tree !== undefined) {
         mark(out, tree.path, "kept");
+        need(out, tree.path, fromGit ? skip : null, null);
       }
     } else if (!yes) {
       lines.push(`would remove ${what}`);
@@ -191,6 +204,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
         if (!r.removed) {
           lines.push(`skip ${what}: ${r.why}`);
           mark(out, tree.path, "kept");
+          need(out, tree.path, r.why, null);
           continue;
         }
       } else if (tree !== undefined) {
@@ -244,6 +258,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     let rawBranch: string | null;
     let skip: string | null = null;
     let kept = r.kept ?? null;
+    let fromGit = false;
     if (childRole(r) === "research" || childRole(r) === "sprinter" || kept !== null) {
       // Older research records hold the parent's checkout and branch: ignore them.
       const shared = r.folder ?? where?.worktreePath;
@@ -285,16 +300,20 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       skip = "still running";
     } else if (folder !== null && tree === undefined && existsSync(folder)) {
       skip = "the folder is not a worktree of this repository";
+      fromGit = true;
     } else if (held(folder, null, r.thread) !== null) {
       skip = held(folder, null, r.thread);
     } else if (tree !== undefined && !yes && existsSync(tree.path) && (skip = worktreeKept(root, tree.path, safeHeads)) !== null) {
-      // set in the condition: a dry run names what --yes would keep
+      fromGit = true;
     } else if (tree !== undefined && yes && existsSync(tree.path) && !free(tree.path)) {
       skip = "still in use, retry later";
     }
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
       named(folder ?? kept?.folder, "kept");
+      if (fromGit && folder !== null) {
+        need(out, tree?.path ?? folder, skip, id);
+      }
       continue;
     }
     named(kept?.folder, "kept");
@@ -310,6 +329,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       if (!rm.removed) {
         lines.push(`skip ${what}: ${rm.why}`);
         named(folder, "kept");
+        need(out, tree.path, rm.why, id);
         continue;
       }
     } else if (tree !== undefined) {
@@ -323,7 +343,12 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       note = b.status === 0 ? "" : `; kept branch ${branch}: not fully merged here (${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""})`;
     }
     lines.push(`removed ${what}${note}`);
-    named(folder, "removed");
+    // By the listed path found before the removal: the recorded folder may reach the worktree through a link, and a folder that is gone no longer resolves to the same path.
+    if (tree === undefined) {
+      named(folder, "removed");
+    } else {
+      mark(out, tree.path, "removed");
+    }
     drop.push(r.thread);
   }
   if (yes) {
@@ -356,7 +381,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   const main = mainBranch(root);
   const listed = worktrees(root);
   const here = norm(root);
-  const out: Out = { lines: [], said: new Map() };
+  const out: Out = { lines: [], said: new Map(), needs: new Map() };
   const lines = out.lines;
   let notes = "";
   let first: Awaited<ReturnType<typeof read>> | undefined;
@@ -393,9 +418,11 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
       if (rev !== undefined) {
         const what = `${item.id}: review checkout ${rev.path} (PR #${item.card.pr.number} merged)`;
         const safeHeads = item.card.pr.head === undefined ? [] : [item.card.pr.head];
-        const why = held(rev.path, null) ?? (!yes && existsSync(rev.path) ? worktreeKept(root, rev.path, safeHeads) : null);
+        const heldBy = held(rev.path, null);
+        const why = heldBy ?? (!yes && existsSync(rev.path) ? worktreeKept(root, rev.path, safeHeads) : null);
         if (why !== null) {
           lines.push(`skip ${what}: ${why}`);
+          need(out, rev.path, heldBy === null ? why : null, item.id);
         } else if (!yes) {
           lines.push(`would remove ${what}`);
         } else if (existsSync(rev.path) && !free(rev.path)) {
@@ -406,6 +433,9 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
         } else {
           const r = removeWorktree(root, rev.path, safeHeads);
           lines.push(r.removed ? `removed ${what}` : `skip ${what}: ${r.why}`);
+          if (!r.removed) {
+            need(out, rev.path, r.why, item.id);
+          }
         }
         mark(out, rev.path, (lines.at(-1) ?? "").startsWith("skip") ? "kept" : "removed");
       }
@@ -418,6 +448,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
         const tree = before === undefined ? listedTree : undefined;
         const named = only?.letter !== null && only?.letter !== undefined;
         let skip: string | null = null;
+        let fromGit = false;
         // A braid branch is live until its braid is Done (its PR merged after its strands), whatever earlier PR from it merged (an early PR into main).
         const live = item.letter === null && w.card.status !== "Done" ? `its braid is not Done (${w.card.status})` : null;
         if (live !== null) {
@@ -434,7 +465,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
         } else if (tree !== undefined && !named && !norm(tree.path).startsWith(`${worktreesRoot}/`) && !isT3Checkout(tree.path, homes)) {
           skip = `its worktree ${tree.path} is not in the braid worktree folder (name the strand to clean it)`;
         } else if (tree !== undefined && !yes && existsSync(tree.path) && (skip = worktreeKept(root, tree.path)) !== null) {
-          // set in the condition: a dry run names what --yes would keep
+          fromGit = true;
         } else if (tree !== undefined && yes && existsSync(tree.path) && !free(tree.path)) {
           skip = "still in use, retry later";
         }
@@ -443,6 +474,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
           lines.push(`skip ${what}: ${skip}`);
           if (tree !== undefined) {
             mark(out, tree.path, "kept");
+            need(out, tree.path, fromGit ? skip : null, item.id);
           }
           continue;
         }
@@ -458,6 +490,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
           if (!r.removed) {
             lines.push(`skip ${what}: ${r.why}`);
             mark(out, tree.path, "kept");
+            need(out, tree.path, r.why, item.id);
             continue;
           }
         } else if (listedTree !== undefined) {
@@ -481,11 +514,38 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
     await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live: src.live ?? signedInLive() }, out);
   }
+  const asked = only === null ? ask(root, out, numbers, yes, now()) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
   const head = lines.length === 0 ? "nothing to clean\n" : `${lines.join("\n")}\n`;
-  return `${head}${count}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
+  return `${head}${count}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
+}
+
+/**
+ * The project's one cleanup request (0085/C): what clean kept for a reason only the user can settle, from the lines of this run, which get the
+ * request's handle. It opens on the newest braid among the folders' items (an open one stays where it is), else on the project's newest braid.
+ * A dry run writes nothing. Only a run over every braid sees the whole list, so a run with a number leaves the request alone. Returns the summary line.
+ */
+function ask(root: string, out: Out, numbers: readonly string[], yes: boolean, at: Date): string {
+  const needs = [...out.needs.values()];
+  const id = [...needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])), ...numbers].sort().reverse()[0];
+  if (id === undefined) {
+    return "";
+  }
+  const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why })), id, !yes, at);
+  if (done.did === "none") {
+    return "";
+  }
+  const handle = "handle" in done ? done.handle : "";
+  for (const n of needs) {
+    out.lines[n.line] = `${out.lines[n.line] ?? ""} (${yes ? "asked you" : "would ask you"}${handle === "" ? "" : `: ${handle}`})`;
+  }
+  const total = human(needs.reduce((n, x) => n + folderSize(x.path), 0));
+  const verb = { opened: ["opened", "open"], updated: ["updated", "update"], kept: ["unchanged", "keep"], closed: ["closed (nothing left to clean)", "close"] }[done.did];
+  const line = yes ? `cleanup request ${handle} ${verb[0]}` : `would ${verb[1]} the cleanup request${handle === "" ? "" : ` ${handle}`}`;
+  const warn = "warning" in done && done.warning !== null ? `\n${done.warning}` : "";
+  return `${line}${needs.length === 0 ? "" : `: ${needs.length} folder${needs.length === 1 ? "" : "s"} only you can settle, ${total}`}${warn}\n`;
 }
 
 interface RestContext {
@@ -514,19 +574,23 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
     const record = records.find((r) => r.folder !== undefined && norm(r.folder) === norm(t.path));
     const recorded = record === undefined ? null : `the checkout of ${childRole(record)} thread ${record.thread} of ${record.id}, whose PR is not merged`;
     let why = c.held(t.path, t.branch) ?? recorded ?? itemWhy(t, c);
+    let asks = false;
     const t3 = why === null && isT3Checkout(t.path, c.homes);
     if (why === null && !existsSync(t.path)) {
       why = "its folder is gone (git worktree prune drops the entry)";
     } else if (t3) {
       live ??= await c.live();
       why = t3Kept(root, t, c, live);
+      asks = why === "its HEAD is on no remote branch";
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);
+        asks = why !== null;
       } else if (why === null && !free(t.path)) {
         why = "still in use, retry later";
       } else if (why === null) {
         const r = removeWorktree(root, t.path);
         why = r.removed ? null : r.why;
+        asks = why !== null;
       }
     } else if (why === null) {
       why = norm(dirname(t.path)) === c.worktreesRoot ? "in the braid worktree folder, but no record or branch ties it to a finished item" : "not a braid worktree (no record, not in a braid worktree folder)";
@@ -538,6 +602,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
     } else {
       out.lines.push(`keep ${what}: ${why}`);
       mark(out, t.path, "kept");
+      need(out, t.path, asks ? why : null, null);
     }
   }
 }

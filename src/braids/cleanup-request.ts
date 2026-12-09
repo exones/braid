@@ -1,0 +1,130 @@
+// The project's one cleanup request (0085/C): when `braid clean --yes` can't remove a worktree of a finished item, the user is asked to act.
+// One `action` request per project, key `cleanup`, to the user, listing each folder with its size and why it stays. Each run brings it up to date
+// through the record's own calls: it opens one when none is open, opens a new one and withdraws the old one when the list changed, leaves it
+// when the list is the same, and withdraws it when the list is empty. The record is the only state.
+import { lstatSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fetchBranch } from "./gitbranch.js";
+import { CONTEXT_MAX, closeRequest, loadRequests, openRequest, REQUESTS, type Request } from "./requests.js";
+import { handleOf } from "./words.js";
+
+/** A folder clean kept for a reason only the user can settle. */
+export interface Need {
+  readonly path: string;
+  readonly why: string;
+}
+
+export const CLEANUP_KEY = "cleanup";
+const TEXT = "Clean up worktrees that `braid clean` can't remove";
+
+/** Reasons that are no user's to settle: the checkout clean runs in, and the main checkout. */
+export const userCanAct = (why: string): boolean => why !== "it is this checkout" && why !== "it is the main checkout";
+
+/** The disk use of a folder in bytes, links not followed; an unreadable entry counts 0. */
+export function folderSize(dir: string): number {
+  let total = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const d = stack.pop() as string;
+    let entries;
+    try {
+      entries = readdirSync(d, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) {
+        stack.push(p);
+      } else if (!e.isSymbolicLink()) {
+        try {
+          total += lstatSync(p).size;
+        } catch {
+          // gone meanwhile
+        }
+      }
+    }
+  }
+  return total;
+}
+
+/** `1.2 GB`, `340 MB`, `12 KB`, `0 B`. */
+export function human(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = bytes;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}
+
+const isCleanup = (r: Request): boolean => r.kind === "action" && r.key === CLEANUP_KEY && r.by === undefined && r.to === undefined;
+
+/** The open cleanup request of the project, newest first; clean only ever keeps one open. */
+function openOnes(root: string): Request[] {
+  return loadRequests(root).filter((r) => r.state === "open" && isCleanup(r)).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** What a list says, without sizes (they change as the user works): `path: why` per folder, in order. */
+const listKey = (context: string): string[] => [...context.matchAll(/^- (.+) \[[^\]]*\]: (.*)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+
+/** The request's context: one line per folder, with its size, cut to the record's limit. */
+export function contextOf(needs: readonly (Need & { readonly size: number })[]): string {
+  const total = needs.reduce((n, x) => n + x.size, 0);
+  const lead = `Clean removed what it could and kept these ${needs.length} worktrees (${human(total)} in all). Each holds work or is a folder git won't remove, so only you can decide: push or commit the work, or delete the folder yourself. Then run \`braid clean --yes\` again; this request closes when none is left.\n\n`;
+  const lines: string[] = [];
+  let used = lead.length;
+  for (const [i, n] of needs.entries()) {
+    const line = `- ${n.path} [${human(n.size)}]: ${n.why}`;
+    if (used + line.length + 40 > CONTEXT_MAX) {
+      lines.push(`- … and ${needs.length - i} more (run \`braid clean\` to list them)`);
+      break;
+    }
+    lines.push(line);
+    used += line.length + 1;
+  }
+  return `${lead}${lines.join("\n")}`;
+}
+
+export type Synced = { readonly did: "none" } | { readonly did: "opened" | "updated" | "kept" | "closed"; readonly handle: string; readonly warning: string | null };
+
+/**
+ * Brings the project's cleanup request up to date with `needs` (sizes are computed here, for these folders only). `id` is the item it opens
+ * on, unless one is open already: an open request stays on its item, so its handle doesn't move between runs. Nothing opened and none open: `none`.
+ * With `dry`, nothing is written: the same answer, saying what a real run would do.
+ */
+export function syncCleanupRequest(root: string, needs: readonly Need[], id: string, dry: boolean, now: Date = new Date()): Synced {
+  fetchBranch(root, REQUESTS);
+  const open = openOnes(root);
+  const [current, ...older] = open;
+  const sized = needs.map((n) => ({ ...n, size: folderSize(n.path) }));
+  if (sized.length === 0) {
+    if (current === undefined) {
+      return { did: "none" };
+    }
+    if (dry) {
+      return { did: "closed", handle: handleOf(current), warning: null };
+    }
+    const done = closeRequest(root, current.id, undefined, { state: "withdrawn", who: "board", text: "nothing left to clean" }, (r) => !isCleanup(r));
+    return { did: "closed", handle: handleOf(current), warning: done.warning };
+  }
+  const context = contextOf(sized);
+  const same = current !== undefined && older.length === 0 && JSON.stringify(listKey(current.context ?? "")) === JSON.stringify(listKey(context));
+  if (same) {
+    return { did: "kept", handle: handleOf(current), warning: null };
+  }
+  if (dry) {
+    return { did: current === undefined ? "opened" : "updated", handle: current === undefined ? "" : handleOf(current), warning: null };
+  }
+  const onItem = current?.id ?? id;
+  const opened = openRequest(root, { id: onItem, kind: "action", text: TEXT, context, key: CLEANUP_KEY, at: now.toISOString(), thread: null });
+  let warning = opened.warning;
+  // The older request (and any a crashed run left) is withdrawn, but never the new one, and never another kind of request on the item.
+  for (const o of open) {
+    const done = closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: `replaced by ${opened.handle}` }, (r) => !isCleanup(r) || r.code === opened.code);
+    warning = warning ?? done.warning;
+  }
+  return { did: current === undefined ? "opened" : "updated", handle: opened.handle, warning };
+}
