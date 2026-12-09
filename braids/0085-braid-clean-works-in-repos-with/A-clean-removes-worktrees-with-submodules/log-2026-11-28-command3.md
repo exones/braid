@@ -29,3 +29,7 @@ Decided: a superproject commit held by a local branch counts as safe, not only o
 ## 2026-12-09 07:15Z
 
 Found: the merged check the PM's project tripped on (39 merged branches called not merged against a main checkout 7 commits behind origin, and squash merges) is not in the safe-removal function: it is `merge-base --is-ancestor <branch> HEAD` in clean.ts's item and plan loops, before the removal is reached. Left for 0085/B, as the PM offered. The decision record from this item moved from D121 to D0085.1: the merged braid branch took D121 and switched to per-braid ids.
+
+## 2026-12-09 07:57Z
+
+Found: the reviewer's third case reproduces. With a submodule folder's `.git` moved away, `git status --porcelain --ignore-submodules=none` in the worktree prints nothing although the folder holds files, and `--force` would delete them. The test asserts that empty status before clean runs, and the worktree is now kept with "submodule folder lib is not initialised but holds files".

@@ -1,6 +1,6 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
@@ -26,24 +26,33 @@ export function failRemovalForTest(hook: ((path: string) => boolean) | undefined
 
 const first = (r: Out) => (r.stderr || r.stdout).trim().split(/\r?\n/)[0] ?? "";
 
-/** The gitlinks of the checkout at `dir` whose folder holds a `.git` (initialised submodules), as paths relative to `dir`. */
-function submodules(dir: string): string[] | string {
+/**
+ * The gitlinks of the checkout at `dir`, as paths relative to `dir`, whose folder holds a `.git` (initialised submodules); or the reason
+ * to keep it: a submodule folder without `.git` that holds files, which `git status` doesn't report and `--force` would delete.
+ */
+function submodules(dir: string, name = ""): string[] | { readonly why: string } {
   const r = git(dir, ["ls-files", "-z", "--stage"]);
   if (r.status !== 0) {
-    return first(r);
+    return { why: `${name === "" ? "its worktree" : `submodule ${name}`} can't be read (${first(r)})` };
   }
-  return r.stdout
+  const links = r.stdout
     .split("\0")
     .filter((e) => e.startsWith("160000 "))
-    .map((e) => e.slice(e.indexOf("\t") + 1))
-    .filter((p) => existsSync(join(dir, p, ".git")));
+    .map((e) => e.slice(e.indexOf("\t") + 1));
+  for (const p of links) {
+    const folder = join(dir, p);
+    if (!existsSync(join(folder, ".git")) && existsSync(folder) && readdirSync(folder).length > 0) {
+      return { why: `submodule folder ${name === "" ? p : `${name}/${p}`} is not initialised but holds files` };
+    }
+  }
+  return links.filter((p) => existsSync(join(dir, p, ".git")));
 }
 
 /** The reason to keep the submodule at `dir` (shown as `name`) and those inside it, or null when nothing in them would be lost. */
 function submoduleUnsafe(dir: string, name: string): string | null {
-  const nested = submodules(dir);
-  if (typeof nested === "string") {
-    return `submodule ${name} can't be read (${nested})`;
+  const nested = submodules(dir, name);
+  if (!Array.isArray(nested)) {
+    return nested.why;
   }
   // Inner submodules first, so the line names the innermost one with the work.
   for (const p of nested) {
@@ -59,12 +68,18 @@ function submoduleUnsafe(dir: string, name: string): string | null {
   if (status.stdout.trim() !== "") {
     return `submodule ${name} has uncommitted changes or untracked files`;
   }
-  const ahead = git(dir, ["rev-list", "HEAD", "--not", "--remotes"]);
+  // Its stash and branches live in its git dir under the worktree's: they go with the worktree.
+  if (git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
+    return `submodule ${name} has a stash`;
+  }
+  const ahead = git(dir, ["rev-list", "HEAD", "--branches", "--not", "--remotes"]);
   if (ahead.status !== 0) {
     return `submodule ${name} can't be read (${first(ahead)})`;
   }
   if (ahead.stdout.trim() !== "") {
-    return `submodule ${name} has commits that are on no remote`;
+    const heads = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).stdout.split(/\r?\n/).filter((b) => b !== "");
+    const branch = heads.find((b) => git(dir, ["rev-list", "-n", "1", b, "--not", "--remotes"]).stdout.trim() !== "");
+    return `submodule ${name} has commits that are on no remote${branch === undefined ? "" : ` (branch ${branch})`}`;
   }
   return null;
 }
@@ -78,8 +93,8 @@ function submoduleUnsafe(dir: string, name: string): string | null {
 export function worktreeUnsafe(root: string, path: string, safe: readonly string[] = []): string | null {
   // Submodules first: the worktree's own status fails on a broken one, and the line should name it.
   const subs = submodules(path);
-  if (typeof subs === "string") {
-    return `its worktree can't be read (${subs})`;
+  if (!Array.isArray(subs)) {
+    return subs.why;
   }
   for (const p of subs) {
     const why = submoduleUnsafe(join(path, p), p);

@@ -14,6 +14,7 @@ const { failRemovalForTest, removeWorktree } = (await load("../../dist/braids/re
 };
 
 const file = ["-c", "protocol.file.allow=always"];
+const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
 
 /** A bare remote at `<base>/<name>.git` with one commit (a file `<name>.txt`), and optionally a submodule. */
@@ -121,6 +122,48 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     line: /submodule lib can't be read/,
   },
   {
+    name: "a submodule branch with a commit on no remote while HEAD is pushed",
+    make: (a) => {
+      const lib = join(a, "lib");
+      git(lib, "checkout", "-q", "-b", "side");
+      git(lib, ...who, "commit", "-q", "--allow-empty", "-m", "on side only");
+      git(lib, "checkout", "-q", "--detach", "HEAD~1");
+      return () => git(lib, "branch", "-q", "-D", "side");
+    },
+    line: /submodule lib has commits that are on no remote \(branch side\)/,
+  },
+  {
+    name: "a nested submodule branch with a commit on no remote",
+    make: (a) => {
+      const nested = join(a, "lib", "nested");
+      git(nested, "checkout", "-q", "-b", "deep");
+      git(nested, ...who, "commit", "-q", "--allow-empty", "-m", "on deep only");
+      git(nested, "checkout", "-q", "--detach", "HEAD~1");
+      return () => git(nested, "branch", "-q", "-D", "deep");
+    },
+    line: /submodule lib\/nested has commits that are on no remote \(branch deep\)/,
+  },
+  {
+    name: "a stash in a nested submodule",
+    make: (a) => {
+      const nested = join(a, "lib", "nested");
+      writeFileSync(join(nested, "nested.txt"), "stashed");
+      git(nested, ...who, "stash", "-q");
+      return () => git(nested, "stash", "drop", "-q");
+    },
+    line: /submodule lib\/nested has a stash/,
+  },
+  {
+    name: "files in a submodule folder that is not initialised",
+    make: (a) => {
+      // The folder of an uninitialised submodule: git status says nothing of the files in it, and --force would delete them.
+      const lib = join(a, "lib");
+      renameSync(join(lib, ".git"), join(a, "..", "0001-A-lib-git-saved"));
+      assert.equal(git(a, "status", "--porcelain", "--ignore-submodules=none"), "", "git status doesn't report them");
+      return () => renameSync(join(a, "..", "0001-A-lib-git-saved"), join(lib, ".git"));
+    },
+    line: /submodule folder lib is not initialised but holds files/,
+  },  {
     name: "an uncommitted change in the worktree itself",
     make: (a) => {
       writeFileSync(join(a, "scratch.txt"), "x");
