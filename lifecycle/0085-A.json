@@ -6,6 +6,13 @@
       "at": "2026-11-28T00:15:18.795Z",
       "thread": "mcp:launch:473f5b8708edbd228684ca3081f8c0b88457a28574741c6d1cdc78602f672f2f",
       "branch": "braid/0085/A-clean-removes-worktrees-with-submodules"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-09T08:23:05.047Z",
+      "head": "968b1effc08c61215cb0ff984f73d4b7bce39030",
+      "review": "https://github.com/exones/braid/pull/531#issuecomment-7544595243",
+      "thread": "mcp:launch:473f5b8708edbd228684ca3081f8c0b88457a28574741c6d1cdc78602f672f2f"
     }
   ]
 }
