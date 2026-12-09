@@ -39,9 +39,16 @@ Expected size: about 150 lines in 3 files, tests included.
 
 ## Completion
 
-- [ ] Finished items' worktrees kept for unpushed or uncommitted work give one `action` request for the project listing each folder with size and reason, shown under Needs you, with a test
-- [ ] A second clean opens no second request; a changed list updates it; an empty list closes it, with tests
-- [ ] A coordinator's open question or handover on the item stays open, with a test
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] Finished items' worktrees kept for unpushed or uncommitted work give one `action` request for the project listing each folder with size and reason, shown under Needs you, with a test
+- [x] A second clean opens no second request; a changed list updates it; an empty list closes it, with tests
+- [x] A coordinator's open question or handover on the item stays open, with a test
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open
+
+## Plan
+
+- `src/braids/cleanup-request.ts` (new): the request's text and context (path, size, reason per folder), `syncCleanupRequest` (open, replace, keep, withdraw through `openRequest` and `closeRequest`), folder size.
+- `src/commands/clean.ts`: each site that keeps a finished item's worktree for work in it or a folder git won't remove records a need beside its line; `ask` syncs the request after the run (not with a number, not in a dry run); lines end with the handle.
+- The output gap: mark a removed worktree by its listed path.
+- Tests in `test/clean-request.test.ts`; docs in cli.md, braids-format.md, board.md, decisions.md (D0085.3).
