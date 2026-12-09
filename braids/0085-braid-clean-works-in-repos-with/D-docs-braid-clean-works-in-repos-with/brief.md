@@ -29,7 +29,7 @@ Expected size: about 60 lines in 4-6 files.
 
 ## Completion
 
-- [ ] The docs from `docs` in BRAID.md are up to date with everything the braid changed, read from its first strand
-- [ ] report.md lists each doc checked as updated or unchanged
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] The docs from `docs` in BRAID.md are up to date with everything the braid changed, read from its first strand
+- [x] report.md lists each doc checked as updated or unchanged
+- [x] The gate command from BRAID.md passes
+- [x] report.md written: what changed, why, validation, anything open

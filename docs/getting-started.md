@@ -97,7 +97,7 @@ merge-gate-on: [main]
   ```
 
   The coordinator treats such a change as a stop case, and the merge gate can refuse a PR into `main` that touches those paths without the run. Path-scoped gates, narrower checks for a PR that touches only docs or the frontend, belong in the project's gate script, which picks the checks from the changed paths; `BRAID.md` lists them for the worker.
-- **Caches and disk.** A shared cache that other builds clean (NuGet, Gradle, a package store) breaks a worktree's build halfway; `AGENTS.md` can say which per-worktree folder to use, for example `NUGET_PACKAGES` set to a folder in the worktree. A large repository's worktrees fill a disk quickly: `braid clean` removes the worktrees of merged items.
+- **Caches and disk.** A shared cache that other builds clean (NuGet, Gradle, a package store) breaks a worktree's build halfway; `AGENTS.md` can say which per-worktree folder to use, for example `NUGET_PACKAGES` set to a folder in the worktree. A large repository's worktrees fill a disk quickly: `braid clean` removes the worktrees of merged items, submodules included once nothing in them is unpushed, and `braid clean --yes` without a number sweeps every finished item, also T3's unrecorded `t3-*` checkouts once pushed, merged and clean (sign in with `braid t3 login` for that). It names each worktree it keeps, and what only you can settle becomes one request for the project in Needs you.
 
 ## Set up a repository
 
