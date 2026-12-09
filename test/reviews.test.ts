@@ -312,7 +312,8 @@ test("clean leaves the recorded reviewers of an unmerged item alone", async () =
   const open = { number: 6, url: "https://github.com/o/r/pull/6", state: "OPEN", headRefName: "braid/0001/B-second", statusCheckRollup: [] };
   const shown = { [child(1)]: { status: "completed", relationshipToParent: "subagent", worktreePath: folders["aaa"], branch: "t3/aaa" } };
   const out = await cleanCommand(root, ["--yes"], { gh: () => ok([open]), t3: t3(shown) }, env);
-  assert.doesNotMatch(out, /review thread/);
+  assert.doesNotMatch(out, /^(removed|skip) .*review thread/m);
+  assert.match(out, /keep .*t3-aaa: the checkout of review thread .* of 0001\/B, whose PR is not merged/);
   assert.ok(existsSync(folders["aaa"] as string));
 });
 

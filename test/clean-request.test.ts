@@ -1,0 +1,250 @@
+import "./support/git-pin.ts";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+
+// 0085/C: what `braid clean --yes` can't remove (a finished item's worktree with work in it) is one request for the user per project,
+// key `cleanup`, kept up to date by each run. The temp repository has its own request record (a branch of its bare origin), never the real one.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const { loadRecord, loadRequests, openRequest }: any = await load("../../dist/braids/requests.js");
+const { folderSize, human, scrub }: any = await load("../../dist/braids/cleanup-request.js");
+const { recordReview }: any = await load("../../dist/braids/reviews.js");
+
+const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
+
+/** Braid 0001 with A and B started and merged on GitHub; the braid branch is merged into main. */
+async function finished() {
+  const r = repo();
+  for (const l of ["A", "B"]) {
+    await startCommand(r.root, [`0001/${l}`, "--force"], src(), r.env);
+  }
+  git(r.root, "merge", "-q", "--no-ff", "-m", "merge braid", "braid/0001-alpha");
+  const prs = [merged(5, "braid/0001/A-first"), merged(6, "braid/0001/B-second-one")];
+  return { ...r, prs, a: join(r.wt, "proj", "0001-A"), b: join(r.wt, "proj", "0001-B") };
+}
+
+const cleanups = (root: string): any[] => loadRecord(root).requests.filter((q: any) => q.key === "cleanup");
+const open = (root: string): any[] => cleanups(root).filter((q: any) => q.state === "open");
+
+test("a dry run says what it would ask and opens nothing; --yes opens one request for the user listing the folder, its size and why", async () => {
+  const { root, env, prs, a } = await finished();
+  writeFileSync(join(a, "scratch.txt"), "x".repeat(2048));
+  const dry = await cleanCommand(root, [], src(prs), env);
+  assert.match(dry, /skip 0001\/A: .*its worktree has uncommitted changes or untracked files \(would ask you\)/);
+  assert.match(dry, /would open the cleanup request: 1 folder only you can settle, /);
+  assert.deepEqual(cleanups(root), []);
+
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  const [q, ...rest] = open(root);
+  assert.equal(rest.length, 0);
+  assert.equal(q.kind, "action");
+  assert.equal(q.id, "0001");
+  assert.equal(q.to, undefined, "to the user");
+  assert.equal(q.by, undefined);
+  assert.match(q.context, /^- 0001-A \(0001\/A\) \[[\d.]+ (B|KB)\]: its worktree has uncommitted changes or untracked files$/m);
+  // The record branch is public: no absolute path, no temp root, no user or host name.
+  assert.doesNotMatch(q.context, /[A-Za-z]:[\\/]|(^|[\s(])\/[\w.-]+\//);
+  assert.ok(!q.context.includes(dirname(root)) && !q.context.includes(tmpdir()), q.context);
+  assert.equal(scrub("cannot (C:\\Users\\me\\wt\\x) or /home/me/wt/z: busy"), "cannot (x) or z: busy");
+  // A home folder with a space, in the other letter case and with the other slash, leaves no fragment.
+  const home = "C:\\Users\\John Smith";
+  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: 'wt\\x' is locked");
+  assert.equal(scrub("fatal: c:/users/john smith/wt/x failed", [home]), "fatal: wt/x failed");
+  assert.equal(scrub("in /Users/Jane Doe/work/proj/sub: busy", ["/Users/Jane Doe"]), "in work/proj/sub: busy");
+  assert.match(out, /\(asked you: [a-z]+-[a-z]+-[a-z0-9]+\)/);
+  assert.match(out, /cleanup request \S+ opened: 1 folder only you can settle/);
+  assert.ok(existsSync(a), "nothing the user hasn't acted on is removed");
+  // The finished item's other worktree (clean) went as before.
+  assert.equal(existsSync(join(root, "..", "wt", "proj", "0001-B")), false);
+});
+
+test("a second clean opens no second request, a changed list updates it, an empty list closes it", async () => {
+  const { root, env, prs, a, b } = await finished();
+  writeFileSync(join(a, "scratch.txt"), "x");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const first = open(root)[0];
+  const again = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(again, /cleanup request \S+ unchanged/);
+  assert.deepEqual(open(root).map((q: any) => q.code), [first.code]);
+  assert.equal(cleanups(root).length, 1, "no second record");
+  // A file written in the folder changes its size, not the list.
+  writeFileSync(join(a, "more.txt"), "y".repeat(5000));
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.deepEqual(open(root).map((q: any) => q.code), [first.code]);
+
+  // B (it was removed above) can't be dirty; a second kept folder: B's worktree back, with work.
+  git(root, "worktree", "add", "-q", "-b", "braid/0001/B-second-one", b, "HEAD");
+  writeFileSync(join(b, "work.txt"), "z");
+  const changed = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(changed, /cleanup request \S+ updated: 2 folders/);
+  assert.equal(open(root).length, 1);
+  assert.notEqual(open(root)[0].code, first.code);
+  const old = cleanups(root).find((q: any) => q.code === first.code);
+  assert.equal(old.state, "withdrawn");
+  assert.match(old.events.at(-1).text, /^replaced by /);
+  assert.match(open(root)[0].context, /0001-B/);
+
+  rmSync(join(a, "scratch.txt"));
+  rmSync(join(a, "more.txt"));
+  rmSync(join(b, "work.txt"));
+  const clear = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(clear, /cleanup request \S+ closed \(nothing left to clean\)/);
+  assert.deepEqual(open(root), []);
+  const last = cleanups(root).at(-1);
+  assert.equal(last.state, "withdrawn");
+  assert.equal(last.events.at(-1).text, "nothing left to clean");
+  assert.equal(existsSync(a), false);
+});
+
+test("a coordinator's open question, decision and handover on the item stay open beside the cleanup request, before and after it changes", async () => {
+  const { root, env, prs, a } = await finished();
+  const at = new Date().toISOString();
+  const mine = (kind: string, id: string, extra: object = {}) => openRequest(root, { id, kind, text: `a ${kind}`, context: "c", at, thread: "coordinator-1", ...extra });
+  const q1 = mine("question", "0001");
+  const q2 = mine("decision", "0001/A");
+  const review = mine("review", "0001", { pr: 6, head: "a".repeat(40) });
+  writeFileSync(join(a, "scratch.txt"), "x");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  writeFileSync(join(a, "other.txt"), "x");
+  rmSync(join(a, "scratch.txt"));
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const still = loadRequests(root).filter((q: any) => q.state === "open" && q.key !== "cleanup").map((q: any) => q.code).sort();
+  assert.deepEqual(still, [q1.code, q2.code, review.code].sort());
+  assert.equal(open(root).length, 1);
+  // A new coordinator question or handover on the item later doesn't withdraw the cleanup request either.
+  mine("question", "0001");
+  mine("review", "0001", { pr: 6, head: "b".repeat(40) });
+  assert.equal(open(root).length, 1);
+});
+
+test("what passes by itself asks nothing: a running thread, an unfinished item, a checkout named in the run", async () => {
+  const { root, env, prs, a } = await finished();
+  const running = { threadId: "w", status: "running", title: "t", worktreePath: a };
+  const t3 = (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([running]) : { status: 1, stdout: "", stderr: "x" });
+  writeFileSync(join(a, "scratch.txt"), "x");
+  const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3 }, env);
+  assert.match(out, /skip 0001\/A: .*running thread w uses the checkout/);
+  assert.doesNotMatch(out, /asked you/);
+  assert.deepEqual(cleanups(root), []);
+});
+
+test("a run with a number sees only part of the list and leaves the request alone", async () => {
+  const { root, env, prs, a } = await finished();
+  writeFileSync(join(a, "scratch.txt"), "x");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const code = open(root)[0].code;
+  rmSync(join(a, "scratch.txt"));
+  await cleanCommand(root, ["0001/B", "--yes"], src(prs), env);
+  assert.deepEqual(open(root).map((q: any) => q.code), [code]);
+});
+
+test("sizes: a folder's size counts its files, not links; human-readable", () => {
+  assert.equal(human(0), "0 B");
+  assert.equal(human(1536), "1.5 KB");
+  assert.equal(human(5 * 1024 ** 3), "5.0 GB");
+  const dir = join(dirname(repo().root), "size");
+  mkdirSync(join(dir, "sub"), { recursive: true });
+  writeFileSync(join(dir, "a"), "1234");
+  writeFileSync(join(dir, "sub", "b"), "123456");
+  assert.equal(folderSize(dir), 10);
+  assert.equal(folderSize(join(dir, "missing")), 0);
+});
+
+test("clean's output names a removed folder once, also when the record reaches it through a link", async () => {
+  const { root, env, prs, wt } = await finished();
+  const link = join(dirname(root), "link");
+  symlinkSync(join(wt, "proj"), link, "junction");
+  const via = join(link, "0001-B");
+  recordReview(root, "0001/B", "worker-thread-1", undefined, { folder: via, branch: "braid/0001/B-second-one" }, "worker");
+  const t3 = (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([]) : ok({ thread: { status: "completed", relationshipToParent: "subagent", worktreePath: via, branch: "braid/0001/B-second-one" } }));
+  const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3 }, env);
+  assert.match(out, /removed 0001\/B: worker thread worker-thread-1: checkout /);
+  assert.doesNotMatch(out, /skip 0001\/B/);
+  assert.match(out, /^removed 0001\/B: branch braid\/0001\/B-second-one/m, "the thread's line named the worktree, so the branch's line names none");
+  assert.equal(out.split("\n").filter((l) => l.includes("0001/B")).length, 2, `the thread's line, then the branch's:\n${out}`);
+});
+
+test("an empty list withdraws every open cleanup request, also with no live braid left", async () => {
+  const { root, env, prs } = await finished();
+  const at = new Date().toISOString();
+  const left = (id: string) => openRequest(root, { id, kind: "action", text: "Clean up", context: "c", key: "cleanup", at, thread: null });
+  const one = left("0001");
+  const other = left("0099");
+  const question = openRequest(root, { id: "0001", kind: "question", text: "q", context: "c", at, thread: "coordinator-1" });
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /cleanup request \S+ closed \(nothing left to clean\)/);
+  assert.deepEqual(open(root), []);
+  assert.deepEqual(cleanups(root).map((q: any) => [q.code, q.state]).sort(), [[one.code, "withdrawn"], [other.code, "withdrawn"]].sort());
+  assert.deepEqual(loadRequests(root).map((q: any) => q.code), [question.code], "a coordinator's question stays");
+
+  // No braid at all: nothing to open on, but an open request is still withdrawn.
+  const again = left("0099");
+  git(root, "rm", "-q", "-r", "braids");
+  git(root, "commit", "-q", "-m", "no braids");
+  for (const b of git(root, "branch", "--list", "braid/*", "--format=%(refname:short)").split("\n").filter((x) => x !== "")) {
+    git(root, "branch", "-D", b);
+  }
+  git(root, "push", "-q", "origin", "main");
+  git(root, "push", "-q", "origin", "--delete", "braid/0001-alpha");
+  git(root, "fetch", "-q", "--prune", "origin");
+  const bare = await cleanCommand(root, ["--yes"], src([]), env);
+  assert.match(bare, /closed \(nothing left to clean\)/, bare);
+  assert.equal(open(root).length, 0);
+  assert.ok(cleanups(root).some((q: any) => q.code === again.code && q.state === "withdrawn"));
+});
+
+/** Braids on main beside 0001: the same brief shape as the fixture's. */
+function addBraids(root: string, ...braids: [string, string][]) {
+  for (const [n, status] of braids) {
+    mkdirSync(join(root, "braids", `${n}-other`), { recursive: true });
+    writeFileSync(join(root, "braids", `${n}-other`, "brief.md"), `---
+id: '${n}'
+title: "T ${n}"
+status: ${status}
+labels: []
+dependencies: []
+---
+
+## Goal
+
+x
+`);
+  }
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "more braids");
+  git(root, "push", "-q", "origin", "main");
+}
+
+test("the request opens on the newest kept folder's braid, not on an unrelated newer braid", async () => {
+  const { root, env, prs, a } = await finished();
+  addBraids(root, ["0003", "In Progress"]);
+  writeFileSync(join(a, "scratch.txt"), "x");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0001"]);
+  assert.deepEqual(loadRequests(root).filter((q: any) => q.id === "0003"), [], "the unrelated braid shows no request");
+});
+
+test("with no kept folder of a braid, the request opens on the newest Done braid, never a running one; with no Done braid, none opens and clean says why", async () => {
+  const { root, env, prs, wt } = await finished();
+  addBraids(root, ["0002", "Done"], ["0003", "In Progress"]);
+  const t3 = join(wt, "proj", "t3-scratch");
+  git(root, "worktree", "add", "-q", "--detach", t3, "HEAD");
+  writeFileSync(join(t3, "scratch.txt"), "x");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /cleanup request \S+ opened/, out);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0002"]);
+  assert.deepEqual(loadRequests(root).filter((q: any) => q.id === "0003"), []);
+
+  // The open request stays on its item; with it withdrawn and no Done braid left, nothing opens.
+  git(root, "rm", "-q", "-r", "braids/0002-other");
+  git(root, "commit", "-q", "-m", "drop 0002");
+  git(root, "push", "-q", "origin", "main");
+  const none = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(none, /no cleanup request opened: .*no Done braid/, none);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0002"], "an open request stays on its item");
+  git(root, "worktree", "remove", "--force", t3);
+});
