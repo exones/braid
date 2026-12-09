@@ -107,7 +107,9 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
     return `its worktree can't be read (${first(status)})`;
   }
   if (status.stdout.trim() !== "") {
-    return "its worktree has uncommitted changes or untracked files";
+    // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out.
+    const moved = status.stdout.split(/\r?\n/).map((l) => l.slice(3).trim()).filter((f) => subs.includes(f));
+    return moved.length > 0 ? `the submodule pointer of ${moved[0]} changed and is not committed` : "its worktree has uncommitted changes or untracked files";
   }
   const head = git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
   if (head !== "" && !safe.includes(head) && git(root, ["merge-base", "--is-ancestor", head, "HEAD"]).status !== 0) {
