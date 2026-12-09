@@ -196,3 +196,55 @@ test("an empty list withdraws every open cleanup request, also with no live brai
   assert.equal(open(root).length, 0);
   assert.ok(cleanups(root).some((q: any) => q.code === again.code && q.state === "withdrawn"));
 });
+
+/** Braids on main beside 0001: the same brief shape as the fixture's. */
+function addBraids(root: string, ...braids: [string, string][]) {
+  for (const [n, status] of braids) {
+    mkdirSync(join(root, "braids", `${n}-other`), { recursive: true });
+    writeFileSync(join(root, "braids", `${n}-other`, "brief.md"), `---
+id: '${n}'
+title: "T ${n}"
+status: ${status}
+labels: []
+dependencies: []
+---
+
+## Goal
+
+x
+`);
+  }
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "more braids");
+  git(root, "push", "-q", "origin", "main");
+}
+
+test("the request opens on the newest kept folder's braid, not on an unrelated newer braid", async () => {
+  const { root, env, prs, a } = await finished();
+  addBraids(root, ["0003", "In Progress"]);
+  writeFileSync(join(a, "scratch.txt"), "x");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0001"]);
+  assert.deepEqual(loadRequests(root).filter((q: any) => q.id === "0003"), [], "the unrelated braid shows no request");
+});
+
+test("with no kept folder of a braid, the request opens on the newest Done braid, never a running one; with no Done braid, none opens and clean says why", async () => {
+  const { root, env, prs, wt } = await finished();
+  addBraids(root, ["0002", "Done"], ["0003", "In Progress"]);
+  const t3 = join(wt, "proj", "t3-scratch");
+  git(root, "worktree", "add", "-q", "--detach", t3, "HEAD");
+  writeFileSync(join(t3, "scratch.txt"), "x");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /cleanup request \S+ opened/, out);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0002"]);
+  assert.deepEqual(loadRequests(root).filter((q: any) => q.id === "0003"), []);
+
+  // The open request stays on its item; with it withdrawn and no Done braid left, nothing opens.
+  git(root, "rm", "-q", "-r", "braids/0002-other");
+  git(root, "commit", "-q", "-m", "drop 0002");
+  git(root, "push", "-q", "origin", "main");
+  const none = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(none, /no cleanup request opened: .*no Done braid/, none);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0002"], "an open request stays on its item");
+  git(root, "worktree", "remove", "--force", t3);
+});

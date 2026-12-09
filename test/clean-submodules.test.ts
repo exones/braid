@@ -100,6 +100,18 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     line: /submodule lib has commits that are on no remote/,
   },
   {
+    name: "a submodule whose commit moved on and was pushed: the superproject's pointer is not committed",
+    make: (a) => {
+      git(join(a, "lib"), "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "pushed");
+      git(join(a, "lib"), "update-ref", "refs/remotes/origin/pushed", "HEAD");
+      return () => {
+        git(join(a, "lib"), "update-ref", "-d", "refs/remotes/origin/pushed");
+        git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
+      };
+    },
+    line: /the submodule pointer of lib changed and is not committed/,
+  },
+  {
     name: "a change in a nested submodule",
     make: (a) => {
       writeFileSync(join(a, "lib", "nested", "nested.txt"), "changed");

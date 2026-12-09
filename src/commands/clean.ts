@@ -18,6 +18,7 @@ import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
+import type { Braid } from "../braids/store.js";
 import { removeWorktree, worktreeKept } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
@@ -374,7 +375,8 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes]  (a dry run unless --yes)");
   }
   const only = ids.length === 0 ? null : { number: (m[1] ?? "").padStart(4, "0"), letter: m[2] ?? null };
-  const numbers = only === null ? loadLiveBraids(root).map((b) => b.number) : [only.number];
+  const live = only === null ? loadLiveBraids(root) : [];
+  const numbers = only === null ? live.map((b) => b.number) : [only.number];
 
   repoName(root);
   const worktreesRoot = norm(agentsDir(root, env));
@@ -514,7 +516,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
     await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live: src.live ?? signedInLive() }, out);
   }
-  const asked = only === null ? ask(root, out, numbers, yes, now()) : "";
+  const asked = only === null ? ask(root, out, live, yes, now()) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
@@ -524,15 +526,17 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
 
 /**
  * The project's one cleanup request (0085/C): what clean kept for a reason only the user can settle, from the lines of this run, which get the
- * request's handle. It opens on the newest braid among the folders' items (an open one stays where it is), else on the project's newest braid.
+ * request's handle. It opens on the newest braid among the folders' items (an open one stays where it is), else on the project's newest Done braid, else none.
  * A dry run writes nothing. Only a run over every braid sees the whole list, so a run with a number leaves the request alone. Returns the summary line.
  */
-function ask(root: string, out: Out, numbers: readonly string[], yes: boolean, at: Date): string {
+function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at: Date): string {
   const needs = [...out.needs.values()];
-  const id = [...needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])), ...numbers].sort().reverse()[0];
+  // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would show Needs You).
+  const id = needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])).sort().reverse()[0]
+    ?? braids.filter((b) => b.brief.status === "Done").map((b) => b.number).sort().reverse()[0];
   // With nothing to ask, an open request is withdrawn whatever the project's braids are: it has its own item.
   if (id === undefined && needs.length > 0) {
-    return "";
+    return "no cleanup request opened: no kept folder belongs to a braid and the project has no Done braid to put it on\n";
   }
   const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why, item: n.item })), id ?? "", !yes, at);
   if (done.did === "none") {

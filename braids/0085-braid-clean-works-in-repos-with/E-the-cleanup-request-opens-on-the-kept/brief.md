@@ -21,7 +21,7 @@ Expected size: about 40 lines in 2-3 files, tests included.
 
 ## Change
 
-- The request's item: the newest braid number among the kept folders' items; only when no kept folder has an item, the project's newest braid. An open request stays on its item, as today.
+- The request's item: the newest braid number among the kept folders' items; only when no kept folder has an item (common: only unrecorded `t3-*` checkouts kept), the project's newest Done braid, never a running one; with no Done braid no request opens and clean's last line says why. An open request stays on its item, as today.
 - The PM's nit: when a worktree is kept because its superproject's submodule pointer changed (after the submodule's commit was pushed), the reason says so (for example `the submodule pointer of <path> changed and is not committed`), instead of only "uncommitted changes or untracked files". Small; if it isn't, say so in report.md and leave it.
 
 ## Already decided
@@ -31,13 +31,15 @@ Expected size: about 40 lines in 2-3 files, tests included.
 
 ## Completion
 
-- [ ] With kept folders from older braids and an unrelated newer braid, the request opens on the newest kept folder's braid, and the newer braid shows no request
+- [x] With kept folders from older braids and an unrelated newer braid, the request opens on the newest kept folder's braid, and the newer braid shows no request
   Proof: a new test in test/clean-request.test.ts with an unrelated newer braid; it fails on the old code.
-- [ ] A worktree kept for a changed submodule pointer names it in its reason, or report.md says why not
+- [x] With only `t3-*` folders kept, an unrelated In Progress braid and an older Done braid: the request is on the Done braid and the In Progress one shows no request
+  Proof: a new test in test/clean-request.test.ts; it fails on the old code.
+- [x] A worktree kept for a changed submodule pointer names it in its reason, or report.md says why not
   Proof: a test, or the line in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
