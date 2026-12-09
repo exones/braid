@@ -40,14 +40,14 @@ After this braid, in any repository, with or without submodules:
 
 ## Completion
 
-- [ ] `braid clean --yes` removes a merged item's worktree with checked-out submodules, and keeps one with uncommitted or unpushed work in it or a submodule, on Windows and Linux CI
-- [ ] Every worktree clean keeps gets one line with its reason
-- [ ] A worktree clean should remove but can't shows as a request for the user on the board, naming folder, size and reason
-- [ ] `braid clean` without a number covers every finished item of the project
-- [ ] `braid clean` removes an unrecorded `t3-*` checkout in the braid worktree folder when its HEAD is on a remote branch, its work is merged (a strand's into its braid branch), it and its submodules have no uncommitted or unpushed work, and no running T3 thread uses it; it keeps it, with the reason, when any of these fails or T3 can't be read
+- [x] `braid clean --yes` removes a merged item's worktree with checked-out submodules, and keeps one with uncommitted or unpushed work in it or a submodule, on Windows and Linux CI
+- [x] Every worktree clean keeps gets one line with its reason
+- [x] A worktree clean should remove but can't shows as a request for the user on the board, naming folder, size and reason
+- [x] `braid clean` without a number covers every finished item of the project
+- [x] `braid clean` removes an unrecorded `t3-*` checkout in the braid worktree folder when its HEAD is on a remote branch, its work is merged (a strand's into its braid branch), it and its submodules have no uncommitted or unpushed work, and no running T3 thread uses it; it keeps it, with the reason, when any of these fails or T3 can't be read
   Proof: 0085/B's tests on a temp repo with faked T3: one removed case and one kept case per failed condition, T3 unreadable included.
-- [ ] Docs from BRAID.md `docs` are up to date with the braid (docs strand)
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] Docs from BRAID.md `docs` are up to date with the braid (docs strand)
+- [x] report.md written: what changed, why, validation, anything open
 
 ## Autonomy
 
