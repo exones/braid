@@ -28,3 +28,4 @@ After this story, in a repository whose index listing is larger than 1 MB, `brai
 - [ ] A "can't be read" reason is one line of at most about 200 characters and never holds command output
   Proof: a unit test on the reason with a forced failure.
 - [ ] report.md written: what changed, Verified, Assumed or not checked
+  Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.
