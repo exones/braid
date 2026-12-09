@@ -1,0 +1,73 @@
+// The checkouts of every live T3 thread, subagents included at any depth, for `braid clean` (0085/B): T3's own live list
+// (`t3_thread_list` with `allProjects`, `includeSubagents` and the live statuses) over the stored sign-in, each thread's
+// worktree from the row or from `t3_thread_read`. The `t3` command line lists no subagents, so without the sign-in there is no answer.
+import { LIVE_STATUSES } from "../board/t3-mcp.js";
+import { mcpClient, type McpClient } from "../t3mcp/client.js";
+import { keyringStore, type SecretStore } from "./secret.js";
+import { readSettings, type T3Settings } from "./settings.js";
+
+/** Each live thread with its checkout (null: none of its own), or why the list can't be trusted. */
+export type Live = { readonly threads: readonly { readonly id: string; readonly folder: string | null }[] } | { readonly why: string };
+
+export type LiveCheckouts = () => Promise<Live>;
+
+type Json = Record<string, unknown>;
+const obj = (v: unknown): Json | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null);
+const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const MAX_PAGES = 100;
+
+/** Every live thread of every project over `client`, its worktree read when the list row lacks it; any failure is the answer's `why`. */
+export async function liveThreads(client: McpClient): Promise<Live> {
+  const rows: Json[] = [];
+  let cursor: unknown;
+  for (let n = 0; ; n++) {
+    if (n === MAX_PAGES) {
+      return { why: "T3's live thread list didn't end" };
+    }
+    const page = obj(await client.callTool("t3_thread_list", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES], limit: 100, ...(cursor == null ? {} : { cursor }) }));
+    const list = page?.["threads"];
+    if (!Array.isArray(list)) {
+      return { why: "T3's live thread list gave no threads" };
+    }
+    rows.push(...list.map(obj).filter((r): r is Json => r !== null));
+    cursor = page?.["nextCursor"];
+    if (cursor == null) {
+      break;
+    }
+  }
+  const threads: { id: string; folder: string | null }[] = [];
+  for (const row of rows) {
+    const id = str(row["threadId"]);
+    if (id === null) {
+      return { why: "T3 listed a live thread without an id" };
+    }
+    let folder = str(row["worktreePath"]);
+    if (folder === null) {
+      const detail = obj(obj(await client.callTool("t3_thread_read", { threadId: id, limit: 1, runLimit: 1, maxCharsPerItem: 1 }))?.["thread"]);
+      if (detail === null) {
+        return { why: `T3 couldn't read live thread ${id}` };
+      }
+      folder = str(detail["worktreePath"]);
+    }
+    threads.push({ id, folder });
+  }
+  return { threads };
+}
+
+/** The live list over the stored sign-in; with `access: cli`, signed out or unreachable it says why there is no answer. */
+export function signedInLive(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings } = {}): LiveCheckouts {
+  return async () => {
+    try {
+      if ((options.settings ?? readSettings)().access === "cli") {
+        return { why: "T3 access is `cli`, which lists no subagent threads (`braid t3 set --access auto` and `braid t3 login`)" };
+      }
+      const entry = await (options.store ?? keyringStore()).read();
+      if (entry === null || Date.parse(entry.expiresAt) <= Date.now()) {
+        return { why: "braid isn't signed in to T3 (`braid t3 login`), and only the sign-in lists subagent threads" };
+      }
+      return await liveThreads(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: 30_000 }));
+    } catch (error) {
+      return { why: `T3's live thread list couldn't be read (${error instanceof Error ? error.message.split("\n")[0] : String(error)})` };
+    }
+  };
+}

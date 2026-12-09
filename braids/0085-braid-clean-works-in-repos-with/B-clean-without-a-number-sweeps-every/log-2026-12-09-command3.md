@@ -17,3 +17,11 @@ Decided: (architecture) condition 4 needs subagent threads, which `t3 thread lis
 ## 2026-12-09 09:31Z
 
 Measured: the same dry run after the change (built CLI, read-only): 87 worktrees besides the main checkout, each on one line: 71 would be removed (63 unrecorded t3-* checkouts, the rest merged items'), 16 kept with reasons (4 Held items, uncommitted work, 3 outside any braid folder, this checkout, a planning PR open, one t3 checkout on an unmerged experiment branch). An idle (not running) thread's t3-* checkout counts as free under the user's rule 4.
+
+## 2026-12-09 09:50Z
+
+Found: the `t3` command line (`t3 thread list --help`) has only --project and --json: no subagents, no status filter. T3's live list with subagents at any depth exists only over MCP (`t3_thread_list` allProjects, includeSubagents, statuses), as the board's stop step already uses it. Clean now reads it over the stored sign-in; signed out or `access: cli` keeps every unrecorded t3-* checkout. The one-level child walk and the snapshot's `children` field are gone (PM's blocking condition: a running grandchild under an idle parent was never seen).
+
+## 2026-12-09 09:50Z
+
+Fixed: review finding 1 (#532): t3Kept counted a branch merged when any remote branch holding HEAD had a merged PR by name, so a branch pushed past the PR head read merged. It now uses the item loops' test (at or behind the PR head, or in origin/<main> or a braid branch with strands); test t3-past pins it.

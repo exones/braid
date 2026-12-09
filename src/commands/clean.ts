@@ -18,6 +18,7 @@ import { childRole, dropReviews, loadReviews } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { removeWorktree, worktreeKept } from "../braids/remove-worktree.js";
+import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 
 interface Worktree {
   readonly path: string;
@@ -340,7 +341,7 @@ export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
   return day(new Date(at)) >= day(now);
 }
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   const yes = args.includes("--yes");
   const ids = args.filter((a) => a !== "--yes");
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(ids[0] ?? "0") : null;
@@ -478,7 +479,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     const held = holder(listed, here, first?.t3);
     const braidBranches = (first?.refs ?? []).filter((r) => r.letter === null).map(local);
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
-    await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, run: src.t3 ?? runT3 }, out);
+    await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live: src.live ?? signedInLive() }, out);
   }
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
@@ -495,22 +496,8 @@ interface RestContext {
   readonly withStrands: ReadonlySet<string>;
   readonly first: Awaited<ReturnType<typeof read>> | undefined;
   readonly local: (ref: BranchRef) => string;
-  readonly run: T3Runner;
-}
-
-/** What T3 says of the running listed threads' subagent children, which `thread list` leaves out: the checkouts of those that run, and how many it couldn't show. */
-interface Children {
-  readonly running: readonly { readonly id: string; readonly folder: string }[];
-  readonly unread: number;
-}
-
-async function children(root: string, c: RestContext): Promise<Children> {
-  const ids = c.first?.t3.children ?? [];
-  const shown = await Promise.all(ids.map(async (id) => ({ id, where: await showThread(c.run, root, id) })));
-  return {
-    running: shown.flatMap(({ id, where }) => (where?.status === "running" && where.worktreePath !== null ? [{ id, folder: norm(where.worktreePath) }] : [])),
-    unread: shown.filter(({ where }) => where === null).length,
-  };
+  /** T3's live threads, subagents included at any depth. */
+  readonly live: LiveCheckouts;
 }
 
 /**
@@ -519,7 +506,7 @@ async function children(root: string, c: RestContext): Promise<Children> {
  */
 async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promise<void> {
   const records = loadReviews(root);
-  let kids: Children | undefined;
+  let live: Live | undefined;
   for (const t of worktrees(root).slice(1)) {
     if (out.said.has(norm(t.path))) {
       continue;
@@ -531,8 +518,8 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
     if (why === null && !existsSync(t.path)) {
       why = "its folder is gone (git worktree prune drops the entry)";
     } else if (t3) {
-      kids ??= await children(root, c);
-      why = t3Kept(root, t, c, kids);
+      live ??= await c.live();
+      why = t3Kept(root, t, c, live);
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);
       } else if (why === null && !free(t.path)) {
@@ -575,18 +562,19 @@ function itemWhy(t: Worktree, c: RestContext): string | null {
 /**
  * Why an unrecorded T3 subagent checkout stays, or null when it may go: T3 was read, its HEAD is on a remote branch, and on a branch its work
  * is merged (in `origin/<main>`, in a braid branch with strands, or in the branch of a merged PR); a detached checkout counts once its commit
- * is pushed. A running listed or recorded thread using it was ruled out by `held`, a running subagent child here; uncommitted or unpushed work in it or a submodule is `removeWorktree`'s check.
+ * is pushed. A running listed or recorded thread using it was ruled out by `held`; any live thread, subagents at any depth, here from T3's
+ * own live list (unreadable: kept); uncommitted or unpushed work in it or a submodule is `removeWorktree`'s check.
  */
-function t3Kept(root: string, t: Worktree, c: RestContext, kids: Children): string | null {
+function t3Kept(root: string, t: Worktree, c: RestContext, live: Live): string | null {
   if (c.first?.t3.status.state !== "ok") {
     return `T3 could not be read, so a running thread in it can't be ruled out`;
   }
-  const child = kids.running.find((k) => k.folder === norm(t.path));
-  if (child !== undefined) {
-    return `running subagent thread ${child.id} uses the checkout`;
+  if ("why" in live) {
+    return `${live.why}, so a running subagent thread in it can't be ruled out`;
   }
-  if (kids.unread > 0) {
-    return `T3 could not show ${kids.unread} subagent thread${kids.unread === 1 ? "" : "s"} of running threads, so a running one in it can't be ruled out`;
+  const user = live.threads.find((l) => l.folder !== null && norm(l.folder) === norm(t.path));
+  if (user !== undefined) {
+    return `live thread ${user.id} uses the checkout`;
   }
   const head = git(t.path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
   if (head === "") {
@@ -599,11 +587,13 @@ function t3Kept(root: string, t: Worktree, c: RestContext, kids: Children): stri
   if (t.branch === null) {
     return null;
   }
-  const mergedBranches = new Set([...(c.first?.github.prs.values() ?? [])].filter((p) => p.state === "merged" && p.branch !== undefined).map((p) => p.branch as string));
+  // The item loops' test: in origin/<main> or a braid branch with strands (it contains HEAD), or at or behind a merged PR's head; a branch pushed past the PR's head is not merged.
+  const prHeads = new Map([...(c.first?.github.prs.values() ?? [])].filter((p) => p.state === "merged" && p.branch !== undefined && p.head !== undefined).map((p) => [p.branch as string, p.head as string]));
   const merged = remotes.some((r) => {
     const name = r.replace(/^origin\//, "");
     const braid = BRAID_BRANCH.exec(name)?.[1];
-    return r.startsWith("origin/") && (name === c.main || mergedBranches.has(name) || (braid !== undefined && c.withStrands.has(braid)));
+    const prHead = prHeads.get(name);
+    return r.startsWith("origin/") && (name === c.main || (braid !== undefined && c.withStrands.has(braid)) || (prHead !== undefined && mergedTip(root, head, [], prHead)));
   });
-  return merged ? null : `its work is not merged (HEAD is on ${remotes.join(", ")}, not in origin/${c.main}, a braid branch or a merged PR's branch)`;
+  return merged ? null : `its work is not merged (HEAD is on ${remotes.join(", ")}, not in origin/${c.main}, a braid branch, or at or behind a merged PR's head)`;
 }

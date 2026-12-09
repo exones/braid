@@ -85,19 +85,20 @@ async function sweep() {
   writeFileSync(join(add("dirty", "--detach"), "lib", "new.txt"), "work");
   add("run", "--detach");
   add("kid", "--detach");
-  const prs = [pr(5, "braid/0001/A-first"), pr(7, "braid/0001/C-third", "OPEN")];
-  const running = {
-    threadId: "coord-other",
-    status: "running",
-    title: "other coordinator",
-    worktreePath: t3s["run"],
-    pendingBackgroundTasks: [{ kind: "subagent", childThreadId: "kid-1" }],
-  };
-  const shown = {
-    "coord-other": { status: "running", worktreePath: t3s["run"], branch: null },
-    "kid-1": { status: "running", relationshipToParent: "subagent", worktreePath: t3s["kid"], branch: null },
-  };
-  return { ...r, folder, t3s, prs, up: t3([running], shown), down: t3(null) };
+  // A branch pushed past its merged PR's head: A's remote branch moves on after GitHub merged the PR at A's tip.
+  const aHead = git(r.root, "rev-parse", "origin/braid/0001/A-first");
+  const past = join(folder, "t3-past");
+  git(r.root, "worktree", "add", "-q", "-b", "t3/past", past, "origin/braid/0001/A-first");
+  git(past, ...who, "commit", "-q", "--allow-empty", "-m", "after the PR");
+  git(past, "push", "-q", "origin", "HEAD:refs/heads/braid/0001/A-first");
+  git(r.root, "fetch", "-q", "origin");
+  t3s["past"] = past;
+  const prs = [{ ...pr(5, "braid/0001/A-first"), headRefOid: aHead }, pr(7, "braid/0001/C-third", "OPEN")];
+  const running = { threadId: "coord-other", status: "running", title: "other coordinator", worktreePath: t3s["run"] };
+  const shown = { "coord-other": { status: "running", worktreePath: t3s["run"], branch: null } };
+  // T3's live list over the sign-in, every project, subagents included: a grandchild runs in t3-kid while its parent and grandparent are idle (not listed).
+  const live = () => Promise.resolve({ threads: [{ id: "gc-1", folder: t3s["kid"] as string }, { id: "elsewhere-project", folder: join(base, "other-project") }] });
+  return { ...r, folder, t3s, prs, up: t3([running], shown), down: t3(null), live };
 }
 
 /** Every worktree of the repository but the main checkout is named on exactly one line. */
@@ -111,9 +112,9 @@ function oneLineEach(out: string, listed: readonly string[]): void {
 const worktreeList = (root: string) => [...git(root, "worktree", "list", "--porcelain").matchAll(/^worktree (.+)$/gm)].map((m) => m[1] as string);
 
 test("clean without a number: merged on origin though this checkout is behind, unrecorded T3 checkouts by their four conditions, each kept worktree on one line", async () => {
-  const { root, env, folder, t3s, prs, up } = await sweep();
+  const { root, env, folder, t3s, prs, up, live } = await sweep();
   const listed = worktreeList(root);
-  const dry = await cleanCommand(root, [], { gh: () => ok(prs), t3: up }, env);
+  const dry = await cleanCommand(root, [], { gh: () => ok(prs), t3: up, live }, env);
   oneLineEach(dry, listed);
   // Merged into the braid branch on origin, not in this checkout's HEAD or the local braid branch: removed.
   assert.match(dry, /would remove 0001\/A: worktree .*0001-A and branch braid\/0001\/A-first \(PR #5 merged\)/);
@@ -125,20 +126,21 @@ test("clean without a number: merged on origin though this checkout is behind, u
   assert.match(dry, /keep unrecorded T3 checkout .*t3-unmerged: its work is not merged \(HEAD is on origin\/braid\/0001\/C-third/);
   assert.match(dry, /keep unrecorded T3 checkout .*t3-dirty: submodule lib has uncommitted changes or untracked files/);
   assert.match(dry, /keep .*t3-run: running thread coord-other uses the checkout/);
-  assert.match(dry, /keep unrecorded T3 checkout .*t3-kid: running subagent thread kid-1 uses the checkout/);
-  assert.match(dry, /worktrees: 3 would be removed, 6 kept/);
+  assert.match(dry, /keep unrecorded T3 checkout .*t3-kid: live thread gc-1 uses the checkout/);
+  assert.match(dry, /keep unrecorded T3 checkout .*t3-past: its work is not merged \(HEAD is on origin\/braid\/0001\/A-first/);
+  assert.match(dry, /worktrees: 3 would be removed, 7 kept/);
   for (const path of Object.values(t3s)) {
     assert.ok(existsSync(path), "a dry run removes nothing");
   }
 
-  const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: up }, env);
+  const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: up, live }, env);
   oneLineEach(out, listed);
   assert.match(out, /removed 0001\/A: worktree .*0001-A and branch braid\/0001\/A-first/);
   assert.ok(gone(root, "braid/0001/A-first"));
   assert.match(out, /removed unrecorded T3 checkout .*t3-ok /);
   assert.equal(existsSync(t3s["ok"] as string), false);
   assert.equal(existsSync(t3s["okb"] as string), false);
-  for (const kept of ["local", "unmerged", "dirty", "run", "kid"]) {
+  for (const kept of ["local", "unmerged", "dirty", "run", "kid", "past"]) {
     assert.ok(existsSync(t3s[kept] as string), `t3-${kept} stays`);
   }
   assert.ok(existsSync(join(t3s["dirty"] as string, "lib", "new.txt")));
@@ -146,18 +148,22 @@ test("clean without a number: merged on origin though this checkout is behind, u
   assert.equal(gone(root, "braid/0001-alpha"), false);
   assert.ok(existsSync(join(folder, "0001-C")));
   assert.equal(gone(root, "braid/0001/C-third"), false);
-  assert.match(out, /worktrees: 3 removed, 6 kept/);
+  assert.match(out, /worktrees: 3 removed, 7 kept/);
   // The main checkout's submodule is untouched.
   assert.ok(existsSync(join(root, "lib", "lib.txt")));
 });
 
 test("clean keeps every unrecorded T3 checkout when T3 can't be read, and names a worktree outside every braid folder", async () => {
-  const { root, env, t3s, prs, down } = await sweep();
+  const { root, env, t3s, prs, up, down, live } = await sweep();
+  // T3's live list can't be read: the listed threads alone can't rule out a running subagent.
+  const blind = await cleanCommand(root, [], { gh: () => ok(prs), t3: up, live: () => Promise.resolve({ why: "braid isn't signed in to T3" }) }, env);
+  assert.match(blind, /keep unrecorded T3 checkout .*t3-ok: braid isn't signed in to T3, so a running subagent thread in it can't be ruled out/);
+  assert.doesNotMatch(blind, /would remove unrecorded/);
   const elsewhere = join(dirname(root), "elsewhere", "t3-far");
   mkdirSync(dirname(elsewhere), { recursive: true });
   git(root, "worktree", "add", "-q", "--detach", elsewhere, "origin/main");
   const listed = worktreeList(root);
-  const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: down }, env);
+  const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: down, live }, env);
   oneLineEach(out, listed);
   assert.match(out, /keep unrecorded T3 checkout .*t3-ok: T3 could not be read, so a running thread in it can't be ruled out/);
   assert.match(out, /keep .*elsewhere\/t3-far: not a braid worktree \(no record, not in a braid worktree folder\)/);
@@ -167,7 +173,7 @@ test("clean keeps every unrecorded T3 checkout when T3 can't be read, and names 
 });
 
 test("clean finds the folder T3 makes subagent checkouts in from a running thread's checkout, outside the braid worktree folder", async () => {
-  const { root, env, prs } = await sweep();
+  const { root, env, prs, live } = await sweep();
   const home = join(dirname(root), "t3home");
   mkdirSync(home, { recursive: true });
   const busy = join(home, "t3-busy");
@@ -176,9 +182,32 @@ test("clean finds the folder T3 makes subagent checkouts in from a running threa
     git(root, "worktree", "add", "-q", "--detach", p, "origin/main");
   }
   const run = t3([{ threadId: "w", status: "running", worktreePath: busy }], { w: { status: "running", worktreePath: busy, branch: null } });
-  const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: run }, env);
+  const out = await cleanCommand(root, ["--yes"], { gh: () => ok(prs), t3: run, live }, env);
   assert.match(out, /keep .*t3-busy: running thread w uses the checkout/);
   assert.match(out, /removed unrecorded T3 checkout .*t3home\/t3-done /);
   assert.equal(existsSync(done), false);
   assert.ok(existsSync(busy));
+});
+
+test("T3's live list for clean asks every project with subagents, and reads a thread's checkout when the row lacks it", async () => {
+  const { liveThreads } = (await import(pathToFileURL(join(import.meta.dirname, "..", "dist", "t3", "live.js")).href)) as {
+    liveThreads: (client: { callTool: (name: string, args: Record<string, unknown>) => Promise<unknown> }) => Promise<unknown>;
+  };
+  const calls: [string, Record<string, unknown>][] = [];
+  const client = {
+    callTool: (name: string, args: Record<string, unknown>) => {
+      calls.push([name, args]);
+      if (name === "t3_thread_list") {
+        return Promise.resolve({ threads: [{ threadId: "gc", worktreePath: "/w/t3-gc" }, { threadId: "child" }], nextCursor: null });
+      }
+      return Promise.resolve(args["threadId"] === "child" ? { thread: { worktreePath: "/w/t3-child" } } : null);
+    },
+  };
+  assert.deepEqual(await liveThreads(client), { threads: [{ id: "gc", folder: "/w/t3-gc" }, { id: "child", folder: "/w/t3-child" }] });
+  const list = calls[0]?.[1] ?? {};
+  assert.equal(list["allProjects"], true);
+  assert.equal(list["includeSubagents"], true);
+  assert.ok(Array.isArray(list["statuses"]) && list["statuses"].includes("running"));
+  const broken = { callTool: (name: string) => Promise.resolve(name === "t3_thread_list" ? { threads: [{ threadId: "x" }] } : {}) };
+  assert.deepEqual(await liveThreads(broken), { why: "T3 couldn't read live thread x" });
 });
