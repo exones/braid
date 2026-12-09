@@ -9,11 +9,16 @@ interface Out {
   readonly status: number | null;
   readonly stdout: string;
   readonly stderr: string;
+  /** The spawn error's message (such as ENOBUFS), when the process couldn't run or finish. */
+  readonly error?: string;
+  readonly signal?: string | null;
 }
 
 function git(cwd: string, args: readonly string[]): Out {
-  const r = gitSync(cwd, args);
-  return { status: r.error === undefined ? r.status : null, stdout: r.stdout ?? "", stderr: r.stderr ?? (r.error?.message ?? "") };
+  // Output grows with the repository (`ls-files --stage` passes 1 MB, Node's default, in a large one): the 256 MB the other readers use.
+  const r = gitSync(cwd, args, { maxBuffer: 256 * 1024 * 1024 });
+  const base = { status: r.error === undefined ? r.status : null, signal: r.signal, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  return r.error === undefined ? base : { ...base, error: r.error.message };
 }
 
 /** Makes `git worktree remove` fail for a path, for tests. */
@@ -24,7 +29,13 @@ export function failRemovalForTest(hook: ((path: string) => boolean) | undefined
   fault = hook;
 }
 
-const first = (r: Out) => (r.stderr || r.stdout).trim().split(/\r?\n/)[0] ?? "";
+/** Why a git call failed, as one short line: the spawn error's message first, else git's first line of stderr; never stdout. */
+export function failureReason(r: { readonly stderr: string; readonly error?: string; readonly status?: number | null; readonly signal?: string | null }): string {
+  const line = ((r.error ?? "") || r.stderr).trim().split(/\r?\n/)[0] || (r.signal ? `signal ${r.signal}` : `exit ${r.status ?? "unknown"}`);
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+}
+
+const first = failureReason;
 
 /**
  * The gitlinks of the checkout at `dir`, as paths relative to `dir`, whose folder holds a `.git` (initialised submodules); or the reason
