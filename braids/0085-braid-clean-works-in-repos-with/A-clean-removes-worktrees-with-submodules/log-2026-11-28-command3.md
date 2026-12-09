@@ -21,3 +21,11 @@ done: safe removal (no deinit, linked-worktree guard, recursive submodule checks
 ## 2026-11-28 12:19Z checkpoint
 
 done: as at 13731afa, plus the approved decision (no deinit; PM, request little-parrot-ex9y, answer A) in the brief. The braid branch is merged (c9140b9d). next: run test/start-clean.test.ts and test/reviews.test.ts (stopped again by the hold; partial results in this entry's commit message if any), fix what fails, gate once, tick boxes, report.md (with the decision), PR into braid/0085-braid-clean-works-in-repos-with. open: none.
+
+## 2026-12-09 07:15Z
+
+Decided: a superproject commit held by a local branch counts as safe, not only one on a remote. reviews.test.ts pins clean removing a reviewer's checkout with its own commit while keeping its t3/ branch, and the branch lives in the shared repository, deleted only with `git branch -d` or when its tip is on origin or the PR head. A submodule's commits still need a remote: its branches sit in .git/worktrees/<name>/modules and go with the worktree.
+
+## 2026-12-09 07:15Z
+
+Found: the merged check the PM's project tripped on (39 merged branches called not merged against a main checkout 7 commits behind origin, and squash merges) is not in the safe-removal function: it is `merge-base --is-ancestor <branch> HEAD` in clean.ts's item and plan loops, before the removal is reached. Left for 0085/B, as the PM offered. The decision record from this item moved from D121 to D0085.1: the merged braid branch took D121 and switched to per-braid ids.

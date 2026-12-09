@@ -54,16 +54,25 @@ Expected size: about 200 lines in 3 files, tests included.
 ## Plan
 
 1. New module `src/braids/remove-worktree.ts`: `worktreeUnsafe(root, path)` returns the reason to keep a worktree or null (its own status with `--ignore-submodules=none`, its HEAD in this checkout's HEAD or on a remote-tracking ref, then every gitlink from `git ls-files -s` whose folder has a `.git`, recursively: status, `rev-list HEAD --not --remotes`, unreadable counts as unsafe; the line names the submodule path). `notLinkedWorktree(root, path)` refuses the main checkout, the caller's checkout and anything not a linked worktree of this repository. `removeWorktree(root, path)` runs those checks, then `worktree remove --force` and `worktree prune` (no deinit, see the log), and reports "removed" only when the folder is gone. A test-only fault hook makes the removal fail.
-2. `clean.ts`: the four sites (plans, reviewThreads, old review checkout, item loop) call `worktreeUnsafe` in their skip chain (so a dry run names the reason too) and `removeWorktree` under `--yes`, behind their existing checks.
+2. `clean.ts`: the four sites (plans, reviewThreads, old review checkout, item loop) call `worktreeKept` in their skip chain (so a dry run names the reason too) and `removeWorktree` under `--yes`, behind their existing checks.
 3. Tests in `test/clean-submodules.test.ts` on fixture repos with one submodule that has a nested one (`file://`, `protocol.file.allow=always`): every case under "Failure modes"; update the old messages in `start-clean.test.ts`.
 4. Docs: `docs/cli.md` clean section; decision record if one is needed.
+
+Shared: `removeWorktree`, `worktreeKept`, `worktreeUnsafe` and `notLinkedWorktree` in `src/braids/remove-worktree.ts` are the one way clean removes a worktree; 0085/B and 0085/C build on them. Today only `src/commands/clean.ts` calls them.
 
 ## Completion
 
 - [ ] `braid clean --yes` removes a merged item's worktree with checked-out submodules (fixture repo, test)
+  Proof: test/clean-submodules.test.ts, subtest "the next clean --yes removes it": the folder and .git/worktrees/0001-A (with modules/) are gone; it failed under plain `git worktree remove`.
 - [ ] It keeps, with a line naming the submodule and reason, every case under "Failure modes", each with a test
+  Proof: the six "kept:" subtests, the failed-removal subtest and the dry-run subtest of test/clean-submodules.test.ts pass, each matching its line.
 - [ ] Every removal site in clean uses the safe removal
+  Proof: no plain `git worktree remove` is left in src/commands/clean.ts (search), and the existing start-clean and reviews tests pass through the four sites.
 - [ ] deinit and forced removal never touch the main checkout or another worktree's submodules, with a test
+  Proof: subtest "the main checkout's and the kept worktree's submodules are untouched" (`git submodule status --recursive` and files equal before and after; it failed while deinit ran) and the subtest refusing the main checkout, this checkout and a non-worktree folder.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: docs/cli.md's clean row and decision D0085.1 in docs/decisions.md say what clean now does.
 - [ ] The gate command from BRAID.md passes
+  Proof: `npm run verify` exits 0; its counts are in report.md's ## Verified.
 - [ ] report.md written: what changed, why, validation, anything open
+  Proof: report.md has those parts plus ## Impact, ## Verified and ## Assumed or not checked; `braid check` passes.

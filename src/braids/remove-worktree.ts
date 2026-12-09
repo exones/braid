@@ -71,8 +71,8 @@ function submoduleUnsafe(dir: string, name: string): string | null {
 
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
- * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a remote-tracking ref or
- * one of `safe` (such as a merged PR's head), and every submodule's HEAD on one of its remote-tracking refs. Ignored files are not work.
+ * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a local branch, a remote-tracking ref or
+ * one of `safe` (such as a merged PR's head), and every submodule's HEAD on one of its remote-tracking refs (a submodule's own branches go with the worktree's git dir). Ignored files are not work.
  * A submodule that can't be read counts as unsafe.
  */
 export function worktreeUnsafe(root: string, path: string, safe: readonly string[] = []): string | null {
@@ -96,9 +96,10 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
   }
   const head = git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
   if (head !== "" && !safe.includes(head) && git(root, ["merge-base", "--is-ancestor", head, "HEAD"]).status !== 0) {
-    const ahead = git(root, ["rev-list", head, "--not", "--remotes"]);
+    // A local branch keeps its commits: branches live in the shared repository, and clean deletes one only with `git branch -d` or when its tip is safe.
+    const ahead = git(root, ["rev-list", head, "--not", "--remotes", "--branches"]);
     if (ahead.status !== 0 || ahead.stdout.trim() !== "") {
-      return "its worktree has commits that are neither in this checkout's HEAD nor on a remote";
+      return "its worktree has commits on no branch and no remote";
     }
   }
   return null;
