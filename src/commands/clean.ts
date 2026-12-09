@@ -530,10 +530,11 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
 function ask(root: string, out: Out, numbers: readonly string[], yes: boolean, at: Date): string {
   const needs = [...out.needs.values()];
   const id = [...needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])), ...numbers].sort().reverse()[0];
-  if (id === undefined) {
+  // With nothing to ask, an open request is withdrawn whatever the project's braids are: it has its own item.
+  if (id === undefined && needs.length > 0) {
     return "";
   }
-  const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why })), id, !yes, at);
+  const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why, item: n.item })), id ?? "", !yes, at);
   if (done.did === "none") {
     return "";
   }

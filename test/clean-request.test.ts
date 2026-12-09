@@ -1,6 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
@@ -10,7 +11,7 @@ import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { loadRecord, loadRequests, openRequest }: any = await load("../../dist/braids/requests.js");
-const { folderSize, human }: any = await load("../../dist/braids/cleanup-request.js");
+const { folderSize, human, scrub }: any = await load("../../dist/braids/cleanup-request.js");
 const { recordReview }: any = await load("../../dist/braids/reviews.js");
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -44,7 +45,11 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.equal(q.id, "0001");
   assert.equal(q.to, undefined, "to the user");
   assert.equal(q.by, undefined);
-  assert.match(q.context, /0001-A \[[\d.]+ (B|KB)\]: its worktree has uncommitted changes or untracked files/);
+  assert.match(q.context, /^- 0001-A \(0001\/A\) \[[\d.]+ (B|KB)\]: its worktree has uncommitted changes or untracked files$/m);
+  // The record branch is public: no absolute path, no temp root, no user or host name.
+  assert.doesNotMatch(q.context, /[A-Za-z]:[\\/]|(^|[\s(])\/[\w.-]+\//);
+  assert.ok(!q.context.includes(dirname(root)) && !q.context.includes(tmpdir()), q.context);
+  assert.equal(scrub("cannot (C:\\Users\\me\\wt\\x) or /home/me/wt/z: busy"), "cannot (x) or z: busy");
   assert.match(out, /\(asked you: [a-z]+-[a-z]+-[a-z0-9]+\)/);
   assert.match(out, /cleanup request \S+ opened: 1 folder only you can settle/);
   assert.ok(existsSync(a), "nothing the user hasn't acted on is removed");
@@ -156,4 +161,33 @@ test("clean's output names a removed folder once, also when the record reaches i
   assert.doesNotMatch(out, /skip 0001\/B/);
   assert.match(out, /^removed 0001\/B: branch braid\/0001\/B-second-one/m, "the thread's line named the worktree, so the branch's line names none");
   assert.equal(out.split("\n").filter((l) => l.includes("0001/B")).length, 2, `the thread's line, then the branch's:\n${out}`);
+});
+
+test("an empty list withdraws every open cleanup request, also with no live braid left", async () => {
+  const { root, env, prs } = await finished();
+  const at = new Date().toISOString();
+  const left = (id: string) => openRequest(root, { id, kind: "action", text: "Clean up", context: "c", key: "cleanup", at, thread: null });
+  const one = left("0001");
+  const other = left("0099");
+  const question = openRequest(root, { id: "0001", kind: "question", text: "q", context: "c", at, thread: "coordinator-1" });
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /cleanup request \S+ closed \(nothing left to clean\)/);
+  assert.deepEqual(open(root), []);
+  assert.deepEqual(cleanups(root).map((q: any) => [q.code, q.state]).sort(), [[one.code, "withdrawn"], [other.code, "withdrawn"]].sort());
+  assert.deepEqual(loadRequests(root).map((q: any) => q.code), [question.code], "a coordinator's question stays");
+
+  // No braid at all: nothing to open on, but an open request is still withdrawn.
+  const again = left("0099");
+  git(root, "rm", "-q", "-r", "braids");
+  git(root, "commit", "-q", "-m", "no braids");
+  for (const b of git(root, "branch", "--list", "braid/*", "--format=%(refname:short)").split("\n").filter((x) => x !== "")) {
+    git(root, "branch", "-D", b);
+  }
+  git(root, "push", "-q", "origin", "main");
+  git(root, "push", "-q", "origin", "--delete", "braid/0001-alpha");
+  git(root, "fetch", "-q", "--prune", "origin");
+  const bare = await cleanCommand(root, ["--yes"], src([]), env);
+  assert.match(bare, /closed \(nothing left to clean\)/, bare);
+  assert.equal(open(root).length, 0);
+  assert.ok(cleanups(root).some((q: any) => q.code === again.code && q.state === "withdrawn"));
 });

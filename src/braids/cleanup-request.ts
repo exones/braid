@@ -12,6 +12,16 @@ import { handleOf } from "./words.js";
 export interface Need {
   readonly path: string;
   readonly why: string;
+  /** The finished item the folder belonged to, when known. */
+  readonly item?: string | null;
+}
+
+/** The folder's own name, without its local parent: the request is pushed to the public record branch, which holds no local path, user or host name. */
+export const folderName = (path: string): string => path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) ?? path;
+
+/** A reason without any absolute path in it (a git message may quote one): each is cut to its last name. */
+export function scrub(why: string): string {
+  return why.replace(/[A-Za-z]:[\\/][^\s'"()]*|(?<![\w.])\/(?:[^\s'"()/]+\/)+[^\s'"()/]*/g, (p) => folderName(p));
 }
 
 export const CLEANUP_KEY = "cleanup";
@@ -77,7 +87,7 @@ export function contextOf(needs: readonly (Need & { readonly size: number })[]):
   const lines: string[] = [];
   let used = lead.length;
   for (const [i, n] of needs.entries()) {
-    const line = `- ${n.path} [${human(n.size)}]: ${n.why}`;
+    const line = `- ${folderName(n.path)}${n.item == null ? "" : ` (${n.item})`} [${human(n.size)}]: ${scrub(n.why)}`;
     if (used + line.length + 40 > CONTEXT_MAX) {
       lines.push(`- … and ${needs.length - i} more (run \`braid clean\` to list them)`);
       break;
@@ -107,8 +117,12 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
     if (dry) {
       return { did: "closed", handle: handleOf(current), warning: null };
     }
-    const done = closeRequest(root, current.id, undefined, { state: "withdrawn", who: "board", text: "nothing left to clean" }, (r) => !isCleanup(r));
-    return { did: "closed", handle: handleOf(current), warning: done.warning };
+    // Every open cleanup request goes, one a crashed run left on another item too.
+    let warning: string | null = null;
+    for (const o of open) {
+      warning ??= closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: "nothing left to clean" }, (r) => !isCleanup(r)).warning;
+    }
+    return { did: "closed", handle: handleOf(current), warning };
   }
   const context = contextOf(sized);
   const same = current !== undefined && older.length === 0 && JSON.stringify(listKey(current.context ?? "")) === JSON.stringify(listKey(context));
