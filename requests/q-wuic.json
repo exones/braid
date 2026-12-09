@@ -1,0 +1,23 @@
+{
+  "code": "q-wuic",
+  "item": "0085",
+  "kind": "review",
+  "text": "review PR #535 at 87313c0",
+  "context": "Project braid, programme autonomous dev machine. Braid 0085 (braid clean works in repos with submodules): the final PR into main, at a new head after the fix from the PM's live check. Strands A to D as before; the fix strand 0085/E makes the cleanup request open on the newest braid among the kept folders, else the newest Done braid, else none, never on a running braid, with tests that fail on the old code. The re-check of the delta found nothing blocking and CI is green on Linux and Windows at the head. The PM re-checks only the delta; merging into main is the user's.",
+  "words": "fancy pillow",
+  "by": "coordinator",
+  "thread": "mcp:launch:473f5b8708edbd228684ca3081f8c0b88457a28574741c6d1cdc78602f672f2f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:535",
+  "pr": 535,
+  "head": "87313c0f5718d8e0b47a4203731824e138304eaf",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-09T13:13:22.112Z",
+      "by": "coordinator"
+    }
+  ]
+}
