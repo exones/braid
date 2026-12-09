@@ -62,17 +62,17 @@ Shared: `removeWorktree`, `worktreeKept`, `worktreeUnsafe` and `notLinkedWorktre
 
 ## Completion
 
-- [ ] `braid clean --yes` removes a merged item's worktree with checked-out submodules (fixture repo, test)
+- [x] `braid clean --yes` removes a merged item's worktree with checked-out submodules (fixture repo, test)
   Proof: test/clean-submodules.test.ts, subtest "the next clean --yes removes it": the folder and .git/worktrees/0001-A (with modules/) are gone; it failed under plain `git worktree remove`.
-- [ ] It keeps, with a line naming the submodule and reason, every case under "Failure modes", each with a test
+- [x] It keeps, with a line naming the submodule and reason, every case under "Failure modes", each with a test
   Proof: the six "kept:" subtests, the failed-removal subtest and the dry-run subtest of test/clean-submodules.test.ts pass, each matching its line.
-- [ ] Every removal site in clean uses the safe removal
+- [x] Every removal site in clean uses the safe removal
   Proof: no plain `git worktree remove` is left in src/commands/clean.ts (search), and the existing start-clean and reviews tests pass through the four sites.
-- [ ] deinit and forced removal never touch the main checkout or another worktree's submodules, with a test
+- [x] deinit and forced removal never touch the main checkout or another worktree's submodules, with a test
   Proof: subtest "the main checkout's and the kept worktree's submodules are untouched" (`git submodule status --recursive` and files equal before and after; it failed while deinit ran) and the subtest refusing the main checkout, this checkout and a non-worktree folder.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: docs/cli.md's clean row and decision D0085.1 in docs/decisions.md say what clean now does.
-- [ ] The gate command from BRAID.md passes
+- [x] The gate command from BRAID.md passes
   Proof: `npm run verify` exits 0; its counts are in report.md's ## Verified.
-- [ ] report.md written: what changed, why, validation, anything open
+- [x] report.md written: what changed, why, validation, anything open
   Proof: report.md has those parts plus ## Impact, ## Verified and ## Assumed or not checked; `braid check` passes.
