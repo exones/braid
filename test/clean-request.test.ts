@@ -50,6 +50,11 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.doesNotMatch(q.context, /[A-Za-z]:[\\/]|(^|[\s(])\/[\w.-]+\//);
   assert.ok(!q.context.includes(dirname(root)) && !q.context.includes(tmpdir()), q.context);
   assert.equal(scrub("cannot (C:\\Users\\me\\wt\\x) or /home/me/wt/z: busy"), "cannot (x) or z: busy");
+  // A home folder with a space, in the other letter case and with the other slash, leaves no fragment.
+  const home = "C:\\Users\\John Smith";
+  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: 'wt\\x' is locked");
+  assert.equal(scrub("fatal: c:/users/john smith/wt/x failed", [home]), "fatal: wt/x failed");
+  assert.equal(scrub("in /Users/Jane Doe/work/proj/sub: busy", ["/Users/Jane Doe"]), "in work/proj/sub: busy");
   assert.match(out, /\(asked you: [a-z]+-[a-z]+-[a-z0-9]+\)/);
   assert.match(out, /cleanup request \S+ opened: 1 folder only you can settle/);
   assert.ok(existsSync(a), "nothing the user hasn't acted on is removed");

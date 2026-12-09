@@ -3,7 +3,8 @@
 // through the record's own calls: it opens one when none is open, opens a new one and withdraws the old one when the list changed, leaves it
 // when the list is the same, and withdraws it when the list is empty. The record is the only state.
 import { lstatSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { fetchBranch } from "./gitbranch.js";
 import { CONTEXT_MAX, closeRequest, loadRequests, openRequest, REQUESTS, type Request } from "./requests.js";
 import { handleOf } from "./words.js";
@@ -19,9 +20,20 @@ export interface Need {
 /** The folder's own name, without its local parent: the request is pushed to the public record branch, which holds no local path, user or host name. */
 export const folderName = (path: string): string => path.replace(/[\\/]+$/, "").split(/[\\/]/).at(-1) ?? path;
 
-/** A reason without any absolute path in it (a git message may quote one): each is cut to its last name. */
-export function scrub(why: string): string {
-  return why.replace(/[A-Za-z]:[\\/][^\s'"()]*|(?<![\w.])\/(?:[^\s'"()/]+\/)+[^\s'"()/]*/g, (p) => folderName(p));
+/** The local prefixes a reason may quote, which the public record must not carry: the home folder, the repository and its parent, the folders' parents. */
+export const localPrefixes = (root: string, paths: readonly string[]): string[] => [homedir(), root, dirname(root), ...paths.map((p) => dirname(p)), ...paths.map((p) => dirname(dirname(p)))].filter((p) => p.length > 3);
+
+/**
+ * A reason without any local path in it (a git message may quote one): the known local prefixes go first, whatever spaces they hold (case-insensitive,
+ * either slash), then any absolute path left is cut to its last name.
+ */
+export function scrub(why: string, prefixes: readonly string[] = []): string {
+  let out = why;
+  for (const p of [...new Set(prefixes)].sort((a, b) => b.length - a.length)) {
+    const pattern = p.replace(/[\\/]+$/, "").split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]+");
+    out = out.replace(new RegExp(`${pattern}(?:[\\\\/]+|$)`, "gi"), "");
+  }
+  return out.replace(/[A-Za-z]:[\\/][^\s'"()]*|(?<![\w.])\/(?:[^\s'"()/]+\/)+[^\s'"()/]*/g, (p) => folderName(p));
 }
 
 export const CLEANUP_KEY = "cleanup";
@@ -81,13 +93,13 @@ function openOnes(root: string): Request[] {
 const listKey = (context: string): string[] => [...context.matchAll(/^- (.+) \[[^\]]*\]: (.*)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
 
 /** The request's context: one line per folder, with its size, cut to the record's limit. */
-export function contextOf(needs: readonly (Need & { readonly size: number })[]): string {
+export function contextOf(needs: readonly (Need & { readonly size: number })[], prefixes: readonly string[] = []): string {
   const total = needs.reduce((n, x) => n + x.size, 0);
   const lead = `Clean removed what it could and kept these ${needs.length} worktrees (${human(total)} in all). Each holds work or is a folder git won't remove, so only you can decide: push or commit the work, or delete the folder yourself. Then run \`braid clean --yes\` again; this request closes when none is left.\n\n`;
   const lines: string[] = [];
   let used = lead.length;
   for (const [i, n] of needs.entries()) {
-    const line = `- ${folderName(n.path)}${n.item == null ? "" : ` (${n.item})`} [${human(n.size)}]: ${scrub(n.why)}`;
+    const line = `- ${folderName(n.path)}${n.item == null ? "" : ` (${n.item})`} [${human(n.size)}]: ${scrub(n.why, prefixes)}`;
     if (used + line.length + 40 > CONTEXT_MAX) {
       lines.push(`- … and ${needs.length - i} more (run \`braid clean\` to list them)`);
       break;
@@ -124,7 +136,7 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
     }
     return { did: "closed", handle: handleOf(current), warning };
   }
-  const context = contextOf(sized);
+  const context = contextOf(sized, localPrefixes(root, needs.map((n) => n.path)));
   const same = current !== undefined && older.length === 0 && JSON.stringify(listKey(current.context ?? "")) === JSON.stringify(listKey(context));
   if (same) {
     return { did: "kept", handle: handleOf(current), warning: null };
