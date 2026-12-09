@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-09 · 0085 ready to merge (#535 at 87313c0f, checked live) · rest held"
+digest: "2026-12-09 · 0085 done · 0147 ready to merge (#537 at ac3759f9, checked live) · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -293,6 +293,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-06 11:45Z: the user: "just be aware of other running braids". Told P60's coordinator what runs (0086/I, 0140 #509 in its exact files), what is held (0085, 0088, 0089) and waits (0135): measure now, change metrics code only after #509 merges, merge main before its PRs.
 - 2026-12-06 11:00Z: the user: "opening Metrics and showing even last 7 days is very slow, make it at least x10 times faster". PM measured /api/metrics?days=7 2.5 s (compare+fresh 3.8 s, drill 1.2 s). Row P60 added and its coordinator launched now on the user's request (mcp:4c49c8bd-094e-463e-ab02-629208d76786), alongside 0086 (at its docs strand; no file overlap expected): two braids running for now.
 ## Change log
+- 2026-12-09: 0147 ready: #537 at ac3759f9 (CI green, Sonnet review not blocking). PM live check: the PR's build, dry run of braid clean in the large project with submodules: 21 would be removed, 65 kept, 0 'can't be read', longest line 370 chars (before: 0 of 84, 7 MB of output). Handover sleepy-banana-9fzs forwarded to the user. Leftovers zdvr, q0iv; inbox at 160 open leftovers, sweep due.
 - 2026-12-09: the user: "Cursor is down until the end of the month, so you can keep Sonnet medium": every review in the programme runs on Claude_Everix / claude-sonnet-5-5 / effort=medium until Cursor resets (~2027-01-03), as an override; BRAID.md unchanged. Told 0147's sprinter; held coordinators get it with their Go.
 - 2026-12-09: the user merged #535 (0085 Done, 8e10bd61); braid and skills installed from main, board restarted. PM dry run of braid clean in the project with submodules: 0 of 84 removable: every merged checkout 'can't be read' (git ls-files --stage over spawnSync's 1 MB default in remove-worktree.ts; the reason carried the whole listing). Fast-lane story 0147 (braid clean reads large repositories) created and its sprinter launched: the fix for the user's 'fix braid clean'. Other dry-run keeps: 23 non-braid worktrees (C:/code/*, Cursor, Orca, temp), 23 unfinished items, 5 live threads.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
