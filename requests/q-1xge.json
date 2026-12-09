@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-09T07:23:07.791Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-09T07:24:12.009Z",
+      "by": "pm",
+      "text": "PM recommends B with codex / gpt-6-luna / effort=high as reviewer until Cursor resets (2027-01-03): another provider keeps the review independent, codex has 38% weekly left; Claude has 14% and the coordinator and workers need it"
     }
   ]
 }
