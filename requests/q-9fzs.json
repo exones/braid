@@ -1,0 +1,23 @@
+{
+  "code": "q-9fzs",
+  "item": "0147",
+  "kind": "review",
+  "text": "review PR #537 at ac3759f",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine, fast lane. 0147 fixes braid clean in large repositories: its git reads used Node's 1 MB output buffer, so in a repository whose index listing passes 1 MB every merged worktree was kept as \"can't be read\" with the whole listing in the reason. The fix gives clean's git reads a 256 MB buffer and makes a failure reason one short line (spawn error, else stderr's first line, else exit status; at most 200 characters, never stdout). Checked: an independent review at the first head and a re-check of the fix round, both not blocking; CI green on Ubuntu and Windows at the handed-over head; a new test with a 1.2 MB index listing fails on the old code and passes on the new. Not checked live on a real large repository. The answer unblocks the merge of PR #537 into main, the user's merge.",
+  "words": "sleepy banana",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A01ef0c87-db1b-40e2-9ff0-2ed7b647e29f%3Adelegate-task%3A3632eb23-e3c9-4b3a-8423-064a14d719c0",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:537",
+  "pr": 537,
+  "head": "ac3759f9ae86728f077588d5c140f8288e57ef8b",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-09T16:23:20.398Z",
+      "by": "coordinator"
+    }
+  ]
+}
