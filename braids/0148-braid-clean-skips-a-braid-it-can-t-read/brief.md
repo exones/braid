@@ -24,9 +24,15 @@ After this story, `braid clean` (dry run and `--yes`) carries on when one braid 
 
 ## Completion
 
-- [ ] `braid clean` carries on past a strand folder that has no `brief.md`, prints one `skip` line for it, keeps that braid's worktrees and removes the other safe ones
+- [x] `braid clean` carries on past a strand folder that has no `brief.md`, prints one `skip` line for it, keeps that braid's worktrees and removes the other safe ones
   Proof: a test with a fixture repo holding a strand folder with only report.md and a merged worktree of another braid; it fails on the old code (clean throws) and passes after.
-- [ ] A braid whose own brief can't be parsed is skipped the same way, and an error that isn't a FormatError still stops clean
+- [x] A braid whose own brief can't be parsed is skipped the same way, and an error that isn't a FormatError still stops clean
   Proof: unit tests on both cases.
-- [ ] report.md written: what changed, Verified, Assumed or not checked
+- [x] report.md written: what changed, Verified, Assumed or not checked
   Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.
+
+## Plan
+
+- `loadTree`/`loadBraid` take an optional `skipped` list: with it a `FormatError` leaves out the smallest failing unit (strand, else braid) and is added to the list; without it nothing changes.
+- `loadLiveBraids` and `read` pass it through; only `cleanCommand` supplies one and prints a `skip` line per entry. Skipped items aren't in `numbers`, so their worktrees and branches fall to `rest`, which keeps them.
+- Tests in `test/clean-unreadable.test.ts`; `docs/cli.md` clean row.

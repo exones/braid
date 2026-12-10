@@ -123,11 +123,11 @@ export interface World {
   readonly now: Date;
 }
 
-export async function read(root: string, number: string, command: string, src: Sources, reuse?: World): Promise<World> {
+export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
-      braids: () => loadLiveBraids(root),
+      braids: () => loadLiveBraids(root, undefined, undefined, skipped),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0),
       t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3 ?? runT3, ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: (g) => readSignals(root, g),

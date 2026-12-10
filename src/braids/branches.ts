@@ -298,11 +298,12 @@ interface Slot {
  * brief comes from its strand branch, else from its braid's branch, else from the working tree;
  * a braid's own brief from its braid branch, else the working tree. Branches already in HEAD
  * are skipped, and so is a branch whose copy is missing or malformed. Braids and strands that
- * exist only on a branch are added. With `only`, just that braid number's branches are read.
+ * exist only on a branch are added. With `only`, just that braid number's branches are read. With `skipped`, a braid or
+ * strand of the working tree that can't be read is left out and its error added to the list instead of stopping the load.
  */
-export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root)): Braid[] {
+export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[]): Braid[] {
   const slots = new Map<string, Slot>();
-  for (const braid of loadTree(working)) {
+  for (const braid of loadTree(working, skipped)) {
     slots.set(braid.number, { item: braid, strands: new Map(braid.strands.map((s) => [s.letter, s])) });
   }
   const head = primed !== null && primed.root === root && primed.only === only ? primed.head : headOf(root);

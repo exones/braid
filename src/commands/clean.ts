@@ -7,6 +7,7 @@
 // then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
 import { gitSync } from "../braids/gitio.js";
+import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { BRAID_BRANCH, loadLiveBraids, type BranchRef } from "../braids/branches.js";
@@ -375,7 +376,9 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes]  (a dry run unless --yes)");
   }
   const only = ids.length === 0 ? null : { number: (m[1] ?? "").padStart(4, "0"), letter: m[2] ?? null };
-  const live = only === null ? loadLiveBraids(root) : [];
+  // A braid or strand of the working tree that can't be read is left out with one line; its worktrees and branches stay (nothing here judges them).
+  const unreadable: FormatError[] = [];
+  const live = only === null ? loadLiveBraids(root, undefined, undefined, unreadable) : [];
   const numbers = only === null ? live.map((b) => b.number) : [only.number];
 
   repoName(root);
@@ -385,6 +388,9 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   const here = norm(root);
   const out: Out = { lines: [], said: new Map(), needs: new Map() };
   const lines = out.lines;
+  for (const e of unreadable) {
+    lines.push(`skip ${e.file.replace(/\/brief\.md$/, "")}: can't read ${e.file}: ${e.message}; its worktrees and branches are kept`);
+  }
   let notes = "";
   let first: Awaited<ReturnType<typeof read>> | undefined;
   let homes = new Set<string>([worktreesRoot]);
@@ -392,7 +398,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   const withStrands = new Set<string>();
   const local = (ref: BranchRef) => (ref.local ? ref.branch : ref.branch.replace(/^origin\//, ""));
   for (const number of numbers) {
-    const w = await read(root, number, "clean", src, first);
+    const w = await read(root, number, "clean", src, first, []);
     if (first === undefined) {
       first = w;
       homes = t3Homes(root, w.t3, worktreesRoot);
