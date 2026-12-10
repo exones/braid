@@ -1,0 +1,23 @@
+{
+  "code": "q-ovr5",
+  "item": "0148",
+  "kind": "review",
+  "text": "review PR #538 at dfb4872",
+  "context": "Project braid (the braid CLI), programme pm/autonomous-dev-machine, fast lane. Story 0148 (braid clean skips a braid it can't read): braid clean used to stop on the whole repository when one braid or strand folder in the main checkout had no brief.md or an unparsable one. It now prints one skip line for that folder, keeps that item's worktrees and branches, and cleans the rest. Only FormatError is skipped, and list, status, the board and check stay strict. PR #538 into main: the review at 48f58522 found nothing blocking, with four suggestions captured as leftovers; one docs separator fix followed, and its re-check at dfb48729 found nothing blocking. CI (verify on ubuntu and windows) is green at dfb48729. Not checked live. The merge into main is the user's.",
+  "words": "thirsty tomato",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A06549f6b-36d5-4692-99e0-a56188c2ee37%3Adelegate-task%3A999c5ac1-eed8-4e47-9fae-e027c9575ba7",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:538",
+  "pr": 538,
+  "head": "dfb48729b2b6fe1db3626b5ce9eb8a391f7f83e9",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-10T21:53:08.581Z",
+      "by": "coordinator"
+    }
+  ]
+}
