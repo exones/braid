@@ -381,6 +381,9 @@ test("an FYI never puts a programme in the needs section; a question beside it d
   assert.equal(own.need, null);
   assert.equal(own.asks.length, 1, "still listed");
   assert.equal(one({ requests: [fyi, { ...fyi, kind: "question", text: "A or B?" }], seen: long }).p.section, "needs", "a question beside it");
+  const stalled = one({ requests: [fyi], seen: afterNudge() }).p;
+  assert.deepEqual([stalled.section, stalled.need?.kind], ["needs", "stalled"], "an FYI alone doesn't hold the programme's stall");
+  assert.equal(one({ requests: [{ ...fyi, kind: "question", text: "A or B?" }], seen: afterNudge() }).p.need.kind, "question");
   const need = (kind: string): any => ({ kind, text: "x", verb: "asked", age: "1m", since: ago(1), key: null, pr: null, who: null, more: 0 });
   assert.equal(one({ cards: [card("0001", { asks: [need("look")] }), card("0002")], seen: long }).p.section, "working", "a braid's FYI");
   assert.equal(one({ cards: [card("0001", { asks: [need("look"), need("question")] }), card("0002")], seen: long }).p.section, "needs", "a braid's FYI and a question");

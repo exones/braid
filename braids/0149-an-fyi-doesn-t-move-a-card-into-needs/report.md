@@ -15,12 +15,12 @@ Screenshots (demo data, built board): a card with only an FYI, 0003 in To Do, an
 ## Verified
 
 - New tests fail on the old code and pass on the new: `node --test test/board-several-requests.test.ts test/programmes.test.ts` on the old source: 4 fail (FYI alone: coordinator's, PM's own, escalated; FYI beside a question; FYI beside a handover; programme section); on the new source: 29 pass, 0 fail.
-- The gate on the explicit set: `npm run verify -- -Tests <13 board/programme/marks/coordinate/lane/request files>`: exit 0, 170 pass, 0 fail (about 85 s).
+- The gate on the explicit set (19 board, programme, marks, coordinate, lane and request files): exit 0, 254 pass, 0 fail. The stall tests (lanes, programmes) fail on the first PR head and pass now.
 - Screenshots: the built board, `node dist/cli.js board --demo --port <free port>`, project api: Needs You went from 3 cards to 2, 0003 moved to To Do with its FYI line.
 
 ## Assumed or not checked
 
-- inferred: an FYI still counts as "something was asked" for the stall alarms (`busy`, the programme's `holds`), so an FYI-only item doesn't read stalled while it is open. Not changed; the brief didn't ask for it.
+- none about stalls: an FYI alone no longer holds the stall clock of an item or a programme (tests in lanes.test.ts and programmes.test.ts, failing on the first PR head).
 - not checked: the phone layout of the new line (it reuses the PM line's classes).
 - Test set: the picker said every test (an unclassified `web/src/App.tsx`); I ran the board, programme, marks, coordinate, lane and request tests that reach the changed files instead.
 

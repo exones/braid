@@ -155,3 +155,10 @@ test("an FYI beside a handover leaves the item To Review", () => {
   assert.equal(b.braids[0].lane, "In Review");
   assert.equal(b.braids[0].need.kind, "review");
 });
+
+test("the Needs You count leaves FYIs out (0149)", async () => {
+  const list: any = await load("../dist/board/question-list.js");
+  const only = boardOf([req("0001", "look", 5)]);
+  assert.equal(list.needsYouCount(only.braids), 0);
+  assert.equal(list.needsYouCount(boardOf([req("0001", "look", 5), req("0001", "question", 9)]).braids), 1);
+});

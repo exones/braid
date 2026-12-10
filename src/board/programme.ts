@@ -290,7 +290,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     : forwardedOf(sig, t3, read).flatMap((r) => {
         return braids.includes(r.id.slice(0, 4)) ? [{ id: r.id, title: titleOf(cards, r.id), need: needOfForward(r, sig.now, t3, sig.unblocks?.(r) ?? [], sig), ...(r.head === undefined ? {} : { head: r.head }), ...(r.note === undefined ? {} : { note: r.note }) }] : [];
       });
-  const holds = over || held || asks.length > 0 || forwards.length > 0 ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
+  const holds = over || held || asked !== null || forwards.some((f) => f.need.kind !== "look") ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   const since = raise(clock, "stalled", holds, nudge);

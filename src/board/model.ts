@@ -541,14 +541,17 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
       user.push({ ...needOfAsk(r, sig.now, t3, null, blocks), ...markOf(r, sig) });
       continue;
     }
-    coordinators = true;
+    // An FYI alone is no ask: it holds neither the item's stall nor its programme's (a forwarded one or one to the PM still does).
+    coordinators = coordinators || r.kind !== "look";
     const routed = routeOf(r, sig.now, t3, paused);
     // A forwarded request of a braid a programme runs is the PM asking the user: the programmes panel shows it, the card keeps its lane and says so quietly.
     if (throughPm(r, routed, sig.plans, sig.closed)) {
       away = r;
+      coordinators = true;
     } else if (!("via" in routed) && routed.to === "pm") {
       // A request to the PM leaves the lane alone until it reaches the user's side; meanwhile something is asked, so nothing reads stalled.
       toPm = r;
+      coordinators = true;
     } else {
       // An FYI blocks nothing: it neither asks nor hides the PM's line (it shows as a line of its own, below).
       asked = asked || r.kind !== "look";
@@ -557,7 +560,7 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
   const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : fyiLineOf(user);
-  return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm") };
+  return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look") };
 }
 
 /**

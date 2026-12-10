@@ -126,6 +126,12 @@ test("stalled: In Progress, no request, no agent, no checks pending, held for te
   assert.equal(at(gh(null), 25, "To Do").lane, "To Do", "not started");
 });
 
+test("an FYI alone doesn't hold the stall: a coordinator that sent one and stopped still reads stalled; a question does hold it (0149)", () => {
+  const at = (kind: string) => lane("In Progress", gh(null), t3(), sig([request(kind)], { [`${KEY} stalled`]: 25 }));
+  assert.deepEqual([at("look").lane, at("look").reason], ["Waiting", "stalled"]);
+  assert.equal(at("question").reason, "question");
+});
+
 test("a condition that stops holding starts again from zero; what can't be told neither starts nor stops", () => {
   const clock = signals.brokeClock({ [`${KEY} stalled`]: ago(30) }, NOW);
   const alarm = (holds: boolean | null) => ({ id: KEY, reason: "stalled" as const, holds });
