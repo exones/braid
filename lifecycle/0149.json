@@ -1,0 +1,11 @@
+{
+  "id": "0149",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-10T22:52:32.676Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aa738e1bc-a101-4c0b-ac7c-ef7499b3e342%3Adelegate-task%3A6119515f-3268-4dd1-9a9a-2328cd65f4a6",
+      "branch": "braid/0149-an-fyi-doesn-t-move-a-card-into-needs"
+    }
+  ]
+}
