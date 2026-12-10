@@ -1,0 +1,23 @@
+{
+  "code": "q-3cst",
+  "item": "0148",
+  "kind": "review",
+  "text": "review PR #538 at eff0450",
+  "context": "Project braid (the braid CLI), programme pm/autonomous-dev-machine, fast lane. Story 0148 (braid clean skips a braid it can't read): braid clean used to stop on the whole repository when one braid or strand folder in the main checkout had no brief.md or an unparsable one. It now prints one skip line for that folder, keeps that item's worktrees and branches, and cleans the rest. Fix round 2, after the PM's live check at dfb48729: an item skipped as unreadable is no longer added back from its branch copy on clean's path, and a readable sibling strand is still cleaned. A new test covers the live-check case: it fails without the fix and passes with it. The re-check at eff0450d found nothing blocking. CI (verify on ubuntu and windows) is green at eff0450d. Not checked live at this head. The merge into main is the user's.",
+  "words": "rainy magnet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A06549f6b-36d5-4692-99e0-a56188c2ee37%3Adelegate-task%3A999c5ac1-eed8-4e47-9fae-e027c9575ba7",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:538",
+  "pr": 538,
+  "head": "eff0450d674025f163696de572da97da063439d3",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-10T22:39:47.207Z",
+      "by": "coordinator"
+    }
+  ]
+}
