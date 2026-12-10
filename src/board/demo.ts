@@ -535,6 +535,7 @@ export function apiPanelSignals(now: Date = new Date()): ReadSignals {
     ask("q-7k2m", "calm otter", "0005/A", "decision", "Keep the search index in memory or in a file?", 9, { context: "The API runs as one process today. A file lets a restart skip the rebuild, and is one more thing to back up.", options: ["In memory, rebuilt at start", "In a file beside the database"] }),
     ask("q-2fhn", "quiet lark", "0005/E", "question", "Keep the spike's benchmark scripts in the repository?", 190),
     ask("q-1m9x", "gold seal", "0003", "look", "Token rotation goes next; the OpenAPI docs wait unless you say otherwise.", 300),
+    ask("q-4e6t", "dusty owl", "0001", "look", "The rate-limit headers are live on the test site.", 40),
   ];
   const answered = (r: Request, minutes: number, by: "user" | "pm", text: string, reason?: string): Request => ({ ...r, state: "answered", events: [...r.events, { event: "answered", at: at(minutes), by, text, ...(reason === undefined ? {} : { reason }) }] });
   return {

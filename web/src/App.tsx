@@ -275,6 +275,15 @@ export function HeldChip({ as }: { as: "held" | "paused" }) {
 
 /** The card's line for a request the PM is handling: it keeps the lane the item's other state gives. */
 function PmLine({ pm }: { pm: PmHandling }) {
+  if (pm.fyi === true) {
+    return (
+      <div className="mt-1.5 rounded-md border-l-[3px] border-slate-400 bg-slate-50 px-1.5 py-1 text-[12.5px] leading-snug text-slate-800">
+        👁 FYI: {pm.text}
+        <ContextBox text={pm.context} note={pm.note} />
+        <small className="mt-px block text-[11px] text-slate-500">for you to see, {pm.age} ago · nothing waits on it · Acknowledge or Dismiss it in the Questions panel</small>
+      </div>
+    );
+  }
   return (
     <div className="mt-1.5 rounded-md border-l-[3px] border-teal-700 bg-teal-50 px-1.5 py-1 text-[12.5px] leading-snug text-teal-900">
       {pm.held !== undefined && <HeldChip as={pm.held.as} />}🧭 {pm.text}
@@ -1681,7 +1690,7 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
           <div className="mt-1.5 text-[11px] text-slate-500">Answer in the PM thread; the card leaves Needs You when the PM closes the request.</div>
         </div>
       ))}
-      {item.pm !== null && (
+      {item.pm !== null && item.pm.fyi !== true && (
         <div role="note" className="my-3.5 max-w-[75ch] rounded-lg border-l-[3px] border-teal-700 bg-teal-50 px-3.5 py-2.5 text-teal-900">
           <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.pm.forwarded === true ? "Asked of you through the PM" : "For the PM"} · {item.pm.age} ago</b>
           {item.pm.text}

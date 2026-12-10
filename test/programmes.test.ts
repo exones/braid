@@ -373,3 +373,15 @@ test("a PM ask next to a coordinator's handover: Needs You, with the review and 
   assert.equal(c.pmAsk.text, "The PM asks you to: sign in to the test account");
   assert.equal(c.merge?.reason, null, "Merge stays available");
 });
+
+test("an FYI never puts a programme in the needs section; a question beside it does (0149)", () => {
+  const fyi = { id: "pm/working-product", kind: "look", by: "pm", text: "the export is live", at: ago(2), thread: PM };
+  const own = one({ requests: [fyi], seen: long }).p;
+  assert.equal(own.section, "working", "the programme's own FYI");
+  assert.equal(own.need, null);
+  assert.equal(own.asks.length, 1, "still listed");
+  assert.equal(one({ requests: [fyi, { ...fyi, kind: "question", text: "A or B?" }], seen: long }).p.section, "needs", "a question beside it");
+  const need = (kind: string): any => ({ kind, text: "x", verb: "asked", age: "1m", since: ago(1), key: null, pr: null, who: null, more: 0 });
+  assert.equal(one({ cards: [card("0001", { asks: [need("look")] }), card("0002")], seen: long }).p.section, "working", "a braid's FYI");
+  assert.equal(one({ cards: [card("0001", { asks: [need("look"), need("question")] }), card("0002")], seen: long }).p.section, "needs", "a braid's FYI and a question");
+});

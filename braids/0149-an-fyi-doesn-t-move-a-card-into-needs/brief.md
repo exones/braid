@@ -24,11 +24,17 @@ After this story, an item whose only open requests to the user are FYIs keeps th
 
 ## Completion
 
-- [ ] An item whose only open request to the user is an FYI stays in the lane its other state gives, with the FYI line on its card; with a question beside it, it is Needs You as before
+- [x] An item whose only open request to the user is an FYI stays in the lane its other state gives, with the FYI line on its card; with a question beside it, it is Needs You as before
   Proof: unit tests on `derive` for both cases (coordinator's FYI, PM's own FYI, an escalated FYI), failing on the old code.
-- [ ] The Needs You count leaves FYIs out, and a programme whose only open request is an FYI is not in the programmes' needs section
+- [x] The Needs You count leaves FYIs out, and a programme whose only open request is an FYI is not in the programmes' needs section
   Proof: unit tests on the count and on the programme section.
-- [ ] docs/board.md rule 3 and docs/decisions.md say so
+- [x] docs/board.md rule 3 and docs/decisions.md say so
   Proof: the diff of both files in the PR.
-- [ ] report.md written: what changed, the two screenshots, Verified, Assumed or not checked
+- [x] report.md written: what changed, the two screenshots, Verified, Assumed or not checked
   Proof: report.md in the PR, with the screenshots, ## Verified and ## Assumed or not checked.
+
+## Plan
+
+- `headline()` in `src/board/model.ts` leaves FYIs out of the lane; `asksOf` keeps an FYI from hiding the PM line and builds the FYI quiet line (`PmLine.fyi`).
+- `src/board/programme.ts`: the programme's own, forwarded and card FYIs never make the needs section or the need.
+- Card line in `web/src/App.tsx`, `pmTip`, `handled` and `braid status` take the flag; docs/board.md rule 3, docs/decisions.md D0149.1; demo gets a second FYI for the screenshots.

@@ -152,7 +152,7 @@ export const STALLED_TEXT = "Stalled: the PM stopped and none of its braids is r
 const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
 
 /** Whether the PM is handling a request of this braid now (not one it forwarded to you). */
-const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwarded !== true;
+const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwarded !== true && card.pm.fyi !== true;
 
 /**
  * Whether a braid card counts in its programme's "N running" (0077/E): busy, or started and not Done with a coordinator
@@ -237,7 +237,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const clock = `${repo}/${read.slug} pm`;
   const plan = read.plan;
   const asks = requests.map((r) => needOfAsk(r, sig.now, t3));
-  const asked = asks[0] ?? null;
+  // An FYI blocks nothing: it stays listed among the asks, but never makes the programme need you (D0149.1).
+  const asked = asks.find((n) => n.kind !== "look") ?? null;
   const request = requests[0];
   if (plan === null) {
     raise(clock, "stalled", false);
@@ -289,7 +290,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     : forwardedOf(sig, t3, read).flatMap((r) => {
         return braids.includes(r.id.slice(0, 4)) ? [{ id: r.id, title: titleOf(cards, r.id), need: needOfForward(r, sig.now, t3, sig.unblocks?.(r) ?? [], sig), ...(r.head === undefined ? {} : { head: r.head }), ...(r.note === undefined ? {} : { note: r.note }) }] : [];
       });
-  const holds = over || held || asked !== null || forwards.length > 0 ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
+  const holds = over || held || asks.length > 0 || forwards.length > 0 ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   const since = raise(clock, "stalled", holds, nudge);
@@ -300,7 +301,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
   const long = over || held ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
-  const theirs = over ? [] : mine.flatMap(requestsOfCard);
+  const theirs = over ? [] : mine.flatMap(requestsOfCard).filter((f) => f.need.kind !== "look");
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
@@ -323,7 +324,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     title: plan.title,
     goal: plan.goal,
     state: plan.state,
-    section: finished ? "finished" : over ? null : need !== null || forwards.length > 0 || theirs.length > 0 ? "needs" : held || tagged.length > 0 ? "held" : "working",
+    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : held || tagged.length > 0 ? "held" : "working",
     thread,
     link,
     pmState,

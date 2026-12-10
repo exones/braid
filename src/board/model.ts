@@ -550,25 +550,38 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
       // A request to the PM leaves the lane alone until it reaches the user's side; meanwhile something is asked, so nothing reads stalled.
       toPm = r;
     } else {
-      asked = true;
+      // An FYI blocks nothing: it neither asks nor hides the PM's line (it shows as a line of its own, below).
+      asked = asked || r.kind !== "look";
       user.push({ ...needOfRequest(r, sig.now, routed, t3, blocks), ...markOf(r, sig) });
     }
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
-  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : null;
+  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : fyiLineOf(user);
   return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm") };
 }
 
 /**
- * The lane and need of the requests that ask: any request but a handover is Needs You with the newest, whatever handover is
- * open beside it; a handover alone is To Review (D46, amended by D124). Null when none asks.
+ * The card's quiet line for the newest open FYI, while nothing else asks (a question shows as the need, with the FYI among
+ * the item's requests): an FYI blocks nothing, so it never moves the card (D0149.1).
+ */
+function fyiLineOf(user: readonly Need[]): PmLine | null {
+  const fyi = user.find((n) => n.kind === "look");
+  if (fyi === undefined || user.some((n) => n.kind !== "look" && n.kind !== "review")) {
+    return null;
+  }
+  return { text: fyi.text, age: fyi.age ?? "", since: fyi.since ?? "", kind: "look", fyi: true, ...(fyi.context === undefined ? {} : { context: fyi.context }) };
+}
+
+/**
+ * The lane and need of the requests that ask: any request but a handover or an FYI is Needs You with the newest, whatever
+ * handover is open beside it; a handover alone is To Review (D46, amended by D124). An FYI alone gives no lane (D0149.1). Null when none asks.
  */
 function headline(user: readonly Need[]): Own | null {
-  const question = user.find((n) => n.kind !== "review");
+  const question = user.find((n) => n.kind !== "review" && n.kind !== "look");
   if (question !== undefined) {
     return waiting(question);
   }
-  const review = user[0];
+  const review = user.find((n) => n.kind === "review");
   return review === undefined ? null : { lane: "In Review", reason: null, need: review };
 }
 
