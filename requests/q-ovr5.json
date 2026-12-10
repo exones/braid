@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-10T21:53:08.581Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-10T22:06:35.193Z",
+      "by": "coordinator",
+      "text": "the PM's live check at dfb48729 failed; fix round 2 running, a new handover follows"
     }
   ]
 }
