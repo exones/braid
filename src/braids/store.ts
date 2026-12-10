@@ -115,7 +115,7 @@ export function byRunOrder(a: Strand, b: Strand): number {
 }
 
 /** Loads the braid in folder `dir` (like `braids/0002-x`) with its strands. */
-export function loadBraid(tree: Tree, dir: string, number: string): Braid {
+export function loadBraid(tree: Tree, dir: string, number: string, skipped?: FormatError[]): Braid {
   const item = loadItem(tree, dir, number);
   const strands: Strand[] = [];
   const seen = new Map<string, string>();
@@ -131,14 +131,29 @@ export function loadBraid(tree: Tree, dir: string, number: string): Braid {
       throw new FormatError(path, `strand letter ${letter} is also used by ${other}`);
     }
     seen.set(letter, entry.name);
-    strands.push({ ...loadItem(tree, path, `${number}/${letter}`), letter });
+    if (skipped === undefined) {
+      strands.push({ ...loadItem(tree, path, `${number}/${letter}`), letter });
+      continue;
+    }
+    // Lenient: a strand that can't be read leaves out that strand only.
+    try {
+      strands.push({ ...loadItem(tree, path, `${number}/${letter}`), letter });
+    } catch (error) {
+      if (!(error instanceof FormatError)) {
+        throw error;
+      }
+      skipped.push(error);
+    }
   }
   strands.sort(byRunOrder);
   return { ...item, number, strands };
 }
 
-/** Loads every braid under `braids/` of `tree`, sorted by number. No folder means no braids. */
-export function loadTree(tree: Tree): Braid[] {
+/**
+ * Loads every braid under `braids/` of `tree`, sorted by number. No folder means no braids. With `skipped`, a braid or strand
+ * that throws a `FormatError` is left out and its error is added to the list (the smallest unit that fails); other errors still throw.
+ */
+export function loadTree(tree: Tree, skipped?: FormatError[]): Braid[] {
   const braids: Braid[] = [];
   const seen = new Map<string, string>();
   for (const entry of tree.list("braids")) {
@@ -147,16 +162,23 @@ export function loadTree(tree: Tree): Braid[] {
       continue;
     }
     const match = BRAID_FOLDER.exec(entry.name);
-    if (!match) {
-      throw new FormatError(path, "folder name must be <4 digits>-<slug>, like 0002-braids-folder");
+    try {
+      if (!match) {
+        throw new FormatError(path, "folder name must be <4 digits>-<slug>, like 0002-braids-folder");
+      }
+      const number = match[1] ?? "";
+      const other = seen.get(number);
+      if (other !== undefined) {
+        throw new FormatError(path, `braid number ${number} is also used by ${other}`);
+      }
+      seen.set(number, entry.name);
+      braids.push(loadBraid(tree, path, number, skipped));
+    } catch (error) {
+      if (skipped === undefined || !(error instanceof FormatError)) {
+        throw error;
+      }
+      skipped.push(error);
     }
-    const number = match[1] ?? "";
-    const other = seen.get(number);
-    if (other !== undefined) {
-      throw new FormatError(path, `braid number ${number} is also used by ${other}`);
-    }
-    seen.set(number, entry.name);
-    braids.push(loadBraid(tree, path, number));
   }
   return braids;
 }

@@ -276,6 +276,14 @@ function strandFolder(tree: Tree, dir: string, letter: string): string | null {
   return entry === undefined ? null : `${dir}/${entry.name}`;
 }
 
+/** Whether `ref` belongs to a braid or strand whose working-tree folder was skipped (`skipped` holds the errors, whose file is `braids/<number>-<slug>[/<letter>-<slug>]/brief.md`). */
+function unreadable(skipped: readonly FormatError[] | undefined, ref: BranchRef): boolean {
+  return (skipped ?? []).some((e) => {
+    const m = /^braids\/(\d{4})-[^/]+(?:\/([A-Z])-[^/]+)?(?:\/|$)/.exec(e.file);
+    return m !== null && m[1] === ref.number && (m[2] === undefined || m[2] === ref.letter);
+  });
+}
+
 /** A failed load on a branch only means that branch's copy is not used. */
 function attempt<T>(load: () => T): T | null {
   try {
@@ -298,11 +306,12 @@ interface Slot {
  * brief comes from its strand branch, else from its braid's branch, else from the working tree;
  * a braid's own brief from its braid branch, else the working tree. Branches already in HEAD
  * are skipped, and so is a branch whose copy is missing or malformed. Braids and strands that
- * exist only on a branch are added. With `only`, just that braid number's branches are read.
+ * exist only on a branch are added. With `only`, just that braid number's branches are read. With `skipped`, a braid or
+ * strand of the working tree that can't be read is left out and its error added to the list instead of stopping the load.
  */
-export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root)): Braid[] {
+export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[]): Braid[] {
   const slots = new Map<string, Slot>();
-  for (const braid of loadTree(working)) {
+  for (const braid of loadTree(working, skipped)) {
     slots.set(braid.number, { item: braid, strands: new Map(braid.strands.map((s) => [s.letter, s])) });
   }
   const head = primed !== null && primed.root === root && primed.only === only ? primed.head : headOf(root);
@@ -319,7 +328,9 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   prefetchBriefs(root, open.map((r) => r.commit));
   const refs = open
     // A merged strand branch stays on the remote and can be older than its braid branch's copy: that copy wins.
-    .filter((ref) => ref.letter === null || !inBraid(root, braidTips.get(ref.number), ref.commit));
+    .filter((ref) => ref.letter === null || !inBraid(root, braidTips.get(ref.number), ref.commit))
+    // An item skipped as unreadable in the working tree (clean's path) is not added back from a branch copy: its worktrees and branches stay as they are.
+    .filter((ref) => !unreadable(skipped, ref));
   const tree = (ref: BranchRef) => gitTree(root, { branch: ref.branch, commit: ref.commit });
 
   for (const ref of refs.filter((r) => r.letter === null)) {
