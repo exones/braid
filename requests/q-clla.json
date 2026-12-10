@@ -1,0 +1,23 @@
+{
+  "code": "q-clla",
+  "item": "0149",
+  "kind": "review",
+  "text": "review PR #539 at eabc556",
+  "context": "Project braid (programme autonomous-dev-machine), fast-lane fix 0149: an FYI request (braid ask --kind fyi) no longer moves an item's card into Needs You. The card keeps the lane its other state gives and shows the FYI as a quiet line with the FYI mark; the Needs You count and the programmes' needs section leave FYIs out; an FYI alone no longer holds off the stall alarm. A question, decision, plan or action beside it still makes the card Needs You. docs/board.md rule 3 and decision D0149.1 record the rule.\nChecked: independent review, one blocking round (stall alarm hidden by an FYI) fixed and re-checked, not blocking at this head; CI green on ubuntu and windows at this head; no stop-case facts. Not checked live on the running board; screenshots from demo data are in the report.\nPR #539 into main waits for the user's merge.",
+  "words": "rainy comet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aa738e1bc-a101-4c0b-ac7c-ef7499b3e342%3Adelegate-task%3A6119515f-3268-4dd1-9a9a-2328cd65f4a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:539",
+  "pr": 539,
+  "head": "eabc55642e4b823788b6769a4c759ab2b70cb8cd",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-10T23:46:28.229Z",
+      "by": "coordinator"
+    }
+  ]
+}
