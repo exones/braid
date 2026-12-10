@@ -276,6 +276,14 @@ function strandFolder(tree: Tree, dir: string, letter: string): string | null {
   return entry === undefined ? null : `${dir}/${entry.name}`;
 }
 
+/** Whether `ref` belongs to a braid or strand whose working-tree folder was skipped (`skipped` holds the errors, whose file is `braids/<number>-<slug>[/<letter>-<slug>]/brief.md`). */
+function unreadable(skipped: readonly FormatError[] | undefined, ref: BranchRef): boolean {
+  return (skipped ?? []).some((e) => {
+    const m = /^braids\/(\d{4})-[^/]+(?:\/([A-Z])-[^/]+)?(?:\/|$)/.exec(e.file);
+    return m !== null && m[1] === ref.number && (m[2] === undefined || m[2] === ref.letter);
+  });
+}
+
 /** A failed load on a branch only means that branch's copy is not used. */
 function attempt<T>(load: () => T): T | null {
   try {
@@ -320,7 +328,9 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   prefetchBriefs(root, open.map((r) => r.commit));
   const refs = open
     // A merged strand branch stays on the remote and can be older than its braid branch's copy: that copy wins.
-    .filter((ref) => ref.letter === null || !inBraid(root, braidTips.get(ref.number), ref.commit));
+    .filter((ref) => ref.letter === null || !inBraid(root, braidTips.get(ref.number), ref.commit))
+    // An item skipped as unreadable in the working tree (clean's path) is not added back from a branch copy: its worktrees and branches stay as they are.
+    .filter((ref) => !unreadable(skipped, ref));
   const tree = (ref: BranchRef) => gitTree(root, { branch: ref.branch, commit: ref.commit });
 
   for (const ref of refs.filter((r) => r.letter === null)) {

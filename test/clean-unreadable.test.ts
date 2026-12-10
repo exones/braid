@@ -1,6 +1,6 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, gone, load, repo, src, startCommand } from "./support/start-fixtures.ts";
@@ -74,4 +74,28 @@ test("loadTree skips only the smallest unit that fails, and only for a FormatErr
     /disk on fire/,
     "a non-FormatError still stops",
   );
+});
+
+test("a strand unreadable in the working tree is not added back from its own merged branch, while a readable sibling is cleaned", async () => {
+  const r = repo();
+  await startCommand(r.root, ["0001/A", "--force"], src(), r.env);
+  await startCommand(r.root, ["0001/B", "--force"], src(), r.env);
+  git(r.root, "merge", "-q", "--no-ff", "-m", "merge braid", "braid/0001-alpha");
+  const a = join(r.wt, "proj", "0001-A");
+  const b = join(r.wt, "proj", "0001-B");
+  // B's branch holds a readable brief that reads Done and is not in HEAD (a squash-merged PR); main's working tree has lost the file.
+  const brief = join(b, "braids", "0001-alpha", "B-second-one", "brief.md");
+  writeFileSync(brief, readFileSync(brief, "utf8").replace("status: To Do", "status: Done"));
+  git(b, "commit", "-q", "-am", "B done");
+  const tip = git(b, "rev-parse", "HEAD").trim();
+  rmSync(join(r.root, "braids", "0001-alpha", "B-second-one", "brief.md"));
+  const prB = { ...merged(7, "braid/0001/B-second-one"), headRefOid: tip };
+
+  const out = await cleanCommand(r.root, ["--yes"], src([merged(5, "braid/0001/A-first"), prB]), r.env);
+  assert.match(out, /skip braids\/0001-alpha\/B-second-one: can't read /);
+  assert.doesNotMatch(out, /removed 0001\/B/);
+  assert.equal(existsSync(b), true, "the skipped strand's worktree stays");
+  assert.equal(gone(r.root, "braid/0001/B-second-one"), false, "and its branch");
+  assert.equal(existsSync(a), false, "the readable sibling is cleaned");
+  assert.equal(gone(r.root, "braid/0001/A-first"), true);
 });
