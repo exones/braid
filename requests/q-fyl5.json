@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-11T20:52:07.201Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-11T21:15:26.711Z",
+      "by": "pm",
+      "text": "live check passed on a fixture (temp/, empty file, T3 lock, real work, busy folder; one request, no blocks) · merge PR #546 at 4cafb66c"
     }
   ]
 }
