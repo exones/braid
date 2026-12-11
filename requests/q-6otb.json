@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-11T09:38:18.563Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-11T09:43:05.811Z",
+      "by": "board",
+      "text": "replaced by gentle-tomato-sst5"
     }
   ]
 }
