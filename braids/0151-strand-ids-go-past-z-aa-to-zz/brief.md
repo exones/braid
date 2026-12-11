@@ -29,7 +29,7 @@ After this story, after Z comes AA, AB … AZ, BA … ZZ (676 more strands per b
   Proof: unit tests on `nextLetter` and on `braid strand new` in a fixture braid with a Z strand, failing on the old code.
 - [x] A two-letter strand reads, checks, sorts and resolves like a one-letter one in the store, branches, titles, worktrees, clean, logs, usage and the board
   Proof: unit tests per pattern touched (folder, branch, id, thread title, path), plus `braid check`, `list`, `status` and `view` on a fixture braid with strands Y, Z and AA showing them in order Y, Z, AA.
-- [ ] The board shows a two-letter strand card
+- [x] The board shows a two-letter strand card
   Proof: one screenshot from the board's demo data with an AA strand, in the report.
 - [x] Docs and decisions say so
   Proof: the diff of the workflow reference, the id docs and `docs/decisions.md` in the PR.

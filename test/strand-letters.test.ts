@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { compareLetters, letterAfter } from "../dist/braids/letters.js";
-import { STRAND_BRANCH } from "../dist/braids/branches.js";
-import { STRAND_ID } from "../dist/braids/brief.js";
-import { STRAND_FOLDER } from "../dist/braids/store.js";
-import { itemOfFolder } from "../dist/braids/worktrees.js";
+
+const { compareIds, compareLetters, letterAfter } = (await import(new URL("../dist/braids/letters.js", import.meta.url).href)) as typeof import("../src/braids/letters.ts");
+const { STRAND_BRANCH } = (await import(new URL("../dist/braids/branches.js", import.meta.url).href)) as typeof import("../src/braids/branches.ts");
+const { STRAND_ID } = (await import(new URL("../dist/braids/brief.js", import.meta.url).href)) as typeof import("../src/braids/brief.ts");
+const { STRAND_FOLDER } = (await import(new URL("../dist/braids/store.js", import.meta.url).href)) as typeof import("../src/braids/store.ts");
+const { itemOfFolder } = (await import(new URL("../dist/braids/worktrees.js", import.meta.url).href)) as typeof import("../src/braids/worktrees.ts");
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "braid-letters-"));
@@ -51,6 +52,10 @@ test("letterAfter goes A to Z, then AA to ZZ, then stops", () => {
 
 test("shorter letters sort first, then alphabetically", () => {
   assert.deepEqual(["BA", "Z", "AA", "AZ", "A", "Y"].sort(compareLetters), ["A", "Y", "Z", "AA", "AZ", "BA"]);
+});
+
+test("item ids sort by braid, the braid before its strands, strands shorter letter first", () => {
+  assert.deepEqual(["0151/AA", "0151/B", "0151", "0150/Z", "0151/Z"].sort(compareIds), ["0150/Z", "0151", "0151/B", "0151/Z", "0151/AA"]);
 });
 
 test("one and two letter strand ids, folders, branches and worktree folders match; three do not", () => {
@@ -104,4 +109,30 @@ test("braid strand new continues after Z with AA, after AZ with BA, and refuses 
   r = braid(root, "strand", "new", "1", "Too many", "--no-fetch");
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /no strand letters left in 0001 \(ZZ used\)/);
+});
+
+test("braid start makes the branch and records the start for a two-letter strand", () => {
+  const origin = join(scratch, "origin.git");
+  mkdirSync(origin);
+  git(origin, "init", "-q", "--bare");
+  const root = join(scratch, "start-repo");
+  mkdirSync(root);
+  git(root, "init", "-q", "-b", "main");
+  git(root, "remote", "add", "origin", origin);
+  writeFileSync(join(root, "README.md"), "t\n");
+  git(root, "add", ".");
+  git(root, "commit", "-q", "-m", "init");
+  assert.equal(braid(root, "new", "Long").status, 0);
+  const dir = join(root, "braids", "0001-long", "AA-first");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "brief.md"), `---\nid: '0001/AA'\ntitle: "First"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "braid");
+  git(root, "push", "-q", "origin", "main");
+  git(root, "branch", "braid/0001-long");
+  git(root, "push", "-q", "origin", "braid/0001-long");
+  const r = braid(root, "start", "0001/AA", "--no-worktree", "--force");
+  assert.equal(r.status, 0, r.stderr);
+  const branches = spawnSync("git", ["branch", "-a"], { encoding: "utf8", cwd: root, env }).stdout;
+  assert.match(branches, /braid\/0001\/AA-first/);
 });

@@ -1,6 +1,7 @@
 // Programmes on the board (docs/board.md, "Programmes"): one per `pm/<slug>` plan, derived at each read from the
 // plan's front matter, the braid cards, the programme's open request, T3 and the broke clock. Pure apart from the
 // clock, which the step after the derivation keeps. A programme isn't a braid: it never sits in a lane, it sits in the panel.
+import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
 import { planHoldReads } from "../braids/holds.js";
@@ -387,7 +388,7 @@ export function sprintersOf(read: PlanRead, cards: ReadonlyMap<string, BraidCard
       const state = t3.states?.get(s.thread);
       return [{ id: card.id, title: card.title, state: "running", thread: s.thread, link, detail: state === undefined ? "sprinter thread not known" : `sprinter ${state}` }];
     })
-    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || a.id.localeCompare(b.id));
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state] || compareIds(a.id, b.id));
 }
 
 /** The programme card's Resume now: its open braids' limit records (null when any is held), with the line under the paused box. */

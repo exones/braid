@@ -18,3 +18,10 @@ export function letterAfter(last: string | undefined): string | null {
   }
   return x === "Z" ? null : `${String.fromCharCode(x.charCodeAt(0) + 1)}A`;
 }
+
+/** Order two item ids (`0151`, `0151/Z`, `0151/AA`): by braid number, the braid before its strands, strands by `compareLetters`. */
+export function compareIds(a: string, b: string): number {
+  const [na = "", la = ""] = a.split("/");
+  const [nb = "", lb = ""] = b.split("/");
+  return na < nb ? -1 : na > nb ? 1 : compareLetters(la, lb);
+}
