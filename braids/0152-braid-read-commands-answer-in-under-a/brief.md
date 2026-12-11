@@ -6,6 +6,7 @@ labels: ["kind:goal"]
 dependencies: []
 related: ['0151']
 delivery: epic
+autonomy: free
 ---
 
 ## Goal
@@ -37,11 +38,17 @@ Causes found so far:
 - A baseline comes first: a repeatable benchmark of the commands above on this repository and on a read-only copy of a large project, kept so speed can't quietly regress (in CI or as a gate script; the coordinator proposes which). Measure with the braid-experimenter skill's discipline (quiet machine, noise measured first).
 - Output and behaviour stay the same: a faster command prints what it printed before. Equivalence is checked by comparing outputs old against new on the same repository.
 - Strand plan is the coordinator's; the user reviews the plan (the user shaped this goal).
+- Kept benchmark, proposed by the coordinator (0152/A): a timing script run by hand on Windows, which every strand runs for its before and after table, plus a process-count budget test in CI (the number of `git` processes per command on a generated fixture). Timing in CI would be flaky on shared runners; process counts are exact and are the main cause.
+- "A read-only copy of a large project" is a generated fixture about three times this repository's size (0152/A), rebuilt from a seed: no private data, usable in CI. The benchmark also takes any repository path.
+- The floor matters: node starts in 0.2 s and braid's `--version` takes 0.5 s, so the 0.3 s median needs 0152/B (load only the command that runs) as much as the git batching.
+- Merges and acceptance always read GitHub fresh, never a cache (0152/E).
+- Related to 0151 (strand ids go past Z: AA to ZZ, a fast-lane story into `main`): it changes the strand-letter patterns in `src/braids` (`numbers.ts`, `branches.ts`, `store.ts`, `brief.ts` and others). 0151 merges into `main` first; `main` is merged into this braid branch before any strand that touches those files (0152/C, D, F); 0152/A and B don't touch them.
 
-## Open, for the plan (to settle with the user)
+## Settled with the user at the plan (2026-12-11, request funny-parrot-6rsm)
 
-- May a read command show GitHub data up to about 30 s old (a short cache in `.braid/`, with a `--fresh` flag), instead of reading GitHub fresh every call? The PM recommends yes.
-- Is the board service, which already runs and reads the same data, in scope as a warm cache the CLI asks first (falling back to reading itself)? The PM recommends deciding after the batching strands, once the baseline shows what is left.
+- Read commands may show GitHub data up to about 30 s old (a short cache in `.braid/`, with a `--fresh` flag); merges and acceptance read fresh (0152/E).
+- The board service as a warm cache the CLI asks first is decided after 0152/F, on its after table (0152/G, Outline until then).
+- The large project is the generated fixture of 0152/A.
 
 ## Completion
 
@@ -53,3 +60,7 @@ Causes found so far:
   Proof: old-against-new output comparison for each command on both repositories.
 - [ ] report.md written: what changed, before and after, Verified, Assumed or not checked
   Proof: report.md in the final PR.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes, except impact boxes, which the PM decides; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
