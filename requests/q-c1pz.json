@@ -1,0 +1,21 @@
+{
+  "code": "q-c1pz",
+  "item": "0153",
+  "kind": "action",
+  "text": "Clean up worktrees that `braid clean` can't remove",
+  "context": "Clean removed what it could and kept these 6 worktrees (592 MB in all). Each holds work or is a folder git won't remove, so only you can decide: push or commit the work, or delete the folder yourself. Then run `braid clean --yes` again; this request closes when none is left.\n\n- t3-768ac734-3772cf7a0bf6cbf4 (0086/D) [143 MB]: worktree not removed (fatal: cannot remove a locked working tree, lock reason: t3-create-7daa33f3-a1fc-40e1-a6c5-d34a02dcc880)\n- t3-2ad40f42-403cda324d97cf22 (0086/M) [151 MB]: its worktree has uncommitted changes or untracked files\n- t3-fda95a41-e49fe81c39f08a52 (0120) [143 MB]: its worktree has uncommitted changes or untracked files\n- t3-e84b8a02-f19dd90cfc7ddf22 (0153) [0 B]: its worktree can't be read (fatal: not a git repository (or any of the parent directories): .git)\n- t3-a376ae0b-baea17dd41dec14f [0 B]: worktree not removed (fatal: 't3-a376ae0b-baea17dd41dec14f' is not a working tree)\n- t3-fba5b7f7-de0de3ad6fd4ad23 [155 MB]: its worktree has uncommitted changes or untracked files",
+  "words": "spicy bucket",
+  "key": "cleanup",
+  "by": "coordinator",
+  "thread": null,
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T19:23:04.434Z",
+      "by": "coordinator"
+    }
+  ]
+}
