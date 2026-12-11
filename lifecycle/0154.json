@@ -1,0 +1,11 @@
+{
+  "id": "0154",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-11T19:36:09.646Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aaec8768a-2377-4899-976a-b6557807e7e3%3Adelegate-task%3Ab1ed1407-8f69-4af7-9c25-7647264ca47c",
+      "branch": "braid/0154-braid-clean-settles-the-usual-leftover"
+    }
+  ]
+}
