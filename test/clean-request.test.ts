@@ -82,10 +82,7 @@ test("a second clean opens no second request, a changed list updates it, an empt
   const changed = await cleanCommand(root, ["--yes"], src(prs), env);
   assert.match(changed, /cleanup request \S+ updated: 2 folders/);
   assert.equal(open(root).length, 1);
-  assert.notEqual(open(root)[0].code, first.code);
-  const old = cleanups(root).find((q: any) => q.code === first.code);
-  assert.equal(old.state, "withdrawn");
-  assert.match(old.events.at(-1).text, /^replaced by /);
+  assert.equal(open(root)[0].code, first.code, "updated in place: the same request");
   assert.match(open(root)[0].context, /0001-B/);
 
   rmSync(join(a, "scratch.txt"));
