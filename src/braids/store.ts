@@ -208,6 +208,14 @@ export function loadBraid(tree: Tree, dir: string, number: string, skipped?: For
  * as they go); a folder name that isn't `<4 digits>-<slug>` or a number or letter used twice is still left out.
  */
 export function loadTree(tree: Tree, skipped?: FormatError[], keep = false): Braid[] {
+  if (skipped === undefined) {
+    // The commands about one item (0153): the items that can't be read stay as stand-ins and one warning names them; a command that acts
+    // on such an item fails through `assertReadable`. `braid check` reads the files itself and stays strict.
+    const own: FormatError[] = [];
+    const loaded = loadTree(tree, own, true);
+    warnUnreadable(own);
+    return loaded;
+  }
   const braids: Braid[] = [];
   const seen = new Map<string, string>();
   for (const entry of tree.list("braids")) {
@@ -235,6 +243,29 @@ export function loadTree(tree: Tree, skipped?: FormatError[], keep = false): Bra
     }
   }
   return braids;
+}
+
+const warned = new Set<string>();
+
+/** One warning line on stderr (once per process and list) for the items a command went on without. */
+function warnUnreadable(errors: readonly FormatError[]): void {
+  if (errors.length === 0) {
+    return;
+  }
+  const files = [...new Set(errors.map((e) => e.file.replace(/\/brief\.md$/, "")))];
+  const line = `warning: ${files.length} item${files.length === 1 ? "" : "s"} can't be read and ${files.length === 1 ? "is" : "are"} left out of this command (${files.join(", ")}; first: ${errors[0]?.message ?? ""}); run braid check`;
+  if (!warned.has(line)) {
+    warned.add(line);
+    process.stderr.write(`${line}\n`);
+  }
+}
+
+/** Throws the item's own error when its brief can't be read: a command that acts on an item never goes on with its stand-in. */
+export function assertReadable<T extends Item>(item: T): T {
+  if (item.unreadable !== undefined) {
+    throw new FormatError(item.unreadable.file, item.unreadable.reason);
+  }
+  return item;
 }
 
 /** Loads every braid under `<root>/braids` in the working tree, sorted by number. */

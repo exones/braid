@@ -4,6 +4,7 @@
 import { gitSync } from "../braids/gitio.js";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
+import { assertReadable } from "../braids/store.js";
 import type { BranchRef } from "../braids/branches.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { fetchBranch } from "../braids/gitbranch.js";
@@ -100,6 +101,7 @@ export function target(w: World, letter: string | null): { branch: string; slug:
   if (strand === undefined || card === undefined) {
     throw new UsageError(`no strand ${w.braid.number}/${letter}`);
   }
+  assertReadable(strand);
   const slug = /\/[A-Z]-(.+)$/.exec(strand.folder)?.[1] ?? "";
   return { branch: `braid/${w.braid.number}/${letter}-${slug}`, slug, folder: workFolder(w.braid.number, letter), why: notReady(w, card) };
 }

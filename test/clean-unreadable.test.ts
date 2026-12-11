@@ -68,7 +68,9 @@ test("loadTree skips only the smallest unit that fails, and only for a FormatErr
   const braids = loadTree(tree((f) => files.get(f) ?? null), skipped);
   assert.deepEqual(braids.map((b) => [b.number, b.strands.length]), [["0001", 0]]);
   assert.deepEqual(skipped.map((e) => e.file).sort(), ["braids/0001-a/B-bare/brief.md", "braids/0002-b/brief.md"]);
-  assert.throws(() => loadTree(tree((f) => files.get(f) ?? null)), /file is missing|brief/, "strict without a list");
+  // Without a list (the commands about one item, 0153) the unreadable items stay as stand-ins and a warning names them.
+  const kept = loadTree(tree((f) => files.get(f) ?? null));
+  assert.deepEqual(kept.map((b) => [b.number, b.strands.map((s) => s.letter).join()]), [["0001", "B"], ["0002", ""]]);
   assert.throws(
     () => loadTree(tree(() => { throw new Error("disk on fire"); }), []),
     /disk on fire/,

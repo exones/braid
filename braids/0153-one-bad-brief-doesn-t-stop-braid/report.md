@@ -1,0 +1,31 @@
+# 0153 report
+
+## What changed
+
+- `loadTree` without a `skipped` list (what every per-item command uses) now keeps an unreadable item as a stand-in and writes one `warning:` line on stderr naming the items and `braid check`, instead of throwing. `assertReadable` makes `read` (status, launch, accept, start, next, clean), `find` (edit, brief, log, report, inbox), the start target strand, the accept braid log and `decisions` fail with the item's own reason when the item they act on is the unreadable one.
+- Two existing tests that pinned the old strict loader now pin the new rule.
+- `braid status` no longer prints the `check` readiness problem as a `not ready:` line (the warning replaces it); other readiness problems still show. `braid check` is unchanged and strict.
+- Docs: `docs/cli.md` (rule and status line), `docs/decisions.md` D0153.1.
+
+## Verified
+
+- New `test/unreadable-other-items.test.ts`: status and start on a readable braid work beside a braid with an `In Review` strand, with the stderr warning; start of the unreadable strand and a status of a braid with broken front matter still fail or report; `braid check` still reports the file. Run: `node --test test/unreadable-other-items.test.ts`, 2 pass.
+- Gate: `npm run verify` exit 0, 1347 tests, 1346 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
+
+## Assumed or not checked
+
+- assumed: `list` and bare `braid status` now show an unreadable item as a To Do stand-in with its title; not marked as unreadable (left as a follow-up, see below).
+- not checked: the commands `answer`, `forward`, `handover`, `note --from`, `strand new` by hand; they share the loader and `find`.
+
+## For later items
+
+- Mark unreadable items in `braid list` (stand-in shows `To Do`).
+
+## Needs the user
+
+none
+
+## Impact
+
+- components: every CLI command that loads braids no longer fails on an unreadable other item; it warns on stderr.
+- docs: `docs/cli.md`, `docs/decisions.md` (D0153.1).
