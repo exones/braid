@@ -16,6 +16,19 @@
       "event": "opened",
       "at": "2026-12-11T09:42:56.720Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-11T10:07:15.690Z",
+      "by": "user",
+      "text": "dismissed by the user without an answer"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T10:07:15.691Z",
+      "by": "board",
+      "text": "answer not delivered to the asking thread",
+      "reason": "no asking thread"
     }
   ]
 }
