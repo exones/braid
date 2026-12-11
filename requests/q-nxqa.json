@@ -19,6 +19,19 @@
       "event": "opened",
       "at": "2026-12-11T13:52:08.854Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T15:26:36.386Z",
+      "by": "user",
+      "text": "A: Launch it now. The user said \"go is urgent\" in chat."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T15:26:36.387Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
