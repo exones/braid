@@ -1,6 +1,6 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
@@ -22,10 +22,10 @@ function git(cwd: string, args: readonly string[]): Out {
 }
 
 /** Makes `git worktree remove` fail for a path, for tests. */
-let fault: ((path: string) => boolean) | undefined;
+let fault: ((path: string) => boolean | string) | undefined;
 
 /** Sets or clears the test hook that makes the removal fail. */
-export function failRemovalForTest(hook: ((path: string) => boolean) | undefined): void {
+export function failRemovalForTest(hook: ((path: string) => boolean | string) | undefined): void {
   fault = hook;
 }
 
@@ -96,6 +96,38 @@ function submoduleUnsafe(dir: string, name: string): string | null {
 }
 
 /**
+ * The entries of `git status --porcelain -z` that are work: an untracked file or folder under the root `temp/` (the gate's scratch) or an
+ * untracked empty file is disposable and left out; a changed tracked file, or any other untracked one, stays.
+ */
+function realChanges(dir: string, porcelainZ: string): string[] {
+  const out: string[] = [];
+  const parts = porcelainZ.split("\0").filter((e) => e !== "");
+  for (let i = 0; i < parts.length; i++) {
+    const e = parts[i] as string;
+    if (/^[RC]/.test(e) || e[1] === "R" || e[1] === "C") {
+      i += 1; // the original path of a rename or copy follows as its own entry
+    }
+    if (e.startsWith("?? ")) {
+      const rel = e.slice(3);
+      if (rel === "temp/" || rel.startsWith("temp/")) {
+        continue;
+      }
+      try {
+        const st = statSync(join(dir, rel));
+        if (st.isFile() && st.size === 0) {
+          continue;
+        }
+      } catch {
+        // gone meanwhile: nothing to lose
+        continue;
+      }
+    }
+    out.push(e);
+  }
+  return out;
+}
+
+/**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
  * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a local branch, a remote-tracking ref or
  * one of `safe` (such as a merged PR's head), and every submodule's HEAD on one of its remote-tracking refs (a submodule's own branches go with the worktree's git dir). Ignored files are not work.
@@ -113,13 +145,14 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
       return why;
     }
   }
-  const status = git(path, ["status", "--porcelain", "--ignore-submodules=none"]);
+  const status = git(path, ["status", "--porcelain", "-z", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return `its worktree can't be read (${first(status)})`;
   }
-  if (status.stdout.trim() !== "") {
+  const changes = realChanges(path, status.stdout);
+  if (changes.length > 0) {
     // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out.
-    const moved = status.stdout.split(/\r?\n/).map((l) => l.slice(3).trim()).filter((f) => subs.includes(f));
+    const moved = changes.map((l) => l.slice(3)).filter((f) => subs.includes(f));
     return moved.length > 0 ? `the submodule pointer of ${moved[0]} changed and is not committed` : "its worktree has uncommitted changes or untracked files";
   }
   const head = git(path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
@@ -166,26 +199,68 @@ export function worktreeKept(root: string, path: string, safe: readonly string[]
 
 export type Removal = { readonly removed: true } | { readonly removed: false; readonly why: string };
 
+/** The reason a removal that may succeed later carries: a folder Windows (or a tool) still holds. It is not for the user to settle. */
+export const BUSY = "busy, retry later";
+
+const holdsFolder = /directory not empty|being used by another process|resource busy|device or resource busy|ebusy|eperm|access is denied|permission denied/i;
+
+/** The reason of a T3 creation lock on the worktree at `path` (`t3-create-<id>`), or null when it has none or another one. */
+function t3CreateLock(root: string, path: string): string | null {
+  const p = norm(path);
+  const text = git(root, ["worktree", "list", "--porcelain"]).stdout;
+  for (const block of text.split(/\r?\n\r?\n/)) {
+    const m = /^worktree (.+)$/m.exec(block);
+    if (m !== null && norm(m[1] ?? "") === p) {
+      const reason = /^locked(?: (.*))?$/m.exec(block)?.[1] ?? "";
+      return /^t3-create-/.test(reason) ? reason : null;
+    }
+  }
+  return null;
+}
+
+/** A short pause, for a folder the system lets go of a moment after its last user. */
+function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Pause before the one retry of a busy folder; a test sets it to 0. */
+let retryPause = 1500;
+export function setRetryPauseForTest(ms: number): void {
+  retryPause = ms;
+}
+
 /**
  * Removes the linked worktree at `path` once `notLinkedWorktree` and `worktreeUnsafe` find nothing against it: `git worktree remove --force`
  * (which takes the worktree's submodules and their git dirs under `.git/worktrees/<name>/modules` with it), then `git worktree prune`.
  * No `git submodule deinit`: it edits `submodule.<name>.*` in the repository's shared config, which de-registers the submodule in the main
- * checkout and every other worktree too. "removed" only when the folder is gone; a failure keeps it with the reason, and a later run checks
- * again and finishes.
+ * checkout and every other worktree too. A `t3-create-` lock is lifted first (the caller has checked that no live thread uses the folder);
+ * any other lock stays and is the reason. A folder that is still held (Windows' "Directory not empty") is retried once after a pause, then
+ * kept as `busy, retry later`. "removed" only when the folder is gone; a later run checks again and finishes.
  */
 export function removeWorktree(root: string, path: string, safe: readonly string[] = []): Removal {
   const why = worktreeKept(root, path, safe);
   if (why !== null) {
     return { removed: false, why };
   }
+  if (t3CreateLock(root, path) !== null) {
+    git(root, ["worktree", "unlock", path]);
+  }
   // Run from `root` on the one worktree verified above; nothing runs inside another checkout.
-  const r = fault?.(path) === true ? { status: 1, stdout: "", stderr: "remove failed (test)" } : git(root, ["worktree", "remove", "--force", path]);
+  const attempt = (): Out => {
+    const failed = fault?.(path) ?? false;
+    return failed === false ? git(root, ["worktree", "remove", "--force", path]) : { status: 1, stdout: "", stderr: failed === true ? "remove failed (test)" : failed };
+  };
+  let r = attempt();
+  if (r.status !== 0 && holdsFolder.test(`${r.stderr} ${r.error ?? ""}`)) {
+    pause(retryPause);
+    r = attempt();
+  }
   git(root, ["worktree", "prune"]);
   if (r.status !== 0) {
-    return { removed: false, why: `worktree not removed (${first(r)})` };
+    return { removed: false, why: holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})` };
   }
   if (existsSync(path)) {
-    return { removed: false, why: "worktree not removed (its folder is still there)" };
+    return { removed: false, why: `${BUSY} (its folder is still there)` };
   }
   return { removed: true };
 }

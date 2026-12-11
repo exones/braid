@@ -2,7 +2,8 @@
 // PR is merged, and of merged planning branches (`plan/<slug>`). A dry run unless `--yes`. A branch counts as merged when its tip is in
 // `origin/<base>` (or the local `<base>`), never this checkout's HEAD, or is the merged PR's head (a squash merge); a worktree that is in use or has
 // changes is kept, and remote branches stay. A worktree goes through `removeWorktree`: with submodules too, once
-// neither it nor any submodule has uncommitted, untracked or unpushed work (`worktreeKept`, which a dry run also asks).
+// neither it nor any submodule has uncommitted, untracked or unpushed work (`worktreeKept`, which a dry run also asks); the root `temp/` and empty
+// untracked files don't count as work, a `t3-create-` lock is lifted, and a folder still held is retried, then `busy, retry later` (asks nothing).
 // Without a number it also removes unrecorded T3 subagent checkouts (`t3-*`) whose work is pushed and merged and that no running thread uses,
 // then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).

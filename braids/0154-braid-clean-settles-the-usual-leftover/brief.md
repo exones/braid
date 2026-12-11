@@ -34,13 +34,13 @@ After this story, clean removes such folders itself, and the user sees a cleanup
 
 ## Completion
 
-- [ ] A merged worker checkout with only `temp/`, one with only an empty file, and a clean one with a `t3-create-` lock are removed by `braid clean --yes`; one with a real untracked file is still kept and asked about
+- [x] A merged worker checkout with only `temp/`, one with only an empty file, and a clean one with a `t3-create-` lock are removed by `braid clean --yes`; one with a real untracked file is still kept and asked about
   Proof: CLI tests on fixtures, failing on the old code.
-- [ ] A busy folder is retried, then reported as busy without going to the request
+- [x] A busy folder is retried, then reported as busy without going to the request
   Proof: a test with a simulated failure.
-- [ ] Repeated clean runs keep one open cleanup request, updated, and close it when empty; it shows no "blocks" on any card
+- [x] Repeated clean runs keep one open cleanup request, updated, and close it when empty; it shows no "blocks" on any card
   Proof: tests, and the reason several opened, in the report.
-- [ ] Docs and decisions say so
+- [x] Docs and decisions say so
   Proof: the diff in the PR.
-- [ ] report.md written: what changed, Verified, Assumed or not checked
+- [x] report.md written: what changed, Verified, Assumed or not checked
   Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.

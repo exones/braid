@@ -7,6 +7,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fetchBranch } from "./gitbranch.js";
 import { CONTEXT_MAX, closeRequest, loadRequests, openRequest, REQUESTS, type Request } from "./requests.js";
+import { BUSY } from "./remove-worktree.js";
 import { handleOf } from "./words.js";
 
 /** A folder clean kept for a reason only the user can settle. */
@@ -40,7 +41,7 @@ export const CLEANUP_KEY = "cleanup";
 const TEXT = "Clean up worktrees that `braid clean` can't remove";
 
 /** Reasons that are no user's to settle: the checkout clean runs in, and the main checkout. */
-export const userCanAct = (why: string): boolean => why !== "it is this checkout" && why !== "it is the main checkout";
+export const userCanAct = (why: string): boolean => why !== "it is this checkout" && why !== "it is the main checkout" && !why.startsWith(BUSY);
 
 /** The disk use of a folder in bytes, links not followed; an unreadable entry counts 0. */
 export function folderSize(dir: string): number {
@@ -151,6 +152,12 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
   for (const o of open) {
     const done = closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: `replaced by ${opened.handle}` }, (r) => !isCleanup(r) || r.code === opened.code);
     warning = warning ?? done.warning;
+  }
+  // Two runs at once may each have opened one (each saw none, or another item): read the record again and keep only the newest, the same on both sides.
+  for (const o of openOnes(root)) {
+    if (o.code !== opened.code && o.code !== (current?.code ?? "") && (o.at < now.toISOString() || (o.at === now.toISOString() && o.code < opened.code))) {
+      warning = warning ?? closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: `replaced by ${opened.handle}` }, (r) => !isCleanup(r) || r.code !== o.code).warning;
+    }
   }
   return { did: current === undefined ? "opened" : "updated", handle: opened.handle, warning };
 }

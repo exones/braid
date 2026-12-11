@@ -980,9 +980,13 @@ export interface BraidFacts {
  * strands not Done (a story: the braid itself); plus every other braid with an open wait on the request's braid
  * (`to` its number, or `--done-when braid:<number>`) that isn't Done. A programme request has no item; a `look` unblocks nothing. Sorted, no duplicates.
  */
-export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly kind?: Kind }, braids: readonly BraidFacts[], requests: readonly Pick<Request, "code" | "id" | "to" | "doneWhen" | "state">[]): string[] {
+export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly kind?: Kind; readonly key?: string | undefined }, braids: readonly BraidFacts[], requests: readonly Pick<Request, "code" | "id" | "to" | "doneWhen" | "state">[]): string[] {
   // A look request or an FYI blocks nothing.
   if (request.kind === "look") {
+    return [];
+  }
+  // The cleanup request (`braid clean`) sits on a braid for the board's sake only; it holds up no work.
+  if (request.kind === "action" && request.key === "cleanup") {
     return [];
   }
   const items = new Map<string, { status: string; dependencies: readonly string[] }>();
