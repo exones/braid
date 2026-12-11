@@ -1,0 +1,21 @@
+{
+  "code": "q-12en",
+  "item": "0120",
+  "kind": "action",
+  "text": "Clean up worktrees that `braid clean` can't remove",
+  "context": "Clean removed what it could and kept these 3 worktrees (437 MB in all). Each holds work or is a folder git won't remove, so only you can decide: push or commit the work, or delete the folder yourself. Then run `braid clean --yes` again; this request closes when none is left.\n\n- t3-768ac734-3772cf7a0bf6cbf4 (0086/D) [143 MB]: worktree not removed (fatal: cannot remove a locked working tree, lock reason: t3-create-7daa33f3-a1fc-40e1-a6c5-d34a02dcc880)\n- t3-2ad40f42-403cda324d97cf22 (0086/M) [151 MB]: its worktree has uncommitted changes or untracked files\n- t3-fda95a41-e49fe81c39f08a52 (0120) [143 MB]: its worktree has uncommitted changes or untracked files",
+  "words": "bumpy pebble",
+  "key": "cleanup",
+  "by": "coordinator",
+  "thread": null,
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T11:38:03.543Z",
+      "by": "coordinator"
+    }
+  ]
+}
