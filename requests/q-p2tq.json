@@ -19,6 +19,19 @@
       "event": "opened",
       "at": "2026-12-11T16:47:14.756Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T17:14:50.788Z",
+      "by": "user",
+      "text": "B: After 0152 and 0153 (the user, in chat)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T17:14:50.790Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
