@@ -24,6 +24,25 @@
       "at": "2026-12-11T00:38:18.409Z",
       "by": "pm",
       "text": "live check passed · merge PR #539 at 9d47d724"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T09:30:57.712Z",
+      "by": "user",
+      "text": "Merge #539 at 9d47d7243d509a730c646a89b91d2617d795583a, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T09:30:57.713Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T09:30:57.713Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
