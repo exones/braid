@@ -36,6 +36,8 @@ For each braid and strand, the first rule that matches wins (`derive` in `src/bo
 8. **Working, while being planned:** a braid that rules 1–7 leave in To Do is Working when a coordinator thread of it runs (a thread titled `<repo> <number> coordinator: …`), or when a planning PR (`plan/<slug>` into `braid/<number>-<slug>`) into its braid branch is open; the card shows the checks activity while that PR's checks run. This holds with and without strands. It lifts only To Do: Done, To Review and Needs You come first, so an open plan request still shows Needs You. An idle coordinator with no planning PR lifts nothing. A planning PR is never the braid's own PR: it is kept apart from the braid's PRs, so a merged one never makes the braid Done (D53).
 9. **To Do:** the rest (stored `To Do` or `Outline`).
 
+**An item braid can't read** (a status braid doesn't accept such as `In Review`, broken front matter, no `brief.md`; 0150, [decision D0150.1](decisions.md)) is none of these: it is a Needs You card with the reason "Brief can't be read: <file>: <reason>. Run braid check and fix it", and the rest of the project fills its lanes as usual. The card takes the id from the folder and the title from the front matter when that gives one, else the folder name. A strand shows under its braid like any other; a braid whose own brief is unreadable still shows its readable strands. It is never Done or To Do from what braid couldn't read: a merged PR or the record doesn't move it, and a copy on its branch doesn't replace it. Like the broke alarms it is derived at each read: no request is written and no push is sent, and it counts in the Needs You count. A folder that isn't `<4 digits>-<slug>`, or a number or letter used twice, has no card; the [Not ready](#not-ready) note lists it with the other errors.
+
 **A long turn** goes over rules 2 to 9 too: an item or braid with a thread on one turn for 60 minutes reads Needs You ([Long turn](#long-turn)).
 
 ### Queued
@@ -479,7 +481,7 @@ A folder that isn't a working braid project would show an empty board, so the bo
 
 - no `braids/` folder (when `backlog/` exists: run `braid import-backlog`);
 - `BRAID.md` missing, its front matter unreadable, or missing `gate`, `main`, `ci` or `models`;
-- `braid check` reports errors (a brief the loader can't read counts: the board is then served without braids, with the note instead of an error page);
+- `braid check` reports errors (a brief the loader can't read counts: the board still serves every other item, shows that one as a [Needs You card](#how-an-items-lane-is-chosen), and keeps the note listing the errors);
 - GitHub can't be read (`gh` missing, not logged in, or the repository unknown). This is the only GitHub message, on the board and in `braid status`; it says that PRs and checks are missing and lanes come from stored statuses.
 
 T3 not running is not one of them: it keeps its own note in the header. T3 not knowing the main checkout is not checked yet: the `t3` CLI has no project list, and `t3 thread list --project <folder>` prints `[]` for a folder T3 doesn't know just as for a project with no threads (see the log of 0049/A).

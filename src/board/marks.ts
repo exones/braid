@@ -109,6 +109,9 @@ export function reasonIcon(reason: string, failed: readonly string[] = [], key: 
   if (reason === "checks failed") {
     return { kind: "checks", tooltip: failed.length > 0 ? `Checks failed: ${failed.join(", ")}` : "Checks failed" };
   }
+  if (reason === "unreadable") {
+    return { kind: "ask", tooltip: "Brief can't be read: run braid check and fix it" };
+  }
   if (reason === "long turn") {
     return { kind: "long", tooltip: "Long turn: a thread has run for over an hour on one turn" };
   }

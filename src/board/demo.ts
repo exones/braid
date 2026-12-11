@@ -519,6 +519,8 @@ const API_PANEL_FILES: Readonly<Record<string, string>> = {
   "braids/0005-search/C-page/brief.md": brief("0005/C", "Search page", "To Do", "order: 3\ndependencies:\n  - 0005/A\n"),
   "braids/0005-search/D-accents/brief.md": brief("0005/D", "Accented letters", "In Progress", "order: 4\n"),
   "braids/0005-search/E-spike/brief.md": brief("0005/E", "Spike: search engines", "Done", "order: 5\n"),
+  // A brief braid can't read (0150): a status it doesn't accept. It is a card in Needs You, and the project's note lists the error.
+  "braids/0003-openapi-docs/A-spec/brief.md": brief("0003/A", "Spec page", "In Review", "order: 1\n"),
 };
 
 export function apiPanelTree(): Tree {
@@ -547,6 +549,11 @@ export function apiPanelSignals(now: Date = new Date()): ReadSignals {
       answered(ask("q-3i2b", "tiny tractor", "pm/working-product", "decision", "Should the docs ship before token rotation?", 400, { by: "pm", thread: "api-pm-1" }), 380, "user", "No: rotation first"),
     ],
   };
+}
+
+/** `api`: braid check reports the strand of `API_PANEL_FILES` whose status it doesn't accept (0150). */
+export function apiProblems(): Problem[] {
+  return [{ key: "check", reason: "braid check reports 1 error (first: braids/0003-openapi-docs/A-spec/brief.md: status must be one of Outline, To Do, In Progress, Done; got: In Review)", todo: "run braid check and fix them" }];
 }
 
 /** `notes`: a project still on Backlog.md, with an incomplete BRAID.md. */

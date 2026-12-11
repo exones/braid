@@ -26,13 +26,17 @@ After this story, the board reads every braid and strand it can. Each item it ca
 
 ## Completion
 
-- [ ] A project with one unreadable strand and one unreadable braid shows every other item in its usual lane, and each unreadable one as a Needs You card with its reason
+- [x] A project with one unreadable strand and one unreadable braid shows every other item in its usual lane, and each unreadable one as a Needs You card with its reason
   Proof: unit tests on the board's read and `derive` with such a fixture (a strand with an unknown status, a braid with no front matter, a strand folder with only report.md), failing on the old code (no braids served).
-- [ ] The card shows the title when the front matter gives it, else the folder name, and the item is not taken from its branch copy
+- [x] The card shows the title when the front matter gives it, else the folder name, and the item is not taken from its branch copy
   Proof: unit tests on both cases.
-- [ ] The Needs You count includes these cards, and the "not ready" banner still lists the errors
+- [x] The Needs You count includes these cards, and the "not ready" banner still lists the errors
   Proof: a unit test on the count and the banner with the fixture.
-- [ ] docs/board.md and docs/decisions.md say so
+- [x] docs/board.md and docs/decisions.md say so
   Proof: the diff of both files in the PR.
-- [ ] report.md written: what changed, the two screenshots, Verified, Assumed or not checked
+- [x] report.md written: what changed, the two screenshots, Verified, Assumed or not checked
   Proof: report.md in the PR, with the screenshots, ## Verified and ## Assumed or not checked.
+
+## Plan
+
+Plan: loadTree/loadBraid/loadLiveBraids(Async) get a `keep` flag next to 0148's `skipped` list; with it an item whose brief.md can't be read stays as a stand-in (`Item.unreadable`, id from the folder, title from the front matter else the folder name). `toCard` gives a stand-in a fixed Needs You need (new reason `unreadable`, no request, no time, so no push); lifecycle never makes it Done; its branch copy doesn't replace it. `readInputs` no longer swallows the loader's errors. Tests: test/board-unreadable.test.ts. Docs: board.md rule and Not ready line, decisions D0150.1. Screenshots from the api demo project.

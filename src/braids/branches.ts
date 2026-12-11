@@ -307,11 +307,12 @@ interface Slot {
  * a braid's own brief from its braid branch, else the working tree. Branches already in HEAD
  * are skipped, and so is a branch whose copy is missing or malformed. Braids and strands that
  * exist only on a branch are added. With `only`, just that braid number's branches are read. With `skipped`, a braid or
- * strand of the working tree that can't be read is left out and its error added to the list instead of stopping the load.
+ * strand of the working tree that can't be read is left out and its error added to the list instead of stopping the load; with `keep` too
+ * (the board), it stays as a stand-in item with `unreadable` set, and no branch copy replaces it.
  */
-export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[]): Braid[] {
+export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[], keep = false): Braid[] {
   const slots = new Map<string, Slot>();
-  for (const braid of loadTree(working, skipped)) {
+  for (const braid of loadTree(working, skipped, keep)) {
     slots.set(braid.number, { item: braid, strands: new Map(braid.strands.map((s) => [s.letter, s])) });
   }
   const head = primed !== null && primed.root === root && primed.only === only ? primed.head : headOf(root);
@@ -343,7 +344,10 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
     const slot = slots.get(ref.number) ?? { item: braid, strands: new Map<string, Strand>() };
     slot.item = braid;
     for (const strand of braid.strands) {
-      slot.strands.set(strand.letter, strand);
+      // A strand unreadable in the working tree keeps its stand-in, though its braid's branch has a copy of it.
+      if (!unreadable(skipped, { ...ref, letter: strand.letter })) {
+        slot.strands.set(strand.letter, strand);
+      }
     }
     slots.set(ref.number, slot);
   }
@@ -456,10 +460,10 @@ const loaded = new Map<string, { readonly working: Tree; readonly key: string; r
  * (`tree`: a read already made) and Git read through one `git cat-file --batch`. When neither the working tree nor a
  * branch tip or HEAD changed since the last call, that call's braids are returned and nothing is loaded.
  */
-export async function loadLiveBraidsAsync(root: string, only?: string, tree: Promise<Tree> = readWorkingTree(root)): Promise<Braid[]> {
+export async function loadLiveBraidsAsync(root: string, only?: string, tree: Promise<Tree> = readWorkingTree(root), keep = false): Promise<Braid[]> {
   const working = await tree;
   const state = await prefetchLive(root, only);
-  const slot = `${root}\0${only ?? ""}`;
+  const slot = `${root}\0${only ?? ""}\0${keep}`;
   const key = state === null ? null : `${state.refs}\0${state.head ?? ""}`;
   const had = loaded.get(slot);
   if (had !== undefined && had.working === working && had.key === key) {
@@ -467,7 +471,7 @@ export async function loadLiveBraidsAsync(root: string, only?: string, tree: Pro
   }
   primed = state;
   try {
-    const braids = loadLiveBraids(root, only, working);
+    const braids = loadLiveBraids(root, only, working, keep ? [] : undefined, keep);
     if (key !== null) {
       loaded.set(slot, { working, key, braids });
     }

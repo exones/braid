@@ -169,8 +169,9 @@ test("a broken brief still serves the board, with a note that points at braid ch
   await withBoard(root, async (url) => {
     const r = await fetch(`${url}api/board`);
     assert.equal(r.status, 200);
-    const board = (await r.json()) as { braids: unknown[]; problems: { key: string; reason: string; todo: string }[] };
-    assert.equal(board.braids.length, 0);
+    const board = (await r.json()) as { braids: { id: string; lane: string; reason: string }[]; problems: { key: string; reason: string; todo: string }[] };
+    // 0150: the item it can't read is a Needs You card, not a blank board.
+    assert.deepEqual(board.braids.map((c) => [c.id, c.lane, c.reason]), [["0001", "Waiting", "unreadable"]]);
     const check = board.problems.find((p) => p.key === "check");
     assert.match(check?.reason ?? "", /0001-a\/brief\.md/);
     assert.match(check?.todo ?? "", /braid check/);

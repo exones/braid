@@ -49,7 +49,7 @@ export interface QueueView {
 }
 
 /** What an item shows as the reason it is on the user's side: a request's kind (`look`: a look request or an FYI, which blocks nothing), or a broke alarm. */
-export type Reason = "question" | "decision" | "plan" | "action" | "look" | "checks failed" | "stalled" | "limit" | "long turn";
+export type Reason = "question" | "decision" | "plan" | "action" | "look" | "checks failed" | "stalled" | "limit" | "long turn" | "unreadable";
 /** A broke alarm: shown only after its condition has held for ten minutes. */
 export type BrokeReason = "checks failed" | "stalled";
 /** What is going on in Working: a worker agent, a reviewer, or only CI. */
@@ -434,6 +434,13 @@ export interface Derived {
 }
 
 const plain = { key: null, pr: null, who: null, more: 0 } as const;
+
+/** The need of an item whose brief can't be read (0150): an alarm of every read, with no time and no request, so it pushes nothing. */
+function unreadableOwn(item: Item): Own {
+  const u = item.unreadable;
+  const text = `Brief can't be read: ${u?.file ?? `${item.folder}/brief.md`}: ${u?.reason ?? "unreadable"}. Run braid check and fix it`;
+  return { lane: "Waiting", reason: "unreadable", need: { ...plain, kind: "unreadable", text, verb: "for", age: null, since: null } };
+}
 
 /**
  * The T3 link of a thread: T3's own when it lists the thread, else built from the thread id with the environment
@@ -956,8 +963,16 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const reviews = new Set(openItemRequests(sig).filter((r) => r.kind === "review" && askerOf(r) === "coordinator").map((r) => r.id));
   const st = braidStatuses(braid, sig.lifecycle ?? new Map(), gh.prs, reviews);
   const statusOfItem = (id: string, stored: Status) => st.get(id) ?? { status: stored, accepted: null };
-  const self = statusOfItem(braid.number, braid.brief.status);
+  // An item braid can't read is neither To Do nor Done from what it makes of its brief: it stays as it is, in Needs You.
+  const self = braid.unreadable === undefined ? statusOfItem(braid.number, braid.brief.status) : { status: "To Do" as Status, accepted: null };
   const strands: StrandCard[] = braid.strands.map((s) => {
+    if (s.unreadable !== undefined) {
+      const u = unreadableOwn(s);
+      return {
+        id: s.brief.id, title: s.brief.title, status: "To Do" as Status, lane: u.lane, branch: s.source?.branch ?? null, pr: null, reason: u.reason, need: u.need, ask: null, running: false, activity: null, thread: null, threadRole: null,
+        merge: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, long: [],
+      };
+    }
     const own = statusOfItem(`${braid.number}/${s.letter}`, s.brief.status);
     // The siblings it depends on that aren't Done.
     const unfinished = braid.strands.map((x) => ({ id: `${braid.number}/${x.letter}`, stored: x.brief.status })).filter((x) => s.brief.dependencies.includes(x.id) && statusOfItem(x.id, x.stored).status !== "Done").map((x) => x.id);
@@ -988,7 +1003,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     };
   });
   if (strands.length === 0) {
-    const derived = derive(self.status, braid.brief.labels, braid.number, gh, t3, sig, self.accepted);
+    const derived: Derived = braid.unreadable === undefined ? derive(self.status, braid.brief.labels, braid.number, gh, t3, sig, self.accepted) : { ...unreadableOwn(braid), pr: null, ask: null, agents: [], activity: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, alarms: [], long: [] };
     alarms.push(...derived.alarms);
     // A held or paused braid with nothing to show is Held too (derive gave it that lane), so planning lifts only a To Do one.
     const lift = planned(braid.number, derived.lane, gh, t3);
@@ -1027,7 +1042,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     asks = d.asks;
     long = d.long;
   } else {
-    own = headline(asks);
+    own = braid.unreadable === undefined ? headline(asks) : unreadableOwn(braid);
   }
   const pmNeed = asks.find((n) => n.by === "pm") ?? null;
   // Read for a Done braid too, which keeps its alarm clocks right; it shows no stall.

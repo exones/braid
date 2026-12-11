@@ -28,7 +28,7 @@ export interface InputSources {
   /** The plans of the project's programmes (`pm/*` branches); absent: none. A failed read gives none. */
   plans?(): Promise<PlanRead[]>;
   start(): StartContext;
-  /** What stops the folder from working as a braid project; a braid that can't be read then gives none instead of an error. */
+  /** What stops the folder from working as a braid project. */
   readiness?(github: Github | null): readonly { readonly key: string }[] | Promise<readonly { readonly key: string }[]>;
 }
 
@@ -53,17 +53,9 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
   t3.catch(() => {});
   try {
     const [gh, threads] = [await github, await t3];
-    // Briefs the loader can't read (a malformed brief.md, a bad folder name) are readiness problems, and the board is served without them.
-    const braids = await timed("braids", async () => {
-      try {
-        return await src.braids();
-      } catch (error) {
-        if ((await src.readiness?.(gh))?.some((p) => p.key === "check") === true) {
-          return [];
-        }
-        throw error;
-      }
-    });
+    // A brief the loader can't read (a malformed brief.md) is no error here: the board's loader keeps it as a Needs You card (0150), and the
+    // readiness problems list it. Any other failure of the read still fails it.
+    const braids = await timed("braids", () => src.braids());
     const failures = await timed("failures", async () => {
       try {
         return (await src.failures?.(threads, braids)) ?? new Map<string, Failure>();
