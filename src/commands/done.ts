@@ -15,7 +15,7 @@ import { pausedOrHeld } from "../braids/holds.js";
 import { readPlansSync } from "../board/plans.js";
 import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } from "../braids/requests.js";
 import { userSees } from "../board/pm.js";
-import { fsTree, loadBraids } from "../braids/store.js";
+import { assertReadable, fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
 import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
@@ -223,6 +223,7 @@ function target(w: World, letter: string | null): Target {
   if (strand === undefined) {
     throw new UsageError(`no strand ${w.braid.number}/${letter}`);
   }
+  assertReadable(strand);
   const id = `${w.braid.number}/${letter}`;
   return { id, key: id, letter, folder: strand.folder, braidBranch };
 }
@@ -340,6 +341,7 @@ function strandLog(root: string, t: Target, number: string, log: { text: string;
   if (braid === undefined) {
     throw new UsageError(`no braid ${number} on ${t.braidBranch}`);
   }
+  assertReadable(braid);
   const file = `${braid.folder}/${appendLog(join(root, braid.folder), log.thread, `${log.text}\n\n${acceptedLine(a)}`, false, now())}`;
   must(root, ["add", "--", file], "git add failed");
   must(root, ["commit", "-q", "-m", `docs(braids): ${t.id} accepted`], "git commit failed");

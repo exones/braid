@@ -134,11 +134,12 @@ test("braid status on backlog/ without braids/ names braid import-backlog instea
   assert.match(out, /no braid 0001/);
 });
 
-test("braid status on a malformed brief prints the problem too", async () => {
+test("braid status of a readable braid goes on beside a malformed brief of another (0153)", async () => {
   resetGithubMemory();
   const root = project({ ...ready(), "braids/0002-b/brief.md": "not a brief" });
   const out = await statusCommand(root, ["1"], { gh: () => ({ status: 0, stdout: "[]", stderr: "" }), t3: () => Promise.resolve({ status: 0, stdout: "[]", stderr: "" }) });
-  assert.match(out, /^not ready: braid check reports 1 error/);
+  assert.match(out, /^0001 /);
+  assert.doesNotMatch(out, /not ready: braid check/);
 });
 
 test("braid status prints a line per problem before the strand lines", async () => {

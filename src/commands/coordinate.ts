@@ -4,7 +4,7 @@ import { gitSync } from "../braids/gitio.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
-import type { Braid } from "../braids/store.js";
+import { assertReadable, type Braid } from "../braids/store.js";
 import { readGithub, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -139,6 +139,7 @@ export async function read(root: string, number: string, command: string, src: S
   if (braid === undefined) {
     throw new UsageError(`no braid ${number} (braid ${command} takes a braid number)`);
   }
+  assertReadable(braid);
   const cards = new Map<string, { lane: Lane; strand: StrandCard | null }>();
   let card: BraidCard | undefined;
   const alarms: Alarm[] = [];
@@ -283,7 +284,7 @@ export async function statusCommand(root: string, args: readonly string[], src: 
   }
   const names = ciChecks(root);
   const pauses = w.pausesNote === null ? [] : [`note: ${w.pausesNote}; who is held is unknown until it is repaired`];
-  const out = [...readiness(root, w.github).map(problemLine), ...pauses, ...line(names, w, w.card, null), ...w.card.strands.flatMap((s) => line(names, w, s, s.id.slice(5)).map((l) => `  ${l}`))];
+  const out = [...readiness(root, w.github).filter((p) => p.key !== "check").map(problemLine), ...pauses, ...line(names, w, w.card, null), ...w.card.strands.flatMap((s) => line(names, w, s, s.id.slice(5)).map((l) => `  ${l}`))];
   // Unreadable GitHub is already the `not ready:` line above (readiness), so no second note.
   if (w.t3.status.state !== "ok") {
     out.push(`note: T3 could not be read (${w.t3.status.reason}); threads show as ?`);
