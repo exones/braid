@@ -44,11 +44,11 @@ Measurement setup (all on this Windows machine, build `2b61645e`, node v26.13.0,
 | `autonomy 0150` | 2.89 s (2.62–4.12) | 10 | 2.79 s | 3% | 17 | 0 |
 | `requests` | 5.19 s (3.93–9.04) | 10 | 4.02 s | 23% | 32 | 1 |
 | `facts 456` | 341 ms (323–545) | 10 | 347 ms | 2% | 0 | 1 |
-| `status 0150` | 64.6 s (61.0–72.1) | 3 | 64.1 s | 1% | 2077 | 1 |
+| `status 0150` | 140 s (113–212) | 3 | 110 s | 21% | 2076 | 1 |
 | `inbox --no-fetch` | 105.1 s (97.0–109.3) | 3 | 107.0 s | 2% | 1503 | 0 |
 | `list` | 85.7 s (85.7–103.8) | 3 | 93.5 s | 9% | 1506 | 1 |
 
-Reading the A/A column: the noise is under 10% for most commands but 13–34% for `autonomy`, `status`, `inbox`, `requests` and `limits` on this loaded machine, so a later strand's change on those counts as real only beyond that. The process counts are exact and show the cause: `list` and `inbox` start about one `git` per inbox file (509 and 506 here, 1506 and 1503 on the fixture), `status` about one per history item. The fixture's `facts` is fast because it has no GitHub remote, so only the repository's own `facts` figure says anything.
+Reading the A/A column: the noise is under 10% for most commands but 13–34% for `autonomy`, `status`, `inbox`, `requests` and `limits` on this loaded machine, so a later strand's change on those counts as real only beyond that. The process counts are exact and show the cause: `list` and `inbox` start about one `git` per inbox file (509 and 506 here, 1506 and 1503 on the fixture), `status` about one per history item. The fixture's `status` row was measured again without T3 on the PATH (`run/fixture-status-no-t3.txt`): the first measurement (64.6 s, 2077 git, `run/fixture-slow1.txt`) had run with this machine's T3 reachable, which adds one `git remote get-url origin` and a `t3 thread list` call; the re-run came on a busier machine (21% A/A), so only its process count (2076) is comparable. The fixture's `facts` is fast because it has no GitHub remote, so only the repository's own `facts` figure says anything.
 
 ## Docs
 
@@ -68,7 +68,7 @@ Reading the A/A column: the noise is under 10% for most commands but 13–34% fo
 
 ## Assumed or not checked
 
-- assumed: the budgets (exact counts on the scale 0.05 fixture, measured on Windows) are the same on Ubuntu; CI will show. If a count differs by platform, the budget needs a per-platform value.
+- Budgets are the counts of an isolated run (empty home, no `BRAID_*` or `GH_*` settings, no `t3` on the PATH): Windows and WSL Ubuntu give the same 12 counts and the same set of trace lines (`run/status-trace-windows-with-t3.txt` against `run/status-trace-linux.txt` shows the only real difference, the T3 call, which a machine with T3 on its PATH adds to `status`).
 - assumed: timings are not a quiet-machine result; the machine was shared with other agents (17–31% CPU during runs). The slow commands have 3 runs each and are indicative only; the fixture's `status`, `inbox` and `list` ran without a warm-up round.
 - not checked: the output check on the full-size fixture (the proofs ran on scale 0.05 to 0.1, this repository for the base build); the gh-dependent outputs (`requests`, `view`) depend on live GitHub and matched on this repository.
 - not checked: `limits` reads T3's usage caches; it matched here, but its output can change with usage.

@@ -18,6 +18,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const load = (path: string) => import(pathToFileURL(here(path)).href);
 const { makeFixture }: any = await load("../scripts/make-braid-fixture.mjs");
 const { commandsFor }: any = await load("../scripts/braid-commands.mjs");
+const { withoutT3 }: any = await load("../scripts/measure-braid.mjs");
 const CLI = here("../dist/cli.js");
 
 /** The budget per command: how many `git` and `gh` processes it starts on the fixture, exactly. */
@@ -31,7 +32,7 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   autonomy: { git: 17, gh: 0 },
   requests: { git: 32, gh: 1 },
   facts: { git: 0, gh: 1 },
-  status: { git: 85, gh: 1 },
+  status: { git: 84, gh: 1 },
   inbox: { git: 78, gh: 0 },
   list: { git: 81, gh: 1 },
 };
@@ -52,7 +53,14 @@ before(() => {
   }
   delete env["GH_TOKEN"];
   delete env["GITHUB_TOKEN"];
-  delete env["BRAID_TRACE_PROCESSES"];
+  for (const key of Object.keys(env)) {
+    // Nothing of the developer's braid or gh settings reaches the CLI under test.
+    if (key.startsWith("BRAID_") || (key.startsWith("GH_") && key !== "GH_PROMPT_DISABLED" && key !== "GH_NO_UPDATE_NOTIFIER")) {
+      delete env[key];
+    }
+  }
+  // `braid status` asks T3 when a `t3` command is on the PATH (one more `git` process: it names the repository); a developer machine has one, CI has none.
+  env = withoutT3(env);
 });
 
 function count(args: string[]): { git: number; gh: number; lines: string[] } {

@@ -13,3 +13,7 @@ Found: A copy of dist/ for the output check needs the package.json one folder ab
 ## 2026-12-11 15:23Z
 
 Decided: Review round: ages in the output check now fold only when both outputs hold the same ages in the same places, same unit, at most 1 apart (a wrong age from a later strand now fails); the process budget is exact, a lower count fails and says to lower the budget. Because later strands (0152/D rewrites status history reads) rely on both.
+
+## 2026-12-11 16:10Z
+
+Fixed: CI counted 84 git processes for status 0150 on both platforms, this machine 85. Cause (traced with a stack on the fixture, and the same trace on WSL Ubuntu): this machine has t3 reachable on PATH, so status asks the running T3 (snapshotOf in board/t3.ts: git remote get-url origin, plus a t3 thread list call); CI has none. The test and the fixture runs now take every PATH folder holding a t3 command out and drop BRAID_* and GH_* settings; Windows and WSL then give identical trace lines. Budget stays exact at 84.

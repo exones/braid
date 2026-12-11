@@ -97,13 +97,22 @@ function rng(seed) {
   };
 }
 
-/** The environment of a run: `isolate` points the home folders at an empty temp folder (a generated fixture has no GitHub login to keep). */
+/** `env` without the PATH folders that hold a `t3` command: with one reachable, `braid status` asks the running T3 (one more process, a slower read), so the same fixture counted differently on a machine with T3 and one without. */
+export function withoutT3(env) {
+  const key = Object.keys(env).find((k) => k.toLowerCase() === "path");
+  if (key === undefined) return env;
+  const has = (dir) => ["t3", "t3.cmd", "t3.exe", "t3.bat"].some((f) => existsSync(path.join(dir, f)));
+  return { ...env, [key]: env[key].split(path.delimiter).filter((dir) => dir === "" || !has(dir)).join(path.delimiter) };
+}
+
+/** The environment of a run: `isolate` points the home folders at an empty temp folder and takes T3 off the PATH (a generated fixture has no GitHub login and no T3 to keep). */
 export function runEnv(isolate, home, extra = {}) {
-  const env = { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", ...extra };
+  let env = { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", ...extra };
   if (isolate) {
     for (const k of ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"]) env[k] = home;
     delete env.GH_TOKEN;
     delete env.GITHUB_TOKEN;
+    env = withoutT3(env);
   }
   return env;
 }
