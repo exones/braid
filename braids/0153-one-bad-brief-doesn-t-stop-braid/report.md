@@ -7,10 +7,14 @@
 - `braid status` no longer prints the `check` readiness problem as a `not ready:` line (the warning replaces it); other readiness problems still show. `braid check` is unchanged and strict.
 - Docs: `docs/cli.md` (rule and status line), `docs/decisions.md` D0153.1.
 
+## Fix round 1
+
+- `loadLiveBraids` (behind `loadKnownBraids`, `read`) now keeps its own skipped list, so an item unreadable in the working tree never gets a branch copy, and with `only` the braid acted on must be readable: `autonomy`, `handoff`, `view`, `title`, `braidOf` in requests.ts fail with its reason. `view` and `title` also guard the strand; `accept` guards its target strand before any merge.
+
 ## Verified
 
 - New `test/unreadable-other-items.test.ts`: status and start on a readable braid work beside a braid with an `In Review` strand, with the stderr warning; start of the unreadable strand and a status of a braid with broken front matter still fail or report; `braid check` still reports the file. Run: `node --test test/unreadable-other-items.test.ts`, 2 pass.
-- Gate: `npm run verify` exit 0, 1347 tests, 1346 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
+- Gate: `npm run verify` exit 0, 1349 tests, 1348 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
 
 ## Assumed or not checked
 

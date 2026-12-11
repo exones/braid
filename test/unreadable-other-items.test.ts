@@ -3,23 +3,32 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { load, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { git, load, repo, src, startCommand } from "./support/start-fixtures.ts";
 
 // 0153: a command about one braid or strand carries on when another item's brief can't be read (one warning line on stderr),
-// and still fails when the item it acts on can't be read. Fixture repositories only.
+// and fails with the reason when the item it acts on can't be read, also when a branch holds a readable copy of it.
+// Fixture repositories only.
 
 const { statusCommand } = (await load("../../dist/commands/coordinate.js")) as { statusCommand: (root: string, args: string[], src: object) => Promise<string> };
+const { editItem } = (await load("../../dist/commands/edit.js")) as { editItem: (root: string, args: string[]) => unknown };
+const { viewItem } = (await load("../../dist/commands/braids.js")) as { viewItem: (root: string, id: string) => string };
+const { autonomyCommand } = (await load("../../dist/commands/autonomy.js")) as { autonomyCommand: (root: string, args: string[]) => string };
+const { launchCommand } = (await load("../../dist/commands/launch.js")) as { launchCommand: (root: string, args: string[], opts: object) => Promise<unknown> };
+const { acceptCommand } = (await load("../../dist/commands/done.js")) as { acceptCommand: (root: string, args: string[], opts: object) => Promise<string> };
 const { checkBraids } = (await load("../../dist/braids/check.js")) as { checkBraids: (root: string) => { errors: string[] } };
 
-function badBraid(root: string): void {
+const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: bad ${id}\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
+const REASON = /status must be one of/;
+
+/** Braid 0002 reads, its strand 0002/A has an unknown status; with `self`, the braid's own brief is unknown too. */
+function badBraid(root: string, self = false): void {
   const dir = join(root, "braids", "0002-bad");
   mkdirSync(join(dir, "A-strand"), { recursive: true });
-  const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: bad ${id}\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
-  writeFileSync(join(dir, "brief.md"), brief("0002", "To Do"));
+  writeFileSync(join(dir, "brief.md"), brief("0002", self ? "In Review" : "To Do"));
   writeFileSync(join(dir, "A-strand", "brief.md"), brief("0002/A", "In Review"));
 }
 
-async function quietly<T>(body: () => Promise<T>): Promise<{ result: T; stderr: string }> {
+async function quietly<T>(body: () => Promise<T> | T): Promise<{ result: T; stderr: string }> {
   const write = process.stderr.write.bind(process.stderr);
   let stderr = "";
   process.stderr.write = ((chunk: string | Uint8Array) => ((stderr += String(chunk)), true)) as typeof process.stderr.write;
@@ -39,15 +48,44 @@ test("status and start of a readable braid work while another braid's strand can
   assert.match(stderr, /warning: 1 item can't be read .*0002-bad\/A-strand.*run braid check/);
   const started = await startCommand(r.root, ["0001/A", "--force"], src(), r.env);
   assert.match(started, /0001\/A/);
+  assert.equal(checkBraids(r.root).errors.length, 1, "braid check still reports it");
 });
 
-test("a command on the unreadable item itself still fails, and braid check still reports it", async () => {
+test("commands on the unreadable strand itself fail with its reason", async () => {
   const r = repo();
   badBraid(r.root);
-  await assert.rejects(startCommand(r.root, ["0002/A", "--force"], src(), r.env), /status must be one of/);
-  writeFileSync(join(r.root, "braids", "0002-bad", "brief.md"), "no front matter\n");
-  const out = await statusCommand(r.root, ["0002"], src());
-  assert.match(out, /braid status: .*front matter|braid status: /);
-  assert.match(out, /not ready: braid check reports/);
-  assert.ok(checkBraids(r.root).errors.some((e) => e.includes("0002-bad/A-strand/brief.md")));
+  await quietly(async () => {
+    await assert.rejects(startCommand(r.root, ["0002/A", "--force"], src(), r.env), REASON);
+    await assert.rejects(launchCommand(r.root, ["0002/A", "--role", "worker", "--thread", "t1"], { src: src() }), REASON);
+    assert.throws(() => editItem(r.root, ["0002/A", "--status", "To Do"]), REASON);
+    assert.throws(() => viewItem(r.root, "0002/A"), REASON);
+    await assert.rejects(acceptCommand(r.root, ["0002/A", "--merge"], src()), REASON);
+  });
+});
+
+test("commands on a braid whose own brief can't be read fail with its reason", async () => {
+  const r = repo();
+  badBraid(r.root, true);
+  await quietly(async () => {
+    assert.throws(() => autonomyCommand(r.root, ["0002"]), REASON);
+    assert.throws(() => viewItem(r.root, "0002"), REASON);
+    assert.throws(() => editItem(r.root, ["0002", "--status", "To Do"]), REASON);
+    assert.match(await statusCommand(r.root, ["0002"], src()), REASON);
+  });
+});
+
+test("an item unreadable in the working tree is not read from a branch copy", async () => {
+  const r = repo();
+  // A readable copy of braid 0002 on its braid branch; the working tree's copy is the broken one.
+  git(r.root, "checkout", "-q", "-b", "braid/0002-bad");
+  mkdirSync(join(r.root, "braids", "0002-bad"), { recursive: true });
+  writeFileSync(join(r.root, "braids", "0002-bad", "brief.md"), brief("0002", "To Do"));
+  git(r.root, "add", "-A");
+  git(r.root, "commit", "-q", "-m", "braid 0002");
+  git(r.root, "checkout", "-q", "main");
+  badBraid(r.root, true);
+  await quietly(() => {
+    assert.throws(() => viewItem(r.root, "0002"), REASON);
+    assert.throws(() => autonomyCommand(r.root, ["0002"]), REASON);
+  });
 });

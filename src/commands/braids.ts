@@ -7,7 +7,7 @@ import { traceRole } from "../trace/threads.js";
 import { loadKnownBraids, loadOpenBraids } from "../braids/branches.js";
 import { loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
-import { loadBraids, type Braid, type Item, type Strand } from "../braids/store.js";
+import { assertReadable, loadBraids, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readPrStates, runGh, type GhRunner } from "../board/github.js";
 
 export class UsageError extends Error {
@@ -164,6 +164,7 @@ export function titleCommand(root: string, args: readonly string[], home?: strin
   if (item === undefined) {
     throw new UsageError(`no item ${id}`);
   }
+  assertReadable(item);
   const repo = titleRepoName(root);
   const title = threadTitle(repo, id, role as TitleRole, item.brief.title);
   // With tracing on, the thread is tied by its id, else by this title (the collector matches the session's title).
@@ -211,5 +212,6 @@ export function viewItem(root: string, raw: string | undefined, links = false, g
   if (strand === undefined) {
     throw new UsageError(`no strand ${id}`);
   }
+  assertReadable(strand);
   return render(strand, [`Braid: ${braid.brief.id}  ${braid.brief.title}`]);
 }

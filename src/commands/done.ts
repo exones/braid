@@ -223,6 +223,7 @@ function target(w: World, letter: string | null): Target {
   if (strand === undefined) {
     throw new UsageError(`no strand ${w.braid.number}/${letter}`);
   }
+  assertReadable(strand);
   const id = `${w.braid.number}/${letter}`;
   return { id, key: id, letter, folder: strand.folder, braidBranch };
 }

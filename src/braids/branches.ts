@@ -9,7 +9,9 @@ import {
   fsTree,
   loadBraid,
   loadItem,
+  assertReadable,
   loadTree,
+  warnUnreadable,
   LOG_FILE,
   STRAND_FOLDER,
   type Braid,
@@ -312,7 +314,10 @@ interface Slot {
  */
 export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[], keep = false): Braid[] {
   const slots = new Map<string, Slot>();
-  for (const braid of loadTree(working, skipped, keep)) {
+  // Without a list (the commands about one item, 0153) the unreadable items stay as stand-ins, are warned about once, and, as with a list,
+  // never get a branch copy. With `only`, the braid the command acts on must be readable.
+  const own = skipped ?? [];
+  for (const braid of loadTree(working, own, keep || skipped === undefined)) {
     slots.set(braid.number, { item: braid, strands: new Map(braid.strands.map((s) => [s.letter, s])) });
   }
   const head = primed !== null && primed.root === root && primed.only === only ? primed.head : headOf(root);
@@ -331,7 +336,7 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
     // A merged strand branch stays on the remote and can be older than its braid branch's copy: that copy wins.
     .filter((ref) => ref.letter === null || !inBraid(root, braidTips.get(ref.number), ref.commit))
     // An item skipped as unreadable in the working tree (clean's path) is not added back from a branch copy: its worktrees and branches stay as they are.
-    .filter((ref) => !unreadable(skipped, ref));
+    .filter((ref) => !unreadable(own, ref));
   const tree = (ref: BranchRef) => gitTree(root, { branch: ref.branch, commit: ref.commit });
 
   for (const ref of refs.filter((r) => r.letter === null)) {
@@ -345,7 +350,7 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
     slot.item = braid;
     for (const strand of braid.strands) {
       // A strand unreadable in the working tree keeps its stand-in, though its braid's branch has a copy of it.
-      if (!unreadable(skipped, { ...ref, letter: strand.letter })) {
+      if (!unreadable(own, { ...ref, letter: strand.letter })) {
         slot.strands.set(strand.letter, strand);
       }
     }
@@ -376,6 +381,13 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
     slot.strands.set(letter, { ...strand, letter });
   }
 
+  if (skipped === undefined) {
+    warnUnreadable(own);
+    const target = only === undefined ? undefined : slots.get(only)?.item;
+    if (target !== undefined) {
+      assertReadable(target);
+    }
+  }
   return [...slots.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([number, slot]) => ({ ...slot.item, number, strands: [...slot.strands.values()].sort(byRunOrder) }));

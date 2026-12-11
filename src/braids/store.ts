@@ -248,7 +248,7 @@ export function loadTree(tree: Tree, skipped?: FormatError[], keep = false): Bra
 const warned = new Set<string>();
 
 /** One warning line on stderr (once per process and list) for the items a command went on without. */
-function warnUnreadable(errors: readonly FormatError[]): void {
+export function warnUnreadable(errors: readonly FormatError[]): void {
   if (errors.length === 0) {
     return;
   }
