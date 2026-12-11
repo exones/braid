@@ -1,7 +1,7 @@
 ---
 id: '0152'
 title: "braid read commands answer in under a second"
-status: Outline
+status: In Progress
 labels: ["kind:goal"]
 dependencies: []
 related: ['0151']
