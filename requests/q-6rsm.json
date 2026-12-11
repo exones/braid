@@ -27,6 +27,25 @@
       "at": "2026-12-11T12:27:49.220Z",
       "by": "pm",
       "text": "the user shaped this goal: the plan is theirs to approve · PM: yes to the 30 s cache, board cache after F; for the large project the PM suggests a read-only copy of everix4 next to the generated fixture"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T12:29:54.499Z",
+      "by": "user",
+      "text": "A: Approve (30 s GitHub cache yes, board cache decided after F). The user, in the PM's chat: \"Funny parrot, I approved the plan.\""
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T12:29:54.501Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T12:29:54.501Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
