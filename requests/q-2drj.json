@@ -24,6 +24,25 @@
       "at": "2026-12-11T18:54:54.404Z",
       "by": "pm",
       "text": "live check passed on an everix4 copy · merge PR #544 at 4527103a"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T19:16:07.434Z",
+      "by": "user",
+      "text": "Merge #544 at 4527103a00969378165f731fc79f34b4da76112b, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T19:16:07.435Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T19:16:07.435Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
