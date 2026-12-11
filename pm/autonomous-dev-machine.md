@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-11 · 0149 merged (#539) · 0150 planned, waits for the user's go · rest held"
+digest: "2026-12-11 · 0149 merged (#539) · 0150 sprinter running · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -307,6 +307,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-11: 0149 live check: board behaviour passes (lanes, counts, Acknowledge, phone). Failures: the D0149.1 row sits outside the decisions table; an FYI push is still titled Needs You. PM decisions (cheap to reverse): FYI push title '<repo> <id>: FYI' (from the PM: 'FYI from the PM'), priority unchanged; the PM's FYI line 'FYI from the PM: <text>' instead of 'asks you'. Fix round sent to the sprinter; Acknowledge's misleading 'answer sent' event wording left as a leftover.
 - 2026-12-11: 0149 ready: #539 at 9d47d724 (fix round 2: table row, FYI push titles, PM FYI line; CI green, Sonnet re-check not blocking). PM re-check passed live (table parsed, push titles built without sending, card lines on a fixture board, no console errors). Handover fuzzy-ladder-f28c forwarded to the user. Leftover noted: FYI push bodies keep 'The PM asks you:'.
 - 2026-12-11: #539 merged by the PM on the user's board answer (a3c521b1, CI green); 0149 Done; installed from main, board restarted; braid clean in agento: 6 removed, cleanup request fresh-camel-6otb (3 folders, 437 MB, the user's). 0150 waits for the user's go.
+- 2026-12-11: the user: "Launch 150". 0150's branch brought up to main (merge of a3c521b1, pushed 147f7665); sprinter launched (Claude_Everix opus-5-5 medium) and recorded.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
