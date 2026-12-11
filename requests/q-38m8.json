@@ -16,6 +16,19 @@
       "event": "opened",
       "at": "2026-12-11T16:21:34.265Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T16:35:24.372Z",
+      "by": "user",
+      "text": "Why do I keep receiving such requests regularly?"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T16:35:24.373Z",
+      "by": "board",
+      "text": "answer not delivered to the asking thread",
+      "reason": "no asking thread"
     }
   ]
 }
