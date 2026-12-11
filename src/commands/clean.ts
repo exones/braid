@@ -11,7 +11,7 @@ import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { BRAID_BRANCH, loadLiveBraids, type BranchRef } from "../braids/branches.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github } from "../board/github.js";
 import { read, type Sources } from "./coordinate.js";
 import { normPath as norm, reviewFolder } from "../braids/worktrees.js";

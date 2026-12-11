@@ -17,7 +17,7 @@ import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } fr
 import { userSees } from "../board/pm.js";
 import { fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
 import { parse, readText, str } from "./edit.js";
 import { runMergeGate } from "./mergegate.js";

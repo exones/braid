@@ -10,9 +10,9 @@ import { fetchRemotes } from "../braids/numbers.js";
 import { loadBraids, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readPrStates, runGh, type GhRunner } from "../board/github.js";
 
-export class UsageError extends Error {
-  override name = "UsageError";
-}
+import { normaliseId, UsageError } from "./usage-error.js";
+
+export { normaliseId, UsageError };
 
 const STATUS_WIDTH = "In Progress".length;
 
@@ -97,16 +97,6 @@ export function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh): Sa
 /** `Open braids: <n> (braid list --open)`, the last line of `braid new`. */
 export function openBraidsLine(root: string, gh: GhRunner = runGh): string {
   return `Open braids: ${loadOpenBraids(root, (b) => live(root, b, gh)).length} (braid list --open)\n`;
-}
-
-/** Accepts `2`, `0002`, `0002/A` and `2/a`; returns `0002` or `0002/A`. */
-export function normaliseId(raw: string): string {
-  const match = /^(\d{1,4})(?:\/([A-Za-z]{1,2}))?$/.exec(raw);
-  if (!match) {
-    throw new UsageError(`not a braid or strand id: ${raw} (expected like 0002 or 0002/A)`);
-  }
-  const number = (match[1] ?? "").padStart(4, "0");
-  return match[2] === undefined ? number : `${number}/${match[2].toUpperCase()}`;
 }
 
 function fields(brief: Brief): string[] {

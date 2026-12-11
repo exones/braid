@@ -1,53 +1,43 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parsePlan, planNotes } from "./braids/plan.js";
-import { FormatError } from "./braids/frontmatter.js";
-import { findRoot, loadBraids } from "./braids/store.js";
-import { checkBraids } from "./braids/check.js";
-import { checkChangedLinks } from "./braids/links.js";
-import { boardUrl, runBoard } from "./commands/board.js";
-import { serviceCommand } from "./commands/service.js";
-import { notifyCommand } from "./commands/notify.js";
-import { t3Command } from "./commands/t3.js";
-import { gateCommand } from "./commands/gate.js";
-import { projectsCommand } from "./commands/projects.js";
-import { ProjectsFileError } from "./projects/list.js";
-import { GitError } from "./braids/numbers.js";
-import { LockError } from "./braids/requests.js";
-import { handoffCommand } from "./commands/handoff.js";
-import { listBraids, listOpen, titleCommand, UsageError, viewItem } from "./commands/braids.js";
-import { ImportRefusal, importBacklog } from "./backlog/import.js";
-import { logEntry, reportItem } from "./commands/logs.js";
-import { nextCommand, statusCommand } from "./commands/coordinate.js";
-import { cleanCommand } from "./commands/clean.js";
-import { startCommand } from "./commands/start.js";
-import { checkThread, ThreadRefusal } from "./commands/thread-check.js";
-import { launchCommand } from "./commands/launch.js";
-import { acceptCommand } from "./commands/done.js";
-import { waitCommand } from "./commands/wait.js";
-import { queueCommand } from "./commands/queue.js";
-import { prWaitCommand } from "./commands/pr-wait.js";
-import { factsCommand, recapCommand } from "./commands/facts.js";
-import { longCommand } from "./commands/long.js";
-import { answerCommand, askCommand, etaCommand, forwardCommand, handoverCommand, requestsCommand, reviewCommand, withdrawCommand } from "./commands/requests.js";
-import { inboxCommand, noteCommand, type Said } from "./commands/inbox.js";
-import { autonomyCommand } from "./commands/autonomy.js";
-import { limitsCommand } from "./commands/limits.js";
-import { programmeCommand } from "./commands/programme.js";
-import { pauseAllCommand, pauseCommand, resumeAllHoldsCommand, resumeCommand, resumeHoldCommand, resumeLimitCommand } from "./commands/pauses.js";
-import { statsCommand } from "./commands/stats.js";
-import { usageCommand } from "./commands/usage.js";
-import { traceCommand } from "./commands/trace.js";
-import { decisionsCommand } from "./commands/decisions.js";
-import { timesCommand } from "./commands/times.js";
-import { editItem, newBraid, newStrand, setBriefSection } from "./commands/edit.js";
-import { originRepoName } from "./braids/repo.js";
-import { traceCommandEvent } from "./trace/events.js";
+import type { Said } from "./commands/inbox.js";
+import { UsageError } from "./commands/usage-error.js";
+import { namesThread } from "./commands/thread-flags.js";
+import { eventKindOf } from "./trace/event-kind.js";
 import { changedNothing } from "./trace/nochange.js";
 import { readVersion } from "./version.js";
 
+// 0152/B: every command's module is loaded by a dynamic import() when that command runs, so `--version`, `help` and
+// the read commands pay only for the code they use. Only the error classes below are shared; the catch blocks load them.
+// A command module is never imported at the top of this file.
+
 export { readVersion };
+
+/** The error classes the commands throw, loaded when an error is caught (the command that threw it has loaded them already). */
+async function errorClasses() {
+  const [numbers, requests, frontmatter, backlog, projects, threadCheck] = await Promise.all([
+    import("./braids/numbers.js"),
+    import("./braids/requests.js"),
+    import("./braids/frontmatter.js"),
+    import("./backlog/import.js"),
+    import("./projects/list.js"),
+    import("./commands/thread-check.js"),
+  ]);
+  return {
+    UsageError,
+    GitError: numbers.GitError,
+    LockError: requests.LockError,
+    FormatError: frontmatter.FormatError,
+    ImportRefusal: backlog.ImportRefusal,
+    ProjectsFileError: projects.ProjectsFileError,
+    ThreadRefusal: threadCheck.ThreadRefusal,
+  };
+}
+
+async function rootOf(cwd: string): Promise<string> {
+  return (await import("./braids/store.js")).findRoot(cwd);
+}
 
 export function helpText(version: string): string {
   return [
@@ -146,40 +136,40 @@ function fail(code: number, message: string): Output {
 
 const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "queue", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
 
-function dispatch(command: string, args: readonly string[], cwd: string, root: string): string | Said {
+async function dispatch(command: string, args: readonly string[], cwd: string, root: string): Promise<string | Said> {
   switch (command) {
     case "autonomy":
-      return autonomyCommand(root, args);
+      return (await import("./commands/autonomy.js")).autonomyCommand(root, args);
     case "limits":
-      return limitsCommand(root, args);
+      return (await import("./commands/limits.js")).limitsCommand(root, args);
     case "programme":
-      return programmeCommand(root, args);
+      return (await import("./commands/programme.js")).programmeCommand(root, args);
     case "pause":
-      return pauseCommand(root, args);
+      return (await import("./commands/pauses.js")).pauseCommand(root, args);
     case "resume":
-      return resumeCommand(root, args);
+      return (await import("./commands/pauses.js")).resumeCommand(root, args);
     case "times":
-      return timesCommand(root, args);
+      return (await import("./commands/times.js")).timesCommand(root, args);
     case "decisions":
-      return decisionsCommand(root, args);
+      return (await import("./commands/decisions.js")).decisionsCommand(root, args);
     case "note":
-      return noteCommand(root, cwd, args);
+      return (await import("./commands/inbox.js")).noteCommand(root, cwd, args);
     case "inbox":
-      return inboxCommand(root, args);
+      return (await import("./commands/inbox.js")).inboxCommand(root, args);
     case "ask":
-      return askCommand(root, args);
+      return (await import("./commands/requests.js")).askCommand(root, args);
     case "answer":
-      return answerCommand(root, cwd, args);
+      return (await import("./commands/requests.js")).answerCommand(root, cwd, args);
     case "withdraw":
-      return withdrawCommand(root, args);
+      return (await import("./commands/requests.js")).withdrawCommand(root, args);
     case "forward":
-      return forwardCommand(root, args);
+      return (await import("./commands/requests.js")).forwardCommand(root, args);
     case "requests":
-      return requestsCommand(root, args);
+      return (await import("./commands/requests.js")).requestsCommand(root, args);
     case "eta":
-      return etaCommand(root, args);
+      return (await import("./commands/requests.js")).etaCommand(root, args);
     case "queue":
-      return queueCommand(root, args);
+      return (await import("./commands/queue.js")).queueCommand(root, args);
     case "check": {
       if (args[0] === "--plan") {
         if (args.length !== 2) {
@@ -192,6 +182,8 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
         } catch {
           throw new UsageError(`braid check --plan: can't read ${args[1] ?? ""}`);
         }
+        const { parsePlan, planNotes } = await import("./braids/plan.js");
+        const { loadBraids } = await import("./braids/store.js");
         const plan = parsePlan(text, args[1] ?? "");
         // 0086/C: a hold lives in .braid/pauses.json; the plan's own hold is read only as a fallback for older PMs.
         const said = [...(plan.hold === null ? [] : ["hold:"]), ...(plan.state === "held" ? ["state: held"] : [])];
@@ -211,11 +203,11 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
         if (args.length !== 2 || (args[1] ?? "").startsWith("-")) {
           throw new UsageError("usage: braid check --changed <base> (the base is a commit or branch; --plan and --changed don't combine)");
         }
-        linkErrors = checkChangedLinks(root, args[1] ?? "");
+        linkErrors = (await import("./braids/links.js")).checkChangedLinks(root, args[1] ?? "");
       } else if (args.length > 0) {
         throw new UsageError(`braid check takes no arguments, or --plan <file>, or --changed <base>; got: ${args.join(" ")}`);
       }
-      const result = checkBraids(root);
+      const result = (await import("./braids/check.js")).checkBraids(root);
       const warnings = result.warnings.map((w) => `warning: ${w}\n`).join("");
       if (result.errors.length > 0 || linkErrors.length > 0) {
         throw new CheckError([...result.errors, ...linkErrors], warnings);
@@ -227,7 +219,7 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
       if (extra.length > 0) {
         throw new UsageError(`braid import-backlog takes only --dry-run; got: ${extra.join(" ")}`);
       }
-      return importBacklog(root, args.includes("--dry-run"));
+      return (await import("./backlog/import.js")).importBacklog(root, args.includes("--dry-run"));
     }
     case "list":
       if (args.includes("--open")) {
@@ -235,40 +227,40 @@ function dispatch(command: string, args: readonly string[], cwd: string, root: s
         if (extra.length > 0) {
           throw new UsageError(`braid list --open takes only --no-fetch; got: ${extra.join(" ")}`);
         }
-        return listOpen(root, !args.includes("--no-fetch"));
+        return (await import("./commands/braids.js")).listOpen(root, !args.includes("--no-fetch"));
       }
       if (args.length > 0) {
         throw new UsageError(`braid list takes no arguments; got: ${args.join(" ")}`);
       }
-      return listBraids(root);
+      return (await import("./commands/braids.js")).listBraids(root);
     case "view": {
       const ids = args.filter((a) => a !== "--links");
       if (ids.length > 1) {
         throw new UsageError(`braid view takes one id; got: ${args.join(" ")}`);
       }
-      return viewItem(root, ids[0], args.includes("--links"));
+      return (await import("./commands/braids.js")).viewItem(root, ids[0], args.includes("--links"));
     }
     case "new":
-      return newBraid(root, args);
+      return (await import("./commands/edit.js")).newBraid(root, args);
     case "strand": {
       const [sub, ...rest] = args;
       if (sub !== "new") {
         throw new UsageError("usage: braid strand new <braid> <title>");
       }
-      return newStrand(root, rest);
+      return (await import("./commands/edit.js")).newStrand(root, rest);
     }
     case "title":
-      return titleCommand(root, args);
+      return (await import("./commands/braids.js")).titleCommand(root, args);
     case "handoff":
-      return handoffCommand(root, args);
+      return (await import("./commands/handoff.js")).handoffCommand(root, args);
     case "edit":
-      return editItem(root, args);
+      return (await import("./commands/edit.js")).editItem(root, args);
     case "log":
-      return logEntry(root, cwd, args);
+      return (await import("./commands/logs.js")).logEntry(root, cwd, args);
     case "report":
-      return reportItem(root, cwd, args);
+      return (await import("./commands/logs.js")).reportItem(root, cwd, args);
     default:
-      return setBriefSection(root, cwd, args);
+      return (await import("./commands/edit.js")).setBriefSection(root, cwd, args);
   }
 }
 
@@ -281,16 +273,17 @@ class CheckError extends Error {
   }
 }
 
-function braidsCommand(command: string, args: readonly string[], cwd: string): Output {
-  const root = findRoot(cwd);
+async function braidsCommand(command: string, args: readonly string[], cwd: string): Promise<Output> {
+  const root = await rootOf(cwd);
   try {
-    const out = dispatch(command, args, cwd, root);
+    const out = await dispatch(command, args, cwd, root);
     return typeof out === "string" ? { code: 0, stdout: out, stderr: "" } : { code: 0, ...out };
   } catch (error) {
-    if (error instanceof UsageError || error instanceof GitError || error instanceof LockError) {
+    const E = await errorClasses();
+    if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
       return fail(1, error.message);
     }
-    if (error instanceof ImportRefusal) {
+    if (error instanceof E.ImportRefusal) {
       return { code: error.code, stdout: "", stderr: error.problems.map((p) => `error: ${p}
 `).join("") };
     }
@@ -299,14 +292,14 @@ function braidsCommand(command: string, args: readonly string[], cwd: string): O
 ${error.errors.length} error${error.errors.length === 1 ? "" : "s"}
 ` };
     }
-    if (error instanceof FormatError) {
+    if (error instanceof E.FormatError) {
       return fail(2, `${error.file}: ${error.message}`);
     }
     throw error;
   }
 }
 
-export function run(argv: readonly string[], cwd: string = process.cwd()): Output {
+export async function run(argv: readonly string[], cwd: string = process.cwd()): Promise<Output> {
   const [first, ...rest] = argv;
   if (first === "--version") {
     return { code: 0, stdout: `braid ${readVersion()}\n`, stderr: "" };
@@ -315,7 +308,7 @@ export function run(argv: readonly string[], cwd: string = process.cwd()): Outpu
     return { code: 0, stdout: helpText(readVersion()), stderr: "" };
   }
   if (BRAID_COMMANDS.has(first)) {
-    return braidsCommand(first, rest, cwd);
+    return await braidsCommand(first, rest, cwd);
   }
   return { code: 1, stdout: "", stderr: `error: unknown command: ${first}\nRun braid help.\n` };
 }
@@ -331,33 +324,34 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
     }
     try {
       if (argv[1] === "service") {
-        const out = await serviceCommand(argv.slice(2));
+        const out = await (await import("./commands/service.js")).serviceCommand(argv.slice(2));
         process.stdout.write(out.stdout);
         process.stderr.write(out.stderr);
         process.exitCode = out.code;
         return;
       }
       if (argv.includes("--url")) {
-        const out = await boardUrl(argv.slice(1));
+        const out = await (await import("./commands/board.js")).boardUrl(argv.slice(1));
         process.stdout.write(out.stdout);
         process.stderr.write(out.stderr);
         process.exitCode = out.code;
         return;
       }
       // The demo reads no repository, so it does not look for one.
-      await runBoard(argv.includes("--demo") || argv.includes("--demo-t3-down") || argv.includes("--demo-not-ready") ? process.cwd() : findRoot(process.cwd()), argv.slice(1));
+      await (await import("./commands/board.js")).runBoard(argv.includes("--demo") || argv.includes("--demo-t3-down") || argv.includes("--demo-not-ready") ? process.cwd() : await rootOf(process.cwd()), argv.slice(1));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}\n`);
         process.exitCode = 1;
         return;
       }
-      if (error instanceof FormatError) {
+      if (error instanceof E.FormatError) {
         process.stderr.write(`error: ${error.file}: ${error.message}\n`);
         process.exitCode = 2;
         return;
       }
-      if (error instanceof ProjectsFileError) {
+      if (error instanceof E.ProjectsFileError) {
         process.stderr.write(`error: ${error.message}\n`);
         process.exitCode = 2;
         return;
@@ -368,12 +362,14 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   // Before anything is written: a wrong `--thread` id is refused (src/commands/thread-check.ts).
   try {
-    const warning = await checkThread(argv[0] ?? "", argv.slice(1), process.env);
+    // Only a command that names a thread option has anything to check; the rest never load the T3 sign-in.
+    const warning = namesThread(argv[0] ?? "", argv.slice(1)) ? await (await import("./commands/thread-check.js")).checkThread(argv[0] ?? "", argv.slice(1), process.env) : null;
     if (warning !== null) {
       process.stderr.write(`${warning}\n`);
     }
   } catch (error) {
-    if (error instanceof ThreadRefusal) {
+      const E = await errorClasses();
+    if (error instanceof E.ThreadRefusal) {
       process.stderr.write(`error: ${error.message}\n`);
       process.exitCode = 1;
       return;
@@ -388,12 +384,13 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   if (argv[0] === "pr" && argv[1] === "wait") {
     // Same answer-by-exit-code as `braid wait`: an error is 2 (no answer), never 1 (a check failed).
     try {
-      const out = await prWaitCommand(findRoot(process.cwd()), argv.slice(2));
+      const out = await (await import("./commands/pr-wait.js")).prWaitCommand(await rootOf(process.cwd()), argv.slice(2));
       process.stdout.write(out.stdout);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError || error instanceof FormatError) {
-        process.stderr.write(`error: ${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}\n`);
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.FormatError) {
+        process.stderr.write(`error: ${error instanceof E.FormatError ? `${error.file}: ` : ""}${error.message}\n`);
         process.exitCode = 2;
         return;
       }
@@ -404,12 +401,13 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   if (argv[0] === "wait") {
     // The exit code is the answer, so an error is 2 (no answer), never 1 (CI failed).
     try {
-      const out = await waitCommand(findRoot(process.cwd()), argv.slice(1));
+      const out = await (await import("./commands/wait.js")).waitCommand(await rootOf(process.cwd()), argv.slice(1));
       process.stdout.write(out.stdout);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError || error instanceof FormatError) {
-        process.stderr.write(`error: ${error instanceof FormatError ? `${error.file}: ` : ""}${error.message}
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.FormatError) {
+        process.stderr.write(`error: ${error instanceof E.FormatError ? `${error.file}: ` : ""}${error.message}
 `);
         process.exitCode = 2;
         return;
@@ -420,9 +418,10 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "gate") {
     try {
-      process.exitCode = await gateCommand(findRoot(process.cwd()), argv.slice(1));
+      process.exitCode = await (await import("./commands/gate.js")).gateCommand(await rootOf(process.cwd()), argv.slice(1));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -434,9 +433,10 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "notify") {
     try {
-      process.stdout.write(await notifyCommand(argv.slice(1)));
+      process.stdout.write(await (await import("./commands/notify.js")).notifyCommand(argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -448,9 +448,10 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "long") {
     try {
-      process.stdout.write(await longCommand(findRoot(process.cwd()), argv.slice(1)));
+      process.stdout.write(await (await import("./commands/long.js")).longCommand(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError || error instanceof LockError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.LockError) {
         process.stderr.write(`error: ${error.message}\n`);
         process.exitCode = 1;
         return;
@@ -461,9 +462,10 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "t3") {
     try {
-      process.stdout.write(await t3Command(argv.slice(1)));
+      process.stdout.write(await (await import("./commands/t3.js")).t3Command(argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -475,14 +477,15 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "projects") {
     try {
-      const out = projectsCommand(argv.slice(1));
+      const out = (await import("./commands/projects.js")).projectsCommand(argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
     } catch (error) {
-      if (error instanceof UsageError || error instanceof LockError || error instanceof ProjectsFileError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.LockError || error instanceof E.ProjectsFileError) {
         process.stderr.write(`error: ${error.message}
 `);
-        process.exitCode = error instanceof ProjectsFileError ? 2 : 1;
+        process.exitCode = error instanceof E.ProjectsFileError ? 2 : 1;
         return;
       }
       throw error;
@@ -491,12 +494,13 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "stats") {
     try {
-      const out = statsCommand(argv.slice(1));
+      const out = (await import("./commands/stats.js")).statsCommand(argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -508,12 +512,13 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "usage") {
     try {
-      const out = await usageCommand(argv.slice(1));
+      const out = await (await import("./commands/usage.js")).usageCommand(argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -525,12 +530,13 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "trace") {
     try {
-      const out = await traceCommand(argv.slice(1));
+      const out = await (await import("./commands/trace.js")).traceCommand(argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -542,12 +548,13 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "launch") {
     try {
-      const out = await launchCommand(findRoot(process.cwd()), argv.slice(1));
+      const out = await (await import("./commands/launch.js")).launchCommand(await rootOf(process.cwd()), argv.slice(1));
       process.stdout.write(out.stdout);
       process.stderr.write(out.stderr);
       process.exitCode = out.code;
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -559,16 +566,27 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
   }
   if (argv[0] === "status" || argv[0] === "next" || argv[0] === "start" || argv[0] === "clean" || argv[0] === "accept" || argv[0] === "facts" || argv[0] === "recap" || argv[0] === "handover" || argv[0] === "review") {
     try {
-      const run = argv[0] === "status" ? statusCommand : argv[0] === "next" ? nextCommand : argv[0] === "start" ? startCommand : argv[0] === "accept" ? acceptCommand : argv[0] === "facts" ? factsCommand : argv[0] === "recap" ? recapCommand : argv[0] === "handover" ? handoverCommand : argv[0] === "review" ? reviewCommand : cleanCommand;
-      process.stdout.write(await run(findRoot(process.cwd()), argv.slice(1)));
+      const name = argv[0];
+      const run =
+        name === "status" ? (await import("./commands/coordinate.js")).statusCommand
+        : name === "next" ? (await import("./commands/coordinate.js")).nextCommand
+        : name === "start" ? (await import("./commands/start.js")).startCommand
+        : name === "accept" ? (await import("./commands/done.js")).acceptCommand
+        : name === "facts" ? (await import("./commands/facts.js")).factsCommand
+        : name === "recap" ? (await import("./commands/facts.js")).recapCommand
+        : name === "handover" ? (await import("./commands/requests.js")).handoverCommand
+        : name === "review" ? (await import("./commands/requests.js")).reviewCommand
+        : (await import("./commands/clean.js")).cleanCommand;
+      process.stdout.write(await run(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
         return;
       }
-      if (error instanceof FormatError) {
+      if (error instanceof E.FormatError) {
         process.stderr.write(`error: ${error.file}: ${error.message}
 `);
         process.exitCode = 2;
@@ -579,12 +597,20 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
     return;
   }
   // The board's resume path (0074/D), Hold all and Go all (0086/F) read T3 or send by `t3`: they run here, not in the synchronous dispatch.
-  const sending = argv[0] === "pause" && argv.includes("--all") ? pauseAllCommand : argv[0] === "resume" && argv.includes("--all-holds") ? resumeAllHoldsCommand : argv[0] === "resume" && argv.includes("--limit") ? resumeLimitCommand : argv[0] === "resume" ? resumeHoldCommand : null;
+  const pauses = argv[0] === "pause" || argv[0] === "resume" ? await import("./commands/pauses.js") : null;
+  const sending =
+    pauses === null ? null
+    : argv[0] === "pause" && argv.includes("--all") ? pauses.pauseAllCommand
+    : argv[0] === "resume" && argv.includes("--all-holds") ? pauses.resumeAllHoldsCommand
+    : argv[0] === "resume" && argv.includes("--limit") ? pauses.resumeLimitCommand
+    : argv[0] === "resume" ? pauses.resumeHoldCommand
+    : null;
   if (sending !== null) {
     try {
-      process.stdout.write(await sending(findRoot(process.cwd()), argv.slice(1)));
+      process.stdout.write(await sending(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
-      if (error instanceof UsageError || error instanceof GitError || error instanceof LockError) {
+      const E = await errorClasses();
+      if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
         process.stderr.write(`error: ${error.message}
 `);
         process.exitCode = 1;
@@ -594,7 +620,7 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
     }
     return;
   }
-  const out = run(argv);
+  const out = await run(argv);
   process.stdout.write(out.stdout);
   process.stderr.write(out.stderr);
   process.exitCode = out.code;
@@ -614,29 +640,35 @@ async function main(argv: readonly string[]): Promise<void> {
     failed = true;
     throw error;
   } finally {
-    traceCommandEvent(
-      argv,
-      startedAt,
-      failed ? 5 : Number(process.exitCode ?? 0),
-      () => {
-        try {
-          return originRepoName(findRoot(process.cwd()));
-        } catch {
-          return null;
-        }
-      },
-      undefined,
-      {
-        changedNothing: changedNothing(),
-        root: () => {
+    // A command that only reads writes no event: it never loads the trace record or the repository lookups.
+    if (eventKindOf(argv) !== null) {
+      const { traceCommandEvent } = await import("./trace/events.js");
+      const { findRoot } = await import("./braids/store.js");
+      const { originRepoName } = await import("./braids/repo.js");
+      traceCommandEvent(
+        argv,
+        startedAt,
+        failed ? 5 : Number(process.exitCode ?? 0),
+        () => {
           try {
-            return findRoot(process.cwd());
+            return originRepoName(findRoot(process.cwd()));
           } catch {
             return null;
           }
         },
-      },
-    );
+        undefined,
+        {
+          changedNothing: changedNothing(),
+          root: () => {
+            try {
+              return findRoot(process.cwd());
+            } catch {
+              return null;
+            }
+          },
+        },
+      );
+    }
   }
 }
 

@@ -8,7 +8,7 @@ import { mainCheckout } from "../board/t3.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { braidHome } from "../notify/config.js";
 import { folderKey, projectsFile, readProjects, samePath, updateProjects, validName, validPort, type Project } from "../projects/list.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export interface ProjectsDeps {
   readonly home?: string;

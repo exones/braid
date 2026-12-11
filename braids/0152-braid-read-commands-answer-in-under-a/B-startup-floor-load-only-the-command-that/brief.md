@@ -41,13 +41,17 @@ Expected size: about 250 lines in 5 files.
 
 - [ ] `braid --version`, `limits` and `decisions` are measurably faster, within about 0.1 s of a bare `node -e ""`
   Proof: 0152/A's benchmark, before and after, on this repository, 10 runs each after an A/A run; the table next to `node -e ""` measured in the same session. Failing: a gain inside the A/A spread.
-- [ ] Every command's output unchanged
+- [x] Every command's output unchanged
   Proof: 0152/A's output check of the base build against this strand's build, on this repository and the fixture, no differences.
-- [ ] Unknown commands, `--help` and a command's failure still print what they printed and exit with the same code
+- [x] Unknown commands, `--help` and a command's failure still print what they printed and exit with the same code
   Proof: included in the output check's command list (`help`, an unknown command, `view` of a missing id).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. src/cli.ts: no command module is imported at the top; each command is loaded by a dynamic import() when it runs; error classes load only in a catch. 2. Light shared modules (usage-error, args, thread-flags, event-kind) so limits/decisions don't pull in the listing, GitHub, board and trace code. 3. run() becomes async; test/cli.test.ts follows. 4. Measure: A/A, bare node, floor.mjs; compile cache as a variant. 5. Output check on this repository and the fixture, with edge commands (unknown, help, missing id) added to scripts/compare-braid-output.mjs. 6. docs/development.md: how commands are loaded.

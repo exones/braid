@@ -16,7 +16,7 @@ import { normPath } from "../braids/worktrees.js";
 import { clock } from "../board/pause.js";
 import { actWord } from "../board/record.js";
 import { braidDoneOn, followerOf } from "../board/wake.js";
-import { normaliseId, UsageError } from "./braids.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
 import { checksProblem, view } from "./done.js";
 import { find, parse, readText, str } from "./edit.js";

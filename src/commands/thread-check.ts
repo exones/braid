@@ -4,6 +4,7 @@
 // two. Only T3's own "no such thread" or the host's own id refuses; without an answer the id is taken as given.
 import { threadShort } from "../braids/logs.js";
 import { keyringStore, NoSecretStore, type SecretStore } from "../t3/secret.js";
+import { THREAD_FLAGS as FLAGS } from "./thread-flags.js";
 import { readSettings, type T3Settings } from "../t3/settings.js";
 import { McpError, mcpClient } from "../t3mcp/client.js";
 
@@ -64,18 +65,6 @@ export function signedInLookup(options: LookupOptions = {}): Lookup {
     return Promise.race([ask(id).catch((error: unknown) => ({ why: error instanceof NoSecretStore ? error.message : WHY.failed })), deadline]);
   };
 }
-
-/** The options of each command whose value is recorded as a thread; the first one given is checked. */
-const FLAGS: Readonly<Record<string, readonly string[]>> = {
-  ask: ["--thread"],
-  handover: ["--thread"],
-  answer: ["--thread"],
-  review: ["--thread"],
-  pause: ["--thread"],
-  start: ["--thread"],
-  long: ["--thread"],
-  launch: ["--child", "--thread"],
-};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

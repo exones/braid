@@ -17,10 +17,11 @@ import { resumePauses, type ResumeItem } from "../board/resume.js";
 import { readSignals } from "../board/signals.js";
 import { readT3, runT3, type T3Runner } from "../board/t3.js";
 import { titleRepoName } from "../braids/title.js";
-import { live, UsageError } from "./braids.js";
+import { live } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { loadBraids } from "../braids/store.js";
 import { markDone } from "../braids/sprinters.js";
-import { parse, str } from "./edit.js";
+import { parse, str } from "./args.js";
 
 export interface PauseOptions {
   /** Runs `t3` (the resume sends of `--limit`); the real CLI unless given. */
