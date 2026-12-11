@@ -1,0 +1,11 @@
+{
+  "id": "0150",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-11T09:52:13.093Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aa22a2692-3058-4306-abde-74069ba3704a%3Adelegate-task%3A631934e4-c069-4851-8f50-0743fcd2879b",
+      "branch": "braid/0150-one-bad-brief-no-longer-blanks-a-project"
+    }
+  ]
+}
