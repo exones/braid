@@ -1,0 +1,26 @@
+{
+  "code": "q-6rsm",
+  "item": "0152",
+  "kind": "plan",
+  "text": "Approve the plan of 0152 (braid read commands answer in under a second): 8 strands, two open questions",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. Braid 0152 makes every braid read command answer in under 1 s on Windows on braid's own repository, most under 0.3 s, with unchanged output. Measured 2026-12-11: list 44 s, inbox 31 s, status 27 s, requests 13 s, view 3.7 s. Causes: one git process per object (~80 ms each on Windows), gh calls one at a time (~0.7 s each), and a 0.5 s startup floor.\n\nThe plan, 8 strands, run in order, each one PR into the braid branch:\n- 0152/A (Benchmark and output check), M, experiment: a timing script run by hand (median/min/max and git/gh process counts per command), an old-vs-new output check, a generated large fixture repository (~3x this repo), and a CI test that caps git processes per command. No speed change.\n- 0152/B (Startup floor: load only the command that runs), M: lazy command imports, Node compile cache; target within ~0.1 s of bare node.\n- 0152/C (One git process for many objects: trees and the inbox), M: list, inbox, view, check, requests, autonomy read through one cat-file --batch. After 0151 merges into main.\n- 0152/D (History reads in a few git processes: status and facts), M: one log walk plus one batch instead of ~330 processes. After 0151.\n- 0152/E (GitHub reads batched, with a short cache and --fresh), M, ask:architecture: one GraphQL call per command, parallel calls, a 30 s cache in .braid/ with --fresh; merges and acceptance never read the cache.\n- 0152/F (Writing commands and clean: their read part fast), M: launch, ask, answer, accept, forward, note and clean --dry-run reuse C to E.\n- 0152/G (Board service as a warm cache for the CLI), Outline: decided with the user on F's after table; dropped if not needed.\n- 0152/H (Docs), S.\n\nQuestions for the user: (1) may read commands show GitHub data up to 30 s old, with --fresh (PM recommends yes); (2) board service as warm cache decided after 0152/F (PM recommends); (3) the \"large project\" is a generated fixture rather than a copy of a real project; name a project if you meant one.\nAutonomy: preset free with the PM-run exception line. The answer unblocks the planning PR's merge into the braid branch and the start of 0152/A.",
+  "options": [
+    "A: Approve (30 s GitHub cache yes, board cache decided after F)",
+    "B: Change something",
+    "C: Show me the briefs"
+  ],
+  "words": "funny parrot",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T12:26:34.818Z",
+      "by": "coordinator"
+    }
+  ]
+}
