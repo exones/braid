@@ -1,0 +1,21 @@
+{
+  "code": "q-q66r",
+  "item": "0152",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Hand-off at c7a3de83 on braid/0152-braid-read-commands-answer-in-under-a (2026-12-11T1926Z-after-B.md): 0152/A and 0152/B merged, main merged in, the coordinator's context passed the reset border; a fresh session is needed to launch 0152/C.",
+  "words": "warm parrot",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T19:26:29.442Z",
+      "by": "coordinator"
+    }
+  ]
+}
