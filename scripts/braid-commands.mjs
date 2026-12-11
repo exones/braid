@@ -20,7 +20,7 @@ export const READ_COMMANDS = [
 ];
 
 /** The commands with their placeholders filled; `only` (a list of names) narrows them. */
-export function commandsFor({ braid = "0150", pr = "540", only } = {}) {
+export function commandsFor({ braid = "0150", pr = "456", only } = {}) {
   return READ_COMMANDS.filter((c) => only === undefined || only.length === 0 || only.includes(c.name)).map((c) => ({
     name: c.name,
     args: c.args.map((a) => a.replace("{braid}", braid).replace("{pr}", pr)),

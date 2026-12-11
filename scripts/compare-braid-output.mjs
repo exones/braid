@@ -3,7 +3,7 @@
 // compared per command.
 //
 //   node scripts/compare-braid-output.mjs (--repo <path> | --fixture [--scale 1] [--seed 1]) --old <cli.js> --new <cli.js>
-//        [--commands list,view] [--braid 0150] [--pr 540] [--timeout 900] [--isolate-home] [--no-read-twice] [--show 3]
+//        [--commands list,view] [--braid 0150] [--pr 456] [--timeout 900] [--isolate-home] [--no-read-twice] [--show 3]
 //
 // Exit code 0 when every command is identical, 1 when one differs (the first differing lines are printed), 3 when one can't
 // be decided: it printed nothing on both sides, or the old build's two reads differ (the state moved under the check).
@@ -91,7 +91,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     const used = new Set();
     const counts = { identical: 0, different: 0, "can't decide": 0 };
     process.stdout.write(`old: ${o.old}\nnew: ${o.new}\nrepo: ${o.flags.has("--fixture") ? "<generated fixture>" : repo}\n\n`);
-    for (const c of commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "540", only: o.commands === undefined ? undefined : o.commands.split(",") })) {
+    for (const c of commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "456", only: o.commands === undefined ? undefined : o.commands.split(",") })) {
       const readsOld = [runOnce(o.old, c.args, repo, env, timeoutS)];
       const readNew = runOnce(o.new, c.args, repo, env, timeoutS);
       if (twice) readsOld.push(runOnce(o.old, c.args, repo, env, timeoutS));

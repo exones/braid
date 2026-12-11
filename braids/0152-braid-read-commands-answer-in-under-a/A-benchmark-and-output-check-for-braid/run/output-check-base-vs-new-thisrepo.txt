@@ -1,0 +1,18 @@
+old: C:\Users\exon\.braid\artifacts\braid\0152\work\base\dist\cli.js
+new: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8\dist\cli.js
+repo: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8
+
+IDENTICAL     --version (--version): 1 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     help (help): 78 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     limits (limits): 14 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     decisions (decisions 0150): 2 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     check (check): 1 stdout lines, 1 stderr lines, exit 0
+IDENTICAL     view (view 0150): 47 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     autonomy (autonomy 0150): 22 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     requests (requests): 7 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     facts (facts 540): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     status (status 0150): 2 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     inbox (inbox --no-fetch): 292 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     list (list): 425 stdout lines, 0 stderr lines, exit 0
+
+12 identical, 0 different, 0 can't decide. Normalisation rules that changed something: ago (a relative time (3m ago, 2 days ago)); age (an age that grows between two runs (64d, 4d, 3m))

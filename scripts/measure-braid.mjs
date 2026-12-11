@@ -1,7 +1,7 @@
 // Times braid's read commands, counts the git and gh processes each starts, and compares two measurements (0152/A).
 //
 //   node scripts/measure-braid.mjs run (--repo <path> | --fixture [--scale 1] [--seed 1]) --build A=<cli.js> [--build A2=<cli.js> ...]
-//        [--runs 10] [--warmup 1] [--commands list,view] [--braid 0150] [--pr 540] [--out result.json]
+//        [--runs 10] [--warmup 1] [--commands list,view] [--braid 0150] [--pr 456] [--out result.json]
 //        [--slow-after 20] [--slow-runs 5] [--timeout 900] [--max-cpu 100] [--wait-quiet <cpu%>,<minutes>] [--isolate-home] [--seed-order 1]
 //   node scripts/measure-braid.mjs table <result.json> [--threshold 10] [--bound 5]
 //   node scripts/measure-braid.mjs compare <before.json> <after.json> [--threshold 10] [--bound 5]
@@ -44,8 +44,9 @@ export function verdict(a, b, noise, { threshold = 0.1, bound = 0.05 } = {}) {
   const beyondNoise = noise === undefined || rel > noise;
   const mark = a.n >= 5 && b.n >= 5 ? "" : " (indicative: under 5 runs)";
   if (apart && beyondNoise && rel > threshold) return { word: (ratio < 1 ? "faster" : "slower") + mark, ratio, why: `ranges apart, ${(rel * 100).toFixed(0)}% > threshold ${threshold * 100}%${noise === undefined ? ", no A/A run" : ` and A/A ${(noise * 100).toFixed(0)}%`}` };
-  const inside = (s) => s.min >= a.median * (1 - bound) && s.max <= a.median * (1 + bound);
-  if (inside(a) && inside(b)) return { word: "same" + mark, ratio, why: `all runs within ±${bound * 100}% of A's median` };
+  // Same: the medians differ by no more than the bound, so does the A/A noise (a build that differs from itself by more
+  // can't show a smaller difference), and the ranges overlap.
+  if (!apart && rel <= bound && (noise === undefined || noise <= bound)) return { word: "same" + mark, ratio, why: `medians within ${bound * 100}%, A/A ${noise === undefined ? "not run" : (noise * 100).toFixed(0) + "%"}, ranges overlap` };
   return { word: "can't decide", ratio, why: apart ? (beyondNoise ? `difference ${(rel * 100).toFixed(0)}% under threshold ${threshold * 100}%` : `inside the A/A noise ${(noise * 100).toFixed(0)}%`) : "ranges touch" };
 }
 
@@ -163,7 +164,7 @@ function run(o) {
     const slowRuns = Number(o["slow-runs"] ?? 5);
     const timeoutS = Number(o.timeout ?? 900);
     const maxCpu = Number(o["max-cpu"] ?? 100);
-    const commands = commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "540", only: o.commands === undefined ? undefined : o.commands.split(",") });
+    const commands = commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "456", only: o.commands === undefined ? undefined : o.commands.split(",") });
     const rand = rng(Number(o["seed-order"] ?? 1));
 
     const start = { cpuBusyPct: cpuBusy(), processes: processCounts(), freeDiskGb: freeDiskGb(os.tmpdir()), loadavg: os.loadavg() };
@@ -173,7 +174,7 @@ function run(o) {
       startedAt: new Date().toISOString(),
       host: { platform: process.platform, release: os.release(), cpus: os.cpus().length, node: process.version, git: git(repo, "--version") },
       repo: { path: o.flags.has("--fixture") ? `<generated fixture, scale ${o.scale ?? 1}, seed ${o.seed ?? 1}>` : repo, head: git(repo, "rev-parse", "HEAD"), branches: Object.fromEntries(git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", "refs/remotes/origin/main", "refs/remotes/origin/braid-inbox", "refs/remotes/origin/braid-requests").split("\n").filter(Boolean).map((l) => l.split(" "))) },
-      settings: { runs, warmup, slowAfterS: slowAfter / 1000, slowRuns, timeoutS, isolatedHome: isolate, threshold: Number(o.threshold ?? 0.1), bound: Number(o.bound ?? 0.05), braid: o.braid ?? "0150", pr: o.pr ?? "540" },
+      settings: { runs, warmup, slowAfterS: slowAfter / 1000, slowRuns, timeoutS, isolatedHome: isolate, threshold: Number(o.threshold ?? 0.1), bound: Number(o.bound ?? 0.05), braid: o.braid ?? "0150", pr: o.pr ?? "456" },
       builds: Object.fromEntries(builds.map((b) => [b.label, { cli: b.cli, version: runOnce(b.cli, ["--version"], repo, env, 60).stdout.trim(), commit: `${git(path.dirname(path.dirname(b.cli)), "rev-parse", "--short", "HEAD")}${git(path.dirname(path.dirname(b.cli)), "status", "--porcelain", "--", "src") === "" ? "" : "+uncommitted src"}` }])),
       readiness: { start, rounds: [] },
       order: [],

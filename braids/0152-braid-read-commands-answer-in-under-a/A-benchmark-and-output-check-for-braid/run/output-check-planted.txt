@@ -1,0 +1,18 @@
+old: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8\dist\cli.js
+new: C:\Users\exon\.braid\artifacts\braid\0152\work\planted\dist\cli.js
+repo: <generated fixture>
+
+IDENTICAL     --version (--version): 1 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     help (help): 78 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     limits (limits): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     decisions (decisions 0150): 3 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     check (check): 1 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     view (view 0150): 33 stdout lines, 0 stderr lines, exit 0
+DIFFERENT     autonomy (autonomy 0150): stdout line 1: "Preset: steady" | "Preset : steady"
+IDENTICAL     requests (requests): 12 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     facts (facts 456): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     status (status 0150): 10 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     inbox (inbox --no-fetch): 22 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     list (list): 161 stdout lines, 0 stderr lines, exit 0
+
+11 identical, 1 different, 0 can't decide. Normalisation rules that changed something: age (an age that grows between two runs (64d, 4d, 3m))

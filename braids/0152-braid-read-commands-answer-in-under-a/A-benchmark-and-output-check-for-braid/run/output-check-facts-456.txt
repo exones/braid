@@ -1,0 +1,7 @@
+old: C:\Users\exon\.braid\artifacts\braid\0152\work\base\dist\cli.js
+new: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8\dist\cli.js
+repo: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8
+
+IDENTICAL     facts (facts 456): 2 stdout lines, 0 stderr lines, exit 0
+
+1 identical, 0 different, 0 can't decide. Normalisation rules that changed something: none
