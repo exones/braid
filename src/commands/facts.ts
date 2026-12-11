@@ -159,7 +159,7 @@ function field(report: string, label: string): string | null {
 }
 
 export async function recapCommand(root: string, args: readonly string[], opts: { gh?: GhRunner } = {}): Promise<string> {
-  const m = args.length === 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(args[0] ?? "") : null;
+  const m = args.length === 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(args[0] ?? "") : null;
   if (m === null) {
     throw new UsageError("usage: braid recap <id>  (a braid or strand id like 0014 or 0014/D)");
   }

@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch, catBatchSync } from "./gitio.js";
+import { compareIds } from "./letters.js";
 import { currentFiles, currentFilesAsync, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { handleOf, pickWords, WORDS } from "./words.js";
@@ -1019,5 +1020,5 @@ export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly ki
       found.add(waiter);
     }
   }
-  return [...found].sort();
+  return [...found].sort(compareIds);
 }

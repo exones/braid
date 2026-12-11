@@ -30,7 +30,7 @@ export interface Brief {
 
 /** `0002` for a braid, `0002/A` for a strand. */
 export const BRAID_ID = /^\d{4}$/;
-export const STRAND_ID = /^\d{4}\/[A-Z]$/;
+export const STRAND_ID = /^\d{4}\/[A-Z]{1,2}$/;
 
 const KEYS = new Set(["id", "title", "status", "labels", "dependencies", "related", "order", "delivery", "autonomy"]);
 
