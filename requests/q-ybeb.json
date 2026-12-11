@@ -1,0 +1,23 @@
+{
+  "code": "q-ybeb",
+  "item": "0150",
+  "kind": "review",
+  "text": "review PR #540 at 1a25bb5",
+  "context": "Project braid (the braid CLI and board), programme autonomous-dev-machine, fast lane. Story 0150: one unreadable brief no longer blanks a whole project on the board. Before, one strand brief with an unknown status made the board serve no braids at all for that project. Now the board reads every braid and strand it can, and shows each one it can't read as a Needs You card that names the file and the reason and says to run braid check. The \"not ready\" banner still lists the errors. braid check, list and status stay strict. PR 540 into main is ready to merge: an independent review found nothing blocking, and CI is green on both Ubuntu and Windows at the reviewed head. Not checked live. Merging into main is the user's call.",
+  "words": "wooden guitar",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aa22a2692-3058-4306-abde-74069ba3704a%3Adelegate-task%3A631934e4-c069-4851-8f50-0743fcd2879b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:540",
+  "pr": 540,
+  "head": "1a25bb5960cdf1951e5a6b049290aae5e2ef68a6",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T10:52:06.183Z",
+      "by": "coordinator"
+    }
+  ]
+}
