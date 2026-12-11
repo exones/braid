@@ -19,6 +19,22 @@ export const READ_COMMANDS = [
   { name: "list", args: ["list"] },
 ];
 
+// Commands that fail or refuse, for the output check only (never timed or budgeted): a build that loads each command's module
+// lazily (0152/B) must still print the same words and exit with the same code for them.
+export const EDGE_COMMANDS = [
+  { name: "unknown-command", args: ["nope"] },
+  { name: "--help", args: ["--help"] },
+  { name: "no-arguments", args: [] },
+  { name: "view-missing", args: ["view", "9999"] },
+  { name: "view-bad-id", args: ["view", "x"] },
+  { name: "check-bad-argument", args: ["check", "--nope"] },
+  { name: "list-bad-argument", args: ["list", "--nope"] },
+  { name: "limits-bad-argument", args: ["limits", "--nope"] },
+  { name: "decisions-missing", args: ["decisions", "9999"] },
+  { name: "board-help", args: ["board", "--help"] },
+  { name: "pr-usage", args: ["pr"] },
+];
+
 /** The commands with their placeholders filled; `only` (a list of names) narrows them. */
 export function commandsFor({ braid = "0150", pr = "456", only } = {}) {
   return READ_COMMANDS.filter((c) => only === undefined || only.length === 0 || only.includes(c.name)).map((c) => ({

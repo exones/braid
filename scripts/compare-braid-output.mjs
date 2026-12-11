@@ -13,7 +13,7 @@ import { mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { commandsFor, NORMALISE_RULES } from "./braid-commands.mjs";
+import { commandsFor, EDGE_COMMANDS, NORMALISE_RULES } from "./braid-commands.mjs";
 import { makeFixture } from "./make-braid-fixture.mjs";
 import { runEnv, runOnce } from "./measure-braid.mjs";
 
@@ -116,7 +116,10 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     const used = new Set();
     const counts = { identical: 0, different: 0, "can't decide": 0 };
     process.stdout.write(`old: ${o.old}\nnew: ${o.new}\nrepo: ${o.flags.has("--fixture") ? "<generated fixture>" : repo}\n\n`);
-    for (const c of commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "456", only: o.commands === undefined ? undefined : o.commands.split(",") })) {
+    const only = o.commands === undefined ? undefined : o.commands.split(",");
+    // The failing and refusing commands too, unless `--commands` names the ones to run.
+    const edges = EDGE_COMMANDS.filter((c) => only === undefined || only.includes(c.name));
+    for (const c of [...commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "456", only }), ...edges]) {
       const readsOld = [runOnce(o.old, c.args, repo, env, timeoutS)];
       const readNew = runOnce(o.new, c.args, repo, env, timeoutS);
       if (twice) readsOld.push(runOnce(o.old, c.args, repo, env, timeoutS));

@@ -5,7 +5,7 @@ import { deleteBaseline, readBaselines, saveBaseline, type Baseline } from "../t
 import { compare, type Comparison, type MetricVerdict, type Side, type Unit } from "../trace/compare.js";
 import type { ItemFact } from "../trace/metrics.js";
 import { openReadOnly } from "../trace/stats.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { loadItemFacts } from "./stats-metrics.js";
 import { day, k, table } from "./stats-format.js";
 

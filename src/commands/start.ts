@@ -14,7 +14,7 @@ import { userSees } from "../board/pm.js";
 import type { T3 } from "../board/t3.js";
 import { normPath, repoNameOf, workFolder, worktreesDir } from "../braids/worktrees.js";
 import { agentsDir } from "../braids/worktree-folders.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { notReady, read, type Sources, type World } from "./coordinate.js";
 
 /** Starting an item answers what it waited for. */

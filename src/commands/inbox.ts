@@ -5,7 +5,7 @@ import { now } from "../braids/logs.js";
 import { age } from "../braids/requests.js";
 import { readInbox, writeInbox, INBOX_BRANCH, REMOTE, type FetchResult } from "../inbox/branch.js";
 import { entryPath, ENTRY_ID, formatEntry, KINDS, newEntryId, type Entry, type EntryKind } from "../inbox/entries.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { find, parse } from "./edit.js";
 import { input } from "./logs.js";
 import { SWEEP_VERBS, sweepCommand } from "./sweep.js";

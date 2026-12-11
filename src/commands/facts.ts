@@ -5,7 +5,7 @@ import { openCounts, SWEEP_DUE } from "../inbox/branch.js";
 import { decidedEntries } from "../braids/decided.js";
 import { answeredRows, loadRecord } from "../braids/requests.js";
 import { LOG_FILE } from "../braids/store.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
 import { checksProblem, git, must, view, type PrView } from "./done.js";
 import { readMergeGate } from "./mergegate.js";

@@ -17,7 +17,7 @@ import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { readT3, runT3, type T3, type T3Runner } from "../board/t3.js";
 import { FormatError } from "../braids/frontmatter.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export interface Sources {
   readonly gh?: GhRunner;

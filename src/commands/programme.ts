@@ -5,8 +5,8 @@ import type { BoardData } from "../board/model.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { REQUESTS } from "../braids/requests.js";
 import { readPlansSync } from "../board/plans.js";
-import { UsageError } from "./braids.js";
-import { parse, str } from "./edit.js";
+import { UsageError } from "./usage-error.js";
+import { parse, str } from "./args.js";
 
 const USAGE = "usage: braid programme close <slug> [--by user|pm] [--thread <id>]  (records that the programme is closed: who and when, on the request record; answers the PM's open close question when there is one)";
 

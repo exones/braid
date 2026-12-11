@@ -3,8 +3,8 @@
 // See docs/braids-format.md, "The inbox".
 import { writeInbox, INBOX_BRANCH, REMOTE, type InboxView } from "../inbox/branch.js";
 import { ENTRY_ID, entryPath, formatEntry, isProblem, KINDS, parseEntry, type Entry, type EntryFields } from "../inbox/entries.js";
-import { UsageError } from "./braids.js";
-import { parse } from "./edit.js";
+import { UsageError } from "./usage-error.js";
+import { parse } from "./args.js";
 import type { Said } from "./inbox.js";
 
 export const SWEEP_VERBS = ["take", "pass", "drop", "reopen"] as const;

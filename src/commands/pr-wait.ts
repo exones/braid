@@ -4,9 +4,9 @@
 // check finished), 2 no answer (closed or merged PR, `gh` error, a `ci` check that never reported within 5
 // minutes), 3 still running at the timeout, 4 the PR's head moved away from the one waited on.
 import { runGh, type GhRunner } from "../board/github.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { ciChecks } from "./coordinate.js";
-import { parse, str } from "./edit.js";
+import { parse, str } from "./args.js";
 
 const POLL_MS = 15_000;
 /** How long a check named in `ci` may stay unreported before the wait gives up on it. */
