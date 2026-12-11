@@ -24,11 +24,11 @@ After this story, a command about one braid or strand (`status <id>`, `view`, `l
 
 ## Completion
 
-- [ ] `status`, `launch`, `ask`, `accept` and `start` on a readable braid work in a project where another braid's strands can't be read, with one warning line
+- [x] `status`, `launch`, `ask`, `accept` and `start` on a readable braid work in a project where another braid's strands can't be read, with one warning line
   Proof: CLI tests on a fixture (a braid with an In Review strand, another readable braid), failing on the old code.
-- [ ] A command on the unreadable item itself still fails with the reason; `braid check` still fails
+- [x] A command on the unreadable item itself still fails with the reason; `braid check` still fails
   Proof: tests on both.
-- [ ] Docs and decisions say so
+- [x] Docs and decisions say so
   Proof: the diff of the docs and `docs/decisions.md` in the PR.
-- [ ] report.md written: what changed, Verified, Assumed or not checked
+- [x] report.md written: what changed, Verified, Assumed or not checked
   Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.

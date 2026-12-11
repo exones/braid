@@ -248,6 +248,11 @@ export function loadTree(tree: Tree, skipped?: FormatError[], keep = false, stri
 
 const warned = new Set<string>();
 
+/** Forgets which warnings were printed (tests that run several commands in one process). */
+export function resetUnreadableWarnings(): void {
+  warned.clear();
+}
+
 /** One warning line on stderr (once per process and list) for the items a command went on without. */
 export function warnUnreadable(errors: readonly FormatError[]): void {
   if (errors.length === 0) {

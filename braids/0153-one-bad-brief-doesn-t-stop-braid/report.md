@@ -20,8 +20,8 @@
 
 ## Verified
 
-- New `test/unreadable-other-items.test.ts`: status and start on a readable braid work beside a braid with an `In Review` strand, with the stderr warning; start of the unreadable strand and a status of a braid with broken front matter still fail or report; `braid check` still reports the file. Run: `node --test test/unreadable-other-items.test.ts`, 2 pass.
-- Gate: `npm run verify` exit 0, 1371 tests, 1370 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
+- `test/unreadable-other-items.test.ts`, 5 tests, `node --test test/unreadable-other-items.test.ts`: all pass. (1) `status` and `start` of a readable braid beside an `In Review` strand work, with the one warning, and `braid check` still reports it; (2) `start`, `launch`, `edit`, `view` and `accept --merge` on the unreadable strand fail with its reason; (3) `autonomy`, `view`, `edit` and `status` on a braid whose own brief is unreadable fail or report the reason; (4) an item unreadable in the working tree is not read from a readable branch copy (`view`, `autonomy`); (5) `launch --role worker`, `ask` and `accept` of a readable braid go on with the one warning. Tests 1 and 5 fail on `origin/main`'s source (checked by building it); 2 to 4 pass there too, since the old strict loader also refused, and they pin that the new loader still does.
+- Gate: `npm run verify` exit 0, 1372 tests, 1371 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
 
 ## Assumed or not checked
 

@@ -15,6 +15,8 @@ const { viewItem } = (await load("../../dist/commands/braids.js")) as { viewItem
 const { autonomyCommand } = (await load("../../dist/commands/autonomy.js")) as { autonomyCommand: (root: string, args: string[]) => string };
 const { launchCommand } = (await load("../../dist/commands/launch.js")) as { launchCommand: (root: string, args: string[], opts: object) => Promise<unknown> };
 const { acceptCommand } = (await load("../../dist/commands/done.js")) as { acceptCommand: (root: string, args: string[], opts: object) => Promise<string> };
+const { askCommand } = (await load("../../dist/commands/requests.js")) as { askCommand: (root: string, args: string[], opts: object) => string };
+const { resetUnreadableWarnings } = (await load("../../dist/braids/store.js")) as { resetUnreadableWarnings: () => void };
 const { checkBraids } = (await load("../../dist/braids/check.js")) as { checkBraids: (root: string) => { errors: string[] } };
 
 const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: bad ${id}\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
@@ -29,6 +31,7 @@ function badBraid(root: string, self = false): void {
 }
 
 async function quietly<T>(body: () => Promise<T> | T): Promise<{ result: T; stderr: string }> {
+  resetUnreadableWarnings();
   const write = process.stderr.write.bind(process.stderr);
   let stderr = "";
   process.stderr.write = ((chunk: string | Uint8Array) => ((stderr += String(chunk)), true)) as typeof process.stderr.write;
@@ -88,4 +91,20 @@ test("an item unreadable in the working tree is not read from a branch copy", as
     assert.throws(() => viewItem(r.root, "0002"), REASON);
     assert.throws(() => autonomyCommand(r.root, ["0002"]), REASON);
   });
+});
+
+test("launch, ask and accept of a readable braid go on beside an unreadable strand, with the one warning", async () => {
+  const r = repo();
+  badBraid(r.root);
+  process.env.BRAID_WORKTREES_DIR = r.wt;
+  const warning = /warning: 1 item can't be read .*0002-bad\/A-strand.*run braid check/;
+  const launched = await quietly(() => launchCommand(r.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:aaaaaaaa11111111", "--child", "mcp:launch:bbbbbbbb22222222"], { src: src() }));
+  assert.match(launched.stderr, warning);
+  assert.match(JSON.stringify(launched.result), /0001\/B/);
+  const asked = await quietly(() => askCommand(r.root, ["--context", "Why.", "0001/B", "Which name?", "--thread", "mcp:launch:bbbbbbbb22222222"], {}));
+  assert.match(asked.stderr, warning);
+  assert.match(asked.result, /0001\/B: question request opened/);
+  const accepted = await quietly(() => acceptCommand(r.root, ["0001/B"], src()).then(() => "accepted", (e: Error) => e.message));
+  assert.match(accepted.stderr, warning);
+  assert.doesNotMatch(String(accepted.result), /status must be one of|0002/, "refused, if at all, for a reason of its own");
 });
