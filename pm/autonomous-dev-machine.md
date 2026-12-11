@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-11 · 0151 sprinter running (strand ids past Z) · 0152/A (benchmark) in work · rest held"
+digest: "2026-12-11 · 0151 ready (#542), live check running · 0152/A (benchmark) in work · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -317,6 +317,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-11: 0152 plan (8 strands A–H: benchmark, startup, batched git reads, history reads, GitHub batched with a 30 s cache and --fresh, writing commands and clean, board cache as an outline decided after F, docs) forwarded to the user (funny-parrot-6rsm); the user approved it (A). The coordinator merges its planning PR and starts 0152/A.
 - 2026-12-11: 0152 planning PR #541 merged into its braid branch (24946e6), braid In Progress; worker for 0152/A (benchmark) launched. C and D wait for 0151.
 - 2026-12-11: on the user's word: GitHub's Automatically delete head branches turned on for braid's repository; 91 remote branches fully merged into main deleted (none with an open PR; main, braid-requests, braid-inbox, pm/* kept); 25 heads left. The SFIL PM asked to do the same in everix4 (setting already on there, about 6 merged). The braid check warning is an inbox idea, for P18 (braid init) or a fast lane on the user's go.
+- 2026-12-11: 0151 ready: #542 at 2a7add6a (one blocking review round fixed: a static dist import broke CI, three plain-text sorts; CI green). Handover tall-otter-0pws. PM live check launched (fixture to ZZ, board, read-only everix4 copy on 0046). The user asked for a scout every 3 days on orchestration and agent news: scheduled (first run 2026-12-14). Idea sb4l: audit and trim the skills (Unhobbling agent harnesses).
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
