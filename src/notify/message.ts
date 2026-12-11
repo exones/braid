@@ -38,6 +38,7 @@ export const TAGS: Readonly<Record<Need["kind"] | "done", string>> = {
   stalled: "hourglass",
   limit: "scales",
   "long turn": "stopwatch",
+  unreadable: "warning",
   review: "eyes",
   done: "white_check_mark",
 };

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseBrief, type Brief } from "./brief.js";
-import { FormatError } from "./frontmatter.js";
+import { FormatError, parseFrontMatter } from "./frontmatter.js";
 
 export const BRAID_FOLDER = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const STRAND_FOLDER = /^([A-Z])-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -61,6 +61,8 @@ export interface Item {
   readonly hasReport: boolean;
   /** Log file names, sorted. */
   readonly logs: readonly string[];
+  /** Set on an item the board kept though its brief can't be read (`loadTree` with `keep`): the error's file and message. Its `brief` is a stand-in: only `id` and `title` are read from the file. */
+  readonly unreadable?: { readonly file: string; readonly reason: string };
 }
 
 export interface Strand extends Item {
@@ -105,6 +107,39 @@ export function loadItem(tree: Tree, dir: string, id: string): Item {
   };
 }
 
+/** The title the front matter gives, read as far as it goes (a broken later line doesn't hide it); null when it gives none. */
+function titleOf(text: string | null, file: string): string | null {
+  if (text === null) {
+    return null;
+  }
+  try {
+    const title = parseFrontMatter(text, file).fields.get("title");
+    if (typeof title === "string" && title !== "") {
+      return title;
+    }
+  } catch {
+    // Read line by line below.
+  }
+  const head = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = head.indexOf("---", 1);
+  if (head[0] !== "---") {
+    return null;
+  }
+  const line = head.slice(1, end === -1 ? undefined : end).find((l) => /^title:\s*\S/.test(l));
+  const raw = line?.replace(/^title:\s*/, "").trim() ?? "";
+  const quoted = /^(["'])(.*)\1$/.exec(raw);
+  const title = quoted?.[2] ?? raw;
+  return title === "" ? null : title;
+}
+
+/** An item the board keeps though its brief can't be read: its id from the folder, its title from the front matter when that gives one, else the folder name. */
+function unreadableItem(tree: Tree, dir: string, id: string, error: FormatError): Item {
+  const files = tree.list(dir).filter((e) => !e.isDir).map((e) => e.name);
+  const folder = dir.slice(dir.lastIndexOf("/") + 1);
+  const brief: Brief = { id, title: titleOf(tree.read(`${dir}/brief.md`), `${dir}/brief.md`) ?? folder, status: "To Do", labels: [], dependencies: [], related: [], order: null, delivery: null, autonomy: null, body: "", sections: [] };
+  return { brief, source: tree.source, folder: dir, hasReport: files.includes("report.md"), logs: files.filter((entry) => LOG_FILE.test(entry)).sort(), unreadable: { file: error.file, reason: error.message } };
+}
+
 export function byRunOrder(a: Strand, b: Strand): number {
   const oa = a.brief.order ?? Number.POSITIVE_INFINITY;
   const ob = b.brief.order ?? Number.POSITIVE_INFINITY;
@@ -114,9 +149,22 @@ export function byRunOrder(a: Strand, b: Strand): number {
   return a.letter < b.letter ? -1 : a.letter > b.letter ? 1 : 0;
 }
 
+/** `loadItem`, or with the item's stand-in when its brief can't be read (the error is added to `skipped`; another error still throws). */
+function kept(tree: Tree, dir: string, id: string, skipped: FormatError[]): Item {
+  try {
+    return loadItem(tree, dir, id);
+  } catch (error) {
+    if (!(error instanceof FormatError)) {
+      throw error;
+    }
+    skipped.push(error);
+    return unreadableItem(tree, dir, id, error);
+  }
+}
+
 /** Loads the braid in folder `dir` (like `braids/0002-x`) with its strands. */
-export function loadBraid(tree: Tree, dir: string, number: string, skipped?: FormatError[]): Braid {
-  const item = loadItem(tree, dir, number);
+export function loadBraid(tree: Tree, dir: string, number: string, skipped?: FormatError[], keep = false): Braid {
+  const item = keep && skipped !== undefined ? kept(tree, dir, number, skipped) : loadItem(tree, dir, number);
   const strands: Strand[] = [];
   const seen = new Map<string, string>();
   for (const entry of tree.list(dir)) {
@@ -133,6 +181,10 @@ export function loadBraid(tree: Tree, dir: string, number: string, skipped?: For
     seen.set(letter, entry.name);
     if (skipped === undefined) {
       strands.push({ ...loadItem(tree, path, `${number}/${letter}`), letter });
+      continue;
+    }
+    if (keep) {
+      strands.push({ ...kept(tree, path, `${number}/${letter}`, skipped), letter });
       continue;
     }
     // Lenient: a strand that can't be read leaves out that strand only.
@@ -152,8 +204,10 @@ export function loadBraid(tree: Tree, dir: string, number: string, skipped?: For
 /**
  * Loads every braid under `braids/` of `tree`, sorted by number. No folder means no braids. With `skipped`, a braid or strand
  * that throws a `FormatError` is left out and its error is added to the list (the smallest unit that fails); other errors still throw.
+ * With `keep` too (the board), an item whose brief.md can't be read stays, as a stand-in with `unreadable` set (its strands are read as far
+ * as they go); a folder name that isn't `<4 digits>-<slug>` or a number or letter used twice is still left out.
  */
-export function loadTree(tree: Tree, skipped?: FormatError[]): Braid[] {
+export function loadTree(tree: Tree, skipped?: FormatError[], keep = false): Braid[] {
   const braids: Braid[] = [];
   const seen = new Map<string, string>();
   for (const entry of tree.list("braids")) {
@@ -172,7 +226,7 @@ export function loadTree(tree: Tree, skipped?: FormatError[]): Braid[] {
         throw new FormatError(path, `braid number ${number} is also used by ${other}`);
       }
       seen.set(number, entry.name);
-      braids.push(loadBraid(tree, path, number, skipped));
+      braids.push(loadBraid(tree, path, number, skipped, keep));
     } catch (error) {
       if (skipped === undefined || !(error instanceof FormatError)) {
         throw error;

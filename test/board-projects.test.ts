@@ -467,7 +467,9 @@ test("the demo serves four projects, one of them not ready and one whose read fa
   assert.ok(all.body.braids.some((c) => c.project === "mail"), "the last good snapshot's cards still show");
   const notes = all.body.projects.find((p) => p.name === "notes");
   assert.ok((notes?.problems.length ?? 0) > 0, "notes isn't ready");
-  assert.deepEqual(all.body.projects.find((p) => p.name === "api")?.problems, []);
+  // 0150: api has a strand braid can't read; the note lists the error and the rest of its cards are read.
+  assert.deepEqual(all.body.projects.find((p) => p.name === "api")?.problems.map((p) => p.key), ["check"]);
+  assert.equal((all.body.braids.find((c) => c.project === "api" && c.id === "0003") as unknown as { strands: { id: string; reason: string }[] }).strands.find((s) => s.id === "0003/A")?.reason, "unreadable");
 });
 
 test("a roster that can't be read while the board runs keeps the projects as they were", async () => {

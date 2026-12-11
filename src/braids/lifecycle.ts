@@ -202,7 +202,7 @@ export function goalMerged(pr: PullRequest | null, strands: readonly { readonly 
 
 /** The statuses of a braid and its strands, by item id (`0075`, `0075/A`), from the record, the PRs and the stored statuses. */
 export function braidStatuses(
-  braid: { readonly number: string; readonly brief: { readonly status: Status }; readonly strands: readonly { readonly letter: string; readonly brief: { readonly status: Status } }[] },
+  braid: { readonly number: string; readonly unreadable?: unknown; readonly brief: { readonly status: Status }; readonly strands: readonly { readonly letter: string; readonly unreadable?: unknown; readonly brief: { readonly status: Status } }[] },
   life: ReadonlyMap<string, Lifecycle>,
   prs: ReadonlyMap<string, PullRequest>,
   reviews: ReadonlySet<string> = new Set(),
@@ -211,19 +211,20 @@ export function braidStatuses(
   const strands = braid.strands.map((s) => {
     const id = `${braid.number}/${s.letter}`;
     const pr = prs.get(id) ?? null;
-    const st = statusOf(s.brief.status, life.get(id), pr, reviews.has(id));
+    // A stand-in for a brief braid can't read (`Item.unreadable`) keeps its stored value: no record or PR makes it Done.
+    const st = s.unreadable === undefined ? statusOf(s.brief.status, life.get(id), pr, reviews.has(id)) : { status: s.brief.status, accepted: null };
     out.set(id, st);
     return { status: st.status, pr };
   });
   const own = prs.get(braid.number) ?? null;
   // A braid's merge counts only when its strands were Done by then; otherwise it is read without that PR.
   const counted = braid.strands.length === 0 || own?.state !== "merged" || goalMerged(own, strands) ? own : null;
-  out.set(braid.number, statusOf(braid.brief.status, life.get(braid.number), counted, reviews.has(braid.number)));
+  out.set(braid.number, braid.unreadable === undefined ? statusOf(braid.brief.status, life.get(braid.number), counted, reviews.has(braid.number)) : { status: braid.brief.status, accepted: null });
   return out;
 }
 
 /** A braid with each item's `brief.status` replaced by what it reads as (`braidStatuses`); the rest unchanged. */
-export function withStatuses<B extends { readonly number: string; readonly brief: { readonly status: Status }; readonly strands: readonly { readonly letter: string; readonly brief: { readonly status: Status } }[] }>(
+export function withStatuses<B extends { readonly number: string; readonly unreadable?: unknown; readonly brief: { readonly status: Status }; readonly strands: readonly { readonly letter: string; readonly unreadable?: unknown; readonly brief: { readonly status: Status } }[] }>(
   braid: B,
   life: ReadonlyMap<string, Lifecycle>,
   prs: ReadonlyMap<string, PullRequest>,
