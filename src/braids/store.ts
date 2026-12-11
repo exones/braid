@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { compareLetters } from "./letters.js";
 import { dirname, join, resolve } from "node:path";
 import { parseBrief, type Brief } from "./brief.js";
 import { FormatError, parseFrontMatter } from "./frontmatter.js";
 
 export const BRAID_FOLDER = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const STRAND_FOLDER = /^([A-Z])-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const STRAND_FOLDER = /^([A-Z]{1,2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const LOG_FILE = /^log-(\d{4}-\d{2}-\d{2})-([A-Za-z0-9]{8}|user|import)\.md$/;
 
 /** Where an item was read from: a branch at a commit. Null means the working tree. */
@@ -146,7 +147,7 @@ export function byRunOrder(a: Strand, b: Strand): number {
   if (oa !== ob) {
     return oa < ob ? -1 : 1;
   }
-  return a.letter < b.letter ? -1 : a.letter > b.letter ? 1 : 0;
+  return compareLetters(a.letter, b.letter);
 }
 
 /** `loadItem`, or with the item's stand-in when its brief can't be read (the error is added to `skipped`; another error still throws). */

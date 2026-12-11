@@ -4,6 +4,7 @@
 // A push carries only the repo, item id, lane, title, need line, what it blocks, tag, priority and thread link (a forwarded
 // merge also its short head and the PM's note):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
+import { compareIds } from "../braids/letters.js";
 import type { BoardData, Lane, Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
 import type { LongTurn } from "../board/long.js";
@@ -165,7 +166,7 @@ function needPush(repo: string, id: string, title: string, lane: Lane, need: Nee
  */
 function mergesPush(repo: string, pm: string, items: readonly Forward[], link: string | null): Push {
   const thread = clickOf(link);
-  const sorted = [...items].sort((a, b) => a.id.localeCompare(b.id));
+  const sorted = [...items].sort((a, b) => compareIds(a.id, b.id));
   const merge = (f: Forward): string =>
     lines(
       coded(f.need, `${f.id} ${f.title}`),

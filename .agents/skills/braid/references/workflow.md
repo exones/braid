@@ -11,7 +11,7 @@ How work is organized in a project that uses braid: what an item is, who writes 
 - An `Outline` holds only the goal, what works at the end, strand titles and open questions. It is never started as it is: the coordinator details it into a full brief when its turn comes.
 - Run order is `order`, then dependencies.
 - Docs: `docs.update` in `BRAID.md` decides who keeps the project's docs true, with the docs Completion box and a last **docs strand** in every goal that updates them as a whole (it doesn't count toward the two strands: one work strand is a story whose brief carries the docs box): `strand` (every item's PR), `braid` (the default: a story's PR and the docs strand), `both`, or `on-demand` (neither). Details: the skill, "Plan" step 5.
-- A dropped strand gets a log entry on its braid saying why, and its folder is removed; its letter is never reused.
+- A dropped strand gets a log entry on its braid saying why, and its folder is removed; its letter is never reused. Strand letters run `A` to `Z`, then `AA` to `ZZ` (shorter first, then alphabetical); each strand takes the letter after the highest one taken, and `braid strand new` refuses after `ZZ`.
 
 ## One writer per branch
 

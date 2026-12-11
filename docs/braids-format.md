@@ -23,7 +23,7 @@ braids/
 ```
 
 - A braid folder is `<number>-<slug>`: four digits, then a slug of lowercase letters, digits and single hyphens. Each number is used once.
-- A strand folder sits inside its braid and is `<letter>-<slug>`: one capital letter, then a slug. A letter never changes once given; the run order is the `order` field.
+- A strand folder sits inside its braid and is `<letter>-<slug>`: a capital letter, then a slug. The letters run `A` to `Z`, then `AA` to `ZZ` (shorter first, then alphabetical: `Z` before `AA`); `braid strand new` refuses after `ZZ`. A letter never changes once given and a free letter in a gap is never reused; the run order is the `order` field.
 - Every braid and strand folder needs a `brief.md`. `report.md` and `handoffs/` are optional.
 - Log files are named `log-<YYYY-MM-DD>-<thread>.md`: the date the log was started and the first 8 letters or digits of the thread id (after its last `:`), `user` when there is no thread, or `import` for the notes `braid import-backlog` carried over.
 - `temp/` folders are ignored by Git (`braids/**/temp/` in `.gitignore`) and by braid. Other files, and folders that don't match these names, are ignored inside a braid. Directly under `braids/`, every folder must be a braid folder; files there are ignored.

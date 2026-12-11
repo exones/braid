@@ -80,7 +80,7 @@ export function eventKindOf(argv: readonly string[]): string | null {
 /** The item a command names: its first argument that reads as a braid (`0132`) or strand (`0132/D`) id. */
 export function itemOfArgs(argv: readonly string[]): { braid: string | null; strand: string | null } {
   for (const a of argv.slice(1)) {
-    const m = /^(\d{4})(?:\/([A-Z]))?$/.exec(a);
+    const m = /^(\d{4})(?:\/([A-Z]{1,2}))?$/.exec(a);
     if (m !== null) {
       return { braid: m[1] ?? null, strand: m[2] ?? null };
     }
@@ -152,7 +152,7 @@ export function requestItemOf(root: string, argv: readonly string[]): { braid: s
     for (const name of argv.slice(1).filter((a) => !a.startsWith("-"))) {
       const found = resolveName(name, requests);
       if (found !== null && "one" in found) {
-        const m = /^(\d{4})(?:\/([A-Z]))?$/.exec(found.one.id);
+        const m = /^(\d{4})(?:\/([A-Z]{1,2}))?$/.exec(found.one.id);
         return m === null ? null : { braid: m[1] ?? null, strand: m[2] ?? null };
       }
     }

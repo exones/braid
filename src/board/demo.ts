@@ -43,6 +43,8 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0007-sample-import/A-parser/brief.md": brief("0007/A", "Parser", "To Do", "order: 1\n"),
   "braids/0007-sample-import/B-mapper/brief.md": brief("0007/B", "Mapper", "To Do", "order: 2\n"),
   "braids/0007-sample-import/C-report/brief.md": brief("0007/C", "Report", "To Do", "order: 3\n"),
+  // A strand past Z (0151): ids go A to Z, then AA to ZZ.
+  "braids/0007-sample-import/AA-notes/brief.md": brief("0007/AA", "Import notes", "To Do", "order: 4\n"),
   "braids/0008-sample-mail/brief.md": brief("0008", "Sample mail", "Done", "labels:\n  - tier:S\n"),
   "braids/0008-sample-mail/A-send/brief.md": brief("0008/A", "Send mail", "Done"),
   "braids/0008-sample-mail/A-send/report.md": "# Report\n\nSample report text.\n",
