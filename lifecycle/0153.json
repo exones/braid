@@ -1,0 +1,11 @@
+{
+  "id": "0153",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-11T15:27:46.247Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aa7be12a5-b5ac-4136-ba31-5e401f881cba%3Adelegate-task%3A771d7da5-437e-4ed6-977c-7f1698a9bcef",
+      "branch": "braid/0153-one-bad-brief-doesn-t-stop-braid"
+    }
+  ]
+}
