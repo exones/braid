@@ -170,6 +170,9 @@ function prefetchTreeListings(root: string, commits: readonly string[]): void {
     }
     current.push(`${m[1]} ${m[1] === "040000" ? "tree" : "blob"} ${m[2]}\t${tokens[++i] ?? ""}`);
   }
+  if (r.stdout !== "" && lists.size === 0) {
+    return; // output that parsed to nothing: leave the commits uncached, `folders` reads them one by one
+  }
   wanted.forEach((commit, i) => {
     trees.set(commit, parseTree((lists.get(treeIds[i] ?? "") ?? []).join("\0")));
   });

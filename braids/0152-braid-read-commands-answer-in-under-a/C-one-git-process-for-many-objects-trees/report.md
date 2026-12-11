@@ -30,7 +30,18 @@ Times, median (minâ€“max), A and A' are the same base build (A/A), B the change;
 | fixture, `autonomy` (7) | 3.45 s | 2.66 s | 3.13 s | can't decide (A/A 0.77) |
 | fixture, `requests` (7) | 5.19 s | 6.34 s | 3.91 s | can't decide (0.75, A/A 1.22) |
 
-Not every command is under 1 s: **box 2 is not met**. `inbox` is (0.5 s on both). `list` is 4.0 s here and 2.6 s on the fixture. A profile of the new build shows why: here 4.3 of 4.9 s are spent waiting for child processes, mostly the one `gh pr list` (0152/E) and a git start of about 150 ms on this busy machine; on the fixture `list` and `check` spend about 1.2 s in `stat`/`existsSync`/`readdir`/`readFile` of the working tree's 450 braids, with no git process at all in `check`. The git batching can't remove those. The slow commands were measured with the build before the last edit to `braidAt` and the autonomy reader; their code paths don't use them (their process counts are the same, 7 and 4). The four quick commands were measured again on the final build.
+Where each command stands against 1 s (after medians, final build for check, view, autonomy, requests; the build before my last edit to `braidAt` and the autonomy reader for list and inbox, whose paths don't use them: same process counts, 7 and 4):
+
+| Command | This repo | Fixture | Over 1 s: cause |
+| --- | --- | --- | --- |
+| `inbox --no-fetch` | 0.53 s | 0.50 s | under 1 s |
+| `list` | 4.04 s | 2.56 s | here: `gh pr list` alone takes 2.3–3.3 s (measured, 5 runs, same arguments as braid's), the rest about 1 s is 7 git starts and the working-tree read (inferred: CPU profile, spawnSync 4.3 of 4.9 s); fixture: no GitHub remote, working-tree read of 450 braids about 1.2 s (profile) plus 7 git, the split unknown |
+| `check` | 2.46 s | 1.49 s | here: 13 git starts at about 150 ms each (inferred from the profile, 2.0 of 2.9 s in spawnSync); fixture: no git process at all, 1.2 s in stat/existsSync/readdir/readFile (profile) |
+| `view` | 3.83 s | 2.76 s | here: one `gh pr list` (2.3–3.3 s measured alone) plus 6 git (inferred); fixture: unknown (10 git and a `gh` call with no GitHub remote, not timed apart) |
+| `autonomy` | 1.63 s | 3.13 s | here: 7 git, unknown beyond that; fixture: unknown (12 git, working tree of 450 braids), not profiled |
+| `requests` | 13.4 s | 3.91 s | here: gh and a fetch/ls-remote against origin (inferred, not timed apart), 23 git; fixture: unknown (19 git, local origin) |
+
+The coordinator moved the under-1-s target out of this strand (brief, Completion): `gh` goes to 0152/E, the working-tree read and the remaining per-command time to a new strand. This strand delivers the process counts. The gh cause above is measured only for `gh pr list` alone; that braid's commands wait for it is `inferred:`.
 
 ## Validation
 
@@ -38,9 +49,9 @@ See Verified. Docs: `docs/development.md` (updated: new bullet "One process for 
 
 ## Open
 
-- Box 2 (under 1 s for all six commands) is not met; see above. What would: 0152/E for the `gh` call, and a cheaper working-tree read (see For later items).
+- The under-1-s target is no longer this strand's (moved by the coordinator, see the brief).
 - `requests` still reads `braid-requests` twice (two `for-each-ref`, `ls-tree`, `cat-file` groups); `status` still starts 71 processes (0152/D).
-- No review bots have commented yet (nothing posted before this report).
+- Review of 541d4535: no code defect; its suggestions are under For later items.
 
 ## Verified
 
@@ -52,10 +63,12 @@ See Verified. Docs: `docs/development.md` (updated: new bullet "One process for 
 - Missing object: `test/inbox.test.ts` "an inbox entry whose object is missing ...": passes on the new build and, with the CLI path pointed at the base build, on the base build; message `error: git cat-file failed: fatal: git cat-file <blob>: bad file`, exit 1.
 - Gate: `npm run verify`, `run/gate-final.txt`: exit 0, 1320 tests, 1320 pass, 0 fail, about 20 min. (A first run passed all 1320 too but exited 1 on the leak check, one `braid-projects-board-*` temp folder; `test/board-projects.test.ts` alone leaves none and the second full run was clean.)
 
+- Fix round: `npm run verify -- -Tests` process-budget, inbox, branches, autonomy, startup-modules after the `prefetchTreeListings` guard: 43 tests, 43 pass, docs-gate passed. `gh pr list --state all --limit 500 --json ...` alone, 5 runs here: 2.3–3.3 s (3252, 2587, 2292, 3263, 2514 ms).
+
 ## Assumed or not checked
 
-- inferred: the 0.5 s of `inbox` and the 4 s of `list` are the whole story of those commands: the cpu profile showed spawnSync dominating, and `gh pr list` as the long one is inferred from the same command being fast without it on the fixture (no GitHub remote), not timed alone.
-- assumed: git outside Windows behaves the same for `diff-tree --stdin` with tree ids (tested here with git 2.55 on Windows; the CI runs it on Ubuntu). An object format other than SHA-1 isn't handled: `prefetchTreeListings` uses the SHA-1 empty tree id and, if its output can't be read, falls back to one `ls-tree` per commit. inferred from the code, not tested with SHA-256.
+- inferred: that `gh pr list` is what the other commands wait for (it takes 2.3–3.3 s alone; not subtracted from their timings). The profile shows spawnSync dominating.
+- assumed: git outside Windows behaves the same for `diff-tree --stdin` with tree ids (tested here with git 2.55 on Windows; the CI runs it on Ubuntu). An object format other than SHA-1 isn't handled: `prefetchTreeListings` uses the SHA-1 empty tree id and, if its output can't be read (a failing call, or output that parses to nothing), falls back to one `ls-tree` per commit. inferred from the code, not tested with SHA-256.
 - not checked: the board's synchronous paths beyond the tests (they share these readers; the board tests pass).
 - timings of slow commands have 3 runs (indicative); the quick ones are mostly can't decide on a machine this busy.
 
@@ -68,5 +81,7 @@ See Verified. Docs: `docs/development.md` (updated: new bullet "One process for 
 For later items:
 - 0152/F or a new strand: the working-tree read of 450 braids takes about 1.2 s in stat/exists/readdir/readFile on Windows (`check` on the fixture has no git at all); one directory walk with its results reused would help every command.
 - `requests` reads `braid-requests` twice; one read would save 4 processes.
+- Fallback paths: tests for the `diff-tree` fallback (garbled output, a failing `rev-parse`) and for a batch that can't start; `prefetchTreeListings` is internal, so they need a hook or a fake git.
+- The directory path under `autonomy/`: the listing covers `autonomy/` and `BRAID.md` only; a read of `autonomy/<sub>/x.md` goes to `git show` by itself, and a reader of another directory uses the old `ls-tree`.
 
 Needs the user: none.
