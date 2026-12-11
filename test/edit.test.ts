@@ -311,7 +311,8 @@ test("a malformed brief stops edits with exit 2", () => {
   writeFileSync(join(root, "braids", "0001-one", "brief.md"), "---\nid: '0001'\ntitle: One\nstatus: Doing\n---\n");
   const r = braid(root, ["edit", "1", "--status", "Done"]);
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^error: braids\/0001-one\/brief\.md: line 4: status must be one of/);
+  // The unreadable item is the one edited: the command fails with its reason (after the one warning line about it, 0153).
+  assert.match(r.stderr, /^(warning: .*\n)?error: braids\/0001-one\/brief\.md: line 4: status must be one of/);
 });
 
 test("braid log creates and appends the thread file, stages it and never commits", () => {

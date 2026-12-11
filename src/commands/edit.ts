@@ -7,7 +7,7 @@ import { BRAID_ID, DELIVERY_MODES, STATUSES, type Delivery, type Status } from "
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/numbers.js";
-import { loadBraids, type Braid, type Item } from "../braids/store.js";
+import { assertReadable, loadBraids, type Braid, type Item } from "../braids/store.js";
 import { checkSectionText, setSection, slugify, writeBrief, type BriefFields } from "../braids/write.js";
 import { markNoChange } from "../trace/nochange.js";
 import { normaliseId, openBraidsLine, UsageError } from "./braids.js";
@@ -307,6 +307,7 @@ export function find(braids: readonly Braid[], raw: string | undefined, command:
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
+  assertReadable(braid);
   if (letter === undefined) {
     return { item: braid, strand: false };
   }
@@ -314,7 +315,7 @@ export function find(braids: readonly Braid[], raw: string | undefined, command:
   if (strand === undefined) {
     throw new UsageError(`no strand ${id}`);
   }
-  return { item: strand, strand: true };
+  return { item: assertReadable(strand), strand: true };
 }
 
 function fieldsOf(item: Item): BriefFields {
