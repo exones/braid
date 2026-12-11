@@ -1,0 +1,24 @@
+{
+  "code": "q-p2tq",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Leftover sweep due: 174 open leftovers. Plan a sweep story now, or after 0152 and 0153?",
+  "context": "Project: braid (agento), programme \"autonomous dev machine\".\nLeftovers are non-blocking review notes and small follow-ups that workers and reviewers record in the braid inbox. By the workflow rule a sweep is due once they pile up: a sweep story triages them (drop the stale ones, group the rest into small fixes) and ships the worthwhile ones.\nThe inbox now holds 174 open leftovers and no sweep is open or planned. The 0152 coordinator flagged it; it belongs at programme level, not in 0152.\nNow: 0153 (urgent fix, one bad brief no longer stops other braids' commands) and 0152 (braid read commands answer in under a second) are both in work, and both touch item loading.\nA: plan the sweep now (triage first; fixes that touch item loading wait for 0152 and 0153).\nB: plan it after 0152 and 0153 land, so it doesn't compete with them.",
+  "options": [
+    "A: Plan it now",
+    "B: After 0152 and 0153"
+  ],
+  "words": "yellow mitten",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T16:47:14.756Z",
+      "by": "pm"
+    }
+  ]
+}
