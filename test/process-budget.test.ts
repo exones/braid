@@ -28,13 +28,13 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   limits: { git: 0, gh: 0 },
   decisions: { git: 3, gh: 0 },
   check: { git: 0, gh: 0 },
-  view: { git: 15, gh: 1 },
-  autonomy: { git: 17, gh: 0 },
-  requests: { git: 32, gh: 1 },
+  view: { git: 10, gh: 1 },
+  autonomy: { git: 12, gh: 0 },
+  requests: { git: 19, gh: 1 },
   facts: { git: 0, gh: 1 },
-  status: { git: 84, gh: 1 },
-  inbox: { git: 78, gh: 0 },
-  list: { git: 81, gh: 1 },
+  status: { git: 71, gh: 1 },
+  inbox: { git: 4, gh: 0 },
+  list: { git: 7, gh: 1 },
 };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-budget-"));

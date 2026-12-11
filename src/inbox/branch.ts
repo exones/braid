@@ -3,7 +3,7 @@
 // offline kept local until the next write.
 import { GitError } from "../braids/numbers.js";
 import { catBatch, gitAsync } from "../braids/gitio.js";
-import { fetchBranch, fetchBranchAsync, filesAt, must, parseTree, reading, readingAsync, tips, tipsAsync, writeBranch, type BranchChange, type BranchSpec, type BranchView, type FetchResult, type WriteResult as BranchWrite } from "../braids/gitbranch.js";
+import { blobTexts, fetchBranch, fetchBranchAsync, filesAt, must, parseTree, reading, readingAsync, tips, tipsAsync, writeBranch, type BranchChange, type BranchSpec, type BranchView, type FetchResult, type WriteResult as BranchWrite } from "../braids/gitbranch.js";
 import { isProblem, parseEntry, type Entry, type Problem } from "./entries.js";
 
 export { REMOTE, type FetchResult } from "../braids/gitbranch.js";
@@ -51,8 +51,11 @@ export function readInboxAt(root: string, commit: string | null): Inbox {
   const times = created(root, commit);
   const entries: Entry[] = [];
   const problems: Problem[] = [];
-  for (const [path, blob] of filesAt(root, SPEC, commit)) {
-    const parsed = parseEntry(path, must(root, ["cat-file", "blob", blob]), times.get(path) ?? null);
+  const files = [...filesAt(root, SPEC, commit)];
+  // One `git cat-file --batch` for all entries, not a process each.
+  const texts = blobTexts(root, files.map(([, blob]) => blob));
+  for (const [i, [path]] of files.entries()) {
+    const parsed = parseEntry(path, texts[i] ?? "", times.get(path) ?? null);
     if (isProblem(parsed)) {
       problems.push(parsed);
     } else {

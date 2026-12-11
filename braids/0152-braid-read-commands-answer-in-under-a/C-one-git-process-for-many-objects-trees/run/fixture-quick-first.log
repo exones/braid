@@ -1,0 +1,17 @@
+round 1/6 (warm-up) done, 4 commands still running
+round 2/6 done, 4 commands still running
+round 3/6 done, 4 commands still running
+round 4/6 done, 4 commands still running
+round 5/6 done, 4 commands still running
+round 6/6 done, 4 commands still running
+repo: C:\Users\exon\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 5 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 48% busy, processes {"codex":2,"node":14,"claude":9,"pwsh":2,"git":7}, free disk 369 GB; CPU per round: 38 32 39 33 37 41
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+check | 1.42 s (1.29 s–2.12 s) n=5 | 1.44 s (1.26 s–1.76 s) n=5 | 1.57 s (1.38 s–1.91 s) n=5 | 0 | 0 | n/a | same 1.01x: medians within 5%, A/A not run, ranges overlap | can't decide 1.10x: ranges touch
+view | 3.72 s (2.74 s–5.74 s) n=5 | 2.88 s (2.58 s–3.67 s) n=5 | 3.35 s (2.53 s–4.70 s) n=5 | 15 | 1 | n/a | can't decide 0.78x: ranges touch | can't decide 0.90x: ranges touch
+autonomy | 4.58 s (2.35 s–5.56 s) n=5 | 3.15 s (3.01 s–3.31 s) n=5 | 3.43 s (2.57 s–4.31 s) n=5 | 17 | 0 | n/a | can't decide 0.69x: ranges touch | can't decide 0.75x: ranges touch
+requests | 5.45 s (4.72 s–7.50 s) n=5 | 4.22 s (3.99 s–5.40 s) n=5 | 6.17 s (5.33 s–7.16 s) n=5 | 32 | 1 | n/a | can't decide 0.77x: ranges touch | can't decide 1.13x: ranges touch
+
+written: C:/worktrees/agento/t3-0af6243c-35ba65019c9f1cc8/braids/0152-braid-read-commands-answer-in-under-a/C-one-git-process-for-many-objects-trees/run/fixture-quick.json

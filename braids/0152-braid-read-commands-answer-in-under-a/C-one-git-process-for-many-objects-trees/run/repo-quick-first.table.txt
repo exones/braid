@@ -1,0 +1,8 @@
+builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 5 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 17% busy, processes {"codex":2,"node":7,"claude":9}, free disk 369 GB; CPU per round: 26 41 31 33 19 53
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+check | 3.03 s (2.65 s–7.73 s) n=5 | 3.65 s (1.88 s–4.20 s) n=5 | 5.54 s (2.73 s–7.67 s) n=5 | 27 | 0 | n/a | can't decide 1.20x: ranges touch | can't decide 1.83x: ranges touch
+view | 3.44 s (3.28 s–5.44 s) n=5 | 3.83 s (3.23 s–5.54 s) n=5 | 3.65 s (3.30 s–5.90 s) n=5 | 6 | 1 | n/a | can't decide 1.12x: ranges touch | can't decide 1.06x: ranges touch
+autonomy | 1.39 s (1.03 s–3.99 s) n=5 | 1.89 s (1.19 s–3.69 s) n=5 | 1.14 s (1.05 s–2.81 s) n=5 | 7 | 0 | n/a | can't decide 1.37x: ranges touch | can't decide 0.82x: ranges touch
+requests | 15.5 s (12.8 s–25.1 s) n=5 | 13.4 s (11.8 s–17.2 s) n=5 | 16.8 s (12.8 s–22.6 s) n=5 | 37 | 1 | n/a | can't decide 0.87x: ranges touch | can't decide 1.08x: ranges touch

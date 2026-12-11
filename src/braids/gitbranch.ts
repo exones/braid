@@ -83,6 +83,15 @@ async function driveAsync<T>(root: string, gen: Gen<T>): Promise<T> {
   return step.value;
 }
 
+/**
+ * The texts of these blobs (trimmed, as `must(["cat-file", "blob", id])` gives them) through one `git cat-file --batch`.
+ * A blob the batch could not give is read again by itself, so a missing or unreadable object throws the same error as before.
+ */
+export function blobTexts(root: string, blobs: readonly string[]): string[] {
+  const texts = catBatchSync(root, blobs);
+  return blobs.map((blob, i) => texts[i]?.trim() ?? must(root, ["cat-file", "blob", blob]));
+}
+
 export function git(root: string, args: readonly string[], options: Options = {}) {
   return gitSync(root, args, { maxBuffer: 64 * 1024 * 1024, ...options });
 }
