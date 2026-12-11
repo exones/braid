@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-11 · 0150 ready (#540 at 1a25bb59), live check running · rest held"
+digest: "2026-12-11 · 0150 ready to merge (#540 at 1a25bb59, checked live) · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -309,6 +309,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-11: #539 merged by the PM on the user's board answer (a3c521b1, CI green); 0149 Done; installed from main, board restarted; braid clean in agento: 6 removed, cleanup request fresh-camel-6otb (3 folders, 437 MB, the user's). 0150 waits for the user's go.
 - 2026-12-11: the user: "Launch 150". 0150's branch brought up to main (merge of a3c521b1, pushed 147f7665); sprinter launched (Claude_Everix opus-5-5 medium) and recorded.
 - 2026-12-11: 0150 ready: #540 at 1a25bb59 (review not blocking, CI green; new card reason 'unreadable', worker's call under steady). Handover wooden-guitar-ybeb. PM live check launched: fixture board plus a read-only copy of everix4. Leftovers: ol1a, c3qh.
+- 2026-12-11: 0150 live check passed (fixture: cards, counts, banner, no request, no push, 390 px; read-only everix4 copy: 0077's 9 strands as Needs You cards, 71 other braids shown; check/list/status/clean unchanged vs main). Handover wooden-guitar-ybeb forwarded to the user. Leftovers: Done braid hides unreadable strands; strand need box overflow at 1280 px.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
