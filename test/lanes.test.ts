@@ -220,7 +220,7 @@ test("wrap-up: the braid's card shows its final PR's checks and counts its revie
 });
 
 test("a started braid whose strands are all To Do shows Working: its own status is In Progress, or a strand is Done", () => {
-  const braid = demo.demoBraids().find((b) => b.number === "0007") as unknown as { brief: { status: string }; strands: { brief: { status: string } }[] }; // three strands, all To Do
+  const braid = demo.demoBraids().find((b) => b.number === "0007") as unknown as { brief: { status: string }; strands: { brief: { status: string } }[] }; // four strands, all To Do
   const withStatus = (status: string, firstStrand = "To Do") => ({
     ...braid,
     brief: { ...braid.brief, status },
@@ -250,7 +250,7 @@ test("a braid being planned is Working: a running coordinator or an open plannin
     assert.equal(card(b, planning("passing"), coordinator(), sig([{ ...request("review", { pr: 7 }), id: "0007" }])).lane, "In Review", "so does a review request");
   }
   const c = card(todo, gh(null), coordinator());
-  assert.deepEqual([c.running, c.need, c.strands.map((s) => s.lane)], [false, null, ["To Do", "To Do", "To Do"]], "the coordinator is no agent and changes no strand");
+  assert.deepEqual([c.running, c.need, c.strands.map((s) => s.lane)], [false, null, ["To Do", "To Do", "To Do", "To Do"]], "the coordinator is no agent and changes no strand");
 });
 
 // A braid with strands whose coordinator stopped: its own braid-level `stalled` alarm.
@@ -290,8 +290,8 @@ test("a braid whose coordinator stopped is Needs You stalled after ten minutes, 
   card(braid(), GH([], false), T3(), fresh);
   assert.ok(!Object.hasOwn((fresh as unknown as { clock: { seen: () => object } }).clock.seen(), "0007 coordinator stalled"), "no start while unknown");
   // A To Do braid never stalls; a final PR with checks pending stays Working.
-  assert.equal(card(braid("To Do", ["To Do", "To Do", "To Do"]), GH(), T3(), held(14)).lane, "To Do");
-  assert.equal(card(braid("In Progress", ["Done", "Done", "Done"]), GH([["0007", pr("open", "pending")]]), T3(), held(14)).activity, "checks");
+  assert.equal(card(braid("To Do", ["To Do", "To Do", "To Do", "To Do"]), GH(), T3(), held(14)).lane, "To Do");
+  assert.equal(card(braid("In Progress", ["Done", "Done", "Done", "Done"]), GH([["0007", pr("open", "pending")]]), T3(), held(14)).activity, "checks");
 });
 
 test("the braid-level stall never leaks into wrap-up or a merged final PR", () => {

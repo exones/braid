@@ -101,7 +101,7 @@ export function openBraidsLine(root: string, gh: GhRunner = runGh): string {
 
 /** Accepts `2`, `0002`, `0002/A` and `2/a`; returns `0002` or `0002/A`. */
 export function normaliseId(raw: string): string {
-  const match = /^(\d{1,4})(?:\/([A-Za-z]))?$/.exec(raw);
+  const match = /^(\d{1,4})(?:\/([A-Za-z]{1,2}))?$/.exec(raw);
   if (!match) {
     throw new UsageError(`not a braid or strand id: ${raw} (expected like 0002 or 0002/A)`);
   }

@@ -23,7 +23,7 @@ import {
 import { limited, readWorkingTree } from "./worktree.js";
 
 export const BRAID_BRANCH = /^braid\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const STRAND_BRANCH = /^braid\/(\d{4})\/([A-Z])-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const STRAND_BRANCH = /^braid\/(\d{4})\/([A-Z]{1,2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function git(root: string, args: readonly string[]) {
   return gitSync(root, args, { maxBuffer: 256 * 1024 * 1024 });
@@ -281,7 +281,7 @@ function strandFolder(tree: Tree, dir: string, letter: string): string | null {
 /** Whether `ref` belongs to a braid or strand whose working-tree folder was skipped (`skipped` holds the errors, whose file is `braids/<number>-<slug>[/<letter>-<slug>]/brief.md`). */
 function unreadable(skipped: readonly FormatError[] | undefined, ref: BranchRef): boolean {
   return (skipped ?? []).some((e) => {
-    const m = /^braids\/(\d{4})-[^/]+(?:\/([A-Z])-[^/]+)?(?:\/|$)/.exec(e.file);
+    const m = /^braids\/(\d{4})-[^/]+(?:\/([A-Z]{1,2})-[^/]+)?(?:\/|$)/.exec(e.file);
     return m !== null && m[1] === ref.number && (m[2] === undefined || m[2] === ref.letter);
   });
 }

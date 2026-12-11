@@ -82,7 +82,7 @@ const WORDS: readonly [RegExp, TraceRole][] = [
 ];
 
 const itemOf = (id: string | null): { braid: string | null; strand: string | null } => {
-  const m = id === null ? null : /^(\d{4})(?:\/([A-Z]))?$/.exec(id);
+  const m = id === null ? null : /^(\d{4})(?:\/([A-Z]{1,2}))?$/.exec(id);
   return m === null ? { braid: null, strand: null } : { braid: m[1] ?? null, strand: m[2] ?? null };
 };
 
@@ -93,7 +93,7 @@ export function inferThread(title: string | null, hint: string | null, first: st
     return { role: traceRole(parsed.role), ...itemOf(parsed.id), project: parsed.repo };
   }
   // `braid 0012/A` from the first message (`threadOf`), or a title that names one.
-  const named = /^braid (\d{4}(?:\/[A-Z])?)$/.exec(hint ?? "")?.[1] ?? /\b(\d{4}(?:\/[A-Z])?)\b/.exec(title ?? "")?.[1] ?? null;
+  const named = /^braid (\d{4}(?:\/[A-Z]{1,2})?)$/.exec(hint ?? "")?.[1] ?? /\b(\d{4}(?:\/[A-Z]{1,2})?)\b/.exec(title ?? "")?.[1] ?? null;
   const text = `${title ?? ""}\n${(first ?? "").slice(0, 400)}`;
   const role = WORDS.find(([re]) => re.test(text))?.[1] ?? "unknown";
   return { role, ...itemOf(named), project: null };

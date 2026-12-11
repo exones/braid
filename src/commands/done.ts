@@ -384,7 +384,7 @@ function presetAllows(root: string, w: World, t: Target): void {
 export async function acceptCommand(root: string, args: readonly string[], opts: DoneOptions = {}): Promise<string> {
   const seen: Seen = { holds: awaited };
   const out = await acceptItem(root, args, opts, seen);
-  const id = /^(\d{1,4})(?:\/([A-Z]))?$/;
+  const id = /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/;
   const m = id.exec(args.find((a) => id.test(a)) ?? "");
   if (m !== null) {
     // A review request is met by the accept; anything else still open is withdrawn.
@@ -405,7 +405,7 @@ interface Seen {
 
 async function acceptItem(root: string, args: readonly string[], opts: DoneOptions, seen: Seen): Promise<string> {
   const { positionals, values } = parse("braid accept", args, { head: { type: "string" }, review: { type: "string" }, merge: { type: "boolean" }, preset: { type: "boolean" }, log: { type: "string" }, thread: { type: "string" } });
-  const m = positionals.length === 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(positionals[0] ?? "") : null;
+  const m = positionals.length === 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(positionals[0] ?? "") : null;
   if (m === null) {
     throw new UsageError("usage: braid accept <id> [--head <sha>] [--merge [--preset]] [--review <url>] [--log <file>|-] [--thread <id>]");
   }

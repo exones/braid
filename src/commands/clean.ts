@@ -371,7 +371,7 @@ export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
 export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   const yes = args.includes("--yes");
   const ids = args.filter((a) => a !== "--yes");
-  const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(ids[0] ?? "0") : null;
+  const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--"))) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes]  (a dry run unless --yes)");
   }

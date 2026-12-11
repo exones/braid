@@ -142,7 +142,7 @@ export function itemId(root: string, raw: string | undefined, command: string): 
   try {
     return find(braid === undefined ? [] : [braid], raw, command).item.brief.id;
   } catch (error) {
-    const id = raw !== undefined && /^\d{1,4}(?:\/[A-Za-z])?$/.test(raw) ? normaliseId(raw) : null;
+    const id = raw !== undefined && /^\d{1,4}(?:\/[A-Za-z]{1,2})?$/.test(raw) ? normaliseId(raw) : null;
     if (id !== null && loadRecord(root).requests.some((r) => r.id === id)) {
       return id;
     }
@@ -456,7 +456,7 @@ function strictCode(raw: string): string | null {
 }
 
 /** An item id (`15`, `0015/c`) or a programme (`pm/<slug>`): these keep their meaning (but see `digitCode`). */
-const idLike = (raw: string): boolean => /^\d{1,4}(?:\/[A-Za-z])?$/.test(raw) || programmeOf(raw) !== null;
+const idLike = (raw: string): boolean => /^\d{1,4}(?:\/[A-Za-z]{1,2})?$/.test(raw) || programmeOf(raw) !== null;
 
 /**
  * Codes opened before 0078/P may be four digits. Given bare, one means its request only when no braid and no
@@ -530,7 +530,7 @@ function target(root: string, raw: string, values: Parameters<typeof str>[0], co
   }
   const slug = programmeOf(raw);
   const by = str(values, "by") === undefined && slug === null ? undefined : askerFlag(values, slug !== null);
-  const id = slug === null ? (/^\d{1,4}(?:\/[A-Za-z])?$/.test(raw) ? normaliseId(raw) : itemId(root, raw, command)) : `pm/${slug}`;
+  const id = slug === null ? (/^\d{1,4}(?:\/[A-Za-z]{1,2})?$/.test(raw) ? normaliseId(raw) : itemId(root, raw, command)) : `pm/${slug}`;
   // Someone else may have opened or closed one: read the record as it is on origin.
   fetchBranch(root, REQUESTS);
   const open = loadRequests(root).filter((r) => r.id === id && (by === undefined || askerOf(r) === by));
