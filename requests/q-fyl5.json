@@ -24,6 +24,25 @@
       "at": "2026-12-11T21:15:26.711Z",
       "by": "pm",
       "text": "live check passed on a fixture (temp/, empty file, T3 lock, real work, busy folder; one request, no blocks) · merge PR #546 at 4cafb66c"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-11T21:19:37.388Z",
+      "by": "user",
+      "text": "Merge #546 at 4cafb66cbbfb90f51a4983bfcb2f8628e8342167, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T21:19:37.389Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-11T21:19:37.389Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
