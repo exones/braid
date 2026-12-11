@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-11T13:45:44.269Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-11T13:55:58.642Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #542 at 2a7add6a"
     }
   ]
 }
