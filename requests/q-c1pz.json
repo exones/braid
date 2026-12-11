@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-11T19:23:04.434Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-11T19:30:50.767Z",
+      "by": "board",
+      "text": "nothing left to clean"
     }
   ]
 }
