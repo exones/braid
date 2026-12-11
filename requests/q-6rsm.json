@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-11T12:26:34.818Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-11T12:27:49.220Z",
+      "by": "pm",
+      "text": "the user shaped this goal: the plan is theirs to approve · PM: yes to the 30 s cache, board cache after F; for the large project the PM suggests a read-only copy of everix4 next to the generated fixture"
     }
   ]
 }
