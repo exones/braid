@@ -278,7 +278,7 @@ function PmLine({ pm }: { pm: PmHandling }) {
   if (pm.fyi === true) {
     return (
       <div className="mt-1.5 rounded-md border-l-[3px] border-slate-400 bg-slate-50 px-1.5 py-1 text-[12.5px] leading-snug text-slate-800">
-        👁 FYI: {pm.text}
+        👁 {pm.text}
         <ContextBox text={pm.context} note={pm.note} />
         <small className="mt-px block text-[11px] text-slate-500">for you to see, {pm.age} ago · nothing waits on it · Acknowledge or Dismiss it in the Questions panel</small>
       </div>

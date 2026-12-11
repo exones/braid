@@ -162,3 +162,12 @@ test("the Needs You count leaves FYIs out (0149)", async () => {
   assert.equal(list.needsYouCount(only.braids), 0);
   assert.equal(list.needsYouCount(boardOf([req("0001", "look", 5), req("0001", "question", 9)]).braids), 1);
 });
+
+test("the FYI card line says FYI, and for the PM's own FYI says so, without \"asks you\" (0149)", () => {
+  const mine = req("0001", "look", 5);
+  assert.equal(boardOf([mine]).braids[0].pm.text, `FYI: ${mine.text}`);
+  const pm = req("0001", "look", 5, { by: "pm" });
+  assert.equal(boardOf([pm]).braids[0].pm.text, `FYI from the PM: ${pm.text}`);
+  const escalated = req("0001", "look", 30, { to: "pm", pm: "pm" });
+  assert.ok(boardOf([escalated]).braids[0].pm.text.startsWith(`FYI: ${escalated.text}`));
+});

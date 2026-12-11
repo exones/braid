@@ -219,7 +219,7 @@ function requestLines(w: World, card: StrandCard | BraidCard): string[] {
   // The card's quiet PM line names the request it is about: the one sent (or forwarded) at its time.
   const line = card.pm;
   const handled = line === null ? undefined : own.findLast((r) => askerOf(r) === "coordinator" && !isWait(r) && (line.forwarded === true ? (r.forwarded ?? r.at) : r.at) === line.since);
-  const pm = card.pm === null ? [] : card.pm.fyi === true ? [`    👁 ${named(handled === undefined ? undefined : handleOf(handled))}FYI: ${card.pm.text} (${card.pm.age} ago)`] : [`    🧭 ${named(handled === undefined ? undefined : handleOf(handled))}${card.pm.text} (to the PM ${card.pm.age} ago)`];
+  const pm = card.pm === null ? [] : card.pm.fyi === true ? [`    👁 ${named(handled === undefined ? undefined : handleOf(handled))}${card.pm.text} (${card.pm.age} ago)`] : [`    🧭 ${named(handled === undefined ? undefined : handleOf(handled))}${card.pm.text} (to the PM ${card.pm.age} ago)`];
   const need = card.need === null ? [] : [`    ${named(card.need.handle)}${needLine(card.need)}`];
   // The PM's own request, when the need line is another one (the coordinator's).
   const pmAsk = card.pmAsk === null || card.need === card.pmAsk || card.need?.by === "pm" ? [] : [`    🧭 ${named(card.pmAsk.handle)}${needLine(card.pmAsk)}`];

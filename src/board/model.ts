@@ -13,7 +13,7 @@ import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
 import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type HeldMark, type PauseView } from "./pause.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
 import { planOfBraid } from "../braids/sprinters.js";
-import { forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
+import { ESCALATED_WORDS, FORWARDED_WORDS, forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
 import type { PlanRead } from "./plans.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
@@ -572,7 +572,10 @@ function fyiLineOf(user: readonly Need[]): PmLine | null {
   if (fyi === undefined || user.some((n) => n.kind !== "look" && n.kind !== "review")) {
     return null;
   }
-  return { text: fyi.text, age: fyi.age ?? "", since: fyi.since ?? "", kind: "look", fyi: true, ...(fyi.context === undefined ? {} : { context: fyi.context }) };
+  // The line says FYI itself, so the ask's own words ("The PM asks you:", an escalation's, a forward's) go.
+  const words = [askWords("look"), ESCALATED_WORDS, FORWARDED_WORDS].find((w) => fyi.text.startsWith(`${w} `));
+  const said = words === undefined ? fyi.text : fyi.text.slice(words.length + 1);
+  return { text: `${fyi.by === "pm" ? "FYI from the PM" : "FYI"}: ${said}`, age: fyi.age ?? "", since: fyi.since ?? "", kind: "look", fyi: true, ...(fyi.context === undefined ? {} : { context: fyi.context }) };
 }
 
 /**
