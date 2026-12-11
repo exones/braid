@@ -1,6 +1,7 @@
 // What GitHub knows about braid and strand branches: one `gh pr list` call per refresh.
 // A PR belongs to a braid or strand by its head branch (`braid/0006-<slug>`, `braid/0006/A-<slug>`).
 import { execFile, spawnSync } from "node:child_process";
+import { traceProcess } from "../braids/processtrace.js";
 import { callFailure, CALL_TIMEOUT_MS } from "./timeout.js";
 import { BRAID_BRANCH, STRAND_BRANCH } from "../braids/branches.js";
 
@@ -50,6 +51,7 @@ export interface GhResult {
 export type GhRunner = (root: string, args: readonly string[]) => GhResult;
 
 export const runGh: GhRunner = (root, args) => {
+  traceProcess("gh", args);
   const r = spawnSync("gh", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, error: r.error };
 };
@@ -59,6 +61,7 @@ export type GhRunnerAsync = (root: string, args: readonly string[]) => GhResult 
 
 export const runGhAsync: GhRunnerAsync = (root, args) =>
   new Promise((done) => {
+    traceProcess("gh", args);
     execFile("gh", [...args], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: CALL_TIMEOUT_MS, windowsHide: true }, (error, stdout, stderr) => {
       const code = error !== null && typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : error === null ? 0 : null;
       done({ status: code, stdout, stderr, error: error !== null && code === null ? error : undefined });

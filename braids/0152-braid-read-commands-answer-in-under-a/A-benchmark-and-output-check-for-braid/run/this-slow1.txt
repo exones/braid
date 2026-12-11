@@ -1,0 +1,10 @@
+repo: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8 at 2b61645e; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=2b61645e, A2=2b61645e; counted runs per variant: 5 (+0 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 26% busy, processes {"codex":2,"node":11,"claude":9,"git":1}, free disk 467 GB; CPU per round: 28 30 19
+
+command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | A2 vs A
+requests [slow command: stopped at 3 counted runs] | 15.2 s (14.8 s–18.0 s) n=3 | 15.4 s (15.4 s–15.5 s) n=3 | 37 | 2 | 1% | (A/A)
+facts [slow command: stopped at 3 counted runs] | 34.7 s (32.4 s–49.9 s) n=3 | 36.7 s (27.7 s–41.1 s) n=3 | 338 | 1 | 6% | (A/A)
+status [slow command: stopped at 3 counted runs] | 31.7 s (28.6 s–44.6 s) n=3 | 38.9 s (31.5 s–41.5 s) n=3 | 368 | 1 | 22% | (A/A)
+
+written: C:/Users/exon/.braid/artifacts/braid/0152/run/this-slow1.json

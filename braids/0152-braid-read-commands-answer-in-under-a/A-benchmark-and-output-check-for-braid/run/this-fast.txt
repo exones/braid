@@ -1,0 +1,14 @@
+repo: C:\worktrees\agento\t3-798baf54-83b51f22883b7ae8 at 2b61645e; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=2b61645e, A2=2b61645e; counted runs per variant: 10 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 31% busy, processes {"codex":2,"node":11,"claude":10,"gh":1,"git":5}, free disk 464 GB; CPU per round: 27 25 30 29 22 23 25 26 27 17 27
+
+command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | A2 vs A
+--version | 295 ms (265 ms–625 ms) n=10 | 298 ms (283 ms–679 ms) n=10 | 0 | 0 | 1% | (A/A)
+help | 309 ms (280 ms–469 ms) n=10 | 313 ms (278 ms–385 ms) n=10 | 0 | 0 | 1% | (A/A)
+limits | 336 ms (278 ms–576 ms) n=10 | 349 ms (295 ms–786 ms) n=10 | 0 | 0 | 4% | (A/A)
+decisions | 1.07 s (863 ms–1.95 s) n=10 | 1.03 s (859 ms–1.80 s) n=10 | 3 | 0 | 3% | (A/A)
+check | 3.66 s (2.83 s–5.25 s) n=10 | 3.58 s (2.85 s–5.98 s) n=10 | 27 | 0 | 2% | (A/A)
+view | 3.68 s (3.31 s–5.43 s) n=10 | 3.96 s (3.40 s–4.38 s) n=10 | 5 | 1 | 7% | (A/A)
+autonomy | 1.30 s (1.12 s–2.02 s) n=10 | 1.73 s (1.06 s–2.54 s) n=10 | 8 | 0 | 34% | (A/A)
+
+written: C:/Users/exon/.braid/artifacts/braid/0152/run/this-fast.json

@@ -44,19 +44,26 @@ Expected size: about 600 lines in 6 files (two scripts, a fixture generator, a t
 
 ## Completion
 
-- [ ] The benchmark runs every command of 0152's list on this repository and on the generated fixture and writes the table and JSON
+- [x] The benchmark runs every command of 0152's list on this repository and on the generated fixture and writes the table and JSON
   Proof: the before table for both repositories (median, min, max, git and gh processes per command) under report.md's Verified, on this Windows machine at the strand's base commit.
   Readiness: quiet machine (CPU load and running node and git processes listed before the run), same build, same repository state (commit shas of the branches read), braid board stopped or noted; an A/A run of 10 per command first, its spread reported; the verdict says a command's change is real only beyond that spread.
   Known bad case: with the trace switch set, `list` on this repository counts about 500 `git` processes at the base commit; a count near zero there means the counting is broken.
-- [ ] The output check finds a planted difference and passes on identical builds
+- [x] The output check finds a planted difference and passes on identical builds
   Proof: two runs in report.md: the same build twice (no differences for any command), and a build with one deliberate output change in one command (the check names that command and the line).
-- [ ] The process-budget test runs in the gate and in CI and fails when a command starts more processes than its budget
+- [x] The process-budget test runs in the gate and in CI and fails when a command starts more processes than its budget
   Proof: the test passes at the current counts; with one budget lowered below the current count it fails naming the command (the output of both runs in report.md).
-- [ ] With the trace switch unset, every command's output and the gate's tests are unchanged
+- [x] With the trace switch unset, every command's output and the gate's tests are unchanged
   Proof: the output check of the base build against this strand's build, on this repository, with no differences.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/braids/processtrace.ts` and two call sites (`gitio.ts`, `github.ts`): `BRAID_TRACE_PROCESSES=<file>` appends one line per git or gh process; off when unset.
+- `scripts/braid-commands.mjs` (the command list and the named normalisation rules), `scripts/measure-braid.mjs` (run, table, compare), `scripts/compare-braid-output.mjs`, `scripts/make-braid-fixture.mjs`.
+- `test/process-budget.test.ts` on a scale 0.05 fixture; budgets equal today's counts.
+- Measure: this strand's build twice (A, A') on this repository and on the full fixture, base build output-checked against the new build; `docs/development.md` section "Measuring braid".

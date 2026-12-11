@@ -1,0 +1,16 @@
+repo: <generated fixture, scale 1, seed 1> at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=2b61645e, A2=2b61645e; counted runs per variant: 10 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 28% busy, processes {"codex":2,"node":7,"claude":8,"git":2}, free disk 457 GB; CPU per round: 15 30 26 21 13 24 20 19 24 23 29
+
+command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | A2 vs A
+--version | 292 ms (256 ms–761 ms) n=10 | 309 ms (264 ms–408 ms) n=10 | 0 | 0 | 6% | (A/A)
+help | 292 ms (265 ms–466 ms) n=10 | 294 ms (264 ms–499 ms) n=10 | 0 | 0 | 1% | (A/A)
+limits | 292 ms (273 ms–393 ms) n=10 | 345 ms (280 ms–434 ms) n=10 | 0 | 0 | 18% | (A/A)
+decisions | 1.77 s (1.69 s–2.00 s) n=10 | 1.77 s (1.49 s–2.67 s) n=10 | 3 | 0 | 0% | (A/A)
+check | 1.51 s (1.32 s–3.71 s) n=10 | 1.51 s (1.28 s–2.18 s) n=10 | 0 | 0 | 0% | (A/A)
+view | 2.91 s (2.46 s–5.31 s) n=10 | 3.03 s (2.48 s–4.30 s) n=10 | 15 | 1 | 4% | (A/A)
+autonomy | 2.89 s (2.62 s–4.12 s) n=10 | 2.79 s (2.48 s–4.21 s) n=10 | 17 | 0 | 3% | (A/A)
+requests | 5.19 s (3.93 s–9.04 s) n=10 | 4.02 s (3.71 s–13.3 s) n=10 | 32 | 1 | 23% | (A/A)
+facts | 341 ms (323 ms–545 ms) n=10 | 347 ms (321 ms–632 ms) n=10 | 0 | 1 | 2% | (A/A)
+
+written: C:/Users/exon/.braid/artifacts/braid/0152/run/fixture-fast.json

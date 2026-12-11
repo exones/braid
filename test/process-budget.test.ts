@@ -1,0 +1,110 @@
+// The process budget (0152/A): how many `git` and `gh` processes each read command starts on a small generated
+// project (scripts/make-braid-fixture.mjs, scale 0.05, no GitHub remote). Counts are exact, so this runs in CI where a
+// timing would be flaky; timings are measured by hand with scripts/measure-braid.mjs (docs/development.md, "Measuring braid").
+//
+// A strand that makes a command start fewer processes lowers its budget here in the same PR; a change that starts more
+// fails this test and names the command. The budget is exact: a count under its budget fails too, saying to lower the
+// budget, so a gain is locked in and a later change can't quietly give it back.
+import "./support/git-pin.ts";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const load = (path: string) => import(pathToFileURL(here(path)).href);
+const { makeFixture }: any = await load("../scripts/make-braid-fixture.mjs");
+const { commandsFor }: any = await load("../scripts/braid-commands.mjs");
+const { withoutT3 }: any = await load("../scripts/measure-braid.mjs");
+const CLI = here("../dist/cli.js");
+
+/** The budget per command: how many `git` and `gh` processes it starts on the fixture, exactly. */
+const BUDGET: Record<string, { git: number; gh: number }> = {
+  "--version": { git: 0, gh: 0 },
+  help: { git: 0, gh: 0 },
+  limits: { git: 0, gh: 0 },
+  decisions: { git: 3, gh: 0 },
+  check: { git: 0, gh: 0 },
+  view: { git: 15, gh: 1 },
+  autonomy: { git: 17, gh: 0 },
+  requests: { git: 32, gh: 1 },
+  facts: { git: 0, gh: 1 },
+  status: { git: 84, gh: 1 },
+  inbox: { git: 78, gh: 0 },
+  list: { git: 81, gh: 1 },
+};
+
+const scratch = mkdtempSync(join(tmpdir(), "braid-budget-"));
+after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+let repo = "";
+let env: NodeJS.ProcessEnv = {};
+
+before(() => {
+  repo = makeFixture(join(scratch, "fixture"), { scale: 0.05, seed: 1 });
+  // No login, no real settings, nothing read from the user's home.
+  const home = join(scratch, "home");
+  mkdirSync(home);
+  env = { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" };
+  for (const key of ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"]) {
+    env[key] = home;
+  }
+  delete env["GH_TOKEN"];
+  delete env["GITHUB_TOKEN"];
+  for (const key of Object.keys(env)) {
+    // Nothing of the developer's braid or gh settings reaches the CLI under test.
+    if (key.startsWith("BRAID_") || (key.startsWith("GH_") && key !== "GH_PROMPT_DISABLED" && key !== "GH_NO_UPDATE_NOTIFIER")) {
+      delete env[key];
+    }
+  }
+  // `braid status` asks T3 when a `t3` command is on the PATH (one more `git` process: it names the repository); a developer machine has one, CI has none.
+  env = withoutT3(env);
+});
+
+function count(args: string[]): { git: number; gh: number; lines: string[] } {
+  const file = join(scratch, `trace-${Math.random().toString(36).slice(2)}.txt`);
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env: { ...env, BRAID_TRACE_PROCESSES: file }, encoding: "utf8", windowsHide: true });
+  assert.notEqual(r.status, null, `braid ${args.join(" ")} did not finish: ${r.error?.message ?? ""}`);
+  assert.ok(!/Cannot find module/.test(r.stderr), `braid ${args.join(" ")} did not start: ${r.stderr}`);
+  const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
+  return { git: lines.filter((l) => l.startsWith("git ")).length, gh: lines.filter((l) => l.startsWith("gh ")).length, lines };
+}
+
+for (const command of commandsFor() as { name: string; args: string[] }[]) {
+  test(`braid ${command.args.join(" ")} stays within its process budget`, () => {
+    const budget = BUDGET[command.name];
+    assert.ok(budget !== undefined, `no budget for ${command.name}: add it to BUDGET in test/process-budget.test.ts`);
+    const seen = count(command.args);
+    const first = seen.lines.slice(0, 5).join(" | ");
+    for (const tool of ["git", "gh"] as const) {
+      assert.ok(seen[tool] <= budget[tool], `${command.name} started ${seen[tool]} ${tool} processes, the budget is ${budget[tool]}; first ones: ${first}`);
+      assert.ok(seen[tool] >= budget[tool], `${command.name} started only ${seen[tool]} ${tool} processes, the budget is ${budget[tool]}: lower its ${tool} budget to ${seen[tool]} in BUDGET (test/process-budget.test.ts) so the gain stays`);
+    }
+  });
+}
+
+test("the counting sees the processes (a count of zero everywhere would pass every budget)", () => {
+  const seen = count(["inbox", "--no-fetch"]);
+  assert.ok(seen.git > 0, "inbox started no git process at all: BRAID_TRACE_PROCESSES counts nothing");
+  assert.ok(seen.lines.every((l) => /^(git|gh) \S/.test(l)), `a trace line has the wrong shape: ${seen.lines.find((l) => !/^(git|gh) \S/.test(l))}`);
+});
+
+test("without BRAID_TRACE_PROCESSES the trace writes nothing", async () => {
+  const { traceProcess }: any = await load("../dist/braids/processtrace.js");
+  const file = join(scratch, "never.txt");
+  const saved = process.env["BRAID_TRACE_PROCESSES"];
+  delete process.env["BRAID_TRACE_PROCESSES"];
+  try {
+    traceProcess("git", ["status"]);
+    assert.equal(existsSync(file), false);
+    process.env["BRAID_TRACE_PROCESSES"] = file;
+    traceProcess("git", ["cat-file", "--batch", "extra", "more"]);
+    traceProcess("gh", ["pr", "list"]);
+    assert.equal(readFileSync(file, "utf8"), "git cat-file --batch extra\ngh pr list\n");
+  } finally {
+    if (saved === undefined) delete process.env["BRAID_TRACE_PROCESSES"];
+    else process.env["BRAID_TRACE_PROCESSES"] = saved;
+  }
+});
