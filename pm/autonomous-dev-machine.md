@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-11 · 0151 and 0153 merged · 0154 clean fix in work · 0152/C next · sweep after 0152 · rest held"
+digest: "2026-12-11 · 0151, 0153, 0154 merged · 0152/C next · sweep after 0152 · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -324,6 +324,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-11: the user chose B on yellow-mitten-p2tq: plan the leftover sweep after 0152 and 0153 land.
 - 2026-12-11: 0153 sprinter ready (#544 at 4527103a); PM live check PASS on a remote-less everix4 copy (leftovers pvku, w3no). The user merged #544 from the board (5f27c741); installed, clean run; SFIL PM told the CLI works again. 0153 Done.
 - 2026-12-11: cleanup request early-cloud-5vsc: the PM checked the 5 folders (stale T3 create lock, gate temp/ in merged checkouts, a stray empty file, a busy just-merged folder), removed them; requests closed. Idea ycay. 0152/B merged (#545); coordinator past 140k, fresh session started from its hand-off (warm-parrot-q66r). The user: "it's annoying let's fast lane it": fast lane 0154 (braid clean settles the usual leftover folders itself) planned and its sprinter launched.
+- 2026-12-11: 0154 ready (#546 at 4cafb66c, one blocking round on T3 locks); PM live check PASS on a fixture (leftover vui4). The user merged #546 from the board (eecfbe5f); installed; clean removed 3, opened no request. 0152 coordinator told about the requests.ts overlap.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
