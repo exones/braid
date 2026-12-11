@@ -13,3 +13,7 @@ Tried: Node's module.enableCompileCache() on top of the lazy build (floor-cc.jso
 ## 2026-12-11 17:34Z
 
 Found: The brief's table shows decisions at 0 git processes; on this repository decisions 0150 starts 3 (ls-tree, for-each-ref on braid-requests, cat-file --batch) for the request record, so its floor is git, not node. Also braids.ts exported UsageError and normaliseId and every command imported them from it, which pulled the whole listing, GitHub and trace code into limits and decisions; they now live in commands/usage-error.ts.
+
+## 2026-12-11 18:52Z
+
+Decided: Completion box 1 reworded on the coordinator's decision: "braid --version and help are measurably faster, within about 0.1 s of a bare node -e \"\"; limits and decisions are measured and reported with the verdict the data allows". Why: decisions starts 3 git processes, so its remaining time is git and belongs to 0152/D; limits' ranges overlap (B 80-283 against A 260-946), so its verdict is can't decide, not faster. The review's blocking points are fixed in report.md (verdict, readiness table).

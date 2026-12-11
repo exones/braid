@@ -368,7 +368,7 @@ async function dispatchMain(argv: readonly string[]): Promise<void> {
       process.stderr.write(`${warning}\n`);
     }
   } catch (error) {
-      const E = await errorClasses();
+    const E = await errorClasses();
     if (error instanceof E.ThreadRefusal) {
       process.stderr.write(`error: ${error.message}\n`);
       process.exitCode = 1;
