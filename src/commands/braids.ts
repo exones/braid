@@ -7,7 +7,7 @@ import { traceRole } from "../trace/threads.js";
 import { loadKnownBraids, loadOpenBraids } from "../braids/branches.js";
 import { loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
-import { assertReadable, loadBraids, type Braid, type Item, type Strand } from "../braids/store.js";
+import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readPrStates, runGh, type GhRunner } from "../board/github.js";
 
 export class UsageError extends Error {
@@ -34,7 +34,7 @@ export function live(root: string, braids: readonly Braid[], gh: GhRunner = runG
 }
 
 export function listBraids(root: string, gh: GhRunner = runGh): string {
-  const braids = live(root, loadBraids(root), gh);
+  const braids = live(root, loadBraidsStrict(root), gh);
   const lines: string[] = [];
   if (braids.length === 0) {
     lines.push("No braids.");

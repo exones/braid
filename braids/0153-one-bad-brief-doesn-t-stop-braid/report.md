@@ -11,19 +11,26 @@
 
 - `loadLiveBraids` (behind `loadKnownBraids`, `read`) now keeps its own skipped list, so an item unreadable in the working tree never gets a branch copy, and with `only` the braid acted on must be readable: `autonomy`, `handoff`, `view`, `title`, `braidOf` in requests.ts fail with its reason. `view` and `title` also guard the strand; `accept` guards its target strand before any merge.
 
+## Fix round 2
+
+- Merged `origin/main` (0151) into the branch; conflicts in `src/commands/start.ts` and `docs/decisions.md` kept both sides.
+- `braid list` stays strict (`loadBraidsStrict`): `test/braids.test.ts` "malformed braids give a clear error" runs `braid list` and pins that; the brief allowed leaving list strict, so it is, and unmarked stand-ins are not shown there.
+- `test/edit.test.ts` "a malformed brief stops edits": `braid edit` acts on the unreadable item itself, so it still fails with the reason (exit 2); the test now allows the one `warning:` line before `error:`.
+- Ran every test file that greps `malformed|expected front matter|status must be one of|error: braids/` (13 files, 158 pass).
+
 ## Verified
 
 - New `test/unreadable-other-items.test.ts`: status and start on a readable braid work beside a braid with an `In Review` strand, with the stderr warning; start of the unreadable strand and a status of a braid with broken front matter still fail or report; `braid check` still reports the file. Run: `node --test test/unreadable-other-items.test.ts`, 2 pass.
-- Gate: `npm run verify` exit 0, 1349 tests, 1348 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
+- Gate: `npm run verify` exit 0, 1371 tests, 1370 pass, 0 fail, 1 skipped (about 20 minutes; the picker suggested 117 of 132 files because store.ts is a hub). Two tests that pinned the old strict loader were updated: `test/clean-unreadable.test.ts` (loadTree without a list) and `test/readiness.test.ts` (status beside a bad brief).
 
 ## Assumed or not checked
 
-- assumed: `list` and bare `braid status` now show an unreadable item as a To Do stand-in with its title; not marked as unreadable (left as a follow-up, see below).
+- `braid list` stays strict (see Fix round 2).
 - not checked: the commands `answer`, `forward`, `handover`, `note --from`, `strand new` by hand; they share the loader and `find`.
 
 ## For later items
 
-- Mark unreadable items in `braid list` (stand-in shows `To Do`).
+- Let `braid list` show unreadable items marked as such instead of failing.
 
 ## Needs the user
 

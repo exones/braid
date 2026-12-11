@@ -208,8 +208,8 @@ export function loadBraid(tree: Tree, dir: string, number: string, skipped?: For
  * With `keep` too (the board), an item whose brief.md can't be read stays, as a stand-in with `unreadable` set (its strands are read as far
  * as they go); a folder name that isn't `<4 digits>-<slug>` or a number or letter used twice is still left out.
  */
-export function loadTree(tree: Tree, skipped?: FormatError[], keep = false): Braid[] {
-  if (skipped === undefined) {
+export function loadTree(tree: Tree, skipped?: FormatError[], keep = false, strict = false): Braid[] {
+  if (skipped === undefined && !strict) {
     // The commands about one item (0153): the items that can't be read stay as stand-ins and one warning names them; a command that acts
     // on such an item fails through `assertReadable`. `braid check` reads the files itself and stays strict.
     const own: FormatError[] = [];
@@ -272,4 +272,9 @@ export function assertReadable<T extends Item>(item: T): T {
 /** Loads every braid under `<root>/braids` in the working tree, sorted by number. */
 export function loadBraids(root: string): Braid[] {
   return loadTree(fsTree(root));
+}
+
+/** `loadBraids` that stops at the first unreadable item (`braid list` stays strict, 0153). */
+export function loadBraidsStrict(root: string): Braid[] {
+  return loadTree(fsTree(root), undefined, false, true);
 }
