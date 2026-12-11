@@ -15,4 +15,4 @@ IDENTICAL     status (status 0150): 10 stdout lines, 0 stderr lines, exit 0
 IDENTICAL     inbox (inbox --no-fetch): 22 stdout lines, 0 stderr lines, exit 0
 IDENTICAL     list (list): 161 stdout lines, 0 stderr lines, exit 0
 
-12 identical, 0 different, 0 can't decide. Normalisation rules that changed something: age (an age that grows between two runs (64d, 4d, 3m))
+12 identical, 0 different, 0 can't decide. Normalisation rules that changed something: age (an age that grows between two runs (64d, 4d, 3m), by at most 1 of its unit)

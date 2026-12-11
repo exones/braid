@@ -28,11 +28,14 @@ export function commandsFor({ braid = "0150", pr = "456", only } = {}) {
 }
 
 /**
- * Parts of an output that legitimately differ between two runs on the same state. Each rule is applied to the named
- * commands only (all when `commands` is absent) and replaces the match with its `as` text; a line is never dropped.
- * `scripts/compare-braid-output.mjs` prints the rules that changed something, so a reader sees what was folded.
+ * Parts of an output that legitimately differ between two runs on the same state: an age grows by a minute, an hour or a
+ * day between two runs. Each rule finds ages (group 1 the number, group 2 the unit) in the commands it names (all when
+ * `commands` is absent). The two outputs are folded together: when both hold the same count of ages in the same places,
+ * every pair with the same unit and numbers at most `tolerance` apart becomes `<as:unit>`; a pair that is further apart,
+ * has another unit, or an output with another count of ages keeps its numbers, so the difference shows. A line is never
+ * dropped. `scripts/compare-braid-output.mjs` prints the rules that changed something.
  */
 export const NORMALISE_RULES = [
-  { id: "age", why: "an age that grows between two runs (64d, 4d, 3m)", pattern: /(?<=\s)\d+[smhdw](?=\s|$)/g, as: "<age>", commands: ["inbox", "requests", "list", "status"] },
-  { id: "ago", why: "a relative time (3m ago, 2 days ago)", pattern: /\b\d+ ?(?:s|m|min|h|hours?|d|days?|w|weeks?) ago\b/g, as: "<ago>" },
+  { id: "age", why: "an age that grows between two runs (64d, 4d, 3m), by at most 1 of its unit", pattern: /(?<=\s)(\d+)([smhdw])(?=\s|$)/g, as: "age", tolerance: 1, commands: ["inbox", "requests", "list", "status"] },
+  { id: "ago", why: "a relative time (3m ago, 2 days ago), by at most 1 of its unit", pattern: /\b(\d+) ?(s|m|min|h|hours?|d|days?|w|weeks?) ago\b/g, as: "ago", tolerance: 1 },
 ];

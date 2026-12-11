@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { verdict, summary }: any = await load("../scripts/measure-braid.mjs");
-const { judge, normalise }: any = await load("../scripts/compare-braid-output.mjs");
+const { judge, foldPair }: any = await load("../scripts/compare-braid-output.mjs");
 
 const runs = (center: number, spread: number, n = 10) => summary(Array.from({ length: n }, (_, i) => center + ((i % 3) - 1) * spread));
 
@@ -38,10 +38,23 @@ test("the output judge finds a planted difference, and compares something", () =
   assert.equal(judge("view", [broken, broken], broken, new Set()).state, "can't decide", "a build that did not start is not identical output");
 });
 
-test("an age is replaced by a named placeholder, never dropped", () => {
+test("an age may grow by one unit between runs; a wrong age still fails", () => {
   const used = new Set<string>();
-  assert.equal(normalise("inbox", "leftover  x  64d  0385\n", used), "leftover  x  <age>  0385\n");
+  const out = (age: string) => ({ stdout: `leftover  x  ${age}  0385\nrequest  y  3d  0001\n`, stderr: "", code: 0 });
+  assert.equal(judge("inbox", [out("64d"), out("64d")], out("65d"), used).state, "identical", "one day older");
   assert.deepEqual([...used], ["age"]);
-  assert.equal(normalise("view", "built 64d ago\n", used), "built <ago>\n");
-  assert.equal(normalise("view", "Status: 64d\n"), "Status: 64d\n", "the age rule covers its commands only");
+  const off = judge("inbox", [out("64d"), out("64d")], out("66d"), new Set());
+  assert.equal(off.state, "different", "off by two days: a real difference");
+  assert.match(off.details.join(" "), /64d.*66d/);
+  assert.equal(judge("inbox", [out("64d"), out("64d")], out("64h"), new Set()).state, "different", "another unit");
+  assert.equal(judge("inbox", [out("64d"), out("64d")], out("63d"), new Set()).state, "identical", "one day younger");
+  assert.equal(judge("inbox", [out("64d"), out("66d")], out("64d"), new Set()).state, "can't decide", "the old build's reads moved by more than one");
+  const [a, b] = foldPair("view", "built 64d ago\n", "built 65d ago\n");
+  assert.equal(a, "built <ago:d>\n");
+  assert.equal(a, b);
+  const [c, d] = foldPair("view", "Status: 64d\n", "Status: 99d\n");
+  assert.equal(c, "Status: 64d\n", "the age rule covers its commands only");
+  assert.equal(d, "Status: 99d\n");
+  const [e, f] = foldPair("inbox", "x 64d\ny 3d\n", "x 64d\n");
+  assert.notEqual(e, f, "another count of ages folds nothing");
 });

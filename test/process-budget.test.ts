@@ -3,7 +3,8 @@
 // timing would be flaky; timings are measured by hand with scripts/measure-braid.mjs (docs/development.md, "Measuring braid").
 //
 // A strand that makes a command start fewer processes lowers its budget here in the same PR; a change that starts more
-// fails this test and names the command. A budget over the count is not tight: it lets a regression through.
+// fails this test and names the command. The budget is exact: a count under its budget fails too, saying to lower the
+// budget, so a gain is locked in and a later change can't quietly give it back.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,7 +20,7 @@ const { makeFixture }: any = await load("../scripts/make-braid-fixture.mjs");
 const { commandsFor }: any = await load("../scripts/braid-commands.mjs");
 const CLI = here("../dist/cli.js");
 
-/** The budget per command: the most `git` and `gh` processes it may start on the fixture. Equal to today's count. */
+/** The budget per command: how many `git` and `gh` processes it starts on the fixture, exactly. */
 const BUDGET: Record<string, { git: number; gh: number }> = {
   "--version": { git: 0, gh: 0 },
   help: { git: 0, gh: 0 },
@@ -68,8 +69,11 @@ for (const command of commandsFor() as { name: string; args: string[] }[]) {
     const budget = BUDGET[command.name];
     assert.ok(budget !== undefined, `no budget for ${command.name}: add it to BUDGET in test/process-budget.test.ts`);
     const seen = count(command.args);
-    assert.ok(seen.git <= budget.git, `${command.name} started ${seen.git} git processes, the budget is ${budget.git}; first ones: ${seen.lines.slice(0, 5).join(" | ")}`);
-    assert.ok(seen.gh <= budget.gh, `${command.name} started ${seen.gh} gh processes, the budget is ${budget.gh}`);
+    const first = seen.lines.slice(0, 5).join(" | ");
+    for (const tool of ["git", "gh"] as const) {
+      assert.ok(seen[tool] <= budget[tool], `${command.name} started ${seen[tool]} ${tool} processes, the budget is ${budget[tool]}; first ones: ${first}`);
+      assert.ok(seen[tool] >= budget[tool], `${command.name} started only ${seen[tool]} ${tool} processes, the budget is ${budget[tool]}: lower its ${tool} budget to ${seen[tool]} in BUDGET (test/process-budget.test.ts) so the gain stays`);
+    }
   });
 }
 

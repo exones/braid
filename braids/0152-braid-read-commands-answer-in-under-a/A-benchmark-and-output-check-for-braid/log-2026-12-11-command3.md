@@ -9,3 +9,7 @@ Measured: Before tables, this repo and the scale-1 fixture, A and A2 the same bu
 ## 2026-12-11 15:01Z
 
 Found: A copy of dist/ for the output check needs the package.json one folder above it (braid --version reads it) and a node_modules reachable up the tree, else the old build fails to start and both sides print the same error; the check now refuses to call that identical.
+
+## 2026-12-11 15:23Z
+
+Decided: Review round: ages in the output check now fold only when both outputs hold the same ages in the same places, same unit, at most 1 apart (a wrong age from a later strand now fails); the process budget is exact, a lower count fails and says to lower the budget. Because later strands (0152/D rewrites status history reads) rely on both.

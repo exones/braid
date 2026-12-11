@@ -17,16 +17,34 @@ import { commandsFor, NORMALISE_RULES } from "./braid-commands.mjs";
 import { makeFixture } from "./make-braid-fixture.mjs";
 import { runEnv, runOnce } from "./measure-braid.mjs";
 
-/** Applies the rules for this command; `used` collects the ids of the rules that changed something. */
-export function normalise(command, text, used = new Set()) {
-  let out = text.replace(/\r\n/g, "\n");
+/**
+ * Folds the ages of two outputs of one command (see NORMALISE_RULES): returns both texts with each pair of ages that
+ * differ by no more than the rule's tolerance, in the same unit, replaced by the same `<as:unit>`. `used` collects the
+ * ids of the rules that changed something. A single text (the second argument alone) is folded against itself.
+ */
+export function foldPair(command, a, b, used = new Set()) {
+  let x = a.replace(/\r\n/g, "\n");
+  let y = b.replace(/\r\n/g, "\n");
   for (const rule of NORMALISE_RULES) {
     if (rule.commands !== undefined && !rule.commands.includes(command)) continue;
-    const next = out.replace(rule.pattern, rule.as);
-    if (next !== out) used.add(rule.id);
-    out = next;
+    const ax = [...x.matchAll(rule.pattern)];
+    const ay = [...y.matchAll(rule.pattern)];
+    if (ax.length === 0 || ax.length !== ay.length) continue;
+    const ok = ax.map((m, i) => m[2] === ay[i][2] && Math.abs(Number(m[1]) - Number(ay[i][1])) <= rule.tolerance);
+    const fold = (text, found) => {
+      let at = 0;
+      let out = "";
+      found.forEach((m, i) => {
+        out += text.slice(at, m.index) + (ok[i] ? `<${rule.as}:${m[2]}>` : m[0]);
+        at = m.index + m[0].length;
+      });
+      return out + text.slice(at);
+    };
+    x = fold(x, ax);
+    y = fold(y, ay);
+    if (ok.some(Boolean)) used.add(rule.id);
   }
-  return out;
+  return [x, y];
 }
 
 /** The first `limit` lines that differ, as `line n: old | new`. */
@@ -42,16 +60,23 @@ export function firstDifferences(a, b, limit = 3) {
 
 /** Compares one command's results. Returns { state: identical | different | can't decide, details }. */
 export function judge(command, readsOld, readNew, used) {
-  const part = (r) => ({ out: normalise(command, r.stdout, used), err: normalise(command, r.stderr, used), code: r.code });
+  const raw = (r) => ({ out: r.stdout, err: r.stderr, code: r.code });
+  const fold = (p, q) => {
+    const [out1, out2] = foldPair(command, p.out, q.out, used);
+    const [err1, err2] = foldPair(command, p.err, q.err, used);
+    return [{ ...p, out: out1, err: err1 }, { ...q, out: out2, err: err2 }];
+  };
   for (const r of [...readsOld, readNew]) {
     if (/Cannot find module|ERR_MODULE_NOT_FOUND/.test(r.stderr)) return { state: "can't decide", details: ["a build did not start: " + (r.stderr.split("\n").find((l) => /Cannot find module|ERR_MODULE/.test(l)) ?? "").slice(0, 160)] };
   }
-  const o = readsOld.map(part);
-  const n = part(readNew);
-  if (o.length > 1 && (o[0].out !== o[1].out || o[0].err !== o[1].err || o[0].code !== o[1].code)) {
-    return { state: "can't decide", details: [`the old build's two reads differ: ${firstDifferences(o[0].out + o[0].err, o[1].out + o[1].err, 2).join("; ") || `exit ${o[0].code} / ${o[1].code}`}`] };
+  const o = readsOld.map(raw);
+  if (o.length > 1) {
+    const [p, q] = fold(o[0], o[1]);
+    if (p.out !== q.out || p.err !== q.err || p.code !== q.code) {
+      return { state: "can't decide", details: [`the old build's two reads differ: ${firstDifferences(p.out + p.err, q.out + q.err, 2).join("; ") || `exit ${p.code} / ${q.code}`}`] };
+    }
   }
-  const first = o[0];
+  const [first, n] = fold(o[0], raw(readNew));
   if (first.out === "" && first.err === "" && n.out === "" && n.err === "") return { state: "can't decide", details: ["both builds printed nothing: nothing was compared"] };
   const details = [];
   if (first.code !== n.code) details.push(`exit code: ${first.code} | ${n.code}`);
