@@ -1,0 +1,11 @@
+{
+  "id": "0152/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-11T16:45:51.134Z",
+      "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+      "branch": "braid/0152/B-startup-floor-load-only-the-command-that"
+    }
+  ]
+}
