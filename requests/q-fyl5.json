@@ -1,0 +1,23 @@
+{
+  "code": "q-fyl5",
+  "item": "0154",
+  "kind": "review",
+  "text": "review PR #546 at 4cafb66",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine, fast-lane fix 0154 \"braid clean settles the usual leftover folders itself\".\n\nWhy: the user kept getting cleanup requests from braid clean --yes for folders that held no work: gate scratch in a root temp/ folder, an empty stray file, a T3 creation lock, a folder Windows still held. Each run also opened a new request, and the request showed \"blocks <strands>\" on a coordinator's card.\n\nWhat the PR does: clean now removes a merged checkout whose only extra files are a root temp/ folder or empty files. It lifts a T3 creation lock only when T3 was read and no live thread owns the folder, and puts the lock back if the removal fails. A busy folder is retried once, then reported as \"busy, retry later\" outside the request. One cleanup request per project is updated in place (same handle), extras are withdrawn, and the request blocks nothing. Docs: docs/cli.md and decision D0154.1.\n\nChecked: an independent review found two blocking problems (the lock was lifted without a live-thread check, and the lock was left off after a failed removal). Both were fixed in one round, and the re-check at this head is not blocking. CI is green on ubuntu and windows at this head. Not checked live. Two small non-blocking gaps (a rare request race, and unlock tests on the other paths) are noted as a leftover.\n\nThe merge into main is the user's.",
+  "words": "calm donkey",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aaec8768a-2377-4899-976a-b6557807e7e3%3Adelegate-task%3Ab1ed1407-8f69-4af7-9c25-7647264ca47c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:546",
+  "pr": 546,
+  "head": "4cafb66cbbfb90f51a4983bfcb2f8628e8342167",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T20:52:07.201Z",
+      "by": "coordinator"
+    }
+  ]
+}
