@@ -1,6 +1,7 @@
 // Asynchronous Git for the board's reads: the server keeps answering requests while `git` runs. The
 // synchronous readers stay for the CLI commands.
 import { execFile, spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { traceProcess } from "./processtrace.js";
 
 export interface GitOut {
   readonly status: number | null;
@@ -26,6 +27,7 @@ export function delayGit(hook: ((args: readonly string[]) => Promise<void> | voi
 
 /** Tells the observer a synchronous `git` process starts (the synchronous readers call this), for tests. */
 export function noteSyncGit(args: readonly string[]): void {
+  traceProcess("git", args);
   spy?.(args, true);
 }
 
@@ -77,6 +79,7 @@ async function inTurn<T>(run: () => Promise<T>): Promise<T> {
 
 /** Runs `git` in `root` without blocking; never rejects. `input` goes to its standard input. */
 export function gitAsync(root: string, args: readonly string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitOut> {
+  traceProcess("git", args);
   spy?.(args);
   return Promise.resolve(before?.(args)).then(() =>
     inTurn(
@@ -109,6 +112,7 @@ export function catBatch(root: string, specs: readonly string[], timeoutMs: numb
   if (specs.length === 0) {
     return Promise.resolve([]);
   }
+  traceProcess("git", ["cat-file", "--batch"]);
   spy?.(["cat-file", "--batch"]);
   return Promise.resolve(before?.(["cat-file", "--batch"])).then(() => catBatchRun(root, specs, timeoutMs, command));
 }

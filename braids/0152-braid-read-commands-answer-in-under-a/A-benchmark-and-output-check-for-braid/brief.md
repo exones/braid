@@ -60,3 +60,10 @@ Expected size: about 600 lines in 6 files (two scripts, a fixture generator, a t
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/braids/processtrace.ts` and two call sites (`gitio.ts`, `github.ts`): `BRAID_TRACE_PROCESSES=<file>` appends one line per git or gh process; off when unset.
+- `scripts/braid-commands.mjs` (the command list and the named normalisation rules), `scripts/measure-braid.mjs` (run, table, compare), `scripts/compare-braid-output.mjs`, `scripts/make-braid-fixture.mjs`.
+- `test/process-budget.test.ts` on a scale 0.05 fixture; budgets equal today's counts.
+- Measure: this strand's build twice (A, A') on this repository and on the full fixture, base build output-checked against the new build; `docs/development.md` section "Measuring braid".

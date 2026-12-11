@@ -1,0 +1,3 @@
+## 2026-12-11 13:27Z
+
+Plan: Trace switch BRAID_TRACE_PROCESSES in gitio.ts and github.ts (off by default). One node benchmark (scripts/measure-braid.mjs) with run/table/compare modes, interleaved seeded order, A/A as the same build twice, CPU and process readiness per round. scripts/compare-braid-output.mjs for the output check with named normalisation rules. scripts/make-braid-fixture.mjs: seeded git fast-import fixture (450 braids, 1500 inbox entries, ~1000 requests) cloned from a local bare origin. test/process-budget.test.ts on a scale 0.05 fixture. Expect: list/inbox about one git process per object, status 0150 about 370 on this repo. Not quiet: other agents load the machine to 50-85% CPU, so small differences will come out as can not decide.
