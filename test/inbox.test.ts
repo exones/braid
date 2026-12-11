@@ -278,3 +278,17 @@ test("braid inbox with no branch anywhere says so", () => {
   const a = w.clone("a");
   assert.equal(ok(a, "inbox").stdout, "No open entries in braid-inbox.\n");
 });
+
+test("an inbox entry whose object is missing fails the same way, whichever way the entries are read (0152/C)", () => {
+  const w = world();
+  const a = w.clone("a");
+  const id = idOf(ok(a, "note", "will lose its object", "--from", "0001").stdout);
+  ok(a, "note", "stays readable", "--from", "0001");
+  const blob = git(a, "rev-parse", `braid-inbox:leftovers/${id}.md`);
+  rmSync(join(a, ".git", "objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+  const r = braid(a, "inbox", "--no-fetch");
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, "");
+  // The message of one `git cat-file blob` for the entry, naming the object.
+  assert.equal(r.stderr, `error: git cat-file failed: fatal: git cat-file ${blob}: bad file\n`);
+});

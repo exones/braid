@@ -130,6 +130,54 @@ function parseTree(stdout: string): Map<string, Entry[]> {
 
 const treeArgs = (commit: string) => ["ls-tree", "-r", "-t", "-z", commit, "--", "braids"];
 
+/** The id of the empty tree: what a commit's `braids/` listing is a diff against. */
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/**
+ * Lists the `braids/` trees of every commit not cached yet with two `git` processes in all (`rev-parse` for the tree ids,
+ * `diff-tree --stdin` against the empty tree), not an `ls-tree` per commit: the same entries as `treeArgs` gives. Any
+ * failure leaves the commits uncached, and `folders` then reads them one at a time as before.
+ */
+function prefetchTreeListings(root: string, commits: readonly string[]): void {
+  const wanted = [...new Set(commits)].filter((c) => !trees.has(c));
+  if (wanted.length < 2) {
+    return;
+  }
+  const ids = git(root, ["rev-parse", ...wanted.map((c) => `${c}^{tree}`)]);
+  const treeIds = ids.stdout.split("\n").filter((l) => l !== "");
+  if (ids.status !== 0 || treeIds.length !== wanted.length || treeIds.some((t) => t.length !== EMPTY_TREE.length)) {
+    return;
+  }
+  const r = gitSync(root, ["diff-tree", "--stdin", "-r", "-t", "-z", "--no-renames", "--", "braids"], { maxBuffer: 256 * 1024 * 1024, input: treeIds.map((t) => `${EMPTY_TREE} ${t}\n`).join("") });
+  if (r.status !== 0) {
+    return;
+  }
+  // Per tree id, the records `ls-tree -r -t -z` would give.
+  const lists = new Map<string, string[]>();
+  let current: string[] | undefined;
+  const tokens = r.stdout.split("\0");
+  for (let i = 0; i < tokens.length; i++) {
+    const header = /^\w+ (\w+)\n/.exec(tokens[i] ?? "");
+    let meta = tokens[i] ?? "";
+    if (header !== null) {
+      current = [];
+      lists.set(header[1] ?? "", current);
+      meta = meta.slice(header[0].length);
+    }
+    const m = /^:\d+ (\d+) \w+ (\w+) A$/.exec(meta);
+    if (m === null || current === undefined) {
+      continue;
+    }
+    current.push(`${m[1]} ${m[1] === "040000" ? "tree" : "blob"} ${m[2]}\t${tokens[++i] ?? ""}`);
+  }
+  if (r.stdout !== "" && lists.size === 0) {
+    return; // output that parsed to nothing: leave the commits uncached, `folders` reads them one by one
+  }
+  wanted.forEach((commit, i) => {
+    trees.set(commit, parseTree((lists.get(treeIds[i] ?? "") ?? []).join("\0")));
+  });
+}
+
 function folders(root: string, commit: string): Map<string, Entry[]> {
   const cached = trees.get(commit);
   if (cached !== undefined) {
@@ -235,11 +283,15 @@ function strandTips(refs: readonly BranchRef[], braidTips: ReadonlyMap<string, s
   return out;
 }
 
-/** Reads every `brief.md` in these commits' trees that isn't cached yet, through one `git cat-file --batch`. */
-function prefetchBriefs(root: string, commits: readonly string[]): void {
+/** Reads every `brief.md` in these commits' trees (only those under the folder `under`, when given) that isn't cached yet, through one `git cat-file --batch`. */
+function prefetchBriefs(root: string, commits: readonly string[], under?: string): void {
+  prefetchTreeListings(root, commits);
   const wanted = new Set<string>();
   for (const commit of new Set(commits)) {
-    for (const list of folders(root, commit).values()) {
+    for (const [dir, list] of folders(root, commit)) {
+      if (under !== undefined && dir !== under.slice(0, -1) && !dir.startsWith(under)) {
+        continue;
+      }
       for (const e of list) {
         if (!e.isDir && e.name === "brief.md" && !blobs.has(e.oid)) {
           wanted.add(e.oid);
@@ -562,6 +614,9 @@ export function braidAt(root: string, ref: string, number: string): Braid | null
   }
   const t = gitTree(root, { branch: ref, commit: r.stdout.trim() });
   const dir = braidFolder(t, number);
+  if (dir !== null) {
+    prefetchBriefs(root, [r.stdout.trim()], `${dir}/`);
+  }
   return dir === null ? null : attempt(() => loadBraid(t, dir, number));
 }
 

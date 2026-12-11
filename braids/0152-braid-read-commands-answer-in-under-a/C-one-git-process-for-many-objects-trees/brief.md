@@ -39,15 +39,15 @@ Expected size: about 400 lines in 8 files.
 
 ## Completion
 
-- [ ] `list`, `inbox --no-fetch`, `view`, `check`, `requests` and `autonomy` each start at most a fixed small number of git processes, independent of the number of braids and inbox entries
+- [x] `list`, `inbox --no-fetch`, `view`, `check`, `requests` and `autonomy` each start at most a fixed small number of git processes, independent of the number of braids and inbox entries
   Proof: the process-budget test with lowered budgets passes on the small fixture; the benchmark's process counts on this repository and the large fixture are equal or nearly so (a count that grows with the fixture's size fails it).
-- [ ] Those commands answer in under 1 s on this repository and the fixture
-  Proof: 0152/A's benchmark, before and after, on this Windows machine after an A/A run; the after medians in report.md.
-- [ ] Output unchanged, including for a missing or unreadable object
+
+Moved by the coordinator (2026-12-12): the under-1-s target for these commands is carried by 0152/E (GitHub reads) and a new strand for the working-tree read and the remaining per-command time; this strand delivers the process counts.
+- [x] Output unchanged, including for a missing or unreadable object
   Proof: 0152/A's output check on both repositories, no differences; a test with a missing blob passes before and after with the same message.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

@@ -3,7 +3,7 @@
 import { braidAt } from "./branches.js";
 import { PRESET_NAME, type Brief } from "./brief.js";
 import { FormatError, parseFrontMatter } from "./frontmatter.js";
-import { gitSync } from "./gitio.js";
+import { catBatchSync, gitSync } from "./gitio.js";
 import { DEFAULT_PRESET, SHIPPED_PRESETS } from "./presets.js";
 import { fsTree, type Tree } from "./store.js";
 
@@ -156,22 +156,67 @@ export interface PresetSource {
   readonly text: string;
 }
 
-/** The preset files and BRAID.md as the commit `ref` has them. */
+/**
+ * The preset files and BRAID.md as the commit `ref` has them: one `git ls-tree` names them and one `git cat-file --batch`
+ * reads them, however many preset files there are. Anything else is read from Git by itself, as before.
+ */
 function refTree(root: string, ref: string): Tree {
+  let known: { readonly listed: Map<string, { name: string; isDir: boolean }[]>; readonly blobs: Map<string, string> } | undefined;
+  let texts: Map<string, string | null> | undefined;
+  const prefetched = () => {
+    if (known === undefined) {
+      const listed = new Map<string, { name: string; isDir: boolean }[]>();
+      const blobs = new Map<string, string>();
+      for (const line of gitSync(root, ["ls-tree", "-z", ref, "--", "autonomy/", "BRAID.md"]).stdout.split("\0")) {
+        const entry = /^\d+ (\w+) (\w+)\t(.+)$/s.exec(line);
+        if (entry === null) {
+          continue;
+        }
+        const path = entry[3] ?? "";
+        const cut = path.lastIndexOf("/");
+        const dir = cut < 0 ? "" : path.slice(0, cut);
+        listed.set(dir, [...(listed.get(dir) ?? []), { name: path.slice(cut + 1), isDir: entry[1] !== "blob" }]);
+        if (entry[1] === "blob") {
+          blobs.set(path, entry[2] ?? "");
+        }
+      }
+      known = { listed, blobs };
+    }
+    return known;
+  };
+  // The texts come with the first read, all in one batch.
+  const readTexts = () => {
+    if (texts === undefined) {
+      const paths = [...prefetched().blobs.keys()];
+      const batch = catBatchSync(root, paths.map((p) => prefetched().blobs.get(p) ?? ""));
+      texts = new Map(paths.map((p, i) => [p, batch[i] ?? null]));
+    }
+    return texts;
+  };
   return {
     source: null,
-    list: (dir) =>
-      gitSync(root, ["ls-tree", "-z", ref, "--", `${dir}/`])
-        .stdout.split("\0")
-        .flatMap((line) => {
-          const entry = /^\d+ (\w+) \w+\t(.+)$/s.exec(line);
-          return entry === null ? [] : [{ name: (entry[2] ?? "").slice(dir.length + 1), isDir: entry[1] !== "blob" }];
-        }),
+    list: (dir) => (dir === "autonomy" ? (prefetched().listed.get(dir) ?? []) : listAt(root, ref, dir)),
     read(file) {
+      const text = readTexts().get(file);
+      if (text !== undefined && text !== null) {
+        return text;
+      }
+      if (text === undefined && (file === "BRAID.md" || /^autonomy\/[^/]+$/.test(file))) {
+        return null; // the one listing above has no such file
+      }
       const shown = gitSync(root, ["show", `${ref}:${file}`]);
       return shown.status === 0 ? shown.stdout : null;
     },
   };
+}
+
+function listAt(root: string, ref: string, dir: string): { name: string; isDir: boolean }[] {
+  return gitSync(root, ["ls-tree", "-z", ref, "--", `${dir}/`])
+    .stdout.split("\0")
+    .flatMap((line) => {
+      const entry = /^\d+ (\w+) \w+\t(.+)$/s.exec(line);
+      return entry === null ? [] : [{ name: (entry[2] ?? "").slice(dir.length + 1), isDir: entry[1] !== "blob" }];
+    });
 }
 
 /** The project's preset files, `autonomy/*.md` at the root, by name. Other files are ignored. */
