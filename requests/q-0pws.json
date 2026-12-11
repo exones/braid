@@ -1,0 +1,23 @@
+{
+  "code": "q-0pws",
+  "item": "0151",
+  "kind": "review",
+  "text": "review PR #542 at 2a7add6",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine, fast lane. Story 0151 (Strand ids go past Z: AA to ZZ): a strand id was one capital letter, so braid strand new refused after Z; long braids are near X. PR #542 lets strand ids run A..Z then AA..ZZ everywhere (strand new, folders, branches, ids, titles, check/list/status/view, start, clean, logs, usage, the board), ordered shorter-first then alphabetical; three letters refused; one-letter ids unchanged, no migration. It also edits the braid skill's workflow reference (strand naming) and adds decision D0151.1, so the merge into main is the user's. Review: blocking at the first head (test imports, plain-string sorts), fixed in one round, re-check not blocking. CI green on both verify jobs at the head. Board demo screenshot of an AA strand card in the report. Not checked live.",
+  "words": "tall otter",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A5cef3b76-f4c7-4a03-8004-e6212468b1d2%3Adelegate-task%3Aeb175b28-d619-45d6-817a-f649a2d6afcd",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:542",
+  "pr": 542,
+  "head": "2a7add6a6ed96c2812505be274865e39208ec306",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T13:45:44.269Z",
+      "by": "coordinator"
+    }
+  ]
+}
