@@ -1,0 +1,23 @@
+{
+  "code": "q-2drj",
+  "item": "0153",
+  "kind": "review",
+  "text": "review PR #544 at 4527103",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine, fast-lane fix 0153 (One bad brief doesn't stop braid commands on other braids). In a large project, one braid's strand briefs on main carried status In Review, which braid doesn't accept. Since then, status, launch, ask, accept and start failed for every other braid that merged main, and that blocked another project's agents today. After this PR, a command about one braid or strand works when other items can't be read: it prints one warning line naming the unreadable items and braid check. A command on the unreadable item itself (or on a strand whose braid is unreadable) still fails with its reason, an unreadable item is never read from its branch copy, and braid check stays strict. braid list stays strict, which the brief allowed. Checked: an independent review at each head, with 2 blocking fix rounds then not blocking at the final head; CI green on Ubuntu and Windows at the final head; the new test file has 5 tests, 2 of them fail on main. Not checked live in the affected project. Two leftovers went to the inbox (list --open shows a stand-in as To Do; notify paths and non-worker launch roles untested). The answer unblocks the merge of PR #544 into main, which is the user's merge.",
+  "words": "rainy rabbit",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aa7be12a5-b5ac-4136-ba31-5e401f881cba%3Adelegate-task%3A771d7da5-437e-4ed6-977c-7f1698a9bcef",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:544",
+  "pr": 544,
+  "head": "4527103a00969378165f731fc79f34b4da76112b",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-11T18:42:06.915Z",
+      "by": "coordinator"
+    }
+  ]
+}
