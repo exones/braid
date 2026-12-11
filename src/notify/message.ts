@@ -104,7 +104,7 @@ function pmAskPush(repo: string, id: string, title: string, need: Need, link: st
     key: needKey(item, "Waiting", need),
     item,
     kind: "need",
-    title: `${repo} ${slug ?? id}: the PM asks`,
+    title: `${repo} ${slug ?? id}: ${need.kind === "look" ? "FYI from the PM" : "the PM asks"}`,
     // A programme request has no item to name: its handle leads the act line.
     body: withBoard(slug === undefined ? lines(coded(need, title), askLine(need), need.text) : lines(coded(need, askLine(need) ?? ""), need.text), thread),
     tags: ["compass"],
@@ -137,15 +137,16 @@ export const doneKey = (id: string): string => `${id}|done`;
 function needPush(repo: string, id: string, title: string, lane: Lane, need: Need, kind: PushKind, link: string | null): Push {
   const thread = clickOf(link);
   const forward = kind === "forward";
-  const escalated = !forward && need.via !== undefined;
-  // An escalation says so in its title, so its line doesn't repeat it.
+  const fyi = need.kind === "look";
+  const escalated = !forward && !fyi && need.via !== undefined;
+  // An escalation says so in its title, so its line doesn't repeat it. An FYI's title says FYI, whoever sent it (priority stays high when escalated or forwarded).
   const text = forward ? need.text.replace(FORWARDED_WORDS, "The PM asks you:") : escalated ? need.text.replace(`${ESCALATED_WORDS} `, "") : need.text;
   const item = pushItem(id, need);
   return {
     key: needKey(item, lane, need),
     item,
     kind: "need",
-    title: forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL[lane]}`,
+    title: fyi ? `${repo} ${id}: FYI` : forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL[lane]}`,
     body: withBoard(lines(coded(need, title), askLine(need), text), thread),
     tags: [forward ? "compass" : TAGS[need.kind]],
     // An escalation or a forward is high even for a review: the PM was meant to deal with it, and didn't or couldn't.

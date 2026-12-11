@@ -139,7 +139,7 @@ function severalTip(row: Row, questions: readonly Need[], braid: boolean): strin
   return lines.join("\n");
 }
 
-const pmTip = (pm: Row["pm"]): string | null => (pm === null ? null : `${pm.text} · to the PM ${pm.age} ago`);
+const pmTip = (pm: Row["pm"]): string | null => (pm === null || pm.fyi === true ? null : `${pm.text} · to the PM ${pm.age} ago`);
 
 /** A strand row's tooltip is the pause line; a card's, with Details off, also carries the smaller line. */
 const pausedOf = (pause: Row["pause"], full: boolean): PausedIcon | null => (pause === null ? null : { state: pause.state, tooltip: full ? `${pause.text} — ${pause.note}` : pause.text });
