@@ -25,13 +25,13 @@ After this story, after Z comes AA, AB … AZ, BA … ZZ (676 more strands per b
 
 ## Completion
 
-- [ ] `braid strand new` after Z creates AA, after AZ creates BA, and refuses only after ZZ
+- [x] `braid strand new` after Z creates AA, after AZ creates BA, and refuses only after ZZ
   Proof: unit tests on `nextLetter` and on `braid strand new` in a fixture braid with a Z strand, failing on the old code.
-- [ ] A two-letter strand reads, checks, sorts and resolves like a one-letter one in the store, branches, titles, worktrees, clean, logs, usage and the board
+- [x] A two-letter strand reads, checks, sorts and resolves like a one-letter one in the store, branches, titles, worktrees, clean, logs, usage and the board
   Proof: unit tests per pattern touched (folder, branch, id, thread title, path), plus `braid check`, `list`, `status` and `view` on a fixture braid with strands Y, Z and AA showing them in order Y, Z, AA.
 - [ ] The board shows a two-letter strand card
   Proof: one screenshot from the board's demo data with an AA strand, in the report.
-- [ ] Docs and decisions say so
+- [x] Docs and decisions say so
   Proof: the diff of the workflow reference, the id docs and `docs/decisions.md` in the PR.
-- [ ] report.md written: what changed, the screenshot, Verified, Assumed or not checked
+- [x] report.md written: what changed, the screenshot, Verified, Assumed or not checked
   Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.

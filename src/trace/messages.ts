@@ -54,7 +54,7 @@ export function classify(text: string): MessageKind {
     return "ask";
   }
   // A line led by a braid or strand id ("0132 (Metrics: ...), ...", "**0132/D** ...") is a coordinator's or PM's status line about that item.
-  if (/^[*_\s]*\d{4}(?:\/[A-Z])?\b/.test(head)) {
+  if (/^[*_\s]*\d{4}(?:\/[A-Z]{1,2})?\b/.test(head)) {
     return "report";
   }
   return "other";
@@ -332,7 +332,7 @@ const known = (w: Who, role: string): Who => (w.role === "unknown" ? { ...w, rol
 
 /** The rows of one request: its opening, its forward to the user, its answer and its withdrawal, each with the T3 message that carried it, if any. */
 function requestRows(q: Request, who: (id: string | null) => Who, wakeOf: (m: T3Msg) => NonNullable<Row["wake"]>, carriers: ReadonlyMap<string, T3Msg>, used: Set<string>): Row[] {
-  const item = /^(\d{4})(?:\/([A-Z]))?$/.exec(q.id);
+  const item = /^(\d{4})(?:\/([A-Z]{1,2}))?$/.exec(q.id);
   const base = { project: null, braid: item?.[1] ?? null, strand: item?.[2] ?? null, channel: "request" as const };
   const asker: Who = q.thread === null ? { thread: null, role: q.by ?? "coordinator" } : { ...who(q.thread), role: who(q.thread).role === "unknown" ? (q.by ?? "coordinator") : who(q.thread).role };
   const pm: Who = q.pm === undefined ? { thread: null, role: "pm" } : { ...who(q.pm), role: "pm" };

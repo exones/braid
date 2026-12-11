@@ -22,7 +22,7 @@ export const reviewFolder = (number: string, letter: string | null): string => `
 
 /** The item whose worker's worktree a folder name is: `0015-D` is the worker's of `0015/D`. Null for any other name, a leftover `-review` checkout included. */
 export function itemOfFolder(name: string): { key: string } | null {
-  const m = /^(\d{4})(?:-([A-Z]))?$/.exec(name);
+  const m = /^(\d{4})(?:-([A-Z]{1,2}))?$/.exec(name);
   return m === null ? null : { key: m[2] === undefined ? (m[1] ?? "") : `${m[1] ?? ""}/${m[2]}` };
 }
 

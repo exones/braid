@@ -525,7 +525,7 @@ function Id({ id }: { id: string }) {
   // `id` is an id (`0034/A`) or text that holds ids (an inbox source such as `review 0012/A`).
   return (
     <>
-      {id.split(/(\b\d{4}(?:\/[A-Z])?\b)/).map((part, i) => {
+      {id.split(/(\b\d{4}(?:\/[A-Z]{1,2})?\b)/).map((part, i) => {
         if (i % 2 === 0) {
           return part;
         }

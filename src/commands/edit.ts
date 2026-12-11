@@ -285,7 +285,7 @@ export function newStrand(root: string, args: readonly string[]): string {
   }
   const letter = nextLetter(taken, number);
   if (letter === null) {
-    throw new UsageError(`no strand letters left in ${number} (Z used)`);
+    throw new UsageError(`no strand letters left in ${number} (ZZ used)`);
   }
   const id = `${number}/${letter}`;
   const base: BriefFields = { id, title, status: "To Do", labels: [], dependencies: [], related: [], order: null, delivery: null, autonomy: null };

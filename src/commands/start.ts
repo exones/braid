@@ -77,7 +77,7 @@ function parse(args: readonly string[]): { number: string; letter: string | null
   const at = args.indexOf("--thread");
   const thread = at < 0 ? null : (args[at + 1] ?? "");
   const ids = args.filter((a, i) => a !== "--force" && a !== "--no-worktree" && (at < 0 || (i !== at && i !== at + 1)));
-  const m = ids.length === 1 ? /^(\d{1,4})(?:\/([A-Z]))?$/.exec(ids[0] ?? "") : null;
+  const m = ids.length === 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "") : null;
   if (m === null || thread === "" || thread?.startsWith("--") === true) {
     throw new UsageError("usage: braid start <id> [--force] [--no-worktree] [--thread <id>]  (a strand like 0008/B, or a braid without strands like 0008)");
   }
@@ -100,7 +100,7 @@ export function target(w: World, letter: string | null): { branch: string; slug:
   if (strand === undefined || card === undefined) {
     throw new UsageError(`no strand ${w.braid.number}/${letter}`);
   }
-  const slug = /\/[A-Z]-(.+)$/.exec(strand.folder)?.[1] ?? "";
+  const slug = /\/[A-Z]{1,2}-(.+)$/.exec(strand.folder)?.[1] ?? "";
   return { branch: `braid/${w.braid.number}/${letter}-${slug}`, slug, folder: workFolder(w.braid.number, letter), why: notReady(w, card) };
 }
 
