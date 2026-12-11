@@ -120,11 +120,13 @@ test("a look request opens, lists and answers; it reads FYI, never as a decision
   assert.equal(Rec.actOf("look"), "FYI");
   const b = model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github));
   const card = b.braids.find((c: any) => c.id === "0002");
-  assert.equal(card.lane, "Waiting");
-  assert.equal(card.reason, "look");
-  assert.equal(card.need.kind, "look");
-  assert.equal(card.need.act, "FYI");
-  assert.deepEqual(card.need.blocks, []);
+  // An FYI blocks nothing (0149): the item keeps the lane its other state gives, and the FYI is its quiet line and a request.
+  assert.notEqual(card.lane, "Waiting");
+  assert.equal(card.need, null);
+  assert.equal(card.pm.fyi, true);
+  assert.equal(card.asks[0].kind, "look");
+  assert.equal(card.asks[0].act, "FYI");
+  assert.deepEqual(card.asks[0].blocks, []);
   assert.deepEqual(marks.reasonIcon("look"), { kind: "look", tooltip: "FYI: for you to see; nothing waits on it" });
   const [push] = message.pushesOf(b);
   assert.deepEqual([push.tags, push.priority], [["eye"], "default"]);
@@ -132,7 +134,7 @@ test("a look request opens, lists and answers; it reads FYI, never as a decision
   assert.equal(record(w.root, code).state, "answered");
   // The PM's own look pushes at default priority too.
   Cmd.askCommand(w.root, ["--context", "Why.", "0001", "FYI: billing moved", "--by", "pm", "--kind", "look", "--thread", "11111111-aaaa-4bbb-8ccc-222222222222"], w.opts);
-  const pm = message.pushesOf(model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github))).find((p: any) => p.item.startsWith("0001#") && p.title.endsWith("the PM asks"));
+  const pm = message.pushesOf(model.toBoard("agento", [braid("0001"), braid("0002")], github, t3, readSignals(w.root, github))).find((p: any) => p.item.startsWith("0001#") && p.title.endsWith("FYI from the PM"));
   assert.deepEqual([pm.tags, pm.priority], [["compass"], "default"]);
 });
 

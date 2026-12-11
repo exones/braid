@@ -117,3 +117,57 @@ test("a programme's own requests and the Questions panel list the newest first (
   assert.deepEqual(b.programmes[0].asks.map((n: any) => n.code), newestFirst);
   assert.deepEqual(b.questions.map((q: any) => q.code), newestFirst);
 });
+
+// An FYI blocks nothing (0149, D0149.1): it never moves a card into Needs You; a question beside it still does.
+test("an item whose only open request is an FYI keeps its lane and shows the FYI as the card's quiet line", () => {
+  const cases: [string, any][] = [
+    ["the coordinator's", req("0001", "look", 5)],
+    ["the PM's own", req("0001", "look", 5, { by: "pm" })],
+    ["an escalated one", req("0001", "look", 30, { to: "pm", pm: "pm" })],
+  ];
+  for (const [what, fyi] of cases) {
+    const b = boardOf([fyi]);
+    const card = b.braids[0];
+    assert.equal(card.lane, "In Progress", what);
+    assert.equal(card.need, null, what);
+    assert.equal(card.reason, null, what);
+    assert.equal(card.pm?.fyi, true, what);
+    assert.ok(card.pm?.text.includes(fyi.text), what);
+    assert.deepEqual(card.asks.map((n: any) => n.code), [fyi.code], `${what}: still listed among the requests`);
+    assert.equal(b.braids.filter((c: any) => c.lane === "Waiting").length, 0, what);
+    assert.deepEqual(b.questions.map((q: any) => q.code), [fyi.code], `${what}: still in the Questions panel`);
+  }
+});
+
+test("a question beside an FYI is Needs You as before, and the FYI never is the headline", () => {
+  const fyi = req("0001", "look", 1);
+  const question = req("0001", "question", 10);
+  const b = boardOf([fyi, question]);
+  assert.equal(b.braids[0].lane, "Waiting");
+  assert.equal(b.braids[0].need.code, question.code, "the older question, not the newer FYI");
+  assert.equal(b.braids[0].pm, null);
+  const mixed = boardOf([fyi, req("0001", "question", 10, { by: "pm" })]);
+  assert.equal(mixed.braids[0].lane, "Waiting");
+});
+
+test("an FYI beside a handover leaves the item To Review", () => {
+  const b = boardOf([req("0001", "look", 1), req("0001", "review", 5, { pr: 7, head: HEAD })]);
+  assert.equal(b.braids[0].lane, "In Review");
+  assert.equal(b.braids[0].need.kind, "review");
+});
+
+test("the Needs You count leaves FYIs out (0149)", async () => {
+  const list: any = await load("../dist/board/question-list.js");
+  const only = boardOf([req("0001", "look", 5)]);
+  assert.equal(list.needsYouCount(only.braids), 0);
+  assert.equal(list.needsYouCount(boardOf([req("0001", "look", 5), req("0001", "question", 9)]).braids), 1);
+});
+
+test("the FYI card line says FYI, and for the PM's own FYI says so, without \"asks you\" (0149)", () => {
+  const mine = req("0001", "look", 5);
+  assert.equal(boardOf([mine]).braids[0].pm.text, `FYI: ${mine.text}`);
+  const pm = req("0001", "look", 5, { by: "pm" });
+  assert.equal(boardOf([pm]).braids[0].pm.text, `FYI from the PM: ${pm.text}`);
+  const escalated = req("0001", "look", 30, { to: "pm", pm: "pm" });
+  assert.ok(boardOf([escalated]).braids[0].pm.text.startsWith(`FYI: ${escalated.text}`));
+});

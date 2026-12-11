@@ -290,3 +290,17 @@ test("a programme's need box leads with who asks", () => {
   assert.deepEqual(marks.leadOf({ text: "Which rule?" }), { lead: "The coordinator asks you:", rest: "Which rule?" });
   assert.deepEqual(marks.leadOf({ text: "The PM asks you: merge PR #7", by: "pm" }), { lead: "The PM asks you:", rest: "merge PR #7" });
 });
+
+test("an FYI's push is titled FYI, never Needs You: the coordinator's, an escalated one, the PM's own (0149)", () => {
+  const [c] = pushes(boardOf([request("look", 3)]));
+  assert.deepEqual([c.title, c.priority], ["agento 0001: FYI", "default"]);
+  const [e] = pushes(boardOf([request("look", 30, { to: "pm", pm: PM })]));
+  assert.deepEqual([e.title, e.priority], ["agento 0001: FYI", "high"], "escalated: still FYI in the title, high as before");
+  const clock = signals.brokeClock({}, NOW);
+  const sig = { now: NOW, requests: new Map(), asks: new Map([["0001", { id: "0001", kind: "look", by: "pm", text: "backoff caps at 30 s", at: ago(1), thread: PM }]]), alarm: clock.alarm, plans: [] };
+  const own = pushes(model.toBoard("agento", [braid()], gh(), t3(), sig));
+  assert.deepEqual(own.map((p: any) => [p.title, p.priority]), [["agento 0001: FYI from the PM", "default"]]);
+  // A question of the PM keeps its title.
+  const asks = { ...sig, asks: new Map([["0001", { id: "0001", kind: "question", by: "pm", text: "which?", at: ago(1), thread: PM }]]) };
+  assert.equal(pushes(model.toBoard("agento", [braid()], gh(), t3(), asks))[0].title, "agento 0001: the PM asks");
+});

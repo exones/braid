@@ -103,6 +103,8 @@ export interface PmLine {
   readonly kind: Request["kind"];
   /** True for a forwarded request the user is asked, through the PM: the PM isn't handling it. */
   readonly forwarded?: boolean;
+  /** True for an FYI (kind `look`): `text` is the FYI itself, the PM handles nothing, and no push comes of it. */
+  readonly fyi?: boolean;
   /** A forwarded request on a held or paused braid. */
   readonly held?: HeldMark;
   /** A forwarded request's context and the PM's note with the forward, when it has them. */

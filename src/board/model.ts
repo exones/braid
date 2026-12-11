@@ -13,7 +13,7 @@ import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
 import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type HeldMark, type PauseView } from "./pause.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
 import { planOfBraid } from "../braids/sprinters.js";
-import { forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
+import { ESCALATED_WORDS, FORWARDED_WORDS, forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
 import type { PlanRead } from "./plans.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
@@ -541,34 +541,53 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
       user.push({ ...needOfAsk(r, sig.now, t3, null, blocks), ...markOf(r, sig) });
       continue;
     }
-    coordinators = true;
+    // An FYI alone is no ask: it holds neither the item's stall nor its programme's (a forwarded one or one to the PM still does).
+    coordinators = coordinators || r.kind !== "look";
     const routed = routeOf(r, sig.now, t3, paused);
     // A forwarded request of a braid a programme runs is the PM asking the user: the programmes panel shows it, the card keeps its lane and says so quietly.
     if (throughPm(r, routed, sig.plans, sig.closed)) {
       away = r;
+      coordinators = true;
     } else if (!("via" in routed) && routed.to === "pm") {
       // A request to the PM leaves the lane alone until it reaches the user's side; meanwhile something is asked, so nothing reads stalled.
       toPm = r;
+      coordinators = true;
     } else {
-      asked = true;
+      // An FYI blocks nothing: it neither asks nor hides the PM's line (it shows as a line of its own, below).
+      asked = asked || r.kind !== "look";
       user.push({ ...needOfRequest(r, sig.now, routed, t3, blocks), ...markOf(r, sig) });
     }
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
-  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : null;
-  return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm") };
+  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? pmLine(toPm, sig.now) : fyiLineOf(user);
+  return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look") };
 }
 
 /**
- * The lane and need of the requests that ask: any request but a handover is Needs You with the newest, whatever handover is
- * open beside it; a handover alone is To Review (D46, amended by D124). Null when none asks.
+ * The card's quiet line for the newest open FYI, while nothing else asks (a question shows as the need, with the FYI among
+ * the item's requests): an FYI blocks nothing, so it never moves the card (D0149.1).
+ */
+function fyiLineOf(user: readonly Need[]): PmLine | null {
+  const fyi = user.find((n) => n.kind === "look");
+  if (fyi === undefined || user.some((n) => n.kind !== "look" && n.kind !== "review")) {
+    return null;
+  }
+  // The line says FYI itself, so the ask's own words ("The PM asks you:", an escalation's, a forward's) go.
+  const words = [askWords("look"), ESCALATED_WORDS, FORWARDED_WORDS].find((w) => fyi.text.startsWith(`${w} `));
+  const said = words === undefined ? fyi.text : fyi.text.slice(words.length + 1);
+  return { text: `${fyi.by === "pm" ? "FYI from the PM" : "FYI"}: ${said}`, age: fyi.age ?? "", since: fyi.since ?? "", kind: "look", fyi: true, ...(fyi.context === undefined ? {} : { context: fyi.context }) };
+}
+
+/**
+ * The lane and need of the requests that ask: any request but a handover or an FYI is Needs You with the newest, whatever
+ * handover is open beside it; a handover alone is To Review (D46, amended by D124). An FYI alone gives no lane (D0149.1). Null when none asks.
  */
 function headline(user: readonly Need[]): Own | null {
-  const question = user.find((n) => n.kind !== "review");
+  const question = user.find((n) => n.kind !== "review" && n.kind !== "look");
   if (question !== undefined) {
     return waiting(question);
   }
-  const review = user[0];
+  const review = user.find((n) => n.kind === "review");
   return review === undefined ? null : { lane: "In Review", reason: null, need: review };
 }
 
