@@ -554,6 +554,24 @@ export const acknowledgeEnding = (): Ending => ({ state: "answered", who: "user"
 const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at: e.at ?? at, by: e.who, ...(e.text === undefined ? {} : { text: e.text }), ...(e.reason === undefined ? {} : { reason: e.reason }) });
 
 /**
+ * Replaces the context of the open request `code` in place (its code, handle and events stay): the cleanup request's list changed, the request did not.
+ * Nothing open under that code: no write.
+ */
+export function setContext(root: string, code: string, context: string): { readonly found: boolean; readonly warning: string | null } {
+  if (!loadRequests(root).some((r) => r.code === code)) {
+    return { found: false, warning: null };
+  }
+  const result = writeRecord(root, (view) => {
+    const files = new Map<string, string>();
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && x.code === code)) {
+      files.set(pathOf(code), serialise({ ...r, context }));
+    }
+    return { files, message: `docs(requests): ${code} context updated` };
+  });
+  return { found: result.commit !== null, warning: result.warning };
+}
+
+/**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
  * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep` holds
  * true for stays open (`start` and `accept` keep those that are `awaited`).

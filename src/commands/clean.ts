@@ -21,7 +21,7 @@ import { childRole, dropReviews, loadReviews } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import type { Braid } from "../braids/store.js";
-import { removeWorktree, worktreeKept } from "../braids/remove-worktree.js";
+import { removeWorktree, t3CreateLock, worktreeKept } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 
@@ -70,6 +70,8 @@ interface Out {
   readonly said: Map<string, "removed" | "kept">;
   /** By normalised path: a kept worktree only the user can settle (work in it, or a folder git won't remove), the line that names it, and its item. */
   readonly needs: Map<string, { readonly path: string; readonly why: string; readonly line: number; readonly item: string | null }>;
+  /** Whether a `t3-create-` lock on this folder may be lifted: T3 was read and no live thread owns the folder. Set once the live list is read; until then, no. */
+  unlockable: (path: string) => boolean;
 }
 
 function mark(out: Out, path: string, what: "removed" | "kept"): void {
@@ -203,7 +205,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
       }
     } else {
       if (tree !== undefined && existsSync(tree.path)) {
-        const r = removeWorktree(root, tree.path);
+        const r = removeWorktree(root, tree.path, [], out.unlockable(tree.path));
         if (!r.removed) {
           lines.push(`skip ${what}: ${r.why}`);
           mark(out, tree.path, "kept");
@@ -328,7 +330,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       continue;
     }
     if (tree !== undefined && existsSync(tree.path)) {
-      const rm = removeWorktree(root, tree.path, safeHeads);
+      const rm = removeWorktree(root, tree.path, safeHeads, out.unlockable(tree.path));
       if (!rm.removed) {
         lines.push(`skip ${what}: ${rm.why}`);
         named(folder, "kept");
@@ -387,13 +389,16 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   const main = mainBranch(root);
   const listed = worktrees(root);
   const here = norm(root);
-  const out: Out = { lines: [], said: new Map(), needs: new Map() };
+  const out: Out = { lines: [], said: new Map(), needs: new Map(), unlockable: () => false };
   const lines = out.lines;
   for (const e of unreadable) {
     lines.push(`skip ${e.file.replace(/\/brief\.md$/, "")}: can't read ${e.file}: ${e.message}; its worktrees and branches are kept`);
   }
   let notes = "";
   let first: Awaited<ReturnType<typeof read>> | undefined;
+  // A T3 creation lock is lifted only when T3 was read and its live list (subagents too) names no thread in the folder; one read, only when such a lock exists.
+  const liveList: Live | undefined = yes && listed.some((t) => t3CreateLock(root, t.path) !== null) ? await (src.live ?? signedInLive())() : undefined;
+  out.unlockable = (path) => liveList !== undefined && !("why" in liveList) && first?.t3.status.state === "ok" && !liveList.threads.some((l) => l.folder !== null && norm(l.folder) === norm(path));
   let homes = new Set<string>([worktreesRoot]);
   /** Braids with strands: their braid branch is where a strand's work merges. */
   const withStrands = new Set<string>();
@@ -440,7 +445,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
           git(root, ["worktree", "prune"]);
           lines.push(`removed ${what}`);
         } else {
-          const r = removeWorktree(root, rev.path, safeHeads);
+          const r = removeWorktree(root, rev.path, safeHeads, out.unlockable(rev.path));
           lines.push(r.removed ? `removed ${what}` : `skip ${what}: ${r.why}`);
           if (!r.removed) {
             need(out, rev.path, r.why, item.id);
@@ -495,7 +500,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
           continue;
         }
         if (tree !== undefined && existsSync(tree.path)) {
-          const r = removeWorktree(root, tree.path);
+          const r = removeWorktree(root, tree.path, [], out.unlockable(tree.path));
           if (!r.removed) {
             lines.push(`skip ${what}: ${r.why}`);
             mark(out, tree.path, "kept");
@@ -600,7 +605,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       } else if (why === null && !free(t.path)) {
         why = "still in use, retry later";
       } else if (why === null) {
-        const r = removeWorktree(root, t.path);
+        const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
         why = r.removed ? null : r.why;
         asks = why !== null;
       }

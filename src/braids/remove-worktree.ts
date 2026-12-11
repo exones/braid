@@ -204,18 +204,24 @@ export const BUSY = "busy, retry later";
 
 const holdsFolder = /directory not empty|being used by another process|resource busy|device or resource busy|ebusy|eperm|access is denied|permission denied/i;
 
-/** The reason of a T3 creation lock on the worktree at `path` (`t3-create-<id>`), or null when it has none or another one. */
-function t3CreateLock(root: string, path: string): string | null {
+/** The reason of the lock of the worktree at `path`, or null when it has none. */
+function lockReason(root: string, path: string): string | null {
   const p = norm(path);
   const text = git(root, ["worktree", "list", "--porcelain"]).stdout;
   for (const block of text.split(/\r?\n\r?\n/)) {
     const m = /^worktree (.+)$/m.exec(block);
     if (m !== null && norm(m[1] ?? "") === p) {
-      const reason = /^locked(?: (.*))?$/m.exec(block)?.[1] ?? "";
-      return /^t3-create-/.test(reason) ? reason : null;
+      const l = /^locked(?: (.*))?$/m.exec(block);
+      return l === null ? null : (l[1] ?? "");
     }
   }
   return null;
+}
+
+/** The T3 creation lock (`t3-create-<id>`) on the worktree at `path`: its reason, or null when it has none or another one. */
+export function t3CreateLock(root: string, path: string): string | null {
+  const reason = lockReason(root, path);
+  return reason !== null && /^t3-create-/.test(reason) ? reason : null;
 }
 
 /** A short pause, for a folder the system lets go of a moment after its last user. */
@@ -237,14 +243,24 @@ export function setRetryPauseForTest(ms: number): void {
  * any other lock stays and is the reason. A folder that is still held (Windows' "Directory not empty") is retried once after a pause, then
  * kept as `busy, retry later`. "removed" only when the folder is gone; a later run checks again and finishes.
  */
-export function removeWorktree(root: string, path: string, safe: readonly string[] = []): Removal {
+export function removeWorktree(root: string, path: string, safe: readonly string[] = [], unlock = false): Removal {
   const why = worktreeKept(root, path, safe);
   if (why !== null) {
     return { removed: false, why };
   }
-  if (t3CreateLock(root, path) !== null) {
+  // A creation lock is T3's; it is lifted only when the caller read T3 and found no live thread owning the folder (`unlock`), and put back if the removal then fails.
+  const lock = t3CreateLock(root, path);
+  if (lock !== null) {
+    if (!unlock) {
+      return { removed: false, why: `locked by T3's creation (${lock}), and no live check ruled out a thread in it` };
+    }
     git(root, ["worktree", "unlock", path]);
   }
+  const relock = (): void => {
+    if (lock !== null && existsSync(path) && lockReason(root, path) === null) {
+      git(root, ["worktree", "lock", "--reason", lock, path]);
+    }
+  };
   // Run from `root` on the one worktree verified above; nothing runs inside another checkout.
   const attempt = (): Out => {
     const failed = fault?.(path) ?? false;
@@ -257,9 +273,11 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   }
   git(root, ["worktree", "prune"]);
   if (r.status !== 0) {
+    relock();
     return { removed: false, why: holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})` };
   }
   if (existsSync(path)) {
+    relock();
     return { removed: false, why: `${BUSY} (its folder is still there)` };
   }
   return { removed: true };

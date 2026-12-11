@@ -7,7 +7,7 @@ import { cleanCommand, git, load, repo, src, startCommand } from "./support/star
 
 // 0154: `braid clean --yes` settles the usual leftovers itself: gate scratch (`temp/`), an empty file, a T3 creation lock, a folder still held.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const { loadRecord, unblocksOf }: any = await load("../../dist/braids/requests.js");
+const { loadRecord, unblocksOf, openRequest }: any = await load("../../dist/braids/requests.js");
 const { failRemovalForTest, setRetryPauseForTest }: any = await load("../../dist/braids/remove-worktree.js");
 setRetryPauseForTest(0);
 
@@ -98,4 +98,62 @@ test("repeated runs keep one cleanup request, and it blocks nothing", async () =
   rmSync(join(b, "notes.md"));
   await cleanCommand(root, ["--yes"], src(prs), env);
   assert.deepEqual(cleanups(root), [], "closed when nothing is left");
+});
+
+const locked = (root: string, path: string): string | null => {
+  const block = git(root, "worktree", "list", "--porcelain").split(/\r?\n\r?\n/).find((b) => b.includes(path.replace(/\\/g, "/")));
+  return block === undefined ? null : (/^locked(?: (.*))?$/m.exec(block)?.[1] ?? "");
+};
+
+test("a T3 creation lock is kept when a live thread owns the folder, or when T3's live list can't be read", async () => {
+  const { root, env, prs, a, b } = await finished();
+  git(root, "worktree", "lock", "--reason", "t3-create-aaa", a);
+  git(root, "worktree", "lock", "--reason", "t3-create-bbb", b);
+  const live = (l: unknown) => ({ ...src(prs), live: () => Promise.resolve(l) });
+  let out = await cleanCommand(root, ["--yes"], live({ threads: [{ id: "thr-1", folder: a }] }), env);
+  assert.match(out, /skip 0001\/A: .*locked by T3's creation/);
+  assert.match(out, /removed 0001\/B/, "the other folder has no live thread");
+  assert.ok(existsSync(a));
+  assert.equal(locked(root, a), "t3-create-aaa");
+  out = await cleanCommand(root, ["--yes"], live({ why: "signed out" }), env);
+  assert.match(out, /skip 0001\/A: .*locked by T3's creation/);
+  assert.ok(existsSync(a));
+  out = await cleanCommand(root, ["--yes"], live({ threads: [] }), env);
+  assert.match(out, /removed 0001\/A/);
+  assert.equal(existsSync(a), false);
+});
+
+test("a failed removal puts the T3 creation lock back", async () => {
+  const { root, env, prs, a } = await finished();
+  git(root, "worktree", "lock", "--reason", "t3-create-ccc", a);
+  failRemovalForTest(() => "Directory not empty");
+  try {
+    const out = await cleanCommand(root, ["--yes"], src(prs), env);
+    assert.match(out, /skip 0001\/A: .*busy, retry later/);
+  } finally {
+    failRemovalForTest(undefined);
+  }
+  assert.ok(existsSync(a));
+  assert.equal(locked(root, a), "t3-create-ccc");
+});
+
+test("a changed list updates the open request in place; two open ones are cut to one", async () => {
+  const { root, env, prs, a, b } = await finished();
+  writeFileSync(join(a, "notes.md"), "1");
+  writeFileSync(join(b, "notes.md"), "2");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const [first] = cleanups(root);
+  rmSync(join(a, "notes.md"));
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const [second, ...none] = cleanups(root);
+  assert.equal(none.length, 0);
+  assert.equal(second.code, first.code, "same request, same handle");
+  assert.doesNotMatch(second.context, /0001-A/);
+  // Two already open (a crashed or concurrent run): the next run keeps the newest, updated, and withdraws the other.
+  openRequest(root, { id: "0001/B", kind: "action", text: "old", context: "x", key: "cleanup", at: "2026-01-01T00:00:00.000Z", thread: null });
+  assert.equal(cleanups(root).length, 2);
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const left = cleanups(root);
+  assert.equal(left.length, 1);
+  assert.equal(left[0].code, first.code);
 });
