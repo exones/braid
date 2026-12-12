@@ -13,3 +13,7 @@ Measured: synthetic fixture (8000-file submodule, 2 merged items, 90 unrelated w
 ## 2026-12-12 15:36Z
 
 Decided: Not done in this PR: a bounded parallel pool for the per-worktree checks, and an item-scoped GitHub/T3 read for braid clean <id>. Both reach into read() and clean's read part, which braid 0152 is changing; doing them here would collide and grow the item past tier S. Proposed as follow-up.
+
+## 2026-12-12 17:52Z
+
+Measured: on top of main acd743f (0152), same synthetic fixture: dry whole 9.6 s -> 5.0 s, dry clean 0001/A 2.5 -> 1.4 s, --yes clean 0001/A 48.2 -> 25.0 s, --yes whole 44.2 -> 24.6 s (one run each, load differed, deletion dominates --yes). Decided: stop at merge plus re-measure; the parallel pool and the item-scoped read stay out as clearly past half a day (synchronous checks interleaved with decisions; read() builds all cards from one project read).
