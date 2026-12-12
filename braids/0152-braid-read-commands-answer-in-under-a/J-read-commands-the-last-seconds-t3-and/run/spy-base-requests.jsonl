@@ -1,0 +1,34 @@
+{"kind":"sync","what":"git -c core.quotePath=false ls-remote --exit-code","ms":1411}
+{"kind":"sync","what":"git -c core.quotePath=false fetch --quiet","ms":724}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":216}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":53}
+{"kind":"sync","what":"git cat-file --batch","ms":82}
+{"kind":"sync","what":"gh pr list --state open","ms":572}
+{"kind":"sync","what":"gh pr list --state all","ms":2410}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":54}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":181}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":72}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":216}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":105}
+{"kind":"sync","what":"git cat-file --batch","ms":135}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":187}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":206}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":194}
+{"kind":"sync","what":"git cat-file --batch","ms":184}
+{"summary":true,"totalMs":7309,"syncProcesses":17,"syncMs":7002,"asyncProcesses":0}
+{"kind":"sync","what":"git -c core.quotePath=false ls-remote --exit-code","ms":655}
+{"kind":"sync","what":"git -c core.quotePath=false fetch --quiet","ms":854}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":44}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":49}
+{"kind":"sync","what":"git cat-file --batch","ms":76}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":53}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":73}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":65}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":67}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":93}
+{"kind":"sync","what":"git cat-file --batch","ms":76}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":56}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":70}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":56}
+{"kind":"sync","what":"git cat-file --batch","ms":55}
+{"summary":true,"totalMs":2626,"syncProcesses":15,"syncMs":2342,"asyncProcesses":0}

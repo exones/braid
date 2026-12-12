@@ -51,10 +51,17 @@ function mainByFiles(root: string): string | null {
   }
 }
 
-const fileOf = (root: string): string | null => {
+/** A cache file of the read commands in the main checkout's `.braid`, or null outside a repository. */
+export const cacheFileOf = (root: string, name = "github-cache.json"): string | null => {
   const main = mainByFiles(root) ?? mainCheckoutOf(root);
-  return main === null ? null : join(main, ".braid", "github-cache.json");
+  return main === null ? null : join(main, ".braid", name);
 };
+const fileOf = (root: string): string | null => cacheFileOf(root);
+
+export type CacheEntries = Store;
+export const KEEP_ENTRIES_MS = KEEP_MS;
+export const readCacheTime = (): number => clock();
+export { load as loadEntries, store as storeEntries, isJson };
 
 function load(file: string): Store {
   try {

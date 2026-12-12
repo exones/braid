@@ -302,6 +302,19 @@ ${error.errors.length} error${error.errors.length === 1 ? "" : "s"}
 /** The commands that never write a ref: their refs are read once per run (0152/I). */
 const READ_ONLY_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy", "decisions", "facts", "inbox", "limits"]);
 
+/** The read commands that load every braid's brief from the working tree. */
+const PRIME_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy"]);
+
+/** Reads `braids/` of the project that holds `cwd` ahead; a folder that isn't a project is left to the command to refuse. */
+async function primeFor(cwd: string): Promise<void> {
+  try {
+    const { findRoot } = await import("./braids/store.js");
+    await (await import("./braids/worktree.js")).primeWorkingTree(findRoot(cwd));
+  } catch {
+    // Not primed: the command reads the files itself.
+  }
+}
+
 /** The read commands that may use GitHub answers up to 30 s old; `--fresh` makes them read GitHub now (0152/E). */
 const FRESH_COMMANDS = new Set(["list", "view", "requests", "status"]);
 
@@ -694,6 +707,10 @@ if (import.meta.main) {
     // A command that only reads may keep a ref read for the rest of the run (0152/I).
     if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "")) {
       (await import("./braids/gitio.js")).setReadRun();
+    }
+    // The commands that read every braid's brief read them ahead in parallel (0152/J).
+    if (PRIME_COMMANDS.has(process.argv[2] ?? "")) {
+      await primeFor(process.cwd());
     }
     await main(process.argv.slice(2));
   } catch {

@@ -1,0 +1,22 @@
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":53}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":78}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":62}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":64}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":95}
+{"kind":"sync","what":"git cat-file --batch","ms":74}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":51}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":69}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":54}
+{"kind":"sync","what":"git cat-file --batch","ms":56}
+{"summary":true,"totalMs":975,"syncProcesses":10,"syncMs":656,"asyncProcesses":0}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":68}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":74}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":66}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":71}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":102}
+{"kind":"sync","what":"git cat-file --batch","ms":184}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":54}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":208}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":55}
+{"kind":"sync","what":"git cat-file --batch","ms":183}
+{"summary":true,"totalMs":1422,"syncProcesses":10,"syncMs":1065,"asyncProcesses":0}

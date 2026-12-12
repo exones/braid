@@ -1,6 +1,8 @@
 import type { Brief } from "../braids/brief.js";
 import type { Said } from "./inbox.js";
-import { openCounts } from "../inbox/branch.js";
+import { INBOX_SPEC, openCounts } from "../inbox/branch.js";
+import { prefetchTips } from "../braids/gitbranch.js";
+import { REQUESTS } from "../braids/requests.js";
 import { ROLES, threadTitle, titleRepoName, type TitleRole } from "../braids/title.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole } from "../trace/threads.js";
@@ -38,6 +40,8 @@ export function live(root: string, braids: readonly Braid[], gh: GhRunner = runG
 const readAge = (gh: GhRunner): number | undefined => (gh === runGh ? readCacheMs() : undefined);
 
 export function listBraids(root: string, gh: GhRunner = runGh): string {
+  // The requests record and the inbox are both read below: one process names the tips of both (0152/J).
+  prefetchTips(root, [REQUESTS, INBOX_SPEC]);
   const braids = live(root, loadBraidsStrict(root), gh, readAge(gh));
   const lines: string[] = [];
   if (braids.length === 0) {

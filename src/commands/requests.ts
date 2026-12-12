@@ -10,6 +10,7 @@ import { kindWord } from "../board/question-list.js";
 import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
 import type { Braid } from "../braids/store.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
+import { fetchBranchCached } from "../board/fetchcache.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
 import { mainCheckout, parentsCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
@@ -911,8 +912,8 @@ export function requestsCommand(root: string, args: readonly string[], opts: Req
   if (since !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(since)) {
     throw new UsageError(`--since needs a date (YYYY-MM-DD); got: ${since}`);
   }
-  // Fetched first, outside any lock, as `braid inbox` does; offline, the local copy is listed.
-  const fetched = fetchBranch(root, REQUESTS);
+  // Fetched first, outside any lock, as `braid inbox` does; offline, the local copy is listed. A fetch up to 30 s old counts (`--fresh`: fetch now); a test's `gh` always fetches.
+  const fetched = opts.gh === undefined ? fetchBranchCached(root, REQUESTS, readCacheMs()) : fetchBranch(root, REQUESTS);
   const offline = fetched.state === "offline" ? `warning: can't fetch ${REQUESTS.branch} from origin (${fetched.why}); listing the local copy\n` : "";
   const skipped = () =>
     loadRecord(root)

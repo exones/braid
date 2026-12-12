@@ -279,6 +279,34 @@ export function tips(root: string, b: BranchSpec): Tips {
   return value;
 }
 
+/**
+ * The tips of several record branches with one `git for-each-ref`, put in the read-only run's memo so the `tips` calls
+ * that follow start no process (`braid list` reads both the requests record and the inbox, 0152/J). Outside a read-only
+ * run, or when the listing fails, nothing is stored and each `tips` asks for itself.
+ */
+export function prefetchTips(root: string, specs: readonly BranchSpec[]): void {
+  if (!isReadRun()) {
+    return;
+  }
+  const missing = specs.filter((b) => {
+    const known = tipMemo.get(`${root}\0${b.branch}`);
+    return known === undefined || known.writes !== gitWrites();
+  });
+  if (missing.length < 2) {
+    return;
+  }
+  const writes = gitWrites();
+  const r = git(root, ["for-each-ref", "--format=%(refname) %(objectname)", ...missing.flatMap((b) => [local(b), tracking(b)])]);
+  if (r.status !== 0) {
+    return;
+  }
+  const lines = r.stdout.split("\n").map((l) => l.trim());
+  const sha = (ref: string): string | null => lines.find((l) => l.startsWith(`${ref} `))?.slice(ref.length + 1) ?? null;
+  for (const b of missing) {
+    tipMemo.set(`${root}\0${b.branch}`, { writes, tips: { local: sha(local(b)), remote: sha(tracking(b)) } });
+  }
+}
+
 /** `tips` without blocking the process. */
 export function tipsAsync(root: string, b: BranchSpec): Promise<Tips> {
   return driveAsync(root, tipsG(b));

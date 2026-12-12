@@ -34,7 +34,7 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   facts: { git: 0, gh: 1 },
   status: { git: 12, gh: 1 },
   inbox: { git: 4, gh: 0 },
-  list: { git: 7, gh: 1 },
+  list: { git: 6, gh: 1 },
 };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-budget-"));
@@ -84,6 +84,13 @@ for (const command of commandsFor() as { name: string; args: string[] }[]) {
     }
   });
 }
+
+test("a second `braid requests` within 30 s asks origin for nothing (ls-remote and fetch), and --fresh does", () => {
+  const network = (args: string[]): number => count(args).lines.filter((l) => /^git (ls-remote|fetch)/.test(l)).length;
+  network(["requests"]);
+  assert.equal(network(["requests"]), 0, "the second read fetched again");
+  assert.equal(network(["requests", "--fresh"]), 2, "--fresh asks origin (ls-remote, fetch)");
+});
 
 test("the counting sees the processes (a count of zero everywhere would pass every budget)", () => {
   const seen = count(["inbox", "--no-fetch"]);
