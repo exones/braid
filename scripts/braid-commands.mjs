@@ -17,6 +17,8 @@ export const READ_COMMANDS = [
   { name: "status", args: ["status", "{braid}"] },
   { name: "inbox", args: ["inbox", "--no-fetch"] },
   { name: "list", args: ["list"] },
+  // A dry run (0152/F): `clean` without `--yes` writes nothing.
+  { name: "clean", args: ["clean"], note: "a dry run" },
 ];
 
 // Commands that fail or refuse, for the output check only (never timed or budgeted): a build that loads each command's module

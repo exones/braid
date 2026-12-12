@@ -1,7 +1,7 @@
 // Asynchronous Git for the board's reads: the server keeps answering requests while `git` runs. The
 // synchronous readers stay for the CLI commands.
 import { execFile, spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { traceProcess } from "./processtrace.js";
+import { traceEnd, traceProcess } from "./processtrace.js";
 
 export interface GitOut {
   readonly status: number | null;
@@ -59,7 +59,7 @@ export interface GitSyncOptions {
 /** The one synchronous `git` runner: runs `git` in `root`, reports it to `spyOnGit`, never throws (a failed start is `status` null). */
 export function gitSync(root: string, args: readonly string[], options: GitSyncOptions = {}): SpawnSyncReturns<string> {
   noteSyncGit(args);
-  return spawnSync("git", ["-c", "core.quotePath=false", ...args], {
+  const r = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
@@ -68,6 +68,8 @@ export function gitSync(root: string, args: readonly string[], options: GitSyncO
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
   });
+  traceEnd("git", args);
+  return r;
 }
 
 /** How long `git cat-file --batch` may run before it is killed. */

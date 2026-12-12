@@ -169,15 +169,12 @@ function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
   if (originUrlByFiles(root) === null && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  const ls = yield* gitG(["ls-remote", "--exit-code", REMOTE, local(b)]);
-  if (ls.status === 2) {
-    return { state: "absent" };
+  // One round trip (0152/F): the fetch tells an absent branch by Git's own message (`LC_ALL=C` fixes its words), where `ls-remote` then `fetch` was two.
+  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+  if (f.status === 0) {
+    return { state: "present" };
   }
-  if (ls.status !== 0) {
-    return { state: "offline", why: firstLine(ls.stderr || String(ls.error ?? "") || ls.stdout) };
-  }
-  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`]);
-  return f.status === 0 ? { state: "present" } : { state: "offline", why: firstLine(f.stderr) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -441,6 +438,33 @@ type Content = { readonly text: string } | { readonly blob: string };
 /** The ref `git fast-import` wants a commit to be on; reset before the stream ends, so it is never written. */
 const BUILD_REF = "refs/braid/build";
 
+/**
+ * What one `git var -l` says about who writes a commit and its encoding (0152/F): the two identities and `i18n.commitencoding`. Used only when the
+ * identity is plainly given, by `user.name` and `user.email` or by the `GIT_AUTHOR_*` and `GIT_COMMITTER_*` variables: `git var -l` also guesses one
+ * (a host name, a login) where the strict `git var GIT_AUTHOR_IDENT` refuses. Null when anything is not plain, and the caller asks the three questions.
+ */
+/** Git's "couldn't find remote ref" for a fetch of a ref that isn't there; older versions capitalise it. */
+export const fetchMessageIsAbsent = (stderr: string): boolean => /couldn't find remote ref/i.test(stderr);
+
+function plainIdents(out: string, env: NodeJS.ProcessEnv): { author: string; committer: string; encoding: string } | null {
+  const vars = new Map<string, string>();
+  for (const line of out.split(/\r?\n/)) {
+    const eq = line.indexOf("=");
+    if (eq > 0) {
+      vars.set(line.slice(0, eq), line.slice(eq + 1));
+    }
+  }
+  const e = { ...process.env, ...env };
+  const given = (who: "AUTHOR" | "COMMITTER") => ((e[`GIT_${who}_NAME`] ?? "") !== "" && (e[`GIT_${who}_EMAIL`] ?? "") !== "") || ((vars.get("user.name") ?? "") !== "" && (vars.get("user.email") ?? "") !== "");
+  const author = vars.get("GIT_AUTHOR_IDENT");
+  const committer = vars.get("GIT_COMMITTER_IDENT");
+  if (author === undefined || committer === undefined || author === "" || committer === "" || !given("AUTHOR") || !given("COMMITTER") || vars.has("user.useconfigonly") || /[\r\n]/.test(author + committer)) {
+    return null;
+  }
+  const name = vars.get("i18n.commitencoding") ?? "";
+  return { author: author.trim(), committer: committer.trim(), encoding: name === "" || /^utf-?8$/i.test(name) ? "" : `encoding ${name}\n` };
+}
+
 /** The author and committer a commit made now would carry, resolved by `git var` as `git commit-tree` resolves them. */
 function* identsG(env: NodeJS.ProcessEnv): Gen<{ author: string; committer: string; env: NodeJS.ProcessEnv }> {
   const author = yield* gitG(["var", "GIT_AUTHOR_IDENT"], { env });
@@ -455,6 +479,23 @@ function* identsG(env: NodeJS.ProcessEnv): Gen<{ author: string; committer: stri
   const braid = { GIT_AUTHOR_NAME: "braid", GIT_AUTHOR_EMAIL: "braid@localhost", GIT_COMMITTER_NAME: "braid", GIT_COMMITTER_EMAIL: "braid@localhost" };
   const as = { ...braid, ...env };
   return { author: yield* mustG(["var", "GIT_AUTHOR_IDENT"], { env: as }), committer: yield* mustG(["var", "GIT_COMMITTER_IDENT"], { env: as }), env: as };
+}
+
+/** The identities and the encoding line of a commit made now: one `git var -l` when the identity is plain, else the three questions it replaces. */
+function* whoG(env: NodeJS.ProcessEnv): Gen<{ author: string; committer: string; env: NodeJS.ProcessEnv; encoding: string }> {
+  const listed = yield* gitG(["var", "-l"], { env });
+  const plain = listed.status === 0 ? plainIdents(listed.stdout, env) : null;
+  if (plain !== null) {
+    return { author: plain.author, committer: plain.committer, env, encoding: plain.encoding };
+  }
+  const who = yield* identsG(env);
+  return { ...who, encoding: yield* encodingG(env) };
+}
+
+/** The identities and the encoding line a commit made now carries (tests compare it with the three `git` questions it replaces). */
+export function commitWho(root: string, env: NodeJS.ProcessEnv = {}): { author: string; committer: string; encoding: string } {
+  const { author, committer, encoding } = drive(root, whoG(env));
+  return { author, committer, encoding };
 }
 
 /** The `encoding` line `git commit-tree` writes: `i18n.commitEncoding` as set; none when unset or UTF-8. */
@@ -472,8 +513,8 @@ const data = (text: string): string => `data ${Buffer.byteLength(text)}\n${text}
  * `git fast-import`, with no index and no ref. It is the commit `git commit-tree -m` would make.
  */
 function* commitOnG(parent: string | null, changes: ReadonlyMap<string, Content>, message: string, env: NodeJS.ProcessEnv = {}): Gen<string> {
-  const who = yield* identsG(env);
-  const encoding = yield* encodingG(env);
+  const who = yield* whoG(env);
+  const encoding = who.encoding;
   const files = [...changes].map(([path, c]) => ("blob" in c ? `M 100644 ${c.blob} ${path}\n` : `M 100644 inline ${path}\n${data(c.text)}`));
   const stream = [
     "feature done\n",
@@ -585,7 +626,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  return f.stderr.includes("couldn't find remote ref") ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** How long a writer waits for the branch's lock: a write fetches and pushes, so a queue of them takes longer than a local file's. */

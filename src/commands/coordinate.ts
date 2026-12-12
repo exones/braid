@@ -31,6 +31,8 @@ export interface Sources {
   readonly githubCacheMs?: number;
   /** The age of a T3 answer (`thread list`, `thread show`) this read may use (0152/J); absent: T3 is asked now. Only `braid status` sets it, and only with the real T3 runner. */
   readonly t3CacheMs?: number;
+  /** The read leaves out when each Done item was done (a history walk): `braid clean` never shows it (0152/F). */
+  readonly noDoneDates?: boolean;
 }
 
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
@@ -119,6 +121,8 @@ function braidNumber(args: readonly string[], command: string): string {
 export interface World {
   readonly braid: Braid;
   readonly card: BraidCard;
+  /** Every braid's card by its number, from the same read (`braid clean` goes over all of them with one read). */
+  readonly cardsByNumber: ReadonlyMap<string, BraidCard>;
   readonly cards: ReadonlyMap<string, { readonly lane: Lane; readonly strand: StrandCard | null }>;
   readonly refs: readonly BranchRef[];
   readonly github: Github;
@@ -137,7 +141,14 @@ export async function read(root: string, number: string, command: string, src: S
       braids: () => loadLiveBraids(root, undefined, undefined, skipped),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
-      signals: (g) => readSignals(root, g),
+      signals: async (g) => {
+        const sig = await readSignals(root, g);
+        if (src.noDoneDates !== true) {
+          return sig;
+        }
+        const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
+        return without;
+      },
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -148,12 +159,14 @@ export async function read(root: string, number: string, command: string, src: S
   }
   assertReadable(braid);
   const cards = new Map<string, { lane: Lane; strand: StrandCard | null }>();
+  const cardsByNumber = new Map<string, BraidCard>();
   let card: BraidCard | undefined;
   const alarms: Alarm[] = [];
   for (const b of braids) {
     const c = toCard(b, github, t3, sig, start);
     alarms.push(...c.alarms);
     cards.set(c.id, { lane: c.lane, strand: null });
+    cardsByNumber.set(b.number, c);
     for (const s of c.strands) {
       cards.set(s.id, { lane: s.lane, strand: s });
     }
@@ -162,7 +175,7 @@ export async function read(root: string, number: string, command: string, src: S
     }
   }
   sig.commit(alarms);
-  return { braid, card: card as BraidCard, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
+  return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
 export function branchState(refs: readonly BranchRef[], number: string, letter: string | null): { local: boolean; pushed: boolean } {

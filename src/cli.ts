@@ -99,7 +99,7 @@ export function helpText(version: string): string {
     "  inbox pass <leftover>...    Pass leftovers over in a sweep: passed + 1; at 2 the leftover is dropped (an idea is refused)",
     "  inbox drop <entry>... --why <reason>  Drop entries with a reason",
     "  inbox reopen <entry>        Bring a dropped or taken entry back to open (why and into removed, passed 0)",
-    "  clean [<number>|<id>] [--yes]  Remove worktrees and local branches of merged items (a dry run without --yes; merged: in origin/<base> or the merged PR's head; keeps what the main checkout, this one or a running thread uses). Without a number also unrecorded t3-* checkouts that are pushed and merged, and one line per worktree kept",
+    "  clean [<number>|<id>] [--yes] [--fresh]  Remove worktrees and local branches of merged items (a dry run without --yes, which may read GitHub and T3 up to 30 s old, --fresh reads them now; merged: in origin/<base> or the merged PR's head; keeps what the main checkout, this one or a running thread uses). Without a number also unrecorded t3-* checkouts that are pushed and merged, and one line per worktree kept",
     "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders, nudges and hand-off asks; --demo: sample data, never pauses, --demo-not-ready: a project with problems; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
     "  board service <sub>         Windows: the board as a Task Scheduler task of yours, started at logon, again every 5 minutes if it stopped, no window: install [--port <n>, default 8765] [--host tailscale] (from your checkout), remove, stop (disables the task, so it stays stopped) and start (enables and runs it), restart [stop, start and restart take --if-installed: nothing when no task], status (state, last result (the previous run's while it runs, shown as previous run:), port, address, the running board's version against this one or busy, the acting leases it and other boards hold, its log ~/.braid/board-<port>.log); elsewhere it points to the systemd recipe in docs/board.md",
     "  notify [setup|test|off]     Phone pushes from the running board over ntfy: setup [--topic <t>] [--server <url>] [--new-topic] once per machine, test sends a push, then one it clears, off stops them; alone: the state (token only from BRAID_NTFY_TOKEN)",
@@ -305,6 +305,18 @@ const READ_ONLY_COMMANDS = new Set(["list", "view", "requests", "status", "check
 /** The read commands that load every braid's brief from the working tree. */
 const PRIME_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy"]);
 
+/** `braid clean` without `--yes` writes nothing (0152/F): it reads like the read commands. */
+const isDryClean = (argv: readonly string[]): boolean => argv[2] === "clean" && !argv.includes("--yes");
+
+/**
+ * The writing commands whose reading comes before their writes (0152/F): a ref read stays valid until a `git` command that may write has run
+ * (`gitWrites`), and what Git says about an object id is kept between runs, so the reading part starts few processes and the first write ends the memo.
+ */
+const WRITING_COMMANDS = new Set(["note", "ask", "answer", "forward", "launch", "accept"]);
+
+/** Those of them that load the braids of the working tree (`ask`, `forward`, `launch`, `accept` look the item up); `note` and `answer` read none. */
+const PRIME_WRITING = new Set(["ask", "forward", "launch", "accept"]);
+
 /** Reads `braids/` of the project that holds `cwd` ahead; a folder that isn't a project is left to the command to refuse. */
 async function primeFor(cwd: string): Promise<void> {
   try {
@@ -316,7 +328,7 @@ async function primeFor(cwd: string): Promise<void> {
 }
 
 /** The read commands that may use GitHub answers up to 30 s old; `--fresh` makes them read GitHub now (0152/E). */
-const FRESH_COMMANDS = new Set(["list", "view", "requests", "status"]);
+const FRESH_COMMANDS = new Set(["list", "view", "requests", "status", "clean"]);
 
 /** Takes `--fresh` off a read command's arguments and turns the short GitHub cache off for this run. */
 async function takeFresh(argv: readonly string[]): Promise<readonly string[]> {
@@ -705,11 +717,11 @@ async function main(argv: readonly string[]): Promise<void> {
 if (import.meta.main) {
   try {
     // A command that only reads may keep a ref read for the rest of the run (0152/I).
-    if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "")) {
+    if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "") || WRITING_COMMANDS.has(process.argv[2] ?? "") || isDryClean(process.argv)) {
       (await import("./braids/gitio.js")).setReadRun();
     }
     // The commands that read every braid's brief read them ahead in parallel (0152/J).
-    if (PRIME_COMMANDS.has(process.argv[2] ?? "")) {
+    if (PRIME_COMMANDS.has(process.argv[2] ?? "") || PRIME_WRITING.has(process.argv[2] ?? "") || isDryClean(process.argv)) {
       await primeFor(process.cwd());
     }
     await main(process.argv.slice(2));

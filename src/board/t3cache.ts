@@ -4,6 +4,40 @@
 // answering) or the board never wraps its runner, so it always asks T3. Losing the file only costs one read of T3.
 import { cacheFileOf, isJson, loadEntries, KEEP_ENTRIES_MS, readCacheTime, storeEntries, type CacheEntries } from "./ghcache.js";
 import type { T3Runner } from "./t3.js";
+import type { Live } from "../t3/live.js";
+
+/**
+ * `live` (T3's live thread list, `braid clean`'s dry run) with an answer younger than `maxAgeMs` served from the cache; a list is stored, a "why" (T3 could not
+ * be read) never is. 0 reads T3 now.
+ */
+export function cachedLive(root: string, live: () => Promise<Live>, maxAgeMs: number): () => Promise<Live> {
+  return async () => {
+    const file = cacheFileOf(root, "t3-cache.json");
+    if (file === null) {
+      return live();
+    }
+    const entries = loadEntries(file);
+    const now = readCacheTime();
+    const hit = entries[LIVE_KEY];
+    if (hit !== undefined && maxAgeMs > 0 && now - hit.at >= 0 && now - hit.at < maxAgeMs && isJson(hit.stdout)) {
+      return JSON.parse(hit.stdout) as Live;
+    }
+    const r = await live();
+    if ("threads" in r) {
+      const kept: CacheEntries = {};
+      for (const [k, e] of Object.entries(entries)) {
+        if (now - e.at < KEEP_ENTRIES_MS && now - e.at >= 0 && k !== LIVE_KEY) {
+          kept[k] = e;
+        }
+      }
+      kept[LIVE_KEY] = { at: now, stdout: JSON.stringify(r) };
+      storeEntries(file, kept, false);
+    }
+    return r;
+  };
+}
+
+const LIVE_KEY = "live-checkouts";
 
 /** Whether this call only reads a thread or the thread list (the only calls the cache keeps). */
 const reads = (args: readonly string[]): boolean => args[0] === "thread" && (args[1] === "list" || args[1] === "show");

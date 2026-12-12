@@ -2,7 +2,7 @@
 //
 //   node scripts/measure-braid.mjs run (--repo <path> | --fixture [--scale 1] [--seed 1]) --build A=<cli.js> [--build A2=<cli.js> ...]
 //        [--runs 10] [--warmup 1] [--commands list,view] [--braid 0150] [--pr 456] [--out result.json]
-//        [--slow-after 20] [--slow-runs 5] [--timeout 900] [--max-cpu 100] [--wait-quiet <cpu%>,<minutes>] [--isolate-home] [--seed-order 1]
+//        [--slow-after 20] [--slow-runs 5] [--prime A,B] [--timeout 900] [--max-cpu 100] [--wait-quiet <cpu%>,<minutes>] [--isolate-home] [--seed-order 1]
 //   node scripts/measure-braid.mjs table <result.json> [--threshold 10] [--bound 5]
 //   node scripts/measure-braid.mjs compare <before.json> <after.json> [--threshold 10] [--bound 5]
 //
@@ -51,14 +51,23 @@ export function verdict(a, b, noise, { threshold = 0.1, bound = 0.05 } = {}) {
 }
 
 // ---- readiness
-function cpuBusy(ms = 500) {
+/** A build made from an export of a commit (no `.git` of its own) names itself in a `BUILD_COMMIT` file next to `dist/`; "" when there is none. */
+function buildCommit(folder) {
+  try {
+    return readFileSync(path.join(folder, "BUILD_COMMIT"), "utf8").trim().split(" ")[0];
+  } catch {
+    return "";
+  }
+}
+
+export function cpuBusy(ms = 500) {
   const read = () => os.cpus().reduce((t, c) => ({ idle: t.idle + c.times.idle, all: t.all + Object.values(c.times).reduce((x, y) => x + y, 0) }), { idle: 0, all: 0 });
   const a = read();
   spawnSync(process.execPath, ["-e", `setTimeout(()=>{}, ${ms})`]);
   const b = read();
   return Math.round(100 * (1 - (b.idle - a.idle) / Math.max(1, b.all - a.all)));
 }
-function processCounts() {
+export function processCounts() {
   const r = process.platform === "win32" ? spawnSync("tasklist", ["/fo", "csv", "/nh"], { encoding: "utf8", windowsHide: true }) : spawnSync("ps", ["-A", "-o", "comm="], { encoding: "utf8" });
   const counts = {};
   for (const line of (r.stdout ?? "").split(/\r?\n/)) {
@@ -67,7 +76,7 @@ function processCounts() {
   }
   return counts;
 }
-function freeDiskGb(dir) {
+export function freeDiskGb(dir) {
   try {
     const s = spawnSync(process.execPath, ["-e", `const s=require('fs').statfsSync(${JSON.stringify(dir)});console.log(s.bavail*s.bsize/2**30)`], { encoding: "utf8" });
     return Math.round(Number(s.stdout));
@@ -78,7 +87,7 @@ function freeDiskGb(dir) {
 const git = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8", windowsHide: true }).stdout.trim();
 
 // ---- running
-function seededShuffle(list, rand) {
+export function seededShuffle(list, rand) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -86,7 +95,7 @@ function seededShuffle(list, rand) {
   }
   return a;
 }
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -175,6 +184,7 @@ function run(o) {
     const maxCpu = Number(o["max-cpu"] ?? 100);
     const commands = commandsFor({ braid: o.braid ?? "0150", pr: o.pr ?? "456", only: o.commands === undefined ? undefined : o.commands.split(",") });
     const rand = rng(Number(o["seed-order"] ?? 1));
+    const primeSet = new Set((o.prime ?? "").split(",").filter(Boolean));
 
     const start = { cpuBusyPct: cpuBusy(), processes: processCounts(), freeDiskGb: freeDiskGb(os.tmpdir()), loadavg: os.loadavg() };
     if (start.cpuBusyPct > maxCpu) throw new Error(`machine not quiet: CPU ${start.cpuBusyPct}% > --max-cpu ${maxCpu}`);
@@ -184,7 +194,7 @@ function run(o) {
       host: { platform: process.platform, release: os.release(), cpus: os.cpus().length, node: process.version, git: git(repo, "--version") },
       repo: { path: o.flags.has("--fixture") ? `<generated fixture, scale ${o.scale ?? 1}, seed ${o.seed ?? 1}>` : repo, head: git(repo, "rev-parse", "HEAD"), branches: Object.fromEntries(git(repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads", "refs/remotes/origin/main", "refs/remotes/origin/braid-inbox", "refs/remotes/origin/braid-requests").split("\n").filter(Boolean).map((l) => l.split(" "))) },
       settings: { runs, warmup, slowAfterS: slowAfter / 1000, slowRuns, timeoutS, isolatedHome: isolate, threshold: Number(o.threshold ?? 0.1), bound: Number(o.bound ?? 0.05), braid: o.braid ?? "0150", pr: o.pr ?? "456" },
-      builds: Object.fromEntries(builds.map((b) => [b.label, { cli: b.cli, version: runOnce(b.cli, ["--version"], repo, env, 60).stdout.trim(), commit: `${git(path.dirname(path.dirname(b.cli)), "rev-parse", "--short", "HEAD")}${git(path.dirname(path.dirname(b.cli)), "status", "--porcelain", "--", "src") === "" ? "" : "+uncommitted src"}` }])),
+      builds: Object.fromEntries(builds.map((b) => [b.label, { cli: b.cli, version: runOnce(b.cli, ["--version"], repo, env, 60).stdout.trim(), commit: `${buildCommit(path.dirname(path.dirname(b.cli))) || git(path.dirname(path.dirname(b.cli)), "rev-parse", "--short", "HEAD")}${git(path.dirname(path.dirname(b.cli)), "status", "--porcelain", "--", "src") === "" ? "" : "+uncommitted src"}` }])),
       readiness: { start, rounds: [] },
       order: [],
       commands: {},
@@ -208,6 +218,8 @@ function run(o) {
         const order = seededShuffle(builds, rand);
         result.order.push({ round, command: c.name, variants: order.map((b) => b.label) });
         for (const b of order) {
+          // `--prime A,B`: an untimed run of the same command right before each timed run, so the short caches (GitHub, T3, fetch) hold an answer under 30 s old, the same for the builds named.
+          if (primeSet.has(b.label)) runOnce(b.cli, c.args, repo, env, timeoutS);
           const r = runOnce(b.cli, c.args, repo, env, timeoutS);
           const data = result.commands[c.name];
           (data.exits[b.label] ??= []).push(r.code);

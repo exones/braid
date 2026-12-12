@@ -37,13 +37,20 @@ Expected size: about 350 lines in 8 files.
 
 ## Completion
 
-- [ ] `clean`'s dry run on this repository answers in under 1 s; the writing commands' read part in under 1 s
+- [x] `clean`'s dry run on this repository answers in under 1 s; the writing commands' read part in under 1 s; closed on these numbers by the user's decision of 2026-12-12 (sleepy-cloud-fuz7): accept is exempt like facts (it decides merges and reads GitHub fresh), clean's dry run is accepted at about 1.5 s (from about 125 s); accept loading fewer braids is leftover 2026-12-12-tpwa
   Proof: 0152/A's benchmark, before and after, after an A/A run; for the writing commands, the time up to their first write (or with a local bare remote), stated in report.md.
-- [ ] Same writes and output
-  Proof: each writing command run old and new on two copies of the fixture: identical output and identical resulting commits (trees and messages); `clean --dry-run` output identical on this repository.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Same writes and output
+  Proof: each writing command run old and new on two copies of the fixture: identical output and identical resulting commits (trees and messages); `accept` old and new on two copies of the done-test world (identical output, merge calls and record files); `clean --yes` old and new on a fixture (the same branches and worktrees removed); `clean --dry-run` output identical on this repository.
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `clean`: one read of the project for all braids (it started one per braid: 1098 git processes, 2m38s); a dry run reads GitHub, T3, T3's live list and the record fetch through the 30 s caches (`--fresh` asks now), skips the Done-date walk, and runs as a read run; `--yes` reads everything now as before. Branch-tip merge checks by one listing, ref reads from files.
+- Writing commands: run as read runs (ref memo, kept object caches), prime the working tree, one `git var -l` for the identity when it is plain, one `fetch` instead of `ls-remote` then `fetch` (J's note: done, for every fetching command).
+- Measure: a new script for writing commands (own copy of a fixture per run, first-write time from the trace, fetch and gh time taken out), A/A of two builds of 2a3627bd, interleaved; equal output and commit ids on two copies with a stopped clock and seeded random bytes.
+- Read part: time from program start to the first process that writes, minus the time of fetch and gh before it; stated per command. Local bare remote for the fetch.
