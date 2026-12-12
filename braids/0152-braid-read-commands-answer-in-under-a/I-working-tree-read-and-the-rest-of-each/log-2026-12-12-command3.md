@@ -29,3 +29,7 @@ Found: status on this repository with a warm cache still takes 6 to 8 s, and 3.9
 ## 2026-12-12 05:22Z checkpoint
 
 Done: code, tests, measurements, report. Box 1 (every read command under 1 s) is left open with a measured cause per command in report.md: git starts and the 450-braid read on the fixture, T3 reads in status, network in requests. Next: PR into the braid branch. Open: none.
+
+## 2026-12-12 05:32Z
+
+Fixed: review of 9e917912. readBlobs emptied its memo at the cap before reading wanted blobs back, so a blob already memoised and wanted again came back null (test crosses a cap of 3, fails on the old code). originUrlByFiles kept a trailing # comment and took the last of two url lines where git strips the comment and takes the first; it now answers only for exactly one plain url line, else Git. Also: file readers ask Git when GIT_DIR or GIT_COMMON_DIR is set; the worktreeconfig guard now matches a real config key.

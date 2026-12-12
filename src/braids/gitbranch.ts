@@ -106,16 +106,28 @@ export function readBlobs(root: string, wanted: readonly string[], alsoLikely: r
   }
   const missing = [...new Set([...wanted, ...alsoLikely].filter((blob) => !blobMemo.has(blob)))];
   const texts = catBatchSync(root, missing);
-  if (blobMemo.size + missing.length > 20_000) {
-    blobMemo.clear();
-  }
+  const got = new Map<string, string>();
   missing.forEach((blob, i) => {
     const text = texts[i];
     if (text !== null && text !== undefined) {
-      blobMemo.set(blob, text);
+      got.set(blob, text);
     }
   });
-  return wanted.map((blob) => blobMemo.get(blob) ?? null);
+  // The answer comes from this call's batch and the memo as it was; the cap only empties the memo before this call's blobs go in.
+  const answer = wanted.map((blob) => got.get(blob) ?? blobMemo.get(blob) ?? null);
+  if (blobMemo.size + got.size > blobMemoLimit) {
+    blobMemo.clear();
+  }
+  for (const [blob, text] of got) {
+    blobMemo.set(blob, text);
+  }
+  return answer;
+}
+
+let blobMemoLimit = 20_000;
+/** Tests lower the memo's cap; no argument restores it. */
+export function setBlobMemoLimit(limit = 20_000): void {
+  blobMemoLimit = limit;
 }
 
 export function git(root: string, args: readonly string[], options: Options = {}) {

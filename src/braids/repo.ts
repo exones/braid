@@ -13,6 +13,9 @@ const titles = new Map<string, string>();
  * that doesn't say), and the caller asks `git`.
  */
 export function gitDirsByFiles(root: string): { readonly gitDir: string; readonly common: string } | null {
+  if (process.env["GIT_DIR"] !== undefined || process.env["GIT_COMMON_DIR"] !== undefined) {
+    return null; // Git is told where its files are: ask it
+  }
   try {
     const dot = join(root, ".git");
     if (statSync(dot).isDirectory()) {
@@ -79,11 +82,14 @@ export function originUrlByFiles(root: string): string | null {
   }
   try {
     const text = readFileSync(join(dirs.common, "config"), "utf8");
-    if (/^\s*\[(include|url )/im.test(text) || /^\s*extensions\.worktreeconfig/im.test(text)) {
+    // Only a config whose origin has exactly one plain `url` line is read here; includes, rewrites, a per-worktree config
+    // and anything Git would strip or pick among (a comment, several urls) are Git's to answer.
+    if (/^\s*\[(include|url )/im.test(text) || /^\s*worktreeconfig\s*=/im.test(text)) {
       return null;
     }
     let inOrigin = false;
     let url: string | null = null;
+    let urls = 0;
     for (const line of text.split("\n")) {
       const section = /^\s*\[(.*)\]\s*$/.exec(line);
       if (section !== null) {
@@ -92,13 +98,14 @@ export function originUrlByFiles(root: string): string | null {
       }
       const value = inOrigin ? /^\s*url\s*=\s*(.*?)\s*$/i.exec(line)?.[1] : undefined;
       if (value !== undefined) {
-        if (value.includes('"') || value.includes("\\") && !/^[A-Za-z]:\\/.test(value)) {
+        if (value.includes('"') || value.includes("#") || value.includes(";") || (value.includes("\\") && !/^[A-Za-z]:\\/.test(value))) {
           return null;
         }
         url = value;
+        urls += 1;
       }
     }
-    return url;
+    return urls === 1 ? url : null;
   } catch {
     return null;
   }

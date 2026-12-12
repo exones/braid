@@ -4,7 +4,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, test } from "node:test";
@@ -82,4 +82,31 @@ test("origin's URL from the config file is git's; a rewrite or an included file 
   const bare = join(scratch, "nogit");
   mkdirSync(bare);
   assert.equal(repo.originUrlByFiles(bare), null);
+});
+
+test("a config with a comment on the url, or two urls, is Git's to answer (null here), as is GIT_DIR in the environment", () => {
+  const { main: withComment } = setup("e");
+  git(withComment, "config", "--replace-all", "remote.origin.url", "https://example.com/owner/a.git");
+  appendFileSync(join(withComment, ".git", "config"), "");
+  assert.equal(repo.originUrlByFiles(withComment), git(withComment, "remote", "get-url", "origin"));
+  // A trailing comment: Git strips it, the file reader must not return it.
+  const config = join(withComment, ".git", "config");
+  const text = readFileSync(config, "utf8").replace("https://example.com/owner/a.git", "https://example.com/owner/a.git # note");
+  writeFileSync(config, text);
+  assert.equal(git(withComment, "remote", "get-url", "origin"), "https://example.com/owner/a.git");
+  assert.equal(repo.originUrlByFiles(withComment), null);
+
+  const { main: two } = setup("f");
+  git(two, "config", "--add", "remote.origin.url", "https://example.com/owner/second.git");
+  assert.equal(git(two, "remote", "get-url", "origin"), "https://example.com/owner/the-repo.git", "git returns the first");
+  assert.equal(repo.originUrlByFiles(two), null);
+
+  const { main: env } = setup("g");
+  process.env["GIT_DIR"] = join(env, ".git");
+  try {
+    assert.equal(repo.gitDirsByFiles(env), null);
+    assert.equal(repo.commitByFiles(env, "HEAD"), null);
+  } finally {
+    delete process.env["GIT_DIR"];
+  }
 });
