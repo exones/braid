@@ -28,9 +28,9 @@ Fix both, and make sure every other writer of public request text that can carry
 
 ## Completion
 
-- [ ] Both edges are fixed.
+- [x] Both edges are fixed.
   Proof: unit tests for a prefix inside a longer name, a quoted path with spaces, an unquoted path with spaces, a UNC path, a POSIX path and a `~` path, each asserting no fragment of the original path remains.
-- [ ] Every braid-made writer of free text to request records goes through the scrub.
+- [x] Every braid-made writer of free text to request records goes through the scrub.
   Proof: report.md lists each writer (file and function) and its test or why it can't carry a path.
-- [ ] Existing records checked.
+- [x] Existing records checked.
   Proof: report.md says whether any record in this repo's `braid-requests` holds a leaked fragment, by handle only.
