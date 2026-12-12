@@ -1,0 +1,21 @@
+{
+  "code": "q-hk7q",
+  "item": "0152",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "hand-off at 60ca8782 on the braid branch of 0152 (2026-12-12T1415Z-wait.md); a fresh session is needed when cheerful-rocket-0ghv is answered",
+  "words": "purple garden",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T14:15:12.329Z",
+      "by": "coordinator"
+    }
+  ]
+}
