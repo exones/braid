@@ -300,3 +300,31 @@ test("ancestry answers are kept by a read-only run, a damaged file is replaced, 
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { [`${a}:${b}`]: true, [`${b}:${a}`]: false }, "what was learned is stored, but not a key that isn't a pair of commits");
   assert.equal(run(true), "[true,false]", "the next run knows it");
 });
+
+test("an ancestry answer is kept only when it can't change: a yes, or a no by exit 1 in a repository that isn't shallow", () => {
+  return import(pathToFileURL(fileURLToPath(new URL("../dist/braids/branches.js", import.meta.url))).href).then((b: any) => {
+    const full = repo("anc-full");
+    git(full, "commit", "-q", "--allow-empty", "-m", "two");
+    git(full, "commit", "-q", "--allow-empty", "-m", "three");
+    const first = git(full, "rev-parse", "HEAD~2");
+    const head = git(full, "rev-parse", "HEAD");
+    const exit = (cwd: string, a: string, b2: string): number | null => spawnSync("git", ["merge-base", "--is-ancestor", a, b2], { cwd }).status;
+    assert.equal(exit(full, first, head), 0);
+    assert.equal(exit(full, head, first), 1);
+    assert.equal(b.keepAnswer(full, true, 0), true, "a yes is kept");
+    assert.equal(b.keepAnswer(full, false, 1), true, "a no by exit 1 is kept in a full repository");
+    assert.equal(b.keepAnswer(full, false, 128), false, "a failed call is never kept");
+    assert.equal(b.keepAnswer(full, false, null), false, "no exit code is never kept");
+    // a shallow clone: it hides the commit, says no (exit 1), and says yes after --unshallow
+    const shallow = join(scratch, "anc-shallow");
+    const url = pathToFileURL(full).href;
+    git(scratch, "clone", "-q", "--depth", "1", url, shallow);
+    const tip = git(shallow, "rev-parse", "HEAD");
+    assert.equal(tip, head);
+    assert.equal(b.keepAnswer(shallow, false, 1), false, "a no in a shallow clone is not kept");
+    assert.equal(b.keepAnswer(shallow, true, 0), true, "a yes still is");
+    git(shallow, "fetch", "-q", "--unshallow");
+    assert.equal(exit(shallow, first, head), 0, "after --unshallow the same pair is a yes");
+    assert.equal(b.keepAnswer(shallow, false, 1), true, "and the clone is no longer shallow");
+  });
+});

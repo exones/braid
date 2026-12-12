@@ -56,7 +56,7 @@ Expected size: about 300 lines in 8 files.
 
 ## Completion
 
-- [x] Every read command of the braid's goal answers in under 1 s on this repository and on the large fixture, or report.md names the measured cause of each that doesn't
+- [ ] Every read command of the braid's goal answers in under 1 s on this repository and on the large fixture, or report.md names the measured cause of each that doesn't
   Proof: 0152/A's benchmark, before and after, on this Windows machine after an A/A run, with a readiness table per variant; a profile per command still over 1 s.
 - [x] `status` on this repository no longer starts a `t3` process per thread
   Proof: a spy or trace count of `t3` process starts for `status 0152`, before and after.

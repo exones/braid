@@ -100,6 +100,14 @@ test("a second `braid requests` within 30 s asks origin for nothing (ls-remote a
   assert.equal(network(["requests", "--fresh"], true), 2, "--fresh asks origin (ls-remote, fetch)");
 });
 
+test("a read command makes no .braid folder of its own", () => {
+  rmSync(join(repo, ".braid"), { recursive: true, force: true });
+  count(["view", "0150"]);
+  count(["autonomy", "0150"]);
+  assert.equal(existsSync(join(repo, ".braid")), false, "a read command created .braid");
+  mkdirSync(join(repo, ".braid")); // a project that has state keeps what it learned
+});
+
 test("a second run asks Git for no ancestry it learned (--merged), and gets the same answer", () => {
   const output = (): string => spawnSync(process.execPath, [CLI, "autonomy", "0150"], { cwd: repo, env, encoding: "utf8", windowsHide: true }).stdout;
   const first = count(["autonomy", "0150"]);

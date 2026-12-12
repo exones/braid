@@ -21,7 +21,9 @@ import {
   type Strand,
   type Tree,
 } from "./store.js";
-import { commitByFiles } from "./repo.js";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { commitByFiles, gitDirsByFiles } from "./repo.js";
 import { limited, readWorkingTree } from "./worktree.js";
 
 export const BRAID_BRANCH = /^braid\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -276,8 +278,9 @@ function inHead(root: string, head: string, commit: string): boolean {
   const key = `${commit}:${head}`;
   let value = merged.get(key);
   if (value === undefined) {
-    value = git(root, ["merge-base", "--is-ancestor", commit, head]).status === 0;
-    merged.set(key, value);
+    const r = git(root, ["merge-base", "--is-ancestor", commit, head]);
+    value = r.status === 0;
+    merged.set(key, value, keepAnswer(root, value, r.status));
   }
   return value;
 }
@@ -297,14 +300,28 @@ function mergedArgs(target: string, commits: readonly string[], patterns: readon
     : ["for-each-ref", `--merged=${target}`, "--format=%(objectname)", ...patterns];
 }
 
+/**
+ * Whether an ancestry answer goes to the file kept between runs: a yes always (a commit in another stays in it); a no only when
+ * Git said so by exit 1 in a repository that is not shallow (a shallow clone says no for a commit its cut-off hides, and yes
+ * after `--unshallow`), never a failed call (exit 128, no exit code).
+ */
+export function keepAnswer(root: string, yes: boolean, status: number | null): boolean {
+  if (yes) {
+    return true;
+  }
+  const dirs = gitDirsByFiles(root);
+  return status === 1 && dirs !== null && !existsSync(join(dirs.common, "shallow"));
+}
+
 /** Caches the answer of `mergedArgs`: a commit it lists is in `target`, any other of `commits` is not. */
-function noteMerged(target: string, commits: readonly string[], r: GitOut): void {
+// A commit the listing leaves out is not in the target (each is the tip of a ref matching the patterns, as `mergedArgs` says), kept like exit 1 of `merge-base --is-ancestor`: not in a shallow clone, and only after the listing succeeded (a failed call returns above).
+function noteMerged(root: string, target: string, commits: readonly string[], r: GitOut): void {
   if (r.status !== 0) {
     return; // inHead then asks one commit at a time
   }
   const listed = new Set(r.stdout.split("\n").filter((line) => line !== ""));
   for (const c of commits) {
-    merged.set(`${c}:${target}`, listed.has(c));
+    merged.set(`${c}:${target}`, listed.has(c), keepAnswer(root, listed.has(c), 1));
   }
 }
 
@@ -315,14 +332,14 @@ function noteMerged(target: string, commits: readonly string[], r: GitOut): void
 function markMerged(root: string, target: string, commits: readonly string[], patterns: readonly string[]): void {
   const args = mergedArgs(target, commits, patterns);
   if (args !== null) {
-    noteMerged(target, commits, git(root, args));
+    noteMerged(root, target, commits, git(root, args));
   }
 }
 
 async function markMergedAsync(root: string, target: string, commits: readonly string[], patterns: readonly string[]): Promise<void> {
   const args = mergedArgs(target, commits, patterns);
   if (args !== null) {
-    noteMerged(target, commits, await gitAsync(root, args));
+    noteMerged(root, target, commits, await gitAsync(root, args));
   }
 }
 
@@ -521,8 +538,9 @@ async function inHeadAsync(root: string, head: string, commit: string): Promise<
   const key = `${commit}:${head}`;
   let value = merged.get(key);
   if (value === undefined) {
-    value = (await gitAsync(root, ["merge-base", "--is-ancestor", commit, head])).status === 0;
-    merged.set(key, value);
+    const r = await gitAsync(root, ["merge-base", "--is-ancestor", commit, head]);
+    value = r.status === 0;
+    merged.set(key, value, keepAnswer(root, value, r.status));
   }
   return value;
 }

@@ -4,7 +4,7 @@
 // that writes) never loads or saves. A missing, damaged or unreadable file is read as empty, and an entry that doesn't have the
 // expected shape is dropped. A cache that can't be written is only a missed speed-up. The only way one is wrong is a repository
 // that rewrites its objects in place (`git replace`, grafts); each file can simply be deleted.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isReadRun } from "./gitio.js";
 import { mainCheckoutOf } from "./repo.js";
@@ -68,9 +68,10 @@ export class KeptMap<V> {
   get size(): number {
     return this.map.size;
   }
-  set(key: string, value: V): void {
+  /** `keep` false: this process remembers it, the file does not. */
+  set(key: string, value: V, keep = true): void {
     this.map.set(key, value);
-    if (this.path !== null && this.o.key.test(key) && this.o.store(value) !== null) {
+    if (keep && this.path !== null && this.o.key.test(key) && this.o.store(value) !== null) {
       this.fresh.add(key);
     }
   }
@@ -115,11 +116,8 @@ export class KeptMap<V> {
         text = JSON.stringify(Object.fromEntries(entries));
       }
       const dir = join(file, "..");
-      if (!existsSync(join(dir, ".."))) {
-        return; // the project is gone (a test's temporary folder): don't make it again just to keep a cache
-      }
       if (!existsSync(dir)) {
-        mkdirSync(dir, { recursive: true });
+        return; // a read command makes no `.braid` of its own (the package proof checks it), and never makes a deleted project again
       }
       const ignore = join(dir, ".gitignore");
       if (!existsSync(ignore)) {
