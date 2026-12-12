@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-12T14:14:08.283Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-12T14:15:00.351Z",
+      "by": "pm",
+      "text": "PM recommends A: every non-exempt read command is under 1 s here (median ~0.37 s); G is tier L for the last ~0.1-0.3 s; keep the service as an idea"
     }
   ]
 }
