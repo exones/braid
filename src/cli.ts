@@ -8,6 +8,15 @@ import { eventKindOf } from "./trace/event-kind.js";
 import { changedNothing } from "./trace/nochange.js";
 import { readVersion } from "./version.js";
 
+// Node prints "ExperimentalWarning: SQLite is an experimental feature" when `node:sqlite` loads (the trace commands do). That one warning is dropped;
+// every other warning still prints. Commands load lazily, so this runs before anything loads `node:sqlite`.
+const emitWarning = process.emitWarning.bind(process) as (warning: string | Error, ...rest: unknown[]) => void;
+process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+  if (!/SQLite is an experimental feature/i.test(typeof warning === "string" ? warning : warning.message)) {
+    emitWarning(warning, ...rest);
+  }
+}) as typeof process.emitWarning;
+
 // 0152/B: every command's module is loaded by a dynamic import() when that command runs, so `--version`, `help` and
 // the read commands pay only for the code they use. Only the error classes below are shared; the catch blocks load them.
 // A command module is never imported at the top of this file.
@@ -99,7 +108,7 @@ export function helpText(version: string): string {
     "  inbox pass <leftover>...    Pass leftovers over in a sweep: passed + 1; at 2 the leftover is dropped (an idea is refused)",
     "  inbox drop <entry>... --why <reason>  Drop entries with a reason",
     "  inbox reopen <entry>        Bring a dropped or taken entry back to open (why and into removed, passed 0)",
-    "  clean [<number>|<id>] [--yes] [--fresh]  Remove worktrees and local branches of merged items (a dry run without --yes, which may read GitHub and T3 up to 30 s old, --fresh reads them now; merged: in origin/<base> or the merged PR's head; keeps what the main checkout, this one or a running thread uses). Without a number also unrecorded t3-* checkouts that are pushed and merged, and one line per worktree kept",
+    "  clean [<number>|<id>] [--yes] [--fresh] [--sizes]  Remove worktrees and local branches of merged items (kept folders get a size only with --sizes; a dry run without --yes, which may read GitHub and T3 up to 30 s old, --fresh reads them now; merged: in origin/<base> or the merged PR's head; keeps what the main checkout, this one or a running thread uses). Without a number also unrecorded t3-* checkouts that are pushed and merged, and one line per worktree kept",
     "  board                       Open the board in the browser (--no-open: only print the address; --no-pause: show the limits but don't pause or resume agents, and turn off the wake of a request whose done-when holds, with its reminders, nudges and hand-off asks; --demo: sample data, never pauses, --demo-not-ready: a project with problems; --host tailscale: also on this machine's Tailscale address, for its owner only; --port <n>: both listeners on that port; --url [--port <n>]: print the running board's address with its token, from ~/.braid/board-<port>.url, (also of a busy board, noted on stderr), or say that none runs; --service: the run of the task below)",
     "  board service <sub>         Windows: the board as a Task Scheduler task of yours, started at logon, again every 5 minutes if it stopped, no window: install [--port <n>, default 8765] [--host tailscale] (from your checkout), remove, stop (disables the task, so it stays stopped) and start (enables and runs it), restart [stop, start and restart take --if-installed: nothing when no task], status (state, last result (the previous run's while it runs, shown as previous run:), port, address, the running board's version against this one or busy, the acting leases it and other boards hold, its log ~/.braid/board-<port>.log); elsewhere it points to the systemd recipe in docs/board.md",
     "  notify [setup|test|off]     Phone pushes from the running board over ntfy: setup [--topic <t>] [--server <url>] [--new-topic] once per machine, test sends a push, then one it clears, off stops them; alone: the state (token only from BRAID_NTFY_TOKEN)",
@@ -618,7 +627,8 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
         : name === "handover" ? (await import("./commands/requests.js")).handoverCommand
         : name === "review" ? (await import("./commands/requests.js")).reviewCommand
         : (await import("./commands/clean.js")).cleanCommand;
-      process.stdout.write(await run(await rootOf(process.cwd()), argv.slice(1)));
+      const withProgress = name === "clean" ? (r: string, a: readonly string[]) => (run as typeof import("./commands/clean.js").cleanCommand)(r, a, { progress: (line) => process.stderr.write(`${line}\n`) }) : run;
+      process.stdout.write(await withProgress(await rootOf(process.cwd()), argv.slice(1)));
     } catch (error) {
       const E = await errorClasses();
       if (error instanceof E.UsageError || error instanceof E.GitError) {

@@ -28,6 +28,8 @@ const REMOTE = "origin";
 export interface DoneOptions extends Sources {
   /** The merge gate's time limit in ms; replaced in tests. */
   readonly gateMs?: number;
+  /** The wait between reads of an unknown mergeability, in ms; replaced in tests. */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 export interface PrView {
@@ -68,6 +70,20 @@ export function view(run: GhRunner, root: string, pr: number): PrView {
   } catch {
     throw new UsageError(`can't read PR #${pr}: gh gave unreadable output`);
   }
+}
+
+/** Reads after the first, and the wait before each, while GitHub reports `mergeable: UNKNOWN` (it computes that lazily after a push): about 21 s in all. */
+const MERGEABLE_READS = 7;
+const MERGEABLE_WAIT_MS = 3000;
+
+/** The PR as `view` reads it, read again a few times while GitHub hasn't worked out whether it is mergeable. */
+export async function viewSettled(run: GhRunner, root: string, pr: number, sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): Promise<PrView> {
+  let seen = view(run, root, pr);
+  for (let i = 0; i < MERGEABLE_READS && seen.state === "OPEN" && seen.mergeable === "UNKNOWN"; i++) {
+    await sleep(MERGEABLE_WAIT_MS);
+    seen = view(run, root, pr);
+  }
+  return seen;
 }
 
 /** Whether the brief has a box section at all: a brief without one is refused, not passed. */
@@ -248,7 +264,7 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
     fail(checks.why);
   }
   if (pr.mergeable !== "MERGEABLE") {
-    fail(pr.mergeable === "CONFLICTING" ? `PR #${pr.number} has conflicts` : `GitHub has not worked out whether PR #${pr.number} is mergeable (${pr.mergeable}); retry shortly`);
+    fail(pr.mergeable === "CONFLICTING" ? `PR #${pr.number} has conflicts` : pr.mergeable === "UNKNOWN" ? "GitHub hasn't computed mergeability yet; try again in a minute" : `GitHub has not worked out whether PR #${pr.number} is mergeable (${pr.mergeable}); retry shortly`);
   }
   if (w.t3.status.state !== "ok") {
     fail(`T3 could not be read (${w.t3.status.reason}), so a running worker can't be ruled out`);
@@ -465,7 +481,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       if (!merge || head === undefined) {
         throw new UsageError(`${t.id} not accepted: PR #${found.number} is open, and a strand is accepted with its merge; run braid accept ${t.id} --head <reviewed sha> --merge, or merge it first; nothing changed`);
       }
-      const pr = view(run, root, found.number);
+      const pr = await viewSettled(run, root, found.number, opts.sleep);
       if (pr.state !== "OPEN") {
         throw new UsageError(`${t.id} not accepted: PR #${found.number} is ${pr.state.toLowerCase()} now; run braid accept again; nothing changed`);
       }
@@ -507,7 +523,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   if (head === undefined) {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} is open; give the reviewed head with --head <sha>; nothing changed`);
   }
-  const pr = view(run, root, found.number);
+  const pr = await viewSettled(run, root, found.number, opts.sleep);
   if (pr.state !== "OPEN") {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} is ${pr.state.toLowerCase()} now; run braid accept again; nothing changed`);
   }

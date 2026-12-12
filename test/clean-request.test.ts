@@ -35,7 +35,8 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   writeFileSync(join(a, "scratch.txt"), "x".repeat(2048));
   const dry = await cleanCommand(root, [], src(prs), env);
   assert.match(dry, /skip 0001\/A: .*its worktree has uncommitted changes or untracked files \(would ask you\)/);
-  assert.match(dry, /would open the cleanup request: 1 folder only you can settle, /);
+  assert.match(dry, /would open the cleanup request: 1 folder only you can settle\n/);
+  assert.doesNotMatch(dry, /\d (B|KB|MB|GB)/, "no size is measured unless asked");
   assert.deepEqual(cleanups(root), []);
 
   const out = await cleanCommand(root, ["--yes"], src(prs), env);
@@ -45,7 +46,8 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.equal(q.id, "0001");
   assert.equal(q.to, undefined, "to the user");
   assert.equal(q.by, undefined);
-  assert.match(q.context, /^- 0001-A \(0001\/A\) \[[\d.]+ (B|KB)\]: its worktree has uncommitted changes or untracked files$/m);
+  assert.match(q.context, /^- 0001-A \(0001\/A\): its worktree has uncommitted changes or untracked files$/m);
+  assert.doesNotMatch(q.context, /\[|in all/, "no size without --sizes");
   // The record branch is public: no absolute path, no temp root, no user or host name.
   assert.doesNotMatch(q.context, /[A-Za-z]:[\\/]|(^|[\s(])\/[\w.-]+\//);
   assert.ok(!q.context.includes(dirname(root)) && !q.context.includes(tmpdir()), q.context);
@@ -60,6 +62,19 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.ok(existsSync(a), "nothing the user hasn't acted on is removed");
   // The finished item's other worktree (clean) went as before.
   assert.equal(existsSync(join(root, "..", "wt", "proj", "0001-B")), false);
+});
+
+test("--sizes measures the kept folders once and shows them in the output and the request; the list stays the same with or without them", async () => {
+  const { root, env, prs, a } = await finished();
+  writeFileSync(join(a, "scratch.txt"), "x".repeat(2048));
+  const dry = await cleanCommand(root, ["--sizes"], src(prs), env);
+  assert.match(dry, /would open the cleanup request: 1 folder only you can settle, [\d.]+ (B|KB|MB)\n/);
+  await cleanCommand(root, ["--yes", "--sizes"], src(prs), env);
+  const [q] = open(root);
+  assert.match(q.context, /\(([\d.]+ (B|KB|MB)) in all\)/);
+  assert.match(q.context, /^- 0001-A \(0001\/A\) \[[\d.]+ (B|KB|MB)\]: its worktree has uncommitted changes or untracked files$/m);
+  const again = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(again, /cleanup request \S+ unchanged/, "the same list, sizes aside");
 });
 
 test("a second clean opens no second request, a changed list updates it, an empty list closes it", async () => {
@@ -244,4 +259,15 @@ test("with no kept folder of a braid, the request opens on the newest Done braid
   assert.match(none, /no cleanup request opened: .*no Done braid/, none);
   assert.deepEqual(open(root).map((q: any) => q.id), ["0002"], "an open request stays on its item");
   git(root, "worktree", "remove", "--force", t3);
+});
+
+test("braid clean <id> --yes cleans only that item: another finished item's worktree stays, and the project's cleanup request is left alone", async () => {
+  const { root, env, prs, a, b } = await finished();
+  writeFileSync(join(a, "scratch.txt"), "x");
+  const out = await cleanCommand(root, ["0001/B", "--yes"], src(prs), env);
+  assert.match(out, /removed 0001\/B/);
+  assert.doesNotMatch(out, /0001-A|cleanup request/, "nothing is said of the other item");
+  assert.ok(existsSync(a), "the other item's worktree is not looked at");
+  assert.equal(existsSync(b), false);
+  assert.deepEqual(open(root), []);
 });
