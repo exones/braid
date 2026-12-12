@@ -762,422 +762,422 @@
   {
    "command": "--version",
    "round": 0,
-   "cpuPercent": 23
-  },
-  {
-   "command": "--version",
-   "round": 1,
-   "cpuPercent": 44
-  },
-  {
-   "command": "--version",
-   "round": 2,
    "cpuPercent": 25
   },
   {
    "command": "--version",
+   "round": 1,
+   "cpuPercent": 36
+  },
+  {
+   "command": "--version",
+   "round": 2,
+   "cpuPercent": 11
+  },
+  {
+   "command": "--version",
    "round": 3,
-   "cpuPercent": 40
+   "cpuPercent": 23
   },
   {
    "command": "--version",
    "round": 4,
-   "cpuPercent": 34
+   "cpuPercent": 19
   },
   {
    "command": "--version",
    "round": 5,
-   "cpuPercent": 31
+   "cpuPercent": 19
   },
   {
    "command": "--version",
    "round": 6,
+   "cpuPercent": 21
+  },
+  {
+   "command": "help",
+   "round": 0,
+   "cpuPercent": 48
+  },
+  {
+   "command": "help",
+   "round": 1,
+   "cpuPercent": 57
+  },
+  {
+   "command": "help",
+   "round": 2,
    "cpuPercent": 45
   },
   {
    "command": "help",
-   "round": 0,
-   "cpuPercent": 14
-  },
-  {
-   "command": "help",
-   "round": 1,
-   "cpuPercent": 28
-  },
-  {
-   "command": "help",
-   "round": 2,
-   "cpuPercent": 21
-  },
-  {
-   "command": "help",
    "round": 3,
-   "cpuPercent": 16
+   "cpuPercent": 34
   },
   {
    "command": "help",
-   "round": 4,
-   "cpuPercent": 26
-  },
-  {
-   "command": "help",
-   "round": 5,
-   "cpuPercent": 21
-  },
-  {
-   "command": "help",
-   "round": 6,
-   "cpuPercent": 38
-  },
-  {
-   "command": "limits",
-   "round": 0,
-   "cpuPercent": 21
-  },
-  {
-   "command": "limits",
-   "round": 1,
-   "cpuPercent": 20
-  },
-  {
-   "command": "limits",
-   "round": 2,
-   "cpuPercent": 29
-  },
-  {
-   "command": "limits",
-   "round": 3,
-   "cpuPercent": 24
-  },
-  {
-   "command": "limits",
-   "round": 4,
-   "cpuPercent": 33
-  },
-  {
-   "command": "limits",
-   "round": 5,
-   "cpuPercent": 19
-  },
-  {
-   "command": "limits",
-   "round": 6,
-   "cpuPercent": 28
-  },
-  {
-   "command": "decisions",
-   "round": 0,
-   "cpuPercent": 36
-  },
-  {
-   "command": "decisions",
-   "round": 1,
-   "cpuPercent": 28
-  },
-  {
-   "command": "decisions",
-   "round": 2,
-   "cpuPercent": 42
-  },
-  {
-   "command": "decisions",
-   "round": 3,
-   "cpuPercent": 51
-  },
-  {
-   "command": "decisions",
    "round": 4,
    "cpuPercent": 35
   },
   {
-   "command": "decisions",
+   "command": "help",
    "round": 5,
-   "cpuPercent": 33
+   "cpuPercent": 29
   },
   {
-   "command": "decisions",
+   "command": "help",
    "round": 6,
-   "cpuPercent": 41
-  },
-  {
-   "command": "check",
-   "round": 0,
    "cpuPercent": 28
   },
   {
-   "command": "check",
+   "command": "limits",
+   "round": 0,
+   "cpuPercent": 34
+  },
+  {
+   "command": "limits",
    "round": 1,
-   "cpuPercent": 30
+   "cpuPercent": 28
   },
   {
-   "command": "check",
+   "command": "limits",
    "round": 2,
-   "cpuPercent": 30
+   "cpuPercent": 40
   },
   {
-   "command": "check",
+   "command": "limits",
    "round": 3,
-   "cpuPercent": 30
+   "cpuPercent": 27
   },
   {
-   "command": "check",
+   "command": "limits",
    "round": 4,
-   "cpuPercent": 21
-  },
-  {
-   "command": "check",
-   "round": 5,
    "cpuPercent": 22
   },
   {
-   "command": "check",
-   "round": 6,
-   "cpuPercent": 17
-  },
-  {
-   "command": "view",
-   "round": 0,
-   "cpuPercent": 6
-  },
-  {
-   "command": "view",
-   "round": 1,
-   "cpuPercent": 10
-  },
-  {
-   "command": "view",
-   "round": 2,
-   "cpuPercent": 6
-  },
-  {
-   "command": "view",
-   "round": 3,
-   "cpuPercent": 4
-  },
-  {
-   "command": "view",
-   "round": 4,
-   "cpuPercent": 13
-  },
-  {
-   "command": "view",
-   "round": 5,
-   "cpuPercent": 17
-  },
-  {
-   "command": "view",
-   "round": 6,
-   "cpuPercent": 10
-  },
-  {
-   "command": "autonomy",
-   "round": 0,
-   "cpuPercent": 4
-  },
-  {
-   "command": "autonomy",
-   "round": 1,
-   "cpuPercent": 6
-  },
-  {
-   "command": "autonomy",
-   "round": 2,
-   "cpuPercent": 5
-  },
-  {
-   "command": "autonomy",
-   "round": 3,
-   "cpuPercent": 4
-  },
-  {
-   "command": "autonomy",
-   "round": 4,
-   "cpuPercent": 14
-  },
-  {
-   "command": "autonomy",
+   "command": "limits",
    "round": 5,
    "cpuPercent": 28
   },
   {
-   "command": "autonomy",
+   "command": "limits",
    "round": 6,
-   "cpuPercent": 13
-  },
-  {
-   "command": "requests",
-   "round": 0,
-   "cpuPercent": 7
-  },
-  {
-   "command": "requests",
-   "round": 1,
-   "cpuPercent": 29
-  },
-  {
-   "command": "requests",
-   "round": 2,
-   "cpuPercent": 14
-  },
-  {
-   "command": "requests",
-   "round": 3,
    "cpuPercent": 25
   },
   {
-   "command": "requests",
-   "round": 4,
-   "cpuPercent": 13
-  },
-  {
-   "command": "requests",
-   "round": 5,
-   "cpuPercent": 29
-  },
-  {
-   "command": "requests",
-   "round": 6,
-   "cpuPercent": 9
-  },
-  {
-   "command": "facts",
+   "command": "decisions",
    "round": 0,
-   "cpuPercent": 33
+   "cpuPercent": 22
   },
   {
-   "command": "facts",
+   "command": "decisions",
    "round": 1,
-   "cpuPercent": 9
-  },
-  {
-   "command": "facts",
-   "round": 2,
-   "cpuPercent": 16
-  },
-  {
-   "command": "facts",
-   "round": 3,
    "cpuPercent": 26
   },
   {
-   "command": "facts",
-   "round": 4,
-   "cpuPercent": 21
-  },
-  {
-   "command": "facts",
-   "round": 5,
-   "cpuPercent": 23
-  },
-  {
-   "command": "facts",
-   "round": 6,
-   "cpuPercent": 17
-  },
-  {
-   "command": "status",
-   "round": 0,
-   "cpuPercent": 7
-  },
-  {
-   "command": "status",
-   "round": 1,
-   "cpuPercent": 14
-  },
-  {
-   "command": "status",
+   "command": "decisions",
    "round": 2,
-   "cpuPercent": 19
+   "cpuPercent": 18
   },
   {
-   "command": "status",
+   "command": "decisions",
    "round": 3,
-   "cpuPercent": 21
-  },
-  {
-   "command": "status",
-   "round": 4,
-   "cpuPercent": 41
-  },
-  {
-   "command": "status",
-   "round": 5,
    "cpuPercent": 11
   },
   {
-   "command": "status",
-   "round": 6,
-   "cpuPercent": 17
-  },
-  {
-   "command": "inbox",
-   "round": 0,
-   "cpuPercent": 13
-  },
-  {
-   "command": "inbox",
-   "round": 1,
-   "cpuPercent": 15
-  },
-  {
-   "command": "inbox",
-   "round": 2,
-   "cpuPercent": 13
-  },
-  {
-   "command": "inbox",
-   "round": 3,
-   "cpuPercent": 19
-  },
-  {
-   "command": "inbox",
+   "command": "decisions",
    "round": 4,
    "cpuPercent": 18
   },
   {
-   "command": "inbox",
+   "command": "decisions",
    "round": 5,
-   "cpuPercent": 14
+   "cpuPercent": 29
   },
   {
-   "command": "inbox",
+   "command": "decisions",
    "round": 6,
-   "cpuPercent": 13
+   "cpuPercent": 40
   },
   {
-   "command": "list",
+   "command": "check",
    "round": 0,
-   "cpuPercent": 20
-  },
-  {
-   "command": "list",
-   "round": 1,
    "cpuPercent": 22
   },
   {
-   "command": "list",
+   "command": "check",
+   "round": 1,
+   "cpuPercent": 26
+  },
+  {
+   "command": "check",
+   "round": 2,
+   "cpuPercent": 10
+  },
+  {
+   "command": "check",
+   "round": 3,
+   "cpuPercent": 17
+  },
+  {
+   "command": "check",
+   "round": 4,
+   "cpuPercent": 18
+  },
+  {
+   "command": "check",
+   "round": 5,
+   "cpuPercent": 15
+  },
+  {
+   "command": "check",
+   "round": 6,
+   "cpuPercent": 18
+  },
+  {
+   "command": "view",
+   "round": 0,
+   "cpuPercent": 31
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "cpuPercent": 14
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "cpuPercent": 17
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "cpuPercent": 17
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "cpuPercent": 27
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "cpuPercent": 25
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "cpuPercent": 28
+  },
+  {
+   "command": "autonomy",
+   "round": 0,
+   "cpuPercent": 16
+  },
+  {
+   "command": "autonomy",
+   "round": 1,
+   "cpuPercent": 25
+  },
+  {
+   "command": "autonomy",
    "round": 2,
    "cpuPercent": 13
   },
   {
-   "command": "list",
+   "command": "autonomy",
    "round": 3,
+   "cpuPercent": 16
+  },
+  {
+   "command": "autonomy",
+   "round": 4,
+   "cpuPercent": 11
+  },
+  {
+   "command": "autonomy",
+   "round": 5,
+   "cpuPercent": 20
+  },
+  {
+   "command": "autonomy",
+   "round": 6,
+   "cpuPercent": 14
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "cpuPercent": 17
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "cpuPercent": 14
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "cpuPercent": 12
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "cpuPercent": 22
+  },
+  {
+   "command": "requests",
+   "round": 4,
    "cpuPercent": 15
   },
   {
-   "command": "list",
+   "command": "requests",
+   "round": 5,
+   "cpuPercent": 8
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "cpuPercent": 6
+  },
+  {
+   "command": "facts",
+   "round": 0,
+   "cpuPercent": 6
+  },
+  {
+   "command": "facts",
+   "round": 1,
+   "cpuPercent": 20
+  },
+  {
+   "command": "facts",
+   "round": 2,
+   "cpuPercent": 17
+  },
+  {
+   "command": "facts",
+   "round": 3,
+   "cpuPercent": 4
+  },
+  {
+   "command": "facts",
    "round": 4,
+   "cpuPercent": 5
+  },
+  {
+   "command": "facts",
+   "round": 5,
+   "cpuPercent": 11
+  },
+  {
+   "command": "facts",
+   "round": 6,
+   "cpuPercent": 6
+  },
+  {
+   "command": "status",
+   "round": 0,
+   "cpuPercent": 6
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "cpuPercent": 10
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "cpuPercent": 8
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "cpuPercent": 11
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "cpuPercent": 17
+  },
+  {
+   "command": "status",
+   "round": 5,
+   "cpuPercent": 22
+  },
+  {
+   "command": "status",
+   "round": 6,
+   "cpuPercent": 24
+  },
+  {
+   "command": "inbox",
+   "round": 0,
+   "cpuPercent": 31
+  },
+  {
+   "command": "inbox",
+   "round": 1,
+   "cpuPercent": 22
+  },
+  {
+   "command": "inbox",
+   "round": 2,
+   "cpuPercent": 32
+  },
+  {
+   "command": "inbox",
+   "round": 3,
+   "cpuPercent": 13
+  },
+  {
+   "command": "inbox",
+   "round": 4,
+   "cpuPercent": 11
+  },
+  {
+   "command": "inbox",
+   "round": 5,
+   "cpuPercent": 9
+  },
+  {
+   "command": "inbox",
+   "round": 6,
+   "cpuPercent": 9
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "cpuPercent": 8
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "cpuPercent": 19
+  },
+  {
+   "command": "list",
+   "round": 2,
    "cpuPercent": 20
   },
   {
    "command": "list",
-   "round": 5,
+   "round": 3,
    "cpuPercent": 14
   },
   {
    "command": "list",
+   "round": 4,
+   "cpuPercent": 8
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "cpuPercent": 6
+  },
+  {
+   "command": "list",
    "round": 6,
-   "cpuPercent": 22
+   "cpuPercent": 12
   }
  ],
  "commands": {
@@ -1198,31 +1198,31 @@
    },
    "times": {
     "A": [
-     244,
-     96,
-     239,
-     92,
-     90,
      93,
-     81
+     86,
+     75,
+     81,
+     76,
+     80,
+     112
     ],
     "A2": [
      83,
-     206,
-     234,
-     88,
+     79,
+     208,
      81,
-     95,
-     81
+     78,
+     74,
+     279
     ],
     "B": [
-     83,
-     96,
-     124,
-     97,
-     91,
-     101,
-     80
+     79,
+     84,
+     73,
+     89,
+     76,
+     74,
+     106
     ]
    },
    "codes": {
@@ -1254,31 +1254,31 @@
    },
    "times": {
     "A": [
-     81,
-     83,
-     85,
-     93,
-     78,
-     79,
-     94
+     111,
+     215,
+     132,
+     437,
+     86,
+     97,
+     262
     ],
     "A2": [
-     100,
+     193,
+     216,
+     225,
      83,
-     95,
-     93,
-     90,
-     76,
-     95
+     119,
+     212,
+     103
     ],
     "B": [
-     86,
-     81,
-     80,
-     94,
-     88,
-     230,
-     89
+     106,
+     237,
+     352,
+     233,
+     97,
+     85,
+     82
     ]
    },
    "codes": {
@@ -1310,31 +1310,31 @@
    },
    "times": {
     "A": [
-     97,
-     111,
-     106,
-     236,
-     102,
-     98,
-     108
+     107,
+     108,
+     237,
+     279,
+     245,
+     275,
+     240
     ],
     "A2": [
-     104,
+     102,
+     129,
      105,
-     100,
-     91,
-     90,
-     97,
-     101
+     154,
+     98,
+     118,
+     95
     ],
     "B": [
-     100,
-     103,
-     98,
-     100,
+     113,
      108,
-     104,
-     100
+     200,
+     108,
+     99,
+     97,
+     99
     ]
    },
    "codes": {
@@ -1360,37 +1360,37 @@
      "gh": 0
     },
     "B": {
-     "git": 3,
+     "git": 2,
      "gh": 0
     }
    },
    "times": {
     "A": [
-     483,
-     469,
-     511,
-     684,
-     499,
-     698,
-     861
+     666,
+     771,
+     735,
+     727,
+     713,
+     586,
+     516
     ],
     "A2": [
-     467,
-     630,
-     632,
-     1166,
-     486,
-     688,
-     1277
+     806,
+     731,
+     811,
+     734,
+     731,
+     505,
+     530
     ],
     "B": [
-     460,
-     475,
-     475,
-     702,
-     817,
-     708,
-     749
+     526,
+     524,
+     521,
+     542,
+     563,
+     684,
+     418
     ]
    },
    "codes": {
@@ -1416,37 +1416,37 @@
      "gh": 0
     },
     "B": {
-     "git": 8,
+     "git": 6,
      "gh": 0
     }
    },
    "times": {
     "A": [
-     1213,
-     1159,
-     1279,
-     1281,
-     1503,
-     1434,
-     2292
+     1243,
+     1233,
+     1254,
+     1224,
+     1189,
+     1255,
+     1294
     ],
     "A2": [
-     1236,
-     1121,
-     1175,
-     1284,
-     2373,
-     1543,
-     1027
+     1444,
+     1218,
+     1250,
+     1256,
+     1276,
+     1276,
+     2424
     ],
     "B": [
-     807,
-     885,
-     611,
-     684,
-     1004,
-     731,
-     571
+     337,
+     344,
+     328,
+     334,
+     332,
+     339,
+     499
     ]
    },
    "codes": {
@@ -1472,37 +1472,37 @@
      "gh": 0
     },
     "B": {
-     "git": 4,
+     "git": 3,
      "gh": 0
     }
    },
    "times": {
     "A": [
-     513,
-     622,
-     524,
-     878,
-     973,
-     484,
-     484
+     558,
+     555,
+     549,
+     531,
+     538,
+     710,
+     721
     ],
     "A2": [
-     495,
-     494,
-     479,
-     466,
-     519,
-     654,
-     612
+     650,
+     699,
+     638,
+     689,
+     521,
+     528,
+     693
     ],
     "B": [
-     527,
-     399,
-     572,
-     431,
-     489,
-     539,
-     560
+     547,
+     371,
+     430,
+     378,
+     502,
+     373,
+     820
     ]
    },
    "codes": {
@@ -1534,31 +1534,31 @@
    },
    "times": {
     "A": [
-     673,
-     522,
-     532,
-     519,
-     526,
-     1336,
-     794
+     715,
+     720,
+     723,
+     763,
+     687,
+     766,
+     662
     ],
     "A2": [
-     681,
-     647,
-     644,
-     656,
-     665,
-     763,
-     695
+     739,
+     771,
+     728,
+     655,
+     723,
+     762,
+     729
     ],
     "B": [
-     565,
-     644,
-     587,
-     636,
-     575,
-     456,
-     448
+     525,
+     524,
+     514,
+     539,
+     524,
+     522,
+     503
     ]
    },
    "codes": {
@@ -1577,44 +1577,44 @@
    "counts": {
     "A": {
      "git": 15,
-     "gh": 0
+     "gh": 1
     },
     "A2": {
      "git": 15,
-     "gh": 1
+     "gh": 0
     },
     "B": {
-     "git": 9,
+     "git": 4,
      "gh": 0
     }
    },
    "times": {
     "A": [
-     2242,
-     5158,
-     2341,
-     3194,
-     2914,
-     2495,
-     2459
+     2674,
+     2320,
+     2422,
+     3148,
+     2465,
+     3146,
+     2761
     ],
     "A2": [
-     3068,
-     4410,
-     3868,
-     2591,
-     2519,
-     2508,
-     2939
+     2574,
+     4636,
+     2596,
+     2582,
+     2196,
+     2827,
+     2534
     ],
     "B": [
-     946,
-     974,
-     835,
-     855,
-     997,
-     1010,
-     2351
+     486,
+     643,
+     478,
+     608,
+     457,
+     518,
+     498
     ]
    },
    "codes": {
@@ -1646,31 +1646,31 @@
    },
    "times": {
     "A": [
-     1979,
-     1273,
-     1285,
-     1365,
-     1461,
-     1657,
-     1148
+     1258,
+     1394,
+     1293,
+     1294,
+     1383,
+     1122,
+     1207
     ],
     "A2": [
-     1316,
-     1222,
-     1200,
-     1397,
-     1385,
-     1364,
-     1143
+     1328,
+     1778,
+     1264,
+     1156,
+     1384,
+     1131,
+     1306
     ],
     "B": [
-     1542,
-     1333,
-     1212,
-     1800,
-     1342,
-     1315,
-     1226
+     2059,
+     1500,
+     1205,
+     1255,
+     1225,
+     1174,
+     1167
     ]
    },
    "codes": {
@@ -1696,37 +1696,37 @@
      "gh": 0
     },
     "B": {
-     "git": 11,
+     "git": 8,
      "gh": 0
     }
    },
    "times": {
     "A": [
-     5742,
-     5688,
-     4164,
-     4482,
-     4627,
-     4506,
-     4539
+     4359,
+     5608,
+     4687,
+     4558,
+     4244,
+     5107,
+     5617
     ],
     "A2": [
-     7412,
-     4357,
-     7374,
-     7306,
-     4530,
-     8304,
-     8308
+     9620,
+     4347,
+     8030,
+     5100,
+     6635,
+     7870,
+     7519
     ],
     "B": [
-     1586,
-     1999,
-     2686,
-     1320,
-     1698,
-     1375,
-     2028
+     954,
+     1135,
+     3671,
+     952,
+     4473,
+     1097,
+     2142
     ]
    },
    "codes": {
@@ -1758,31 +1758,31 @@
    },
    "times": {
     "A": [
-     398,
-     376,
-     398,
-     380,
-     391,
+     524,
+     571,
+     592,
+     526,
+     555,
      532,
-     598
+     526
     ],
     "A2": [
-     521,
-     556,
-     375,
-     532,
-     377,
-     443,
-     440
+     473,
+     573,
+     520,
+     578,
+     561,
+     495,
+     674
     ],
     "B": [
-     415,
-     382,
-     391,
-     385,
-     380,
-     372,
-     449
+     397,
+     578,
+     535,
+     513,
+     530,
+     544,
+     500
     ]
    },
    "codes": {
@@ -1808,37 +1808,37 @@
      "gh": 0
     },
     "B": {
-     "git": 6,
+     "git": 5,
      "gh": 0
     }
    },
    "times": {
     "A": [
-     982,
-     883,
-     1047,
-     1427,
-     851,
-     881,
-     728
+     810,
+     731,
+     798,
+     829,
+     664,
+     822,
+     970
     ],
     "A2": [
-     975,
-     893,
+     879,
      875,
-     3539,
-     906,
-     872,
-     890
+     829,
+     661,
+     802,
+     813,
+     1354
     ],
     "B": [
-     872,
-     729,
-     751,
-     745,
-     703,
-     733,
-     561
+     800,
+     857,
+     460,
+     479,
+     604,
+     607,
+     643
     ]
    },
    "codes": {

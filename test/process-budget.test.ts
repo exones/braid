@@ -64,7 +64,7 @@ before(() => {
 });
 
 /** What the read commands keep between runs (0152/J); a budget is a cold run, so each count starts without it unless it is the second of a pair. */
-const KEPT = ["ancestry-cache.json", "tree-cache.json", "blob-cache.json", "fetch-cache.json", "t3-cache.json", "github-cache.json"];
+const KEPT = ["done-cache.json", "ancestry-cache.json", "tree-cache.json", "blob-cache.json", "fetch-cache.json", "t3-cache.json", "github-cache.json"];
 
 function count(args: string[], warm = false): { git: number; gh: number; lines: string[] } {
   if (!warm) {
@@ -117,14 +117,17 @@ test("a second run asks Git for no ancestry it learned (--merged), and gets the 
 
 test("a second run reads no tree listing or blob it kept, the output is the same, and a damaged file is read as empty", () => {
   const output = (args: string[]): string => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: "utf8", windowsHide: true }).stdout;
-  const objects = (lines: string[]): number => lines.filter((l) => /diff-tree|cat-file|ls-tree/.test(l)).length;
-  for (const args of [["view", "0150"], ["autonomy", "0150"]]) {
+  const objects = (lines: string[]): number => lines.filter((l) => /diff-tree|cat-file|ls-tree|log -M/.test(l)).length;
+  for (const args of [["view", "0150"], ["autonomy", "0150"], ["status", "0150"]]) {
     const cold = count(args);
     const coldOut = output(args);
     const warm = count(args, true);
     assert.ok(objects(cold.lines) > objects(warm.lines), `${args.join(" ")}: the warm run read as many objects as the cold one: ${warm.lines.join(" | ")}`);
     assert.equal(output(args), coldOut, `${args.join(" ")}: the kept objects change the output`);
     for (const name of ["tree-cache.json", "blob-cache.json", "ancestry-cache.json"]) {
+      if (args[0] === "status" && !existsSync(join(repo, ".braid", name))) {
+        continue; // the small fixture has no braid branches for status to list
+      }
       assert.ok(existsSync(join(repo, ".braid", name)), `${name} was not written`);
       writeFileSync(join(repo, ".braid", name), name === "tree-cache.json" ? JSON.stringify({ ["a".repeat(40)]: [["x", 7]], ["nonsense"]: 1 }) : "[damaged");
     }
