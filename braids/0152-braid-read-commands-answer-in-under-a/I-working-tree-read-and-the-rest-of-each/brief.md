@@ -23,6 +23,7 @@ Expected size: about 250 lines in 6 files.
 
 - Find, per read command of the braid's goal (`view`, `check`, `status`, `list`, `inbox`, `requests`, `autonomy`, `decisions`, `log`, `facts`, `limits`), what still costs time after 0152/E, by profile, and remove what is in braid's own reading: one walk of the working tree with its results reused within a command, instead of repeated `stat`/`exists`/`read` per braid.
 - `requests` reads `braid-requests` twice (0152/C); read it once.
+- Git process starts still cost about 95-150 ms each on Windows (0152/D measured them alone): `status` keeps 21 to 24 of them, about 3 s together, and `list`, `view`, `requests` and `autonomy` keep 7 to 19. Cut the number of starts per command further where one process can answer for several (0152/C's `catBatchSync`, combined listings), not only the working-tree read.
 - Lower the budgets in 0152/A's process-budget test for any command whose count drops.
 
 ## Already decided
