@@ -213,3 +213,21 @@ test("commitWho: one git var -l gives what git var GIT_AUTHOR_IDENT, GIT_COMMITT
   const got = seen(odd);
   assert.ok(/braid <braid@localhost>|<>/.test(got.author) || got.author !== "", "an answer, never an error");
 });
+
+test("refNamesByFiles gives the refs git for-each-ref lists, loose and packed, nested, and null for a reftable", () => {
+  const { root } = project("names");
+  for (const n of ["plan/a", "plan/b/deep", "plan/c", "planet", "other/x"]) {
+    git(root, "branch", n);
+  }
+  git(root, "pack-refs", "--all");
+  git(root, "branch", "plan/d");
+  git(root, "branch", "plan/e/nested");
+  const want = git(root, "for-each-ref", "--format=%(refname)", "refs/heads/plan/").split("\n").filter(Boolean);
+  assert.equal(want.length, 5);
+  assert.deepEqual(repo.refNamesByFiles(root, "refs/heads/plan/"), want);
+  assert.deepEqual(repo.refNamesByFiles(root, "refs/heads/nothing/"), []);
+  git(root, "branch", "-D", "plan/d");
+  assert.deepEqual(repo.refNamesByFiles(root, "refs/heads/plan/"), git(root, "for-each-ref", "--format=%(refname)", "refs/heads/plan/").split("\n").filter(Boolean), "a deleted loose ref is gone");
+  mkdirSync(join(root, ".git", "reftable"));
+  assert.equal(repo.refNamesByFiles(root, "refs/heads/plan/"), null);
+});

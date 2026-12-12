@@ -1,6 +1,6 @@
 // The two values every refresh asks Git for: a root's main checkout and its repository name. Each is read once per
 // root and kept for the process's life; neither changes under a running board.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { gitAsync, gitSync } from "./gitio.js";
 
@@ -91,6 +91,45 @@ export function refAbsentByFiles(root: string, ref: string): boolean {
     return !existsSync(packed) || !readFileSync(packed, "utf8").split("\n").some((line) => line.endsWith(` ${ref}`));
   } catch {
     return false;
+  }
+}
+
+/**
+ * The names of the refs under `prefix` (`refs/heads/plan/`) from the files Git keeps, sorted as `git for-each-ref` sorts them (by name); null when the layout
+ * isn't the usual one (as `refAbsentByFiles`), and the caller asks `git`.
+ */
+export function refNamesByFiles(root: string, prefix: string): string[] | null {
+  const dirs = gitDirsByFiles(root);
+  if (dirs === null || !/^refs\/[\w./-]+\/$/.test(prefix) || prefix.includes("..") || existsSync(join(dirs.common, "reftable"))) {
+    return null;
+  }
+  try {
+    const names = new Set<string>();
+    const walk = (dir: string, name: string): void => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.isDirectory()) {
+          walk(join(dir, e.name), `${name}${e.name}/`);
+        } else if (!e.name.endsWith(".lock")) {
+          names.add(`${name}${e.name}`);
+        }
+      }
+    };
+    const folder = join(dirs.common, prefix);
+    if (existsSync(folder)) {
+      walk(folder, prefix);
+    }
+    const packed = join(dirs.common, "packed-refs");
+    if (existsSync(packed)) {
+      for (const line of readFileSync(packed, "utf8").split("\n")) {
+        const ref = /^[0-9a-f]{40,64} (\S+)$/.exec(line)?.[1];
+        if (ref !== undefined && ref.startsWith(prefix)) {
+          names.add(ref);
+        }
+      }
+    }
+    return [...names].sort();
+  } catch {
+    return null;
   }
 }
 

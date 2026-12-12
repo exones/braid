@@ -12,7 +12,7 @@ import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { BRAID_BRANCH, branchTipIn, loadLiveBraids, type BranchRef } from "../braids/branches.js";
-import { commitByFiles, refAbsentByFiles } from "../braids/repo.js";
+import { commitByFiles, refAbsentByFiles, refNamesByFiles } from "../braids/repo.js";
 import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github } from "../board/github.js";
 import { read, type Sources } from "./coordinate.js";
@@ -198,7 +198,8 @@ function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): 
 function plans(root: string, yes: boolean, src: Sources, github: Github | undefined, listed: readonly Worktree[], here: string, held: Held, bases: readonly string[], out: Out): void {
   const lines = out.lines;
   const merged = (github ?? readGithub(root, src.gh ?? runGh, 0)).plans ?? new Map<string, number>();
-  for (const branch of git(root, ["for-each-ref", "--format=%(refname:short)", "refs/heads/plan/"]).stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "")) {
+  const planRefs = refNamesByFiles(root, "refs/heads/plan/") ?? git(root, ["for-each-ref", "--format=%(refname)", "refs/heads/plan/"]).stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  for (const branch of planRefs.map((r) => r.slice("refs/heads/".length))) {
     const pr = merged.get(branch);
     if (pr === undefined) {
       continue;
