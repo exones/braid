@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-12T09:11:27.223Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-12T09:12:36.794Z",
+      "by": "pm",
+      "text": "PM recommends A: keeps the bold goal, G (board as warm cache) is the lever left; facts stays fresh because it decides merges"
     }
   ]
 }
