@@ -58,13 +58,13 @@ Proof design (the Completion boxes' Proof lines): the readiness table below is f
 
 - [ ] Every read command of the braid's goal that 0152/C, D and E reached answers in under 1 s on this repository and on the large fixture, or report.md names the measured cause of each that doesn't and the strand it belongs to
   Proof: 0152/A's benchmark, before and after, on this Windows machine after an A/A run, with `gh` reachable (warm 0152/E cache) and with `--fresh`; a profile per command over 1 s.
-- [ ] `check` on the large fixture is measurably faster than 1.4 s
+- [x] `check` on the large fixture is measurably faster than 1.4 s
   Proof: the same benchmark's `check` row, its range clear of the A/A noise.
-- [ ] Output unchanged
+- [x] Output unchanged
   Proof: 0152/A's output check on both repositories, no differences.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
