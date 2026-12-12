@@ -27,6 +27,25 @@
       "at": "2026-12-12T09:12:36.794Z",
       "by": "pm",
       "text": "PM recommends A: keeps the bold goal, G (board as warm cache) is the lever left; facts stays fresh because it decides merges"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T09:29:14.948Z",
+      "by": "user",
+      "text": "The user (chat): close J's box on its numbers, with two exemptions in the goal. 1) facts is exempt: agents run it before a merge, never by default, and it must read GitHub fresh. 2) status is accepted as it is now (about 1.2 s warm, up to 3.7 s here): \"already much much better than before\"; its main cost is the T3 thread reads, not braid's to fix. Don't add a strand for status. What's left over 1 s (requests on the fixture) goes to 0152/G, which stays an Outline decided with the user after 0152/F; if G's board cache also makes status faster, fine, but no box for it. Amend the goal box and log the decision."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T09:29:14.950Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T09:29:14.950Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
