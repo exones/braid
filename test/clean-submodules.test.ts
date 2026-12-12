@@ -8,7 +8,8 @@ import { cleanCommand, git, gone, load, repo, src, startCommand } from "./suppor
 // `braid clean` on worktrees with checked-out submodules: removed once nothing would be lost, kept with a line naming the submodule otherwise.
 // Fixture repositories only, in the scratch folder; local submodules need protocol.file.allow=always.
 
-const { failRemovalForTest, removeWorktree } = (await load("../../dist/braids/remove-worktree.js")) as {
+const { failRemovalForTest, removeWorktree, plainChange } = (await load("../../dist/braids/remove-worktree.js")) as {
+  plainChange: (entry: string) => boolean;
   failRemovalForTest: (hook: ((path: string) => boolean) | undefined) => void;
   removeWorktree: (root: string, path: string) => { removed: boolean; why?: string };
 };
@@ -98,18 +99,6 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
       return () => git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
     },
     line: /submodule lib has commits that are on no remote/,
-  },
-  {
-    name: "a submodule whose commit moved on and was pushed: the superproject's pointer is not committed",
-    make: (a) => {
-      git(join(a, "lib"), "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "pushed");
-      git(join(a, "lib"), "update-ref", "refs/remotes/origin/pushed", "HEAD");
-      return () => {
-        git(join(a, "lib"), "update-ref", "-d", "refs/remotes/origin/pushed");
-        git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
-      };
-    },
-    line: /the submodule pointer of lib changed and is not committed/,
   },
   {
     name: "a change in a nested submodule",
@@ -213,6 +202,28 @@ test("clean keeps a worktree with submodules while anything in it would be lost,
     assert.deepEqual(removeWorktree(root, join(root, "lib")), { removed: false, why: "it is not a worktree of this repository" });
   });
 
+  await t.test("a pointer-only change (the submodule clean, its commit on a remote) doesn't keep the worktree", async () => {
+    git(join(a, "lib"), "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "pushed");
+    git(join(a, "lib"), "update-ref", "refs/remotes/origin/pushed", "HEAD");
+    try {
+      assert.match(git(a, "status", "--porcelain", "--ignore-submodules=none"), /M lib$/m, "git sees the moved pointer");
+      const dry = await cleanCommand(root, [], src(prs), env);
+      assert.match(dry, /would remove 0001\/A: worktree .*0001-A and branch braid\/0001\/A-first/);
+      // Anything else in the submodule still keeps it.
+      writeFileSync(join(a, "lib", "new.txt"), "x");
+      assert.match(await cleanCommand(root, [], src(prs), env), /skip 0001\/A: .*submodule lib has uncommitted changes or untracked files/);
+      rmSync(join(a, "lib", "new.txt"));
+      // A stash inside the submodule keeps it too.
+      writeFileSync(join(a, "lib", "lib.txt"), "stashed");
+      git(join(a, "lib"), ...who, "stash", "-q");
+      assert.match(await cleanCommand(root, [], src(prs), env), /skip 0001\/A: .*submodule lib has a stash/);
+      git(join(a, "lib"), "stash", "drop", "-q");
+    } finally {
+      git(join(a, "lib"), "update-ref", "-d", "refs/remotes/origin/pushed");
+      git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
+    }
+  });
+
   await t.test("a dry run says would remove and changes nothing", async () => {
     const dry = await cleanCommand(root, [], src(prs), env);
     assert.match(dry, /would remove 0001\/A: worktree .*0001-A and branch braid\/0001\/A-first/);
@@ -246,4 +257,12 @@ test("clean keeps a worktree with submodules while anything in it would be lost,
     assert.deepEqual(snapshot(c), otherBefore);
     assert.ok(existsSync(join(c, "lib", "lib.txt")));
   });
+});
+test("only a plain modified entry can be a harmless submodule pointer: a merge conflict never is", () => {
+  for (const ok of [" M lib", "M  lib", "MM lib"]) {
+    assert.equal(plainChange(ok), true, ok);
+  }
+  for (const no of ["UU lib", "AA lib", "DD lib", "AU lib", "UD lib", "DU lib", "UA lib", "A  lib", "D  lib", "?? lib"]) {
+    assert.equal(plainChange(no), false, no);
+  }
 });

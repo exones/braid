@@ -1,5 +1,5 @@
 // The project's one cleanup request (0085/C): when `braid clean --yes` can't remove a worktree of a finished item, the user is asked to act.
-// One `action` request per project, key `cleanup`, to the user, listing each folder with its size and why it stays. Each run brings it up to date
+// One `action` request per project, key `cleanup`, to the user, listing each folder with why it stays (and its size, only when `braid clean --sizes` measured it). Each run brings it up to date
 // through the record's own calls: it opens one when none is open, opens a new one and withdraws the old one when the list changed, leaves it
 // when the list is the same, and withdraws it when the list is empty. The record is the only state.
 import { lstatSync, readdirSync } from "node:fs";
@@ -17,6 +17,8 @@ export interface Need {
   readonly why: string;
   /** The finished item the folder belonged to, when known. */
   readonly item?: string | null;
+  /** The folder's size in bytes when `braid clean --sizes` measured it; otherwise none, and the request shows no size. */
+  readonly size?: number;
 }
 
 /** The folder's own name, without its local parent: the request is pushed to the public record branch, which holds no local path, user or host name. */
@@ -119,17 +121,18 @@ function openOnes(root: string): Request[] {
   return loadRequests(root).filter((r) => r.state === "open" && isCleanup(r)).sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** What a list says, without sizes (they change as the user works): `path: why` per folder, in order. */
-const listKey = (context: string): string[] => [...context.matchAll(/^- (.+) \[[^\]]*\]: (.*)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+/** What a list says, without sizes (they change as the user works, and only `--sizes` runs have them): `path: why` per folder, in order. */
+const listKey = (context: string): string[] => [...context.matchAll(/^- (.+?)(?: \[[^\]]*\])?: (.*)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
 
-/** The request's context: one line per folder, with its size, cut to the record's limit. */
-export function contextOf(needs: readonly (Need & { readonly size: number })[], prefixes: readonly string[] = []): string {
-  const total = needs.reduce((n, x) => n + x.size, 0);
-  const lead = `Clean removed what it could and kept these ${needs.length} worktrees (${human(total)} in all). Each holds work or is a folder git won't remove, so only you can decide: push or commit the work, or delete the folder yourself. Then run \`braid clean --yes\` again; this request closes when none is left.\n\n`;
+/** The request's context: one line per folder, with its size when it was measured, cut to the record's limit. */
+export function contextOf(needs: readonly Need[], prefixes: readonly string[] = []): string {
+  const measured = needs.length > 0 && needs.every((n) => n.size !== undefined);
+  const total = needs.reduce((n, x) => n + (x.size ?? 0), 0);
+  const lead = `Clean removed what it could and kept these ${needs.length} worktrees${measured ? ` (${human(total)} in all)` : ""}. Each holds work or is a folder git won't remove, so only you can decide: push or commit the work, or delete the folder yourself. Then run \`braid clean --yes\` again; this request closes when none is left.\n\n`;
   const lines: string[] = [];
   let used = lead.length;
   for (const [i, n] of needs.entries()) {
-    const line = `- ${folderName(n.path)}${n.item == null ? "" : ` (${n.item})`} [${human(n.size)}]: ${scrub(n.why, prefixes)}`;
+    const line = `- ${folderName(n.path)}${n.item == null ? "" : ` (${n.item})`}${n.size === undefined ? "" : ` [${human(n.size)}]`}: ${scrub(n.why, prefixes)}`;
     if (used + line.length + 40 > CONTEXT_MAX) {
       lines.push(`- … and ${needs.length - i} more (run \`braid clean\` to list them)`);
       break;
@@ -143,7 +146,7 @@ export function contextOf(needs: readonly (Need & { readonly size: number })[], 
 export type Synced = { readonly did: "none" } | { readonly did: "opened" | "updated" | "kept" | "closed"; readonly handle: string; readonly warning: string | null };
 
 /**
- * Brings the project's cleanup request up to date with `needs` (sizes are computed here, for these folders only). `id` is the item it opens
+ * Brings the project's cleanup request up to date with `needs` (a `size` on a need is shown; none is measured here). `id` is the item it opens
  * on, unless one is open already: an open request stays on its item, so its handle doesn't move between runs. Nothing opened and none open: `none`.
  * With `dry`, nothing is written: the same answer, saying what a real run would do.
  */
@@ -156,8 +159,7 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
   }
   const open = openOnes(root);
   const [current, ...older] = open;
-  const sized = needs.map((n) => ({ ...n, size: folderSize(n.path) }));
-  if (sized.length === 0) {
+  if (needs.length === 0) {
     if (current === undefined) {
       return { did: "none" };
     }
@@ -171,7 +173,7 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
     }
     return { did: "closed", handle: handleOf(current), warning };
   }
-  const context = contextOf(sized, localPrefixes(root, needs.map((n) => n.path)));
+  const context = contextOf(needs, localPrefixes(root, needs.map((n) => n.path)));
   const same = current !== undefined && older.length === 0 && JSON.stringify(listKey(current.context ?? "")) === JSON.stringify(listKey(context));
   if (same) {
     return { did: "kept", handle: handleOf(current), warning: null };
