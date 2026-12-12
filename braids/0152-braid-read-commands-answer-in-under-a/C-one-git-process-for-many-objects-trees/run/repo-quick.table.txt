@@ -1,0 +1,9 @@
+repo: C:\worktrees\agento\t3-0af6243c-35ba65019c9f1cc8 at c7a3de83; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 47% busy, processes {"codex":2,"node":7,"claude":12,"pwsh":7,"git":2}, free disk 361 GB; CPU per round: 18 49 66 34 35 74 33 33
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+check | 3.89 s (2.77 s–6.27 s) n=7 | 2.46 s (1.93 s–3.30 s) n=7 | 3.77 s (3.30 s–6.17 s) n=7 | 27 | 0 | n/a | can't decide 0.63x: ranges touch | same 0.97x: medians within 5%, A/A not run, ranges overlap
+view | 3.90 s (3.29 s–4.63 s) n=7 | 3.83 s (3.41 s–4.35 s) n=7 | 3.87 s (3.52 s–4.36 s) n=7 | 6 | 1 | n/a | same 0.98x: medians within 5%, A/A not run, ranges overlap | same 0.99x: medians within 5%, A/A not run, ranges overlap
+autonomy | 1.38 s (1.03 s–3.02 s) n=7 | 1.63 s (1.12 s–2.21 s) n=7 | 1.24 s (1.16 s–2.10 s) n=7 | 7 | 0 | n/a | can't decide 1.18x: ranges touch | can't decide 0.90x: ranges touch
+requests | 14.8 s (12.6 s–22.0 s) n=7 | 13.4 s (11.8 s–16.5 s) n=7 | 15.2 s (14.0 s–18.5 s) n=7 | 37 | 1 | n/a | can't decide 0.90x: ranges touch | same 1.03x: medians within 5%, A/A not run, ranges overlap

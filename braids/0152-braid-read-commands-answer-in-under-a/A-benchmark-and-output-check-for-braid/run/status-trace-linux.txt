@@ -1,0 +1,85 @@
+gh pr list --state
+git rev-parse --git-common-dir
+git rev-parse --verify --quiet
+git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix) refs/heads/braid/
+git for-each-ref --merged=9e7ffb177488e566c21875392dbe07a843d6b5fa --format=%(objectname)
+git for-each-ref --merged=bf33a5e036f1233576d867f660e9952c2aa3528e --format=%(objectname)
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git ls-tree -r -t
+git cat-file --batch
+git for-each-ref --format=%(refname) %(objectname) refs/heads/pm/
+git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests
+git ls-tree -r -z
+git cat-file --batch
+git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests
+git ls-tree -r -z
+git cat-file --batch
+git rev-parse --verify -q
+git log -M -l0
+git cat-file --batch
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git log --follow --name-status
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0002-report-review-survives-limits/B-status-gate-survives-plan/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0002-report-review-survives-limits/A-cache-skill-shows-worker/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0001-stats-board-survives-ledger/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0003-request-cache-answers-launch/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0002-report-review-survives-limits/D-ledger-limits-shows-launch/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0002-report-review-survives-limits/C-status-wake-survives-plan/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0004-limits-ledger-shows-cache/C-launch-gate-reads-review/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0004-limits-ledger-shows-cache/B-quiet-brief-reads-hold/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0004-limits-ledger-shows-cache/A-review-inbox-reads-worker/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0005-brief-merge-reads-faster/A-request-review-keeps-inbox/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0004-limits-ledger-shows-cache/E-cache-request-shows-brief/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0004-limits-ledger-shows-cache/D-ledger-launch-answers-review/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0006-brief-brief-answers-retry/B-trace-quiet-shows-retry/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0006-brief-brief-answers-retry/A-request-wake-reads-merge/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0005-brief-merge-reads-faster/B-worker-gate-shows-review/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0006-brief-brief-answers-retry/E-stable-quiet-shows-gate/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0006-brief-brief-answers-retry/D-clean-worker-reads-worker/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0006-brief-brief-answers-retry/C-limits-merge-keeps-cache/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0007-trace-proof-reads-launch/A-worker-quiet-survives-cache/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0006-brief-brief-answers-retry/F-limits-answer-answers-status/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0010-review-hold-answers-stats/A-brief-answer-shows-trace/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0007-trace-proof-reads-launch/B-hold-request-answers-clean/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0010-review-hold-answers-stats/C-quiet-review-answers-stats/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0010-review-hold-answers-stats/B-merge-ledger-reads-board/brief.md
+git show 3744e675b88654e85d805faba1a33ae5f26b74d7:braids/0010-review-hold-answers-stats/D-brief-answer-shows-review/brief.md
+git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix) refs/heads/braid/
+git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests
+git rev-parse --git-path FETCH_HEAD

@@ -1,0 +1,2295 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-12T07:14:44.803Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpus": 24,
+    "node": "v26.13.0",
+    "git": "git version 2.55.0.windows.3"
+  },
+  "repo": {
+    "path": "C:\\Users\\exon\\.braid\\artifacts\\braid\\0152\\fx\\repo",
+    "head": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+    "branches": {
+      "main": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+      "origin/braid-inbox": "85b7da0c463c149d582cbee561bcfa59e109cbb0",
+      "origin/braid-requests": "f8075f634814bc325df4fbeb400f2209000f6da9",
+      "origin/main": "0dda28705a0ded25a6d01919dd11fdf747a49e82"
+    }
+  },
+  "settings": {
+    "runs": 7,
+    "warmup": 1,
+    "slowAfterS": 20,
+    "slowRuns": 5,
+    "timeoutS": 900,
+    "isolatedHome": true,
+    "threshold": 0.1,
+    "bound": 0.05,
+    "braid": "0150",
+    "pr": "456"
+  },
+  "builds": {
+    "A": {
+      "cli": "C:\\Users\\exon\\.braid\\artifacts\\braid\\0152\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "36431675"
+    },
+    "A2": {
+      "cli": "C:\\Users\\exon\\.braid\\artifacts\\braid\\0152\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "36431675"
+    },
+    "B": {
+      "cli": "C:\\worktrees\\agento\\t3-bab0d726-9a534d7e468f22f2\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "6c01bf9d"
+    }
+  },
+  "readiness": {
+    "start": {
+      "cpuBusyPct": 17,
+      "processes": {
+        "codex": 2,
+        "node": 7,
+        "claude": 6
+      },
+      "freeDiskGb": 284,
+      "loadavg": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rounds": [
+      {
+        "round": 0,
+        "cpuBusyPct": 15,
+        "counted": false,
+        "quietChecks": 0
+      },
+      {
+        "round": 1,
+        "cpuBusyPct": 21,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 2,
+        "cpuBusyPct": 5,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 3,
+        "cpuBusyPct": 14,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 4,
+        "cpuBusyPct": 25,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 5,
+        "cpuBusyPct": 46,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 6,
+        "cpuBusyPct": 24,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 7,
+        "cpuBusyPct": 27,
+        "counted": true,
+        "quietChecks": 0
+      }
+    ],
+    "end": {
+      "cpuBusyPct": 9,
+      "processes": {
+        "codex": 2,
+        "node": 7,
+        "claude": 6
+      }
+    }
+  },
+  "order": [
+    {
+      "round": 0,
+      "command": "--version",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "help",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "limits",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "decisions",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "check",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "view",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "facts",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "status",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "list",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "--version",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "help",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "limits",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "decisions",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "check",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "autonomy",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "facts",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "status",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "inbox",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "list",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "--version",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "help",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "limits",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "decisions",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "check",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "facts",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "status",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "inbox",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "list",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "--version",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "help",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "limits",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "decisions",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "check",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "view",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "facts",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "status",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "inbox",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "list",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "--version",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "help",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "limits",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "decisions",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "check",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "view",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "facts",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "status",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "list",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "--version",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "help",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "limits",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "decisions",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "check",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "facts",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "status",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "list",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "--version",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "help",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "limits",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "decisions",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "check",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "view",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "autonomy",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "requests",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "facts",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "status",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "command": "list",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "--version",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "help",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "limits",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "decisions",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "check",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "view",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "autonomy",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "requests",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "facts",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "status",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "command": "list",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    }
+  ],
+  "commands": {
+    "--version": {
+      "args": [
+        "--version"
+      ],
+      "processes": {
+        "A": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "A2": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "B": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        }
+      },
+      "runs": {
+        "A": [
+          186,
+          71,
+          93,
+          91,
+          103,
+          236,
+          94
+        ],
+        "A2": [
+          225,
+          74,
+          97,
+          87,
+          90,
+          83,
+          88
+        ],
+        "B": [
+          75,
+          71,
+          78,
+          89,
+          228,
+          230,
+          76
+        ]
+      },
+      "warmups": {
+        "A": [
+          78
+        ],
+        "A2": [
+          79
+        ],
+        "B": [
+          74
+        ]
+      },
+      "exits": {
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "help": {
+      "args": [
+        "help"
+      ],
+      "processes": {
+        "A": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "A2": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "B": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        }
+      },
+      "runs": {
+        "A": [
+          97,
+          71,
+          80,
+          91,
+          80,
+          186,
+          102
+        ],
+        "A2": [
+          73,
+          77,
+          76,
+          196,
+          83,
+          218,
+          92
+        ],
+        "B": [
+          232,
+          79,
+          90,
+          84,
+          82,
+          88,
+          247
+        ]
+      },
+      "warmups": {
+        "A": [
+          86
+        ],
+        "A2": [
+          83
+        ],
+        "B": [
+          241
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "limits": {
+      "args": [
+        "limits"
+      ],
+      "processes": {
+        "A": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "A2": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "B": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        }
+      },
+      "runs": {
+        "A": [
+          110,
+          106,
+          109,
+          232,
+          111,
+          323,
+          114
+        ],
+        "A2": [
+          266,
+          104,
+          108,
+          119,
+          115,
+          185,
+          118
+        ],
+        "B": [
+          114,
+          175,
+          106,
+          115,
+          125,
+          262,
+          147
+        ]
+      },
+      "warmups": {
+        "A": [
+          111
+        ],
+        "A2": [
+          131
+        ],
+        "B": [
+          111
+        ]
+      },
+      "exits": {
+        "A2": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "A": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "B": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "decisions": {
+      "args": [
+        "decisions",
+        "0150"
+      ],
+      "processes": {
+        "A": {
+          "git": 3,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "A2": {
+          "git": 3,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "B": {
+          "git": 2,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          802,
+          681,
+          848,
+          1499,
+          897,
+          946,
+          734
+        ],
+        "A2": [
+          819,
+          661,
+          692,
+          685,
+          726,
+          737,
+          911
+        ],
+        "B": [
+          734,
+          636,
+          563,
+          584,
+          625,
+          898,
+          672
+        ]
+      },
+      "warmups": {
+        "A": [
+          683
+        ],
+        "A2": [
+          849
+        ],
+        "B": [
+          578
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "check": {
+      "args": [
+        "check"
+      ],
+      "processes": {
+        "A": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "A2": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "B": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        }
+      },
+      "runs": {
+        "A": [
+          641,
+          674,
+          495,
+          540,
+          563,
+          487,
+          597
+        ],
+        "A2": [
+          501,
+          502,
+          538,
+          540,
+          535,
+          492,
+          612
+        ],
+        "B": [
+          313,
+          301,
+          302,
+          332,
+          312,
+          339,
+          439
+        ]
+      },
+      "warmups": {
+        "A": [
+          505
+        ],
+        "A2": [
+          524
+        ],
+        "B": [
+          306
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "view": {
+      "args": [
+        "view",
+        "0150"
+      ],
+      "processes": {
+        "A": {
+          "git": 8,
+          "gh": 1,
+          "byKind": {
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1
+          }
+        },
+        "A2": {
+          "git": 8,
+          "gh": 1,
+          "byKind": {
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1
+          }
+        },
+        "B": {
+          "git": 4,
+          "gh": 1,
+          "byKind": {
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git diff-tree --stdin": 1,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          1560,
+          1164,
+          1306,
+          1334,
+          1352,
+          1195,
+          2484
+        ],
+        "A2": [
+          1561,
+          1290,
+          1136,
+          1226,
+          1387,
+          1348,
+          2548
+        ],
+        "B": [
+          691,
+          761,
+          571,
+          586,
+          684,
+          630,
+          1341
+        ]
+      },
+      "warmups": {
+        "A": [
+          1130
+        ],
+        "A2": [
+          1297
+        ],
+        "B": [
+          610
+        ]
+      },
+      "exits": {
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "autonomy": {
+      "args": [
+        "autonomy",
+        "0150"
+      ],
+      "processes": {
+        "A": {
+          "git": 8,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "git ls-tree -r": 1,
+            "git ls-tree -z": 1
+          }
+        },
+        "A2": {
+          "git": 8,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "git ls-tree -r": 1,
+            "git ls-tree -z": 1
+          }
+        },
+        "B": {
+          "git": 5,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git ls-tree -r": 2,
+            "git ls-tree -z": 1,
+            "git cat-file --batch": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          1451,
+          1018,
+          1057,
+          1060,
+          1197,
+          1026,
+          2229
+        ],
+        "A2": [
+          1443,
+          1184,
+          1157,
+          1187,
+          1183,
+          1084,
+          2206
+        ],
+        "B": [
+          846,
+          661,
+          564,
+          577,
+          768,
+          700,
+          1321
+        ]
+      },
+      "warmups": {
+        "A": [
+          1161
+        ],
+        "A2": [
+          1024
+        ],
+        "B": [
+          565
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "requests": {
+      "args": [
+        "requests"
+      ],
+      "processes": {
+        "A": {
+          "git": 11,
+          "gh": 1,
+          "byKind": {
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 2,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1
+          }
+        },
+        "A2": {
+          "git": 11,
+          "gh": 1,
+          "byKind": {
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 2,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1
+          }
+        },
+        "B": {
+          "git": 7,
+          "gh": 1,
+          "byKind": {
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 2,
+            "git diff-tree --stdin": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          2376,
+          1799,
+          1828,
+          1846,
+          2056,
+          1874,
+          1878
+        ],
+        "A2": [
+          2368,
+          1793,
+          1811,
+          1858,
+          1851,
+          1868,
+          1724
+        ],
+        "B": [
+          1621,
+          958,
+          1085,
+          814,
+          1285,
+          1299,
+          1410
+        ]
+      },
+      "warmups": {
+        "A": [
+          1636
+        ],
+        "A2": [
+          1661
+        ],
+        "B": [
+          962
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "facts": {
+      "args": [
+        "facts",
+        "456"
+      ],
+      "processes": {
+        "A": {
+          "git": 0,
+          "gh": 1,
+          "byKind": {
+            "gh pr view": 1
+          }
+        },
+        "A2": {
+          "git": 0,
+          "gh": 1,
+          "byKind": {
+            "gh pr view": 1
+          }
+        },
+        "B": {
+          "git": 0,
+          "gh": 1,
+          "byKind": {
+            "gh pr view": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          220,
+          226,
+          212,
+          234,
+          230,
+          215,
+          222
+        ],
+        "A2": [
+          208,
+          232,
+          208,
+          259,
+          219,
+          217,
+          237
+        ],
+        "B": [
+          370,
+          218,
+          230,
+          236,
+          221,
+          227,
+          247
+        ]
+      },
+      "warmups": {
+        "A": [
+          232
+        ],
+        "A2": [
+          343
+        ],
+        "B": [
+          217
+        ]
+      },
+      "exits": {
+        "B": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "A": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "A2": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "status": {
+      "args": [
+        "status",
+        "0150"
+      ],
+      "processes": {
+        "A": {
+          "git": 12,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 3,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 1,
+            "git rev-parse --verify": 1,
+            "git log -M": 1
+          }
+        },
+        "A2": {
+          "git": 12,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 3,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 1,
+            "git rev-parse --verify": 1,
+            "git log -M": 1
+          }
+        },
+        "B": {
+          "git": 8,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)": 1,
+            "git diff-tree --stdin": 1,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 1,
+            "git rev-parse --verify": 1,
+            "git log -M": 1,
+            "git cat-file --batch": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          3463,
+          2394,
+          2799,
+          2314,
+          2406,
+          2203,
+          3123
+        ],
+        "A2": [
+          2711,
+          3786,
+          2247,
+          2323,
+          2486,
+          2333,
+          2704
+        ],
+        "B": [
+          1508,
+          1166,
+          1083,
+          1046,
+          1228,
+          1256,
+          1862
+        ]
+      },
+      "warmups": {
+        "A": [
+          2135
+        ],
+        "A2": [
+          3295
+        ],
+        "B": [
+          1154
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "inbox": {
+      "args": [
+        "inbox",
+        "--no-fetch"
+      ],
+      "processes": {
+        "A": {
+          "git": 4,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git log --diff-filter=A": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "A2": {
+          "git": 4,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git log --diff-filter=A": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "B": {
+          "git": 4,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git log --diff-filter=A": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          392,
+          932,
+          1479,
+          594,
+          1534,
+          722,
+          547
+        ],
+        "A2": [
+          481,
+          507,
+          432,
+          526,
+          563,
+          423,
+          560
+        ],
+        "B": [
+          515,
+          498,
+          789,
+          500,
+          455,
+          653,
+          377
+        ]
+      },
+      "warmups": {
+        "A": [
+          493
+        ],
+        "A2": [
+          738
+        ],
+        "B": [
+          406
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "list": {
+      "args": [
+        "list"
+      ],
+      "processes": {
+        "A": {
+          "git": 7,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 2,
+            "git cat-file --batch": 2,
+            "git log --diff-filter=A": 1
+          }
+        },
+        "A2": {
+          "git": 7,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 2,
+            "git cat-file --batch": 2,
+            "git log --diff-filter=A": 1
+          }
+        },
+        "B": {
+          "git": 5,
+          "gh": 1,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "gh pr list": 1,
+            "git ls-tree -r": 2,
+            "git log --diff-filter=A": 1,
+            "git cat-file --batch": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          1161,
+          1196,
+          1247,
+          1443,
+          1234,
+          2136,
+          1180
+        ],
+        "A2": [
+          1253,
+          1558,
+          1116,
+          1789,
+          1387,
+          1287,
+          1293
+        ],
+        "B": [
+          559,
+          1030,
+          816,
+          975,
+          788,
+          1012,
+          755
+        ]
+      },
+      "warmups": {
+        "A": [
+          1198
+        ],
+        "A2": [
+          1183
+        ],
+        "B": [
+          745
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    }
+  },
+  "finishedAt": "2026-12-12T07:19:16.143Z"
+}

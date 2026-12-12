@@ -1,10 +1,12 @@
 // `braid status <number>` and `braid next <number>`: what a coordinator needs to run a braid,
 // read from the same sources as the board (branch copies, GitHub, T3). They change nothing.
 import { gitSync } from "../braids/gitio.js";
+import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
+import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -15,15 +17,22 @@ import { askWords, toCard, type Alarm, type BraidCard, type Lane, type StrandCar
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
+import { cachedT3 } from "../board/t3cache.js";
 import { readT3, runT3, type T3, type T3Runner } from "../board/t3.js";
 import { FormatError } from "../braids/frontmatter.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export interface Sources {
   readonly gh?: GhRunner;
   readonly t3?: T3Runner;
   /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
   readonly t3Limit?: number;
+  /** The age of a GitHub answer this read may use (the short cache); absent: GitHub is read now. Only `braid status` sets it. */
+  readonly githubCacheMs?: number;
+  /** The age of a T3 answer (`thread list`, `thread show`) this read may use (0152/J); absent: T3 is asked now. Only `braid status` sets it, and only with the real T3 runner. */
+  readonly t3CacheMs?: number;
+  /** The read leaves out when each Done item was done (a history walk): `braid clean` never shows it (0152/F). */
+  readonly noDoneDates?: boolean;
 }
 
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
@@ -112,6 +121,8 @@ function braidNumber(args: readonly string[], command: string): string {
 export interface World {
   readonly braid: Braid;
   readonly card: BraidCard;
+  /** Every braid's card by its number, from the same read (`braid clean` goes over all of them with one read). */
+  readonly cardsByNumber: ReadonlyMap<string, BraidCard>;
   readonly cards: ReadonlyMap<string, { readonly lane: Lane; readonly strand: StrandCard | null }>;
   readonly refs: readonly BranchRef[];
   readonly github: Github;
@@ -128,9 +139,16 @@ export async function read(root: string, number: string, command: string, src: S
   const { braids, github, t3, sig, start } = await readInputs(
     {
       braids: () => loadLiveBraids(root, undefined, undefined, skipped),
-      github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0),
-      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3 ?? runT3, ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
-      signals: (g) => readSignals(root, g),
+      github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
+      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
+      signals: async (g) => {
+        const sig = await readSignals(root, g);
+        if (src.noDoneDates !== true) {
+          return sig;
+        }
+        const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
+        return without;
+      },
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -141,12 +159,14 @@ export async function read(root: string, number: string, command: string, src: S
   }
   assertReadable(braid);
   const cards = new Map<string, { lane: Lane; strand: StrandCard | null }>();
+  const cardsByNumber = new Map<string, BraidCard>();
   let card: BraidCard | undefined;
   const alarms: Alarm[] = [];
   for (const b of braids) {
     const c = toCard(b, github, t3, sig, start);
     alarms.push(...c.alarms);
     cards.set(c.id, { lane: c.lane, strand: null });
+    cardsByNumber.set(b.number, c);
     for (const s of c.strands) {
       cards.set(s.id, { lane: s.lane, strand: s });
     }
@@ -155,7 +175,7 @@ export async function read(root: string, number: string, command: string, src: S
     }
   }
   sig.commit(alarms);
-  return { braid, card: card as BraidCard, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
+  return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
 export function branchState(refs: readonly BranchRef[], number: string, letter: string | null): { local: boolean; pushed: boolean } {
@@ -165,7 +185,8 @@ export function branchState(refs: readonly BranchRef[], number: string, letter: 
 
 /** When the remote-tracking branches were last updated by a fetch, as Git recorded it. */
 export function freshness(root: string): string {
-  const r = gitSync(root, ["rev-parse", "--git-path", "FETCH_HEAD"]);
+  const dirs = gitDirsByFiles(root);
+  const r = dirs === null ? gitSync(root, ["rev-parse", "--git-path", "FETCH_HEAD"]) : { status: 0, stdout: join(dirs.gitDir, "FETCH_HEAD") };
   const raw = r.status === 0 ? r.stdout.trim() : "";
   const path = raw === "" ? "" : isAbsolute(raw) ? raw : join(root, raw);
   if (path === "" || !existsSync(path)) {
@@ -278,7 +299,7 @@ function openRequests(root: string, closed: readonly Request[]): Request[] {
 
 export async function statusCommand(root: string, args: readonly string[], src: Sources = {}): Promise<string> {
   const number = braidNumber(args, "status");
-  const w = await readOrProblems(root, number, src);
+  const w = await readOrProblems(root, number, { ...src, ...(src.gh === undefined && src.githubCacheMs === undefined ? { githubCacheMs: readCacheMs() } : {}), ...(src.t3 === undefined && src.t3CacheMs === undefined ? { t3CacheMs: readCacheMs() } : {}) });
   if (typeof w === "string") {
     return w;
   }

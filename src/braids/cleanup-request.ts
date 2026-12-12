@@ -6,6 +6,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fetchBranch } from "./gitbranch.js";
+import { fetchBranchCached } from "../board/fetchcache.js";
 import { CONTEXT_MAX, closeRequest, loadRequests, openRequest, REQUESTS, setContext, type Request } from "./requests.js";
 import { BUSY } from "./remove-worktree.js";
 import { handleOf } from "./words.js";
@@ -118,8 +119,13 @@ export type Synced = { readonly did: "none" } | { readonly did: "opened" | "upda
  * on, unless one is open already: an open request stays on its item, so its handle doesn't move between runs. Nothing opened and none open: `none`.
  * With `dry`, nothing is written: the same answer, saying what a real run would do.
  */
-export function syncCleanupRequest(root: string, needs: readonly Need[], id: string, dry: boolean, now: Date = new Date()): Synced {
-  fetchBranch(root, REQUESTS);
+export function syncCleanupRequest(root: string, needs: readonly Need[], id: string, dry: boolean, now: Date = new Date(), fetchAgeMs?: number): Synced {
+  // A dry run may use a fetch of the record up to `fetchAgeMs` old (0152/F); a real run fetches now.
+  if (dry && fetchAgeMs !== undefined) {
+    fetchBranchCached(root, REQUESTS, fetchAgeMs);
+  } else {
+    fetchBranch(root, REQUESTS);
+  }
   const open = openOnes(root);
   const [current, ...older] = open;
   const sized = needs.map((n) => ({ ...n, size: folderSize(n.path) }));

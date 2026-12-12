@@ -3,9 +3,10 @@
 import { keyOfBranch, readGithub, runGh, runsOf, type GhRunner } from "../board/github.js";
 import { openCounts, SWEEP_DUE } from "../inbox/branch.js";
 import { decidedEntries } from "../braids/decided.js";
+import { catBatchSync } from "../braids/gitio.js";
 import { answeredRows, loadRecord } from "../braids/requests.js";
 import { LOG_FILE } from "../braids/store.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
 import { checksProblem, git, must, view, type PrView } from "./done.js";
 import { readMergeGate } from "./mergegate.js";
@@ -65,8 +66,9 @@ interface Item {
 /** The item `id`, found by its id among the briefs under braids/ at `head`. */
 function itemAt(root: string, head: string, id: string): Item | null {
   const files = lines(git(root, ["ls-tree", "-r", "--name-only", head, "--", "braids"]).stdout).filter((f) => f.endsWith("/brief.md"));
-  for (const f of files) {
-    const text = git(root, ["show", `${head}:${f}`]).stdout;
+  const texts = catBatchSync(root, files.map((f) => `${head}:${f}`));
+  for (const [i, f] of files.entries()) {
+    const text = texts[i] ?? "";
     if (new RegExp(`^id:\\s*["']?${id}["']?\\s*$`, "m").test(text)) {
       return { id, folder: f.slice(0, -"/brief.md".length), brief: text };
     }
@@ -122,23 +124,17 @@ export async function factsCommand(root: string, args: readonly string[], opts: 
 function decidedAt(root: string, head: string, item: Item, whole: boolean): string[] {
   const names = lines(git(root, ["ls-tree", "-r", "--name-only", head, "--", item.folder]).stdout);
   const ids = new Map<string, string>([[item.folder, item.id]]);
-  const idOf = (dir: string): string => {
-    const known = ids.get(dir);
-    if (known !== undefined) {
-      return known;
-    }
-    const id = /^id:\s*["']?([^"'\s]+)/m.exec(git(root, ["show", `${head}:${dir}/brief.md`]).stdout)?.[1] ?? dir;
-    ids.set(dir, id);
-    return id;
-  };
+  const dirOf = (path: string): string => path.slice(0, path.lastIndexOf("/"));
+  const logs = names.filter((path) => LOG_FILE.test(path.slice(dirOf(path).length + 1)) && (whole || dirOf(path) === item.folder));
+  // Every log, and the brief of each other folder they sit in (its id), come in one `git cat-file --batch`.
+  const briefDirs = [...new Set(logs.map(dirOf))].filter((dir) => !ids.has(dir));
+  const texts = catBatchSync(root, [...logs.map((path) => `${head}:${path}`), ...briefDirs.map((dir) => `${head}:${dir}/brief.md`)]);
+  briefDirs.forEach((dir, i) => ids.set(dir, /^id:\s*["']?([^"'\s]+)/m.exec(texts[logs.length + i] ?? "")?.[1] ?? dir));
   const rows: { at: string; id: string; text: string }[] = [];
-  for (const path of names) {
-    const dir = path.slice(0, path.lastIndexOf("/"));
-    if (!LOG_FILE.test(path.slice(dir.length + 1)) || (!whole && dir !== item.folder)) {
-      continue;
-    }
-    for (const d of decidedEntries(git(root, ["show", `${head}:${path}`]).stdout)) {
-      rows.push({ at: d.at, id: idOf(dir), text: d.text });
+  for (const [i, path] of logs.entries()) {
+    const dir = dirOf(path);
+    for (const d of decidedEntries(texts[i] ?? "")) {
+      rows.push({ at: d.at, id: ids.get(dir) ?? dir, text: d.text });
     }
   }
   // The answers the user or the PM gave, from the request record; a braid's final PR takes its strands' too.

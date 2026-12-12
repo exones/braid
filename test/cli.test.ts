@@ -51,25 +51,31 @@ test("unknown command fails", () => {
 const { run, helpText }: any = await load("../../dist/cli.js");
 
 /** The commands `help` names that nothing dispatches: neither `run` nor, for those `main` handles first, the built CLI. */
-function undispatched(help: string): string[] {
+async function undispatched(help: string): Promise<string[]> {
   const lines = help.split("\n");
   const section = lines.slice(lines.indexOf("Commands:") + 1, lines.indexOf("Options:"));
   const names = [...new Set(section.flatMap((l) => /^ {2}([a-z][a-z0-9-]*)/.exec(l)?.[1] ?? []))];
   const unknown = /unknown command/;
   // Every command refuses `--nope` before it does anything.
-  return names.filter((name) => unknown.test(run([name, "--nope"], repo).stderr) && unknown.test(braid(name, "--nope").stderr));
+  const unrun: string[] = [];
+  for (const name of names) {
+    if (unknown.test((await run([name, "--nope"], repo)).stderr) && unknown.test(braid(name, "--nope").stderr)) {
+      unrun.push(name);
+    }
+  }
+  return unrun;
 }
 
-test("every command named in the help is known to run", () => {
+test("every command named in the help is known to run", async () => {
   // The help was read: it names far more commands than these two, one run by `run`, one by `main`.
   assert.match(helpText("0"), /^ {2}eta [\s\S]*^ {2}help /m);
-  assert.deepEqual(undispatched(helpText("0")), []);
+  assert.deepEqual(await undispatched(helpText("0")), []);
 });
 
-test("a help entry that nothing dispatches is reported", () => {
+test("a help entry that nothing dispatches is reported", async () => {
   // One command of each kind beside the one nothing runs.
   const help = ["Commands:", "  eta <name>", "  wait <number>", "  nosuch", "Options:"].join("\n");
-  assert.deepEqual(undispatched(help), ["nosuch"]);
+  assert.deepEqual(await undispatched(help), ["nosuch"]);
 });
 
 test("importing the CLI module runs no command", () => {

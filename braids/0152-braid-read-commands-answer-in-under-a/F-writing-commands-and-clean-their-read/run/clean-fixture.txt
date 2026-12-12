@@ -1,0 +1,14 @@
+round 1/6 (warm-up) done, 1 commands still running
+round 2/6 done, 1 commands still running
+round 3/6 done, 1 commands still running
+round 4/6 done, 1 commands still running
+round 5/6 done, 1 commands still running
+round 6/6 done, 1 commands still running
+repo: <generated fixture, scale 1, seed 1> at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=, A2=, B=d18dd14b+uncommitted src; counted runs per variant: 5 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 25% busy, processes {"codex":2,"node":9,"claude":10}, free disk 330 GB; CPU per round: 8 29 23 16 9 27
+
+command | A median (min–max) n | A2 median (min–max) n | B median (min–max) n | git | gh | A/A noise | A2 vs A | B vs A
+clean | 2.76 s (2.68 s–3.03 s) n=5 | 2.74 s (2.73 s–3.46 s) n=5 | 2.61 s (1.59 s–3.29 s) n=5 | 19 | 1 | n/a | same 0.99x: medians within 5%, A/A not run, ranges overlap | can't decide 0.94x: ranges touch
+
+written: braids/0152-braid-read-commands-answer-in-under-a/F-writing-commands-and-clean-their-read/run/clean-fixture.json

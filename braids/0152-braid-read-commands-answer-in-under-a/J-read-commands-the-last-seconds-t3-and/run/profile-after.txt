@@ -1,0 +1,36 @@
+== fixture status 0150
+sync    263 gh pr list --state open
+sync    195 git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam
+sync    120 git -c core.quotePath=false diff-tree --stdin
+async    59 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+sync    195 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+sync    195 git -c core.quotePath=false ls-tree -r
+async   278 git -c core.quotePath=false rev-parse --verify
+TOTAL 1797 ms; sync 5 (968 ms), async 2
+== fixture requests
+sync     55 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+sync     53 git -c core.quotePath=false ls-tree -r
+sync    148 gh pr list --state open
+sync     53 git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam
+sync    137 git -c core.quotePath=false diff-tree --stdin
+sync     48 git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam
+TOTAL 859 ms; sync 6 (494 ms), async 0
+== this repository status 0150
+sync     58 git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam
+async    53 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+async    49 git cat-file --batch
+sync     49 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+sync     53 git -c core.quotePath=false ls-tree -r
+async    47 git -c core.quotePath=false rev-parse --verify
+async   195 git -c core.quotePath=false log -M
+async    64 git cat-file --batch
+TOTAL 906 ms; sync 3 (160 ms), async 5
+sync     55 git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam
+async    51 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+async    50 git cat-file --batch
+sync     49 git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)
+sync     50 git -c core.quotePath=false ls-tree -r
+async    50 git -c core.quotePath=false rev-parse --verify
+async   197 git -c core.quotePath=false log -M
+async    61 git cat-file --batch
+TOTAL 886 ms; sync 3 (154 ms), async 5

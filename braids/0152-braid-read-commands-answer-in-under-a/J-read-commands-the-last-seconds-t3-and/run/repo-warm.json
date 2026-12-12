@@ -1,0 +1,1857 @@
+{
+ "runs": 7,
+ "order": [
+  {
+   "command": "--version",
+   "round": 0,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "--version",
+   "round": 1,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "--version",
+   "round": 2,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "--version",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "--version",
+   "round": 4,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "--version",
+   "round": 5,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "--version",
+   "round": 6,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 0,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 1,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 2,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 4,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 5,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "help",
+   "round": 6,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 0,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 1,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 2,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 3,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 4,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 5,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "limits",
+   "round": 6,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 0,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 1,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 2,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 3,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 4,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 5,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "decisions",
+   "round": 6,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 0,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 1,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 2,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 3,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 4,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 5,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "check",
+   "round": 6,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 0,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 0,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 1,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 2,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 4,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 5,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "autonomy",
+   "round": 6,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 0,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 1,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 2,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 3,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 4,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 5,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "facts",
+   "round": 6,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 0,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 5,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 6,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 0,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 1,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 2,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 4,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 5,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "inbox",
+   "round": 6,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 6,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  }
+ ],
+ "readiness": [
+  {
+   "command": "--version",
+   "round": 0,
+   "cpuPercent": 23
+  },
+  {
+   "command": "--version",
+   "round": 1,
+   "cpuPercent": 13
+  },
+  {
+   "command": "--version",
+   "round": 2,
+   "cpuPercent": 18
+  },
+  {
+   "command": "--version",
+   "round": 3,
+   "cpuPercent": 10
+  },
+  {
+   "command": "--version",
+   "round": 4,
+   "cpuPercent": 14
+  },
+  {
+   "command": "--version",
+   "round": 5,
+   "cpuPercent": 18
+  },
+  {
+   "command": "--version",
+   "round": 6,
+   "cpuPercent": 7
+  },
+  {
+   "command": "help",
+   "round": 0,
+   "cpuPercent": 11
+  },
+  {
+   "command": "help",
+   "round": 1,
+   "cpuPercent": 14
+  },
+  {
+   "command": "help",
+   "round": 2,
+   "cpuPercent": 26
+  },
+  {
+   "command": "help",
+   "round": 3,
+   "cpuPercent": 10
+  },
+  {
+   "command": "help",
+   "round": 4,
+   "cpuPercent": 8
+  },
+  {
+   "command": "help",
+   "round": 5,
+   "cpuPercent": 21
+  },
+  {
+   "command": "help",
+   "round": 6,
+   "cpuPercent": 12
+  },
+  {
+   "command": "limits",
+   "round": 0,
+   "cpuPercent": 26
+  },
+  {
+   "command": "limits",
+   "round": 1,
+   "cpuPercent": 29
+  },
+  {
+   "command": "limits",
+   "round": 2,
+   "cpuPercent": 12
+  },
+  {
+   "command": "limits",
+   "round": 3,
+   "cpuPercent": 12
+  },
+  {
+   "command": "limits",
+   "round": 4,
+   "cpuPercent": 9
+  },
+  {
+   "command": "limits",
+   "round": 5,
+   "cpuPercent": 16
+  },
+  {
+   "command": "limits",
+   "round": 6,
+   "cpuPercent": 22
+  },
+  {
+   "command": "decisions",
+   "round": 0,
+   "cpuPercent": 21
+  },
+  {
+   "command": "decisions",
+   "round": 1,
+   "cpuPercent": 19
+  },
+  {
+   "command": "decisions",
+   "round": 2,
+   "cpuPercent": 18
+  },
+  {
+   "command": "decisions",
+   "round": 3,
+   "cpuPercent": 23
+  },
+  {
+   "command": "decisions",
+   "round": 4,
+   "cpuPercent": 7
+  },
+  {
+   "command": "decisions",
+   "round": 5,
+   "cpuPercent": 12
+  },
+  {
+   "command": "decisions",
+   "round": 6,
+   "cpuPercent": 8
+  },
+  {
+   "command": "check",
+   "round": 0,
+   "cpuPercent": 6
+  },
+  {
+   "command": "check",
+   "round": 1,
+   "cpuPercent": 11
+  },
+  {
+   "command": "check",
+   "round": 2,
+   "cpuPercent": 20
+  },
+  {
+   "command": "check",
+   "round": 3,
+   "cpuPercent": 16
+  },
+  {
+   "command": "check",
+   "round": 4,
+   "cpuPercent": 25
+  },
+  {
+   "command": "check",
+   "round": 5,
+   "cpuPercent": 15
+  },
+  {
+   "command": "check",
+   "round": 6,
+   "cpuPercent": 8
+  },
+  {
+   "command": "view",
+   "round": 0,
+   "cpuPercent": 3
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "cpuPercent": 7
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "cpuPercent": 10
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "cpuPercent": 14
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "cpuPercent": 33
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "cpuPercent": 18
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "cpuPercent": 11
+  },
+  {
+   "command": "autonomy",
+   "round": 0,
+   "cpuPercent": 10
+  },
+  {
+   "command": "autonomy",
+   "round": 1,
+   "cpuPercent": 14
+  },
+  {
+   "command": "autonomy",
+   "round": 2,
+   "cpuPercent": 8
+  },
+  {
+   "command": "autonomy",
+   "round": 3,
+   "cpuPercent": 7
+  },
+  {
+   "command": "autonomy",
+   "round": 4,
+   "cpuPercent": 21
+  },
+  {
+   "command": "autonomy",
+   "round": 5,
+   "cpuPercent": 18
+  },
+  {
+   "command": "autonomy",
+   "round": 6,
+   "cpuPercent": 27
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "cpuPercent": 17
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "cpuPercent": 12
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "cpuPercent": 7
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "cpuPercent": 18
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "cpuPercent": 19
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "cpuPercent": 30
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "cpuPercent": 34
+  },
+  {
+   "command": "facts",
+   "round": 0,
+   "cpuPercent": 20
+  },
+  {
+   "command": "facts",
+   "round": 1,
+   "cpuPercent": 7
+  },
+  {
+   "command": "facts",
+   "round": 2,
+   "cpuPercent": 16
+  },
+  {
+   "command": "facts",
+   "round": 3,
+   "cpuPercent": 8
+  },
+  {
+   "command": "facts",
+   "round": 4,
+   "cpuPercent": 31
+  },
+  {
+   "command": "facts",
+   "round": 5,
+   "cpuPercent": 17
+  },
+  {
+   "command": "facts",
+   "round": 6,
+   "cpuPercent": 21
+  },
+  {
+   "command": "status",
+   "round": 0,
+   "cpuPercent": 21
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "cpuPercent": 17
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "cpuPercent": 16
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "cpuPercent": 20
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "cpuPercent": 3
+  },
+  {
+   "command": "status",
+   "round": 5,
+   "cpuPercent": 3
+  },
+  {
+   "command": "status",
+   "round": 6,
+   "cpuPercent": 20
+  },
+  {
+   "command": "inbox",
+   "round": 0,
+   "cpuPercent": 13
+  },
+  {
+   "command": "inbox",
+   "round": 1,
+   "cpuPercent": 12
+  },
+  {
+   "command": "inbox",
+   "round": 2,
+   "cpuPercent": 12
+  },
+  {
+   "command": "inbox",
+   "round": 3,
+   "cpuPercent": 19
+  },
+  {
+   "command": "inbox",
+   "round": 4,
+   "cpuPercent": 11
+  },
+  {
+   "command": "inbox",
+   "round": 5,
+   "cpuPercent": 18
+  },
+  {
+   "command": "inbox",
+   "round": 6,
+   "cpuPercent": 18
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "cpuPercent": 24
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "cpuPercent": 18
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "cpuPercent": 22
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "cpuPercent": 14
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "cpuPercent": 16
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "cpuPercent": 19
+  },
+  {
+   "command": "list",
+   "round": 6,
+   "cpuPercent": 28
+  }
+ ],
+ "commands": {
+  "--version": {
+   "counts": {
+    "A": {
+     "git": 0,
+     "gh": 0
+    },
+    "A2": {
+     "git": 0,
+     "gh": 0
+    },
+    "B": {
+     "git": 0,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     73,
+     83,
+     77,
+     81,
+     82,
+     81,
+     74
+    ],
+    "A2": [
+     74,
+     95,
+     83,
+     77,
+     75,
+     73,
+     236
+    ],
+    "B": [
+     73,
+     99,
+     74,
+     223,
+     107,
+     78,
+     76
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "help": {
+   "counts": {
+    "A": {
+     "git": 0,
+     "gh": 0
+    },
+    "A2": {
+     "git": 0,
+     "gh": 0
+    },
+    "B": {
+     "git": 0,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     75,
+     78,
+     98,
+     75,
+     80,
+     80,
+     88
+    ],
+    "A2": [
+     74,
+     76,
+     75,
+     76,
+     72,
+     75,
+     75
+    ],
+    "B": [
+     76,
+     85,
+     243,
+     74,
+     94,
+     74,
+     73
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "limits": {
+   "counts": {
+    "A": {
+     "git": 0,
+     "gh": 0
+    },
+    "A2": {
+     "git": 0,
+     "gh": 0
+    },
+    "B": {
+     "git": 0,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     94,
+     111,
+     94,
+     92,
+     109,
+     95,
+     105
+    ],
+    "A2": [
+     104,
+     354,
+     108,
+     91,
+     86,
+     238,
+     184
+    ],
+    "B": [
+     91,
+     116,
+     108,
+     90,
+     87,
+     94,
+     111
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "decisions": {
+   "counts": {
+    "A": {
+     "git": 3,
+     "gh": 0
+    },
+    "A2": {
+     "git": 3,
+     "gh": 0
+    },
+    "B": {
+     "git": 2,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     463,
+     814,
+     1032,
+     488,
+     476,
+     464,
+     450
+    ],
+    "A2": [
+     490,
+     583,
+     839,
+     429,
+     608,
+     472,
+     642
+    ],
+    "B": [
+     513,
+     374,
+     411,
+     394,
+     358,
+     351,
+     369
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "check": {
+   "counts": {
+    "A": {
+     "git": 10,
+     "gh": 0
+    },
+    "A2": {
+     "git": 10,
+     "gh": 0
+    },
+    "B": {
+     "git": 4,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     1214,
+     1192,
+     1098,
+     2373,
+     1334,
+     1331,
+     1020
+    ],
+    "A2": [
+     1108,
+     1064,
+     1193,
+     1629,
+     1381,
+     1215,
+     1149
+    ],
+    "B": [
+     306,
+     374,
+     355,
+     539,
+     406,
+     738,
+     317
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "view": {
+   "counts": {
+    "A": {
+     "git": 4,
+     "gh": 0
+    },
+    "A2": {
+     "git": 4,
+     "gh": 0
+    },
+    "B": {
+     "git": 3,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     612,
+     470,
+     474,
+     967,
+     589,
+     604,
+     623
+    ],
+    "A2": [
+     501,
+     609,
+     615,
+     762,
+     594,
+     610,
+     616
+    ],
+    "B": [
+     382,
+     330,
+     357,
+     452,
+     455,
+     344,
+     345
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "autonomy": {
+   "counts": {
+    "A": {
+     "git": 5,
+     "gh": 0
+    },
+    "A2": {
+     "git": 5,
+     "gh": 0
+    },
+    "B": {
+     "git": 3,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     652,
+     660,
+     679,
+     718,
+     735,
+     697,
+     562
+    ],
+    "A2": [
+     672,
+     709,
+     675,
+     834,
+     607,
+     756,
+     733
+    ],
+    "B": [
+     505,
+     500,
+     486,
+     346,
+     481,
+     629,
+     868
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "requests": {
+   "counts": {
+    "A": {
+     "git": 15,
+     "gh": 0
+    },
+    "A2": {
+     "git": 15,
+     "gh": 1
+    },
+    "B": {
+     "git": 4,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     2430,
+     4915,
+     2294,
+     3484,
+     4268,
+     2637,
+     2601
+    ],
+    "A2": [
+     2621,
+     3183,
+     2904,
+     4593,
+     2342,
+     5054,
+     3062
+    ],
+    "B": [
+     457,
+     450,
+     505,
+     661,
+     487,
+     697,
+     2378
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "facts": {
+   "counts": {
+    "A": {
+     "git": 1,
+     "gh": 1
+    },
+    "A2": {
+     "git": 1,
+     "gh": 1
+    },
+    "B": {
+     "git": 1,
+     "gh": 1
+    }
+   },
+   "times": {
+    "A": [
+     1305,
+     1447,
+     1234,
+     1318,
+     1225,
+     1233,
+     1476
+    ],
+    "A2": [
+     1194,
+     1264,
+     1218,
+     1308,
+     1702,
+     1320,
+     1569
+    ],
+    "B": [
+     1337,
+     1212,
+     1286,
+     1650,
+     1360,
+     1579,
+     1513
+    ]
+   },
+   "codes": {
+    "A": [
+     1
+    ],
+    "A2": [
+     1
+    ],
+    "B": [
+     1
+    ]
+   }
+  },
+  "status": {
+   "counts": {
+    "A": {
+     "git": 14,
+     "gh": 0
+    },
+    "A2": {
+     "git": 14,
+     "gh": 0
+    },
+    "B": {
+     "git": 8,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     5465,
+     5501,
+     4051,
+     4334,
+     4148,
+     4144,
+     4725
+    ],
+    "A2": [
+     7352,
+     4590,
+     4101,
+     4536,
+     4033,
+     8677,
+     4776
+    ],
+    "B": [
+     3719,
+     1336,
+     1267,
+     1077,
+     1278,
+     1120,
+     937
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "inbox": {
+   "counts": {
+    "A": {
+     "git": 4,
+     "gh": 0
+    },
+    "A2": {
+     "git": 4,
+     "gh": 0
+    },
+    "B": {
+     "git": 4,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     376,
+     429,
+     378,
+     387,
+     513,
+     382,
+     508
+    ],
+    "A2": [
+     409,
+     392,
+     426,
+     393,
+     420,
+     372,
+     364
+    ],
+    "B": [
+     374,
+     401,
+     515,
+     390,
+     381,
+     368,
+     409
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "list": {
+   "counts": {
+    "A": {
+     "git": 7,
+     "gh": 0
+    },
+    "A2": {
+     "git": 7,
+     "gh": 0
+    },
+    "B": {
+     "git": 5,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     929,
+     878,
+     708,
+     704,
+     685,
+     2979,
+     836
+    ],
+    "A2": [
+     819,
+     710,
+     734,
+     691,
+     679,
+     1325,
+     885
+    ],
+    "B": [
+     481,
+     640,
+     479,
+     525,
+     507,
+     720,
+     481
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  }
+ }
+}

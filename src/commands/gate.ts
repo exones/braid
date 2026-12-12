@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import { repoNameOf } from "../braids/repo.js";
 import { takeOverStale } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 /** The exit code of `--no-wait` when both slots are held (EX_TEMPFAIL: try again later). */
 export const BUSY_EXIT = 75;

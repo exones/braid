@@ -1,0 +1,55 @@
+{"kind":"sync","what":"gh pr list --state open","ms":741}
+{"kind":"sync","what":"gh pr list --state all","ms":2291}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread list --project C:\\code\\a","ms":1419}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show mcp:bcd00eb5-9c9a-4","ms":538}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show \"thread:delegated-t","ms":629}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show \"thread:delegated-t","ms":675}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show \"thread:delegated-t","ms":667}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show \"thread:delegated-t","ms":688}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show \"thread:delegated-t","ms":486}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":231}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":73}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":71}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":66}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":112}
+{"kind":"sync","what":"git cat-file --batch","ms":92}
+{"kind":"async","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":63}
+{"kind":"async","what":"git cat-file --batch","ms":54}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":54}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":58}
+{"kind":"sync","what":"git cat-file --batch","ms":83}
+{"kind":"async","what":"git -c core.quotePath=false rev-parse --verify","ms":49}
+{"kind":"async","what":"git -c core.quotePath=false log -M","ms":219}
+{"kind":"async","what":"git cat-file --batch","ms":86}
+{"summary":true,"totalMs":7995,"syncProcesses":11,"syncMs":3872,"asyncProcesses":12}
+{"kind":"async","what":"cmd.exe /d /s /c \"C:\\Users\\exon\\.t3\\bin\\t3.cmd thread show \"thread:delegated-t","ms":533}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":61}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":76}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":69}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":219}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":98}
+{"kind":"sync","what":"git cat-file --batch","ms":83}
+{"kind":"async","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":53}
+{"kind":"async","what":"git cat-file --batch","ms":53}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":51}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":76}
+{"kind":"sync","what":"git cat-file --batch","ms":85}
+{"kind":"async","what":"git -c core.quotePath=false rev-parse --verify","ms":54}
+{"kind":"async","what":"git -c core.quotePath=false log -M","ms":207}
+{"kind":"async","what":"git cat-file --batch","ms":80}
+{"summary":true,"totalMs":2261,"syncProcesses":9,"syncMs":818,"asyncProcesses":6}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname)%00%(objectnam","ms":62}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=364316758883b9adbbdd8eb0","ms":77}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=8556a07b5647775ae01b353d","ms":68}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --merged=ffe218d9fc599f43082b1f2d","ms":79}
+{"kind":"sync","what":"git -c core.quotePath=false diff-tree --stdin","ms":106}
+{"kind":"sync","what":"git cat-file --batch","ms":97}
+{"kind":"async","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":200}
+{"kind":"async","what":"git cat-file --batch","ms":50}
+{"kind":"sync","what":"git -c core.quotePath=false for-each-ref --format=%(refname) %(objectname)","ms":54}
+{"kind":"sync","what":"git -c core.quotePath=false ls-tree -r","ms":50}
+{"kind":"sync","what":"git cat-file --batch","ms":80}
+{"kind":"async","what":"git -c core.quotePath=false rev-parse --verify","ms":47}
+{"kind":"async","what":"git -c core.quotePath=false log -M","ms":202}
+{"kind":"async","what":"git cat-file --batch","ms":81}
+{"summary":true,"totalMs":1728,"syncProcesses":9,"syncMs":673,"asyncProcesses":5}

@@ -15,7 +15,7 @@ import { findRoot } from "../braids/store.js";
 import { braidHome } from "../notify/config.js";
 import { system32 } from "../system32.js";
 import { readVersion } from "../version.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export const TASK_NAME = "braid board";
 export const DEFAULT_PORT = 8765;
