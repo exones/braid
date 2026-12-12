@@ -2,12 +2,12 @@
 // old (--fresh: none); a command that decides something (accept, merges, launch, answering a wait) never reads it.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { acceptCommand, git, load, resetGithubMemory, world } from "./support/done-fixtures.ts";
+import { acceptCommand, git, load, resetGithubMemory, statusCommand, world } from "./support/done-fixtures.ts";
 
 interface Result {
   status: number | null;
@@ -93,7 +93,7 @@ test("the check rollup comes from the open PRs only, and a PR opened between the
   };
   const read = gh.readGithub(w.root, run, 0);
   assert.equal(read.prs.get("0001/B")?.checks, "passing", "the fallback read has B's checks");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   resetGithubMemory();
   race = false;
   calls.length = 0;
@@ -160,4 +160,57 @@ test("--fresh is taken by list, view, requests and status only", () => {
   }
   assert.match(run("check", "--fresh").stderr, /--fresh/, "another command still refuses it");
   assert.match(run("help").stdout, /--fresh reads them now/);
+});
+
+test("an entry that isn't JSON inside a valid file is read again, not served", () => {
+  const w = world();
+  const g = fakeGh(() => [pr(1, "OPEN", "braid/0001/A-first")]);
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  const key = JSON.stringify(["pr", "list", "--state", "all", "--limit", "500", "--json", "number,url,state,headRefName,headRefOid,baseRefName,mergedAt"]);
+  writeFileSync(join(w.root, ".braid", "github-cache.json"), JSON.stringify({ [key]: { at: now, stdout: "not json {" } }));
+  assert.equal(gh.readPrStates(w.root, g.run, 30_000).prs.get("0001/A")?.state, "open");
+  assert.equal(g.calls.length, 1);
+  gh.readPrStates(w.root, g.run, 30_000);
+  assert.equal(g.calls.length, 1, "the fresh answer replaced the damaged one");
+});
+
+test("an `all` entry that knows an open PR the cached `open` doesn't makes one fresh `open` read (0.7 s), stored for the next command", () => {
+  const w = world();
+  let prs = [pr(1, "OPEN", "braid/0001/A-first", green)];
+  const g = fakeGh(() => prs);
+  const ALL = ["pr", "list", "--state", "all", "--limit", "500", "--json", "number,url,state,headRefName,headRefOid,baseRefName,mergedAt"];
+  gh.readGithub(w.root, g.run, 0, 30_000); // stores `open` and `all` at t0
+  resetGithubMemory();
+  now += 25_000;
+  prs = [...prs, pr(3, "OPEN", "braid/0001/B-new", green)];
+  cache.cachedGh(g.run, w.root, ALL, 0); // `all` is now newer than `open` and knows PR 3
+  g.calls.length = 0;
+  now += 4_000; // `open` is 29 s old and still valid, without PR 3
+  const read = gh.readGithub(w.root, g.run, 0, 30_000);
+  assert.equal(read.prs.get("0001/B")?.checks, "passing");
+  assert.deepEqual(g.calls.map((c) => c[c.indexOf("--state") + 1]), ["open"], "one `open` read, no 8 s full read");
+  resetGithubMemory();
+  g.calls.length = 0;
+  gh.readGithub(w.root, g.run, 0, 30_000);
+  assert.equal(g.calls.length, 0, "the next command in the window makes no gh call");
+});
+
+test("the commands that write or decide never read or write the cache", async () => {
+  const w = world();
+  const file = join(w.root, ".braid", "github-cache.json");
+  rmSync(file, { force: true });
+  const head = w.headOf("braid/0002-story");
+  await acceptCommand(w.root, ["0002", "--head", head], w.opts);
+  resetGithubMemory();
+  await (await load("../../dist/commands/coordinate.js")).nextCommand(w.root, ["0001"], w.opts);
+  resetGithubMemory();
+  await statusCommand(w.root, ["0001"], w.opts); // a test's own gh never passes an age
+  assert.equal(existsSync(file), false, "a deciding command, or a read with a fake gh, left a cache file");
+  // The rest (launch, clean, start, handover, answering a wait) are guarded by name: only the four read commands' modules pass an age.
+  const users = ["braids", "requests", "coordinate"].map((n) => `src/commands/${n}.ts`);
+  const all = readdirSync(fileURLToPath(new URL("../src", import.meta.url)), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.endsWith(".ts"))
+    .map((e) => join(e.parentPath, e.name).replace(/\\/g, "/"));
+  const passing = all.filter((f) => /readCacheMs\(/.test(readFileSync(f, "utf8")) && !f.endsWith("ghcache.ts")).map((f) => f.slice(f.indexOf("src/")));
+  assert.deepEqual(passing.sort(), users.sort(), "only the read commands ask for an age");
 });

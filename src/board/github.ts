@@ -166,14 +166,27 @@ function list(run: GhRunner, root: string, state: "open" | "all", cacheMs?: numb
   if (typeof open === "string") {
     return open;
   }
+  const joined = (opened: readonly RawPr[], all: readonly RawPr[]): RawPr[] | null => {
+    const byNumber = new Map(opened.map((p) => [p.number, p]));
+    const merged = all.map((p) => (p.state === "OPEN" ? byNumber.get(p.number) : p));
+    return merged.some((p) => p === undefined) ? null : (merged as RawPr[]);
+  };
   const all = parsed(cachedGh(run, root, listArgs("all", PLAIN_FIELDS), cacheMs));
   if (typeof all === "string") {
     return all;
   }
-  const byNumber = new Map(open.map((p) => [p.number, p]));
-  const merged = all.map((p) => (p.state === "OPEN" ? byNumber.get(p.number) : p));
-  // A PR that opened between the two reads has no rollup yet: take the one-call answer instead.
-  return merged.some((p) => p === undefined) ? parsed(run(root, listArgs("all"))) : (merged as RawPr[]);
+  const first = joined(open, all);
+  if (first !== null) {
+    return first;
+  }
+  // `all` knows an open PR that `open` doesn't: its entry is older (or the PR opened between the two calls). Read `open`
+  // again now (0.7 s), and store it, so the next command in the window finds the two entries agreeing.
+  const again = parsed(cachedGh(run, root, listArgs("open"), cacheMs === undefined ? undefined : 0));
+  if (typeof again === "string") {
+    return again;
+  }
+  // Still a PR without its checks (it opened after that read too): one full read with them.
+  return joined(again, all) ?? parsed(run(root, listArgs("all")));
 }
 
 function parsed(r: GhResult): RawPr[] | string {

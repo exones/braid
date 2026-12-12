@@ -1,7 +1,7 @@
 // A short-lived cache of `gh pr list` answers in `.braid/github-cache.json` (0152/E), for the read commands only.
 // A reader opts in with a maximum age; a command that decides anything (accept, merges, launch, clean, answering a
 // wait) never passes one, so it always reads GitHub. Losing or corrupting the file only costs one fresh read.
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { mainCheckoutOf } from "../braids/repo.js";
 import type { GhResult, GhRunner } from "./github.js";
@@ -75,6 +75,16 @@ function load(file: string): Store {
   }
 }
 
+/** A stored answer that isn't JSON (a damaged entry in a valid file) is read again, not served. */
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function store(file: string, entries: Store): void {
   try {
     const dir = join(file, "..");
@@ -88,7 +98,12 @@ function store(file: string, entries: Store): void {
     }
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(entries), "utf8");
-    renameSync(tmp, file);
+    try {
+      renameSync(tmp, file);
+    } catch (error) {
+      rmSync(tmp, { force: true });
+      throw error;
+    }
   } catch {
     // a cache that can't be written is only a missed speed-up
   }
@@ -108,7 +123,7 @@ export function cachedGh(run: GhRunner, root: string, args: readonly string[], m
   const entries = load(file);
   const hit = entries[key];
   const limit = maxAgeMs ?? 0;
-  if (hit !== undefined && limit > 0 && now - hit.at >= 0 && now - hit.at < limit) {
+  if (hit !== undefined && limit > 0 && now - hit.at >= 0 && now - hit.at < limit && isJson(hit.stdout)) {
     return { status: 0, stdout: hit.stdout, stderr: "" };
   }
   const r = run(root, args);
