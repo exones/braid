@@ -6,6 +6,13 @@
       "at": "2026-12-12T16:35:47.531Z",
       "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
       "branch": "braid/0156-braid-resume-delivers-its-go-to-every"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-12T18:16:01.723Z",
+      "head": "74fccd7b9661fdd5d94085d6b203d2f5bba7eeda",
+      "review": "https://github.com/exones/braid/pull/556#issuecomment-7657043685",
+      "thread": "thread:delegated-task:command%3Amcp%3A6d218f78-6084-410e-ab19-2f5c76c6773c%3Adelegate-task%3A250fd415-228a-4b2a-90d5-63bd2d5f27ab"
     }
   ]
 }
