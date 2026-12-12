@@ -52,7 +52,7 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.equal(scrub("cannot (C:\\Users\\me\\wt\\x) or /home/me/wt/z: busy"), "cannot (x) or z: busy");
   // A home folder with a space, in the other letter case and with the other slash, leaves no fragment.
   const home = "C:\\Users\\John Smith";
-  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: 'x' is locked");
+  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: '<path>' is locked");
   assert.equal(scrub("fatal: c:/users/john smith/wt/x failed", [home]), "fatal: wt/x failed");
   assert.equal(scrub("in /Users/Jane Doe/work/proj/sub: busy", ["/Users/Jane Doe"]), "in work/proj/sub: busy");
   assert.match(out, /\(asked you: [a-z]+-[a-z]+-[a-z0-9]+\)/);
@@ -259,13 +259,19 @@ test("scrub leaves no fragment of a path (0158)", () => {
   // Quoted paths with spaces go whole, in each quote.
   for (const q of ["'", '"', "`"]) {
     const out = scrub(`fatal: ${q}D:\\My Stuff\\Secret Dir\\proj${q} is locked`);
-    assert.equal(out, `fatal: ${q}proj${q} is locked`);
+    assert.equal(out, `fatal: ${q}<path>${q} is locked`);
   }
   // Unquoted paths with spaces outside any known prefix.
   const spaced = scrub("cannot remove D:\\Work Files\\Big Client\\proj\\sub: busy");
-  assert.equal(spaced, "cannot remove sub: busy");
+  assert.equal(spaced, "cannot remove <path>: busy");
   assert.ok(!/Work|Client|Big/.test(scrub("cannot remove D:\\Work Files\\proj\\sub failed")));
-  assert.equal(scrub("in /home/ann lee/code/proj/sub: busy"), "in sub: busy");
+  assert.equal(scrub("in /home/ann lee/code/proj/sub: busy"), "in <path>: busy");
+  // The word after a space may be a name: lowercase, a second bare word, the lot goes to the next boundary.
+  assert.equal(scrub("in /home/ann lee: busy"), "in <path>: busy");
+  assert.equal(scrub("C:\\Users\\ann lee failed"), "<path>");
+  assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path>");
+  // A URL is no path.
+  assert.equal(scrub("fetch https://github.com/a/b.git failed"), "fetch https://github.com/a/b.git failed");
   assert.ok(!/ann|lee/.test(scrub("in /home/ann lee/code/proj: busy")));
   // UNC, ~ and POSIX paths.
   assert.equal(scrub("on \\\\fileserver\\share\\a\\b\\c: busy"), "on c: busy");

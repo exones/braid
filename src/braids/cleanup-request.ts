@@ -25,47 +25,25 @@ export const folderName = (path: string): string => path.replace(/[\\/]+$/, "").
 /** The local prefixes a reason may quote, which the public record must not carry: the home folder, the repository and its parent, the folders' parents. */
 export const localPrefixes = (root: string, paths: readonly string[]): string[] => [homedir(), root, dirname(root), ...paths.map((p) => dirname(p)), ...paths.map((p) => dirname(dirname(p)))].filter((p) => p.length > 3);
 
-const ROOT = String.raw`(?:[A-Za-z]:[\\/]|\\\\[^\s\\/'"\x60]|(?<![\w.~])~[\\/]|(?<![\w.:~])/(?=[^\s/]))`;
+const ROOT = String.raw`(?:(?<!\w)[A-Za-z]:[\\/]|\\\\[^\s\\/'"\x60]|(?<![\w.~])~[\\/]|(?<![\w.:~/])/(?=[^\s/]))`;
 const SEP = /[\\/]/;
-const STOP = /[.,;:!?]+$/;
 
-/** What stands in for a path: its last folder name when the path is deep enough that the name can't be a user or host name, else a fixed word. */
+/** What stands in for a path: its last folder name when the path is deep and holds no space (a name with a space may be a user's), else a fixed word. */
 const shown = (path: string): string => {
   const segments = path.split(SEP).filter((x) => x !== "" && !/^[A-Za-z]:$/.test(x) && x !== "~");
-  return segments.length >= 3 ? folderName(path) : "<path>";
+  return segments.length >= 3 && !/\s/.test(path) ? folderName(path) : "<path>";
 };
 
-/** The end of an unquoted path that may hold spaces: it goes on over words that hold a separator and over one bare capitalised word (a name with a space), so it drops more rather than less. */
+/** The end of an unquoted path: the first quote, bracket or line end, a colon, comma, semicolon or full stop followed by white space or the end. Words after a space belong to the path (they may be a folder name), so it drops more rather than less. */
 function pathEnd(text: string, start: number): number {
-  let end = start;
-  let bare = false;
-  for (;;) {
-    const word = (/^[^\s'"\x60()]*/.exec(text.slice(end)) as RegExpExecArray)[0];
-    const kept = word.replace(STOP, "");
-    end += kept.length;
-    if (kept.length !== word.length) {
-      return end;
-    }
-    const next = /^([ \t]+)([^\s'"\x60()]+)/.exec(text.slice(end));
-    const w = next?.[2];
-    if (next === null || w === undefined) {
-      return end;
-    }
-    if (SEP.test(w)) {
-      end += next[1]?.length ?? 0;
-    } else if (!bare && /^[A-Z][\w-]*$/.test(w)) {
-      bare = true;
-      end += next[1]?.length ?? 0;
-    } else {
-      return end;
-    }
-  }
+  const m = /['"\x60()\r\n]|[:,;.!?]+(?=\s|$)/.exec(text.slice(start));
+  return m === null ? text.length : start + m.index;
 }
 
 /**
  * A reason without any local path in it (a git message may quote one). In order: a quoted path goes whole, whatever spaces it holds; the known
  * local prefixes go (case-insensitive, either slash), only where the prefix ends a folder name; any absolute path left (drive, UNC, `~`, POSIX)
- * goes up to the end of the run that still looks like a path, when in doubt dropping more. A deep path shows its last name, others `<path>`.
+ * goes up to a clear boundary (a bracket, quote, line end, or a colon, comma or full stop before a space), so words after a space go too. A deep path without a space shows its last name, others `<path>`.
  */
 export function scrub(why: string, prefixes: readonly string[] = []): string {
   let out = why.replace(new RegExp(`(["'\x60])(${ROOT}[^"'\x60\n]*?)\\1`, "g"), (_m, q: string, p: string) => `${q}${shown(p)}${q}`);

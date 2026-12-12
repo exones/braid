@@ -9,6 +9,7 @@ import type { PlanRead } from "./plans.js";
 import type { T3, T3Runner, T3Waiting } from "./t3.js";
 import { safeText, type Waker } from "./wake.js";
 import { braidOfId, pmThreadOf } from "./waits.js";
+import { scrub } from "../braids/cleanup-request.js";
 import { planOfBraid } from "../braids/sprinters.js";
 
 import { OPEN_IN_T3 } from "./question-list.js";
@@ -60,7 +61,7 @@ export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly Pl
     const approvals = w.questions === null ? w.pending : w.pending - questions.length;
     return [
       ...(approvals > 0 ? [{ ...base, text: approvalText(w.role, w.questions !== null), doneWhen: t3Done(w.thread) }] : []),
-      ...questions.map((q) => ({ ...base, text: q.text.replace(/\s+/g, " ").trim().slice(0, QUESTION_MAX) || "A question waits for your answer in T3", doneWhen: t3Done(w.thread, q.id) })),
+      ...questions.map((q) => ({ ...base, text: scrub(q.text.replace(/\s+/g, " ").trim()).slice(0, QUESTION_MAX) || "A question waits for your answer in T3", doneWhen: t3Done(w.thread, q.id) })),
     ];
   });
 }
