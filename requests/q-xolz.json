@@ -1,0 +1,26 @@
+{
+  "code": "q-xolz",
+  "item": "0159",
+  "kind": "plan",
+  "text": "Approve the plan of 0159 (braid clean never removes what it shouldn't, and is fast in a big project)",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. 0159 is sweep group A: braid clean must never remove a folder or branch that still holds work or belongs to another thread, must say why it keeps each folder, and must be fast in a big project (whole-project dry run 10-20 s, braid clean <id> a few seconds, no silent stretch). Plan: seven strands on preset free with the PM-run exception. A (tier L) clean never removes another thread's folder, and review/child records refuse one (wap4, 9ufl, kw5d). B (M) branch and folder guards: checked-out branch, submodule tags, subagent item branch, skip lines for clean <id>, forced-failure test, one maxBuffer constant (xv4b, qaam, 7uiu, hnu4, zdvr, q0iv). C (M) cleanup request and T3-lock edge cases (vui4, vwss, u4a8, py2b), after 0158 merges. D (M) sweep finished plan-* and pm-* worktrees, pm-* only when the programme's plan state is done or stopped (c562). E (M, experiment) pooled async worktree checks, timed on the big-project reference, dry runs only, decisions identical to main (ushq part 1). F (M, experiment) item-only read for clean <id> and progress lines for the read and accept's mergeability wait (ushq part 2, ivmg). G (S) docs strand. Related: 0088/B also cuts clean's T3 calls; whichever merges second merges main. Approval also covers merging the planning PR into the braid branch.",
+  "options": [
+    "A: Approve",
+    "B: Change something",
+    "C: Show me the briefs"
+  ],
+  "words": "clever button",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T20:57:09.030Z",
+      "by": "coordinator"
+    }
+  ]
+}
