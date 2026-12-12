@@ -95,6 +95,9 @@ function submoduleUnsafe(dir: string, name: string): string | null {
   return null;
 }
 
+/** Whether a porcelain entry is a plain modification (` M`, `M `, `MM`); a merge conflict (`U` either side, `AA`, `DD`) is not. */
+export const plainChange = (entry: string): boolean => /^( M|M |MM) /.test(entry);
+
 /** Whether the commit checked out in the repository at `dir` is on one of its remote-tracking refs. */
 function onRemote(dir: string): boolean {
   const r = git(dir, ["rev-list", "-n", "1", "HEAD", "--not", "--remotes"]);
@@ -157,7 +160,7 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
   }
   // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out. A pointer
   // that moved to a commit a remote has holds no work (the commit stays there), so it doesn't count as a change.
-  const changes = realChanges(path, status.stdout).filter((l) => !(!l.startsWith("?? ") && subs.includes(l.slice(3)) && onRemote(join(path, l.slice(3)))));
+  const changes = realChanges(path, status.stdout).filter((l) => !(plainChange(l) && subs.includes(l.slice(3)) && onRemote(join(path, l.slice(3)))));
   if (changes.length > 0) {
     const moved = changes.map((l) => l.slice(3)).filter((f) => subs.includes(f));
     return moved.length > 0 ? `the submodule pointer of ${moved[0]} changed and is not committed` : "its worktree has uncommitted changes or untracked files";

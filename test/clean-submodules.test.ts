@@ -8,7 +8,8 @@ import { cleanCommand, git, gone, load, repo, src, startCommand } from "./suppor
 // `braid clean` on worktrees with checked-out submodules: removed once nothing would be lost, kept with a line naming the submodule otherwise.
 // Fixture repositories only, in the scratch folder; local submodules need protocol.file.allow=always.
 
-const { failRemovalForTest, removeWorktree } = (await load("../../dist/braids/remove-worktree.js")) as {
+const { failRemovalForTest, removeWorktree, plainChange } = (await load("../../dist/braids/remove-worktree.js")) as {
+  plainChange: (entry: string) => boolean;
   failRemovalForTest: (hook: ((path: string) => boolean) | undefined) => void;
   removeWorktree: (root: string, path: string) => { removed: boolean; why?: string };
 };
@@ -212,6 +213,11 @@ test("clean keeps a worktree with submodules while anything in it would be lost,
       writeFileSync(join(a, "lib", "new.txt"), "x");
       assert.match(await cleanCommand(root, [], src(prs), env), /skip 0001\/A: .*submodule lib has uncommitted changes or untracked files/);
       rmSync(join(a, "lib", "new.txt"));
+      // A stash inside the submodule keeps it too.
+      writeFileSync(join(a, "lib", "lib.txt"), "stashed");
+      git(join(a, "lib"), ...who, "stash", "-q");
+      assert.match(await cleanCommand(root, [], src(prs), env), /skip 0001\/A: .*submodule lib has a stash/);
+      git(join(a, "lib"), "stash", "drop", "-q");
     } finally {
       git(join(a, "lib"), "update-ref", "-d", "refs/remotes/origin/pushed");
       git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
@@ -251,4 +257,12 @@ test("clean keeps a worktree with submodules while anything in it would be lost,
     assert.deepEqual(snapshot(c), otherBefore);
     assert.ok(existsSync(join(c, "lib", "lib.txt")));
   });
+});
+test("only a plain modified entry can be a harmless submodule pointer: a merge conflict never is", () => {
+  for (const ok of [" M lib", "M  lib", "MM lib"]) {
+    assert.equal(plainChange(ok), true, ok);
+  }
+  for (const no of ["UU lib", "AA lib", "DD lib", "AU lib", "UD lib", "DU lib", "UA lib", "A  lib", "D  lib", "?? lib"]) {
+    assert.equal(plainChange(no), false, no);
+  }
 });
