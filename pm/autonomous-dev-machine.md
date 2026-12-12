@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-12 · 0155 clean speed fast lane in work · 0152 H then final PR · sweep after 0152 · rest held"
+digest: "2026-12-12 · 0152 final PR #554 in PM live check · 0155 clean fast lane in work · sweep after 0152 · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -337,6 +337,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-12: the user asked to check the SFIL PM's braid CLI hang: clean in everix takes ~10 min silently (dry run 597 s on 0.2.0, 260 s on 0152's build; profile: folderSize ~150 s twice per run, submodule git checks ~60 s). The SFIL PM also reported accept on mergeable UNKNOWN (leftover ehbk) and the SQLite warning (y65t). The user answered curly-banana-s70o: A, fast lane with both leftovers: 0155 (braid clean is quick and says what it does in a big project) planned and its sprinter launched.
 - 2026-12-12: the user changed 0155: clean measures no folder sizes by default; a switch (--sizes) measures them. Passed to the sprinter.
 - 2026-12-12: the user: make clean even faster, and clean only the finished item, not the whole project each time. PM measured braid clean 0087 (dry run, everix): 97 s for 4 worktrees. Added to 0155: target 10-20 s full dry run; cheapest checks first, parallel git; braid clean <id> only that item (seconds); skills switch to braid clean <id> --yes after an item (user asked; the user merges).
+- 2026-12-12: 0152 final PR #554 at 15c6f420 (handover muddy-carrot-l7qk): CI green, review not blocking, all nine strands merged (H #553). PM live check launched (equivalence and timings on agento and everix, freshness).
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
