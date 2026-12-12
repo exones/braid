@@ -4,9 +4,9 @@
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
 import { randomBytes } from "node:crypto";
 import { FYI, kindWord } from "../board/question-list.js";
-import { catBatch, catBatchSync } from "./gitio.js";
+import { catBatch } from "./gitio.js";
 import { compareIds } from "./letters.js";
-import { currentFiles, currentFilesAsync, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { handleOf, pickWords, WORDS } from "./words.js";
 
@@ -357,8 +357,10 @@ export function loadRecord(root: string): { requests: Request[]; problems: Recor
   if (cached !== undefined && cached.key === key) {
     return cached.record;
   }
-  const files = [...currentFiles(root, REQUESTS, at)].filter(([path]) => isRequestPath(path));
-  const texts = catBatchSync(root, files.map(([, blob]) => blob));
+  const all = [...currentFiles(root, REQUESTS, at)];
+  const files = all.filter(([path]) => isRequestPath(path));
+  // The lifecycle files of the same branch are read next by `loadLifecycle` in most commands: one process for both.
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !isRequestPath(path)).map(([, blob]) => blob));
   const record = parseAll(new Map(files.flatMap(([path], i) => (texts[i] === null || texts[i] === undefined ? [] : [[path, texts[i]] as const]))));
   records.set(root, { key, record });
   return record;

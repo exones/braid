@@ -2,9 +2,10 @@
 // low-level commands (fast-import, update-ref), so no checkout, index or current branch ever changes.
 // Writes push at once as a fast-forward and never force; a refused push is fetched and redone on top.
 // Offline, the commit stays on the local branch and the next write pushes it.
-import { catBatch, catBatchSync, gitAsync, gitSync } from "./gitio.js";
+import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
 import { join } from "node:path";
 import { GitError } from "./numbers.js";
+import { originUrlByFiles } from "./repo.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
 export const REMOTE = "origin";
@@ -92,6 +93,31 @@ export function blobTexts(root: string, blobs: readonly string[]): string[] {
   return blobs.map((blob, i) => texts[i]?.trim() ?? must(root, ["cat-file", "blob", blob]));
 }
 
+// A blob's text never changes (0152/I), so a read-only command that reads the record and the lifecycle files asks `git cat-file` once for both.
+const blobMemo = new Map<string, string>();
+
+/**
+ * The texts of `wanted` blobs (null for one the batch can't give), through one `git cat-file --batch` for those not read
+ * before in this process plus `alsoLikely`, which the caller reads next: the second reader then finds them.
+ */
+export function readBlobs(root: string, wanted: readonly string[], alsoLikely: readonly string[] = []): (string | null)[] {
+  if (!isReadRun()) {
+    return catBatchSync(root, wanted);
+  }
+  const missing = [...new Set([...wanted, ...alsoLikely].filter((blob) => !blobMemo.has(blob)))];
+  const texts = catBatchSync(root, missing);
+  if (blobMemo.size + missing.length > 20_000) {
+    blobMemo.clear();
+  }
+  missing.forEach((blob, i) => {
+    const text = texts[i];
+    if (text !== null && text !== undefined) {
+      blobMemo.set(blob, text);
+    }
+  });
+  return wanted.map((blob) => blobMemo.get(blob) ?? null);
+}
+
 export function git(root: string, args: readonly string[], options: Options = {}) {
   return gitSync(root, args, { maxBuffer: 64 * 1024 * 1024, ...options });
 }
@@ -124,8 +150,9 @@ export function firstLine(text: string): string {
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
 export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string };
 
-function* fetchBranchG(b: BranchSpec): Gen<FetchResult> {
-  if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
+function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
+  // The config file says whether `origin` is there, with no process (0152/I); an unusual config asks Git.
+  if (originUrlByFiles(root) === null && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
   const ls = yield* gitG(["ls-remote", "--exit-code", REMOTE, local(b)]);
@@ -141,12 +168,12 @@ function* fetchBranchG(b: BranchSpec): Gen<FetchResult> {
 
 /** Fetches the branch from origin into its remote-tracking ref. */
 export function fetchBranch(root: string, b: BranchSpec): FetchResult {
-  return drive(root, fetchBranchG(b));
+  return drive(root, fetchBranchG(b, root));
 }
 
 /** `fetchBranch` without blocking the process. */
 export function fetchBranchAsync(root: string, b: BranchSpec): Promise<FetchResult> {
-  return driveAsync(root, fetchBranchG(b));
+  return driveAsync(root, fetchBranchG(b, root));
 }
 
 /** Parses `git ls-tree -r -z` into path to blob. */
@@ -161,8 +188,24 @@ export function parseTree(out: string): Map<string, string> {
   return map;
 }
 
+// A commit's files never change, so in a read-only run one listing is read once (0152/I): `requests` and the lifecycle reader ask for the same commit.
+const listings = new Map<string, ReadonlyMap<string, string>>();
+
 function* filesAtG(b: BranchSpec, commit: string): Gen<Map<string, string>> {
-  return parseTree(yield* mustG(["ls-tree", "-r", "-z", commit, "--", ...b.folders]));
+  const key = `${commit} ${b.folders.join(" ")}`;
+  const known = isReadRun() ? listings.get(key) : undefined;
+  if (known !== undefined) {
+    return new Map(known);
+  }
+  const map = parseTree(yield* mustG(["ls-tree", "-r", "-z", commit, "--", ...b.folders]));
+  if (!isReadRun()) {
+    return map;
+  }
+  listings.set(key, new Map(map));
+  if (listings.size > 8) {
+    listings.delete(listings.keys().next().value as string);
+  }
+  return map;
 }
 
 /** The branch's files at a commit: path to blob. */
@@ -206,9 +249,22 @@ function* tipsG(b: BranchSpec): Gen<Tips> {
 
 type Tips = { readonly local: string | null; readonly remote: string | null };
 
-/** The local branch and its remote-tracking ref, as they are now. */
+const tipMemo = new Map<string, { readonly writes: number; readonly tips: Tips }>();
+
+/** The local branch and its remote-tracking ref, as they are now. In a read-only run, the answer of the same question before, unless a command that may write has run since (0152/I). */
 export function tips(root: string, b: BranchSpec): Tips {
-  return drive(root, tipsG(b));
+  if (!isReadRun()) {
+    return drive(root, tipsG(b));
+  }
+  const key = `${root}\0${b.branch}`;
+  const known = tipMemo.get(key);
+  if (known !== undefined && known.writes === gitWrites()) {
+    return known.tips;
+  }
+  const writes = gitWrites();
+  const value = drive(root, tipsG(b));
+  tipMemo.set(key, { writes, tips: value });
+  return value;
 }
 
 /** `tips` without blocking the process. */

@@ -299,6 +299,9 @@ ${error.errors.length} error${error.errors.length === 1 ? "" : "s"}
   }
 }
 
+/** The commands that never write a ref: their refs are read once per run (0152/I). */
+const READ_ONLY_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy", "decisions", "facts", "inbox", "limits"]);
+
 /** The read commands that may use GitHub answers up to 30 s old; `--fresh` makes them read GitHub now (0152/E). */
 const FRESH_COMMANDS = new Set(["list", "view", "requests", "status"]);
 
@@ -688,6 +691,10 @@ async function main(argv: readonly string[]): Promise<void> {
 // Only as the entry point: importing this module (a test) must run no command.
 if (import.meta.main) {
   try {
+    // A command that only reads may keep a ref read for the rest of the run (0152/I).
+    if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "")) {
+      (await import("./braids/gitio.js")).setReadRun();
+    }
     await main(process.argv.slice(2));
   } catch {
     process.stderr.write("error: unexpected failure\n");

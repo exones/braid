@@ -1,6 +1,6 @@
 // Autonomy presets: one Markdown file each, with front matter for what the CLI can enforce and a
 // table of the stop cases for the agents. The CLI checks the table's shape, never its meaning.
-import { braidAt } from "./branches.js";
+import { braidAt, verifiedCommit } from "./branches.js";
 import { PRESET_NAME, type Brief } from "./brief.js";
 import { FormatError, parseFrontMatter } from "./frontmatter.js";
 import { catBatchSync, gitSync } from "./gitio.js";
@@ -290,8 +290,9 @@ export interface JudgedPreset {
  * story's first PR into main brings its brief) is read from its live brief.
  */
 export function judgedPreset(root: string, base: string, number: string, live: Brief): JudgedPreset {
-  const ref = gitSync(root, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}^{commit}`]).status === 0 ? `origin/${base}` : null;
-  const there = ref === null ? null : braidAt(root, ref, number);
+  const commit = verifiedCommit(root, `refs/remotes/origin/${base}`);
+  const ref = commit === null ? null : `origin/${base}`;
+  const there = ref === null ? null : braidAt(root, ref, number, commit ?? undefined);
   const brief = there?.brief ?? live;
   const tree = ref === null ? fsTree(root) : refTree(root, ref);
   return { ref, brief, onBase: there !== null, resolved: resolvePreset(root, brief.autonomy, tree), tree };

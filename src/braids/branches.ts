@@ -2,7 +2,7 @@
 // is newer than the copy in the working tree. Branch names (docs/braids-format.md):
 // `braid/0006-<slug>` for a braid and `braid/0006/A-<slug>` for a strand, local or on a remote.
 import { FormatError } from "./frontmatter.js";
-import { catBatch, catBatchSync, gitAsync, gitSync, type GitOut } from "./gitio.js";
+import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
 import {
   BRAID_FOLDER,
   byRunOrder,
@@ -20,6 +20,7 @@ import {
   type Strand,
   type Tree,
 } from "./store.js";
+import { commitByFiles } from "./repo.js";
 import { limited, readWorkingTree } from "./worktree.js";
 
 export const BRAID_BRANCH = /^braid\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -47,9 +48,22 @@ export function braidBranches(root: string, only?: string): BranchRef[] {
   if (primed !== null && primed.root === root && primed.only === only) {
     return parseBranchRefs(primed.refs, only);
   }
+  if (isReadRun()) {
+    const known = branchMemo.get(`${root}\0${only ?? ""}`);
+    if (known !== undefined && known.writes === gitWrites()) {
+      return parseBranchRefs(known.stdout, only);
+    }
+  }
+  const writes = gitWrites();
   const r = git(root, refArgs(only));
+  if (r.status === 0 && isReadRun()) {
+    branchMemo.set(`${root}\0${only ?? ""}`, { writes, stdout: r.stdout });
+  }
   return r.status !== 0 ? [] : parseBranchRefs(r.stdout, only);
 }
+
+/** The branch listing of this read-only run, kept until a command that may write runs (0152/I). */
+const branchMemo = new Map<string, { readonly writes: number; readonly stdout: string }>();
 
 /** What `loadLiveBraidsAsync` already read without blocking (the branch listing and HEAD), for the synchronous loader it then runs in the same turn. */
 let primed: { readonly root: string; readonly only: string | undefined; readonly refs: string; readonly head: string | null } | null = null;
@@ -62,7 +76,7 @@ function refPatterns(only?: string): string[] {
 }
 
 function refArgs(only?: string): string[] {
-  return ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)", ...refPatterns(only)];
+  return ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)", ...refPatterns(only)];
 }
 
 /** The strand branches of braid `number`, local and remote-tracking. */
@@ -71,7 +85,7 @@ const strandPatterns = (number: string) => [`refs/heads/braid/${number}/*`, `ref
 function parseBranchRefs(stdout: string, only?: string): BranchRef[] {
   const refs: BranchRef[] = [];
   for (const line of stdout.split("\n")) {
-    const [ref = "", commit = "", time = "0"] = line.split("\0");
+    const [ref = "", commit = "", time = "0", tree = ""] = line.split("\0");
     const local = ref.startsWith("refs/heads/");
     const remote = /^refs\/remotes\/([^/]+)\/(braid\/.+)$/.exec(ref);
     const name = local ? ref.slice("refs/heads/".length) : remote?.[2];
@@ -83,6 +97,9 @@ function parseBranchRefs(stdout: string, only?: string): BranchRef[] {
     const number = strand?.[1] ?? braid?.[1];
     if (number === undefined || (only !== undefined && number !== only)) {
       continue;
+    }
+    if (tree.length === EMPTY_TREE.length) {
+      treeIds.set(commit, tree);
     }
     refs.push({
       branch: local ? name : `${remote?.[1] ?? ""}/${name}`,
@@ -107,6 +124,8 @@ interface Entry {
 const trees = new Map<string, Map<string, Entry[]>>();
 const blobs = new Map<string, string | null>();
 const merged = new Map<string, boolean>();
+/** A commit's tree id, as the branch listing gave it (`%(tree)`), so the tree listings need no `rev-parse` (0152/I). */
+const treeIds = new Map<string, string>();
 
 function parseTree(stdout: string): Map<string, Entry[]> {
   const map = new Map<string, Entry[]>();
@@ -143,12 +162,17 @@ function prefetchTreeListings(root: string, commits: readonly string[]): void {
   if (wanted.length < 2) {
     return;
   }
-  const ids = git(root, ["rev-parse", ...wanted.map((c) => `${c}^{tree}`)]);
-  const treeIds = ids.stdout.split("\n").filter((l) => l !== "");
-  if (ids.status !== 0 || treeIds.length !== wanted.length || treeIds.some((t) => t.length !== EMPTY_TREE.length)) {
-    return;
+  const unknown = wanted.filter((c) => !treeIds.has(c));
+  if (unknown.length > 0) {
+    const ids = git(root, ["rev-parse", ...unknown.map((c) => `${c}^{tree}`)]);
+    const found = ids.stdout.split("\n").filter((l) => l !== "");
+    if (ids.status !== 0 || found.length !== unknown.length || found.some((t) => t.length !== EMPTY_TREE.length)) {
+      return;
+    }
+    unknown.forEach((c, i) => treeIds.set(c, found[i] ?? ""));
   }
-  const r = gitSync(root, ["diff-tree", "--stdin", "-r", "-t", "-z", "--no-renames", "--", "braids"], { maxBuffer: 256 * 1024 * 1024, input: treeIds.map((t) => `${EMPTY_TREE} ${t}\n`).join("") });
+  const wantedTrees = wanted.map((c) => treeIds.get(c) ?? "");
+  const r = gitSync(root, ["diff-tree", "--stdin", "-r", "-t", "-z", "--no-renames", "--", "braids"], { maxBuffer: 256 * 1024 * 1024, input: wantedTrees.map((t) => `${EMPTY_TREE} ${t}\n`).join("") });
   if (r.status !== 0) {
     return;
   }
@@ -174,7 +198,7 @@ function prefetchTreeListings(root: string, commits: readonly string[]): void {
     return; // output that parsed to nothing: leave the commits uncached, `folders` reads them one by one
   }
   wanted.forEach((commit, i) => {
-    trees.set(commit, parseTree((lists.get(treeIds[i] ?? "") ?? []).join("\0")));
+    trees.set(commit, parseTree((lists.get(wantedTrees[i] ?? "") ?? []).join("\0")));
   });
 }
 
@@ -446,6 +470,10 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
 }
 
 function headOf(root: string): string | null {
+  const byFiles = commitByFiles(root, "HEAD");
+  if (byFiles !== null) {
+    return byFiles;
+  }
   const r = git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]);
   return r.status === 0 ? r.stdout.trim() : null;
 }
@@ -553,16 +581,19 @@ function planBranches(root: string): { branch: string; commit: string; time: num
   return r.status !== 0 ? [] : parsePlanRefs(r.stdout);
 }
 
-const planArgs = ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)", ...PLAN_PATTERNS];
+const planArgs = ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)", ...PLAN_PATTERNS];
 
 function parsePlanRefs(stdout: string): { branch: string; commit: string; time: number; local: boolean }[] {
   const refs: { branch: string; commit: string; time: number; local: boolean }[] = [];
   for (const line of stdout.split("\n")) {
-    const [ref = "", commit = "", time = "0"] = line.split("\0");
+    const [ref = "", commit = "", time = "0", tree = ""] = line.split("\0");
     const local = ref.startsWith("refs/heads/");
     const remote = /^refs\/remotes\/([^/]+)\/(plan\/.+)$/.exec(ref);
     const name = local ? ref.slice("refs/heads/".length) : remote === null ? undefined : `${remote[1] ?? ""}/${remote[2] ?? ""}`;
     if (name !== undefined) {
+      if (tree.length === EMPTY_TREE.length) {
+        treeIds.set(commit, tree);
+      }
       refs.push({ branch: name, commit, time: Number(time), local });
     }
   }
@@ -606,16 +637,26 @@ export function loadKnownBraids(root: string, only?: string): Braid[] {
   return braids.sort((a, b) => (a.number < b.number ? -1 : a.number > b.number ? 1 : 0));
 }
 
-/** Braid `number` as a ref (`origin/main`) has it, or null when the ref or the braid isn't there. */
-export function braidAt(root: string, ref: string, number: string): Braid | null {
+/** The commit `ref` names, or null when there is none: from the ref's file when that says, else `git rev-parse` (0152/I). */
+export function verifiedCommit(root: string, ref: string): string | null {
+  const byFiles = ref.startsWith("origin/") || ref.startsWith("refs/remotes/") ? commitByFiles(root, ref) : null;
+  if (byFiles !== null) {
+    return byFiles;
+  }
   const r = git(root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
-  if (r.status !== 0) {
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+/** Braid `number` as a ref (`origin/main`) has it, or null when the ref or the braid isn't there. */
+export function braidAt(root: string, ref: string, number: string, known?: string): Braid | null {
+  const commit = known ?? verifiedCommit(root, ref);
+  if (commit === null) {
     return null;
   }
-  const t = gitTree(root, { branch: ref, commit: r.stdout.trim() });
+  const t = gitTree(root, { branch: ref, commit });
   const dir = braidFolder(t, number);
   if (dir !== null) {
-    prefetchBriefs(root, [r.stdout.trim()], `${dir}/`);
+    prefetchBriefs(root, [commit], `${dir}/`);
   }
   return dir === null ? null : attempt(() => loadBraid(t, dir, number));
 }

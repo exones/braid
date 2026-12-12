@@ -1,0 +1,3 @@
+## 2026-12-12 04:18Z
+
+Found: after 0152/E the profile on the base build (33484632), large fixture, shows where the read commands' time goes outside git and GitHub: check 1.23 s of 1.23 in stat 0.36, readFile 0.32, existsSync 0.32, readdir 0.07 (no process at all); view, autonomy and list 0.8 to 1.0 s of 2.4 to 2.7 s in stat+existsSync+readFile+readdir, the rest spawnSync (0.9 to 1.0 s); requests 1.5 s of 6.7 s the same, spawnSync 4.0 s. Cause: fsTree does exists+stat+read per file and a stat per directory entry. One git start costs 47 to 61 ms here now (20 runs, min and median), node start 59 ms, so 8 starts is about half a second.

@@ -3,6 +3,7 @@
 // for the life of the process, and a miss is kept per commit searched, so an item with no date doesn't run
 // `git log` on every refresh.
 import { catBatch, gitAsync, gitSync } from "../braids/gitio.js";
+import { commitByFiles } from "../braids/repo.js";
 import type { Source } from "../braids/store.js";
 
 /** Runs `git` in `root`; replaced in tests. */
@@ -18,6 +19,10 @@ const found = new Map<string, string | null>();
 
 /** The commit HEAD is at in `root`; null when Git doesn't say. */
 export function headOf(root: string, run: DoneGit = runGit): string | null {
+  const byFiles = run === runGit ? commitByFiles(root, "HEAD") : null;
+  if (byFiles !== null) {
+    return byFiles;
+  }
   const r = run(root, ["rev-parse", "--verify", "-q", "HEAD"]);
   return r.status === 0 && /^[0-9a-f]{7,64}$/.test(r.stdout.trim()) ? r.stdout.trim() : null;
 }

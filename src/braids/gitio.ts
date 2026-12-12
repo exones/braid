@@ -25,8 +25,25 @@ export function delayGit(hook: ((args: readonly string[]) => Promise<void> | voi
   before = hook;
 }
 
+/** The `git` commands that change no ref and no file a reader of refs or trees would see. Any other command counts as a write. */
+const READ_ONLY = new Set(["rev-parse", "for-each-ref", "ls-tree", "cat-file", "diff-tree", "log", "show", "merge-base", "rev-list", "diff", "status", "ls-files", "ls-remote", "hash-object", "config"]);
+let writes = 0;
+
+/** How many `git` commands that may change refs or trees this process has started: a value read between two equal counts is still current (0152/I). */
+export const gitWrites = (): number => writes;
+
+let readRun = false;
+/** Set once by the program's entry for a command that only reads: a ref read stays valid until a command that may write runs (see `gitWrites`). Tests and the board never set it. */
+export function setReadRun(on = true): void {
+  readRun = on;
+}
+export const isReadRun = (): boolean => readRun;
+
 /** Tells the observer a synchronous `git` process starts (the synchronous readers call this), for tests. */
 export function noteSyncGit(args: readonly string[]): void {
+  if (!READ_ONLY.has(args[0] ?? "")) {
+    writes += 1;
+  }
   traceProcess("git", args);
   spy?.(args, true);
 }
@@ -79,6 +96,9 @@ async function inTurn<T>(run: () => Promise<T>): Promise<T> {
 
 /** Runs `git` in `root` without blocking; never rejects. `input` goes to its standard input. */
 export function gitAsync(root: string, args: readonly string[], env?: NodeJS.ProcessEnv, input?: string): Promise<GitOut> {
+  if (!READ_ONLY.has(args[0] ?? "")) {
+    writes += 1;
+  }
   traceProcess("git", args);
   spy?.(args);
   return Promise.resolve(before?.(args)).then(() =>
