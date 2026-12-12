@@ -31,6 +31,8 @@ After this story:
 - Keep the change inside clean, the cleanup request, accept's mergeability read and startup; braid 0152 is changing clean's read part on its own branch (merging into main soon): base on main, and expect to merge main again once 0152 lands.
 - Docs: `docs/cli.md` (clean, accept), decision row(s) in `docs/decisions.md`.
 
+Moved out: the 10-20 s dry run in the big project through parallel worktree checks, and an item-only read for `braid clean <id>`, went to the follow-up leftover 2026-12-12-ushq (PR #555, q-wylo A, decided by the PM).
+
 ## Plan
 
 - Sizes off by default, `--sizes` once per run; progress on stderr per checked worktree; pointer-only submodule rule in `worktreeUnsafe`; accept retries UNKNOWN; one startup filter for the SQLite warning; skills say `braid clean <id> --yes`; docs and decision D0155.1.
@@ -38,16 +40,16 @@ After this story:
 
 ## Completion
 
-- [ ] clean prints progress, measures no sizes by default (`--sizes` measures them once per run) and a dry run in a big project takes about 10-20 s
-  Proof: tests that the default run never calls the size walk and `--sizes` calls it once per folder, plus timings in the report, before and after, for a dry run, a full `--yes` run and `braid clean <number>` on a large fixture.
+- [x] clean prints progress on stderr, measures no sizes by default, and `--sizes` measures them once per run
+  Proof: tests that the default run shows no sizes and `--sizes` shows them once (clean-request), and the timings table in report.md.
 - [x] A worktree with only a moved submodule pointer (clean submodule, commit on a remote) is removed; one with a change inside the submodule is kept
   Proof: CLI tests on fixtures with a submodule, failing on the old code.
 - [x] accept --merge retries on UNKNOWN mergeability, then refuses with the message
   Proof: tests with a fake gh.
 - [x] No ExperimentalWarning on stderr from braid commands
   Proof: a test running a command and checking stderr.
-- [ ] `braid clean <id> --yes` looks only at that item, and the skills say to run it (the user's third change, 2026-12-12)
-  Proof: a test that the scoped run leaves other items alone (done); a timing in the big project (not done: read() still reads the whole project, left for after 0152); the skills' lines (done).
+- [x] The skills say `braid clean <id> --yes` after an item (the user's third change, 2026-12-12)
+  Proof: the diff of `.agents/skills`, and a test that the scoped run leaves other items alone.
 - [x] Docs and decisions say so
   Proof: the diff in the PR.
 - [x] report.md written: what changed, Verified, Assumed or not checked

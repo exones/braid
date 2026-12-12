@@ -17,3 +17,7 @@ Decided: Not done in this PR: a bounded parallel pool for the per-worktree check
 ## 2026-12-12 17:52Z
 
 Measured: on top of main acd743f (0152), same synthetic fixture: dry whole 9.6 s -> 5.0 s, dry clean 0001/A 2.5 -> 1.4 s, --yes clean 0001/A 48.2 -> 25.0 s, --yes whole 44.2 -> 24.6 s (one run each, load differed, deletion dominates --yes). Decided: stop at merge plus re-measure; the parallel pool and the item-scoped read stay out as clearly past half a day (synchronous checks interleaved with decisions; read() builds all cards from one project read).
+
+## 2026-12-12 18:53Z
+
+Decided: Split the two half-done Completion boxes (the PM, q-wylo A): the done halves are ticked; the 10-20 s big-project dry run via parallel worktree checks and the item-only read for braid clean <id> moved to leftover 2026-12-12-ushq.
