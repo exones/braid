@@ -32,7 +32,7 @@ Where each command stands against 1 s (after medians):
 | `facts` | not run here (needs an open PR) | 0.24 s | under 1 s on the fixture, where it stops before any history read; on a real PR it starts a constant number of git processes (test), its GitHub read is 0152/E's. |
 | `log` | not a read | not a read | `braid log` appends to the item's log; its read part is 0152/F's. |
 
-The box "answer in under 1 s" is unmet for `status` and, on the fixture, `decisions`, for the causes above (the GitHub read, the working-tree read), which are other strands'; I did not read it down. The history read this strand owns went from 330 processes and about 20 s here (about 55 s on the fixture) to a walk of 0.25–0.4 s (`git log -M -l0` alone: 249–387 ms for 3140 commits here, measured) plus one batch.
+The under-1-s target (moved by the coordinator to 0152/E and 0152/I) is unmet for `status` and, on the fixture, `decisions`, for the causes above (the GitHub read, the working-tree read), which are other strands'; I did not read it down. The history read this strand owns went from 330 processes and about 20 s here (about 55 s on the fixture) to a walk of 0.25–0.4 s (`git log -M -l0` alone: 249–387 ms for 3140 commits here, measured) plus one batch.
 
 ## Verified
 
@@ -45,6 +45,7 @@ The box "answer in under 1 s" is unmet for `status` and, on the fixture, `decisi
 
 ## Assumed or not checked
 
+- "The count doesn't grow with history" holds only while no Done brief is first added in a commit that also deletes or renames a file. Each such brief costs one `git log --follow` plus a `git show` per version, and no test measures that case (the test with two near copies checks the dates, not the process count).
 - inferred: a `git log` in which the commit that added a brief deleted or renamed no file can't hide a rename source for it (a copy ends the chain either way); the dates of 1244 Done items on two repositories and the test with two copies agree, but no repository here has a brief renamed from a file that the whole-history log paired with another file, apart from the test's.
 - `facts` on a real open PR was not run (none open for it here; the fixture has no GitHub): its change is covered by the `recap` test and the existing facts tests (16 pass).
 - assumed: `git log -M -l0` stays one process whatever the history; its time grows with the history (0.25 s for 3140 commits here; not measured on a larger one).

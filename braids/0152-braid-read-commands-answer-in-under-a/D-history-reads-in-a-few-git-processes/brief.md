@@ -39,8 +39,8 @@ Expected size: about 350 lines in 6 files.
 
 - [x] `status <n>`, `facts`, `log` and `decisions` start a number of git processes that doesn't grow with the braid's history
   Proof: the process-budget test with lowered budgets; the benchmark's counts for `status 0150` on this repository (about 330 before) and for the fixture's largest braid.
-- [ ] Those commands answer in under 1 s on this repository and the fixture, without GitHub (gh off the PATH or the cache of 0152/E, whichever is in by then)
-  Proof: 0152/A's benchmark, before and after, after an A/A run; the after medians in report.md, with how gh was handled.
+Moved by the coordinator (2026-12-12): the under-1-s target is carried by 0152/E (GitHub reads) and 0152/I (Working-tree read and the rest of each read command's time); this strand delivers the history-read process counts.
+
 - [x] Output unchanged, renames included
   Proof: 0152/A's output check on both repositories, no differences; a test on a braid whose folder was renamed passes before and after.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
