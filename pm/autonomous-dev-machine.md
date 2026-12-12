@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-12 · 0152/I merged, J in work (owns the under-1-s box) · sweep after 0152 · rest held"
+digest: "2026-12-12 · 0152/J merged, goal amended (facts, status exempt), F in work · sweep after 0152 · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -331,6 +331,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-12: 0152 fresh session took over; 0152/I PR #550 (9e917912) in review. Goal box at risk (coordinator FYI): after I, large fixture check 0.52 s, decisions 0.72 s, view 1.34 s, list 1.10 s, requests 2.11 s, status 2.34 s; here status 8.1 s, mostly 7 t3 thread show calls. Levers left: 0152/F and G; a scope question comes to the user if they don't close it.
 - 2026-12-12: 0152/I merged into the braid branch (#550, 602bc107; one fix round). New strand 0152/J (the last seconds: T3 thread reads, ls-remote/fetch, one-process listings) added before F and launched; it owns the under-1-s box now. Leftover a8xp.
 - 2026-12-12: bumpy-blanket-8uie (0152/J left status, requests, facts over 1 s): the user exempted facts (fresh reads that decide merges) and accepted status as it is (T3 reads its main cost); the rest (requests) to 0152/G. J's box closes on its numbers.
+- 2026-12-12: 0152/J merged into the braid branch (#551, 0c7959f5); goal amended on the braid branch (31f559ac). 0152/F (writing commands and clean) launched. Leftover wuts. T3 feedback drafted for the user's approval: batch or status-only thread reads (thread show ~0.85 s each, list ~3.8 s).
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
