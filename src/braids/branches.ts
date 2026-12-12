@@ -3,6 +3,7 @@
 // `braid/0006-<slug>` for a braid and `braid/0006/A-<slug>` for a strand, local or on a remote.
 import { FormatError } from "./frontmatter.js";
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
+import { Ancestry } from "./ancestry.js";
 import {
   BRAID_FOLDER,
   byRunOrder,
@@ -123,7 +124,8 @@ interface Entry {
 // Trees and file texts per commit. Commits never change, so these live as long as the process.
 const trees = new Map<string, Map<string, Entry[]>>();
 const blobs = new Map<string, string | null>();
-const merged = new Map<string, boolean>();
+/** Whether a commit is in another, by `<commit>:<target>`; a read-only run also keeps it between runs (src/braids/ancestry.ts). */
+const merged = new Ancestry();
 /** A commit's tree id, as the branch listing gave it (`%(tree)`), so the tree listings need no `rev-parse` (0152/I). */
 const treeIds = new Map<string, string>();
 
@@ -389,6 +391,7 @@ interface Slot {
  * (the board), it stays as a stand-in item with `unreadable` set, and no branch copy replaces it.
  */
 export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[], keep = false): Braid[] {
+  merged.attach(root);
   const slots = new Map<string, Slot>();
   // Without a list (the commands about one item, 0153) the unreadable items stay as stand-ins, are warned about once, and, as with a list,
   // never get a branch copy. With `only`, the braid the command acts on must be readable.
@@ -522,6 +525,7 @@ async function prefetchTrees(root: string, all: readonly string[]): Promise<void
  * synchronous loader reads, so that one then runs no `git` process per file.
  */
 async function prefetchLive(root: string, only?: string): Promise<typeof primed> {
+  merged.attach(root);
   const listed = await gitAsync(root, refArgs(only));
   if (listed.status !== 0) {
     return null;
@@ -608,6 +612,7 @@ function parsePlanRefs(stdout: string): { branch: string; commit: string; time: 
  * are read, and the `plan/` branches only when no other source has it.
  */
 export function loadKnownBraids(root: string, only?: string): Braid[] {
+  merged.attach(root);
   const braids = loadLiveBraids(root, only);
   const known = new Set(braids.map((b) => b.number));
   if (only !== undefined && known.has(only)) {

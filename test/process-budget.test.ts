@@ -63,7 +63,15 @@ before(() => {
   env = withoutT3(env);
 });
 
-function count(args: string[]): { git: number; gh: number; lines: string[] } {
+/** What the read commands keep between runs (0152/J); a budget is a cold run, so each count starts without it unless it is the second of a pair. */
+const KEPT = ["ancestry-cache.json", "fetch-cache.json", "t3-cache.json", "github-cache.json"];
+
+function count(args: string[], warm = false): { git: number; gh: number; lines: string[] } {
+  if (!warm) {
+    for (const name of KEPT) {
+      rmSync(join(repo, ".braid", name), { force: true });
+    }
+  }
   const file = join(scratch, `trace-${Math.random().toString(36).slice(2)}.txt`);
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env: { ...env, BRAID_TRACE_PROCESSES: file }, encoding: "utf8", windowsHide: true });
   assert.notEqual(r.status, null, `braid ${args.join(" ")} did not finish: ${r.error?.message ?? ""}`);
@@ -86,10 +94,25 @@ for (const command of commandsFor() as { name: string; args: string[] }[]) {
 }
 
 test("a second `braid requests` within 30 s asks origin for nothing (ls-remote and fetch), and --fresh does", () => {
-  const network = (args: string[]): number => count(args).lines.filter((l) => /^git (ls-remote|fetch)/.test(l)).length;
-  network(["requests"]);
-  assert.equal(network(["requests"]), 0, "the second read fetched again");
-  assert.equal(network(["requests", "--fresh"]), 2, "--fresh asks origin (ls-remote, fetch)");
+  const network = (args: string[], warm: boolean): number => count(args, warm).lines.filter((l) => /^git (ls-remote|fetch)/.test(l)).length;
+  assert.equal(network(["requests"], false), 2, "the first read asks origin");
+  assert.equal(network(["requests"], true), 0, "the second read fetched again");
+  assert.equal(network(["requests", "--fresh"], true), 2, "--fresh asks origin (ls-remote, fetch)");
+});
+
+test("a second run asks Git for no ancestry it learned (--merged), and gets the same answer", () => {
+  const output = (): string => spawnSync(process.execPath, [CLI, "autonomy", "0150"], { cwd: repo, env, encoding: "utf8", windowsHide: true }).stdout;
+  const first = count(["autonomy", "0150"]);
+  rmSync(join(repo, ".braid", "ancestry-cache.json"), { force: true });
+  const cold = output();
+  assert.ok(existsSync(join(repo, ".braid", "ancestry-cache.json")), "the cold run wrote what it learned");
+  const second = count(["autonomy", "0150"], true);
+  const was = first.lines.filter((l) => l.includes("--merged")).length;
+  assert.ok(was > 0, "the first run asks for no ancestry at all: the test would pass for nothing");
+  assert.equal(second.lines.filter((l) => l.includes("--merged")).length, 0, "the second run asked again");
+  assert.equal(second.git, first.git - was);
+  assert.ok(cold.length > 50, "an empty output would be equal");
+  assert.equal(output(), cold, "the cached ancestry gives the same output");
 });
 
 test("the counting sees the processes (a count of zero everywhere would pass every budget)", () => {
