@@ -22,6 +22,18 @@
       "event": "opened",
       "at": "2026-12-12T23:27:03.176Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T23:29:14.858Z",
+      "by": "user",
+      "text": "A: retry the re-check once now; if provisioning fails again, use B (a reviewer in the shared checkout reading the PR through gh only, no writes there). (PM, as the user's proxy.)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T23:29:14.859Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
