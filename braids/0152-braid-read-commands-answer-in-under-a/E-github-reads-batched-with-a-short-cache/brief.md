@@ -41,13 +41,20 @@ Expected size: about 450 lines in 8 files.
 
 - [ ] `view`, `list` and `requests` on this repository answer in under 1 s with a warm cache and are measurably faster with `--fresh`
   Proof: 0152/A's benchmark, before and after, on this repository after an A/A run, three columns: before, after with `--fresh`, after with a warm cache; gh process counts per command.
-- [ ] No merge or acceptance decision reads the cache
+- [x] No merge or acceptance decision reads the cache
   Proof: a test where the cache says checks are green and GitHub says they failed: `braid accept` refuses; the list of call sites that bypass the cache in report.md.
-- [ ] Output unchanged for the same GitHub state; gh missing and offline behave as before
+- [x] Output unchanged for the same GitHub state; gh missing and offline behave as before
   Proof: 0152/A's output check on this repository with `--fresh`; tests with `gh` off the PATH and with a failing `gh` give the old messages and exit codes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (the new `--fresh` flag in the CLI's help text and `docs/cli.md`), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (the new `--fresh` flag in the CLI's help text and `docs/cli.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Trace first: every read command makes exactly one `gh pr list` (view, list, requests, status), so there is nothing to start in parallel or to batch into one GraphQL query; the cost is that call (0.7 s per call, 2.4 s without the check rollup, 8 s with it for 500 PRs).
+- Split the full read: open PRs with checks (0.7 s) plus all PRs without the rollup (2.4 s), merged in memory; falls back to one full call if a PR opened between the two.
+- Cache: `src/board/ghcache.ts`, `.braid/github-cache.json` in the main checkout (found from the worktree's `.git` files, no git process), the stdout of each `gh pr list` by its arguments with its time; opt-in by an age that only `list`, `view`, `requests` and `status` pass; `--fresh` passes 0 (reads and stores). Deciding commands pass nothing.
+- Measure: A, A/A (same base build), B `--fresh`, B warm, interleaved, on this repository, with process counts; output check old against new for warm and `--fresh`.
