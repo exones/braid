@@ -1,0 +1,21 @@
+{
+  "code": "q-1tch",
+  "item": "0152",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Programme autonomous dev machine, braid 0152 (braid read commands answer in under a second): strands C, D and E merged into the braid branch; the coordinator's context is near its limit, so it wrote a hand-off at 33484632 (2026-12-12T0345Z-after-E.md) before launching 0152/I. A fresh coordinator session is needed to continue from it.",
+  "words": "orange bucket",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T03:45:13.415Z",
+      "by": "coordinator"
+    }
+  ]
+}
