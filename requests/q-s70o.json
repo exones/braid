@@ -1,0 +1,24 @@
+{
+  "code": "q-s70o",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "braid clean takes ~10 min in a big project (folder sizes); fast-lane a fix now?",
+  "context": "Project: braid (agento), programme \"autonomous dev machine\".\nIn a large project (about 90 worktrees, several with large data submodules), a braid clean dry run takes about 10 minutes on the current release and prints nothing until the end, so agents think it hung and kill it (a sprinter stopped one after 30 minutes).\nMeasured (CPU profile, 0152's branch build, which already cut the git part): 260 s, of which about 150 s is folderSize walking every kept folder file by file to show its size in the cleanup request (19 folders, 36.6 GB), done twice per run; about 60 s is git checks per worktree (submodules). The current release adds about 5 more minutes.\nFix (small): compute folder sizes once, with a time budget (or drop the size), print progress per worktree, and treat a worktree whose only change is a submodule pointer with no local changes inside the submodule as safe to remove (coordinators reset 12 such by hand today).\nA: launch it as a fast lane now, alongside 0152 (small overlap in clean, merged after 0152).\nB: wait until 0152 is merged into main, then launch it.",
+  "options": [
+    "A: Fast lane now",
+    "B: After 0152 merges"
+  ],
+  "words": "curly banana",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T14:50:05.447Z",
+      "by": "pm"
+    }
+  ]
+}
