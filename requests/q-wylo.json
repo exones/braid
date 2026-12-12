@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-12T18:51:50.116Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T18:52:27.053Z",
+      "by": "user",
+      "text": "A: split. Tick the done halves, move the 10–20 s big-project dry run (parallel worktree checks) and the item-only read for braid clean <id> into a follow-up item, fix report.md's stale file name in the same push. The PM measures the real big project in its live check before #555 goes to the user. (PM, as the user's proxy.)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T18:52:27.055Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
