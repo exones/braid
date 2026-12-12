@@ -19,6 +19,19 @@
       "event": "opened",
       "at": "2026-12-12T14:50:05.447Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T14:54:11.583Z",
+      "by": "user",
+      "text": "A: fast lane now, alongside 0152, and fold in leftovers ehbk (accept --merge on mergeable UNKNOWN) and y65t (SQLite ExperimentalWarning) (the user, in chat)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T14:54:11.585Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
