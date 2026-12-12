@@ -92,10 +92,13 @@ function isJson(text: string): boolean {
   }
 }
 
-function store(file: string, entries: Store): void {
+function store(file: string, entries: Store, create = true): void {
   try {
     const dir = join(file, "..");
     if (!existsSync(dir)) {
+      if (!create) {
+        return; // T3's and the fetch's caches make no `.braid` of their own
+      }
       mkdirSync(dir, { recursive: true });
     }
     // As `ensureStateDir` does: the folder never shows as untracked, whether or not the project ignores it.

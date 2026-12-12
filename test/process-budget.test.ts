@@ -94,6 +94,7 @@ for (const command of commandsFor() as { name: string; args: string[] }[]) {
 }
 
 test("a second `braid requests` within 30 s asks origin for nothing (ls-remote and fetch), and --fresh does", () => {
+  mkdirSync(join(repo, ".braid"), { recursive: true }); // a project that has state
   const network = (args: string[], warm: boolean): number => count(args, warm).lines.filter((l) => /^git (ls-remote|fetch)/.test(l)).length;
   assert.equal(network(["requests"], false), 2, "the first read asks origin");
   assert.equal(network(["requests"], true), 0, "the second read fetched again");

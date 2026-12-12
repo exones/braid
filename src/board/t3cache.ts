@@ -36,7 +36,7 @@ export function cachedT3(run: T3Runner, maxAgeMs: number): T3Runner {
       }
       kept[key] = { at: now, stdout: r.stdout };
       entries = kept;
-      storeEntries(file, kept);
+      storeEntries(file, kept, false);
     }
     return r;
   };

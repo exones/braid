@@ -31,7 +31,7 @@ export function fetchBranchCached(root: string, b: BranchSpec, maxAgeMs: number)
       }
     }
     kept[b.branch] = { at: now, stdout: JSON.stringify({ state: r.state }) };
-    storeEntries(file, kept);
+    storeEntries(file, kept, false);
   }
   return r;
 }

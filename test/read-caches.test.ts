@@ -45,6 +45,7 @@ const repo = (name: string): string => {
   mkdirSync(root);
   git(root, "init", "-q", "-b", "main");
   git(root, "commit", "-q", "--allow-empty", "-m", "one");
+  mkdirSync(join(root, ".braid")); // a project with state: the caches write only into a .braid that exists
   return root;
 };
 
@@ -111,9 +112,15 @@ test("--fresh (age 0) asks T3 and stores the answer; a failed call is never stor
   assert.ok(!text.includes("hello"), "only thread list and show answers are stored");
 });
 
+test("the T3 and fetch caches make no .braid of their own", async () => {
+  const root = repo("nobraid");
+  rmSync(join(root, ".braid"), { recursive: true });
+  await t3cache.cachedT3(fakeT3().run, 30_000)(root, ["thread", "list", "--json"]);
+  assert.equal(existsSync(join(root, ".braid")), false);
+});
+
 test("a damaged cache file or entry is read as empty and replaced", async () => {
   const root = repo("t3c");
-  mkdirSync(join(root, ".braid"));
   writeFileSync(join(root, ".braid", "t3-cache.json"), "{not json");
   const t3 = fakeT3();
   await t3cache.cachedT3(t3.run, 30_000)(root, ["thread", "list", "--json"]);
@@ -278,7 +285,6 @@ test("ancestry answers are kept by a read-only run, a damaged file is replaced, 
   const a = "a".repeat(40);
   const b = "b".repeat(40);
   const file = join(root, ".braid", "ancestry-cache.json");
-  mkdirSync(join(root, ".braid"));
   writeFileSync(file, "{broken");
   const script = (readRun: boolean) => `
     const { ancestryMap } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/kept.js", import.meta.url))).href)});
