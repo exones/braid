@@ -8,7 +8,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -64,7 +64,7 @@ before(() => {
 });
 
 /** What the read commands keep between runs (0152/J); a budget is a cold run, so each count starts without it unless it is the second of a pair. */
-const KEPT = ["ancestry-cache.json", "fetch-cache.json", "t3-cache.json", "github-cache.json"];
+const KEPT = ["ancestry-cache.json", "tree-cache.json", "blob-cache.json", "fetch-cache.json", "t3-cache.json", "github-cache.json"];
 
 function count(args: string[], warm = false): { git: number; gh: number; lines: string[] } {
   if (!warm) {
@@ -110,9 +110,26 @@ test("a second run asks Git for no ancestry it learned (--merged), and gets the 
   const was = first.lines.filter((l) => l.includes("--merged")).length;
   assert.ok(was > 0, "the first run asks for no ancestry at all: the test would pass for nothing");
   assert.equal(second.lines.filter((l) => l.includes("--merged")).length, 0, "the second run asked again");
-  assert.equal(second.git, first.git - was);
+  assert.ok(second.git <= first.git - was, "nothing else was added");
   assert.ok(cold.length > 50, "an empty output would be equal");
   assert.equal(output(), cold, "the cached ancestry gives the same output");
+});
+
+test("a second run reads no tree listing or blob it kept, the output is the same, and a damaged file is read as empty", () => {
+  const output = (args: string[]): string => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: "utf8", windowsHide: true }).stdout;
+  const objects = (lines: string[]): number => lines.filter((l) => /diff-tree|cat-file|ls-tree/.test(l)).length;
+  for (const args of [["view", "0150"], ["autonomy", "0150"]]) {
+    const cold = count(args);
+    const coldOut = output(args);
+    const warm = count(args, true);
+    assert.ok(objects(cold.lines) > objects(warm.lines), `${args.join(" ")}: the warm run read as many objects as the cold one: ${warm.lines.join(" | ")}`);
+    assert.equal(output(args), coldOut, `${args.join(" ")}: the kept objects change the output`);
+    for (const name of ["tree-cache.json", "blob-cache.json", "ancestry-cache.json"]) {
+      assert.ok(existsSync(join(repo, ".braid", name)), `${name} was not written`);
+      writeFileSync(join(repo, ".braid", name), name === "tree-cache.json" ? JSON.stringify({ ["a".repeat(40)]: [["x", 7]], ["nonsense"]: 1 }) : "[damaged");
+    }
+    assert.equal(output(args), coldOut, `${args.join(" ")}: damaged cache files change the output`);
+  }
 });
 
 test("the counting sees the processes (a count of zero everywhere would pass every budget)", () => {

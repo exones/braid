@@ -281,10 +281,10 @@ test("ancestry answers are kept by a read-only run, a damaged file is replaced, 
   mkdirSync(join(root, ".braid"));
   writeFileSync(file, "{broken");
   const script = (readRun: boolean) => `
-    const { Ancestry } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/ancestry.js", import.meta.url))).href)});
+    const { ancestryMap } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/kept.js", import.meta.url))).href)});
     const { setReadRun } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/gitio.js", import.meta.url))).href)});
     setReadRun(${readRun});
-    const m = new Ancestry();
+    const m = ancestryMap();
     m.attach(${JSON.stringify(root)});
     console.log(JSON.stringify([m.get("${a}:${b}"), m.has("not a pair")]));
     if (m.get("${a}:${b}") === undefined) { m.set("${a}:${b}", true); m.set("${b}:${a}", false); m.set("not a pair", true); }

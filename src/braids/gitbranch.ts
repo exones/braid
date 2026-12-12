@@ -3,6 +3,7 @@
 // Writes push at once as a fast-forward and never force; a refused push is fetched and redone on top.
 // Offline, the commit stays on the local branch and the next write pushes it.
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
+import { blobMap } from "./kept.js";
 import { join } from "node:path";
 import { GitError } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
@@ -94,7 +95,7 @@ export function blobTexts(root: string, blobs: readonly string[]): string[] {
 }
 
 // A blob's text never changes (0152/I), so a read-only command that reads the record and the lifecycle files asks `git cat-file` once for both.
-const blobMemo = new Map<string, string>();
+const blobMemo = blobMap<string>();
 
 /**
  * The texts of `wanted` blobs (null for one the batch can't give), through one `git cat-file --batch` for those not read
@@ -104,6 +105,7 @@ export function readBlobs(root: string, wanted: readonly string[], alsoLikely: r
   if (!isReadRun()) {
     return catBatchSync(root, wanted);
   }
+  blobMemo.attach(root);
   const missing = [...new Set([...wanted, ...alsoLikely].filter((blob) => !blobMemo.has(blob)))];
   const texts = catBatchSync(root, missing);
   const got = new Map<string, string>();

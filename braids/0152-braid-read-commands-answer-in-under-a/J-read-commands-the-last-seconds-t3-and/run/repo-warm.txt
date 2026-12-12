@@ -1,0 +1,60 @@
+
+## --version  A/A noise 5%
+A        0.09 s (0.08–0.24, n=7)  git 0 gh 0  exit 0
+A2       0.09 s (0.08–0.23, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.946236559139785,"why":"ranges touch"}
+B        0.10 s (0.08–0.12, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":1.032258064516129,"why":"ranges touch"}
+
+## help  A/A noise 12%
+A        0.08 s (0.08–0.09, n=7)  git 0 gh 0  exit 0
+A2       0.09 s (0.08–0.10, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":1.1204819277108433,"why":"ranges touch"}
+B        0.09 s (0.08–0.23, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":1.0602409638554218,"why":"ranges touch"}
+
+## limits  A/A noise 6%
+A        0.11 s (0.10–0.24, n=7)  git 0 gh 0  exit 0
+A2       0.10 s (0.09–0.10, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.9433962264150944,"why":"ranges touch"}
+B        0.10 s (0.10–0.11, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.9433962264150944,"why":"ranges touch"}
+
+## decisions  A/A noise 24%
+A        0.51 s (0.47–0.86, n=7)  git 3 gh 0  exit 0
+A2       0.63 s (0.47–1.28, n=7)  git 3 gh 0  exit 0  {"word":"can't decide","ratio":1.2367906066536203,"why":"ranges touch"}
+B        0.70 s (0.46–0.82, n=7)  git 3 gh 0  exit 0  {"word":"can't decide","ratio":1.3737769080234834,"why":"ranges touch"}
+
+## check  A/A noise 4%
+A        1.28 s (1.16–2.29, n=7)  git 10 gh 0  exit 0
+A2       1.24 s (1.03–2.37, n=7)  git 10 gh 0  exit 0  {"word":"same","ratio":0.9648711943793911,"why":"medians within 5%, A/A 4%, ranges overlap"}
+B        0.73 s (0.57–1.00, n=7)  git 8 gh 0  exit 0  {"word":"faster","ratio":0.570647931303669,"why":"ranges apart, 43% > threshold 10% and A/A 4%"}
+
+## view  A/A noise 6%
+A        0.52 s (0.48–0.97, n=7)  git 4 gh 0  exit 0
+A2       0.49 s (0.47–0.65, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":0.9446564885496184,"why":"ranges touch"}
+B        0.53 s (0.40–0.57, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":1.0057251908396947,"why":"ranges touch"}
+
+## autonomy  A/A noise 25%
+A        0.53 s (0.52–1.34, n=7)  git 5 gh 0  exit 0
+A2       0.67 s (0.64–0.76, n=7)  git 5 gh 0  exit 0  {"word":"can't decide","ratio":1.25,"why":"ranges touch"}
+B        0.57 s (0.45–0.64, n=7)  git 5 gh 0  exit 0  {"word":"can't decide","ratio":1.080827067669173,"why":"ranges touch"}
+
+## requests  A/A noise 18%
+A        2.50 s (2.24–5.16, n=7)  git 15 gh 0  exit 0
+A2       2.94 s (2.51–4.41, n=7)  git 15 gh 1  exit 0  {"word":"can't decide","ratio":1.1779559118236473,"why":"ranges touch"}
+B        0.97 s (0.83–2.35, n=7)  git 9 gh 0  exit 0  {"word":"can't decide","ratio":0.39038076152304607,"why":"ranges touch"}
+
+## facts  A/A noise 4%
+A        1.36 s (1.15–1.98, n=7)  git 1 gh 1  exit 1
+A2       1.32 s (1.14–1.40, n=7)  git 1 gh 1  exit 1  {"word":"same","ratio":0.9641025641025641,"why":"medians within 5%, A/A 4%, ranges overlap"}
+B        1.33 s (1.21–1.80, n=7)  git 1 gh 1  exit 1  {"word":"same","ratio":0.9765567765567765,"why":"medians within 5%, A/A 4%, ranges overlap"}
+
+## status  A/A noise 62%
+A        4.54 s (4.16–5.74, n=7)  git 14 gh 0  exit 0
+A2       7.37 s (4.36–8.31, n=7)  git 14 gh 0  exit 0  {"word":"can't decide","ratio":1.6245869134170523,"why":"ranges touch"}
+B        1.70 s (1.32–2.69, n=7)  git 11 gh 0  exit 0  {"word":"faster","ratio":0.37409120951751484,"why":"ranges apart, 63% > threshold 10% and A/A 62%"}
+
+## inbox  A/A noise 11%
+A        0.40 s (0.38–0.60, n=7)  git 4 gh 0  exit 0
+A2       0.44 s (0.38–0.56, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":1.1130653266331658,"why":"ranges touch"}
+B        0.39 s (0.37–0.45, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":0.9673366834170855,"why":"ranges touch"}
+
+## list  A/A noise 1%
+A        0.88 s (0.73–1.43, n=7)  git 7 gh 0  exit 0
+A2       0.89 s (0.87–3.54, n=7)  git 7 gh 0  exit 0  {"word":"same","ratio":1.0113250283125708,"why":"medians within 5%, A/A 1%, ranges overlap"}
+B        0.73 s (0.56–0.87, n=7)  git 6 gh 0  exit 0  {"word":"can't decide","ratio":0.8301245753114382,"why":"ranges touch"}

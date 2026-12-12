@@ -3,7 +3,7 @@
 // `braid/0006-<slug>` for a braid and `braid/0006/A-<slug>` for a strand, local or on a remote.
 import { FormatError } from "./frontmatter.js";
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
-import { Ancestry } from "./ancestry.js";
+import { ancestryMap, blobMap, KeptMap, OID } from "./kept.js";
 import {
   BRAID_FOLDER,
   byRunOrder,
@@ -122,10 +122,39 @@ interface Entry {
 }
 
 // Trees and file texts per commit. Commits never change, so these live as long as the process.
-const trees = new Map<string, Map<string, Entry[]>>();
-const blobs = new Map<string, string | null>();
+/** A commit's `braids/` listing by folder; kept between read-only runs, an empty one (a failed read) is not. */
+const trees = new KeptMap<Map<string, Entry[]>>({
+  file: "tree-cache.json",
+  key: OID,
+  store: (map) => (map.size === 0 ? null : [...map].map(([dir, list]) => [dir, list.map((e) => [e.name, e.isDir ? 1 : 0, e.oid])])),
+  load: (stored) => {
+    if (!Array.isArray(stored)) {
+      return undefined;
+    }
+    const map = new Map<string, Entry[]>();
+    for (const item of stored as unknown[]) {
+      const [dir, list] = Array.isArray(item) ? (item as [unknown, unknown]) : [];
+      if (typeof dir !== "string" || !Array.isArray(list)) {
+        return undefined;
+      }
+      const entries: Entry[] = [];
+      for (const e of list as unknown[]) {
+        const [name, isDir, oid] = Array.isArray(e) ? (e as [unknown, unknown, unknown]) : [];
+        if (typeof name !== "string" || (isDir !== 0 && isDir !== 1) || typeof oid !== "string" || !OID.test(oid)) {
+          return undefined;
+        }
+        entries.push({ name, isDir: isDir === 1, oid });
+      }
+      map.set(dir, entries);
+    }
+    return map.size === 0 ? undefined : map;
+  },
+  entries: 400,
+  bytes: 4_000_000,
+});
+const blobs = blobMap<string | null>();
 /** Whether a commit is in another, by `<commit>:<target>`; a read-only run also keeps it between runs (src/braids/ancestry.ts). */
-const merged = new Ancestry();
+const merged = ancestryMap();
 /** A commit's tree id, as the branch listing gave it (`%(tree)`), so the tree listings need no `rev-parse` (0152/I). */
 const treeIds = new Map<string, string>();
 
@@ -297,6 +326,13 @@ async function markMergedAsync(root: string, target: string, commits: readonly s
   }
 }
 
+/** What a read-only run keeps between runs (src/braids/kept.ts). */
+function attachKept(root: string): void {
+  merged.attach(root);
+  trees.attach(root);
+  blobs.attach(root);
+}
+
 /** Per braid with a braid branch: its number, that branch's tip and the tips of its strand branches among `refs`. */
 function strandTips(refs: readonly BranchRef[], braidTips: ReadonlyMap<string, string>): [string, string, string[]][] {
   const out: [string, string, string[]][] = [];
@@ -391,7 +427,7 @@ interface Slot {
  * (the board), it stays as a stand-in item with `unreadable` set, and no branch copy replaces it.
  */
 export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[], keep = false): Braid[] {
-  merged.attach(root);
+  attachKept(root);
   const slots = new Map<string, Slot>();
   // Without a list (the commands about one item, 0153) the unreadable items stay as stand-ins, are warned about once, and, as with a list,
   // never get a branch copy. With `only`, the braid the command acts on must be readable.
@@ -525,7 +561,7 @@ async function prefetchTrees(root: string, all: readonly string[]): Promise<void
  * synchronous loader reads, so that one then runs no `git` process per file.
  */
 async function prefetchLive(root: string, only?: string): Promise<typeof primed> {
-  merged.attach(root);
+  attachKept(root);
   const listed = await gitAsync(root, refArgs(only));
   if (listed.status !== 0) {
     return null;
@@ -612,7 +648,7 @@ function parsePlanRefs(stdout: string): { branch: string; commit: string; time: 
  * are read, and the `plan/` branches only when no other source has it.
  */
 export function loadKnownBraids(root: string, only?: string): Braid[] {
-  merged.attach(root);
+  attachKept(root);
   const braids = loadLiveBraids(root, only);
   const known = new Set(braids.map((b) => b.number));
   if (only !== undefined && known.has(only)) {
