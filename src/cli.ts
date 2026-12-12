@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import "./quiet-warnings.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Said } from "./commands/inbox.js";
@@ -8,6 +7,15 @@ import { namesThread } from "./commands/thread-flags.js";
 import { eventKindOf } from "./trace/event-kind.js";
 import { changedNothing } from "./trace/nochange.js";
 import { readVersion } from "./version.js";
+
+// Node prints "ExperimentalWarning: SQLite is an experimental feature" when `node:sqlite` loads (the trace commands do). That one warning is dropped;
+// every other warning still prints. Commands load lazily, so this runs before anything loads `node:sqlite`.
+const emitWarning = process.emitWarning.bind(process) as (warning: string | Error, ...rest: unknown[]) => void;
+process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+  if (!/SQLite is an experimental feature/i.test(typeof warning === "string" ? warning : warning.message)) {
+    emitWarning(warning, ...rest);
+  }
+}) as typeof process.emitWarning;
 
 // 0152/B: every command's module is loaded by a dynamic import() when that command runs, so `--version`, `help` and
 // the read commands pay only for the code they use. Only the error classes below are shared; the catch blocks load them.

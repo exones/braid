@@ -11,8 +11,9 @@ test("a braid command prints no 'SQLite is an experimental feature' warning", ()
   assert.doesNotMatch(r.stderr, /ExperimentalWarning|SQLite/i);
 });
 
-test("another warning still prints", () => {
-  const r = spawnSync(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(new URL("../dist/quiet-warnings.js", import.meta.url).href)}); process.emitWarning("other thing"); process.emitWarning("SQLite is an experimental feature and might change at any time", "ExperimentalWarning");`], { encoding: "utf8" });
+test("another warning still prints, the SQLite one doesn't", () => {
+  const code = `await import(${JSON.stringify(new URL("../dist/cli.js", import.meta.url).href)}); process.emitWarning("other thing"); process.emitWarning("SQLite is an experimental feature and might change at any time", "ExperimentalWarning");`;
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", code, "--", "--version"], { encoding: "utf8" });
   assert.match(r.stderr, /other thing/);
   assert.doesNotMatch(r.stderr, /SQLite/);
 });
