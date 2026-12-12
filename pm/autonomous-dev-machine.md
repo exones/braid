@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-12 · 0152/C and D merged, E in work · sweep after 0152 · rest held"
+digest: "2026-12-12 · 0152/C, D, E merged, I next (fresh session) · sweep after 0152 · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -327,6 +327,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-11: 0154 ready (#546 at 4cafb66c, one blocking round on T3 locks); PM live check PASS on a fixture (leftover vui4). The user merged #546 from the board (eecfbe5f); installed; clean removed 3, opened no request. 0152 coordinator told about the requests.ts overlap.
 - 2026-12-12: 0152/C (one git process for many objects) merged into the braid branch (#547, d0da854a): inbox --no-fetch 45.7 s to 0.53 s, list 60 s to 4.0 s, output identical. New strand 0152/I (working-tree read and the rest) added after E; gh pr list time moved to E. main (0154) merged in cleanly. 0152/D launched. Leftovers s4j3, rdkt.
 - 2026-12-12: 0152/D (history reads) merged into the braid branch (#548, e505a5c2): status 0150 354 to 24 git processes (29 s to 14.7 s; the rest is mostly gh, 8 s); output identical. 0152/E (GitHub reads batched, cache, --fresh) launched. Leftover 4gyb.
+- 2026-12-12: 0152/E (GitHub reads batched, cache, --fresh) merged into the braid branch (#549, 7271956d): warm view 4.2 to 1.2 s, list 4.2 to 1.6 s, requests 12.6 to 3.6 s; merges and accepts never read the cache. Leftover g1ha. Coordinator at 183k: fresh session started from its hand-off (orange-bucket-1tch); next 0152/I, which carries the rest of the under-1-s goal.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
