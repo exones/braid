@@ -107,9 +107,9 @@ So after this strand under 1 s, measured: `--version`, `help`, `limits`, `decisi
 - docs: `docs/development.md` gets a bullet.
 
 For later items:
-- `status` (about 4 s of 6 on this repository): the seven `t3 thread show` calls through `t3.cmd`: one batched `thread list`, or the same short cache as GitHub's; its own item (not 0152/F, which is about the writing commands).
-- `requests`: skip `ls-remote` and `fetch` for a read, or cache them for 30 s like GitHub's answer (they are network).
-- An async read pool for the working tree (`fs.promises.readFile` over the briefs, then the synchronous reader on the cache, as the board does) would save about 0.13 s of 0.19 to 0.35 s on a 450-braid project; not built (the box's time is mostly git starts).
-- A combined `ls-tree` of `braids`, `autonomy` and `BRAID.md` for `autonomy` would save one more start; a combined `for-each-ref` of `braid-requests` and `braid-inbox` one for `list`.
+- `status` (about 4 s of 6 on this repository): the seven `t3 thread show` calls through `t3.cmd`: one batched `thread list`, or the same short cache as GitHub's; its own item (not 0152/F, which is about the writing commands). (0152/J)
+- `requests`: skip `ls-remote` and `fetch` for a read, or cache them for 30 s like GitHub's answer (they are network). (0152/J)
+- An async read pool for the working tree (`fs.promises.readFile` over the briefs, then the synchronous reader on the cache, as the board does) would save about 0.13 s of 0.19 to 0.35 s on a 450-braid project; not built (the box's time is mostly git starts). (0152/J)
+- A combined `ls-tree` of `braids`, `autonomy` and `BRAID.md` for `autonomy` would save one more start; a combined `for-each-ref` of `braid-requests` and `braid-inbox` one for `list`. (0152/J)
 
 Needs the user: none.

@@ -56,8 +56,7 @@ Proof design (the Completion boxes' Proof lines): the readiness table below is f
 
 ## Completion
 
-- [ ] Every read command of the braid's goal that 0152/C, D and E reached answers in under 1 s on this repository and on the large fixture, or report.md names the measured cause of each that doesn't and the strand it belongs to
-  Proof: 0152/A's benchmark, before and after, on this Windows machine after an A/A run, with `gh` reachable (warm 0152/E cache) and with `--fresh`; a profile per command over 1 s.
+Moved by the coordinator (2026-12-12): the read commands still over 1 s after this strand, with the causes in report.md, go to 0152/J.
 - [x] `check` on the large fixture is measurably faster than 1.4 s
   Proof: the same benchmark's `check` row, its range clear of the A/A noise.
 - [x] Output unchanged
