@@ -1,0 +1,11 @@
+{
+  "id": "0155",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-12T14:56:24.648Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A8ab50f3f-d3d4-4276-b12a-0fb59342e106%3Adelegate-task%3Aeb16d934-33ce-4a60-a303-2a3c4d10ae27",
+      "branch": "braid/0155-braid-clean-is-quick-and-says-what-it"
+    }
+  ]
+}
