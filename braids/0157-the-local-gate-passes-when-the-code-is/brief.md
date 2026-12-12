@@ -39,3 +39,7 @@ delivery: epic
   Proof: a deliberately hanging test (not committed) makes the gate fail naming it; shown in report.md.
 - [ ] done-fixtures.ts is text to git.
   Proof: `git diff` and `git grep` show its content.
+
+## Plan
+
+Re-check each leftover against main; fix the ones still open: a shared `renameRetry` (EPERM/EBUSY/EACCES) for reviews.json and the board's lease files, the inbox test matching any age, the Windows "still in use" test holding the folder until the test ends, `--test-timeout` and `--test-force-exit` in `scripts/Test-Node.ps1`, and the NUL in done-fixtures.ts as `\0`. Prove with 10 parallel runs of the listed files, a deliberately hanging test, and the full gate.
