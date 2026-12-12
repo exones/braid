@@ -13,7 +13,8 @@ import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
-import { goText, pmGoText, pmsOf, type PmThread } from "./steer.js";
+import { GO_HEAD, goText, pmGoText, pmsOf, type PmThread } from "./steer.js";
+import { openRequest } from "../braids/requests.js";
 import type { T3, T3Runner } from "./t3.js";
 
 /** An action as `src/commands/board.ts` registers it: the JSON body in, the JSON reply out. */
@@ -37,6 +38,10 @@ export interface GoReply {
   readonly braids: readonly string[];
   readonly told: readonly Told[];
   readonly failed: readonly (Told & { readonly reason: string })[];
+  /** Threads the go text could not reach (they are also in `failed`) whose braid's coordinator got a go naming them instead (0156). */
+  readonly viaCoordinator: readonly (Told & { readonly reason: string; readonly coordinator: string })[];
+  /** The handle of the FYI request that shows the failures on the board; null when none failed or it couldn't be written. */
+  readonly fyi: string | null;
   /** The providers whose limit pause stays after the Go. */
   readonly limits: readonly string[];
   /** Braids another hold keeps held: no go text went for them (0086/F). */
@@ -186,18 +191,21 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   const stillHeld = [...new Set([...stays, ...released.filter(holds).map((p) => p.braid)])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];
-  const send = async (t: Told, words: string): Promise<void> => {
+  const via: (Told & { reason: string; coordinator: string })[] = [];
+  const send = async (t: Told, words: string): Promise<boolean> => {
     // A hold file that stops reading while the go texts go out (0086/F): no further one is sent, and the reply says so.
     if (knownPauses(root).pauses === null) {
       failed.push({ ...t, reason: "the hold file is unreadable" });
-      return;
+      return false;
     }
+    // One retry inside `deliver`; a thread that still can't be reached (an archived one never can) is reported, never silently dropped.
     const out = await deliver(t3, root, t.thread, words);
     if (out.ok) {
       told.push(t);
     } else {
       failed.push({ ...t, reason: out.reason });
     }
+    return out.ok;
   };
   const pms = new Map<string, string[]>();
   const done = new Set<string>();
@@ -210,10 +218,23 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     }
     // A limit pause kept under the hold stays: only the threads its own resume reaches are told to wait for it; the others go on.
     const waits = limitReaches(p.limit);
+    const lost: (Told & { reason: string })[] = [];
     for (const t of threads) {
       if (!done.has(t.thread)) {
         done.add(t.thread);
-        await send({ item: t.item, kind: t.kind, thread: t.thread }, goText(t, p.braid, "user", waits.has(t.thread) ? (p.limit?.provider ?? null) : null));
+        const at = { item: t.item, kind: t.kind, thread: t.thread };
+        if (!(await send(at, goText(t, p.braid, "user", waits.has(t.thread) ? (p.limit?.provider ?? null) : null))) && t.kind !== "coordinator") {
+          lost.push({ ...at, reason: failed[failed.length - 1]?.reason ?? "t3 failed" });
+        }
+      }
+    }
+    // A worker or child thread the go couldn't reach: the braid's coordinator gets a go naming it, so the item doesn't wait unnoticed (0156).
+    const head = threads.find((t) => t.kind === "coordinator")?.thread;
+    if (lost.length > 0 && head !== undefined && !failed.some((f) => f.thread === head)) {
+      const names = lost.map((l) => `${l.item} (thread ${l.thread})`).join(", ");
+      const note = `${GO_HEAD}the user: braid ${p.braid}'s hold is released, but the go text could not reach ${names}. Check ${lost.length === 1 ? "that thread" : "those threads"} and resume the work (a worker whose thread is archived needs a new one).`;
+      if (await send({ item: p.braid, kind: "coordinator", thread: head }, note)) {
+        via.push(...lost.map((l) => ({ ...l, coordinator: head })));
       }
     }
     const theirs = [
@@ -230,7 +251,8 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
     await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText(all, programme, "user", limited));
   }
-  return { ok: true, braids: released.map((p) => p.braid), stillHeld, told, failed, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
+  const fyi = reportUnreached(root, { failed, viaCoordinator: via });
+  return { ok: true, braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
 /**
@@ -280,4 +302,27 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     const pm = data?.programmes.find((p) => p.slug === slug)?.thread ?? plan.thread ?? null;
     return sendGo(t3, root, gone.length > 0 ? gone : before, slug, snapshot(), data, pm, [], byPlan());
   };
+}
+
+/**
+ * Makes a go that did not reach everyone visible on the board (0156): one FYI request (a look, blocking nothing) on the first braid
+ * concerned, naming the braid ids and thread ids only (requests are public) and who was told instead. Nothing when every thread got its go.
+ * A request that can't be written is not an error here: the command output and the exit code already say it.
+ */
+export function reportUnreached(root: string, reply: Pick<GoReply, "failed" | "viaCoordinator">, now: Date = new Date()): string | null {
+  const first = reply.failed[0];
+  if (first === undefined) {
+    return null;
+  }
+  // Requests are public: braid ids and thread ids and fixed words only. T3's own reason (it may carry a path or a host name) stays in the command output.
+  const lines = reply.failed.map((f) => {
+    const to = reply.viaCoordinator.find((v) => v.thread === f.thread)?.coordinator;
+    return `${f.item} ${f.kind} thread ${f.thread} couldn't be reached (the send failed twice)${to === undefined ? "; nobody was told instead" : `; the coordinator thread ${to} was told instead`}`;
+  });
+  try {
+    const id = /^\d{4}/.exec(first.item)?.[0] ?? first.item;
+    return openRequest(root, { id, kind: "look", text: "A go text did not reach every thread", context: lines.join("\n"), at: now.toISOString(), thread: null }).handle;
+  } catch {
+    return null;
+  }
 }
