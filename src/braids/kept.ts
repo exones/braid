@@ -115,6 +115,9 @@ export class KeptMap<V> {
         text = JSON.stringify(Object.fromEntries(entries));
       }
       const dir = join(file, "..");
+      if (!existsSync(join(dir, ".."))) {
+        return; // the project is gone (a test's temporary folder): don't make it again just to keep a cache
+      }
       if (!existsSync(dir)) {
         mkdirSync(dir, { recursive: true });
       }
