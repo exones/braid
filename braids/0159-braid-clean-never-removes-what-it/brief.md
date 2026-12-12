@@ -4,7 +4,7 @@ title: "braid clean never removes what it shouldn't, and is fast in a big projec
 status: To Do
 labels: ["kind:goal"]
 dependencies: []
-related: ['0155', '0154', '0152', '0085', '0081', '0158']
+related: ['0155', '0154', '0152', '0085', '0081', '0158', '0088']
 delivery: epic
 autonomy: free
 ---
@@ -35,6 +35,8 @@ Speed and feedback:
 - The everix project is the big-project reference for timing, dry runs only (no `--yes` there, nothing written); its checkout is read-only. Fixtures for `--yes`.
 - Cleanup-request text stays scrubbed of local paths; 0158 is fixing the scrub at the same time in src/braids/cleanup-request.ts, so merge main often and coordinate through the PM if both touch the same lines.
 - Don't change the skills, AGENTS.md or BRAID.md.
+- Related to 0088 (braid tidies up after itself in T3, on `braid/0088-braid-tidies-up-after-itself-in-t3`): its 0088/B cuts the `t3` calls in `braid clean`; 0159 changes clean's git checks, its keep rules and its per-item read, not how it asks T3. Whichever merges second merges `main` and keeps both; tell the PM if both touch the same lines.
+- Strands: safety first (0159/A–D), then speed (0159/E, F), then the docs strand. 0159/C starts after 0158 is in `main` and merged into the braid branch.
 
 ## Completion
 
