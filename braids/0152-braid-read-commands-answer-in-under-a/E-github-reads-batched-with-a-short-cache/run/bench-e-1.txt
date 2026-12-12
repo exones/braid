@@ -1,0 +1,18 @@
+
+## view  A/A noise 5%
+A        4.16 s (3.58–4.43, n=7)  git 5 gh 1  exit 0
+A2       3.93 s (3.38–4.48, n=7)  git 5 gh 1  exit 0
+B-fresh  3.59 s (3.50–4.61, n=7)  git 5 gh 1  exit 0  {"word":"can't decide","ratio":0.8649819494584837,"why":"ranges touch"}
+B-warm   1.19 s (0.87–2.26, n=7)  git 5 gh 0  exit 0  {"word":"faster","ratio":0.2861612515042118,"why":"ranges apart, 71% > threshold 10% and A/A 5%"}
+
+## requests  A/A noise 4%
+A        12.63 s (10.29–13.85, n=7)  git 23 gh 1  exit 0
+A2       13.13 s (11.81–15.19, n=7)  git 23 gh 1  exit 0
+B-fresh  7.34 s (6.01–8.37, n=7)  git 23 gh 2  exit 0  {"word":"faster","ratio":0.5813474784260946,"why":"ranges apart, 42% > threshold 10% and A/A 4%"}
+B-warm   3.58 s (2.20–4.55, n=7)  git 23 gh 0  exit 0  {"word":"faster","ratio":0.28319214630670575,"why":"ranges apart, 72% > threshold 10% and A/A 4%"}
+
+## list  A/A noise 2%
+A        4.20 s (3.64–6.30, n=7)  git 7 gh 1  exit 0
+A2       4.13 s (3.80–7.42, n=7)  git 7 gh 1  exit 0
+B-fresh  4.15 s (3.82–7.92, n=7)  git 7 gh 1  exit 0  {"word":"same","ratio":0.9883305548940224,"why":"medians within 5%, A/A 2%, ranges overlap"}
+B-warm   1.56 s (1.02–2.49, n=7)  git 7 gh 0  exit 0  {"word":"faster","ratio":0.3717551798047154,"why":"ranges apart, 63% > threshold 10% and A/A 2%"}

@@ -46,8 +46,8 @@ export function helpText(version: string): string {
     "Usage: braid <command>",
     "",
     "Commands:",
-    "  list [--open]               List braids and their strands in run order; --open: every unfinished braid on any branch, with its goal (--no-fetch)",
-    "  view <id> [--links]         Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid",
+    "  list [--open] [--fresh]     List braids and their strands in run order; --open: every unfinished braid on any branch, with its goal (--no-fetch); GitHub's pull requests may be up to 30 s old, --fresh reads them now",
+    "  view <id> [--links] [--fresh]  Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  new <title>                 Create a braid with the next free number",
     "  strand new <braid> <title>  Create a strand with the next free letter",
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
@@ -69,7 +69,7 @@ export function helpText(version: string): string {
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
     "  import-backlog              Turn backlog/ tasks into braids/ (--dry-run: print only; backlog/ is never touched)",
     "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error; from braid 0124 (or a later evidence-from) so is a strand's or story's report.md without a non-empty ## Impact. --plan <file>: check a programme's plan file (pm/<slug>.md) instead; an error names its line, and hold: or state: held warns (record holds with braid pause --programme). --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
-    "  status <number>             One line per strand: status, lane (as the board shows it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch)",
+    "  status <number> [--fresh]   One line per strand: status, lane (as the board shows it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch; GitHub's pull requests may be up to 30 s old, --fresh reads them now)",
     "  next <number>               The next strand to run, or why none is ready",
     "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
     "  launch <id> --role worker|review|research|sprinter  Prepare one subagent launch and print the delegate_task input as JSON: the role's limits check (exit 3 on pause, nothing started), for a worker the item branch pushed with no worktree and the start recorded, the model from BRAID.md models by tier and kind, the title and the first message (--thread: the coordinator's thread; review: --pr <n> [--focus <text>]; research: --question <text>; sprinter: a fast-lane sprinter for a tier S story labelled sprinter, shared checkout, on models.sprinter or else models.coordinator, needs --thread <the PM's thread>, is refused with a fourth fast-lane fix in flight under it or while a worktree has the story's branch checked out, and warns when no running programme's plan names that thread). With --child <thread id> it records the child delegate_task returned, with its role, as braid review does",
@@ -88,7 +88,7 @@ export function helpText(version: string): string {
     "  answer <name>|<id> [<answer>|--ack|--dismiss]  --ack: the user saw an FYI (answered, nobody woken); --dismiss: the user closes any request without an answer (withdrawn; the board tells the asking thread once). Else record the answer on braid-requests, never on a braid branch: the text after the name or from --file <file>|- (--log is the same), a lone letter of a stored option (A, any case) recorded as that option, who answered (--from user, the default, or --from pm --reason <why>); a wait (to a braid, or timed) takes no --from: met, by the coordinator, when its condition holds now, else refused (done when answered: answered by the coordinator); an answer recorded outside the asking thread (--thread, else T3CODE_THREAD_ID, says where) makes the running board wake that thread once with it, and the PM that forwarded the request; a wake that can't go is recorded with its reason; an id acts only when one request is open for it (--by coordinator|pm picks the asker's; pm/<slug>: the PM's); with several it lists their names with their kinds, changes nothing and needs the name. An already closed request is refused",
     "  withdraw <name>|<id> --why <reason>  Withdraw a request no longer needed; it stays on the record as withdrawn with the reason (an id as for answer: --by coordinator|pm, the name when several are open)",
     "  eta <name> <duration|time> [<why>]  The addressee of an open request (another braid's coordinator; the PM for a request to the PM, or with --by pm) says when it expects to get to it: a duration (2h, 90m, 1h30m, 2d) or a time (16:30, today or tomorrow; 2026-11-24T09:00); sets its estimate and records an eta event with the why; a later call moves it; refused on a closed request. The running board reminds no sooner, and reads the wait as stalled once it passes",
-    "  requests [<name>]           List the open requests on braid-requests: name, item, kind, age, what it blocks and decide|do|merge|FYI, who asks or whom it is for, done when, expected by, text, its options as A. lines and whether context is stored; with a name (yellow-bear-7f3k, yellow bear 7f3k, 7f3k or q-7f3k in any case; yellow bear alone for an open one): that request's whole history (each event's time, who and text); --closed [--since <YYYY-MM-DD>]: the closed ones, newest first, with state, who closed them and the answer",
+    "  requests [<name>] [--fresh]  List the open requests on braid-requests: name, item, kind, age, what it blocks and decide|do|merge|FYI, who asks or whom it is for, done when, expected by, text, its options as A. lines and whether context is stored; with a name (yellow-bear-7f3k, yellow bear 7f3k, 7f3k or q-7f3k in any case; yellow bear alone for an open one): that request's whole history (each event's time, who and text); --closed [--since <YYYY-MM-DD>]: the closed ones, newest first, with state, who closed them and the answer; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  queue <number> \"<what it waits for>\" --for pm [--until <iso|16:30|2h>] --thread <id>  A coordinator under a PM records that its braid waits on purpose for the PM's go (0145): one queued record on braid-requests, replacing the braid's open queued record and its own open timed waits; the board shows the braid Queued (not Working) with your words, since and until, never stalled or nudged; past --until the running board reminds the PM once. --lift [--by pm|coordinator] closes it (braid launch of a worker, reviewer or researcher on the braid closes it too); braid queue alone lists the open ones: braid, reason, since, until, thread, what it waits for",
     "  long <id> <duration|time> [<what>] --thread <id>  A thread starting a long job declares its expected runtime with a margin (3h, 90m, 16:30): the board marks no Long turn for the turn under way before then (a turn of 60 minutes or more is marked and pushes once)",
     "  note <text> --from <source>  Capture a leftover on the braid-inbox branch and push it (source: 0012/A, review 0012/A, PR #12 or user; --ref <url> repeats; --file -)",
@@ -299,8 +299,20 @@ ${error.errors.length} error${error.errors.length === 1 ? "" : "s"}
   }
 }
 
-export async function run(argv: readonly string[], cwd: string = process.cwd()): Promise<Output> {
-  const [first, ...rest] = argv;
+/** The read commands that may use GitHub answers up to 30 s old; `--fresh` makes them read GitHub now (0152/E). */
+const FRESH_COMMANDS = new Set(["list", "view", "requests", "status"]);
+
+/** Takes `--fresh` off a read command's arguments and turns the short GitHub cache off for this run. */
+async function takeFresh(argv: readonly string[]): Promise<readonly string[]> {
+  if (!FRESH_COMMANDS.has(argv[0] ?? "") || !argv.includes("--fresh")) {
+    return argv;
+  }
+  (await import("./board/ghcache.js")).setFresh();
+  return argv.filter((a) => a !== "--fresh");
+}
+
+export async function run(args: readonly string[], cwd: string = process.cwd()): Promise<Output> {
+  const [first, ...rest] = await takeFresh(args);
   if (first === "--version") {
     return { code: 0, stdout: `braid ${readVersion()}\n`, stderr: "" };
   }
@@ -316,7 +328,8 @@ export async function run(argv: readonly string[], cwd: string = process.cwd()):
 /** `braid board --help`: the board's lines of the help. */
 export const boardHelp = (version: string): string => `${helpText(version).split("\n").filter((line) => /^ {2}board( |$)/.test(line)).join("\n")}\n`;
 
-async function dispatchMain(argv: readonly string[]): Promise<void> {
+async function dispatchMain(given: readonly string[]): Promise<void> {
+  const argv = await takeFresh(given);
   if (argv[0] === "board") {
     if (argv.includes("--help")) {
       process.stdout.write(boardHelp(readVersion()));

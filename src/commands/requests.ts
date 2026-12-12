@@ -10,6 +10,7 @@ import { kindWord } from "../board/question-list.js";
 import { acknowledgeEnding, addEvent, age, askerOf, BRAID_TO, isQueued, closing, CODE, CONTEXT_MAX, conditionEnding, dismissEnding, endRequest, endRequestAsync, OPTION_LETTERS, optionAnswer, optionLines, forwardRequest, handleOf, resolveName, isTimedWait, isWait, holding, KINDS, loadRecord, loadRecordAsync, loadRequests, openRequest, outcomeOf, programmeOf, REQUESTS, unblocksOf, type Asker, type Conditions, type Ending, type Kind, type PrNow, type Request, type Tell, type Who } from "../braids/requests.js";
 import type { Braid } from "../braids/store.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifecycle.js";
+import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
 import { mainCheckout, parentsCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
 import { normPath } from "../braids/worktrees.js";
@@ -507,8 +508,8 @@ function matched(requests: readonly Request[], raw: string, command: string): st
 const namedCode = (root: string, raw: string, command: string): string => codeOf(root, raw, command) ?? fail(`${command}: no request named ${raw}; nothing changed`);
 
 /** The PRs of the project when GitHub can be read, else none: only an item's Done reading needs them. */
-function prsOf(root: string, run: GhRunner): ReadonlyMap<string, PullRequest> {
-  const g = readGithub(root, run);
+function prsOf(root: string, run: GhRunner, cacheMs?: number): ReadonlyMap<string, PullRequest> {
+  const g = readGithub(root, run, undefined, cacheMs);
   return g.status.state === "ok" ? g.prs : new Map();
 }
 
@@ -593,7 +594,7 @@ function answerText(values: Parameters<typeof str>[0]): string | undefined {
 const ANSWER_USAGE = "usage: braid answer <name|code>|<id>|pm/<slug> [<answer>|<option letter> | --ack | --dismiss] [--from user|pm] [--reason <text>] [--file <file>|-] [--by coordinator|pm] [--thread <id>]  (--ack: the user saw an FYI; --dismiss: the user closes it without an answer; a wait takes no --from: met when its condition holds)";
 
 /** What a "done when" is checked against here: GitHub's PRs, and main as origin has it (offline, the last fetched one). */
-function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[], run: GhRunner, now: Date): Conditions {
+function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[], run: GhRunner, now: Date, cacheMs?: number): Conditions {
   // Only a request waiting on a PR needs GitHub, and only when there is one.
   const pr = (number: number): PrNow => {
     try {
@@ -608,7 +609,7 @@ function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[]
     git(root, ["fetch", "-q", "origin", main]);
   }
   const prs = () => {
-    const g = readGithub(root, run);
+    const g = readGithub(root, run, undefined, cacheMs);
     return g.status.state === "ok" ? g.prs : null;
   };
   return { pr, braidDone: braidDoneOn(root, main, prs), now };
@@ -923,7 +924,7 @@ export function requestsCommand(root: string, args: readonly string[], opts: Req
     if (r === undefined) {
       throw new UsageError(`no request ${code ?? `named ${given}`} on ${REQUESTS.branch}`);
     }
-    return `${offline}${history(r, unblockLine(r, loadRequests(root), statused(root, prsOf(root, opts.gh ?? runGh))))}`;
+    return `${offline}${history(r, unblockLine(r, loadRequests(root), statused(root, prsOf(root, opts.gh ?? runGh, opts.gh === undefined ? readCacheMs() : undefined))))}`;
   }
   if (closed) {
     const done = loadRecord(root)
@@ -934,8 +935,10 @@ export function requestsCommand(root: string, args: readonly string[], opts: Req
   const run = opts.gh ?? runGh;
   const list: Request[] = loadRequests(root);
   const now = (opts.now ?? (() => new Date()))();
-  const ends = holding(list, conditions(root, list, run, now));
-  const braids = statused(root, prsOf(root, run));
+  // The list is for reading: GitHub's pull requests may be up to 30 s old (`--fresh`: now). Answering a wait reads them now.
+  const maxAge = opts.gh === undefined ? readCacheMs() : undefined;
+  const ends = holding(list, conditions(root, list, run, now, maxAge));
+  const braids = statused(root, prsOf(root, run, maxAge));
   if (list.length === 0) {
     return `${offline}${skipped()}no open requests\n`;
   }

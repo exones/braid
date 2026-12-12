@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
+import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -24,6 +25,8 @@ export interface Sources {
   readonly t3?: T3Runner;
   /** How long the T3 read may take before the command goes on without it; `T3_LIMIT_MS` when absent. */
   readonly t3Limit?: number;
+  /** The age of a GitHub answer this read may use (the short cache); absent: GitHub is read now. Only `braid status` sets it. */
+  readonly githubCacheMs?: number;
 }
 
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
@@ -128,7 +131,7 @@ export async function read(root: string, number: string, command: string, src: S
   const { braids, github, t3, sig, start } = await readInputs(
     {
       braids: () => loadLiveBraids(root, undefined, undefined, skipped),
-      github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0),
+      github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3 ?? runT3, ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: (g) => readSignals(root, g),
       plans: () => readPlans(root),
@@ -278,7 +281,7 @@ function openRequests(root: string, closed: readonly Request[]): Request[] {
 
 export async function statusCommand(root: string, args: readonly string[], src: Sources = {}): Promise<string> {
   const number = braidNumber(args, "status");
-  const w = await readOrProblems(root, number, src);
+  const w = await readOrProblems(root, number, src.gh === undefined && src.githubCacheMs === undefined ? { ...src, githubCacheMs: readCacheMs() } : src);
   if (typeof w === "string") {
     return w;
   }
