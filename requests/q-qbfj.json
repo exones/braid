@@ -1,0 +1,23 @@
+{
+  "code": "q-qbfj",
+  "item": "0155",
+  "kind": "review",
+  "text": "review PR #555 at c61e290",
+  "context": "Project braid, programme autonomous-dev-machine, fast lane 0155 (braid clean is quick and says what it does in a big project), PR #555 into main, now at c61e290.\nSame content as the handover at de325bf (which the PM live-checked: passed): sizes only with --sizes, progress lines, the pointer-only submodule rule, accept --merge waits on UNKNOWN mergeability, the SQLite warning dropped, skills say braid clean <id> --yes after an item.\nNew since de325bf: one merge commit bringing in main with 0156 (#556); the only conflict was docs/decisions.md (rows D0155.1 and D0156.1 both kept), no code changed in the resolution. CI green on Windows and Ubuntu at c61e290; GitHub reports it mergeable. Accepted at c61e290 on the earlier review (nothing blocking).\nIt changes skills, so the user merges it.",
+  "words": "ancient castle",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A8ab50f3f-d3d4-4276-b12a-0fb59342e106%3Adelegate-task%3Aeb16d934-33ce-4a60-a303-2a3c4d10ae27",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:555",
+  "pr": 555,
+  "head": "c61e2903bc3c9c72c39cc92c028c548690e80cac",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T20:27:58.465Z",
+      "by": "coordinator"
+    }
+  ]
+}
