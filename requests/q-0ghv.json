@@ -28,6 +28,24 @@
       "at": "2026-12-12T14:15:00.351Z",
       "by": "pm",
       "text": "PM recommends A: every non-exempt read command is under 1 s here (median ~0.37 s); G is tier L for the last ~0.1-0.3 s; keep the service as an idea"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T14:16:53.818Z",
+      "by": "user",
+      "text": "A. Drop G, close goal"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T14:16:53.818Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T14:16:53.818Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
