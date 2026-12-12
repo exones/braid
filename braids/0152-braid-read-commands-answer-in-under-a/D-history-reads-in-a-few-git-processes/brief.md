@@ -37,15 +37,19 @@ Expected size: about 350 lines in 6 files.
 
 ## Completion
 
-- [ ] `status <n>`, `facts`, `log` and `decisions` start a number of git processes that doesn't grow with the braid's history
+- [x] `status <n>`, `facts`, `log` and `decisions` start a number of git processes that doesn't grow with the braid's history
   Proof: the process-budget test with lowered budgets; the benchmark's counts for `status 0150` on this repository (about 330 before) and for the fixture's largest braid.
-- [ ] Those commands answer in under 1 s on this repository and the fixture, without GitHub (gh off the PATH or the cache of 0152/E, whichever is in by then)
-  Proof: 0152/A's benchmark, before and after, after an A/A run; the after medians in report.md, with how gh was handled.
-- [ ] Output unchanged, renames included
+Moved by the coordinator (2026-12-12): the under-1-s target is carried by 0152/E (GitHub reads) and 0152/I (Working-tree read and the rest of each read command's time); this strand delivers the history-read process counts.
+
+- [x] Output unchanged, renames included
   Proof: 0152/A's output check on both repositories, no differences; a test on a braid whose folder was renamed passes before and after.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Measured first: `status 0150` here starts 165 `log --follow` and 165 `show`, all from the async batch's fallback (the whole-history log pairs renames across all files, so a brief whose first Done version is an add is re-read with its own `--follow`). The fallback now runs only when the commit that added the brief also deleted or renamed a file. `facts` and `recap` read the briefs and logs at the PR head with one `git cat-file --batch` each. The synchronous `doneDate` stays (no caller of it runs on the CLI paths). Budget for `status` lowered to its exact count. Checked by: Done dates equal the `--follow` reader's on both repositories (run/done-dates-equal.mjs), a test with a commit that deletes a brief and adds two near copies, the output check, and an A/A benchmark.

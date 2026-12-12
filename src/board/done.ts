@@ -106,7 +106,7 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
     }
     return;
   }
-  const commits: { sha: string; when: string; changes: Map<string, Change> }[] = [];
+  const commits: { sha: string; when: string; changes: Map<string, Change>; removes: boolean }[] = [];
   for (const entry of log.stdout.split(ENTRY).slice(1)) {
     const [first = "", ...lines] = entry.split("\n");
     const [sha = "", when = ""] = first.split(FIELD);
@@ -118,18 +118,18 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
         changes.set(name, { kind: parts[0] ?? "", from: parts.length >= 3 ? (parts[1] ?? null) : null });
       }
     }
-    commits.push({ sha, when, changes });
+    commits.push({ sha, when, changes, removes: [...changes.values()].some((c) => /^[DR]/.test(c.kind)) });
   }
   // Each brief's chain of versions, newest first; it ends at the first commit that isn't an edit or a rename.
   const chains = folders.map((folder) => {
-    const chain: { sha: string; when: string; name: string; kind: string }[] = [];
+    const chain: { sha: string; when: string; name: string; kind: string; removes: boolean }[] = [];
     let name = `${folder}/brief.md`;
     for (const c of commits) {
       const change = c.changes.get(name);
       if (change === undefined) {
         continue;
       }
-      chain.push({ sha: c.sha, when: c.when, name, kind: change.kind });
+      chain.push({ sha: c.sha, when: c.when, name, kind: change.kind, removes: c.removes });
       if (!/^[MR]/.test(change.kind)) {
         break;
       }
@@ -145,7 +145,7 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
   for (const { folder, chain } of chains) {
     let date: string | null = null;
     let ended = false;
-    let last: { kind: string } | null = null;
+    let last: { kind: string; removes: boolean } | null = null;
     for (const v of chain) {
       const text = texts[i++] ?? null;
       if (!ended && text !== null && DONE_LINE.test(text)) {
@@ -156,8 +156,9 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
       }
     }
     // The whole-history log pairs renames across all files, so a brief whose first version is Done may have been renamed from a
-    // file it didn't pair with; `--follow` of that one file decides (only these few items cost a `git log` of their own).
-    if (!ended && last?.kind === "A") {
+    // file it didn't pair with; `--follow` of that one file decides. Only a commit that also deleted or renamed a file can hold
+    // such a source (a copy ends the chain either way), so only those items cost a `git log` of their own.
+    if (!ended && last?.kind === "A" && last.removes) {
       unsure.push(folder);
       continue;
     }

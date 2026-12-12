@@ -1,0 +1,8 @@
+repo: C:\Users\exon\AppData\Local\Temp\claude\4109a8cec7a6c108\ac0b83cb-5d77-4108-ab4b-cf357ddd364b\scratchpad\fx1\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=43fb6924, B=43fb6924, A2=43fb6924; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 16% busy, processes {"codex":2,"node":6,"claude":6}, free disk 343 GB; CPU per round: 18 9 12 13 27 19 9 31
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+decisions | 1.39 s (1.32 s–2.01 s) n=7 | 1.50 s (1.38 s–1.66 s) n=7 | 1.53 s (1.34 s–1.79 s) n=7 | 3 | 0 | n/a | can't decide 1.08x: ranges touch | can't decide 1.10x: ranges touch
+facts | 240 ms (215 ms–373 ms) n=7 | 240 ms (206 ms–439 ms) n=7 | 228 ms (211 ms–389 ms) n=7 | 0 | 1 | n/a | same 1.00x: medians within 5%, A/A not run, ranges overlap | can't decide 0.95x: ranges touch
+status [slow command: stopped at 3 counted runs] | 60.9 s (56.3 s–66.7 s) n=3 | 4.21 s (4.06 s–4.48 s) n=3 | 61.1 s (60.9 s–73.7 s) n=3 | 2063 | 1 | n/a | faster (indicative: under 5 runs) 0.07x: ranges apart, 93% > threshold 10%, no A/A run | same (indicative: under 5 runs) 1.00x: medians within 5%, A/A not run, ranges overlap

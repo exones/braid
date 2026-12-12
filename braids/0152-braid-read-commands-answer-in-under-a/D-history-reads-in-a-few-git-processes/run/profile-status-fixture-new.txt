@@ -1,0 +1,9 @@
+total 6.53 s
+2.24 s  spawnSync node:internal/child_process:1160
+0.89 s  stat :0
+0.88 s  (idle) :0
+0.69 s  existsSync :0
+0.56 s  readFileUtf8 :0
+0.48 s  spawn node:internal/child_process:384
+0.21 s  readdir :0
+0.05 s  join node:path:506

@@ -1,0 +1,46 @@
+✔ doneDate is the committer date of the commit that set status: Done, not a later edit (597.1055ms)
+✔ a renamed folder keeps the original Done date (183.6219ms)
+✔ a miss is kept per commit searched: no git log again until HEAD moves (871.7108ms)
+✔ the board dates Done braids from Git alone, a braid with strands by its own Done commit, else its newest strand (1608.4123ms)
+✔ the batched read gives every folder the date the one-file `--follow` read gives, renames included (1667.0565ms)
+✖ a brief added in a commit that also removed a file is checked with `--follow`: copies and renames give the same dates (826.7991ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7892.3619
+
+✖ failing tests:
+
+test at test\done-date.test.ts:169:1
+✖ a brief added in a commit that also removed a file is checked with `--follow`: copies and renames give the same dates (826.7991ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+        'braids/0008-new',
+        '2026-11-15T10:00:00.000Z'
+      ],
+      [
+        'braids/0009-copy',
+  +     '2026-11-24T10:00:00.000Z'
+  -     '2026-11-15T10:00:00.000Z'
+      ]
+    ]
+
+      at sameBothWays (file:///C:/worktrees/agento/t3-32d56d7f-2aec37eec790fa13/test/done-date.test.ts:159:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async TestContext.<anonymous> (file:///C:/worktrees/agento/t3-32d56d7f-2aec37eec790fa13/test/done-date.test.ts:170:15)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'braids/0008-new', '2026-11-15T10:00:00.000Z' ], [ 'braids/0009-copy', '2026-11-24T10:00:00.000Z' ] ],
+    expected: [ [ 'braids/0008-new', '2026-11-15T10:00:00.000Z' ], [ 'braids/0009-copy', '2026-11-15T10:00:00.000Z' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
