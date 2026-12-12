@@ -39,13 +39,13 @@ Expected size: about 350 lines in 8 files.
 
 - [ ] `clean`'s dry run on this repository answers in under 1 s; the writing commands' read part in under 1 s
   Proof: 0152/A's benchmark, before and after, after an A/A run; for the writing commands, the time up to their first write (or with a local bare remote), stated in report.md.
-- [ ] Same writes and output
+- [x] Same writes and output
   Proof: each writing command run old and new on two copies of the fixture: identical output and identical resulting commits (trees and messages); `clean --dry-run` output identical on this repository.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan

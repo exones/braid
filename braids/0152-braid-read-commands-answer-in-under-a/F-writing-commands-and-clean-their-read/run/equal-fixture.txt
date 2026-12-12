@@ -1,0 +1,11 @@
+identical: note  (note --idea an idea about timing)  exit 0/0, refs changed 2 local + 1 remote (old) against 2 + 1 (new)
+  stdout: "Noted idea 2026-12-12-hmyu (pushed to origin/braid-inbox, dfb5b9e)\n"
+identical: ask  (ask 0150 what now --kind question --context the context line)  exit 0/0, refs changed 2 local + 1 remote (old) against 2 + 1 (new)
+  stdout: "noisy-bucket-hmyu 0150: question request opened: what now\ncontext stored (16 characters)\nblocks 0150/A, 0150/B, 0150/C, 0150/D, 0150/E, 0150/F · decide\n"
+identical: answer  (answer bumpy-rabbit-1vtb yes --from user)  exit 0/0, refs changed 2 local + 1 remote (old) against 2 + 1 (new)
+  stdout: "bumpy-rabbit-1vtb 0150: answered by the user: yes\n"
+identical: forward  (forward 0100)  exit 0/0, refs changed 2 local + 1 remote (old) against 2 + 1 (new)
+  stdout: "0100: question request forwarded to the user\n"
+identical (output and exit code; this scenario writes no ref: a launch only prints what the coordinator sends to T3): launch  (launch 0433 --role worker)  exit 0/0, refs changed 0 local + 0 remote (old) against 0 + 0 (new)
+  stdout: "{\n  \"role\": \"implementation\",\n  \"isolation\": \"worktree\",\n  \"mode\": \"async\",\n  \"title\": \"💻 origin 0433 worker: proof merge keeps gate\",\n  \"target\": {\n    \"provi"
+planted difference caught (ask with "what later" against "what now")

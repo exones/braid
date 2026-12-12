@@ -1,0 +1,1777 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-12T12:25:56.533Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpus": 24,
+    "node": "v26.13.0",
+    "git": "git version 2.55.0.windows.3"
+  },
+  "builds": {
+    "A": "C:\\Users\\exon\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA\\dist\\cli.js",
+    "A2": "C:\\Users\\exon\\AppData\\Local\\Temp\\claude\\aa489015502d6d2e\\d20676bf-9110-4d0d-acec-ef7ecd25c745\\scratchpad\\baseA2\\dist\\cli.js",
+    "B": "C:\\worktrees\\agento\\t3-4a24f8e4-b7ab10dc7a9c19f3\\dist\\cli.js"
+  },
+  "settings": {
+    "runs": 7,
+    "warmup": 1,
+    "braid": "0150",
+    "threshold": 0.1,
+    "bound": 0.05
+  },
+  "readiness": {
+    "start": {
+      "cpuBusyPct": 9,
+      "processes": {
+        "codex": 2,
+        "node": 8,
+        "claude": 9
+      },
+      "freeDiskGb": 336
+    },
+    "rounds": [
+      {
+        "round": 0,
+        "counted": false,
+        "cpuBusyPct": 16
+      },
+      {
+        "round": 1,
+        "counted": true,
+        "cpuBusyPct": 14
+      },
+      {
+        "round": 2,
+        "counted": true,
+        "cpuBusyPct": 27
+      },
+      {
+        "round": 3,
+        "counted": true,
+        "cpuBusyPct": 57
+      },
+      {
+        "round": 4,
+        "counted": true,
+        "cpuBusyPct": 13
+      },
+      {
+        "round": 5,
+        "counted": true,
+        "cpuBusyPct": 10
+      },
+      {
+        "round": 6,
+        "counted": true,
+        "cpuBusyPct": 6
+      },
+      {
+        "round": 7,
+        "counted": true,
+        "cpuBusyPct": 21
+      }
+    ],
+    "end": {
+      "cpuBusyPct": 21,
+      "processes": {
+        "codex": 2,
+        "node": 9,
+        "claude": 10
+      }
+    }
+  },
+  "order": [
+    {
+      "round": 0,
+      "scenario": "note",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "scenario": "ask",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "scenario": "answer",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 0,
+      "scenario": "forward",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "note",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "ask",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "answer",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "scenario": "forward",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "note",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "ask",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "answer",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "scenario": "forward",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "note",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "ask",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "answer",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "scenario": "forward",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "note",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "ask",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "answer",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "scenario": "forward",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "note",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "ask",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "answer",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 5,
+      "scenario": "forward",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "scenario": "note",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 6,
+      "scenario": "ask",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 6,
+      "scenario": "answer",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 6,
+      "scenario": "forward",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 7,
+      "scenario": "note",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 7,
+      "scenario": "ask",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 7,
+      "scenario": "answer",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 7,
+      "scenario": "forward",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    }
+  ],
+  "scenarios": {
+    "note": {
+      "args": [
+        "note",
+        "--idea",
+        "an idea about timing"
+      ],
+      "runs": {
+        "A": [
+          {
+            "ms": 1153,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 480,
+            "networkMs": 171,
+            "localMs": 309,
+            "before": 6,
+            "wrote": true,
+            "trace": [
+              "git fetch --quiet --no-tags\t78",
+              "end git fetch --quiet\t249",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-inbox\t250",
+              "git ls-tree -r -z\t297",
+              "git var GIT_AUTHOR_IDENT\t346",
+              "git var GIT_COMMITTER_IDENT\t389",
+              "git config --get i18n.commitEncoding\t437",
+              "git fast-import --quiet\t480",
+              "git push --porcelain origin\t581",
+              "end git push --porcelain\t1023",
+              "git update-ref -m braid braid-inbox\t1023"
+            ]
+          },
+          {
+            "ms": 1232,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 483,
+            "networkMs": 152,
+            "localMs": 331,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1127,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 448,
+            "networkMs": 155,
+            "localMs": 293,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1750,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 760,
+            "networkMs": 195,
+            "localMs": 565,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1171,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 479,
+            "networkMs": 161,
+            "localMs": 318,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1412,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 613,
+            "networkMs": 156,
+            "localMs": 457,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1811,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 696,
+            "networkMs": 187,
+            "localMs": 509,
+            "before": 6,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 1242,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 694,
+            "networkMs": 380,
+            "localMs": 314,
+            "before": 6,
+            "wrote": true,
+            "trace": [
+              "git fetch --quiet --no-tags\t72",
+              "end git fetch --quiet\t452",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-inbox\t453",
+              "git ls-tree -r -z\t501",
+              "git var GIT_AUTHOR_IDENT\t554",
+              "git var GIT_COMMITTER_IDENT\t603",
+              "git config --get i18n.commitEncoding\t649",
+              "git fast-import --quiet\t694",
+              "git push --porcelain origin\t808",
+              "end git push --porcelain\t1120",
+              "git update-ref -m braid braid-inbox\t1121"
+            ]
+          },
+          {
+            "ms": 1907,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 1016,
+            "networkMs": 634,
+            "localMs": 382,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 2018,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 748,
+            "networkMs": 305,
+            "localMs": 443,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1153,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 653,
+            "networkMs": 153,
+            "localMs": 500,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1888,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 1334,
+            "networkMs": 552,
+            "localMs": 782,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 2147,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 769,
+            "networkMs": 320,
+            "localMs": 449,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 1256,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 527,
+            "networkMs": 186,
+            "localMs": 341,
+            "before": 6,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 1091,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 375,
+            "networkMs": 158,
+            "localMs": 217,
+            "before": 4,
+            "wrote": true,
+            "trace": [
+              "git fetch --quiet --no-tags\t71",
+              "end git fetch --quiet\t229",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-inbox\t230",
+              "git ls-tree -r -z\t277",
+              "git var -l\t330",
+              "git fast-import --quiet\t375",
+              "git push --porcelain origin\t480",
+              "end git push --porcelain\t968",
+              "git update-ref -m braid braid-inbox\t968"
+            ]
+          },
+          {
+            "ms": 944,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 393,
+            "networkMs": 161,
+            "localMs": 232,
+            "before": 4,
+            "wrote": true
+          },
+          {
+            "ms": 1254,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 588,
+            "networkMs": 168,
+            "localMs": 420,
+            "before": 4,
+            "wrote": true
+          },
+          {
+            "ms": 1923,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 870,
+            "networkMs": 326,
+            "localMs": 544,
+            "before": 4,
+            "wrote": true
+          },
+          {
+            "ms": 1130,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 396,
+            "networkMs": 171,
+            "localMs": 225,
+            "before": 4,
+            "wrote": true
+          },
+          {
+            "ms": 1126,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 510,
+            "networkMs": 299,
+            "localMs": 211,
+            "before": 4,
+            "wrote": true
+          },
+          {
+            "ms": 1247,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 570,
+            "networkMs": 325,
+            "localMs": 245,
+            "before": 4,
+            "wrote": true
+          }
+        ]
+      },
+      "warmups": {
+        "A": [
+          {
+            "ms": 1275,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 599,
+            "networkMs": 291,
+            "localMs": 308,
+            "before": 6,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 1281,
+            "code": 0,
+            "git": 9,
+            "gh": 0,
+            "readMs": 576,
+            "networkMs": 237,
+            "localMs": 339,
+            "before": 6,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 1023,
+            "code": 0,
+            "git": 7,
+            "gh": 0,
+            "readMs": 355,
+            "networkMs": 145,
+            "localMs": 210,
+            "before": 4,
+            "wrote": true
+          }
+        ]
+      }
+    },
+    "ask": {
+      "args": [
+        "ask",
+        "0150",
+        "what now",
+        "--kind",
+        "question",
+        "--context",
+        "the context line"
+      ],
+      "runs": {
+        "A": [
+          {
+            "ms": 4126,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1709,
+            "networkMs": 316,
+            "localMs": 1393,
+            "before": 12,
+            "wrote": true,
+            "trace": [
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/0150-*\t496",
+              "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82 --format=%(objectname)\t544",
+              "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf --format=%(objectname)\t592",
+              "git diff-tree --stdin -r\t639",
+              "git cat-file --batch\t802",
+              "git fetch --quiet --no-tags\t906",
+              "end git fetch --quiet\t1222",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t1223",
+              "git ls-tree -r -z\t1272",
+              "git cat-file --batch\t1318",
+              "git var GIT_AUTHOR_IDENT\t1419",
+              "git var GIT_COMMITTER_IDENT\t1465",
+              "git config --get i18n.commitEncoding\t1661",
+              "git fast-import --quiet\t1709",
+              "git push --porcelain origin\t1812",
+              "end git push --porcelain\t2288",
+              "git update-ref -m braid braid-requests\t2288",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t2338",
+              "git ls-tree -r -z\t2385",
+              "git cat-file --batch\t2588",
+              "gh pr list --state\t2675",
+              "end gh pr list\t2735",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t2736",
+              "git ls-tree -r -z\t2782",
+              "git cat-file --batch\t2983",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/\t3446",
+              "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82 --format=%(objectname)\t3496",
+              "git diff-tree --stdin -r\t3545",
+              "git cat-file --batch\t3937",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/plan/\t3988"
+            ]
+          },
+          {
+            "ms": 4011,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1758,
+            "networkMs": 151,
+            "localMs": 1607,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 4490,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 2693,
+            "networkMs": 488,
+            "localMs": 2205,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 4079,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1623,
+            "networkMs": 317,
+            "localMs": 1306,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 4885,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1981,
+            "networkMs": 148,
+            "localMs": 1833,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 3679,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1562,
+            "networkMs": 170,
+            "localMs": 1392,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 3312,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1375,
+            "networkMs": 156,
+            "localMs": 1219,
+            "before": 12,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 4185,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 2384,
+            "networkMs": 621,
+            "localMs": 1763,
+            "before": 12,
+            "wrote": true,
+            "trace": [
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/0150-*\t520",
+              "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82 --format=%(objectname)\t738",
+              "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf --format=%(objectname)\t791",
+              "git diff-tree --stdin -r\t1015",
+              "git cat-file --batch\t1193",
+              "git fetch --quiet --no-tags\t1405",
+              "end git fetch --quiet\t2026",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t2027",
+              "git ls-tree -r -z\t2084",
+              "git cat-file --batch\t2140",
+              "git var GIT_AUTHOR_IDENT\t2245",
+              "git var GIT_COMMITTER_IDENT\t2292",
+              "git config --get i18n.commitEncoding\t2341",
+              "git fast-import --quiet\t2384",
+              "git push --porcelain origin\t2489",
+              "end git push --porcelain\t2793",
+              "git update-ref -m braid braid-requests\t2794",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t2851",
+              "git ls-tree -r -z\t2901",
+              "git cat-file --batch\t2955",
+              "gh pr list --state\t3062",
+              "end gh pr list\t3124",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t3125",
+              "git ls-tree -r -z\t3168",
+              "git cat-file --batch\t3221",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/\t3707",
+              "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82 --format=%(objectname)\t3757",
+              "git diff-tree --stdin -r\t3808",
+              "git cat-file --batch\t3987",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/plan/\t4040"
+            ]
+          },
+          {
+            "ms": 5101,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1961,
+            "networkMs": 353,
+            "localMs": 1608,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 3951,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1548,
+            "networkMs": 290,
+            "localMs": 1258,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 4803,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1725,
+            "networkMs": 302,
+            "localMs": 1423,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 3836,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1622,
+            "networkMs": 352,
+            "localMs": 1270,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 4346,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1791,
+            "networkMs": 296,
+            "localMs": 1495,
+            "before": 12,
+            "wrote": true
+          },
+          {
+            "ms": 3606,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1577,
+            "networkMs": 173,
+            "localMs": 1404,
+            "before": 12,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 1931,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 727,
+            "networkMs": 160,
+            "localMs": 567,
+            "before": 6,
+            "wrote": true,
+            "trace": [
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/0150-*\t252",
+              "git fetch --quiet --no-tags\t317",
+              "end git fetch --quiet\t477",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t478",
+              "git ls-tree -r -z\t526",
+              "git cat-file --batch\t578",
+              "git var -l\t680",
+              "git fast-import --quiet\t727",
+              "git push --porcelain origin\t829",
+              "end git push --porcelain\t1132",
+              "git update-ref -m braid braid-requests\t1132",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t1193",
+              "git ls-tree -r -z\t1244",
+              "git cat-file --batch\t1304",
+              "gh pr list --state\t1361",
+              "end gh pr list\t1432",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/\t1452",
+              "git diff-tree --stdin -r\t1505",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/plan/\t1693"
+            ]
+          },
+          {
+            "ms": 2166,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 701,
+            "networkMs": 160,
+            "localMs": 541,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 2367,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 828,
+            "networkMs": 303,
+            "localMs": 525,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 2457,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 1316,
+            "networkMs": 512,
+            "localMs": 804,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 2305,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 794,
+            "networkMs": 164,
+            "localMs": 630,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 3313,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 1114,
+            "networkMs": 163,
+            "localMs": 951,
+            "before": 6,
+            "wrote": true
+          },
+          {
+            "ms": 2249,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 880,
+            "networkMs": 160,
+            "localMs": 720,
+            "before": 6,
+            "wrote": true
+          }
+        ]
+      },
+      "warmups": {
+        "A": [
+          {
+            "ms": 4310,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1866,
+            "networkMs": 176,
+            "localMs": 1690,
+            "before": 12,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 3453,
+            "code": 0,
+            "git": 26,
+            "gh": 1,
+            "readMs": 1485,
+            "networkMs": 158,
+            "localMs": 1327,
+            "before": 12,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 2845,
+            "code": 0,
+            "git": 15,
+            "gh": 1,
+            "readMs": 1059,
+            "networkMs": 329,
+            "localMs": 730,
+            "before": 6,
+            "wrote": true
+          }
+        ]
+      }
+    },
+    "answer": {
+      "args": [
+        "answer",
+        "bumpy-rabbit-1vtb",
+        "yes",
+        "--from",
+        "user"
+      ],
+      "runs": {
+        "A": [
+          {
+            "ms": 1962,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1445,
+            "networkMs": 458,
+            "localMs": 987,
+            "before": 16,
+            "wrote": true,
+            "trace": [
+              "git ls-remote --exit-code origin\t117",
+              "end git ls-remote --exit-code\t238",
+              "git fetch --quiet --no-tags\t239",
+              "end git fetch --quiet\t420",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t420",
+              "git ls-tree -r -z\t466",
+              "git cat-file --batch\t517",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t626",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t672",
+              "git ls-tree -r -z\t715",
+              "git cat-file --batch\t763",
+              "git fetch --quiet --no-tags\t856",
+              "end git fetch --quiet\t1012",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t1012",
+              "git ls-tree -r -z\t1058",
+              "git cat-file blob 18b9456ec75a47b8690a2c41d0176d55de5ba43b\t1109",
+              "git var GIT_AUTHOR_IDENT\t1156",
+              "git var GIT_COMMITTER_IDENT\t1358",
+              "git config --get i18n.commitEncoding\t1402",
+              "git fast-import --quiet\t1445",
+              "git push --porcelain origin\t1544",
+              "end git push --porcelain\t1841",
+              "git update-ref -m braid braid-requests\t1841"
+            ]
+          },
+          {
+            "ms": 2096,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1415,
+            "networkMs": 432,
+            "localMs": 983,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 4127,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 2884,
+            "networkMs": 948,
+            "localMs": 1936,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 1990,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1448,
+            "networkMs": 433,
+            "localMs": 1015,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 3469,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 2155,
+            "networkMs": 832,
+            "localMs": 1323,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 2060,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1431,
+            "networkMs": 596,
+            "localMs": 835,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 2222,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1478,
+            "networkMs": 600,
+            "localMs": 878,
+            "before": 16,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 3098,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 2554,
+            "networkMs": 1221,
+            "localMs": 1333,
+            "before": 16,
+            "wrote": true,
+            "trace": [
+              "git ls-remote --exit-code origin\t119",
+              "end git ls-remote --exit-code\t234",
+              "git fetch --quiet --no-tags\t235",
+              "end git fetch --quiet\t578",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t579",
+              "git ls-tree -r -z\t624",
+              "git cat-file --batch\t838",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t940",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t1136",
+              "git ls-tree -r -z\t1180",
+              "git cat-file --batch\t1407",
+              "git fetch --quiet --no-tags\t1511",
+              "end git fetch --quiet\t2274",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t2275",
+              "git ls-tree -r -z\t2320",
+              "git cat-file blob 18b9456ec75a47b8690a2c41d0176d55de5ba43b\t2369",
+              "git var GIT_AUTHOR_IDENT\t2416",
+              "git var GIT_COMMITTER_IDENT\t2463",
+              "git config --get i18n.commitEncoding\t2508",
+              "git fast-import --quiet\t2554",
+              "git push --porcelain origin\t2666",
+              "end git push --porcelain\t2968",
+              "git update-ref -m braid braid-requests\t2968"
+            ]
+          },
+          {
+            "ms": 2222,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1389,
+            "networkMs": 576,
+            "localMs": 813,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 1997,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1468,
+            "networkMs": 450,
+            "localMs": 1018,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 3176,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 2669,
+            "networkMs": 1006,
+            "localMs": 1663,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 2426,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1751,
+            "networkMs": 533,
+            "localMs": 1218,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 2994,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 2373,
+            "networkMs": 872,
+            "localMs": 1501,
+            "before": 16,
+            "wrote": true
+          },
+          {
+            "ms": 2000,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 1473,
+            "networkMs": 456,
+            "localMs": 1017,
+            "before": 16,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 2375,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 1877,
+            "networkMs": 1095,
+            "localMs": 782,
+            "before": 7,
+            "wrote": true,
+            "trace": [
+              "git fetch --quiet --no-tags\t108",
+              "end git fetch --quiet\t591",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t591",
+              "git ls-tree -r -z\t791",
+              "git fetch --quiet --no-tags\t1118",
+              "end git fetch --quiet\t1730",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t1731",
+              "git cat-file blob 18b9456ec75a47b8690a2c41d0176d55de5ba43b\t1780",
+              "git var -l\t1829",
+              "git fast-import --quiet\t1877",
+              "git push --porcelain origin\t1979",
+              "end git push --porcelain\t2259",
+              "git update-ref -m braid braid-requests\t2259"
+            ]
+          },
+          {
+            "ms": 2664,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 2145,
+            "networkMs": 1070,
+            "localMs": 1075,
+            "before": 7,
+            "wrote": true
+          },
+          {
+            "ms": 1570,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 751,
+            "networkMs": 355,
+            "localMs": 396,
+            "before": 7,
+            "wrote": true
+          },
+          {
+            "ms": 2499,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 1185,
+            "networkMs": 458,
+            "localMs": 727,
+            "before": 7,
+            "wrote": true
+          },
+          {
+            "ms": 2848,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 1404,
+            "networkMs": 656,
+            "localMs": 748,
+            "before": 7,
+            "wrote": true
+          },
+          {
+            "ms": 1866,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 797,
+            "networkMs": 444,
+            "localMs": 353,
+            "before": 7,
+            "wrote": true
+          },
+          {
+            "ms": 1406,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 848,
+            "networkMs": 460,
+            "localMs": 388,
+            "before": 7,
+            "wrote": true
+          }
+        ]
+      },
+      "warmups": {
+        "A": [
+          {
+            "ms": 3510,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 2675,
+            "networkMs": 1345,
+            "localMs": 1330,
+            "before": 16,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 3779,
+            "code": 0,
+            "git": 19,
+            "gh": 0,
+            "readMs": 3193,
+            "networkMs": 1061,
+            "localMs": 2132,
+            "before": 16,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 1414,
+            "code": 0,
+            "git": 10,
+            "gh": 0,
+            "readMs": 751,
+            "networkMs": 339,
+            "localMs": 412,
+            "before": 7,
+            "wrote": true
+          }
+        ]
+      }
+    },
+    "forward": {
+      "args": [
+        "forward",
+        "0100"
+      ],
+      "runs": {
+        "A": [
+          {
+            "ms": 3267,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 2734,
+            "networkMs": 1227,
+            "localMs": 1507,
+            "before": 13,
+            "wrote": true,
+            "trace": [
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/0100-*\t537",
+              "git ls-remote --exit-code origin\t596",
+              "end git ls-remote --exit-code\t1000",
+              "git fetch --quiet --no-tags\t1000",
+              "end git fetch --quiet\t1638",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t1639",
+              "git ls-tree -r -z\t1739",
+              "git cat-file --batch\t1837",
+              "git fetch --quiet --no-tags\t2049",
+              "end git fetch --quiet\t2234",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t2235",
+              "git ls-tree -r -z\t2290",
+              "git cat-file --batch\t2344",
+              "git var GIT_AUTHOR_IDENT\t2456",
+              "git var GIT_COMMITTER_IDENT\t2506",
+              "git config --get i18n.commitEncoding\t2551",
+              "git fast-import --quiet\t2734",
+              "git push --porcelain origin\t2840",
+              "end git push --porcelain\t3135",
+              "git update-ref -m braid braid-requests\t3136"
+            ]
+          },
+          {
+            "ms": 2294,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1790,
+            "networkMs": 584,
+            "localMs": 1206,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 3367,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 2618,
+            "networkMs": 1290,
+            "localMs": 1328,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2715,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 2000,
+            "networkMs": 443,
+            "localMs": 1557,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2306,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1654,
+            "networkMs": 601,
+            "localMs": 1053,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 3416,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 2621,
+            "networkMs": 1004,
+            "localMs": 1617,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2396,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1661,
+            "networkMs": 429,
+            "localMs": 1232,
+            "before": 13,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 2296,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1756,
+            "networkMs": 478,
+            "localMs": 1278,
+            "before": 13,
+            "wrote": true,
+            "trace": [
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/0100-*\t487",
+              "git ls-remote --exit-code origin\t541",
+              "end git ls-remote --exit-code\t667",
+              "git fetch --quiet --no-tags\t668",
+              "end git fetch --quiet\t849",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t850",
+              "git ls-tree -r -z\t898",
+              "git cat-file --batch\t952",
+              "git fetch --quiet --no-tags\t1068",
+              "end git fetch --quiet\t1239",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t1240",
+              "git ls-tree -r -z\t1290",
+              "git cat-file --batch\t1345",
+              "git var GIT_AUTHOR_IDENT\t1606",
+              "git var GIT_COMMITTER_IDENT\t1653",
+              "git config --get i18n.commitEncoding\t1710",
+              "git fast-import --quiet\t1756",
+              "git push --porcelain origin\t1869",
+              "end git push --porcelain\t2173",
+              "git update-ref -m braid braid-requests\t2174"
+            ]
+          },
+          {
+            "ms": 2133,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1642,
+            "networkMs": 426,
+            "localMs": 1216,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2363,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1811,
+            "networkMs": 449,
+            "localMs": 1362,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2234,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1726,
+            "networkMs": 609,
+            "localMs": 1117,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2818,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1832,
+            "networkMs": 587,
+            "localMs": 1245,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2846,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 2071,
+            "networkMs": 603,
+            "localMs": 1468,
+            "before": 13,
+            "wrote": true
+          },
+          {
+            "ms": 2375,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1687,
+            "networkMs": 441,
+            "localMs": 1246,
+            "before": 13,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 3002,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 2093,
+            "networkMs": 1212,
+            "localMs": 881,
+            "before": 8,
+            "wrote": true,
+            "trace": [
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree) refs/heads/braid/0100-*\t293",
+              "git fetch --quiet --no-tags\t517",
+              "end git fetch --quiet\t1536",
+              "git for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests\t1537",
+              "git ls-tree -r -z\t1597",
+              "git fetch --quiet --no-tags\t1690",
+              "end git fetch --quiet\t1883",
+              "git for-each-ref --format=%(refname)%00%(objectname)%00%(worktreepath) refs/heads/braid-requests\t1884",
+              "git cat-file --batch\t1939",
+              "git var -l\t2046",
+              "git fast-import --quiet\t2093",
+              "git push --porcelain origin\t2201",
+              "end git push --porcelain\t2663",
+              "git update-ref -m braid braid-requests\t2664"
+            ]
+          },
+          {
+            "ms": 2438,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 1614,
+            "networkMs": 340,
+            "localMs": 1274,
+            "before": 8,
+            "wrote": true
+          },
+          {
+            "ms": 1527,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 996,
+            "networkMs": 345,
+            "localMs": 651,
+            "before": 8,
+            "wrote": true
+          },
+          {
+            "ms": 2619,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 1786,
+            "networkMs": 376,
+            "localMs": 1410,
+            "before": 8,
+            "wrote": true
+          },
+          {
+            "ms": 2530,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 1424,
+            "networkMs": 631,
+            "localMs": 793,
+            "before": 8,
+            "wrote": true
+          },
+          {
+            "ms": 1837,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 1007,
+            "networkMs": 360,
+            "localMs": 647,
+            "before": 8,
+            "wrote": true
+          },
+          {
+            "ms": 2308,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 1308,
+            "networkMs": 502,
+            "localMs": 806,
+            "before": 8,
+            "wrote": true
+          }
+        ]
+      },
+      "warmups": {
+        "A": [
+          {
+            "ms": 2236,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1669,
+            "networkMs": 432,
+            "localMs": 1237,
+            "before": 13,
+            "wrote": true
+          }
+        ],
+        "A2": [
+          {
+            "ms": 2450,
+            "code": 0,
+            "git": 16,
+            "gh": 0,
+            "readMs": 1901,
+            "networkMs": 599,
+            "localMs": 1302,
+            "before": 13,
+            "wrote": true
+          }
+        ],
+        "B": [
+          {
+            "ms": 1907,
+            "code": 0,
+            "git": 11,
+            "gh": 0,
+            "readMs": 1224,
+            "networkMs": 514,
+            "localMs": 710,
+            "before": 8,
+            "wrote": true
+          }
+        ]
+      }
+    }
+  },
+  "finishedAt": "2026-12-12T12:37:59.699Z"
+}
