@@ -24,6 +24,25 @@
       "at": "2026-12-12T20:28:34.869Z",
       "by": "pm",
       "text": "live check passed (big-project dry run 1233 s → 365 s) · merge PR #555 at c61e2903"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T20:34:04.622Z",
+      "by": "user",
+      "text": "Merge #555 at c61e2903 (the user, in chat); the PM merges."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T20:34:04.623Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T20:34:04.623Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
