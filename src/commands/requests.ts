@@ -444,7 +444,7 @@ function statused(root: string, prs: ReadonlyMap<string, PullRequest> = new Map(
 }
 
 /** What a request unblocks and its act word on one line: `blocks 0072/B, 0072/C · decide`, or just `decide` when nothing waits on it; a wait: `waits for 0077`. */
-function unblockLine(r: Pick<Request, "code" | "id" | "kind" | "to" | "doneWhen">, requests: readonly Request[], braids: readonly Braid[]): string {
+function unblockLine(r: Pick<Request, "code" | "id" | "kind" | "to" | "doneWhen" | "key">, requests: readonly Request[], braids: readonly Braid[]): string {
   const blocked = unblocksOf(r, braids, requests);
   return `${blocked.length === 0 ? "" : `blocks ${blocked.join(", ")} · `}${actWord(r, new Date())}`;
 }

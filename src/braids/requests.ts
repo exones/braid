@@ -554,6 +554,24 @@ export const acknowledgeEnding = (): Ending => ({ state: "answered", who: "user"
 const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at: e.at ?? at, by: e.who, ...(e.text === undefined ? {} : { text: e.text }), ...(e.reason === undefined ? {} : { reason: e.reason }) });
 
 /**
+ * Replaces the context of the open request `code` in place (its code, handle and events stay): the cleanup request's list changed, the request did not.
+ * Nothing open under that code: no write.
+ */
+export function setContext(root: string, code: string, context: string): { readonly found: boolean; readonly warning: string | null } {
+  if (!loadRequests(root).some((r) => r.code === code)) {
+    return { found: false, warning: null };
+  }
+  const result = writeRecord(root, (view) => {
+    const files = new Map<string, string>();
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && x.code === code)) {
+      files.set(pathOf(code), serialise({ ...r, context }));
+    }
+    return { files, message: `docs(requests): ${code} context updated` };
+  });
+  return { found: result.commit !== null, warning: result.warning };
+}
+
+/**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
  * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep` holds
  * true for stays open (`start` and `accept` keep those that are `awaited`).
@@ -980,9 +998,13 @@ export interface BraidFacts {
  * strands not Done (a story: the braid itself); plus every other braid with an open wait on the request's braid
  * (`to` its number, or `--done-when braid:<number>`) that isn't Done. A programme request has no item; a `look` unblocks nothing. Sorted, no duplicates.
  */
-export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly kind?: Kind }, braids: readonly BraidFacts[], requests: readonly Pick<Request, "code" | "id" | "to" | "doneWhen" | "state">[]): string[] {
+export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly kind?: Kind; readonly key?: string | undefined }, braids: readonly BraidFacts[], requests: readonly Pick<Request, "code" | "id" | "to" | "doneWhen" | "state">[]): string[] {
   // A look request or an FYI blocks nothing.
   if (request.kind === "look") {
+    return [];
+  }
+  // The cleanup request (`braid clean`) sits on a braid for the board's sake only; it holds up no work.
+  if (request.kind === "action" && request.key === "cleanup") {
     return [];
   }
   const items = new Map<string, { status: string; dependencies: readonly string[] }>();
