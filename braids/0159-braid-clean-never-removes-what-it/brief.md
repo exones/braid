@@ -1,0 +1,54 @@
+---
+id: '0159'
+title: "braid clean never removes what it shouldn't, and is fast in a big project"
+status: To Do
+labels: ["kind:goal"]
+dependencies: []
+related: ['0155', '0154', '0152', '0085', '0081', '0158']
+delivery: epic
+autonomy: free
+---
+
+## Goal
+
+`braid clean` deletes folders and branches, so it must never remove anything that still holds work or belongs to another thread, and every folder it keeps must say why. It must also be quick in a big project (about 90 worktrees): the whole-project dry run in 10–20 s and `braid clean <id>` in a few seconds, never silent for long. This is group A of the leftover sweep the user chose (request crunchy-button-ml2m, answer A). Read each leftover in full with `braid inbox`; re-check each on main first and say in the report which were already fixed.
+
+Safety (the leftovers that matter most):
+- 2026-11-26-wap4, 2026-11-26-9ufl, 2026-11-26-kw5d: a record whose folder is the parent's or the coordinator's checkout (an old review record, or `braid review` run for a shared researcher) can be removed when T3 has forgotten the child or the thread is idle. Never remove a folder that is the main checkout, another record's folder, or a worktree T3 lists for any thread; refuse such a record when it is written.
+- 2026-12-12-xv4b: the compare-and-delete of a branch must not delete a branch checked out in a worktree; plus its test gaps.
+- 2026-12-09-qaam: a local tag in a submodule pointing at a commit on no remote is lost with the worktree; keep the folder.
+- 2026-12-11-vui4: the dry run says "would remove" a t3-create-locked folder that `--yes` keeps when T3 can't be read; and that folder lands in the user's cleanup request with a T3-lock reason instead of "retry later".
+- 2026-12-11-vwss, 2026-12-09-u4a8, 2026-12-09-py2b: cleanup-request race, refresh/withdraw edge cases, the docs on what counts as the same list, an older build's request.
+- 2026-11-25-7uiu: a subagent worker's item branch stays until the strand is named.
+- 2026-12-10-hnu4: `braid clean <id>` drops the skip lines, so an unreadable folder of that braid is left out silently.
+- 2026-12-05-c562: finished `plan-*` and `pm-*` worktrees are never swept.
+- 2026-12-09-zdvr (test failureReason through a real forced failure), 2026-12-09-q0iv (one shared maxBuffer constant for git readers).
+
+Speed and feedback:
+- 2026-12-12-ushq: check worktrees in parallel (a bounded pool of async git calls) toward a 10–20 s whole-project dry run in a big project, and an item-only read for `braid clean <id>`.
+- 2026-12-12-ivmg: print progress for the read before the worktree checks (T3, GitHub, worktree list) and during `accept --merge`'s mergeability wait.
+
+## Already decided
+
+- When in doubt, keep the folder and say why; a false keep is cheap, a false removal is not.
+- Order: safety strands before speed strands; the speed work must not change any keep/remove decision (show the same dry-run output before and after on a big-project copy).
+- The everix project is the big-project reference for timing, dry runs only (no `--yes` there, nothing written); its checkout is read-only. Fixtures for `--yes`.
+- Cleanup-request text stays scrubbed of local paths; 0158 is fixing the scrub at the same time in src/braids/cleanup-request.ts, so merge main often and coordinate through the PM if both touch the same lines.
+- Don't change the skills, AGENTS.md or BRAID.md.
+
+## Completion
+
+- [ ] No safety leftover above can lose work.
+  Proof: a regression test per leftover (wap4/9ufl/kw5d, xv4b, qaam, vui4, 7uiu, hnu4) that fails on main and passes here; report.md maps handle → test.
+- [ ] Cleanup-request edge cases are settled and documented.
+  Proof: tests for vwss/u4a8/py2b cases; docs/cli.md says what counts as the same list.
+- [ ] Finished plan-* and pm-* worktrees are swept when safe.
+  Proof: fixture test; a live one is kept.
+- [ ] Whole-project dry run in a big project in 10–20 s; `braid clean <id>` in a few seconds; no silent stretch over ~5 s.
+  Proof: timings on the big-project reference (median of 3, machine load noted, main vs this braid alternated), and identical keep/remove decisions to main.
+- [ ] zdvr and q0iv done.
+  Proof: the test and the shared constant.
+
+## Autonomy
+
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward: always ask. architecture, dependency and scope: ask when expensive to reverse (the platform or technology, the form of the product, a contract with another braid); scope: also ask for any change to the goal or the Completion boxes, except impact boxes, which the PM decides; otherwise decide and log it. Before merging a story or the final PR into main, send the PM the PR and its head, and merge only on the PM's go.
