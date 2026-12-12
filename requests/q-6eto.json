@@ -12,12 +12,19 @@
   "doneWhen": "pr:556",
   "pr": 556,
   "head": "74fccd7b9661fdd5d94085d6b203d2f5bba7eeda",
-  "eta": null,
+  "eta": "2026-12-12T19:17:02.065Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-12T18:16:15.392Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-12T18:17:02.065Z",
+      "by": "pm",
+      "text": "2026-12-12T19:17:02.065Z",
+      "reason": "PM live check of #556 running"
     }
   ]
 }
