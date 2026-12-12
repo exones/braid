@@ -47,3 +47,10 @@ Expected size: about 350 lines in 8 files.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `clean`: one read of the project for all braids (it started one per braid: 1098 git processes, 2m38s); a dry run reads GitHub, T3, T3's live list and the record fetch through the 30 s caches (`--fresh` asks now), skips the Done-date walk, and runs as a read run; `--yes` reads everything now as before. Branch-tip merge checks by one listing, ref reads from files.
+- Writing commands: run as read runs (ref memo, kept object caches), prime the working tree, one `git var -l` for the identity when it is plain, one `fetch` instead of `ls-remote` then `fetch` (J's note: done, for every fetching command).
+- Measure: a new script for writing commands (own copy of a fixture per run, first-write time from the trace, fetch and gh time taken out), A/A of two builds of 2a3627bd, interleaved; equal output and commit ids on two copies with a stopped clock and seeded random bytes.
+- Read part: time from program start to the first process that writes, minus the time of fetch and gh before it; stated per command. Local bare remote for the fetch.

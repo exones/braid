@@ -436,7 +436,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
 
   const run = opts.gh ?? runGh;
-  const w = await read(root, number, "accept", opts);
+  const w = await read(root, number, "accept", { ...opts, noDoneDates: true });
   const t = target(w, m[2] ?? null);
   // Before anything is changed: a request the user can see is never closed by an accept.
   const paused = pausedOrHeld(root, number, readPlansSync(root));

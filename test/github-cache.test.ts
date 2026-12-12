@@ -207,7 +207,8 @@ test("the commands that write or decide never read or write the cache", async ()
   await statusCommand(w.root, ["0001"], w.opts); // a test's own gh never passes an age
   assert.equal(existsSync(file), false, "a deciding command, or a read with a fake gh, left a cache file");
   // The rest (launch, clean, start, handover, answering a wait) are guarded by name: only the four read commands' modules pass an age.
-  const users = ["braids", "requests", "coordinate"].map((n) => `src/commands/${n}.ts`);
+  // `clean` asks for an age in a dry run only (0152/F): `--yes` removes things and reads GitHub now.
+  const users = ["braids", "clean", "requests", "coordinate"].map((n) => `src/commands/${n}.ts`);
   const all = readdirSync(fileURLToPath(new URL("../src", import.meta.url)), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith(".ts"))
     .map((e) => join(e.parentPath, e.name).replace(/\\/g, "/"));

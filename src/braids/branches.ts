@@ -285,6 +285,25 @@ function inHead(root: string, head: string, commit: string): boolean {
   return value;
 }
 
+const tipsIn = new Map<string, { readonly tips: ReadonlySet<string>; readonly whole: boolean }>();
+
+/**
+ * Whether `tip`, the tip of a local branch (it must be one: a commit that is no branch tip is never listed), is in the commit `head`. The
+ * first question for a `head` lists every local branch tip that is in it with one `git for-each-ref --merged` (`braid clean` asks it
+ * for hundreds of branches), which says the same as `git merge-base --is-ancestor` for each. Never kept between runs.
+ */
+export function branchTipIn(root: string, head: string, tip: string): boolean {
+  const key = `${root}\0${head}`;
+  let listed = tipsIn.get(key);
+  if (listed === undefined) {
+    const r = git(root, ["for-each-ref", `--merged=${head}`, "--format=%(objectname)", "refs/heads/"]);
+    listed = { tips: new Set(r.status === 0 ? r.stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "") : []), whole: r.status === 0 };
+    tipsIn.set(key, listed);
+  }
+  // The listing says no for a branch tip as `merge-base --is-ancestor` does; a failed listing asks alone.
+  return listed.tips.has(tip) || (!listed.whole && inHead(root, head, tip));
+}
+
 /** Whether a strand's commit is already in its braid branch's tip, so the braid branch has its copy or a newer one. */
 function inBraid(root: string, tip: string | undefined, commit: string): boolean {
   return tip !== undefined && inHead(root, tip, commit);

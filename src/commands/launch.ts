@@ -120,7 +120,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   // 2. The worker's branch; the reviewer's PR; the researcher's question. Anything missing fails before a branch is made.
   let task: string;
   if (role === "worker") {
-    const w = await read(root, number, "launch", opts.src ?? {});
+    // When each Done item was done is a history walk that nothing here shows (0152/F).
+    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true });
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
     const sha = b.commit.slice(0, 8);

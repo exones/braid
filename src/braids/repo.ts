@@ -74,6 +74,26 @@ export function commitByFiles(root: string, ref: string): string | null {
   }
 }
 
+/**
+ * Whether the files Git keeps say that `ref` (`refs/heads/x`, `refs/remotes/origin/x`) does not exist: no loose file and no line in
+ * `packed-refs`, in the usual layout (a reftable, a bare repository or `GIT_DIR` is not "absent", it is unknown: false, and the caller asks `git`).
+ */
+export function refAbsentByFiles(root: string, ref: string): boolean {
+  const dirs = gitDirsByFiles(root);
+  if (dirs === null || !ref.startsWith("refs/") || !/^refs\/[\w./-]+$/.test(ref) || ref.includes("..")) {
+    return false;
+  }
+  try {
+    if (existsSync(join(dirs.common, "reftable")) || existsSync(join(dirs.common, ref))) {
+      return false;
+    }
+    const packed = join(dirs.common, "packed-refs");
+    return !existsSync(packed) || !readFileSync(packed, "utf8").split("\n").some((line) => line.endsWith(` ${ref}`));
+  } catch {
+    return false;
+  }
+}
+
 /** The URL of `origin` from the repository's config file; null when it isn't a plain one (included files, rewrites), and the caller asks `git`. */
 export function originUrlByFiles(root: string): string | null {
   const dirs = gitDirsByFiles(root);

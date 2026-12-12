@@ -8,7 +8,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -19,6 +19,7 @@ const load = (path: string) => import(pathToFileURL(here(path)).href);
 const { makeFixture }: any = await load("../scripts/make-braid-fixture.mjs");
 const { commandsFor }: any = await load("../scripts/braid-commands.mjs");
 const { withoutT3 }: any = await load("../scripts/measure-braid.mjs");
+const { isWrite }: any = await load("../scripts/measure-braid-writes.mjs");
 const CLI = here("../dist/cli.js");
 
 /** The budget per command: how many `git` and `gh` processes it starts on the fixture, exactly. */
@@ -30,11 +31,12 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   check: { git: 0, gh: 0 },
   view: { git: 8, gh: 1 },
   autonomy: { git: 8, gh: 0 },
-  requests: { git: 11, gh: 1 },
+  requests: { git: 10, gh: 1 },
   facts: { git: 0, gh: 1 },
   status: { git: 12, gh: 1 },
   inbox: { git: 4, gh: 0 },
   list: { git: 6, gh: 1 },
+  clean: { git: 11, gh: 1 },
 };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-budget-"));
@@ -93,12 +95,12 @@ for (const command of commandsFor() as { name: string; args: string[] }[]) {
   });
 }
 
-test("a second `braid requests` within 30 s asks origin for nothing (ls-remote and fetch), and --fresh does", () => {
+test("a second `braid requests` within 30 s asks origin for nothing (a fetch), and --fresh does", () => {
   mkdirSync(join(repo, ".braid"), { recursive: true }); // a project that has state
   const network = (args: string[], warm: boolean): number => count(args, warm).lines.filter((l) => /^git (ls-remote|fetch)/.test(l)).length;
-  assert.equal(network(["requests"], false), 2, "the first read asks origin");
+  assert.equal(network(["requests"], false), 1, "the first read asks origin, with one fetch (0152/F)");
   assert.equal(network(["requests"], true), 0, "the second read fetched again");
-  assert.equal(network(["requests", "--fresh"], true), 2, "--fresh asks origin (ls-remote, fetch)");
+  assert.equal(network(["requests", "--fresh"], true), 1, "--fresh asks origin");
 });
 
 test("a read command makes no .braid folder of its own", () => {
@@ -167,3 +169,33 @@ test("without BRAID_TRACE_PROCESSES the trace writes nothing", async () => {
     else process.env["BRAID_TRACE_PROCESSES"] = saved;
   }
 });
+
+// The writing commands (0152/F): how many `git` processes each starts before its first write and in all, on a copy of the fixture with its own local `origin`.
+// Exact, like the read budgets: the commands write to the copy, never to the shared fixture.
+const WRITING: { name: string; setup: string[][]; args: string[]; before: number; total: number }[] = [
+  { name: "note", setup: [["note", "--idea", "an earlier idea"]], args: ["note", "--idea", "an idea"], before: 4, total: 7 },
+  { name: "ask", setup: [["ask", "0001", "earlier", "--kind", "question", "--context", "c"]], args: ["ask", "0001", "what now", "--kind", "question", "--context", "c"], before: 6, total: 14 },
+];
+for (const w of WRITING) {
+  test(`braid ${w.name} starts the git processes of its budget before its first write and in all`, () => {
+    const copy = join(scratch, `write-${w.name}`);
+    cpSync(join(scratch, "fixture"), copy, { recursive: true });
+    const root = join(copy, "repo");
+    spawnSync("git", ["remote", "set-url", "origin", join(copy, "origin.git")], { cwd: root });
+    mkdirSync(join(root, ".braid"), { recursive: true });
+    const who = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+    const run = (args: string[], trace?: string) => spawnSync(process.execPath, [CLI, ...args], { cwd: root, env: { ...env, ...who, ...(trace === undefined ? {} : { BRAID_TRACE_PROCESSES: trace }) }, encoding: "utf8", windowsHide: true });
+    for (const step of w.setup) {
+      const r = run(step);
+      assert.equal(r.status, 0, `set-up ${step.join(" ")}: ${r.stderr}`);
+    }
+    const file = join(scratch, `trace-write-${w.name}.txt`);
+    const r = run(w.args, file);
+    assert.equal(r.status, 0, `${w.args.join(" ")}: ${r.stderr}`);
+    const lines = readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith("git "));
+    const first = lines.findIndex((l) => isWrite(l));
+    assert.ok(first > 0, `no write found in: ${lines.join(" | ")}`);
+    assert.equal(first, w.before, `${w.name} started ${first} git processes before its first write, the budget is ${w.before}: ${lines.slice(0, first + 1).join(" | ")}`);
+    assert.equal(lines.length, w.total, `${w.name} started ${lines.length} git processes in all, the budget is ${w.total}: ${lines.join(" | ")}`);
+  });
+}

@@ -151,17 +151,17 @@ test("a branch fetched less than 30 s ago is not fetched again; --fresh and a de
   process.env["BRAID_TRACE_PROCESSES"] = trace;
   try {
     assert.equal(fetchcache.fetchBranchCached(root, spec, 30_000).state, "present");
-    assert.equal(networkStarts(trace), 2, "the first read asks origin (ls-remote, fetch)");
+    assert.equal(networkStarts(trace), 1, "the first read asks origin, with one fetch");
     assert.equal(fetchcache.fetchBranchCached(root, spec, 30_000).state, "present");
-    assert.equal(networkStarts(trace), 2, "the second, a few seconds later, asks nothing");
+    assert.equal(networkStarts(trace), 1, "the second, a few seconds later, asks nothing");
     assert.equal(fetchcache.fetchBranchCached(root, spec, 0).state, "present");
-    assert.equal(networkStarts(trace), 4, "--fresh (age 0) fetches now");
+    assert.equal(networkStarts(trace), 2, "--fresh (age 0) fetches now");
     now += 31_000;
     fetchcache.fetchBranchCached(root, spec, 30_000);
-    assert.equal(networkStarts(trace), 6, "past 30 s it fetches");
+    assert.equal(networkStarts(trace), 3, "past 30 s it fetches");
     git(root, "update-ref", "-d", "refs/remotes/origin/braid-requests");
     assert.equal(fetchcache.fetchBranchCached(root, spec, 30_000).state, "present");
-    assert.equal(networkStarts(trace), 8, "a recorded fetch whose tracking ref is gone is not trusted");
+    assert.equal(networkStarts(trace), 4, "a recorded fetch whose tracking ref is gone is not trusted");
     assert.notEqual(git(root, "rev-parse", "refs/remotes/origin/braid-requests"), "");
   } finally {
     delete process.env["BRAID_TRACE_PROCESSES"];
@@ -175,7 +175,7 @@ test("a fetch that failed (offline) or found no branch is treated as the old fet
     const missing = { ...spec, branch: "braid-nothing" };
     assert.equal(fetchcache.fetchBranchCached(root, missing, 30_000).state, "absent");
     assert.equal(fetchcache.fetchBranchCached(root, missing, 30_000).state, "absent");
-    assert.equal(networkStarts(trace), 1, "an absent branch is remembered too (one ls-remote)");
+    assert.equal(networkStarts(trace), 1, "an absent branch is remembered too (one fetch)");
     git(root, "remote", "set-url", "origin", join(remote, "nowhere"));
     assert.equal(fetchcache.fetchBranchCached(root, spec, 30_000).state, "offline");
     const before = networkStarts(trace);

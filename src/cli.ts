@@ -305,6 +305,18 @@ const READ_ONLY_COMMANDS = new Set(["list", "view", "requests", "status", "check
 /** The read commands that load every braid's brief from the working tree. */
 const PRIME_COMMANDS = new Set(["list", "view", "requests", "status", "check", "autonomy"]);
 
+/** `braid clean` without `--yes` writes nothing (0152/F): it reads like the read commands. */
+const isDryClean = (argv: readonly string[]): boolean => argv[2] === "clean" && !argv.includes("--yes");
+
+/**
+ * The writing commands whose reading comes before their writes (0152/F): a ref read stays valid until a `git` command that may write has run
+ * (`gitWrites`), and what Git says about an object id is kept between runs, so the reading part starts few processes and the first write ends the memo.
+ */
+const WRITING_COMMANDS = new Set(["note", "ask", "answer", "forward", "launch", "accept"]);
+
+/** Those of them that load the braids of the working tree (`ask`, `forward`, `launch`, `accept` look the item up); `note` and `answer` read none. */
+const PRIME_WRITING = new Set(["ask", "forward", "launch", "accept"]);
+
 /** Reads `braids/` of the project that holds `cwd` ahead; a folder that isn't a project is left to the command to refuse. */
 async function primeFor(cwd: string): Promise<void> {
   try {
@@ -316,7 +328,7 @@ async function primeFor(cwd: string): Promise<void> {
 }
 
 /** The read commands that may use GitHub answers up to 30 s old; `--fresh` makes them read GitHub now (0152/E). */
-const FRESH_COMMANDS = new Set(["list", "view", "requests", "status"]);
+const FRESH_COMMANDS = new Set(["list", "view", "requests", "status", "clean"]);
 
 /** Takes `--fresh` off a read command's arguments and turns the short GitHub cache off for this run. */
 async function takeFresh(argv: readonly string[]): Promise<readonly string[]> {
@@ -705,11 +717,11 @@ async function main(argv: readonly string[]): Promise<void> {
 if (import.meta.main) {
   try {
     // A command that only reads may keep a ref read for the rest of the run (0152/I).
-    if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "")) {
+    if (READ_ONLY_COMMANDS.has(process.argv[2] ?? "") || WRITING_COMMANDS.has(process.argv[2] ?? "") || isDryClean(process.argv)) {
       (await import("./braids/gitio.js")).setReadRun();
     }
     // The commands that read every braid's brief read them ahead in parallel (0152/J).
-    if (PRIME_COMMANDS.has(process.argv[2] ?? "")) {
+    if (PRIME_COMMANDS.has(process.argv[2] ?? "") || PRIME_WRITING.has(process.argv[2] ?? "") || isDryClean(process.argv)) {
       await primeFor(process.cwd());
     }
     await main(process.argv.slice(2));

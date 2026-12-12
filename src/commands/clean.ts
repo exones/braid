@@ -11,16 +11,19 @@ import { gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { BRAID_BRANCH, loadLiveBraids, type BranchRef } from "../braids/branches.js";
+import { BRAID_BRANCH, branchTipIn, loadLiveBraids, type BranchRef } from "../braids/branches.js";
+import { commitByFiles, refAbsentByFiles } from "../braids/repo.js";
 import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github } from "../board/github.js";
 import { read, type Sources } from "./coordinate.js";
-import { normPath as norm, reviewFolder } from "../braids/worktrees.js";
+import { normPath, reviewFolder } from "../braids/worktrees.js";
+import { readCacheMs } from "../board/ghcache.js";
+import { cachedLive } from "../board/t3cache.js";
 import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
-import type { Braid } from "../braids/store.js";
+import { assertReadable, type Braid } from "../braids/store.js";
 import { removeWorktree, t3CreateLock, worktreeKept } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
@@ -63,6 +66,23 @@ function free(folder: string): boolean {
   return true;
 }
 
+/**
+ * `normPath`, remembered for a dry run: it asks the file system for each path's real name, and the loops over items and worktrees ask for the
+ * same few paths hundreds of times. A run that removes things (`--yes`) asks every time, as a folder that is gone is told by its plain path.
+ */
+let normMemo: Map<string, string> | null = null;
+function norm(p: string): string {
+  if (normMemo === null) {
+    return normPath(p);
+  }
+  let v = normMemo.get(p);
+  if (v === undefined) {
+    v = normPath(p);
+    normMemo.set(p, v);
+  }
+  return v;
+}
+
 /** The lines of a run, and what each worktree it named became: one line per worktree, never two. */
 interface Out {
   readonly lines: string[];
@@ -92,7 +112,9 @@ function need(out: Out, path: string, why: string | null, item: string | null): 
 function mergedTip(root: string, tip: string, bases: readonly string[], prHead: string | undefined): boolean {
   for (const b of bases) {
     for (const ref of [`refs/remotes/origin/${b}`, `refs/heads/${b}`]) {
-      if (git(root, ["rev-parse", "--verify", "--quiet", ref]).status === 0 && git(root, ["merge-base", "--is-ancestor", tip, ref]).status === 0) {
+      // The ref's commit from the files Git keeps (a ref that isn't there is no process either), then one listing of every branch tip in it.
+      const sha = commitByFiles(root, ref) ?? (refAbsentByFiles(root, ref) ? null : refCommit(root, ref));
+      if (sha !== null && branchTipIn(root, sha, tip)) {
         return true;
       }
     }
@@ -103,7 +125,13 @@ function mergedTip(root: string, tip: string, bases: readonly string[], prHead: 
 const notMerged = (bases: readonly string[]) =>
   `merged on GitHub, but its commits are not in ${bases.map((b) => `origin/${b}`).join(" or ")} and its tip is not the merged PR's head: fetch first, or delete it by hand`;
 
-const tipOf = (root: string, branch: string) => git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).stdout.trim();
+/** The commit of a ref by `git`, null when there is none. */
+const refCommit = (root: string, ref: string): string | null => {
+  const r = git(root, ["rev-parse", "--verify", "--quiet", ref]);
+  return r.status === 0 && r.stdout.trim() !== "" ? r.stdout.trim() : null;
+};
+
+const tipOf = (root: string, branch: string) => commitByFiles(root, `refs/heads/${branch}`) ?? refCommit(root, `refs/heads/${branch}`) ?? "";
 
 /**
  * The folders T3 makes subagent checkouts (`t3-*`) in for this repository: the parent folder of every `t3-*` checkout a child record
@@ -170,7 +198,7 @@ function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): 
 function plans(root: string, yes: boolean, src: Sources, github: Github | undefined, listed: readonly Worktree[], here: string, held: Held, bases: readonly string[], out: Out): void {
   const lines = out.lines;
   const merged = (github ?? readGithub(root, src.gh ?? runGh, 0)).plans ?? new Map<string, number>();
-  for (const branch of git(root, ["branch", "--list", "--format=%(refname:short)", "plan/*"]).stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "")) {
+  for (const branch of git(root, ["for-each-ref", "--format=%(refname:short)", "refs/heads/plan/"]).stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "")) {
     const pr = merged.get(branch);
     if (pr === undefined) {
       continue;
@@ -371,9 +399,33 @@ export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
   return day(new Date(at)) >= day(now);
 }
 
+/** The read of the first braid, seen as braid `number`'s: the same GitHub, T3 and branches, that braid's own card. */
+function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids: readonly Braid[]): Awaited<ReturnType<typeof read>> {
+  const braid = braids.find((b) => b.number === number);
+  const card = first.cardsByNumber.get(number);
+  if (braid === undefined || card === undefined) {
+    throw new UsageError(`no braid ${number} (braid clean takes a braid number)`);
+  }
+  assertReadable(braid);
+  return { ...first, braid, card };
+}
+
 export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+  normMemo = args.includes("--yes") ? null : new Map();
+  try {
+    return await cleanRun(root, args, src, env, now);
+  } finally {
+    normMemo = null;
+  }
+}
+
+async function cleanRun(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts }, env: NodeJS.ProcessEnv, now: () => Date): Promise<string> {
   const yes = args.includes("--yes");
   const ids = args.filter((a) => a !== "--yes");
+  // A dry run only says what would go: GitHub's and T3's answers up to 30 s old and a fetch of the record that recent are enough (`--fresh` asks now);
+  // `--yes` removes things, so it reads everything now (0152/F).
+  const age = yes || src.gh !== undefined ? undefined : readCacheMs();
+  src = { ...src, noDoneDates: true, ...(age === undefined || src.githubCacheMs !== undefined ? {} : { githubCacheMs: age }), ...(age === undefined || src.t3 !== undefined || src.t3CacheMs !== undefined ? {} : { t3CacheMs: age }) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--"))) {
     throw new UsageError("usage: braid clean [<number>|<id>] [--yes]  (a dry run unless --yes)");
@@ -404,7 +456,8 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   const withStrands = new Set<string>();
   const local = (ref: BranchRef) => (ref.local ? ref.branch : ref.branch.replace(/^origin\//, ""));
   for (const number of numbers) {
-    const w = await read(root, number, "clean", src, first, []);
+    // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).
+    const w = first === undefined ? await read(root, number, "clean", src, undefined, []) : worldOf(first, number, live);
     if (first === undefined) {
       first = w;
       homes = t3Homes(root, w.t3, worktreesRoot);
@@ -526,9 +579,11 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     const held = holder(listed, here, first?.t3);
     const braidBranches = (first?.refs ?? []).filter((r) => r.letter === null).map(local);
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
-    await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live: src.live ?? signedInLive() }, out);
+    // A dry run may use a live list up to 30 s old (the same short cache as T3's thread list); `--yes` asks T3 now.
+    const live = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
+    await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed }, out);
   }
-  const asked = only === null ? ask(root, out, live, yes, now()) : "";
+  const asked = only === null ? ask(root, out, live, yes, now(), age) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
@@ -541,7 +596,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
  * request's handle. It opens on the newest braid among the folders' items (an open one stays where it is), else on the project's newest Done braid, else none.
  * A dry run writes nothing. Only a run over every braid sees the whole list, so a run with a number leaves the request alone. Returns the summary line.
  */
-function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at: Date): string {
+function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at: Date, fetchAge?: number): string {
   const needs = [...out.needs.values()];
   // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would show Needs You).
   const id = needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])).sort().reverse()[0]
@@ -550,7 +605,7 @@ function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at:
   if (id === undefined && needs.length > 0) {
     return "no cleanup request opened: no kept folder belongs to a braid and the project has no Done braid to put it on\n";
   }
-  const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why, item: n.item })), id ?? "", !yes, at);
+  const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why, item: n.item })), id ?? "", !yes, at, fetchAge);
   if (done.did === "none") {
     return "";
   }
@@ -575,6 +630,8 @@ interface RestContext {
   readonly local: (ref: BranchRef) => string;
   /** T3's live threads, subagents included at any depth. */
   readonly live: LiveCheckouts;
+  /** The worktrees listed at the start; a dry run changes none, so it reads the list once. */
+  readonly listed: readonly Worktree[];
 }
 
 /**
@@ -584,7 +641,7 @@ interface RestContext {
 async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promise<void> {
   const records = loadReviews(root);
   let live: Live | undefined;
-  for (const t of worktrees(root).slice(1)) {
+  for (const t of (yes ? worktrees(root) : c.listed).slice(1)) {
     if (out.said.has(norm(t.path))) {
       continue;
     }
@@ -658,11 +715,12 @@ function t3Kept(root: string, t: Worktree, c: RestContext, live: Live): string |
   if (user !== undefined) {
     return `live thread ${user.id} uses the checkout`;
   }
-  const head = git(t.path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
+  const head = commitByFiles(t.path, "HEAD") ?? git(t.path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
   if (head === "") {
     return "its HEAD can't be read";
   }
-  const remotes = git(root, ["branch", "-r", "--contains", head, "--format=%(refname:short)"]).stdout.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "" && !l.endsWith("/HEAD"));
+  // `for-each-ref`, not `branch -r`: it is no write to a read run's memo; `%(refname)` because the short form of `origin/HEAD` is `origin`.
+  const remotes = git(root, ["for-each-ref", "--contains", head, "--format=%(refname)", "refs/remotes/"]).stdout.split(/\r?\n/).map((l) => l.trim().replace(/^refs\/remotes\//, "")).filter((l) => l !== "" && !l.endsWith("/HEAD"));
   if (remotes.length === 0) {
     return "its HEAD is on no remote branch";
   }
