@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-12T20:27:58.465Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-12T20:28:34.869Z",
+      "by": "pm",
+      "text": "live check passed (big-project dry run 1233 s → 365 s) · merge PR #555 at c61e2903"
     }
   ]
 }
