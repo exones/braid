@@ -12,12 +12,19 @@
   "doneWhen": "pr:555",
   "pr": 555,
   "head": "de325bf50451b424e1eb3f79e1ec65fe87373d99",
-  "eta": null,
+  "eta": "2026-12-12T19:57:38.689Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-12T18:56:33.783Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-12T18:57:38.689Z",
+      "by": "pm",
+      "text": "2026-12-12T19:57:38.689Z",
+      "reason": "PM live check of #555 on the big project running"
     }
   ]
 }
