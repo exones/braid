@@ -69,7 +69,7 @@ Process counts (cold, the budget test): `list` 7 to 6, the others as before; war
 - Timings with A/A: [run/fixture-1.json](run/fixture-1.json), [run/repo-warm.json](run/repo-warm.json), [run/repo-fresh.json](run/repo-fresh.json) and their `.log`/`.txt`; before the Done-date cache: `run/*-before-done-cache.*`; scripts `run/measure-warm.mjs` (0152/I's), `run/spy.mjs`, `run/trace.mjs`, `run/net.mjs`, `run/t3time.mjs`.
 - `t3` starts of `status 0152`: 7 before, 0 warm, 7 with `--fresh` ([run/t3-starts.txt](run/t3-starts.txt)).
 - Profile after: [run/profile-after.txt](run/profile-after.txt).
-- Gate: [run/gate-summary.txt](run/gate-summary.txt): `npm run verify -- -Tests` 78 files, exit 0, 776 tests, 776 pass, 0 fail, docs-gate passed, 15 min 5 s.
+- Gate (fix round 1): 78 files, 779 tests, 778 pass on the full set and the one failure (`reviews.test.ts`, a Windows `EPERM` rename of a temp file) passes alone, 27 of 27; docs-gate passed. First round: [run/gate-summary.txt](run/gate-summary.txt), 776 pass.
 - Process budgets (cold, exact): `node --test test/process-budget.test.ts`: 17 pass; it failed with "started only 6 git processes, the budget is 7" before `list` was lowered.
 
 ## Assumed or not checked
