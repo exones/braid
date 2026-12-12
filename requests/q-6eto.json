@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-12T19:17:02.065Z",
       "reason": "PM live check of #556 running"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-12T18:23:51.779Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #556 at 74fccd7b"
     }
   ]
 }
