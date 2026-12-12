@@ -95,6 +95,12 @@ function submoduleUnsafe(dir: string, name: string): string | null {
   return null;
 }
 
+/** Whether the commit checked out in the repository at `dir` is on one of its remote-tracking refs. */
+function onRemote(dir: string): boolean {
+  const r = git(dir, ["rev-list", "-n", "1", "HEAD", "--not", "--remotes"]);
+  return r.status === 0 && r.stdout.trim() === "";
+}
+
 /**
  * The entries of `git status --porcelain -z` that are work: an untracked file or folder under the root `temp/` (the gate's scratch) or an
  * untracked empty file is disposable and left out; a changed tracked file, or any other untracked one, stays.
@@ -149,9 +155,10 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
   if (status.status !== 0) {
     return `its worktree can't be read (${first(status)})`;
   }
-  const changes = realChanges(path, status.stdout);
+  // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out. A pointer
+  // that moved to a commit a remote has holds no work (the commit stays there), so it doesn't count as a change.
+  const changes = realChanges(path, status.stdout).filter((l) => !(!l.startsWith("?? ") && subs.includes(l.slice(3)) && onRemote(join(path, l.slice(3)))));
   if (changes.length > 0) {
-    // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out.
     const moved = changes.map((l) => l.slice(3)).filter((f) => subs.includes(f));
     return moved.length > 0 ? `the submodule pointer of ${moved[0]} changed and is not committed` : "its worktree has uncommitted changes or untracked files";
   }
