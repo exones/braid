@@ -314,9 +314,10 @@ export function reportUnreached(root: string, reply: Pick<GoReply, "failed" | "v
   if (first === undefined) {
     return null;
   }
+  // Requests are public: braid ids and thread ids and fixed words only. T3's own reason (it may carry a path or a host name) stays in the command output.
   const lines = reply.failed.map((f) => {
     const to = reply.viaCoordinator.find((v) => v.thread === f.thread)?.coordinator;
-    return `${f.item} ${f.kind} thread ${f.thread}: ${f.reason}${to === undefined ? "; nobody was told instead" : `; the coordinator thread ${to} was told instead`}`;
+    return `${f.item} ${f.kind} thread ${f.thread} couldn't be reached (the send failed twice)${to === undefined ? "; nobody was told instead" : `; the coordinator thread ${to} was told instead`}`;
   });
   try {
     const id = /^\d{4}/.exec(first.item)?.[0] ?? first.item;
