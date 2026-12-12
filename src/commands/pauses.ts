@@ -8,7 +8,7 @@ import { threadShort } from "../braids/logs.js";
 import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsAt, openBraids, planHeldOf, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
 import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { readGithub, runGh, type GhRunner } from "../board/github.js";
-import { sendGo } from "../board/holding.js";
+import { sendGo, type GoReply } from "../board/holding.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 import { deriveBoard } from "../board/model.js";
 import { readPlans, readPlansSync } from "../board/plans.js";
@@ -305,10 +305,10 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
     ...(planned.length === 0 ? [] : [`stays held by its plan, nothing sent: ${planned.join(", ")}`]),
     ...(stays.length === 0 ? [] : [`stays held by another hold: ${stays.join(", ")}`]),
     `sent the go text to ${out.told.length} thread${out.told.length === 1 ? "" : "s"}`,
-    ...out.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}`),
+    ...unreachedLines(out),
     ...gone.flatMap((p) => (p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`])),
   ];
-  return `${lines.join("\n")}\n`;
+  return noGo(out, `${lines.join("\n")}\n`);
 }
 
 /** `braid resume`: clears the braid's pause and prints what it cleared; a braid that isn't paused is left as it is. */
@@ -403,9 +403,9 @@ export async function resumeHoldCommand(root: string, args: readonly string[], o
   const lines = [
     `sent the go text to ${sent.told.length} thread${sent.told.length === 1 ? "" : "s"}`,
     ...(sent.stillHeld.length === 0 ? [] : [`still held, nothing sent for: ${sent.stillHeld.join(", ")}`]),
-    ...sent.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}`),
+    ...unreachedLines(sent),
   ];
-  return `${out.text}${lines.join("\n")}\n`;
+  return noGo(sent, `${out.text}${lines.join("\n")}\n`);
 }
 
 function resumeRecord(root: string, args: readonly string[], options: PauseOptions): Resumed {
@@ -453,4 +453,21 @@ function resumeRecord(root: string, args: readonly string[], options: PauseOptio
   }
   const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
   return none(`${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`);
+}
+
+/** The failure lines of a go (each thread not told, the coordinator that was told instead) and the board FYI that makes them visible (0156). */
+function unreachedLines(reply: GoReply): string[] {
+  const handle = reply.fyi;
+  return [
+    ...reply.failed.map((f) => `not told: ${f.item} ${f.kind} (${f.thread}): ${f.reason}${reply.viaCoordinator.some((v) => v.thread === f.thread) ? "; its coordinator was told instead" : ""}`),
+    ...(handle === null ? [] : [`the board shows it as an FYI (${handle})`]),
+  ];
+}
+
+/** The command's output; refused (exit 1, the text on standard error) only when no thread got the go. */
+function noGo(reply: GoReply, text: string): string {
+  if (reply.told.length === 0 && reply.failed.length > 0) {
+    throw new UsageError(`no thread got the go text:\n${text.trimEnd()}`);
+  }
+  return text;
 }

@@ -29,11 +29,15 @@ After this story:
 
 ## Completion
 
-- [ ] The cause is found and named, with how it was shown
+- [x] The cause is found and named, with how it was shown
   Proof: report.md "Cause" section with the reproduction.
-- [ ] resume delivers to a delegated child thread, or retries and falls back to the coordinator, and shows the failure on the board
+- [x] resume delivers to a delegated child thread, or retries and falls back to the coordinator, and shows the failure on the board
   Proof: tests with a fake t3 (success, queued, failure then success, failure twice), failing on the old code.
-- [ ] Docs and decisions say so
+- [x] Docs and decisions say so
   Proof: the diff in the PR.
-- [ ] report.md written: what changed, Verified, Assumed or not checked
+- [x] report.md written: what changed, Verified, Assumed or not checked
   Proof: report.md in the PR, with ## Verified and ## Assumed or not checked.
+
+## Plan
+
+Reproduce with a fake t3.cmd and a real throwaway delegated child; fix `sendGo` (the one path of resume, Go and Go all): coordinator fallback naming the unreached thread, an FYI request, exit 1 only when no thread got the go; tests with a fake t3; docs.
