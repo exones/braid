@@ -1,0 +1,8 @@
+repo: <generated fixture, scale 1, seed 1> at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=dce903ed, A2=dce903ed; counted runs per variant: 3 (+0 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 43% busy, processes {"codex":2,"node":21,"claude":8,"pwsh":2,"git":12}, free disk 442 GB; CPU per round: 46 30 28
+
+command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | A2 vs A
+status | 139.9 s (112.5 s–212.2 s) n=3 | 110.5 s (89.9 s–216.0 s) n=3 | 2076 | 1 | 21% | (A/A)
+
+written: braids/0152-braid-read-commands-answer-in-under-a/A-benchmark-and-output-check-for-braid/run/fixture-status-no-t3.json

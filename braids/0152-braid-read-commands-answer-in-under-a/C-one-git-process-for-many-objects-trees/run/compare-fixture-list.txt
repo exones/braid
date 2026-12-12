@@ -1,0 +1,7 @@
+old: C:\worktrees\agento\t3-0af6243c-35ba65019c9f1cc8\braids\0152-braid-read-commands-answer-in-under-a\C-one-git-process-for-many-objects-trees\temp\base\dist\cli.js
+new: C:\worktrees\agento\t3-0af6243c-35ba65019c9f1cc8\braids\0152-braid-read-commands-answer-in-under-a\C-one-git-process-for-many-objects-trees\temp\new\dist\cli.js
+repo: C:\Users\exon\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo
+
+IDENTICAL     list (list): 1278 stdout lines, 0 stderr lines, exit 0
+
+1 identical, 0 different, 0 can't decide. Normalisation rules that changed something: none

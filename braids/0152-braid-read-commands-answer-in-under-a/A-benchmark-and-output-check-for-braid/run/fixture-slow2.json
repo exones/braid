@@ -1,0 +1,179 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-11T14:42:54.118Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpus": 24,
+    "node": "v26.13.0",
+    "git": "git version 2.55.0.windows.3"
+  },
+  "repo": {
+    "path": "<generated fixture, scale 1, seed 1>",
+    "head": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+    "branches": {
+      "main": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+      "origin/braid-inbox": "85b7da0c463c149d582cbee561bcfa59e109cbb0",
+      "origin/braid-requests": "f8075f634814bc325df4fbeb400f2209000f6da9",
+      "origin/main": "0dda28705a0ded25a6d01919dd11fdf747a49e82"
+    }
+  },
+  "settings": {
+    "runs": 3,
+    "warmup": 0,
+    "slowAfterS": 20,
+    "slowRuns": 5,
+    "timeoutS": 900,
+    "isolatedHome": true,
+    "threshold": 0.1,
+    "bound": 0.05,
+    "braid": "0150",
+    "pr": "456"
+  },
+  "builds": {
+    "A": {
+      "cli": "C:\\worktrees\\agento\\t3-798baf54-83b51f22883b7ae8\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "2b61645e"
+    },
+    "A2": {
+      "cli": "C:\\worktrees\\agento\\t3-798baf54-83b51f22883b7ae8\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "2b61645e"
+    }
+  },
+  "readiness": {
+    "start": {
+      "cpuBusyPct": 25,
+      "processes": {
+        "codex": 2,
+        "node": 8,
+        "claude": 8,
+        "pwsh": 1
+      },
+      "freeDiskGb": 443,
+      "loadavg": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rounds": [
+      {
+        "round": 0,
+        "cpuBusyPct": 28,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 1,
+        "cpuBusyPct": 23,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 2,
+        "cpuBusyPct": 10,
+        "counted": true,
+        "quietChecks": 0
+      }
+    ],
+    "end": {
+      "cpuBusyPct": 21,
+      "processes": {
+        "codex": 2,
+        "node": 7,
+        "claude": 7
+      }
+    }
+  },
+  "order": [
+    {
+      "round": 0,
+      "command": "list",
+      "variants": [
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "list",
+      "variants": [
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "list",
+      "variants": [
+        "A",
+        "A2"
+      ]
+    }
+  ],
+  "commands": {
+    "list": {
+      "args": [
+        "list"
+      ],
+      "processes": {
+        "A": {
+          "git": 1506,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 2,
+            "git cat-file --batch": 1,
+            "git log --diff-filter=A": 1,
+            "git cat-file blob": 1500
+          }
+        },
+        "A2": {
+          "git": 1506,
+          "gh": 1,
+          "byKind": {
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 2,
+            "git ls-tree -r": 2,
+            "git cat-file --batch": 1,
+            "git log --diff-filter=A": 1,
+            "git cat-file blob": 1500
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          103820,
+          85735,
+          85659
+        ],
+        "A2": [
+          93546,
+          108744,
+          90214
+        ]
+      },
+      "warmups": {
+        "A": [],
+        "A2": []
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    }
+  },
+  "finishedAt": "2026-12-11T14:56:02.992Z"
+}

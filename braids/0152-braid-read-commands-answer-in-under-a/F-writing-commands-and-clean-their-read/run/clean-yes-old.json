@@ -1,0 +1,101 @@
+[
+ {
+  "variant": "plain",
+  "dry": "would remove 0001/A: worktree <S>/t1/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged)\nwould remove 0001/B: worktree <S>/t1/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged)\nkeep <S>/t1/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 2 would be removed, 1 kept\ndry run: run again with --yes to do it\n",
+  "yes": "removed 0001/A: worktree <S>/t1/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged)\nremoved 0001/B: worktree <S>/t1/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged)\nkeep <S>/t1/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 2 removed, 1 kept\n",
+  "again": "keep <S>/t1/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 0 removed, 1 kept\n",
+  "branches": [
+   "braid-requests",
+   "braid/0001-alpha",
+   "braid/0001/C-third",
+   "main"
+  ],
+  "trees": [
+   "worktree <S>/t1/proj",
+   "branch refs/heads/main",
+   "worktree <S>/t1/wt/proj/0001-C",
+   "branch refs/heads/braid/0001/C-third"
+  ],
+  "folders": [
+   "0001-A:false",
+   "0001-B:false",
+   "0001-C:true"
+  ]
+ },
+ {
+  "variant": "unpushed-in-B",
+  "dry": "would remove 0001/A: worktree <S>/t2/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged)\nskip 0001/B: worktree <S>/t2/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged): merged on GitHub, but its commits are not in origin/braid/0001-alpha or origin/main and its tip is not the merged PR's head: fetch first, or delete it by hand\nkeep <S>/t2/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 1 would be removed, 2 kept\ndry run: run again with --yes to do it\n",
+  "yes": "removed 0001/A: worktree <S>/t2/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged)\nskip 0001/B: worktree <S>/t2/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged): merged on GitHub, but its commits are not in origin/braid/0001-alpha or origin/main and its tip is not the merged PR's head: fetch first, or delete it by hand\nkeep <S>/t2/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 1 removed, 2 kept\n",
+  "again": "skip 0001/B: worktree <S>/t2/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged): merged on GitHub, but its commits are not in origin/braid/0001-alpha or origin/main and its tip is not the merged PR's head: fetch first, or delete it by hand\nkeep <S>/t2/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 0 removed, 2 kept\n",
+  "branches": [
+   "braid-requests",
+   "braid/0001-alpha",
+   "braid/0001/B-second-one",
+   "braid/0001/C-third",
+   "main"
+  ],
+  "trees": [
+   "worktree <S>/t2/proj",
+   "branch refs/heads/main",
+   "worktree <S>/t2/wt/proj/0001-B",
+   "branch refs/heads/braid/0001/B-second-one",
+   "worktree <S>/t2/wt/proj/0001-C",
+   "branch refs/heads/braid/0001/C-third"
+  ],
+  "folders": [
+   "0001-A:false",
+   "0001-B:true",
+   "0001-C:true"
+  ]
+ },
+ {
+  "variant": "dirty-A",
+  "dry": "skip 0001/A: worktree <S>/t3/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged): its worktree has uncommitted changes or untracked files (would ask you)\nwould remove 0001/B: worktree <S>/t3/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged)\nkeep <S>/t3/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 1 would be removed, 2 kept\nwould open the cleanup request: 1 folder only you can settle, 538 B\ndry run: run again with --yes to do it\n",
+  "yes": "skip 0001/A: worktree <S>/t3/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged): its worktree has uncommitted changes or untracked files (asked you: <handle>)\nremoved 0001/B: worktree <S>/t3/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged)\nkeep <S>/t3/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 1 removed, 2 kept\ncleanup request <handle> opened: 1 folder only you can settle, 538 B\n",
+  "again": "skip 0001/A: worktree <S>/t3/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged): its worktree has uncommitted changes or untracked files (asked you: <handle>)\nkeep <S>/t3/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 0 removed, 2 kept\ncleanup request <handle> unchanged: 1 folder only you can settle, 538 B\n",
+  "branches": [
+   "braid-requests",
+   "braid/0001-alpha",
+   "braid/0001/A-first",
+   "braid/0001/C-third",
+   "main"
+  ],
+  "trees": [
+   "worktree <S>/t3/proj",
+   "branch refs/heads/main",
+   "worktree <S>/t3/wt/proj/0001-A",
+   "branch refs/heads/braid/0001/A-first",
+   "worktree <S>/t3/wt/proj/0001-C",
+   "branch refs/heads/braid/0001/C-third"
+  ],
+  "folders": [
+   "0001-A:true",
+   "0001-B:false",
+   "0001-C:true"
+  ]
+ },
+ {
+  "variant": "plan-branch",
+  "dry": "would remove 0001/A: worktree <S>/t4/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged)\nwould remove 0001/B: worktree <S>/t4/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged)\nkeep <S>/t4/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 2 would be removed, 1 kept\ndry run: run again with --yes to do it\n",
+  "yes": "removed 0001/A: worktree <S>/t4/wt/proj/0001-A and branch braid/0001/A-first (PR #5 merged)\nremoved 0001/B: worktree <S>/t4/wt/proj/0001-B and branch braid/0001/B-second-one (PR #6 merged)\nkeep <S>/t4/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 2 removed, 1 kept\n",
+  "again": "keep <S>/t4/wt/proj/0001-C: its item 0001/C isn't finished (In Progress)\nworktrees: 0 removed, 1 kept\n",
+  "branches": [
+   "braid-requests",
+   "braid/0001-alpha",
+   "braid/0001/C-third",
+   "main",
+   "plan/old-plan"
+  ],
+  "trees": [
+   "worktree <S>/t4/proj",
+   "branch refs/heads/main",
+   "worktree <S>/t4/wt/proj/0001-C",
+   "branch refs/heads/braid/0001/C-third"
+  ],
+  "folders": [
+   "0001-A:false",
+   "0001-B:false",
+   "0001-C:true"
+  ]
+ }
+]

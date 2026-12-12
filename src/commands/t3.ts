@@ -8,7 +8,7 @@ import { keyringStore, NoSecretStore, type SecretStore, type SignInEntry } from 
 import { readSettings, settingsFile, settingsLine, writeSettings, type T3Settings } from "../t3/settings.js";
 import { keep, signOutOf } from "../t3/signin.js";
 import { fullDate, SOON_MS, statusLine, type SignInView } from "../t3/words.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export interface T3Deps {
   readonly store?: SecretStore;

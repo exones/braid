@@ -2,7 +2,6 @@
 // strands are made and changed, so nobody edits brief.md front matter by hand.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parseArgs, type ParseArgsConfig } from "node:util";
 import { BRAID_ID, DELIVERY_MODES, STATUSES, type Delivery, type Status } from "../braids/brief.js";
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { loadKnownBraids } from "../braids/branches.js";
@@ -10,10 +9,13 @@ import { fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/number
 import { assertReadable, loadBraids, type Braid, type Item } from "../braids/store.js";
 import { checkSectionText, setSection, slugify, writeBrief, type BriefFields } from "../braids/write.js";
 import { markNoChange } from "../trace/nochange.js";
-import { normaliseId, openBraidsLine, UsageError } from "./braids.js";
+import { openBraidsLine } from "./braids.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import type { Said } from "./inbox.js";
 
-type Options = NonNullable<ParseArgsConfig["options"]>;
+import { parse, str, type Options, type Parsed } from "./args.js";
+
+export { parse, str, type Parsed };
 
 const FIELD_OPTIONS: Options = {
   status: { type: "string" },
@@ -30,26 +32,6 @@ const CREATE_OPTIONS: Options = {
   slug: { type: "string" },
   "no-fetch": { type: "boolean" },
 };
-
-export interface Parsed {
-  readonly positionals: string[];
-  readonly values: Record<string, string | boolean | (string | boolean)[] | undefined>;
-}
-
-export function parse(command: string, args: readonly string[], options: Options): Parsed {
-  try {
-    const { positionals, values } = parseArgs({ args: [...args], options, allowPositionals: true, strict: true });
-    return { positionals, values };
-  } catch (error) {
-    const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    throw new UsageError(`${command}: ${message}`);
-  }
-}
-
-export function str(values: Parsed["values"], key: string): string | undefined {
-  const value = values[key];
-  return typeof value === "string" ? value : undefined;
-}
 
 function list(values: Parsed["values"], key: string): string[] | undefined {
   const value = values[key];

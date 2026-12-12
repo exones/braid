@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export type GateScope = "strand" | "main";
 

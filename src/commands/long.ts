@@ -3,7 +3,7 @@
 import { clock } from "../board/pause.js";
 import { runT3, showThread, type T3Runner } from "../board/t3.js";
 import { recordLongRun } from "../braids/longruns.js";
-import { normaliseId, UsageError } from "./braids.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import { etaAt } from "./requests.js";
 
 const USAGE = 'usage: braid long <id|pm/slug> <duration|time> ["<what runs>"] --thread <your thread id>  (a duration with its margin: 3h, 90m, 1h30m; or a time: 16:30)';

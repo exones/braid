@@ -10,7 +10,8 @@ import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
 import { threadTitle, titleRepoName } from "../braids/title.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { live, normaliseId, UsageError } from "./braids.js";
+import { live } from "./braids.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import { read, type Sources } from "./coordinate.js";
 import { view } from "./done.js";
 import { find, parse, str } from "./edit.js";
@@ -119,7 +120,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   // 2. The worker's branch; the reviewer's PR; the researcher's question. Anything missing fails before a branch is made.
   let task: string;
   if (role === "worker") {
-    const w = await read(root, number, "launch", opts.src ?? {});
+    // When each Done item was done is a history walk that nothing here shows (0152/F).
+    const w = await read(root, number, "launch", { ...(opts.src ?? {}), noDoneDates: true });
     const t = target(w, letter);
     const b = startBranch(root, w, t, id, letter, false, thread);
     const sha = b.commit.slice(0, 8);

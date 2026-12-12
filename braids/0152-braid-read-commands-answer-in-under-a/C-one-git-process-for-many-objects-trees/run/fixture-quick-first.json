@@ -1,0 +1,766 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-11T20:27:04.468Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpus": 24,
+    "node": "v26.13.0",
+    "git": "git version 2.55.0.windows.3"
+  },
+  "repo": {
+    "path": "C:\\Users\\exon\\AppData\\Local\\Temp\\tmp.lPlqY90ci1\\fx\\repo",
+    "head": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+    "branches": {
+      "main": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+      "origin/braid-inbox": "85b7da0c463c149d582cbee561bcfa59e109cbb0",
+      "origin/braid-requests": "f8075f634814bc325df4fbeb400f2209000f6da9",
+      "origin/main": "0dda28705a0ded25a6d01919dd11fdf747a49e82"
+    }
+  },
+  "settings": {
+    "runs": 5,
+    "warmup": 1,
+    "slowAfterS": 20,
+    "slowRuns": 3,
+    "timeoutS": 900,
+    "isolatedHome": true,
+    "threshold": 0.1,
+    "bound": 0.05,
+    "braid": "0150",
+    "pr": "456"
+  },
+  "builds": {
+    "A": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    },
+    "B": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\new\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    },
+    "A2": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    }
+  },
+  "readiness": {
+    "start": {
+      "cpuBusyPct": 48,
+      "processes": {
+        "codex": 2,
+        "node": 14,
+        "claude": 9,
+        "pwsh": 2,
+        "git": 7
+      },
+      "freeDiskGb": 369,
+      "loadavg": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rounds": [
+      {
+        "round": 0,
+        "cpuBusyPct": 38,
+        "counted": false,
+        "quietChecks": 0
+      },
+      {
+        "round": 1,
+        "cpuBusyPct": 32,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 2,
+        "cpuBusyPct": 39,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 3,
+        "cpuBusyPct": 33,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 4,
+        "cpuBusyPct": 37,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 5,
+        "cpuBusyPct": 41,
+        "counted": true,
+        "quietChecks": 0
+      }
+    ],
+    "end": {
+      "cpuBusyPct": 35,
+      "processes": {
+        "codex": 2,
+        "node": 9,
+        "claude": 12,
+        "pwsh": 2,
+        "git": 1
+      }
+    }
+  },
+  "order": [
+    {
+      "round": 0,
+      "command": "check",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "check",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "requests",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "check",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "view",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "requests",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "check",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "view",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "requests",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "check",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "view",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "autonomy",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "requests",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "check",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "view",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    }
+  ],
+  "commands": {
+    "check": {
+      "args": [
+        "check"
+      ],
+      "processes": {
+        "A": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "B": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        },
+        "A2": {
+          "git": 0,
+          "gh": 0,
+          "byKind": {}
+        }
+      },
+      "runs": {
+        "A": [
+          1286,
+          2116,
+          1424,
+          1410,
+          1657
+        ],
+        "B": [
+          1258,
+          1763,
+          1340,
+          1436,
+          1553
+        ],
+        "A2": [
+          1384,
+          1909,
+          1604,
+          1528,
+          1566
+        ]
+      },
+      "warmups": {
+        "A": [
+          1589
+        ],
+        "B": [
+          1467
+        ],
+        "A2": [
+          1355
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "view": {
+      "args": [
+        "view",
+        "0150"
+      ],
+      "processes": {
+        "A": {
+          "git": 15,
+          "gh": 1,
+          "byKind": {
+            "git rev-parse --verify": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git ls-tree -r": 8,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1
+          }
+        },
+        "B": {
+          "git": 10,
+          "gh": 1,
+          "byKind": {
+            "git rev-parse --verify": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git rev-parse cef11cca43c557b25e58ec69a2efca977abe5dcf^{tree}": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1
+          }
+        },
+        "A2": {
+          "git": 15,
+          "gh": 1,
+          "byKind": {
+            "git rev-parse --verify": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git ls-tree -r": 8,
+            "git cat-file --batch": 2,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          3722,
+          3795,
+          3390,
+          2743,
+          5742
+        ],
+        "B": [
+          2584,
+          2842,
+          3420,
+          2885,
+          3666
+        ],
+        "A2": [
+          2530,
+          3352,
+          4695,
+          2935,
+          3645
+        ]
+      },
+      "warmups": {
+        "A": [
+          3004
+        ],
+        "B": [
+          3293
+        ],
+        "A2": [
+          2857
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "autonomy": {
+      "args": [
+        "autonomy",
+        "0150"
+      ],
+      "processes": {
+        "A": {
+          "git": 17,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 3,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git ls-tree -r": 8,
+            "git cat-file --batch": 1,
+            "git show origin/main:BRAID.md": 1,
+            "git ls-tree -z": 1
+          }
+        },
+        "B": {
+          "git": 12,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 3,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git rev-parse cef11cca43c557b25e58ec69a2efca977abe5dcf^{tree}": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "git ls-tree -r": 1,
+            "git ls-tree -z": 1
+          }
+        },
+        "A2": {
+          "git": 17,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 3,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git ls-tree -r": 8,
+            "git cat-file --batch": 1,
+            "git show origin/main:BRAID.md": 1,
+            "git ls-tree -z": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          2348,
+          5035,
+          4583,
+          5558,
+          3819
+        ],
+        "B": [
+          3190,
+          3126,
+          3010,
+          3152,
+          3311
+        ],
+        "A2": [
+          2570,
+          3385,
+          4306,
+          4307,
+          3432
+        ]
+      },
+      "warmups": {
+        "A": [
+          5577
+        ],
+        "B": [
+          2930
+        ],
+        "A2": [
+          4124
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "requests": {
+      "args": [
+        "requests"
+      ],
+      "processes": {
+        "A": {
+          "git": 32,
+          "gh": 1,
+          "byKind": {
+            "git remote get-url": 1,
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 3,
+            "git ls-tree -r": 17,
+            "git cat-file --batch": 3,
+            "gh pr list": 1,
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1
+          }
+        },
+        "B": {
+          "git": 19,
+          "gh": 1,
+          "byKind": {
+            "git remote get-url": 1,
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 3,
+            "git ls-tree -r": 2,
+            "git cat-file --batch": 3,
+            "gh pr list": 1,
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1,
+            "git rev-parse cef11cca43c557b25e58ec69a2efca977abe5dcf^{tree}": 1,
+            "git diff-tree --stdin": 1
+          }
+        },
+        "A2": {
+          "git": 32,
+          "gh": 1,
+          "byKind": {
+            "git remote get-url": 1,
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 3,
+            "git ls-tree -r": 17,
+            "git cat-file --batch": 3,
+            "gh pr list": 1,
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=0dda28705a0ded25a6d01919dd11fdf747a49e82": 1,
+            "git for-each-ref --merged=cef11cca43c557b25e58ec69a2efca977abe5dcf": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          4725,
+          7498,
+          5451,
+          6644,
+          5404
+        ],
+        "B": [
+          3992,
+          4091,
+          5398,
+          4539,
+          4219
+        ],
+        "A2": [
+          7157,
+          6757,
+          5808,
+          6173,
+          5327
+        ]
+      },
+      "warmups": {
+        "A": [
+          7697
+        ],
+        "B": [
+          4137
+        ],
+        "A2": [
+          4915
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    }
+  },
+  "finishedAt": "2026-12-11T20:32:17.601Z"
+}

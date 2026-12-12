@@ -17,7 +17,7 @@ import { awaited, awaitedOn, closeRequest, heldLine, REQUESTS, type Request } fr
 import { userSees } from "../board/pm.js";
 import { assertReadable, fsTree, loadBraids } from "../braids/store.js";
 import { runGh, runsOf, type GhRunner } from "../board/github.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { ciAll, ciChecks, read, type Sources, type World } from "./coordinate.js";
 import { parse, readText, str } from "./edit.js";
 import { runMergeGate } from "./mergegate.js";
@@ -436,7 +436,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
 
   const run = opts.gh ?? runGh;
-  const w = await read(root, number, "accept", opts);
+  const w = await read(root, number, "accept", { ...opts, noDoneDates: true });
   const t = target(w, m[2] ?? null);
   // Before anything is changed: a request the user can see is never closed by an accept.
   const paused = pausedOrHeld(root, number, readPlansSync(root));

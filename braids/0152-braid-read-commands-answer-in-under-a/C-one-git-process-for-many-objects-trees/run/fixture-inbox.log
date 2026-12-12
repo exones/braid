@@ -1,0 +1,11 @@
+round 1/3 done, 1 commands still running
+round 2/3 done, 1 commands still running
+round 3/3 done, 0 commands still running
+repo: C:\Users\exon\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 3 (+0 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 52% busy, processes {"codex":2,"node":9,"claude":12,"git":3}, free disk 376 GB; CPU per round: 36 45 60
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+inbox [slow command: stopped at 3 counted runs] | 147.1 s (114.2 s–151.2 s) n=3 | 495 ms (481 ms–776 ms) n=3 | 138.1 s (114.2 s–156.7 s) n=3 | 1503 | 0 | n/a | faster (indicative: under 5 runs) 0.00x: ranges apart, 100% > threshold 10%, no A/A run | can't decide 0.94x: ranges touch
+
+written: C:/worktrees/agento/t3-0af6243c-35ba65019c9f1cc8/braids/0152-braid-read-commands-answer-in-under-a/C-one-git-process-for-many-objects-trees/run/fixture-inbox.json

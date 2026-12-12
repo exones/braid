@@ -3,7 +3,7 @@
 // The record is a request on `braid-requests` (src/braids/requests.ts, `isQueued`).
 import { age, isQueued, liftQueue, loadRequests, openRequest, QUEUE_OPEN, type Request, type Who } from "../braids/requests.js";
 import { threadShort } from "../braids/logs.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
 import { etaAt, hostThread, itemId, pmOfBraid, threadOf, type RequestOptions } from "./requests.js";
 

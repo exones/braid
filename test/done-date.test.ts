@@ -18,9 +18,10 @@ for (const key of ["HOME", "USERPROFILE", "XDG_CONFIG_HOME"]) {
 process.env["GIT_CONFIG_NOSYSTEM"] = "1";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
-const { doneDate, headOf, resetDoneDates } = (await load("../dist/board/done.js")) as {
+const { doneDate, headOf, prefetchDoneDates, resetDoneDates } = (await load("../dist/board/done.js")) as {
   doneDate: (root: string, folder: string, source: { branch: string; commit: string } | null, run?: (root: string, args: readonly string[]) => { status: number | null; stdout: string }, head?: string | null) => string | null;
   headOf: (root: string) => string | null;
+  prefetchDoneDates: (root: string, items: readonly { folder: string; source: null }[], head: string | null) => Promise<void>;
   resetDoneDates: () => void;
 };
 const { toBoard, doneNewestFirst } = (await load("../dist/board/model.js")) as {
@@ -33,7 +34,7 @@ const { readSignals } = (await load("../dist/board/signals.js")) as { readSignal
 const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: T ${id}\nstatus: ${status}\n---\n\n## Goal\n\nx\n`;
 
 let clock = 0;
-const root = join(scratch, "repo");
+let root = join(scratch, "repo");
 mkdirSync(root);
 const git = (...args: string[]) => {
   const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8", env: { ...process.env, GIT_COMMITTER_DATE: `2026-11-${String(10 + clock).padStart(2, "0")}T12:00:00+02:00`, GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z" } });
@@ -125,4 +126,49 @@ test("the board dates Done braids from Git alone, a braid with strands by its ow
   assert.equal(by["0005"]?.doneAt, null, "not Done: no date");
   const order = doneNewestFirst(board.braids.filter((b) => b.lane === "Done")).map((b) => b.id);
   assert.deepEqual(order, ["0002", "0004", "0006", "0001"]);
+});
+
+/** A second repository for the copies: one commit deletes the Done brief of 0008-old and adds two near copies of it. The whole-history
+ * log pairs the deleted file with only one of them; `git log --follow` of the other still finds it as a rename or a copy. */
+function copiesRepo(): string {
+  const main = root;
+  root = join(scratch, "copies");
+  mkdirSync(root);
+  git("init", "-q", "-b", "main");
+  const big = (id: string) => brief(id, "Done").replace("x", "a long goal ".repeat(40));
+  commit(5, { "braids/0008-old/brief.md": big("0008") }, "0008 done");
+  git("rm", "-q", "braids/0008-old/brief.md");
+  commit(14, { "braids/0008-new/brief.md": big("0008"), "braids/0009-copy/brief.md": big("0009") }, "split 0008 into two folders");
+  const made = root;
+  root = main;
+  return made;
+}
+
+const DONE = ["braids/0001-solo", "braids/0002-pair/A-a", "braids/0002-pair/B-b", "braids/0002-pair", "braids/0003-trio/A-a", "braids/0004-again", "braids/0005-open", "braids/0006-new"];
+
+async function sameBothWays(repo: string, folders: string[]): Promise<Map<string, string | null>> {
+  const head = headOf(repo);
+  resetDoneDates();
+  const one = new Map(folders.map((f) => [f, doneDate(repo, f, null, undefined, head)]));
+  resetDoneDates();
+  await prefetchDoneDates(repo, folders.map((folder) => ({ folder, source: null })), head);
+  const never = () => {
+    throw new Error("the batched read left a folder for a synchronous git call");
+  };
+  const batch = new Map(folders.map((f) => [f, doneDate(repo, f, null, never, head)]));
+  assert.deepEqual([...batch], [...one]);
+  return one;
+}
+
+test("the batched read gives every folder the date the one-file `--follow` read gives, renames included", async () => {
+  const one = await sameBothWays(root, DONE);
+  assert.equal(one.get("braids/0006-new"), "2026-11-14T10:00:00.000Z");
+  assert.equal(one.get("braids/0001-solo"), "2026-11-13T10:00:00.000Z");
+});
+
+test("a brief added in a commit that also removed a file is checked with `--follow`: copies and renames give the same dates", async () => {
+  const one = await sameBothWays(copiesRepo(), ["braids/0008-new", "braids/0009-copy"]);
+  const dates = [...one.values()];
+  assert.ok(dates.every((d) => d !== null), "both have a date");
+  assert.ok(dates.includes("2026-11-15T10:00:00.000Z"), "the one that kept the history of 0008-old has its day-5 date");
 });

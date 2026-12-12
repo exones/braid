@@ -53,7 +53,7 @@ test("a root's main checkout and repository name are read from Git once, however
   gitio.spyOnGit(undefined);
   assert.deepEqual(second, first);
   assert.equal(seen.length, afterFirst, "the second refresh started no git process");
-  assert.equal(afterFirst, 2, `one rev-parse and one remote get-url, saw ${JSON.stringify(seen)}`);
+  assert.equal(afterFirst, 0, `a usual layout is read from the files Git keeps, no process (0152/I), saw ${JSON.stringify(seen)}`);
   assert.equal(repo.repoNameOf(wt), "main");
   assert.equal(title.titleRepoName(wt), "the-repo");
   assert.equal(repo.mainCheckout(wt).toLowerCase(), main.toLowerCase());

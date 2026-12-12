@@ -15,8 +15,8 @@ import { DEFAULT_KEEP_DAYS, defaultDbPath, noteFailure, readFailures, readTrace,
 import { insertEvent } from "../trace/events.js";
 import { ALLOWED_COLUMNS, openTrace, SCHEMA_VERSION, TraceError } from "../trace/db.js";
 import { parseSince } from "../usage/transcripts.js";
-import { UsageError } from "./braids.js";
-import { parse, str } from "./edit.js";
+import { UsageError } from "./usage-error.js";
+import { parse, str } from "./args.js";
 
 const USAGE = "usage: braid trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] [--quiet] | mark \"<label>\" [--programme <slug>] [--at <iso>]";
 export const MARK_MAX = 60;

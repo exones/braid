@@ -1,0 +1,7 @@
+base build 36431675, status 0152 (two runs, t3 starts per run):
+7
+7
+this build 6c01bf9d, status 0152, the second of two runs within 30 s (t3 starts):
+0
+this build, status 0152 --fresh (t3 starts):
+7

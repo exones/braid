@@ -1,0 +1,16 @@
+// The refusal every command throws for a wrong argument, and the id normaliser most of them start with, in a module that
+// loads nothing: a command that only needs these must not load the braid listing and its GitHub and trace code (0152/B).
+
+export class UsageError extends Error {
+  override name = "UsageError";
+}
+
+/** Accepts `2`, `0002`, `0002/A` and `2/a`; returns `0002` or `0002/A`. */
+export function normaliseId(raw: string): string {
+  const match = /^(\d{1,4})(?:\/([A-Za-z]{1,2}))?$/.exec(raw);
+  if (!match) {
+    throw new UsageError(`not a braid or strand id: ${raw} (expected like 0002 or 0002/A)`);
+  }
+  const number = (match[1] ?? "").padStart(4, "0");
+  return match[2] === undefined ? number : `${number}/${match[2].toUpperCase()}`;
+}

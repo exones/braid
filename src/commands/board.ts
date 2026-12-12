@@ -50,7 +50,7 @@ import { readPlans, type PlanRead } from "../board/plans.js";
 import { holdsOf, releasedIn } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
-import { normaliseId, UsageError } from "./braids.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import { notifyLine } from "./notify.js";
 import { readConfig, tokenOf } from "../notify/config.js";
 import { ntfySender } from "../notify/sender.js";

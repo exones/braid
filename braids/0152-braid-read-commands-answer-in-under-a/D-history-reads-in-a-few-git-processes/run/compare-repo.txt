@@ -1,0 +1,9 @@
+old: C:\worktrees\agento\t3-32d56d7f-2aec37eec790fa13\temp\base\dist\cli.js
+new: C:\worktrees\agento\t3-32d56d7f-2aec37eec790fa13\temp\new\dist\cli.js
+repo: C:\Users\exon\AppData\Local\Temp\claude\4109a8cec7a6c108\ac0b83cb-5d77-4108-ab4b-cf357ddd364b\scratchpad\bench
+
+IDENTICAL     decisions (decisions 0150): 2 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     facts (facts 546): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     status (status 0150): 2 stdout lines, 0 stderr lines, exit 0
+
+3 identical, 0 different, 0 can't decide. Normalisation rules that changed something: none

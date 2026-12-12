@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-11T20:46:31.490Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpus": 24,
+    "node": "v26.13.0",
+    "git": "git version 2.55.0.windows.3"
+  },
+  "repo": {
+    "path": "C:\\Users\\exon\\AppData\\Local\\Temp\\tmp.lPlqY90ci1\\fx\\repo",
+    "head": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+    "branches": {
+      "main": "0dda28705a0ded25a6d01919dd11fdf747a49e82",
+      "origin/braid-inbox": "85b7da0c463c149d582cbee561bcfa59e109cbb0",
+      "origin/braid-requests": "f8075f634814bc325df4fbeb400f2209000f6da9",
+      "origin/main": "0dda28705a0ded25a6d01919dd11fdf747a49e82"
+    }
+  },
+  "settings": {
+    "runs": 3,
+    "warmup": 0,
+    "slowAfterS": 20,
+    "slowRuns": 3,
+    "timeoutS": 900,
+    "isolatedHome": true,
+    "threshold": 0.1,
+    "bound": 0.05,
+    "braid": "0150",
+    "pr": "456"
+  },
+  "builds": {
+    "A": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    },
+    "B": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\new\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    },
+    "A2": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    }
+  },
+  "readiness": {
+    "start": {
+      "cpuBusyPct": 52,
+      "processes": {
+        "codex": 2,
+        "node": 9,
+        "claude": 12,
+        "git": 3
+      },
+      "freeDiskGb": 376,
+      "loadavg": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rounds": [
+      {
+        "round": 0,
+        "cpuBusyPct": 36,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 1,
+        "cpuBusyPct": 45,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 2,
+        "cpuBusyPct": 60,
+        "counted": true,
+        "quietChecks": 0
+      }
+    ],
+    "end": {
+      "cpuBusyPct": 38,
+      "processes": {
+        "codex": 2,
+        "node": 8,
+        "claude": 8,
+        "pwsh": 1,
+        "git": 7
+      }
+    }
+  },
+  "order": [
+    {
+      "round": 0,
+      "command": "inbox",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "inbox",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    }
+  ],
+  "commands": {
+    "inbox": {
+      "args": [
+        "inbox",
+        "--no-fetch"
+      ],
+      "processes": {
+        "A": {
+          "git": 1503,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git log --diff-filter=A": 1,
+            "git ls-tree -r": 1,
+            "git cat-file blob": 1500
+          }
+        },
+        "B": {
+          "git": 4,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git log --diff-filter=A": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "A2": {
+          "git": 1503,
+          "gh": 0,
+          "byKind": {
+            "git for-each-ref --format=%(refname)": 1,
+            "git log --diff-filter=A": 1,
+            "git ls-tree -r": 1,
+            "git cat-file blob": 1500
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          147056,
+          151232,
+          114190
+        ],
+        "B": [
+          495,
+          776,
+          481
+        ],
+        "A2": [
+          114229,
+          156655,
+          138103
+        ]
+      },
+      "warmups": {
+        "A": [],
+        "B": [],
+        "A2": []
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": "slow command: stopped at 3 counted runs"
+    }
+  },
+  "finishedAt": "2026-12-11T21:06:14.920Z"
+}

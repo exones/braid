@@ -1,0 +1,540 @@
+{
+ "runs": 7,
+ "order": [
+  {
+   "command": "view",
+   "round": 0,
+   "order": [
+    "B-warm",
+    "A2",
+    "B-fresh",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "order": [
+    "B-fresh",
+    "A2",
+    "A",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "order": [
+    "B-warm",
+    "B-fresh",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "order": [
+    "A",
+    "A2",
+    "B-fresh",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "order": [
+    "A",
+    "B-fresh",
+    "B-warm",
+    "A2"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "order": [
+    "A2",
+    "A",
+    "B-fresh",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "order": [
+    "B-warm",
+    "A",
+    "B-fresh",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "order": [
+    "B-fresh",
+    "B-warm",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "order": [
+    "B-fresh",
+    "A",
+    "A2",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "order": [
+    "A2",
+    "B-fresh",
+    "A",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "order": [
+    "B-warm",
+    "B-fresh",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "order": [
+    "A2",
+    "A",
+    "B-warm",
+    "B-fresh"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "order": [
+    "A2",
+    "A",
+    "B-warm",
+    "B-fresh"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "order": [
+    "B-warm",
+    "A",
+    "A2",
+    "B-fresh"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "order": [
+    "A2",
+    "A",
+    "B-warm",
+    "B-fresh"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "order": [
+    "B-warm",
+    "A2",
+    "B-fresh",
+    "A"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "order": [
+    "B-warm",
+    "A",
+    "B-fresh",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "order": [
+    "B-fresh",
+    "A2",
+    "B-warm",
+    "A"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "order": [
+    "B-warm",
+    "A",
+    "A2",
+    "B-fresh"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "order": [
+    "B-warm",
+    "B-fresh",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 6,
+   "order": [
+    "A2",
+    "A",
+    "B-warm",
+    "B-fresh"
+   ]
+  }
+ ],
+ "readiness": [
+  {
+   "command": "view",
+   "round": 0,
+   "cpuPercent": 21
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "cpuPercent": 44
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "cpuPercent": 38
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "cpuPercent": 28
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "cpuPercent": 26
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "cpuPercent": 40
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "cpuPercent": 35
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "cpuPercent": 36
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "cpuPercent": 16
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "cpuPercent": 5
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "cpuPercent": 27
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "cpuPercent": 27
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "cpuPercent": 50
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "cpuPercent": 23
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "cpuPercent": 27
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "cpuPercent": 47
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "cpuPercent": 35
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "cpuPercent": 69
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "cpuPercent": 76
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "cpuPercent": 38
+  },
+  {
+   "command": "list",
+   "round": 6,
+   "cpuPercent": 54
+  }
+ ],
+ "commands": {
+  "view": {
+   "counts": {
+    "A": {
+     "git": 5,
+     "gh": 1
+    },
+    "A2": {
+     "git": 5,
+     "gh": 1
+    },
+    "B-fresh": {
+     "git": 5,
+     "gh": 1
+    },
+    "B-warm": {
+     "git": 5,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     4401,
+     4155,
+     4264,
+     3707,
+     4426,
+     4027,
+     3585
+    ],
+    "A2": [
+     3377,
+     4462,
+     3495,
+     3933,
+     4298,
+     3521,
+     4480
+    ],
+    "B-fresh": [
+     3503,
+     4434,
+     3561,
+     3594,
+     4608,
+     3544,
+     3697
+    ],
+    "B-warm": [
+     924,
+     1189,
+     903,
+     870,
+     2259,
+     1435,
+     1195
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B-fresh": [
+     0
+    ],
+    "B-warm": [
+     0
+    ]
+   }
+  },
+  "requests": {
+   "counts": {
+    "A": {
+     "git": 23,
+     "gh": 1
+    },
+    "A2": {
+     "git": 23,
+     "gh": 1
+    },
+    "B-fresh": {
+     "git": 23,
+     "gh": 2
+    },
+    "B-warm": {
+     "git": 23,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     13149,
+     12739,
+     10295,
+     13849,
+     12631,
+     12162,
+     11002
+    ],
+    "A2": [
+     13457,
+     13263,
+     12323,
+     12094,
+     11808,
+     15192,
+     13132
+    ],
+    "B-fresh": [
+     8054,
+     6007,
+     6497,
+     7117,
+     7839,
+     8369,
+     7343
+    ],
+    "B-warm": [
+     3577,
+     2200,
+     4555,
+     4176,
+     3235,
+     3736,
+     3405
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B-fresh": [
+     0
+    ],
+    "B-warm": [
+     0
+    ]
+   }
+  },
+  "list": {
+   "counts": {
+    "A": {
+     "git": 7,
+     "gh": 1
+    },
+    "A2": {
+     "git": 7,
+     "gh": 1
+    },
+    "B-fresh": {
+     "git": 7,
+     "gh": 1
+    },
+    "B-warm": {
+     "git": 7,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     3785,
+     4437,
+     5801,
+     6304,
+     4199,
+     4133,
+     3642
+    ],
+    "A2": [
+     4128,
+     5294,
+     7416,
+     5865,
+     4087,
+     3797,
+     4047
+    ],
+    "B-fresh": [
+     4267,
+     7921,
+     4150,
+     4214,
+     3821,
+     3822,
+     4061
+    ],
+    "B-warm": [
+     1561,
+     2488,
+     2384,
+     1557,
+     1854,
+     1282,
+     1023
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B-fresh": [
+     0
+    ],
+    "B-warm": [
+     0
+    ]
+   }
+  }
+ }
+}

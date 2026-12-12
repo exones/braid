@@ -2,9 +2,11 @@
 // low-level commands (fast-import, update-ref), so no checkout, index or current branch ever changes.
 // Writes push at once as a fast-forward and never force; a refused push is fetched and redone on top.
 // Offline, the commit stays on the local branch and the next write pushes it.
-import { catBatch, catBatchSync, gitAsync, gitSync } from "./gitio.js";
+import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
+import { blobMap } from "./kept.js";
 import { join } from "node:path";
 import { GitError } from "./numbers.js";
+import { originUrlByFiles } from "./repo.js";
 import { checkHeld, locked, lockedAsync, mainCheckout } from "./state.js";
 
 export const REMOTE = "origin";
@@ -83,6 +85,53 @@ async function driveAsync<T>(root: string, gen: Gen<T>): Promise<T> {
   return step.value;
 }
 
+/**
+ * The texts of these blobs (trimmed, as `must(["cat-file", "blob", id])` gives them) through one `git cat-file --batch`.
+ * A blob the batch could not give is read again by itself, so a missing or unreadable object throws the same error as before.
+ */
+export function blobTexts(root: string, blobs: readonly string[]): string[] {
+  const texts = catBatchSync(root, blobs);
+  return blobs.map((blob, i) => texts[i]?.trim() ?? must(root, ["cat-file", "blob", blob]));
+}
+
+// A blob's text never changes (0152/I), so a read-only command that reads the record and the lifecycle files asks `git cat-file` once for both.
+const blobMemo = blobMap<string>();
+
+/**
+ * The texts of `wanted` blobs (null for one the batch can't give), through one `git cat-file --batch` for those not read
+ * before in this process plus `alsoLikely`, which the caller reads next: the second reader then finds them.
+ */
+export function readBlobs(root: string, wanted: readonly string[], alsoLikely: readonly string[] = []): (string | null)[] {
+  if (!isReadRun()) {
+    return catBatchSync(root, wanted);
+  }
+  blobMemo.attach(root);
+  const missing = [...new Set([...wanted, ...alsoLikely].filter((blob) => !blobMemo.has(blob)))];
+  const texts = catBatchSync(root, missing);
+  const got = new Map<string, string>();
+  missing.forEach((blob, i) => {
+    const text = texts[i];
+    if (text !== null && text !== undefined) {
+      got.set(blob, text);
+    }
+  });
+  // The answer comes from this call's batch and the memo as it was; the cap only empties the memo before this call's blobs go in.
+  const answer = wanted.map((blob) => got.get(blob) ?? blobMemo.get(blob) ?? null);
+  if (blobMemo.size + got.size > blobMemoLimit) {
+    blobMemo.clear();
+  }
+  for (const [blob, text] of got) {
+    blobMemo.set(blob, text);
+  }
+  return answer;
+}
+
+let blobMemoLimit = 20_000;
+/** Tests lower the memo's cap; no argument restores it. */
+export function setBlobMemoLimit(limit = 20_000): void {
+  blobMemoLimit = limit;
+}
+
 export function git(root: string, args: readonly string[], options: Options = {}) {
   return gitSync(root, args, { maxBuffer: 64 * 1024 * 1024, ...options });
 }
@@ -115,29 +164,27 @@ export function firstLine(text: string): string {
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
 export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string };
 
-function* fetchBranchG(b: BranchSpec): Gen<FetchResult> {
-  if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
+function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
+  // The config file says whether `origin` is there, with no process (0152/I); an unusual config asks Git.
+  if (originUrlByFiles(root) === null && (yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  const ls = yield* gitG(["ls-remote", "--exit-code", REMOTE, local(b)]);
-  if (ls.status === 2) {
-    return { state: "absent" };
+  // One round trip (0152/F): the fetch tells an absent branch by Git's own message (`LC_ALL=C` fixes its words), where `ls-remote` then `fetch` was two.
+  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`], { env: { LC_ALL: "C" } });
+  if (f.status === 0) {
+    return { state: "present" };
   }
-  if (ls.status !== 0) {
-    return { state: "offline", why: firstLine(ls.stderr || String(ls.error ?? "") || ls.stdout) };
-  }
-  const f = yield* gitG(["fetch", "--quiet", "--no-tags", REMOTE, `+${local(b)}:${tracking(b)}`]);
-  return f.status === 0 ? { state: "present" } : { state: "offline", why: firstLine(f.stderr) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
 export function fetchBranch(root: string, b: BranchSpec): FetchResult {
-  return drive(root, fetchBranchG(b));
+  return drive(root, fetchBranchG(b, root));
 }
 
 /** `fetchBranch` without blocking the process. */
 export function fetchBranchAsync(root: string, b: BranchSpec): Promise<FetchResult> {
-  return driveAsync(root, fetchBranchG(b));
+  return driveAsync(root, fetchBranchG(b, root));
 }
 
 /** Parses `git ls-tree -r -z` into path to blob. */
@@ -152,8 +199,24 @@ export function parseTree(out: string): Map<string, string> {
   return map;
 }
 
+// A commit's files never change, so in a read-only run one listing is read once (0152/I): `requests` and the lifecycle reader ask for the same commit.
+const listings = new Map<string, ReadonlyMap<string, string>>();
+
 function* filesAtG(b: BranchSpec, commit: string): Gen<Map<string, string>> {
-  return parseTree(yield* mustG(["ls-tree", "-r", "-z", commit, "--", ...b.folders]));
+  const key = `${commit} ${b.folders.join(" ")}`;
+  const known = isReadRun() ? listings.get(key) : undefined;
+  if (known !== undefined) {
+    return new Map(known);
+  }
+  const map = parseTree(yield* mustG(["ls-tree", "-r", "-z", commit, "--", ...b.folders]));
+  if (!isReadRun()) {
+    return map;
+  }
+  listings.set(key, new Map(map));
+  if (listings.size > 8) {
+    listings.delete(listings.keys().next().value as string);
+  }
+  return map;
 }
 
 /** The branch's files at a commit: path to blob. */
@@ -197,9 +260,50 @@ function* tipsG(b: BranchSpec): Gen<Tips> {
 
 type Tips = { readonly local: string | null; readonly remote: string | null };
 
-/** The local branch and its remote-tracking ref, as they are now. */
+const tipMemo = new Map<string, { readonly writes: number; readonly tips: Tips }>();
+
+/** The local branch and its remote-tracking ref, as they are now. In a read-only run, the answer of the same question before, unless a command that may write has run since (0152/I). */
 export function tips(root: string, b: BranchSpec): Tips {
-  return drive(root, tipsG(b));
+  if (!isReadRun()) {
+    return drive(root, tipsG(b));
+  }
+  const key = `${root}\0${b.branch}`;
+  const known = tipMemo.get(key);
+  if (known !== undefined && known.writes === gitWrites()) {
+    return known.tips;
+  }
+  const writes = gitWrites();
+  const value = drive(root, tipsG(b));
+  tipMemo.set(key, { writes, tips: value });
+  return value;
+}
+
+/**
+ * The tips of several record branches with one `git for-each-ref`, put in the read-only run's memo so the `tips` calls
+ * that follow start no process (`braid list` reads both the requests record and the inbox, 0152/J). Outside a read-only
+ * run, or when the listing fails, nothing is stored and each `tips` asks for itself.
+ */
+export function prefetchTips(root: string, specs: readonly BranchSpec[]): void {
+  if (!isReadRun()) {
+    return;
+  }
+  const missing = specs.filter((b) => {
+    const known = tipMemo.get(`${root}\0${b.branch}`);
+    return known === undefined || known.writes !== gitWrites();
+  });
+  if (missing.length < 2) {
+    return;
+  }
+  const writes = gitWrites();
+  const r = git(root, ["for-each-ref", "--format=%(refname) %(objectname)", ...missing.flatMap((b) => [local(b), tracking(b)])]);
+  if (r.status !== 0) {
+    return;
+  }
+  const lines = r.stdout.split("\n").map((l) => l.trim());
+  const sha = (ref: string): string | null => lines.find((l) => l.startsWith(`${ref} `))?.slice(ref.length + 1) ?? null;
+  for (const b of missing) {
+    tipMemo.set(`${root}\0${b.branch}`, { writes, tips: { local: sha(local(b)), remote: sha(tracking(b)) } });
+  }
 }
 
 /** `tips` without blocking the process. */
@@ -334,6 +438,33 @@ type Content = { readonly text: string } | { readonly blob: string };
 /** The ref `git fast-import` wants a commit to be on; reset before the stream ends, so it is never written. */
 const BUILD_REF = "refs/braid/build";
 
+/**
+ * What one `git var -l` says about who writes a commit and its encoding (0152/F): the two identities and `i18n.commitencoding`. Used only when the
+ * identity is plainly given, by `user.name` and `user.email` or by the `GIT_AUTHOR_*` and `GIT_COMMITTER_*` variables: `git var -l` also guesses one
+ * (a host name, a login) where the strict `git var GIT_AUTHOR_IDENT` refuses. Null when anything is not plain, and the caller asks the three questions.
+ */
+/** Git's "couldn't find remote ref" for a fetch of a ref that isn't there; older versions capitalise it. */
+export const fetchMessageIsAbsent = (stderr: string): boolean => /couldn't find remote ref/i.test(stderr);
+
+function plainIdents(out: string, env: NodeJS.ProcessEnv): { author: string; committer: string; encoding: string } | null {
+  const vars = new Map<string, string>();
+  for (const line of out.split(/\r?\n/)) {
+    const eq = line.indexOf("=");
+    if (eq > 0) {
+      vars.set(line.slice(0, eq), line.slice(eq + 1));
+    }
+  }
+  const e = { ...process.env, ...env };
+  const given = (who: "AUTHOR" | "COMMITTER") => ((e[`GIT_${who}_NAME`] ?? "") !== "" && (e[`GIT_${who}_EMAIL`] ?? "") !== "") || ((vars.get("user.name") ?? "") !== "" && (vars.get("user.email") ?? "") !== "");
+  const author = vars.get("GIT_AUTHOR_IDENT");
+  const committer = vars.get("GIT_COMMITTER_IDENT");
+  if (author === undefined || committer === undefined || author === "" || committer === "" || !given("AUTHOR") || !given("COMMITTER") || vars.has("user.useconfigonly") || /[\r\n]/.test(author + committer)) {
+    return null;
+  }
+  const name = vars.get("i18n.commitencoding") ?? "";
+  return { author: author.trim(), committer: committer.trim(), encoding: name === "" || /^utf-?8$/i.test(name) ? "" : `encoding ${name}\n` };
+}
+
 /** The author and committer a commit made now would carry, resolved by `git var` as `git commit-tree` resolves them. */
 function* identsG(env: NodeJS.ProcessEnv): Gen<{ author: string; committer: string; env: NodeJS.ProcessEnv }> {
   const author = yield* gitG(["var", "GIT_AUTHOR_IDENT"], { env });
@@ -348,6 +479,23 @@ function* identsG(env: NodeJS.ProcessEnv): Gen<{ author: string; committer: stri
   const braid = { GIT_AUTHOR_NAME: "braid", GIT_AUTHOR_EMAIL: "braid@localhost", GIT_COMMITTER_NAME: "braid", GIT_COMMITTER_EMAIL: "braid@localhost" };
   const as = { ...braid, ...env };
   return { author: yield* mustG(["var", "GIT_AUTHOR_IDENT"], { env: as }), committer: yield* mustG(["var", "GIT_COMMITTER_IDENT"], { env: as }), env: as };
+}
+
+/** The identities and the encoding line of a commit made now: one `git var -l` when the identity is plain, else the three questions it replaces. */
+function* whoG(env: NodeJS.ProcessEnv): Gen<{ author: string; committer: string; env: NodeJS.ProcessEnv; encoding: string }> {
+  const listed = yield* gitG(["var", "-l"], { env });
+  const plain = listed.status === 0 ? plainIdents(listed.stdout, env) : null;
+  if (plain !== null) {
+    return { author: plain.author, committer: plain.committer, env, encoding: plain.encoding };
+  }
+  const who = yield* identsG(env);
+  return { ...who, encoding: yield* encodingG(env) };
+}
+
+/** The identities and the encoding line a commit made now carries (tests compare it with the three `git` questions it replaces). */
+export function commitWho(root: string, env: NodeJS.ProcessEnv = {}): { author: string; committer: string; encoding: string } {
+  const { author, committer, encoding } = drive(root, whoG(env));
+  return { author, committer, encoding };
 }
 
 /** The `encoding` line `git commit-tree` writes: `i18n.commitEncoding` as set; none when unset or UTF-8. */
@@ -365,8 +513,8 @@ const data = (text: string): string => `data ${Buffer.byteLength(text)}\n${text}
  * `git fast-import`, with no index and no ref. It is the commit `git commit-tree -m` would make.
  */
 function* commitOnG(parent: string | null, changes: ReadonlyMap<string, Content>, message: string, env: NodeJS.ProcessEnv = {}): Gen<string> {
-  const who = yield* identsG(env);
-  const encoding = yield* encodingG(env);
+  const who = yield* whoG(env);
+  const encoding = who.encoding;
   const files = [...changes].map(([path, c]) => ("blob" in c ? `M 100644 ${c.blob} ${path}\n` : `M 100644 inline ${path}\n${data(c.text)}`));
   const stream = [
     "feature done\n",
@@ -478,7 +626,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  return f.stderr.includes("couldn't find remote ref") ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** How long a writer waits for the branch's lock: a write fetches and pushes, so a queue of them takes longer than a local file's. */

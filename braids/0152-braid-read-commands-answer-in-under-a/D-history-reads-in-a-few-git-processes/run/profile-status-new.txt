@@ -1,0 +1,11 @@
+total 7.15 s
+3.47 s  (idle) :0
+2.27 s  spawnSync node:internal/child_process:1160
+0.40 s  spawn node:internal/child_process:384
+0.27 s  stat :0
+0.17 s  existsSync :0
+0.14 s  readFileUtf8 :0
+0.07 s  readdir :0
+0.04 s  (garbage collector) :0
+0.01 s  parseTree braids/branches.js:65
+0.01 s  parseFrontMatter braids/frontmatter.js:88

@@ -6,7 +6,7 @@ import { titleRepoName } from "../braids/title.js";
 import { sequenceOf } from "../notify/message.js";
 import { braidHome, configFile, DEFAULT_SERVER, newTopic, normaliseServer, partialTopic, readConfig, tokenOf, TOKEN_VAR, validTopic, writeConfig, type NotifyConfig } from "../notify/config.js";
 import { ntfyClearer, ntfySender, type Clearer, type Sender } from "../notify/sender.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 const TEST_SEQUENCE = "braid-notify-test";
 
