@@ -1,5 +1,5 @@
 // The project's one cleanup request (0085/C): when `braid clean --yes` can't remove a worktree of a finished item, the user is asked to act.
-// One `action` request per project, key `cleanup`, to the user, listing each folder with its size and why it stays. Each run brings it up to date
+// One `action` request per project, key `cleanup`, to the user, listing each folder with why it stays (and its size, only when `braid clean --sizes` measured it). Each run brings it up to date
 // through the record's own calls: it opens one when none is open, opens a new one and withdraws the old one when the list changed, leaves it
 // when the list is the same, and withdraws it when the list is empty. The record is the only state.
 import { lstatSync, readdirSync } from "node:fs";
