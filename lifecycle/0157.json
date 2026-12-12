@@ -1,0 +1,11 @@
+{
+  "id": "0157",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-12T19:28:01.550Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A06bdbec9-ef29-47f2-b2b1-ea9edfb6e987%3Adelegate-task%3A82a365ec-24fd-4958-9a0b-a48f84242179",
+      "branch": "braid/0157-the-local-gate-passes-when-the-code-is"
+    }
+  ]
+}
