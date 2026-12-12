@@ -1,0 +1,23 @@
+{
+  "code": "q-6eto",
+  "item": "0156",
+  "kind": "review",
+  "text": "review PR #556 at 74fccd7",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine, fast lane. 0156 fixes `braid resume` (and the board's Go / Go all, which share its send path) losing a go silently when a thread can't be reached. Cause, reproduced with a throwaway child thread: T3 refuses sends to an archived thread, so retries can't help. Now a worker or child thread still unreachable after two tries makes the braid's coordinator get a go naming it, the failure is an FYI request on the board (braid and thread ids only, no T3 error text), and resume exits 1 only when no thread got the go. Main (0152's read caches) is merged in; resume reads T3 fresh, not cached. Review: nothing blocking after one fix round (FYI privacy, FYI test). CI green at the head. Not checked live. Unblocks: the merge into main, which is the user's.",
+  "words": "gentle ribbon",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A6d218f78-6084-410e-ab19-2f5c76c6773c%3Adelegate-task%3A250fd415-228a-4b2a-90d5-63bd2d5f27ab",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:556",
+  "pr": 556,
+  "head": "74fccd7b9661fdd5d94085d6b203d2f5bba7eeda",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T18:16:15.392Z",
+      "by": "coordinator"
+    }
+  ]
+}
