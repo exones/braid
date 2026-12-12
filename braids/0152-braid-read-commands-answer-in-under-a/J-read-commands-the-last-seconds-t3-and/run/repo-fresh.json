@@ -258,142 +258,142 @@
   {
    "command": "view",
    "round": 0,
-   "cpuPercent": 13
+   "cpuPercent": 20
   },
   {
    "command": "view",
    "round": 1,
-   "cpuPercent": 4
-  },
-  {
-   "command": "view",
-   "round": 2,
-   "cpuPercent": 28
-  },
-  {
-   "command": "view",
-   "round": 3,
-   "cpuPercent": 5
-  },
-  {
-   "command": "view",
-   "round": 4,
-   "cpuPercent": 9
-  },
-  {
-   "command": "view",
-   "round": 5,
    "cpuPercent": 33
   },
   {
    "command": "view",
-   "round": 6,
-   "cpuPercent": 13
-  },
-  {
-   "command": "requests",
-   "round": 0,
-   "cpuPercent": 19
-  },
-  {
-   "command": "requests",
-   "round": 1,
-   "cpuPercent": 17
-  },
-  {
-   "command": "requests",
    "round": 2,
-   "cpuPercent": 13
-  },
-  {
-   "command": "requests",
-   "round": 3,
-   "cpuPercent": 15
-  },
-  {
-   "command": "requests",
-   "round": 4,
-   "cpuPercent": 27
-  },
-  {
-   "command": "requests",
-   "round": 5,
-   "cpuPercent": 34
-  },
-  {
-   "command": "requests",
-   "round": 6,
    "cpuPercent": 14
   },
   {
-   "command": "status",
-   "round": 0,
-   "cpuPercent": 9
-  },
-  {
-   "command": "status",
-   "round": 1,
-   "cpuPercent": 8
-  },
-  {
-   "command": "status",
-   "round": 2,
-   "cpuPercent": 8
-  },
-  {
-   "command": "status",
+   "command": "view",
    "round": 3,
-   "cpuPercent": 21
+   "cpuPercent": 20
   },
   {
-   "command": "status",
-   "round": 4,
-   "cpuPercent": 12
-  },
-  {
-   "command": "status",
-   "round": 5,
-   "cpuPercent": 9
-  },
-  {
-   "command": "status",
-   "round": 6,
-   "cpuPercent": 15
-  },
-  {
-   "command": "list",
-   "round": 0,
-   "cpuPercent": 18
-  },
-  {
-   "command": "list",
-   "round": 1,
-   "cpuPercent": 11
-  },
-  {
-   "command": "list",
-   "round": 2,
-   "cpuPercent": 31
-  },
-  {
-   "command": "list",
-   "round": 3,
-   "cpuPercent": 11
-  },
-  {
-   "command": "list",
+   "command": "view",
    "round": 4,
    "cpuPercent": 25
   },
   {
+   "command": "view",
+   "round": 5,
+   "cpuPercent": 8
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "cpuPercent": 27
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "cpuPercent": 24
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "cpuPercent": 21
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "cpuPercent": 10
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "cpuPercent": 30
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "cpuPercent": 15
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "cpuPercent": 20
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "cpuPercent": 7
+  },
+  {
+   "command": "status",
+   "round": 0,
+   "cpuPercent": 21
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "cpuPercent": 11
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "cpuPercent": 22
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "cpuPercent": 19
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "cpuPercent": 22
+  },
+  {
+   "command": "status",
+   "round": 5,
+   "cpuPercent": 35
+  },
+  {
+   "command": "status",
+   "round": 6,
+   "cpuPercent": 20
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "cpuPercent": 43
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "cpuPercent": 7
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "cpuPercent": 5
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "cpuPercent": 15
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "cpuPercent": 11
+  },
+  {
    "command": "list",
    "round": 5,
-   "cpuPercent": 18
+   "cpuPercent": 25
   },
   {
    "command": "list",
    "round": 6,
-   "cpuPercent": 23
+   "cpuPercent": 46
   }
  ],
  "commands": {
@@ -414,31 +414,31 @@
    },
    "times": {
     "A": [
-     2753,
-     3194,
-     2668,
-     3061,
-     3028,
-     3370,
-     2999
+     2943,
+     3126,
+     3066,
+     3391,
+     2951,
+     2967,
+     2770
     ],
     "A2": [
-     2678,
-     3007,
-     3251,
-     3000,
-     2899,
-     3456,
-     2977
+     2677,
+     3179,
+     3104,
+     3085,
+     2907,
+     2813,
+     2920
     ],
     "B": [
-     2813,
-     2760,
-     2861,
-     2657,
-     2467,
-     2697,
-     2777
+     2649,
+     2879,
+     2927,
+     3018,
+     2816,
+     2676,
+     2714
     ]
    },
    "codes": {
@@ -470,31 +470,31 @@
    },
    "times": {
     "A": [
-     5942,
-     7048,
-     5187,
-     7152,
-     6011,
-     5529,
-     5649
+     5250,
+     5986,
+     5343,
+     5820,
+     5662,
+     5279,
+     5824
     ],
     "A2": [
-     5815,
-     5367,
-     5445,
-     5363,
-     5547,
-     5912,
-     5567
+     5610,
+     6858,
+     6212,
+     5557,
+     5835,
+     5457,
+     7014
     ],
     "B": [
-     4502,
-     5676,
-     4501,
-     4420,
+     4531,
+     4801,
+     4911,
+     4967,
+     4924,
      4821,
-     4453,
-     4688
+     4892
     ]
    },
    "codes": {
@@ -526,31 +526,31 @@
    },
    "times": {
     "A": [
-     7115,
-     7411,
-     8295,
-     6812,
-     8993,
-     7672,
-     7860
+     7835,
+     7681,
+     8228,
+     8092,
+     7633,
+     7355,
+     8124
     ],
     "A2": [
-     8086,
+     8788,
+     7356,
      8007,
-     7031,
-     7601,
-     7980,
-     8843,
-     8780
+     8425,
+     9814,
+     7332,
+     7607
     ],
     "B": [
-     6707,
-     6114,
-     6613,
-     6490,
-     7113,
-     6583,
-     6912
+     6833,
+     7594,
+     6486,
+     7587,
+     6779,
+     7061,
+     8272
     ]
    },
    "codes": {
@@ -582,31 +582,31 @@
    },
    "times": {
     "A": [
-     2939,
-     3443,
-     2992,
-     3037,
-     3304,
-     3119,
-     3188
+     3783,
+     3187,
+     3002,
+     3785,
+     3440,
+     3803,
+     4193
     ],
     "A2": [
-     3165,
-     3659,
-     3166,
-     3050,
-     3348,
-     3152,
-     3088
+     3368,
+     3234,
+     3460,
+     3138,
+     3116,
+     6102,
+     3411
     ],
     "B": [
-     2786,
-     3173,
-     2728,
-     2589,
-     2850,
-     2828,
-     2865
+     3303,
+     2971,
+     3503,
+     2771,
+     2893,
+     3411,
+     4361
     ]
    },
    "codes": {

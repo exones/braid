@@ -1,60 +1,60 @@
 
-## --version  A/A noise 0%
-A        0.08 s (0.07–0.11, n=7)  git 0 gh 0  exit 0
-A2       0.08 s (0.07–0.28, n=7)  git 0 gh 0  exit 0  {"word":"same","ratio":1,"why":"medians within 5%, A/A 0%, ranges overlap"}
-B        0.08 s (0.07–0.11, n=7)  git 0 gh 0  exit 0  {"word":"same","ratio":0.9753086419753086,"why":"medians within 5%, A/A 0%, ranges overlap"}
+## --version  A/A noise 5%
+A        0.08 s (0.07–0.08, n=7)  git 0 gh 0  exit 0
+A2       0.08 s (0.07–0.24, n=7)  git 0 gh 0  exit 0  {"word":"same","ratio":0.9506172839506173,"why":"medians within 5%, A/A 5%, ranges overlap"}
+B        0.08 s (0.07–0.22, n=7)  git 0 gh 0  exit 0  {"word":"same","ratio":0.9629629629629629,"why":"medians within 5%, A/A 5%, ranges overlap"}
 
-## help  A/A noise 46%
-A        0.13 s (0.09–0.44, n=7)  git 0 gh 0  exit 0
-A2       0.19 s (0.08–0.23, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":1.4621212121212122,"why":"ranges touch"}
-B        0.11 s (0.08–0.35, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.803030303030303,"why":"ranges touch"}
+## help  A/A noise 6%
+A        0.08 s (0.07–0.10, n=7)  git 0 gh 0  exit 0
+A2       0.07 s (0.07–0.08, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.9375,"why":"ranges touch"}
+B        0.08 s (0.07–0.24, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.95,"why":"ranges touch"}
 
-## limits  A/A noise 56%
-A        0.24 s (0.11–0.28, n=7)  git 0 gh 0  exit 0
-A2       0.10 s (0.10–0.15, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.4375,"why":"ranges touch"}
-B        0.11 s (0.10–0.20, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.45,"why":"ranges touch"}
+## limits  A/A noise 14%
+A        0.10 s (0.09–0.11, n=7)  git 0 gh 0  exit 0
+A2       0.11 s (0.09–0.35, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":1.1368421052631579,"why":"ranges touch"}
+B        0.09 s (0.09–0.12, n=7)  git 0 gh 0  exit 0  {"word":"can't decide","ratio":0.9894736842105263,"why":"ranges touch"}
 
-## decisions  A/A noise 3%
-A        0.71 s (0.52–0.77, n=7)  git 3 gh 0  exit 0
-A2       0.73 s (0.51–0.81, n=7)  git 3 gh 0  exit 0  {"word":"same","ratio":1.0252454417952315,"why":"medians within 5%, A/A 3%, ranges overlap"}
-B        0.53 s (0.42–0.68, n=7)  git 2 gh 0  exit 0  {"word":"can't decide","ratio":0.7377279102384292,"why":"ranges touch"}
+## decisions  A/A noise 22%
+A        0.48 s (0.45–1.03, n=7)  git 3 gh 0  exit 0
+A2       0.58 s (0.43–0.84, n=7)  git 3 gh 0  exit 0  {"word":"can't decide","ratio":1.2247899159663866,"why":"ranges touch"}
+B        0.37 s (0.35–0.51, n=7)  git 2 gh 0  exit 0  {"word":"can't decide","ratio":0.7857142857142857,"why":"ranges touch"}
 
-## check  A/A noise 3%
-A        1.24 s (1.19–1.29, n=7)  git 10 gh 0  exit 0
-A2       1.28 s (1.22–2.42, n=7)  git 10 gh 0  exit 0  {"word":"same","ratio":1.0265486725663717,"why":"medians within 5%, A/A 3%, ranges overlap"}
-B        0.34 s (0.33–0.50, n=7)  git 6 gh 0  exit 0  {"word":"faster","ratio":0.2711182622687047,"why":"ranges apart, 73% > threshold 10% and A/A 3%"}
+## check  A/A noise 2%
+A        1.21 s (1.02–2.37, n=7)  git 10 gh 0  exit 0
+A2       1.19 s (1.06–1.63, n=7)  git 10 gh 0  exit 0  {"word":"same","ratio":0.9827018121911038,"why":"medians within 5%, A/A 2%, ranges overlap"}
+B        0.37 s (0.31–0.74, n=7)  git 4 gh 0  exit 0  {"word":"faster","ratio":0.30807248764415157,"why":"ranges apart, 69% > threshold 10% and A/A 2%"}
 
-## view  A/A noise 17%
-A        0.56 s (0.53–0.72, n=7)  git 4 gh 0  exit 0
-A2       0.65 s (0.52–0.70, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":1.1711711711711712,"why":"ranges touch"}
-B        0.43 s (0.37–0.82, n=7)  git 3 gh 0  exit 0  {"word":"can't decide","ratio":0.7747747747747747,"why":"ranges touch"}
+## view  A/A noise 1%
+A        0.60 s (0.47–0.97, n=7)  git 4 gh 0  exit 0
+A2       0.61 s (0.50–0.76, n=7)  git 4 gh 0  exit 0  {"word":"same","ratio":1.009933774834437,"why":"medians within 5%, A/A 1%, ranges overlap"}
+B        0.36 s (0.33–0.46, n=7)  git 3 gh 0  exit 0  {"word":"faster","ratio":0.5910596026490066,"why":"ranges apart, 41% > threshold 10% and A/A 1%"}
 
-## autonomy  A/A noise 1%
-A        0.72 s (0.66–0.77, n=7)  git 5 gh 0  exit 0
-A2       0.73 s (0.66–0.77, n=7)  git 5 gh 0  exit 0  {"word":"same","ratio":1.0125,"why":"medians within 5%, A/A 1%, ranges overlap"}
-B        0.52 s (0.50–0.54, n=7)  git 5 gh 0  exit 0  {"word":"faster","ratio":0.7277777777777777,"why":"ranges apart, 27% > threshold 10% and A/A 1%"}
+## autonomy  A/A noise 4%
+A        0.68 s (0.56–0.73, n=7)  git 5 gh 0  exit 0
+A2       0.71 s (0.61–0.83, n=7)  git 5 gh 0  exit 0  {"word":"same","ratio":1.0441826215022092,"why":"medians within 5%, A/A 4%, ranges overlap"}
+B        0.50 s (0.35–0.87, n=7)  git 3 gh 0  exit 0  {"word":"can't decide","ratio":0.7363770250368189,"why":"ranges touch"}
 
-## requests  A/A noise 3%
-A        2.67 s (2.32–3.15, n=7)  git 15 gh 1  exit 0
-A2       2.58 s (2.20–4.64, n=7)  git 15 gh 0  exit 0  {"word":"same","ratio":0.9655946148092744,"why":"medians within 5%, A/A 3%, ranges overlap"}
-B        0.50 s (0.46–0.64, n=7)  git 4 gh 0  exit 0  {"word":"faster","ratio":0.1862378459237098,"why":"ranges apart, 81% > threshold 10% and A/A 3%"}
+## requests  A/A noise 16%
+A        2.64 s (2.29–4.92, n=7)  git 15 gh 0  exit 0
+A2       3.06 s (2.34–5.05, n=7)  git 15 gh 1  exit 0  {"word":"can't decide","ratio":1.161167993932499,"why":"ranges touch"}
+B        0.51 s (0.45–2.38, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":0.19150549867273417,"why":"ranges touch"}
 
-## facts  A/A noise 1%
-A        1.29 s (1.12–1.39, n=7)  git 1 gh 1  exit 1
-A2       1.31 s (1.13–1.78, n=7)  git 1 gh 1  exit 1  {"word":"same","ratio":1.0100541376643464,"why":"medians within 5%, A/A 1%, ranges overlap"}
-B        1.23 s (1.17–2.06, n=7)  git 1 gh 1  exit 1  {"word":"can't decide","ratio":0.9474091260634184,"why":"ranges touch"}
+## facts  A/A noise 0%
+A        1.30 s (1.23–1.48, n=7)  git 1 gh 1  exit 1
+A2       1.31 s (1.19–1.70, n=7)  git 1 gh 1  exit 1  {"word":"same","ratio":1.0022988505747126,"why":"medians within 5%, A/A 0%, ranges overlap"}
+B        1.36 s (1.21–1.65, n=7)  git 1 gh 1  exit 1  {"word":"same","ratio":1.0421455938697317,"why":"medians within 5%, A/A 0%, ranges overlap"}
 
-## status  A/A noise 60%
-A        4.69 s (4.24–5.62, n=7)  git 14 gh 0  exit 0
-A2       7.52 s (4.35–9.62, n=7)  git 14 gh 0  exit 0  {"word":"can't decide","ratio":1.604224450608065,"why":"ranges touch"}
-B        1.14 s (0.95–4.47, n=7)  git 8 gh 0  exit 0  {"word":"can't decide","ratio":0.24215916364412204,"why":"ranges touch"}
+## status  A/A noise 6%
+A        4.33 s (4.05–5.50, n=7)  git 14 gh 0  exit 0
+A2       4.59 s (4.03–8.68, n=7)  git 14 gh 0  exit 0  {"word":"can't decide","ratio":1.059067835717582,"why":"ranges touch"}
+B        1.27 s (0.94–3.72, n=7)  git 8 gh 0  exit 0  {"word":"faster","ratio":0.2923396400553761,"why":"ranges apart, 71% > threshold 10% and A/A 6%"}
 
-## inbox  A/A noise 5%
-A        0.53 s (0.52–0.59, n=7)  git 4 gh 0  exit 0
-A2       0.56 s (0.47–0.67, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":1.0545112781954886,"why":"ranges touch"}
-B        0.53 s (0.40–0.58, n=7)  git 4 gh 0  exit 0  {"word":"can't decide","ratio":0.9962406015037594,"why":"ranges touch"}
+## inbox  A/A noise 2%
+A        0.39 s (0.38–0.51, n=7)  git 4 gh 0  exit 0
+A2       0.39 s (0.36–0.43, n=7)  git 4 gh 0  exit 0  {"word":"same","ratio":1.0155038759689923,"why":"medians within 5%, A/A 2%, ranges overlap"}
+B        0.39 s (0.37–0.52, n=7)  git 4 gh 0  exit 0  {"word":"same","ratio":1.0077519379844961,"why":"medians within 5%, A/A 2%, ranges overlap"}
 
-## list  A/A noise 2%
-A        0.81 s (0.66–0.97, n=7)  git 7 gh 0  exit 0
-A2       0.83 s (0.66–1.35, n=7)  git 7 gh 0  exit 0  {"word":"same","ratio":1.0234567901234568,"why":"medians within 5%, A/A 2%, ranges overlap"}
-B        0.61 s (0.46–0.86, n=7)  git 5 gh 0  exit 0  {"word":"can't decide","ratio":0.7493827160493827,"why":"ranges touch"}
+## list  A/A noise 12%
+A        0.84 s (0.69–2.98, n=7)  git 7 gh 0  exit 0
+A2       0.73 s (0.68–1.32, n=7)  git 7 gh 0  exit 0  {"word":"can't decide","ratio":0.8779904306220095,"why":"ranges touch"}
+B        0.51 s (0.48–0.72, n=7)  git 5 gh 0  exit 0  {"word":"can't decide","ratio":0.6064593301435407,"why":"ranges touch"}

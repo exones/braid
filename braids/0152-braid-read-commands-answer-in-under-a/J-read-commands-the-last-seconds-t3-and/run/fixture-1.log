@@ -7,21 +7,21 @@ round 6/8 done, 12 commands still running
 round 7/8 done, 12 commands still running
 round 8/8 done, 12 commands still running
 repo: C:\Users\exon\.braid\artifacts\braid\0152\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
-builds: A=36431675, A2=36431675, B=640aa764; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
-machine at start: CPU 39% busy, processes {"codex":2,"node":7,"claude":6,"git":1}, free disk 284 GB; CPU per round: 22 30 24 32 29 30 31 30
+builds: A=36431675, A2=36431675, B=6c01bf9d; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 17% busy, processes {"codex":2,"node":7,"claude":6}, free disk 284 GB; CPU per round: 15 21 5 14 25 46 24 27
 
 command | A median (min–max) n | A2 median (min–max) n | B median (min–max) n | git | gh | A/A noise | A2 vs A | B vs A
---version | 86 ms (78 ms–221 ms) n=7 | 80 ms (76 ms–198 ms) n=7 | 81 ms (74 ms–179 ms) n=7 | 0 | 0 | 7% | (A/A) | can't decide 0.94x: ranges touch
-help | 79 ms (73 ms–91 ms) n=7 | 82 ms (76 ms–311 ms) n=7 | 78 ms (73 ms–321 ms) n=7 | 0 | 0 | 4% | (A/A) | same 0.99x: medians within 5%, A/A 4%, ranges overlap
-limits | 121 ms (107 ms–239 ms) n=7 | 116 ms (111 ms–319 ms) n=7 | 115 ms (110 ms–261 ms) n=7 | 0 | 0 | 4% | (A/A) | same 0.95x: medians within 5%, A/A 4%, ranges overlap
-decisions | 767 ms (712 ms–1.18 s) n=7 | 766 ms (689 ms–1.10 s) n=7 | 611 ms (581 ms–852 ms) n=7 | 3 | 0 | 0% | (A/A) | can't decide 0.80x: ranges touch
-check | 537 ms (491 ms–593 ms) n=7 | 550 ms (476 ms–708 ms) n=7 | 343 ms (301 ms–459 ms) n=7 | 0 | 0 | 2% | (A/A) | faster 0.64x: ranges apart, 36% > threshold 10% and A/A 2%
-view | 1.29 s (1.19 s–2.57 s) n=7 | 1.47 s (1.20 s–1.71 s) n=7 | 757 ms (614 ms–913 ms) n=7 | 8 | 1 | 14% | (A/A) | faster 0.59x: ranges apart, 41% > threshold 10% and A/A 14%
-autonomy | 1.19 s (1.07 s–1.61 s) n=7 | 1.24 s (1.08 s–1.55 s) n=7 | 708 ms (552 ms–990 ms) n=7 | 8 | 0 | 4% | (A/A) | faster 0.59x: ranges apart, 41% > threshold 10% and A/A 4%
-requests | 1.89 s (1.76 s–2.79 s) n=7 | 2.05 s (1.74 s–6.08 s) n=7 | 1.28 s (967 ms–2.05 s) n=7 | 11 | 1 | 8% | (A/A) | can't decide 0.68x: ranges touch
-facts | 231 ms (212 ms–560 ms) n=7 | 223 ms (200 ms–616 ms) n=7 | 237 ms (225 ms–368 ms) n=7 | 0 | 1 | 3% | (A/A) | same 1.03x: medians within 5%, A/A 3%, ranges overlap
-status | 2.77 s (2.25 s–4.00 s) n=7 | 2.57 s (2.18 s–4.02 s) n=7 | 1.56 s (1.32 s–1.77 s) n=7 | 12 | 1 | 7% | (A/A) | faster 0.56x: ranges apart, 44% > threshold 10% and A/A 7%
-inbox | 502 ms (374 ms–1.25 s) n=7 | 434 ms (378 ms–1.38 s) n=7 | 497 ms (353 ms–770 ms) n=7 | 4 | 0 | 14% | (A/A) | can't decide 0.99x: ranges touch
-list | 1.27 s (1.05 s–1.64 s) n=7 | 1.25 s (1.03 s–1.96 s) n=7 | 797 ms (572 ms–1.04 s) n=7 | 7 | 1 | 2% | (A/A) | faster 0.63x: ranges apart, 37% > threshold 10% and A/A 2%
+--version | 94 ms (71 ms–236 ms) n=7 | 88 ms (74 ms–225 ms) n=7 | 78 ms (71 ms–230 ms) n=7 | 0 | 0 | 6% | (A/A) | can't decide 0.83x: ranges touch
+help | 91 ms (71 ms–186 ms) n=7 | 83 ms (73 ms–218 ms) n=7 | 88 ms (79 ms–247 ms) n=7 | 0 | 0 | 9% | (A/A) | can't decide 0.97x: ranges touch
+limits | 111 ms (106 ms–323 ms) n=7 | 118 ms (104 ms–266 ms) n=7 | 125 ms (106 ms–262 ms) n=7 | 0 | 0 | 6% | (A/A) | can't decide 1.13x: ranges touch
+decisions | 848 ms (681 ms–1.50 s) n=7 | 726 ms (661 ms–911 ms) n=7 | 636 ms (563 ms–898 ms) n=7 | 3 | 0 | 14% | (A/A) | can't decide 0.75x: ranges touch
+check | 563 ms (487 ms–674 ms) n=7 | 535 ms (492 ms–612 ms) n=7 | 313 ms (301 ms–439 ms) n=7 | 0 | 0 | 5% | (A/A) | faster 0.56x: ranges apart, 44% > threshold 10% and A/A 5%
+view | 1.33 s (1.16 s–2.48 s) n=7 | 1.35 s (1.14 s–2.55 s) n=7 | 684 ms (571 ms–1.34 s) n=7 | 8 | 1 | 1% | (A/A) | can't decide 0.51x: ranges touch
+autonomy | 1.06 s (1.02 s–2.23 s) n=7 | 1.18 s (1.08 s–2.21 s) n=7 | 700 ms (564 ms–1.32 s) n=7 | 8 | 0 | 12% | (A/A) | can't decide 0.66x: ranges touch
+requests | 1.87 s (1.80 s–2.38 s) n=7 | 1.85 s (1.72 s–2.37 s) n=7 | 1.28 s (814 ms–1.62 s) n=7 | 11 | 1 | 1% | (A/A) | faster 0.69x: ranges apart, 31% > threshold 10% and A/A 1%
+facts | 222 ms (212 ms–234 ms) n=7 | 219 ms (208 ms–259 ms) n=7 | 230 ms (218 ms–370 ms) n=7 | 0 | 1 | 1% | (A/A) | same 1.04x: medians within 5%, A/A 1%, ranges overlap
+status | 2.41 s (2.20 s–3.46 s) n=7 | 2.49 s (2.25 s–3.79 s) n=7 | 1.23 s (1.05 s–1.86 s) n=7 | 12 | 1 | 3% | (A/A) | faster 0.51x: ranges apart, 49% > threshold 10% and A/A 3%
+inbox | 722 ms (392 ms–1.53 s) n=7 | 507 ms (423 ms–563 ms) n=7 | 500 ms (377 ms–789 ms) n=7 | 4 | 0 | 30% | (A/A) | can't decide 0.69x: ranges touch
+list | 1.23 s (1.16 s–2.14 s) n=7 | 1.29 s (1.12 s–1.79 s) n=7 | 816 ms (559 ms–1.03 s) n=7 | 7 | 1 | 5% | (A/A) | faster 0.66x: ranges apart, 34% > threshold 10% and A/A 5%
 
 written: braids/0152-braid-read-commands-answer-in-under-a/J-read-commands-the-last-seconds-t3-and/run/fixture-1.json
