@@ -9,36 +9,36 @@ round 8/8 done
 ## note  (note --idea an idea about timing)
 | Build | Runs | Read part without fetch and gh, median (min-max) | To the first write, fetch and gh included | Whole run, median (min-max) | git before first write | git total | exit |
 |---|---|---|---|---|---|---|---|
-| A | 7 | 331 ms (293 ms-565 ms) | 483 ms (448 ms-760 ms) | 1.23 s (1.13 s-1.81 s) | 6 | 9 | 0 |
-| A2 | 7 | 443 ms (314 ms-782 ms) | 748 ms (527 ms-1.33 s) | 1.89 s (1.15 s-2.15 s) | 6 | 9 | 0 |
-| B | 7 | 232 ms (211 ms-544 ms) | 510 ms (375 ms-870 ms) | 1.13 s (944 ms-1.92 s) | 4 | 7 | 0 |
-A/A (A2 against A): 34% on the read part without fetch and gh
-B against A: can't decide, ratio 0.70 (ranges touch)
+| A | 7 | 478 ms (311 ms-765 ms) | 644 ms (472 ms-1.21 s) | 1.67 s (1.16 s-2.42 s) | 6 | 9 | 0 |
+| A2 | 7 | 477 ms (311 ms-797 ms) | 864 ms (478 ms-1.07 s) | 1.76 s (1.16 s-2.55 s) | 6 | 9 | 0 |
+| B | 7 | 417 ms (212 ms-700 ms) | 718 ms (373 ms-1.13 s) | 1.98 s (1.06 s-3.87 s) | 4 | 7 | 0 |
+A/A (A2 against A): 0% on the read part without fetch and gh
+B against A: can't decide, ratio 0.87 (ranges touch)
 
 ## ask  (ask 0150 what now --kind question --context the context line)
 | Build | Runs | Read part without fetch and gh, median (min-max) | To the first write, fetch and gh included | Whole run, median (min-max) | git before first write | git total | exit |
 |---|---|---|---|---|---|---|---|
-| A | 7 | 1.39 s (1.22 s-2.21 s) | 1.71 s (1.38 s-2.69 s) | 4.08 s (3.31 s-4.88 s) | 12 | 26 | 0 |
-| A2 | 7 | 1.42 s (1.26 s-1.76 s) | 1.73 s (1.55 s-2.38 s) | 4.18 s (3.61 s-5.10 s) | 12 | 26 | 0 |
-| B | 7 | 630 ms (525 ms-951 ms) | 828 ms (701 ms-1.32 s) | 2.31 s (1.93 s-3.31 s) | 6 | 15 | 0 |
-A/A (A2 against A): 2% on the read part without fetch and gh
-B against A: faster, ratio 0.45 (ranges apart, 55% > threshold 10% and A/A 2%)
+| A | 7 | 1.66 s (1.26 s-2.75 s) | 1.99 s (1.56 s-3.23 s) | 4.58 s (3.21 s-5.72 s) | 12 | 26 | 0 |
+| A2 | 7 | 1.61 s (1.29 s-2.33 s) | 1.79 s (1.59 s-2.70 s) | 4.08 s (3.57 s-9.90 s) | 12 | 26 | 0 |
+| B | 7 | 728 ms (561 ms-1.12 s) | 1.06 s (731 ms-1.31 s) | 3.12 s (2.00 s-4.75 s) | 6 | 15 | 0 |
+A/A (A2 against A): 3% on the read part without fetch and gh
+B against A: faster, ratio 0.44 (ranges apart, 56% > threshold 10% and A/A 3%)
 
 ## answer  (answer bumpy-rabbit-1vtb yes --from user)
 | Build | Runs | Read part without fetch and gh, median (min-max) | To the first write, fetch and gh included | Whole run, median (min-max) | git before first write | git total | exit |
 |---|---|---|---|---|---|---|---|
-| A | 7 | 987 ms (835 ms-1.94 s) | 1.45 s (1.42 s-2.88 s) | 2.10 s (1.96 s-4.13 s) | 16 | 19 | 0 |
-| A2 | 7 | 1.22 s (813 ms-1.66 s) | 1.75 s (1.39 s-2.67 s) | 2.43 s (2.00 s-3.18 s) | 16 | 19 | 0 |
-| B | 7 | 727 ms (353 ms-1.07 s) | 1.19 s (751 ms-2.15 s) | 2.38 s (1.41 s-2.85 s) | 7 | 10 | 0 |
-A/A (A2 against A): 23% on the read part without fetch and gh
-B against A: can't decide, ratio 0.74 (ranges touch)
+| A | 7 | 1.24 s (962 ms-2.50 s) | 2.02 s (1.40 s-4.06 s) | 2.98 s (2.08 s-5.16 s) | 16 | 19 | 0 |
+| A2 | 7 | 1.32 s (815 ms-2.21 s) | 2.13 s (1.25 s-2.75 s) | 3.28 s (1.92 s-4.66 s) | 16 | 19 | 0 |
+| B | 7 | 622 ms (407 ms-1.22 s) | 1.17 s (755 ms-2.69 s) | 2.30 s (1.32 s-3.65 s) | 7 | 10 | 0 |
+A/A (A2 against A): 7% on the read part without fetch and gh
+B against A: can't decide, ratio 0.50 (ranges touch)
 
 ## forward  (forward 0100)
 | Build | Runs | Read part without fetch and gh, median (min-max) | To the first write, fetch and gh included | Whole run, median (min-max) | git before first write | git total | exit |
 |---|---|---|---|---|---|---|---|
-| A | 7 | 1.33 s (1.05 s-1.62 s) | 2.00 s (1.65 s-2.73 s) | 2.71 s (2.29 s-3.42 s) | 13 | 16 | 0 |
-| A2 | 7 | 1.25 s (1.12 s-1.47 s) | 1.76 s (1.64 s-2.07 s) | 2.36 s (2.13 s-2.85 s) | 13 | 16 | 0 |
-| B | 7 | 806 ms (647 ms-1.41 s) | 1.42 s (996 ms-2.09 s) | 2.44 s (1.53 s-3.00 s) | 8 | 11 | 0 |
-A/A (A2 against A): 6% on the read part without fetch and gh
-B against A: can't decide, ratio 0.61 (ranges touch)
+| A | 7 | 1.37 s (1.30 s-3.41 s) | 2.23 s (1.73 s-7.85 s) | 3.11 s (2.43 s-9.26 s) | 13 | 16 | 0 |
+| A2 | 7 | 1.58 s (1.05 s-1.92 s) | 2.16 s (1.61 s-2.75 s) | 2.94 s (2.31 s-3.93 s) | 13 | 16 | 0 |
+| B | 7 | 814 ms (639 ms-1.79 s) | 1.32 s (1.11 s-2.48 s) | 2.15 s (1.68 s-3.57 s) | 8 | 11 | 0 |
+A/A (A2 against A): 15% on the read part without fetch and gh
+B against A: can't decide, ratio 0.59 (ranges touch)
 

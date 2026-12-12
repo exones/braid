@@ -109,6 +109,22 @@ function need(out: Out, path: string, why: string | null, item: string | null): 
  * Whether the branch tip `tip` is merged: in one of `bases` as `origin/<base>` after the caller's fetch (or the local `<base>`, whose
  * commits stay as well), never this checkout's HEAD, or the merged PR's head or an ancestor of it, which is how a squash-merged branch is told.
  */
+/**
+ * Deletes a local branch only while its tip is still `expected`, the commit the merged check was made on (0152/F): a new commit that landed on the
+ * branch after the world was read is never lost, because `update-ref -d <ref> <old>` refuses when the tip moved. Like `git branch -D` it also drops the
+ * branch's own config section.
+ */
+export function deleteBranchAt(root: string, branch: string, expected: string): { status: number; stderr: string; stdout: string } {
+  const d = git(root, ["update-ref", "-d", `refs/heads/${branch}`, expected]);
+  if (d.status !== 0) {
+    const now = refCommit(root, `refs/heads/${branch}`);
+    const moved = now !== null && now !== undefined && now !== "" && now !== expected;
+    return { status: d.status || 1, stdout: "", stderr: moved ? `its tip moved since it was checked (now ${now.slice(0, 8)}), kept` : d.stderr };
+  }
+  git(root, ["config", "--remove-section", `branch.${branch}`]);
+  return { status: 0, stdout: "", stderr: "" };
+}
+
 function mergedTip(root: string, tip: string, bases: readonly string[], prHead: string | undefined): boolean {
   for (const b of bases) {
     for (const ref of [`refs/remotes/origin/${b}`, `refs/heads/${b}`]) {
@@ -207,13 +223,14 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
     const tree = listed.find((t) => t.branch === branch);
     const what = `planning branch ${branch}${tree === undefined ? "" : ` and worktree ${tree.path}`} (PR #${pr} merged)`;
     const why = held(tree?.path ?? null, branch);
+    const planTip = tipOf(root, branch);
     let skip: string | null = null;
     let fromGit = false;
     if (tree !== undefined && norm(tree.path) === here) {
       skip = "checked out in this checkout";
     } else if (why !== null) {
       skip = why;
-    } else if (!mergedTip(root, tipOf(root, branch), bases, undefined)) {
+    } else if (!mergedTip(root, planTip, bases, undefined)) {
       // A planning PR merges into a braid branch or main; GitHub gives no head for it here, so a squash-merged one is kept.
       skip = `merged on GitHub, but its commits are in no braid branch on origin and not in origin/${bases[0] ?? "main"}: fetch first, or delete it by hand`;
     } else if (tree !== undefined && existsSync(tree.path) && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
@@ -248,7 +265,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
         mark(out, tree.path, "removed");
       }
       // Merged by the check above: its commits are on origin or in the base, so the branch goes even when `git branch -d` would compare it with this checkout's HEAD.
-      const b = git(root, ["branch", "-D", branch]);
+      const b = deleteBranchAt(root, branch, planTip);
       lines.push(b.status === 0 ? `removed ${what}` : `kept ${branch}: ${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""}`);
     }
   }
@@ -568,7 +585,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
           mark(out, tree.path, "removed");
         }
         // Merged by the check above (its tip in the base on origin, or the merged PR's head): forced, as `git branch -d` would compare with this checkout's HEAD.
-        const b = git(root, ["branch", "-D", ref.branch]);
+        const b = deleteBranchAt(root, ref.branch, ref.commit);
         lines.push(b.status === 0 ? `removed ${what}` : `kept branch ${ref.branch} of ${item.id}: ${(b.stderr || b.stdout).trim().split("\n")[0] ?? ""}`);
       }
     }

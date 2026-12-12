@@ -174,7 +174,7 @@ function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
   if (f.status === 0) {
     return { state: "present" };
   }
-  return f.stderr.includes("couldn't find remote ref") ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -443,6 +443,9 @@ const BUILD_REF = "refs/braid/build";
  * identity is plainly given, by `user.name` and `user.email` or by the `GIT_AUTHOR_*` and `GIT_COMMITTER_*` variables: `git var -l` also guesses one
  * (a host name, a login) where the strict `git var GIT_AUTHOR_IDENT` refuses. Null when anything is not plain, and the caller asks the three questions.
  */
+/** Git's "couldn't find remote ref" for a fetch of a ref that isn't there; older versions capitalise it. */
+export const fetchMessageIsAbsent = (stderr: string): boolean => /couldn't find remote ref/i.test(stderr);
+
 function plainIdents(out: string, env: NodeJS.ProcessEnv): { author: string; committer: string; encoding: string } | null {
   const vars = new Map<string, string>();
   for (const line of out.split(/\r?\n/)) {
@@ -452,7 +455,7 @@ function plainIdents(out: string, env: NodeJS.ProcessEnv): { author: string; com
     }
   }
   const e = { ...process.env, ...env };
-  const given = (who: "AUTHOR" | "COMMITTER") => (e[`GIT_${who}_NAME`] !== undefined && e[`GIT_${who}_EMAIL`] !== undefined) || ((vars.get("user.name") ?? "") !== "" && (vars.get("user.email") ?? "") !== "");
+  const given = (who: "AUTHOR" | "COMMITTER") => ((e[`GIT_${who}_NAME`] ?? "") !== "" && (e[`GIT_${who}_EMAIL`] ?? "") !== "") || ((vars.get("user.name") ?? "") !== "" && (vars.get("user.email") ?? "") !== "");
   const author = vars.get("GIT_AUTHOR_IDENT");
   const committer = vars.get("GIT_COMMITTER_IDENT");
   if (author === undefined || committer === undefined || author === "" || committer === "" || !given("AUTHOR") || !given("COMMITTER") || vars.has("user.useconfigonly") || /[\r\n]/.test(author + committer)) {
@@ -623,7 +626,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  return f.stderr.includes("couldn't find remote ref") ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** How long a writer waits for the branch's lock: a write fetches and pushes, so a queue of them takes longer than a local file's. */

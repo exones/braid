@@ -1,7 +1,7 @@
 // Readiness table (expected next to live) for a measurement of two or three builds, as the braid-experimenter skill asks, printed as Markdown.
 //   node readiness.mjs --repo <folder> --build A=<cli.js> --build A2=<cli.js> --build B=<cli.js> [--cache-note "text"] [--expect-head <sha>]
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -38,7 +38,7 @@ const braidDir = (() => {
 const cacheFiles = existsSync(braidDir) ? readdirSync(braidDir).filter((f) => /cache\.json$/.test(f)).map((f) => `${f} ${Math.round((Date.now() - statSync(path.join(braidDir, f)).mtimeMs) / 1000)} s old`) : [];
 const rows = [];
 const row = (fact, expected, ...live) => rows.push(`| ${fact} | ${expected} | ${live.join(" | ")} |`);
-const head = (b) => run("git", ["rev-parse", "--short", "HEAD"], path.dirname(path.dirname(b)));
+const head = (b) => { try { return readFileSync(path.join(path.dirname(path.dirname(b)), "BUILD_COMMIT"), "utf8").trim().split(" ")[0]; } catch { return run("git", ["rev-parse", "--short", "HEAD"], path.dirname(path.dirname(b))); } };
 const labels = builds.map((b) => b[0]);
 console.log(`| Fact | Expected | ${labels.join(" | ")} |`);
 console.log(`|---|---|${labels.map(() => "---").join("|")}|`);

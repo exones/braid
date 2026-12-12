@@ -211,7 +211,22 @@ test("commitWho: one git var -l gives what git var GIT_AUTHOR_IDENT, GIT_COMMITT
   git(root, "config", "--unset", "user.email");
   const odd = { ...date, GIT_AUTHOR_NAME: "Only Name", GIT_CONFIG_GLOBAL: join(scratch, "no-config"), GIT_CONFIG_NOSYSTEM: "1", EMAIL: "", GIT_AUTHOR_EMAIL: "", GIT_COMMITTER_EMAIL: "" };
   const got = seen(odd);
-  assert.ok(/braid <braid@localhost>|<>/.test(got.author) || got.author !== "", "an answer, never an error");
+  const strictOdd = strict(odd);
+  if (strictOdd.status) {
+    assert.deepEqual(got, { author: strictOdd.author, committer: strictOdd.committer, encoding: strictOdd.encoding });
+  } else {
+    assert.match(got.author, /^braid <braid@localhost> /);
+    assert.match(got.committer, /^braid <braid@localhost> /);
+  }
+  // 4. An empty name in the variables is no identity: the answer is the one the three questions give (Git's refusal when it refuses), never the login name.
+  const empty = { ...date, GIT_AUTHOR_NAME: "", GIT_AUTHOR_EMAIL: "x@example.com", GIT_COMMITTER_NAME: "", GIT_COMMITTER_EMAIL: "x@example.com", GIT_CONFIG_GLOBAL: join(scratch, "no-config"), GIT_CONFIG_NOSYSTEM: "1", EMAIL: "" };
+  const strictEmpty = strict(empty);
+  if (strictEmpty.status) {
+    assert.deepEqual(seen(empty), { author: strictEmpty.author, committer: strictEmpty.committer, encoding: strictEmpty.encoding });
+  } else {
+    // What the three questions did: Git's own refusal reaches the caller; the login name is never taken.
+    assert.throws(() => seen(empty), /empty ident name/);
+  }
 });
 
 test("refNamesByFiles gives the refs git for-each-ref lists, loose and packed, nested, and null for a reftable", () => {
@@ -230,4 +245,32 @@ test("refNamesByFiles gives the refs git for-each-ref lists, loose and packed, n
   assert.deepEqual(repo.refNamesByFiles(root, "refs/heads/plan/"), git(root, "for-each-ref", "--format=%(refname)", "refs/heads/plan/").split("\n").filter(Boolean), "a deleted loose ref is gone");
   mkdirSync(join(root, ".git", "reftable"));
   assert.equal(repo.refNamesByFiles(root, "refs/heads/plan/"), null);
+});
+
+test("a fetch that finds no remote ref is told 'absent' whatever the case of git's message", async () => {
+  const { fetchMessageIsAbsent } = gitbranch;
+  assert.ok(fetchMessageIsAbsent("fatal: couldn't find remote ref refs/heads/x"));
+  assert.ok(fetchMessageIsAbsent("fatal: Couldn't find remote ref refs/heads/x"));
+  assert.ok(!fetchMessageIsAbsent("fatal: unable to access"));
+});
+
+test("deleteBranchAt keeps a branch whose tip moved after it was read, and deletes one that is unchanged", async () => {
+  const { deleteBranchAt } = await load("../dist/commands/clean.js");
+  const { root } = project("del");
+  git(root, "branch", "gone");
+  const read = git(root, "rev-parse", "gone");
+  git(root, "config", "branch.gone.remote", "origin");
+  // A commit lands on the branch between the read and the delete.
+  git(root, "switch", "-q", "gone");
+  git(root, "commit", "-q", "--allow-empty", "-m", "new work");
+  const moved = git(root, "rev-parse", "gone");
+  git(root, "switch", "-q", "-");
+  const kept = deleteBranchAt(root, "gone", read);
+  assert.notEqual(kept.status, 0);
+  assert.match(kept.stderr, /tip moved/);
+  assert.equal(git(root, "rev-parse", "gone"), moved, "the new commit is still reachable from the branch");
+  // Unchanged: deleted, with its config section.
+  assert.equal(deleteBranchAt(root, "gone", moved).status, 0);
+  assert.equal(spawnSync("git", ["rev-parse", "--verify", "--quiet", "refs/heads/gone"], { cwd: root }).status, 1);
+  assert.equal(spawnSync("git", ["config", "--get", "branch.gone.remote"], { cwd: root }).status, 1);
 });
