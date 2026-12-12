@@ -3,7 +3,7 @@ id: '0152/H'
 title: "Docs: braid read commands answer in under a second"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0152/A', '0152/B', '0152/C', '0152/D', '0152/E', '0152/F', '0152/G', '0152/I']
+dependencies: ['0152/A', '0152/B', '0152/C', '0152/D', '0152/E', '0152/F', '0152/G', '0152/I', '0152/J']
 order: 80
 ---
 
