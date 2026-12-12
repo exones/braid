@@ -3,6 +3,7 @@
 // Writes push at once as a fast-forward and never force; a refused push is fetched and redone on top.
 // Offline, the commit stays on the local branch and the next write pushes it.
 import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun } from "./gitio.js";
+import { blobMap } from "./kept.js";
 import { join } from "node:path";
 import { GitError } from "./numbers.js";
 import { originUrlByFiles } from "./repo.js";
@@ -94,7 +95,7 @@ export function blobTexts(root: string, blobs: readonly string[]): string[] {
 }
 
 // A blob's text never changes (0152/I), so a read-only command that reads the record and the lifecycle files asks `git cat-file` once for both.
-const blobMemo = new Map<string, string>();
+const blobMemo = blobMap<string>();
 
 /**
  * The texts of `wanted` blobs (null for one the batch can't give), through one `git cat-file --batch` for those not read
@@ -104,6 +105,7 @@ export function readBlobs(root: string, wanted: readonly string[], alsoLikely: r
   if (!isReadRun()) {
     return catBatchSync(root, wanted);
   }
+  blobMemo.attach(root);
   const missing = [...new Set([...wanted, ...alsoLikely].filter((blob) => !blobMemo.has(blob)))];
   const texts = catBatchSync(root, missing);
   const got = new Map<string, string>();
@@ -277,6 +279,34 @@ export function tips(root: string, b: BranchSpec): Tips {
   const value = drive(root, tipsG(b));
   tipMemo.set(key, { writes, tips: value });
   return value;
+}
+
+/**
+ * The tips of several record branches with one `git for-each-ref`, put in the read-only run's memo so the `tips` calls
+ * that follow start no process (`braid list` reads both the requests record and the inbox, 0152/J). Outside a read-only
+ * run, or when the listing fails, nothing is stored and each `tips` asks for itself.
+ */
+export function prefetchTips(root: string, specs: readonly BranchSpec[]): void {
+  if (!isReadRun()) {
+    return;
+  }
+  const missing = specs.filter((b) => {
+    const known = tipMemo.get(`${root}\0${b.branch}`);
+    return known === undefined || known.writes !== gitWrites();
+  });
+  if (missing.length < 2) {
+    return;
+  }
+  const writes = gitWrites();
+  const r = git(root, ["for-each-ref", "--format=%(refname) %(objectname)", ...missing.flatMap((b) => [local(b), tracking(b)])]);
+  if (r.status !== 0) {
+    return;
+  }
+  const lines = r.stdout.split("\n").map((l) => l.trim());
+  const sha = (ref: string): string | null => lines.find((l) => l.startsWith(`${ref} `))?.slice(ref.length + 1) ?? null;
+  for (const b of missing) {
+    tipMemo.set(`${root}\0${b.branch}`, { writes, tips: { local: sha(local(b)), remote: sha(tracking(b)) } });
+  }
 }
 
 /** `tips` without blocking the process. */

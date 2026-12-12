@@ -1,0 +1,625 @@
+{
+ "runs": 7,
+ "order": [
+  {
+   "command": "view",
+   "round": 0,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 0,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "order": [
+    "A2",
+    "A",
+    "B"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 5,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 6,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "order": [
+    "A2",
+    "B",
+    "A"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "order": [
+    "A",
+    "A2",
+    "B"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "order": [
+    "A",
+    "B",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "order": [
+    "B",
+    "A2",
+    "A"
+   ]
+  },
+  {
+   "command": "list",
+   "round": 6,
+   "order": [
+    "B",
+    "A",
+    "A2"
+   ]
+  }
+ ],
+ "readiness": [
+  {
+   "command": "view",
+   "round": 0,
+   "cpuPercent": 20
+  },
+  {
+   "command": "view",
+   "round": 1,
+   "cpuPercent": 33
+  },
+  {
+   "command": "view",
+   "round": 2,
+   "cpuPercent": 14
+  },
+  {
+   "command": "view",
+   "round": 3,
+   "cpuPercent": 20
+  },
+  {
+   "command": "view",
+   "round": 4,
+   "cpuPercent": 25
+  },
+  {
+   "command": "view",
+   "round": 5,
+   "cpuPercent": 8
+  },
+  {
+   "command": "view",
+   "round": 6,
+   "cpuPercent": 27
+  },
+  {
+   "command": "requests",
+   "round": 0,
+   "cpuPercent": 24
+  },
+  {
+   "command": "requests",
+   "round": 1,
+   "cpuPercent": 21
+  },
+  {
+   "command": "requests",
+   "round": 2,
+   "cpuPercent": 10
+  },
+  {
+   "command": "requests",
+   "round": 3,
+   "cpuPercent": 30
+  },
+  {
+   "command": "requests",
+   "round": 4,
+   "cpuPercent": 15
+  },
+  {
+   "command": "requests",
+   "round": 5,
+   "cpuPercent": 20
+  },
+  {
+   "command": "requests",
+   "round": 6,
+   "cpuPercent": 7
+  },
+  {
+   "command": "status",
+   "round": 0,
+   "cpuPercent": 21
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "cpuPercent": 11
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "cpuPercent": 22
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "cpuPercent": 19
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "cpuPercent": 22
+  },
+  {
+   "command": "status",
+   "round": 5,
+   "cpuPercent": 35
+  },
+  {
+   "command": "status",
+   "round": 6,
+   "cpuPercent": 20
+  },
+  {
+   "command": "list",
+   "round": 0,
+   "cpuPercent": 43
+  },
+  {
+   "command": "list",
+   "round": 1,
+   "cpuPercent": 7
+  },
+  {
+   "command": "list",
+   "round": 2,
+   "cpuPercent": 5
+  },
+  {
+   "command": "list",
+   "round": 3,
+   "cpuPercent": 15
+  },
+  {
+   "command": "list",
+   "round": 4,
+   "cpuPercent": 11
+  },
+  {
+   "command": "list",
+   "round": 5,
+   "cpuPercent": 25
+  },
+  {
+   "command": "list",
+   "round": 6,
+   "cpuPercent": 46
+  }
+ ],
+ "commands": {
+  "view": {
+   "counts": {
+    "A": {
+     "git": 4,
+     "gh": 1
+    },
+    "A2": {
+     "git": 4,
+     "gh": 1
+    },
+    "B": {
+     "git": 3,
+     "gh": 1
+    }
+   },
+   "times": {
+    "A": [
+     2943,
+     3126,
+     3066,
+     3391,
+     2951,
+     2967,
+     2770
+    ],
+    "A2": [
+     2677,
+     3179,
+     3104,
+     3085,
+     2907,
+     2813,
+     2920
+    ],
+    "B": [
+     2649,
+     2879,
+     2927,
+     3018,
+     2816,
+     2676,
+     2714
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "requests": {
+   "counts": {
+    "A": {
+     "git": 15,
+     "gh": 2
+    },
+    "A2": {
+     "git": 15,
+     "gh": 2
+    },
+    "B": {
+     "git": 6,
+     "gh": 2
+    }
+   },
+   "times": {
+    "A": [
+     5250,
+     5986,
+     5343,
+     5820,
+     5662,
+     5279,
+     5824
+    ],
+    "A2": [
+     5610,
+     6858,
+     6212,
+     5557,
+     5835,
+     5457,
+     7014
+    ],
+    "B": [
+     4531,
+     4801,
+     4911,
+     4967,
+     4924,
+     4821,
+     4892
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "status": {
+   "counts": {
+    "A": {
+     "git": 14,
+     "gh": 2
+    },
+    "A2": {
+     "git": 14,
+     "gh": 2
+    },
+    "B": {
+     "git": 8,
+     "gh": 2
+    }
+   },
+   "times": {
+    "A": [
+     7835,
+     7681,
+     8228,
+     8092,
+     7633,
+     7355,
+     8124
+    ],
+    "A2": [
+     8788,
+     7356,
+     8007,
+     8425,
+     9814,
+     7332,
+     7607
+    ],
+    "B": [
+     6833,
+     7594,
+     6486,
+     7587,
+     6779,
+     7061,
+     8272
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  },
+  "list": {
+   "counts": {
+    "A": {
+     "git": 7,
+     "gh": 1
+    },
+    "A2": {
+     "git": 7,
+     "gh": 1
+    },
+    "B": {
+     "git": 5,
+     "gh": 1
+    }
+   },
+   "times": {
+    "A": [
+     3783,
+     3187,
+     3002,
+     3785,
+     3440,
+     3803,
+     4193
+    ],
+    "A2": [
+     3368,
+     3234,
+     3460,
+     3138,
+     3116,
+     6102,
+     3411
+    ],
+    "B": [
+     3303,
+     2971,
+     3503,
+     2771,
+     2893,
+     3411,
+     4361
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B": [
+     0
+    ]
+   }
+  }
+ }
+}

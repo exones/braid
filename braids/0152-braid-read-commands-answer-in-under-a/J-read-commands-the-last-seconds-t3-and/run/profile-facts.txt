@@ -1,0 +1,3 @@
+sync    982 gh pr view 546 --json
+sync    477 git -c core.quotePath=false fetch -q
+TOTAL 1551 ms; sync 2 (1459 ms), async 0

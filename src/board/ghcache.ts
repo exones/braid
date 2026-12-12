@@ -51,10 +51,17 @@ function mainByFiles(root: string): string | null {
   }
 }
 
-const fileOf = (root: string): string | null => {
+/** A cache file of the read commands in the main checkout's `.braid`, or null outside a repository. */
+export const cacheFileOf = (root: string, name = "github-cache.json"): string | null => {
   const main = mainByFiles(root) ?? mainCheckoutOf(root);
-  return main === null ? null : join(main, ".braid", "github-cache.json");
+  return main === null ? null : join(main, ".braid", name);
 };
+const fileOf = (root: string): string | null => cacheFileOf(root);
+
+export type CacheEntries = Store;
+export const KEEP_ENTRIES_MS = KEEP_MS;
+export const readCacheTime = (): number => clock();
+export { load as loadEntries, store as storeEntries, isJson };
 
 function load(file: string): Store {
   try {
@@ -85,10 +92,13 @@ function isJson(text: string): boolean {
   }
 }
 
-function store(file: string, entries: Store): void {
+function store(file: string, entries: Store, create = true): void {
   try {
     const dir = join(file, "..");
     if (!existsSync(dir)) {
+      if (!create) {
+        return; // T3's and the fetch's caches make no `.braid` of their own
+      }
       mkdirSync(dir, { recursive: true });
     }
     // As `ensureStateDir` does: the folder never shows as untracked, whether or not the project ignores it.

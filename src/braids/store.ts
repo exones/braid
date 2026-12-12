@@ -32,12 +32,33 @@ export interface WorkingFiles extends Tree {
   exists(path: string): boolean;
 }
 
+/**
+ * What `primeWorkingTree` (src/braids/worktree.ts) read ahead for one root: the listing of each folder under `braids/`
+ * and the text of each `brief.md`, read in parallel (0152/J). `fsTree` answers from it and reads the disk for anything
+ * else (a folder holding a link, a file it did not read, a failed read). A read-only command sets it once at its start.
+ */
+export interface PrimedFiles {
+  readonly root: string;
+  readonly dirs: ReadonlyMap<string, readonly { readonly name: string; readonly isDir: boolean }[]>;
+  readonly files: ReadonlyMap<string, string>;
+}
+let primed: PrimedFiles | null = null;
+/** Sets, or with null clears, what `fsTree` answers from. */
+export function setPrimedFiles(value: PrimedFiles | null): void {
+  primed = value;
+}
+
 /** The working tree under `root`, read as asked (blocking; the board reads it with `readWorkingTree`). */
 export function fsTree(root: string): WorkingFiles {
+  const ahead = primed !== null && primed.root === resolve(root) ? primed : null;
   return {
     source: null,
     exists: (path) => existsSync(join(root, path)),
     list(dir) {
+      const known = ahead?.dirs.get(dir);
+      if (known !== undefined) {
+        return known;
+      }
       const path = join(root, dir);
       // One readdir with the entry types, no stat per entry (0152/I); only a link is followed to see what it points at.
       let entries: Dirent[];
@@ -54,6 +75,10 @@ export function fsTree(root: string): WorkingFiles {
         .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     },
     read(file) {
+      const known = ahead?.files.get(file);
+      if (known !== undefined) {
+        return known;
+      }
       // One read, not exists + stat + read; a missing file or a folder is null (0152/I).
       try {
         return readFileSync(join(root, file), "utf8");

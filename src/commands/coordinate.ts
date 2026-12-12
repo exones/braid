@@ -17,6 +17,7 @@ import { askWords, toCard, type Alarm, type BraidCard, type Lane, type StrandCar
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
+import { cachedT3 } from "../board/t3cache.js";
 import { readT3, runT3, type T3, type T3Runner } from "../board/t3.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./usage-error.js";
@@ -28,6 +29,8 @@ export interface Sources {
   readonly t3Limit?: number;
   /** The age of a GitHub answer this read may use (the short cache); absent: GitHub is read now. Only `braid status` sets it. */
   readonly githubCacheMs?: number;
+  /** The age of a T3 answer (`thread list`, `thread show`) this read may use (0152/J); absent: T3 is asked now. Only `braid status` sets it, and only with the real T3 runner. */
+  readonly t3CacheMs?: number;
 }
 
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
@@ -133,7 +136,7 @@ export async function read(root: string, number: string, command: string, src: S
     {
       braids: () => loadLiveBraids(root, undefined, undefined, skipped),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
-      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3 ?? runT3, ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
+      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: (g) => readSignals(root, g),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
@@ -283,7 +286,7 @@ function openRequests(root: string, closed: readonly Request[]): Request[] {
 
 export async function statusCommand(root: string, args: readonly string[], src: Sources = {}): Promise<string> {
   const number = braidNumber(args, "status");
-  const w = await readOrProblems(root, number, src.gh === undefined && src.githubCacheMs === undefined ? { ...src, githubCacheMs: readCacheMs() } : src);
+  const w = await readOrProblems(root, number, { ...src, ...(src.gh === undefined && src.githubCacheMs === undefined ? { githubCacheMs: readCacheMs() } : {}), ...(src.t3 === undefined && src.t3CacheMs === undefined ? { t3CacheMs: readCacheMs() } : {}) });
   if (typeof w === "string") {
     return w;
   }

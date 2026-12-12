@@ -9,11 +9,12 @@ import { isProblem, parseEntry, type Entry, type Problem } from "./entries.js";
 export { REMOTE, type FetchResult } from "../braids/gitbranch.js";
 export const INBOX_BRANCH = "braid-inbox";
 const FOLDERS = ["leftovers", "ideas"];
-const SPEC: BranchSpec = { branch: INBOX_BRANCH, folders: FOLDERS, lock: "inbox", what: "the inbox", noun: "entry" };
+/** The inbox's branch, for `prefetchTips`. */
+export const INBOX_SPEC: BranchSpec = { branch: INBOX_BRANCH, folders: FOLDERS, lock: "inbox", what: "the inbox", noun: "entry" };
 
 /** Fetches `braid-inbox` from origin into its remote-tracking ref. */
 export function fetchInbox(root: string): FetchResult {
-  return fetchBranch(root, SPEC);
+  return fetchBranch(root, INBOX_SPEC);
 }
 
 /** When each file was first added (author time), from one `git log`. */
@@ -51,7 +52,7 @@ export function readInboxAt(root: string, commit: string | null): Inbox {
   const times = created(root, commit);
   const entries: Entry[] = [];
   const problems: Problem[] = [];
-  const files = [...filesAt(root, SPEC, commit)];
+  const files = [...filesAt(root, INBOX_SPEC, commit)];
   // One `git cat-file --batch` for all entries, not a process each.
   const texts = blobTexts(root, files.map(([, blob]) => blob));
   for (const [i, [path]] of files.entries()) {
@@ -75,7 +76,7 @@ export function readInboxAt(root: string, commit: string | null): Inbox {
  */
 export function readInbox(root: string, options: { fetch?: boolean } = {}): Inbox & { readonly fetched: FetchResult | null } {
   const fetched = options.fetch === true ? fetchInbox(root) : null;
-  const r = reading(root, SPEC, tips(root, SPEC));
+  const r = reading(root, INBOX_SPEC, tips(root, INBOX_SPEC));
   if (!("ours" in r)) {
     return { ...readInboxAt(root, r.commit), fetched };
   }
@@ -140,8 +141,8 @@ async function loadInboxAtAsync(root: string, commit: string | null): Promise<In
  * instead of a process per entry. Branches that have diverged are merged the same way.
  */
 export async function readInboxAsync(root: string, options: { fetch?: boolean } = {}): Promise<Inbox & { readonly fetched: FetchResult | null }> {
-  const fetched = options.fetch === true ? await fetchBranchAsync(root, SPEC) : null;
-  const r = await readingAsync(root, SPEC, await tipsAsync(root, SPEC));
+  const fetched = options.fetch === true ? await fetchBranchAsync(root, INBOX_SPEC) : null;
+  const r = await readingAsync(root, INBOX_SPEC, await tipsAsync(root, INBOX_SPEC));
   if (!("ours" in r)) {
     return { ...(await readInboxAtAsync(root, r.commit)), fetched };
   }
@@ -170,7 +171,7 @@ export interface WriteResult extends BranchWrite {
  * checkout's `.braid/`, so writers on one machine take turns.
  */
 export function writeInbox(root: string, change: (current: InboxView) => InboxChange): WriteResult {
-  const result = writeBranch(root, SPEC, change);
+  const result = writeBranch(root, INBOX_SPEC, change);
   // Every inbox change writes at least one entry, so there is always a commit.
   return { ...result, commit: result.commit ?? "" };
 }

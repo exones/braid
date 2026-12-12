@@ -8,7 +8,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -34,7 +34,7 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   facts: { git: 0, gh: 1 },
   status: { git: 12, gh: 1 },
   inbox: { git: 4, gh: 0 },
-  list: { git: 7, gh: 1 },
+  list: { git: 6, gh: 1 },
 };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-budget-"));
@@ -63,7 +63,15 @@ before(() => {
   env = withoutT3(env);
 });
 
-function count(args: string[]): { git: number; gh: number; lines: string[] } {
+/** What the read commands keep between runs (0152/J); a budget is a cold run, so each count starts without it unless it is the second of a pair. */
+const KEPT = ["done-cache.json", "ancestry-cache.json", "tree-cache.json", "blob-cache.json", "fetch-cache.json", "t3-cache.json", "github-cache.json"];
+
+function count(args: string[], warm = false): { git: number; gh: number; lines: string[] } {
+  if (!warm) {
+    for (const name of KEPT) {
+      rmSync(join(repo, ".braid", name), { force: true });
+    }
+  }
   const file = join(scratch, `trace-${Math.random().toString(36).slice(2)}.txt`);
   const r = spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env: { ...env, BRAID_TRACE_PROCESSES: file }, encoding: "utf8", windowsHide: true });
   assert.notEqual(r.status, null, `braid ${args.join(" ")} did not finish: ${r.error?.message ?? ""}`);
@@ -84,6 +92,57 @@ for (const command of commandsFor() as { name: string; args: string[] }[]) {
     }
   });
 }
+
+test("a second `braid requests` within 30 s asks origin for nothing (ls-remote and fetch), and --fresh does", () => {
+  mkdirSync(join(repo, ".braid"), { recursive: true }); // a project that has state
+  const network = (args: string[], warm: boolean): number => count(args, warm).lines.filter((l) => /^git (ls-remote|fetch)/.test(l)).length;
+  assert.equal(network(["requests"], false), 2, "the first read asks origin");
+  assert.equal(network(["requests"], true), 0, "the second read fetched again");
+  assert.equal(network(["requests", "--fresh"], true), 2, "--fresh asks origin (ls-remote, fetch)");
+});
+
+test("a read command makes no .braid folder of its own", () => {
+  rmSync(join(repo, ".braid"), { recursive: true, force: true });
+  count(["view", "0150"]);
+  count(["autonomy", "0150"]);
+  assert.equal(existsSync(join(repo, ".braid")), false, "a read command created .braid");
+  mkdirSync(join(repo, ".braid")); // a project that has state keeps what it learned
+});
+
+test("a second run asks Git for no ancestry it learned (--merged), and gets the same answer", () => {
+  const output = (): string => spawnSync(process.execPath, [CLI, "autonomy", "0150"], { cwd: repo, env, encoding: "utf8", windowsHide: true }).stdout;
+  const first = count(["autonomy", "0150"]);
+  rmSync(join(repo, ".braid", "ancestry-cache.json"), { force: true });
+  const cold = output();
+  assert.ok(existsSync(join(repo, ".braid", "ancestry-cache.json")), "the cold run wrote what it learned");
+  const second = count(["autonomy", "0150"], true);
+  const was = first.lines.filter((l) => l.includes("--merged")).length;
+  assert.ok(was > 0, "the first run asks for no ancestry at all: the test would pass for nothing");
+  assert.equal(second.lines.filter((l) => l.includes("--merged")).length, 0, "the second run asked again");
+  assert.ok(second.git <= first.git - was, "nothing else was added");
+  assert.ok(cold.length > 50, "an empty output would be equal");
+  assert.equal(output(), cold, "the cached ancestry gives the same output");
+});
+
+test("a second run reads no tree listing or blob it kept, the output is the same, and a damaged file is read as empty", () => {
+  const output = (args: string[]): string => spawnSync(process.execPath, [CLI, ...args], { cwd: repo, env, encoding: "utf8", windowsHide: true }).stdout;
+  const objects = (lines: string[]): number => lines.filter((l) => /diff-tree|cat-file|ls-tree|log -M/.test(l)).length;
+  for (const args of [["view", "0150"], ["autonomy", "0150"], ["status", "0150"]]) {
+    const cold = count(args);
+    const coldOut = output(args);
+    const warm = count(args, true);
+    assert.ok(objects(cold.lines) > objects(warm.lines), `${args.join(" ")}: the warm run read as many objects as the cold one: ${warm.lines.join(" | ")}`);
+    assert.equal(output(args), coldOut, `${args.join(" ")}: the kept objects change the output`);
+    for (const name of ["tree-cache.json", "blob-cache.json", "ancestry-cache.json"]) {
+      if (args[0] === "status" && !existsSync(join(repo, ".braid", name))) {
+        continue; // the small fixture has no braid branches for status to list
+      }
+      assert.ok(existsSync(join(repo, ".braid", name)), `${name} was not written`);
+      writeFileSync(join(repo, ".braid", name), name === "tree-cache.json" ? JSON.stringify({ ["a".repeat(40)]: [["x", 7]], ["nonsense"]: 1 }) : "[damaged");
+    }
+    assert.equal(output(args), coldOut, `${args.join(" ")}: damaged cache files change the output`);
+  }
+});
 
 test("the counting sees the processes (a count of zero everywhere would pass every budget)", () => {
   const seen = count(["inbox", "--no-fetch"]);

@@ -1,0 +1,8 @@
+--version 164 ms code 0 bytes 11
+thread list --project "C:/code/agento" --json 1126 ms code 0 bytes 25928
+thread list --project "C:/code/agento" --json 1126 ms code 0 bytes 25928
+threads 25 keys threadId,projectId,title,link,createdBy,creationSource,status,latestRunId,providerInstanceId,model,runtimeMode,interactionMode,linkedPullRequest,pullRequests,pullRequestCount,openPullRequestCount,settled,settledAt,snoozed,snoozedUntil,pinned,blockedOnThreadWait,pendingBackgroundTasks,parentThreadId,relationshipToParent,itemCount,createdAt,updatedAt
+show 858 ms bytes 10118
+show 726 ms bytes 10118
+show 969 ms bytes 10118
+show keys threadId,projectId,title,link,createdBy,creationSource,status,latestRunId,activeRunId,providerInstanceId,model,runtimeMode,interactionMode,linkedPullRequest,pullRequests,pullRequestCount,openPullRequestCount,titleRegeneration,lastTitleRegeneration,branch,worktreePath,parentThreadId,relationshipToParent,runCount,itemCount,pendingRequestCount,archived,settled,settledAt,snoozed,snoozedUntil,pinned,blockedOnThreadWait,pendingBackgroundTasks,createdAt,updatedAt
