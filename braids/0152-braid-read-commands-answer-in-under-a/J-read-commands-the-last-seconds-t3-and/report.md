@@ -30,6 +30,8 @@ With `--fresh` on this repository the commands that read GitHub stay over 1 s by
 
 **The brief's first Completion box is left unticked.** Over 1 s by median: `status` (fixture 1.23 s, this repository 1.27 s, range 0.94 to 3.72 s), `requests` on the fixture (1.28 s) and `facts` here (1.36 s, measured network). Measured causes: `facts`; the failing `gh` start and the process starts of the fixture's `requests` and `status` (spy); `status` here: the async `log -M` chain (spy). Not measured: how much of the fixture medians is machine load (inferred only: the one quiet traced `requests` run took 0.86 s against a 1.28 s median) and why this clone's Done dates reach the shallow cut-off. I did not move the box; the coordinator decides.
 
+The box is closed on these numbers by the user's decision of 2026-12-12 (bumpy-blanket-8uie): `facts` and `status` are exempt from the goal, `requests` on the fixture (1.28 s) goes to 0152/G.
+
 ## Before and after
 
 A and A2 are the base build (36431675, 0152/I accepted) twice (the A/A run), B is 6c01bf9d; each `tsc -p tsconfig.build.json`; 7 counted runs per variant after one warm-up round, interleaved in a seeded random order; threshold 10%, same-bound 5%. Verdicts for B against A (raw runs, order and CPU: `run/*.json`):
