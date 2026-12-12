@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-12T19:57:38.689Z",
       "reason": "PM live check of #555 on the big project running"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T19:58:04.973Z",
+      "by": "board",
+      "text": "sent to the PM"
     }
   ]
 }
