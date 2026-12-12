@@ -3,7 +3,7 @@ id: '0152/H'
 title: "Docs: braid read commands answer in under a second"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0152/A', '0152/B', '0152/C', '0152/D', '0152/E', '0152/F', '0152/G', '0152/I', '0152/J']
+dependencies: ['0152/A', '0152/B', '0152/C', '0152/D', '0152/E', '0152/F', '0152/I', '0152/J']
 order: 80
 ---
 
@@ -20,7 +20,7 @@ Expected size: about 150 lines in 6 files.
 
 ## Change
 
-- Read everything 0152 changed, from its first strand, and bring the docs from `docs` in BRAID.md up to date as a whole: README, getting started, `docs/cli.md` (`--fresh`), `docs/board.md` (if 0152/G changed how the CLI and the board share data), `docs/development.md` (benchmark, output check, budget test), `docs/decisions.md` (the cache's freshness rule, merges never read the cache, the kept-benchmark form), `docs/roadmap.md` status, the CLI's help text.
+- Read everything 0152 changed, from its first strand, and bring the docs from `docs` in BRAID.md up to date as a whole: README, getting started, `docs/cli.md` (`--fresh`, also on `clean`), `docs/development.md` (benchmark, output check, budget test), `docs/decisions.md` (the cache's freshness rule, merges never read the cache, the kept-benchmark form), `docs/roadmap.md` status, the CLI's help text.
 - Known untrue line (0152/D review, https://github.com/exones/braid/pull/548#issuecomment-7641623997): `docs/development.md`'s "One process for many objects" bullet says a reader that needs a file the batch did not give reads it by itself; that holds only for `blobTexts`. `viewAtG` and `readMany` in `src/braids/gitbranch.ts` return null for it, and `facts` and `recap` read it as empty. Name which reader does what.
 
 ## Already decided
