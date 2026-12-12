@@ -1,0 +1,26 @@
+{
+  "code": "q-8uie",
+  "item": "0152",
+  "kind": "decision",
+  "text": "0152/J left status, requests and facts over 1 s: where does its open box go, and is facts exempt?",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. Braid 0152 \"braid read commands answer in under a second\": goal, every braid read command under 1 s on Windows on this repository and a generated large fixture, median under 0.3 s.\n\nStrand 0152/J (the last seconds: T3 and network reads, one-process listings; PR #551, in its fix round) got almost every read command under 1 s (warm medians, fixture / this repo): check 0.31/0.37, view 0.68/0.36, autonomy 0.70/0.50, list 0.82/0.51, inbox 0.50/0.39, decisions 0.64/0.37. Still over: status 1.23 (fixture) / 1.27 (this repo, range 0.94-3.72, undecided), requests 1.28 (fixture), facts 1.36 (this repo: one gh pr view plus one git fetch, measured; facts decides merges so it always reads fresh by an earlier decision). How much of the fixture medians is machine load is not measured (the machine was busy, CPU 5-46%).\n\nJ's first Completion box (under 1 s, or a measured cause) is unticked. A strand box can't merge open; the earlier strands moved theirs forward. The braid's own box \"every read command under 1 s\" is the goal, so where the rest goes is the PM's call.\n\nOptions:\nA (recommended): move J's box to 0152/G (the board service as a warm cache, still Outline, decided after 0152/F), and amend the goal so facts is exempt (its network reads decide merges and stay fresh).\nB: keep the goal as is and add a strand now to measure on a quiet machine and cut status and requests further.\nC: relax the goal now to \"under 1 s on a warm run, network reads that decide exempt\", and close the box on J's numbers.\nThe answer unblocks the merge of PR #551 (once its re-check and CI are green) and the next strand, 0152/F.",
+  "options": [
+    "Move to 0152/G, exempt facts",
+    "New strand, keep goal",
+    "Relax the goal now"
+  ],
+  "words": "bumpy blanket",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T09:11:27.223Z",
+      "by": "coordinator"
+    }
+  ]
+}
