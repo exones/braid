@@ -21,6 +21,7 @@ Expected size: about 150 lines in 6 files.
 ## Change
 
 - Read everything 0152 changed, from its first strand, and bring the docs from `docs` in BRAID.md up to date as a whole: README, getting started, `docs/cli.md` (`--fresh`), `docs/board.md` (if 0152/G changed how the CLI and the board share data), `docs/development.md` (benchmark, output check, budget test), `docs/decisions.md` (the cache's freshness rule, merges never read the cache, the kept-benchmark form), `docs/roadmap.md` status, the CLI's help text.
+- Known untrue line (0152/D review, https://github.com/exones/braid/pull/548#issuecomment-7641623997): `docs/development.md`'s "One process for many objects" bullet says a reader that needs a file the batch did not give reads it by itself; that holds only for `blobTexts`. `viewAtG` and `readMany` in `src/braids/gitbranch.ts` return null for it, and `facts` and `recap` read it as empty. Name which reader does what.
 
 ## Already decided
 
