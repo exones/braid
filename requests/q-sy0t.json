@@ -38,6 +38,12 @@
       "by": "pm",
       "text": "2026-12-12T20:58:29.245Z",
       "reason": "live check passed; PR #555 conflicts with main after #556, the sprinter is merging main and rerunning CI"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-12T20:07:14.993Z",
+      "by": "board",
+      "text": "PR #555 head moved to c61e290"
     }
   ]
 }
