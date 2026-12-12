@@ -1,0 +1,27 @@
+{
+  "code": "q-m73a",
+  "item": "0158",
+  "kind": "question",
+  "text": "Re-check review of #557 failed twice (worktree setup timed out): retry?",
+  "context": "Project braid, fast lane 0158 (Cleanup requests never carry pieces of local paths), PR #557 at head 6ffe444. The first review at 0e1168c found two blocking issues: a spaced unquoted path still leaked words, and the T3 question text was copied unscrubbed into public requests. The worker fixed both in round 1 and merged main (0155). CI is green on both jobs at 6ffe444. The re-check review has not run: two fresh reviewer tasks failed before starting, because T3 timed out while creating their worktree checkout. Git itself answers in under a second now. The answer decides whether the re-check is tried once more or the review is done another way. The merge stays the user's.",
+  "options": [
+    "Retry the re-check once",
+    "Review it another way",
+    "Stop here"
+  ],
+  "words": "brave spoon",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A06bdbec9-ef29-47f2-b2b1-ea9edfb6e987%3Adelegate-task%3A1c5c7cde-e4ac-44dc-b5e4-9c569913f239",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T23:27:03.176Z",
+      "by": "coordinator"
+    }
+  ]
+}
