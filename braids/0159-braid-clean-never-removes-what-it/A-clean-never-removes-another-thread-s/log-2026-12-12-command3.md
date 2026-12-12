@@ -1,0 +1,3 @@
+## 2026-12-12 21:28Z
+
+Measured: The three leftovers are still open on main (514992b1, src equal to origin/main). New tests in test/reviews.test.ts run against that build: wap4 (old record holding another record's folder, child forgotten) and 9ufl (old record holding an idle coordinator's checkout that T3's thread list names, child forgotten) both print "would remove 0001/B: review thread …: checkout …t3-aaa / …t3-par and branch …"; kw5d (braid review for a shared researcher from the coordinator's checkout) records instead of refusing. 5 of the 6 new tests fail on main; the sixth pins the branch-only kept record, unchanged.

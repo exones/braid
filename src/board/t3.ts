@@ -105,6 +105,8 @@ export interface T3 {
   readonly unread?: ReadonlySet<string>;
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
+  /** The checkout of every thread T3's list names, running or not (`worktreePath`), and of every running thread read: `braid clean` never removes a recorded folder that is another thread's (0159/A). */
+  readonly checkouts?: readonly { readonly id: string; readonly folder: string }[];
 }
 
 export const IDEA_BRANCH = "coordinator/idea-";
@@ -617,7 +619,19 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
+  const checkouts: { id: string; folder: string }[] = [];
+  for (const [id, t] of byId) {
+    const folder = str(t["worktreePath"]);
+    if (folder !== null) {
+      checkouts.push({ id, folder });
+    }
+  }
+  for (const o of occupied) {
+    if (o.folder !== null) {
+      checkouts.push({ id: o.id, folder: o.folder });
+    }
+  }
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */

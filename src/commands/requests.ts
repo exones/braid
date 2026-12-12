@@ -13,7 +13,7 @@ import { loadLifecycle, loadLifecycleAsync, withStatuses } from "../braids/lifec
 import { fetchBranchCached } from "../board/fetchcache.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, runGh, type GhRunner, type PullRequest } from "../board/github.js";
-import { mainCheckout, parentsCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
+import { mainCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
 import { normPath } from "../braids/worktrees.js";
 import { clock } from "../board/pause.js";
 import { actWord } from "../board/record.js";
@@ -172,20 +172,39 @@ export async function reviewCommand(root: string, args: readonly string[], opts:
   return recordChild(root, id, thread, "review", pm, opts);
 }
 
-/** Why a checkout T3 gives for a child isn't its own: it is the main checkout or the caller's, or is on their branch, or is another recorded thread's or its parent's; null when it is. */
-async function notOwn(run: T3Runner, root: string, thread: string, parent: string | null, folder: string, branch: string | null): Promise<string | null> {
-  for (const [dir, name] of [[mainCheckout(root), "the main checkout"], [root, "the caller's own checkout"]] as const) {
-    if (normPath(folder) === normPath(dir)) {
-      return `it is ${name}`;
-    }
-    if (branch !== null && git(dir, ["symbolic-ref", "--short", "-q", "HEAD"]).stdout.trim() === branch) {
-      return `${name} is on its branch ${branch}`;
+/**
+ * Why a checkout T3 gives for a child isn't its own. `refuse` when the folder is another thread's: the main checkout, the caller's, another recorded
+ * thread's (its own or the one it keeps) or its parent's (0159/A); `kept` when only the branch is theirs: the branch checked out in the main checkout
+ * or the caller's, another record's branch, or the parent's. Null when it is the child's own.
+ */
+async function notOwn(run: T3Runner, root: string, thread: string, parent: string | null, folder: string, branch: string | null): Promise<{ readonly refuse: string } | { readonly kept: string } | null> {
+  const f = normPath(folder);
+  const dirs = [[mainCheckout(root), "the main checkout"], [root, "the caller's own checkout"]] as const;
+  for (const [dir, name] of dirs) {
+    if (f === normPath(dir)) {
+      return { refuse: name };
     }
   }
-  const other = loadReviews(root).find((r) => r.thread !== thread && ((r.folder !== undefined && normPath(r.folder) === normPath(folder)) || (branch !== null && r.branch === branch)));
-  return other === undefined ? parentsCheckout(run, root, parent, folder, branch) : `thread ${other.thread} is recorded with that checkout or branch`;
+  const records = loadReviews(root).filter((r) => r.thread !== thread);
+  const holder = records.find((r) => [r.folder, r.kept?.folder].some((x) => x != null && normPath(x) === f));
+  if (holder !== undefined) {
+    return { refuse: `the checkout of ${holder.role ?? "review"} thread ${holder.thread} of ${holder.id}` };
+  }
+  const p = parent === null ? null : await showThread(run, root, parent);
+  if (p?.worktreePath != null && normPath(p.worktreePath) === f) {
+    return { refuse: `its parent thread ${parent}'s checkout` };
+  }
+  for (const [dir, name] of dirs) {
+    if (branch !== null && git(dir, ["symbolic-ref", "--short", "-q", "HEAD"]).stdout.trim() === branch) {
+      return { kept: `${name} is on its branch ${branch}` };
+    }
+  }
+  const other = branch === null ? undefined : records.find((r) => r.branch === branch);
+  if (other !== undefined) {
+    return { kept: `thread ${other.thread} is recorded with that checkout or branch` };
+  }
+  return branch !== null && p?.branch === branch ? { kept: `its parent thread ${parent} has the same checkout or branch` } : null;
 }
-
 /** Records a child thread of the item with its role and the checkout T3 gives for it (`braid review`, `braid launch --child`). */
 export async function recordChild(root: string, id: string, thread: string, role: ChildRole, pm: boolean, opts: RequestOptions & { readonly t3?: T3Runner; readonly pmThread?: string } = {}): Promise<string> {
   const at = (opts.now ?? (() => new Date()))();
@@ -195,7 +214,14 @@ export async function recordChild(root: string, id: string, thread: string, role
   const where = await showThread(run, root, thread);
   const folder = pm ? null : (where?.worktreePath ?? null);
   const branch = where?.branch ?? null;
-  const why = folder === null ? null : shared ? `${role === "sprinter" ? "a sprinter" : "a research child"} shares its parent's checkout` : await notOwn(run, root, thread, where?.parent ?? null, folder, branch);
+  const own = folder === null || shared ? null : await notOwn(run, root, thread, where?.parent ?? null, folder, branch);
+  if (own !== null && "refuse" in own) {
+    // A child recorded with another thread's folder would have braid clean remove that folder after the merge (0159/A): refused, nothing recorded.
+    throw new UsageError(
+      `T3 gives ${role} thread ${thread} the checkout ${folder}, which is ${own.refuse}: nothing was recorded. A ${role === "review" ? "reviewer" : role} needs a checkout of its own (delegate_task with isolation: worktree); a shared researcher is no review: braid launch ${id} --role research --child ${thread}`,
+    );
+  }
+  const why = folder === null ? null : shared ? `${role === "sprinter" ? "a sprinter" : "a research child"} shares its parent's checkout` : own === null ? null : own.kept;
   const added = recordReview(root, id, thread, at.toISOString(), folder === null ? null : why === null ? { folder, branch } : { kept: { folder, why } }, role, opts.pmThread ?? null);
   let what: string;
   if (shared) {
