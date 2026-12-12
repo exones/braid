@@ -20,7 +20,9 @@ foreach ($name in 'TEMP', 'TMP', 'TMPDIR') {
 }
 
 $env:BRAID_TEST_LEAK_CHECK = '1'
-$arguments = @('--test', '--test-reporter', 'spec')
+# Each test gets 5 minutes (the slowest passes in under 2 minutes even on a machine saturated with busy loops): a hung test then fails the gate by its name
+# instead of leaving it silent until someone stops it; --test-force-exit ends a file's process once its tests are done, since a hung test's open handle would keep it alive (0157). BRAID_TEST_TIMEOUT_MS changes the limit.
+$arguments = @('--test', '--test-reporter', 'spec', '--test-force-exit', "--test-timeout=$(if ($env:BRAID_TEST_TIMEOUT_MS) { $env:BRAID_TEST_TIMEOUT_MS } else { 300000 })")
 if (-not $env:CI) {
   $cap = [Math]::Max(1, [int][Math]::Floor([Environment]::ProcessorCount / 2))
   $arguments += "--test-concurrency=$cap"

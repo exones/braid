@@ -1,9 +1,10 @@
 // Review threads: the T3 threads that review an item's PR (a coordinator's subagents), kept in one
 // local file under `.braid/` of the main checkout, as the requests are. Only braid commands write it
 // (`braid review` adds, `braid clean` drops); it is never committed.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { locked, mainCheckout } from "./requests.js";
+import { renameRetry } from "./state.js";
 
 /** What the recorded child does for the item; a record without one is a reviewer's. */
 export type ChildRole = "worker" | "review" | "research" | "sprinter";
@@ -53,7 +54,7 @@ function update(file: string, change: (list: ReviewRecord[]) => ReviewRecord[] |
       if (next !== null) {
         const tmp = `${file}.${process.pid}.tmp`;
         writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`);
-        renameSync(tmp, file);
+        renameRetry(tmp, file);
       }
     },
     "the review record",
