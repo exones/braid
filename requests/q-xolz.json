@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-12-12T20:57:09.030Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T20:59:20.179Z",
+      "by": "user",
+      "text": "A: approve (PM, as the user's proxy). One addition to 0159/F: the T3 read for clean <id> asks only about that item's threads (the 60 s 'T3 could not be read' seen in everix on back-to-back clean <id> runs); keep 'T3 unreadable → keep'. Tell the PM if 0088/B lines clash."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T20:59:20.179Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
