@@ -9,7 +9,7 @@ import { findRoot, loadBraids } from "../braids/store.js";
 import { METRICS, METRIC_NAMES } from "../trace/metric-list.js";
 import type { Cell, Col, ItemFact, Metric } from "../trace/metrics.js";
 import { threadLabel, type By, type Query } from "../trace/stats.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { k, table } from "./stats-format.js";
 import { itemTimes, prsByItem, span } from "./times.js";
 

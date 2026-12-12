@@ -3,7 +3,7 @@
 // tests pass a fake runner, so no real tailscaled is needed.
 import { execFile } from "node:child_process";
 import { BlockList, isIP } from "node:net";
-import { UsageError } from "../commands/braids.js";
+import { UsageError } from "../commands/usage-error.js";
 
 export interface TailscaleResult {
   readonly status: number | null;

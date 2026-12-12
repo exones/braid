@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { appendLog, now, threadShort, writeReport } from "../braids/logs.js";
 import { GitError } from "../braids/numbers.js";
 import { loadBraids } from "../braids/store.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { find, parse, readText, str } from "./edit.js";
 
 /** The text from `--file`, `--text` or, for braid log, the one positional. */

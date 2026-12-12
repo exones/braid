@@ -5,7 +5,7 @@ import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDef
 import type { Brief } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
-import { normaliseId, UsageError } from "./braids.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import { mainBranch } from "./start.js";
 
 const USAGE = "usage: braid autonomy <id>  (a braid or strand id like 0008 or 0008/A), or braid autonomy --list";
