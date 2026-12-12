@@ -1,0 +1,11 @@
+{
+  "id": "0152/E",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-12T02:10:56.960Z",
+      "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+      "branch": "braid/0152/E-github-reads-batched-with-a-short-cache"
+    }
+  ]
+}
