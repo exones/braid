@@ -39,7 +39,7 @@ Expected size: about 450 lines in 8 files.
 
 ## Completion
 
-- [ ] `view` and `requests` on this repository answer in under 1 s with a warm cache and are measurably faster with `--fresh`
+- [ ] `view`, `list` and `requests` on this repository answer in under 1 s with a warm cache and are measurably faster with `--fresh`
   Proof: 0152/A's benchmark, before and after, on this repository after an A/A run, three columns: before, after with `--fresh`, after with a warm cache; gh process counts per command.
 - [ ] No merge or acceptance decision reads the cache
   Proof: a test where the cache says checks are green and GitHub says they failed: `braid accept` refuses; the list of call sites that bypass the cache in report.md.
