@@ -24,9 +24,22 @@ import { childRole, dropReviews, loadReviews } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, type Braid } from "../braids/store.js";
-import { removeWorktree, t3CreateLock, worktreeKept } from "../braids/remove-worktree.js";
+import { removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
+
+/** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
+let progress: (line: string) => void = () => undefined;
+
+const worktreeKept: typeof keptChecked = (root, path, safe) => {
+  progress(`checking ${path}`);
+  return keptChecked(root, path, safe);
+};
+
+const removeWorktree: typeof removeChecked = (root, path, safe, unlock) => {
+  progress(`removing ${path}`);
+  return removeChecked(root, path, safe, unlock);
+};
 
 interface Worktree {
   readonly path: string;
@@ -428,7 +441,7 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
   return { ...first, braid, card };
 }
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   normMemo = args.includes("--yes") ? null : new Map();
   try {
     return await cleanRun(root, args, src, env, now);
@@ -437,16 +450,18 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   }
 }
 
-async function cleanRun(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts }, env: NodeJS.ProcessEnv, now: () => Date): Promise<string> {
+async function cleanRun(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date): Promise<string> {
   const yes = args.includes("--yes");
-  const ids = args.filter((a) => a !== "--yes");
+  const sizes = args.includes("--sizes");
+  const ids = args.filter((a) => a !== "--yes" && a !== "--sizes");
+  progress = src.progress ?? (() => undefined);
   // A dry run only says what would go: GitHub's and T3's answers up to 30 s old and a fetch of the record that recent are enough (`--fresh` asks now);
   // `--yes` removes things, so it reads everything now (0152/F).
   const age = yes || src.gh !== undefined ? undefined : readCacheMs();
   src = { ...src, noDoneDates: true, ...(age === undefined || src.githubCacheMs !== undefined ? {} : { githubCacheMs: age }), ...(age === undefined || src.t3 !== undefined || src.t3CacheMs !== undefined ? {} : { t3CacheMs: age }) };
   const m = ids.length <= 1 ? /^(\d{1,4})(?:\/([A-Z]{1,2}))?$/.exec(ids[0] ?? "0") : null;
   if (m === null || ids.some((a) => a.startsWith("--"))) {
-    throw new UsageError("usage: braid clean [<number>|<id>] [--yes]  (a dry run unless --yes)");
+    throw new UsageError("usage: braid clean [<number>|<id>] [--yes] [--sizes]  (a dry run unless --yes; --sizes measures the kept folders' sizes)");
   }
   const only = ids.length === 0 ? null : { number: (m[1] ?? "").padStart(4, "0"), letter: m[2] ?? null };
   // A braid or strand of the working tree that can't be read is left out with one line; its worktrees and branches stay (nothing here judges them).
@@ -601,7 +616,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     const live = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
     await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed }, out);
   }
-  const asked = only === null ? ask(root, out, live, yes, now(), age) : "";
+  const asked = only === null ? ask(root, out, live, yes, now(), sizes, age) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
@@ -614,7 +629,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
  * request's handle. It opens on the newest braid among the folders' items (an open one stays where it is), else on the project's newest Done braid, else none.
  * A dry run writes nothing. Only a run over every braid sees the whole list, so a run with a number leaves the request alone. Returns the summary line.
  */
-function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at: Date, fetchAge?: number): string {
+function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at: Date, sizes: boolean, fetchAge?: number): string {
   const needs = [...out.needs.values()];
   // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would show Needs You).
   const id = needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])).sort().reverse()[0]
@@ -623,7 +638,9 @@ function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at:
   if (id === undefined && needs.length > 0) {
     return "no cleanup request opened: no kept folder belongs to a braid and the project has no Done braid to put it on\n";
   }
-  const done = syncCleanupRequest(root, needs.map((n) => ({ path: n.path, why: n.why, item: n.item })), id ?? "", !yes, at, fetchAge);
+  // Sizes only on request (`--sizes`), each folder measured once: the walk is slow in a large project, and the finished item's folders are rarely the question.
+  const measured = needs.map((n) => ({ path: n.path, why: n.why, item: n.item, ...(sizes ? { size: folderSize(n.path) } : {}) }));
+  const done = syncCleanupRequest(root, measured, id ?? "", !yes, at, fetchAge);
   if (done.did === "none") {
     return "";
   }
@@ -631,11 +648,11 @@ function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at:
   for (const n of needs) {
     out.lines[n.line] = `${out.lines[n.line] ?? ""} (${yes ? "asked you" : "would ask you"}${handle === "" ? "" : `: ${handle}`})`;
   }
-  const total = human(needs.reduce((n, x) => n + folderSize(x.path), 0));
+  const total = sizes ? `, ${human(measured.reduce((n, x) => n + (x.size ?? 0), 0))}` : "";
   const verb = { opened: ["opened", "open"], updated: ["updated", "update"], kept: ["unchanged", "keep"], closed: ["closed (nothing left to clean)", "close"] }[done.did];
   const line = yes ? `cleanup request ${handle} ${verb[0]}` : `would ${verb[1]} the cleanup request${handle === "" ? "" : ` ${handle}`}`;
   const warn = "warning" in done && done.warning !== null ? `\n${done.warning}` : "";
-  return `${line}${needs.length === 0 ? "" : `: ${needs.length} folder${needs.length === 1 ? "" : "s"} only you can settle, ${total}`}${warn}\n`;
+  return `${line}${needs.length === 0 ? "" : `: ${needs.length} folder${needs.length === 1 ? "" : "s"} only you can settle${total}`}${warn}\n`;
 }
 
 interface RestContext {

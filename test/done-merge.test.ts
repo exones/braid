@@ -39,7 +39,9 @@ test("a strand's open PR is refused without --merge, and for each failed conditi
   const w = world();
   const head = w.headOf("braid/0001/A-first").slice(0, 7);
   const before = w.headOf("braid/0001-alpha");
-  const refuse = async (args: string[], why: RegExp) => assert.rejects(acceptCommand(w.root, args, w.opts), why);
+  const waits: number[] = [];
+  const opts = { ...w.opts, sleep: async (ms: number) => void waits.push(ms) };
+  const refuse = async (args: string[], why: RegExp) => assert.rejects(acceptCommand(w.root, args, opts), why);
   const merge = ["0001/A", "--head", head, "--merge"];
   await refuse(["0001/A"], /PR #5 is open, and a strand is accepted with its merge/);
   await refuse(["0001/A", "--head", "abcdef0", "--merge"], /head is [0-9a-f]{7}, not the reviewed abcdef0/);
@@ -51,7 +53,8 @@ test("a strand's open PR is refused without --merge, and for each failed conditi
   w.prs[0]!.mergeable = "CONFLICTING";
   await refuse(merge, /PR #5 has conflicts/);
   w.prs[0]!.mergeable = "UNKNOWN";
-  await refuse(merge, /has not worked out whether PR #5 is mergeable/);
+  await refuse(merge, /GitHub hasn't computed mergeability yet; try again in a minute/);
+  assert.equal(waits.length, 7, "read again 7 times, about 21 s, before refusing");
   w.prs[0]!.mergeable = "MERGEABLE";
   w.prs[0]!.base = "main";
   await refuse(merge, /PR #5 goes into main, not braid\/0001-alpha/);
@@ -212,4 +215,20 @@ test("ci: all: --merge needs every reported check green and at least one reporte
   assert.equal(w.merges.length, 0);
   w.prs[0]!.checks = "SUCCESS";
   assert.match(await acceptCommand(w.root, merge, w.opts), /merged PR #5/);
+});
+
+test("accept --merge reads again while GitHub's mergeability is UNKNOWN, and merges once it is known", async () => {
+  const w = world();
+  const head = w.headOf("braid/0001/A-first");
+  w.prs[0]!.mergeable = "UNKNOWN";
+  let waits = 0;
+  const sleep = async () => {
+    waits += 1;
+    if (waits === 2) {
+      w.prs[0]!.mergeable = "MERGEABLE";
+    }
+  };
+  const out = await acceptCommand(w.root, ["0001/A", "--head", head.slice(0, 7), "--merge", "--thread", "mcp:launch:abcdef0123"], { ...w.opts, sleep });
+  assert.equal(waits, 2);
+  assert.match(out, new RegExp(`merged PR #5 at ${head}`));
 });
