@@ -1,0 +1,25 @@
+{
+  "code": "q-ml2m",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Leftover sweep: 199 leftovers triaged (167 open, 29 fixed or obsolete, 3 in 0155/0156). How should the sweep run?",
+  "context": "Triage by a read-only child against main. Groups: A clean safety (15, M, deletes things), B answers and wakes reach the right thread once (20, M), C flaky tests under load (9, S, makes every later item cheaper), D CLI errors say what is wrong (26, M), E board cards and holds (19, M), F metrics numbers agree (19, M), G test gaps (24, M), H docs match code (9, S), S skill/AGENTS/BRAID wording (13, needs the user's ask). Speed items (7) better as an experiment; 5 need a decision. Most important: 4x01 path scrub can leave parts of local paths on the public requests record; wap4/9ufl/kw5d clean can delete a parent's checkout; tarv/s63d duplicate and lost wakes; ykjg braid log --file keeps only the first paragraph; oug6 braid new gives parallel lanes the same number. PM recommends A.",
+  "options": [
+    "A: two fast lanes now (flaky local gate C, and the public-record path leak 4x01), then group A (clean never deletes the wrong checkout) after 0155 merges, then B, D, E one at a time",
+    "B: one sweep goal braid with groups A–H as strands, planned by a coordinator, run in that order",
+    "C: only the top-10 user-facing leftovers now as fast lanes; the rest stays in the inbox"
+  ],
+  "words": "crunchy button",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T17:53:19.118Z",
+      "by": "pm"
+    }
+  ]
+}
