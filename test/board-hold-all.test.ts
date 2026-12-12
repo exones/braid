@@ -23,6 +23,7 @@ const { readInputs, readStartContext }: any = await load("../dist/board/inputs.j
 const { readPlans }: any = await load("../dist/board/plans.js");
 const { readSignals }: any = await load("../dist/board/signals.js");
 const { loadLiveBraids }: any = await load("../dist/braids/branches.js");
+const { loadRequests, handleOf }: any = await load("../dist/braids/requests.js");
 const { pauseAllCommand, resumeAllHoldsCommand, resumeCommand, resumeHoldCommand, resumeLimitCommand }: any = await load("../dist/commands/pauses.js");
 const { resumeAction, startAction }: any = await load("../dist/commands/board.js");
 const { resumePauses }: any = await load("../dist/board/resume.js");
@@ -720,4 +721,70 @@ test("Start off: only while Hold all is on or the file can't be read", () => {
   assert.equal(startOff(none, null), null);
   assert.match(startOff({ ...none, on: {} }, null), /Hold all is on/);
   assert.match(startOff(none, "bad"), /unreadable/);
+});
+
+/** A go to one held braid's three threads (0156): `fail` says what each thread's send answers. */
+async function goWith(fail: (thread: string, nth: number) => { status: number; stderr: string; queued?: true } | null) {
+  const root = withPlan(project());
+  const t3 = snapshot("a", ["co-a", "work-a"]);
+  const b = board([{ name: "a", root, t3: () => t3 }], { shown: HELD_LINE });
+  await press(root, t3, { braid: "0061", words: "freeze" });
+  await b.tick(later(1));
+  const sends: { thread: string; input: string }[] = [];
+  const tries = new Map<string, number>();
+  const run = async (_root: string, args: string[], input?: string) => {
+    const thread = args[2] ?? "";
+    const nth = (tries.get(thread) ?? 0) + 1;
+    tries.set(thread, nth);
+    const bad = fail(thread, nth);
+    if (bad !== null) {
+      return { status: bad.status, stdout: "", stderr: bad.stderr, ...(bad.queued === true ? { queued: true } : {}) };
+    }
+    sends.push({ thread, input: input ?? "" });
+    return { status: 0, stdout: "{}", stderr: "" };
+  };
+  const call = () => resumeHoldCommand(root, ["0061"], { t3: run, now: later(2) });
+  return { call, sends, tries, root };
+}
+const ARCHIVED = { status: 1, stderr: "Thread work-a is archived and cannot receive messages." };
+
+test("0156: a go that fails once is retried; a thread that stays unreachable (archived) is named to the coordinator, and the exit stays 0", async () => {
+  const flaky = await goWith((t, n) => (t === "work-a" && n === 1 ? { status: 1, stderr: "provider event stream closed" } : null));
+  assert.match(await flaky.call(), /sent the go text to 3 threads\n$/);
+  assert.equal(flaky.tries.get("work-a"), 2, "one retry");
+
+  const gone = await goWith((t) => (t === "work-a" ? ARCHIVED : null));
+  const out = await gone.call();
+  assert.match(out, /sent the go text to 3 threads\n/, "pm, coordinator and the coordinator's note");
+  assert.match(out, /not told: 0061\/A worker \(work-a\): Thread work-a is archived and cannot receive messages\.; its coordinator was told instead/);
+  assert.equal(gone.tries.get("work-a"), 2, "tried twice, then given up");
+  const note = gone.sends.filter((s) => s.thread === "co-a" && s.input.includes("work-a"));
+  assert.equal(note.length, 1);
+  assert.match(note[0]?.input ?? "", /^Go from the user: braid 0061's hold is released, but the go text could not reach 0061\/A \(thread work-a\)/);
+});
+
+test("0156: a queued go counts as delivered, and resume fails (exit 1) only when no thread got the go", async () => {
+  const queued = await goWith(() => ({ status: 1, stderr: "queued", queued: true }));
+  assert.match(await queued.call(), /sent the go text to 3 threads\n$/, "queued is delivered, not a failure");
+  const none = await goWith(() => ARCHIVED);
+  await assert.rejects(none.call(), /no thread got the go text:[\s\S]*not told: /);
+  const co = await goWith((t) => (t === "co-a" ? ARCHIVED : null));
+  const out = await co.call();
+  assert.match(out, /not told: 0061 coordinator \(co-a\)/);
+  assert.doesNotMatch(out, /coordinator was told instead/, "a coordinator that can't be reached has no fallback");
+});
+
+test("0156: an unreachable thread shows on the board as an FYI with ids and fixed words only; T3's own reason stays in the output", async () => {
+  const secret = "Thread work-a failed at C:\\Users\\someone\\.t3 on host-box.tailnet.ts.net";
+  const g = await goWith((t) => (t === "work-a" ? { status: 1, stderr: secret } : null));
+  const out = await g.call();
+  assert.match(out, /not told: 0061\/A worker \(work-a\): Thread work-a failed at C:\\Users\\someone/, "the raw reason is in the command output");
+  const handle = /the board shows it as an FYI \(([a-z0-9-]+)\)/.exec(out)?.[1];
+  assert.ok(handle !== undefined, `the output names the FYI: ${out}`);
+  const fyi = loadRequests(g.root).filter((r: any) => r.kind === "look" && r.id === "0061");
+  assert.equal(fyi.length, 1, "one FYI request was opened (it would be 0 had openRequest failed silently)");
+  assert.equal(handleOf(fyi[0]), handle);
+  const said = `${fyi[0].text}\n${fyi[0].context}`;
+  assert.match(said, /0061\/A worker thread work-a couldn't be reached \(the send failed twice\); the coordinator thread co-a was told instead/);
+  assert.doesNotMatch(said, /Users|someone|tailnet|host-box|failed at/, "no path or host name from T3's reason reaches the public request");
 });
