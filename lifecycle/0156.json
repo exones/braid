@@ -1,0 +1,11 @@
+{
+  "id": "0156",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-12T16:35:47.531Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "branch": "braid/0156-braid-resume-delivers-its-go-to-every"
+    }
+  ]
+}
