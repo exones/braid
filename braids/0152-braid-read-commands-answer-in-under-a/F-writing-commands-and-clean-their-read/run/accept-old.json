@@ -1,0 +1,113 @@
+[
+ {
+  "name": "accept at head",
+  "said": "0002 accepted at <head>; the head is unchanged\n",
+  "merges": [],
+  "record": {
+   "files": [
+    "lifecycle/0002.json"
+   ],
+   "text": {
+    "lifecycle/0002.json": "{\n  \"id\": \"0002\",\n  \"events\": [\n    {\n      \"kind\": \"accepted\",\n      \"at\": \"<time>\",\n      \"head\": \"<head>\",\n      \"review\": \"https://x/6#c\",\n      \"thread\": \"mcp:launch:abcdef0123\"\n    }\n  ]\n}"
+   },
+   "log": "docs(record): 0002 accepted"
+  }
+ },
+ {
+  "name": "again",
+  "said": "0002 is already accepted at <head>\n",
+  "merges": [],
+  "record": {
+   "files": [
+    "lifecycle/0002.json"
+   ],
+   "text": {
+    "lifecycle/0002.json": "{\n  \"id\": \"0002\",\n  \"events\": [\n    {\n      \"kind\": \"accepted\",\n      \"at\": \"<time>\",\n      \"head\": \"<head>\",\n      \"review\": \"https://x/6#c\",\n      \"thread\": \"mcp:launch:abcdef0123\"\n    }\n  ]\n}"
+   },
+   "log": "docs(record): 0002 accepted"
+  }
+ },
+ {
+  "name": "without head",
+  "said": "ERROR 0002 not accepted: PR #6 is open; give the reviewed head with --head <sha>; nothing changed",
+  "merges": [],
+  "record": {
+   "files": [
+    "lifecycle/0002.json"
+   ],
+   "text": {
+    "lifecycle/0002.json": "{\n  \"id\": \"0002\",\n  \"events\": [\n    {\n      \"kind\": \"accepted\",\n      \"at\": \"<time>\",\n      \"head\": \"<head>\",\n      \"review\": \"https://x/6#c\",\n      \"thread\": \"mcp:launch:abcdef0123\"\n    }\n  ]\n}"
+   },
+   "log": "docs(record): 0002 accepted"
+  }
+ },
+ {
+  "name": "merge",
+  "said": "0002 is already accepted at <head>\nmerged PR #6 at <head>\n",
+  "merges": [
+   [
+    "pr",
+    "merge",
+    "6",
+    "--merge",
+    "--match-head-commit",
+    "<head>"
+   ]
+  ],
+  "record": {
+   "files": [
+    "lifecycle/0002.json"
+   ],
+   "text": {
+    "lifecycle/0002.json": "{\n  \"id\": \"0002\",\n  \"events\": [\n    {\n      \"kind\": \"accepted\",\n      \"at\": \"<time>\",\n      \"head\": \"<head>\",\n      \"review\": \"https://x/6#c\",\n      \"thread\": \"mcp:launch:abcdef0123\"\n    }\n  ]\n}"
+   },
+   "log": "docs(record): 0002 accepted"
+  }
+ },
+ {
+  "name": "done",
+  "said": "0002 is Done: PR #6 is merged; nothing changed\n",
+  "merges": [
+   [
+    "pr",
+    "merge",
+    "6",
+    "--merge",
+    "--match-head-commit",
+    "<head>"
+   ]
+  ],
+  "record": {
+   "files": [
+    "lifecycle/0002.json"
+   ],
+   "text": {
+    "lifecycle/0002.json": "{\n  \"id\": \"0002\",\n  \"events\": [\n    {\n      \"kind\": \"accepted\",\n      \"at\": \"<time>\",\n      \"head\": \"<head>\",\n      \"review\": \"https://x/6#c\",\n      \"thread\": \"mcp:launch:abcdef0123\"\n    }\n  ]\n}"
+   },
+   "log": "docs(record): 0002 accepted"
+  }
+ },
+ {
+  "name": "merge at once",
+  "said": "0002 accepted at <head>; the head is unchanged\nmerged PR #6 at <head>\n",
+  "merges": [
+   [
+    "pr",
+    "merge",
+    "6",
+    "--merge",
+    "--match-head-commit",
+    "<head>"
+   ]
+  ],
+  "record": {
+   "files": [
+    "lifecycle/0002.json"
+   ],
+   "text": {
+    "lifecycle/0002.json": "{\n  \"id\": \"0002\",\n  \"events\": [\n    {\n      \"kind\": \"accepted\",\n      \"at\": \"<time>\",\n      \"head\": \"<head>\",\n      \"review\": \"reviewed by the coordinator\",\n      \"thread\": \"user\"\n    }\n  ]\n}"
+   },
+   "log": "docs(record): 0002 accepted"
+  }
+ }
+]

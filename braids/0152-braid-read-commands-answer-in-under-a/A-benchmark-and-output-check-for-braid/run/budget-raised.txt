@@ -1,0 +1,26 @@
+✖ braid inbox --no-fetch stays within its process budget (4207.3657ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5063.7034
+
+✖ failing tests:
+
+test at test\process-budget.test.ts:68:3
+✖ braid inbox --no-fetch stays within its process budget (4207.3657ms)
+  AssertionError [ERR_ASSERTION]: inbox started only 78 git processes, the budget is 79: lower its git budget to 78 in BUDGET (test/process-budget.test.ts) so the gain stays
+      at TestContext.<anonymous> (file:///C:/worktrees/agento/t3-798baf54-83b51f22883b7ae8/test/process-budget.test.ts:75:14)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

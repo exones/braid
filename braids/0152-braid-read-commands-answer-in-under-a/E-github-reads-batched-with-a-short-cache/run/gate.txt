@@ -1,0 +1,397 @@
+
+> @exones/braid@0.2.0 verify
+> pwsh -NoProfile -File ./scripts/Verify.ps1 -Tests test/github.test.ts,test/github-cache.test.ts,test/process-budget.test.ts,test/board-cheaper-reads.test.ts,test/cli.test.ts,test/braids.test.ts,test/coordinate.test.ts,test/done.test.ts,test/done-merge.test.ts,test/requests.test.ts,test/requests-answer.test.ts,test/requests-record.test.ts,test/requests-several.test.ts,test/requests-unblocks.test.ts,test/requests-wait-answer.test.ts,test/requests-awaited.test.ts,test/requests-read.test.ts,test/open.test.ts,test/readiness.test.ts,test/unreadable-other-items.test.ts,test/facts.test.ts,test/board-async.test.ts,test/clean-sweep.test.ts,test/start.test.ts
+
+Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
+node v26.13.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node.exe)
+npm 11.20.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node_modules\npm\bin\npm-cli.js)
+verify: quick
+docs-gate: tracked Markdown links and tracked text
+Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
+docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=2247
+
+> @exones/braid@0.2.0 typecheck
+> tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit
+
+
+> @exones/braid@0.2.0 build
+> tsc -p tsconfig.build.json && vite build --config web/vite.config.ts
+
+vite v8.3.8 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/pauses.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/pauses.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/reviews.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/reviews.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/requests.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/repo.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/words.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:child_process" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:child_process" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/github.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:child_process" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/gitio.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/processtrace.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/ghcache.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/ghcache.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/gitbranch.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/numbers.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/numbers.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktrees.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktrees.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktrees.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/inbox/entries.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktree-folders.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/store.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/store.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs/promises" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktree.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktree.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/projects/list.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/projects/list.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 344 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                   0.60 kB │ gzip:   0.33 kB
+dist/web/assets/index-BuPBlHdI.css   45.72 kB │ gzip:   9.76 kB
+dist/web/assets/index-DK_HhPt7.js   654.56 kB │ gzip: 192.37 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 377ms
+test: 24 named file(s)
+✔ a full board read, the wake, the reminders, the nudges and an action start no synchronous git or gh (59929.4086ms)
+✔ /api/session answers within a second while a read's git calls take seconds (6574.1822ms)
+✔ an inbox whose local and origin branches have diverged is read without a synchronous process (22796.3172ms)
+✔ a t3 call that times out reads as not answering within 30 s; only a missing command says not installed (0.5819ms)
+✔ a gh call that times out reads as not answering within 30 s; only a missing command says not installed (0.5312ms)
+✔ the Done dates of several items, one with a renamed folder, come from one batched git read and equal doneDate (7563.1286ms)
+✔ the braids from branches are read through one git cat-file --batch process and come out as the briefs say (4384.0965ms)
+✔ the synchronous reader behind list --open, view --links and check runs no merge-base and one cat-file --batch per kind of branch (9969.138ms)
+✔ every running thread is shown on every read, also with an unchanged updatedAt (20.7803ms)
+✔ a static file is served while a slow read of the board's git sources runs (3563.7346ms)
+✔ a hung git cat-file --batch ends the read with an error after the timeout and the process is killed (3024.5449ms)
+✔ opening a branch-sourced item's detail runs no synchronous git: its report and logs come from the batch (2171.958ms)
+✔ catBatchSync: a missing object is null, the others still read (861.297ms)
+✔ catBatchSync: a git that fails (not a repository) gives nulls for every spec (257.5358ms)
+✔ catBatchSync: a hung process is killed at the timeout and gives nulls (3029.3715ms)
+✔ list shows braids by number and strands in run order (5297.11ms)
+✔ list works from a subfolder of the repository (1704.866ms)
+✔ view shows a braid with its fields, files, strands and brief (1659.3292ms)
+✔ view reads block lists, delivery main, a report and logs (1521.6693ms)
+✔ view shows a strand with its braid and no delivery mode (3117.4178ms)
+✔ view without a body prints only the header (1767.6242ms)
+✔ usage errors exit 1 (7605.1135ms)
+✔ a repository without braids/ has no braids (823.023ms)
+✔ CRLF briefs are read (1016.4317ms)
+✔ a brief with a UTF-8 BOM is read (1010.6505ms)
+✔ quoted list items keep escaped and doubled quotes and commas (1129.8148ms)
+✔ strands without order run last, by letter (983.268ms)
+✔ temp folders and stray files are ignored (1107.875ms)
+✔ malformed braids give a clear error naming the file and exit 2 (6109.0164ms)
+✔ view shows each strand's dependencies; list does not (4632.9793ms)
+✔ clean without a number: merged on origin though this checkout is behind, unrecorded T3 checkouts by their four conditions, each kept worktree on one line (120907.6854ms)
+✔ clean keeps every unrecorded T3 checkout when T3 can't be read, and names a worktree outside every braid folder (109694.9453ms)
+✔ clean finds the folder T3 makes subagent checkouts in from a running thread's checkout, outside the braid worktree folder (85302.9238ms)
+✔ T3's live list for clean asks every project with subagents, and reads a thread's checkout when the row lacks it (2.1557ms)
+✔ --version prints the package version (1463.2702ms)
+✔ help and --help print usage (239.1492ms)
+✔ unknown command fails (87.8198ms)
+✔ every command named in the help is known to run (6253.7586ms)
+✔ a help entry that nothing dispatches is reported (410.8017ms)
+✔ importing the CLI module runs no command (221.0804ms)
+✔ status shows stored status, lane, branches, PR, ci checks and thread per strand (4019.8746ms)
+✔ status reports failing checks and says when GitHub or T3 cannot be read (4142.1626ms)
+✔ next picks the first To Do strand in run order whose dependencies are Done (3673.1203ms)
+✔ next skips a strand with an open PR, a pushed branch or an Outline, and says why none is ready (4187.384ms)
+✔ next names a running agent, and says when everything is done (7949.5891ms)
+✔ status and next take one braid number (1978.3705ms)
+✔ a remote-only branch shows +pushed, and a check missing from the rollup is pending (2844.9566ms)
+✔ next treats another braid as a dependency until its lane is Done, and notes unreadable sources (5998.8973ms)
+✔ next treats a stored-Done strand with an open PR as not ready and not all done (5441.1034ms)
+✔ status prints an ask label after the lane without changing the lane (2316.2029ms)
+✔ status prints the request's text and age under its item, as the board shows them (6672.0716ms)
+✔ stalled and checks failed show only after the condition has held for ten minutes (13523.4052ms)
+✔ an item with an open request is still ready for next (start closing it is tested in requests.test.ts) (10505.6058ms)
+✔ braid status, the board and the Merge action read the same inputs, so they give the same lane and the same merge (16100.9234ms)
+✔ a strand with an open PR: --merge merges the reviewed green head, records the acceptance and commits only the log entry on the braid branch (28184.0161ms)
+✔ a strand's open PR is refused without --merge, and for each failed condition, merging nothing (54605.6597ms)
+✔ a strand without report.md is refused (11452.1731ms)
+✔ a strand merged in GitHub's UI and never accepted is Done with no accept hint; accepting it later records it once (24105.6098ms)
+✔ an open strand PR with --merge --log is refused before the merge when this checkout can't take the log entry (10828.0328ms)
+✔ a merged strand's log entry needs the braid branch checked out and no uncommitted changes; without --log it needs neither (18704.6944ms)
+✔ --merge --preset: a strand merges under steady, and the merge is the same one --merge makes (23007.9013ms)
+✔ --merge --preset: a story's PR is refused under steady, naming the preset and its merge value, and merges under free (36875.9297ms)
+✔ --merge --preset: nothing merges under careful (the default) or none; a braid's final PR needs all (11500.357ms)
+✔ --merge --preset: a preset loosened off the PR's base merges nothing (10153.0114ms)
+✔ --merge --preset: refused when ci is none, and --preset needs --merge (18884.5647ms)
+✔ ci: all: --merge needs every reported check green and at least one reported (31454.1811ms)
+✔ a story's open PR is accepted with an event on the record branch; its head and brief are unchanged (30976.3553ms)
+✔ a story with --merge merges exactly the reviewed head; it reads Done from the merge, with no commit after the review (19472.4728ms)
+✔ a story accepted before but not merged: a second call with --merge merges that head without a second event (19613.9886ms)
+✔ an accept that merges is a change; a plain repeat accept changes nothing and says so (0132/K) (28585.9237ms)
+✔ a story with --merge and failing checks is refused before anything is recorded (4648.0697ms)
+✔ a braid's final PR needs every strand Done (its PR merged, or an older stored Done) (21362.4635ms)
+✔ the dsyv case: an early PR from the braid branch merged while a strand is open doesn't make the braid Done, and gives no accept hint (5418.1161ms)
+✔ refusals for no PR, a closed PR, a merged story without Done, and bad arguments (9681.0046ms)
+✔ open boxes: unticked ones under Acceptance and Definition of done, except a CI box (0.4672ms)
+✔ a story accepted without --review says the coordinator reviewed it, and the comment is posted on its PR; --log is refused for a story (10751.9489ms)
+✔ a refused accept posts no comment; a failing comment is only a warning (16396.9762ms)
+✔ a brief with no Completion, Acceptance or Definition of done section is refused, not stamped (6905.0825ms)
+✔ old briefs with Acceptance and Definition of done, and new ones with Completion, pass the box check (0.7426ms)
+✔ Proof: lines and a proof design under a box are not counted as boxes (0.2067ms)
+✔ a head with no checks that only adds braids/ changes on a green commit is accepted, with and without --merge (24224.3571ms)
+✔ a code change on top of the green commit, or a failed check on the head, still refuses accept (20703.0288ms)
+✔ expectedSize takes the number of lines, the upper bound of a range (2.233ms)
+✔ braid facts: a plain change shows no stop-case fact (7535.6654ms)
+✔ braid facts: a change under autonomy/ is a process fact (8703.951ms)
+✔ braid facts: dependency, process, deleted test and skip markers each name their case (7961.3084ms)
+✔ braid facts: a diff over twice the expected size is a quality or scope fact (6476.8214ms)
+✔ braid facts: lines under braids/ are not counted in the size fact (9601.4556ms)
+✔ braid facts: names the merge gate and whether it runs on this PR's merge (10651.0835ms)
+✔ braid facts: bad arguments are usage errors (6393.7703ms)
+✔ braid recap: drafts the recap from report.md, the PR head and checks, and the facts (6298.6811ms)
+✔ braid recap: a ui item gets a Screenshots placeholder and a size fact keeps the full case name (12673.9747ms)
+✔ braid recap: no facts and a quiet worker gives Needs the user: none; a missing PR is refused (10081.792ms)
+✔ braid recap: Sweep due appears only at 3 or more open leftovers, with no entries or ideas (28309.2917ms)
+✔ braid recap: carries the item's Decided: entries under Decisions, a final PR's those of its strands too (9403.9506ms)
+✔ braid recap: a strand-only recap puts the Decided: lines first under Decisions, never below the placeholder (24696.0764ms)
+✔ braid facts: with ci: all, no reported check is not green, and all green is (13440.2588ms)
+✔ braid recap: the git processes don't grow with the briefs and logs at the PR head (no `git show` per file) (9389.131ms)
+✔ a read within 30 s comes from the cache, an older one and --fresh read GitHub (9165.5826ms)
+✔ the check rollup comes from the open PRs only, and a PR opened between the two reads falls back to one full read (352.6203ms)
+✔ without an age the cache is neither read nor written; a failure is never stored (270.2683ms)
+✔ a corrupt or foreign cache file costs one fresh read and is replaced (276.0539ms)
+✔ --fresh turns the age to 0 (0.1978ms)
+✔ a cache that says the checks are green never lets braid accept merge: accept reads GitHub itself (8082.6038ms)
+✔ --fresh is taken by list, view, requests and status only (12777.5687ms)
+✔ open, merged and failing PRs put strands in the right lanes (5490.6954ms)
+✔ an ask:<key> label keeps its key but not the lane (5357.5189ms)
+✔ an ask label with an open PR and no review request is Working (7880.0358ms)
+✔ a stored Done with an open PR waits for the merge, red checks or not (10531.1372ms)
+✔ a stored Done is Done with a merged PR or none (13066.5602ms)
+✔ a merged PR beats an ask label (4306.5951ms)
+✔ without gh the board keeps stored states and says why (11765.7549ms)
+✔ merged PRs are cached: later reads list only open PRs until one disappears (1.1376ms)
+✔ pending checks stay Working (4818.4227ms)
+✔ the board and an item in one page view share one gh read (6886.3198ms)
+✔ gh that is not logged in says so (10452.7885ms)
+✔ a PR from a braid's own branch puts a braid without strands in its lane (5671.0214ms)
+✔ a closed, unmerged PR never makes its strand Done (10960.8226ms)
+✔ closed PRs are cached and dropped when they reopen (0.8316ms)
+✔ an open planning PR into a braid branch is kept apart from the braid's PRs (10397.2857ms)
+✔ a check is green only with success, neutral or skipped; every other finished result is failing (0.3976ms)
+✔ braid list --open shows unfinished braids from main, a braid branch and a plan branch (5182.4105ms)
+✔ a plan branch never overrides another source, and a merged one adds nothing (8461.514ms)
+✔ plain braid list is unchanged and list --open refuses other arguments (4415.4875ms)
+✔ braid new ends with the count of open braids, itself excluded (5677.2132ms)
+✔ a failed fetch warns and goes on with what is local (5007.2192ms)
+✔ a braid found only on origin/plan/* is listed with that source (7264.3997ms)
+✔ two plan copies of one braid: the newest wins, a local branch on a tie (10348.8504ms)
+✔ a plan branch merged into HEAD adds nothing even when its braid files are gone from HEAD (5823.5ms)
+✔ related links show both ways: back-links come from a braid branch and from a plan branch (24257.5019ms)
+✔ braid view reads the live copy: braid, strand and plan branches, and not a merged branch (20382.9872ms)
+✔ braid check: a related id found in no source warns with exit 0; one on a branch is fine (6009.3906ms)
+✔ braid new and braid edit set related like --dep; none clears it; strands and self are refused (14793.5209ms)
+✔ braid new's count reads each braid as list --open does: a story Done only from its merged PR isn't counted (0075/B) (7959.818ms)
+✔ braid --version stays within its process budget (510.1776ms)
+✔ braid help stays within its process budget (412.7778ms)
+✔ braid limits stays within its process budget (266.7983ms)
+✔ braid decisions 0150 stays within its process budget (990.8777ms)
+✔ braid check stays within its process budget (355.5286ms)
+✔ braid view 0150 stays within its process budget (4438.8393ms)
+✔ braid autonomy 0150 stays within its process budget (4249.9607ms)
+✔ braid requests stays within its process budget (4079.2503ms)
+✔ braid facts 456 stays within its process budget (340.36ms)
+✔ braid status 0150 stays within its process budget (6035.6824ms)
+✔ braid inbox --no-fetch stays within its process budget (1755.6374ms)
+✔ braid list stays within its process budget (4855.8918ms)
+✔ the counting sees the processes (a count of zero everywhere would pass every budget) (923.6222ms)
+✔ without BRAID_TRACE_PROCESSES the trace writes nothing (3.38ms)
+✔ a working project has no problems (8.2048ms)
+✔ backlog/ without braids/ says to import the backlog (2.9252ms)
+✔ no braids/ and no backlog/ is a problem of its own (1.5867ms)
+✔ BRAID.md missing, unclosed or lacking keys (19.9857ms)
+✔ braid check errors are one problem (7.1263ms)
+✔ unreadable GitHub is a problem, whatever the reason (11.2419ms)
+✔ GitHub is left unchecked only when the caller passes null (7.1917ms)
+✔ readiness never throws: a file it can't read is a problem (2.39ms)
+✔ a malformed brief is a problem, not an error, and the board still serves (7632.9267ms)
+warning: 1 item can't be read and is left out of this command (braids/0002-b; first: line 1: expected front matter starting with ---); run braid check
+✔ braid status on backlog/ without braids/ names braid import-backlog instead of failing (2054.6103ms)
+✔ braid status of a readable braid goes on beside a malformed brief of another (0153) (2679.8203ms)
+✔ braid status prints a line per problem before the strand lines (2878.3882ms)
+braid board: the limits pause failed this refresh (can't read the repository: fatal: not a git repository (or any of the parent directories): .git)
+✔ braid board reads GitHub once from startup until it prints the not ready lines (8499.2471ms)
+✔ a BRAID.md with the nested docs key reads as before (0056) (19.1817ms)
+✔ an optional pm section with context-reset is accepted by readiness (no problem) (11.9568ms)
+✔ ci in BRAID.md reads in the old single-line forms and in the section form (0114) (143.5678ms)
+✔ gate in BRAID.md counts in the single-line form and in the section form (0087) (16.6364ms)
+braid board: a board step failed this refresh (git for-each-ref failed: fatal: not a git repository (or any of the parent directories): .git)
+WARNING: gentle-kettle-9blr (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw gentle-kettle-9blr --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: yellow-button-0fme (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw yellow-button-0fme --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: curly-blanket-62wy (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw curly-blanket-62wy --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: steady-tiger-07ba (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw steady-tiger-07ba --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: brave-feather-5juu (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw brave-feather-5juu --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: little-acorn-981n (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw little-acorn-981n --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: round-basket-k5k6 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw round-basket-k5k6 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: proud-lamp-m77s (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw proud-lamp-m77s --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: brown-otter-rgms (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw brown-otter-rgms --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: grumpy-pencil-sktw (0003) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw grumpy-pencil-sktw --why "no thread", then braid ask 0003 … --thread <your thread id>.
+WARNING: golden-banana-s6e3 (0003) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw golden-banana-s6e3 --why "no thread", then braid ask 0003 … --thread <your thread id>.
+WARNING: fluffy-robot-vi4d (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw fluffy-robot-vi4d --why "no thread", then braid ask 0002 … --thread <your thread id>.
+✔ k5d1: answering a final PR's item commits nothing on a braid branch, and the merge of the recapped head goes through (57697.2775ms)
+✔ an answer to a closed code is refused, naming its state and who closed it; nothing changes (15097.8845ms)
+✔ who answered and the PM's reason round-trip, and show in the history, decisions and the recap draft (31814.089ms)
+✔ an id with two open requests names both codes and changes nothing; withdraw keeps the record and lists it as closed (49241.4247ms)
+✔ ask --to a braid number and --done-when: stored, shown; a pr: condition is met when its PR merges (42538.2553ms)
+✔ ask, answer and withdraw work on a merged story whose branch is gone, from a checkout that hasn't pulled it (37918.7378ms)
+✔ a read while the local and remote record differ shows both sides' events of one request (15700.8729ms)
+✔ accept --merge refuses while a forwarded or PM-asked request is open, names each and changes nothing; then closes the coordinator's own (73238.3566ms)
+✔ accept and start keep the coordinator's own question to the user and name it; they close its waits, handover and unforwarded questions to the PM (71822.504ms)
+✔ braid start keeps a forwarded and a PM-asked request open and names them; the coordinator's own to the PM is answered (52198.2953ms)
+braid board: the wake of q-1mf9 (0002) failed (t3 is not running); retrying at each refresh
+braid board: the wake of q-1mf9 (0002) failed (t3 is not running); retrying at each refresh
+✔ an answer whose wake failed reads 'answer not delivered'; Retry sends it, past the retry window too, and records it (36500.3787ms)
+✔ a forwarded request's context is on the programme's view, the card's line and the Requests tab, the note beside it (17234.9602ms)
+✔ braid ask refuses a request without context, empty or blank too; a wait on another braid or a timed wait needs none (11732.4327ms)
+✔ braid handover refuses without context and stores the one it is given, from text or a file (11008.4461ms)
+✔ a question to the PM that escalated to the user, by time or a gone PM thread, holds accept and start; a handover and a paused braid's don't (19461.8115ms)
+✔ userSees: an escalated handover and a paused braid's question stay closable (0.5094ms)
+✔ braid requests shows a request whose condition holds as open and writes nothing; the board's tick then wakes once (26450.4817ms)
+✔ a held braid's request whose condition holds stays open after a list, and after the board skips it (19577.4961ms)
+✔ the CLI history names the estimating coordinator's braid, as the details panel does (17070.6063ms)
+✔ a request round-trips through its file: fields fixed at opening, every change an event, nothing deleted (21307.9798ms)
+✔ codes are unique on the branch, and a review's done-when is its PR (52212.7709ms)
+✔ a question withdraws nothing: any number stay open per item, of both askers and beside waits (rf9z) (18442.2295ms)
+✔ a timed wait replaces only a timed wait; a review only its asker's older review, and questions stay beside it (35353.0042ms)
+✔ a wait replaces only its asker's wait to the same braid (27203.9793ms)
+✔ a refused push is fetched and redone on top: both writes land (22973.9433ms)
+✔ two clones writing at once lose no request (28221.886ms)
+✔ offline, a request opens on the local branch and the next write pushes it; an offline change to a request the remote also changed keeps both events (22403.5804ms)
+✔ a request file that doesn't parse is reported and skipped; the others still read (11809.9264ms)
+✔ an old .braid/requests.json is not read: nothing is carried over, committed or renamed (6260.5254ms)
+✔ readers list from the local refs without fetching (4654.7619ms)
+✔ one write to the record starts ten git processes, with either driver (6738.5025ms)
+✔ the commits are those of commit-tree: tree, message, parent and identities, also when offline commits are replayed (17063.9749ms)
+✔ the commits are those of commit-tree: tree, message, parent and identities, also when offline commits are replayed, with i18n.commitEncoding ISO-8859-1 (11270.8988ms)
+✔ with no Git identity the record is written as braid; a branch deleted on the remote is pushed again (4131.6602ms)
+WARNING: round-chair-svle (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw round-chair-svle --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: wooden-tractor-fbfe (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw wooden-tractor-fbfe --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: bright-ladder-avs1 (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw bright-ladder-avs1 --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: snowy-wagon-nf6i (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw snowy-wagon-nf6i --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: silly-donkey-akmw (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw silly-donkey-akmw --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: noisy-penguin-ohxl (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw noisy-penguin-ohxl --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: jolly-castle-64bo (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw jolly-castle-64bo --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: fancy-monkey-a2jc (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw fancy-monkey-a2jc --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: happy-guitar-kjyu (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw happy-guitar-kjyu --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: tall-planet-9srl (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw tall-planet-9srl --why "no thread", then braid ask 0001 … --thread <your thread id>.
+✔ three questions on one item stay open, each answered by its name (51580.0045ms)
+✔ the PM's questions on a braid and on a programme stay open the same way (103266.2838ms)
+✔ two coordinators asking on one braid number keep both requests (q-um22 on 0084) (9706.2489ms)
+✔ answer and withdraw by id with several open list each name with its kind and change nothing (34507.9727ms)
+WARNING: giant-feather-hu56 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw giant-feather-hu56 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: orange-lion-6djb (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw orange-lion-6djb --why "no thread", then braid ask 0001 … --thread <your thread id>.
+✔ braid status shows every open request of an item, one line each with its name (27939.7356ms)
+✔ braid forward takes a request's name, and refuses an id with several to forward (18297.08ms)
+WARNING: gentle-island-8nlk (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw gentle-island-8nlk --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: thirsty-mango-fexh (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw thirsty-mango-fexh --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: brown-potato-g0vx (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw brown-potato-g0vx --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: wooden-lamp-co9u (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw wooden-lamp-co9u --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: yellow-otter-rk6l (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw yellow-otter-rk6l --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: snowy-pillow-0t86 (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw snowy-pillow-0t86 --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: ancient-spoon-qgvv (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw ancient-spoon-qgvv --why "no thread", then braid ask 0002 … --thread <your thread id>.
+✔ a strand's request unblocks itself and its dependents, directly or not, but not a Done one (1.9882ms)
+✔ a request on a braid with strands unblocks its strands not Done; a story's request, the story (0.343ms)
+✔ a braid with an open wait on the request's braid is unblocked; a Done, closed or own one is not; no duplicates (0.2745ms)
+✔ an act word per kind (0.1895ms)
+✔ braid ask and braid requests say what the request blocks and decide, do or merge (30058.6418ms)
+✔ a request code in any letter case is found, and a malformed one is refused as no request named so (59976.0856ms)
+✔ braid ask reads Done from a merged PR, as braid requests does, and still asks when GitHub can't be read (29599.6904ms)
+WARNING: calm-bridge-zxhz (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw calm-bridge-zxhz --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: fancy-chair-llot (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw fancy-chair-llot --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: fresh-cactus-dimt (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw fresh-cactus-dimt --why "no thread", then braid ask 0002 … --thread <your thread id>.
+WARNING: yellow-lantern-6b8i (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw yellow-lantern-6b8i --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: silver-muffin-mr0v (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw silver-muffin-mr0v --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: silly-muffin-stu0 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw silly-muffin-stu0 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+✔ an answer on a met wait records met by the coordinator, with the condition's text (35270.0487ms)
+✔ an answer on an unmet wait, or with --from, is refused and nothing is written (18330.2195ms)
+✔ a wait with no condition is answered by the coordinator; a wait answered before this change is no decision (45702.6814ms)
+WARNING: tiny-lion-7m0t (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw tiny-lion-7m0t --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: lazy-river-xm4x (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw lazy-river-xm4x --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: proud-piano-tyui (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head d404f58a189f2e970edf3e5f3548d7cb56065589 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: windy-tomato-23p5 (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 6019a14041b001c7da0c0669687c20f9978be211 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: tiny-piano-ukb1 (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 4b68062f0aa9eee45592307eae47c445ad28e3ce --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: little-basket-sstp (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head e8af1cdea5abaa1a0dfa7e22a526cb46df8608a7 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: proud-ribbon-lbr0 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw proud-ribbon-lbr0 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: tidy-forest-svw4 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw tidy-forest-svw4 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+✔ ask opens a request that every worktree shares; a new ask leaves it open; answer closes it (42757.0424ms)
+✔ ask refuses a bad kind, an empty text, an unknown item and a bad thread (8642.8951ms)
+✔ answer --log is the answer's text on the record: no braid log, no commit; an unreadable file leaves the request open (25253.1236ms)
+✔ handover opens a review request and prints the recap draft (19783.3365ms)
+✔ ask and handover without --thread take the host's T3CODE_THREAD_ID; --thread wins (42208.2688ms)
+✔ with no thread at all, ask and handover open the request and warn, naming it and the fix; a timed wait doesn't (23278.8917ms)
+✔ handover refuses a PR that is not open, not at the head or not green, and changes nothing (6900.188ms)
+✔ a review request is void after a merge, a close or a moved head (38864.767ms)
+✔ a review request stays when GitHub can't be read; a question never self-closes on a PR (15767.8215ms)
+✔ braid start closes the request of the item it starts, and only that one (13712.8281ms)
+✔ braid accept closes the request when the item is accepted; a refused accept leaves it (12404.729ms)
+✔ age is minutes, hours or days (0.3495ms)
+✔ holding writes nothing: a void request stays open on the record (6259.2416ms)
+✔ overlapping writers in separate processes lose no update (24659.5521ms)
+✔ a waiter outlasts a queue of holders longer than its wait while the lock keeps changing hands (31.3624ms)
+✔ every hold of a lock writes its own token, so two holds never look like one (4.932ms)
+✔ a live lock that never changes hands is still given up on after the wait (308.0799ms)
+✔ the board's asynchronous wait outlasts a moving lock queue too (3111.595ms)
+✔ a stale lock is taken over and the lock is released (2940.1016ms)
+✔ filterLive is pure, and takes the state in either letter case (0.6823ms)
+✔ a stale lock goes to one waiter only: the second looks again and leaves the first one's new lock alone (1597.2222ms)
+WARNING: golden-pencil-2oxb (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 3d3f2ea39c42e4aca5b786a1dd6dad3547373ac7 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: thirsty-robot-t58m (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 90323f9038478e2da559575a6fd055ab59700591 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: green-bucket-ssqe (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 90323f9038478e2da559575a6fd055ab59700591 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: cheerful-bridge-dr0h (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw cheerful-bridge-dr0h --why "no thread", then braid ask 0002 … --thread <your thread id>.
+✔ overlapping writers in separate processes lose no update when they start on a stale lock (29501.1931ms)
+✔ the state folder ignores itself, so it never shows as untracked (4935.6109ms)
+✔ handover passes a head with no checks that only adds braids/ changes on a green commit, and names that commit (8561.2547ms)
+✔ handover: a cancelled, action-required or stale ci check is not green; success, neutral and skipped are (14246.1244ms)
+✔ ask and answer find a braid that lives only on its branch, from the main checkout (10993.0659ms)
+✔ start creates the strand branch from the braid tip, pushes it and adds a worktree (13020.5209ms)
+✔ start refuses a strand that is not ready and --force starts it (13726.0347ms)
+✔ start refuses a strand whose branch exists without its worktree, and an existing folder, creating nothing (16161.8694ms)
+✔ start refuses when the braid has no branch, and bad ids (9732.6411ms)
+✔ a story gets braid/<number>-<slug> from main (14663.2729ms)
+✔ from inside a worktree, the folder is still named after the main checkout (14550.0291ms)
+✔ the worktree folder is BRAID_WORKTREES_DIR, else braid-worktrees in the home folder (0.6174ms)
+✔ start --review is gone: it fails naming braid review and creates nothing (12485.0935ms)
+✔ a planned story's pushed branch gets its worktree, tracking origin/; a local-only branch is checked out as is (24705.5215ms)
+✔ a story with an existing branch is still refused with a PR open, a worktree, or a status other than To Do (9056.6121ms)
+✔ a second start of a strand says already started and creates nothing (18217.8837ms)
+✔ a second start records the start when the first run's record is missing, and only then (15925.7406ms)
+✔ a second start of a planned story says already started (18018.7755ms)
+✔ a start whose branch is in another folder or off its base fails and says what it found (7914.6952ms)
+✔ two listed projects with one folder name get different worktrees folders; an unlisted repository keeps the folder name (4676.4427ms)
+✔ a projects.json braid can't read falls back to the folder name, and start still works (6110.1783ms)
+✔ status and start of a readable braid work while another braid's strand can't be read (21195.8642ms)
+✔ commands on the unreadable strand itself fail with its reason (9651.3648ms)
+✔ commands on a braid whose own brief can't be read fail with its reason (4193.8036ms)
+✔ an item unreadable in the working tree is not read from a branch copy (3052.0099ms)
+✔ launch, ask and accept of a readable braid go on beside an unreadable strand, with the one warning (15020.3957ms)
+ℹ tests 262
+ℹ suites 0
+ℹ pass 262
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 466917.9824

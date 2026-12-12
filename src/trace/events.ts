@@ -9,6 +9,9 @@ import { loadRecord, resolveName } from "../braids/requests.js";
 import { braidHome } from "../notify/config.js";
 import { noteFailure, traceOn } from "./config.js";
 import { openTrace } from "./db.js";
+import { eventKindOf } from "./event-kind.js";
+
+export { eventKindOf };
 
 export interface EventRow {
   readonly at: number;
@@ -26,56 +29,6 @@ export interface EventRow {
 
 /** A 48-bit integer from a key: stable, so collecting the same source twice writes one row. */
 export const idOf = (key: string): number => Number.parseInt(createHash("sha1").update(key).digest("hex").slice(0, 12), 16);
-
-/**
- * The event kind of a command, or null when it only reads. `pause --hold` is a hold, `pause --provider` a pause; waits and
- * the gate are events too (their duration is the wait). Commands that write only machine settings (`trace`, `t3 set`,
- * `projects`, `notify`) are not braid state.
- */
-export function eventKindOf(argv: readonly string[]): string | null {
-  const [first, second] = argv;
-  switch (first) {
-    case "launch":
-    case "start":
-    case "accept":
-    case "ask":
-    case "answer":
-    case "withdraw":
-    case "forward":
-    case "review":
-    case "clean":
-    case "eta":
-    case "handover":
-    case "title":
-    case "log":
-    case "report":
-    case "brief":
-    case "edit":
-    case "new":
-      return first;
-    case "strand":
-      return second === "new" ? "new-strand" : null;
-    case "pause":
-      return argv.includes("--hold") ? "hold" : "pause";
-    case "resume":
-      // `resume --limit` clears the pause through the board's one resume path, which records it (src/board/resume.ts): not twice.
-      return argv.includes("--limit") ? null : "resume";
-    case "wait":
-      return "ci-wait";
-    case "pr":
-      return second === "wait" ? "ci-wait" : null;
-    case "gate":
-      return "gate";
-    case "note":
-      return "note";
-    case "inbox":
-      return ["take", "pass", "drop", "reopen"].includes(second ?? "") ? `inbox-${second}` : null;
-    case "import-backlog":
-      return argv.includes("--dry-run") ? null : "import-backlog";
-    default:
-      return null;
-  }
-}
 
 /** The item a command names: its first argument that reads as a braid (`0132`) or strand (`0132/D`) id. */
 export function itemOfArgs(argv: readonly string[]): { braid: string | null; strand: string | null } {

@@ -4,8 +4,8 @@
 // so a code branch's head never moves for bookkeeping. Done is no event: it is read from the merged PR (`statusOf`).
 import type { PullRequest } from "../board/github.js";
 import type { Status } from "./brief.js";
-import { catBatch, catBatchSync } from "./gitio.js";
-import { currentFiles, currentFilesAsync, tips, tipsAsync, writeBranch, type WriteResult } from "./gitbranch.js";
+import { catBatch } from "./gitio.js";
+import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, writeBranch, type WriteResult } from "./gitbranch.js";
 import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
 
 export { LIFECYCLE_FOLDER };
@@ -90,8 +90,9 @@ export function loadLifecycle(root: string): ReadonlyMap<string, Lifecycle> {
   if (cached !== undefined && cached.key === key) {
     return cached.map;
   }
-  const files = [...currentFiles(root, REQUESTS, at)].filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
-  const texts = catBatchSync(root, files.map(([, blob]) => blob));
+  const all = [...currentFiles(root, REQUESTS, at)];
+  const files = all.filter(([path]) => path.startsWith(`${LIFECYCLE_FOLDER}/`));
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !path.startsWith(`${LIFECYCLE_FOLDER}/`)).map(([, blob]) => blob));
   const map = new Map<string, Lifecycle>();
   files.forEach(([path], i) => {
     const l = texts[i] == null ? null : parseLifecycle(path, texts[i]);

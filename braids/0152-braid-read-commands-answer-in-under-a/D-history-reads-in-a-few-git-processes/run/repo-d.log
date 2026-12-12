@@ -1,0 +1,17 @@
+round 1/8 (warm-up) done, 2 commands still running
+round 2/8 done, 2 commands still running
+round 3/8 done, 2 commands still running
+round 4/8 done, 1 commands still running
+round 5/8 done, 1 commands still running
+round 6/8 done, 1 commands still running
+round 7/8 done, 1 commands still running
+round 8/8 done, 1 commands still running
+repo: C:\Users\exon\AppData\Local\Temp\claude\4109a8cec7a6c108\ac0b83cb-5d77-4108-ab4b-cf357ddd364b\scratchpad\bench at 43fb6924; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=43fb6924, B=43fb6924, A2=43fb6924; counted runs per variant: 7 (+1 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 24% busy, processes {"codex":2,"node":7,"claude":6,"git":1}, free disk 343 GB; CPU per round: 24 38 11 22 22 16 12 21
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+decisions | 797 ms (656 ms–869 ms) n=7 | 832 ms (645 ms–1.19 s) n=7 | 748 ms (663 ms–1.41 s) n=7 | 3 | 0 | n/a | same 1.04x: medians within 5%, A/A not run, ranges overlap | can't decide 0.94x: ranges touch
+status [slow command: stopped at 3 counted runs] | 29.2 s (28.6 s–29.7 s) n=3 | 14.7 s (14.2 s–14.9 s) n=3 | 26.9 s (23.3 s–28.6 s) n=3 | 354 | 1 | n/a | faster (indicative: under 5 runs) 0.50x: ranges apart, 50% > threshold 10%, no A/A run | can't decide 0.92x: ranges touch
+
+written: braids/0152-braid-read-commands-answer-in-under-a/D-history-reads-in-a-few-git-processes/run/repo-d.json
