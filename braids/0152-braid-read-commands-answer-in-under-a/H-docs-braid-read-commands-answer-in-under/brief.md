@@ -33,9 +33,9 @@ Expected size: about 150 lines in 6 files.
 
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are up to date as a whole with what 0152 changed
+- [x] Docs from BRAID.md `docs` are up to date as a whole with what 0152 changed
   Proof: report.md lists each doc from `docs` as updated or unchanged, with a line why.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
