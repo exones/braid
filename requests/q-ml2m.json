@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-12T17:53:19.118Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-12T19:24:39.431Z",
+      "by": "user",
+      "text": "A: two fast lanes now (flaky local gate, group C; the public-record path leak 4x01), then group A (clean safety) after 0155 merges, then B, D, E one at a time."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T19:24:39.432Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
