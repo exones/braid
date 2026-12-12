@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-12T17:14:03.836Z",
       "reason": "PM live check of #554 running; the user said merge when ready, the PM merges once it passes"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-12T16:14:04.341Z",
+      "by": "board",
+      "text": "sent to the PM"
     }
   ]
 }
