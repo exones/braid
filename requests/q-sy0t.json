@@ -12,7 +12,7 @@
   "doneWhen": "pr:555",
   "pr": 555,
   "head": "de325bf50451b424e1eb3f79e1ec65fe87373d99",
-  "eta": "2026-12-12T19:57:38.689Z",
+  "eta": "2026-12-12T20:58:29.245Z",
   "events": [
     {
       "event": "opened",
@@ -31,6 +31,13 @@
       "at": "2026-12-12T19:58:04.973Z",
       "by": "board",
       "text": "sent to the PM"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-12T19:58:29.245Z",
+      "by": "pm",
+      "text": "2026-12-12T20:58:29.245Z",
+      "reason": "live check passed; PR #555 conflicts with main after #556, the sprinter is merging main and rerunning CI"
     }
   ]
 }
