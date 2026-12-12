@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-12T09:28:54.600Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-12T09:29:59.809Z",
+      "by": "coordinator",
+      "text": "the answer came in while this session still runs; it finishes 0152/J's merge, then hands off at the border before 0152/F"
     }
   ]
 }
