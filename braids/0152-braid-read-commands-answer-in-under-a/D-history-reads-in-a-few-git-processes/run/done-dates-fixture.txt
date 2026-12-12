@@ -1,0 +1,3 @@
+done items: base 1029, new 1029; with a date (new): 1029; batch ms: base 58317, new 222
+base batch vs new batch: 0 differ []
+--follow reference vs new batch: 0 differ []

@@ -32,7 +32,7 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   autonomy: { git: 12, gh: 0 },
   requests: { git: 19, gh: 1 },
   facts: { git: 0, gh: 1 },
-  status: { git: 71, gh: 1 },
+  status: { git: 21, gh: 1 },
   inbox: { git: 4, gh: 0 },
   list: { git: 7, gh: 1 },
 };
