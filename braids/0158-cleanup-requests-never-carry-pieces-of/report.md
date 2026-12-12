@@ -19,7 +19,7 @@ Docs: none affected (internal behaviour of a scrub).
 
 - Both edges fixed: new test "scrub leaves no fragment of a path (0158)" covers prefix inside a longer name, quoted path with spaces (3 quotes), unquoted with spaces (lowercase and multi-word names after the space), a URL left alone, UNC, POSIX, `~`, plain text unchanged; `node --test test/clean-request.test.ts`: 11 pass, 0 fail.
 - Existing records: `braid-requests` fetched read-only, 379 request files scanned for drive, UNC, `~/` and absolute POSIX forms. No cleanup request (key `cleanup`) holds a fragment. 8 agent-typed requests match by form (q-4mnk, q-6kjn, q-6udm, q-9pwn, q-k3q9, q-ktvq, q-tvx0, q-v9ju); most are generic `~/.tool` names, q-6udm quotes a local drive path. Nothing rewritten.
-- Gate: `npm run verify` 670 tests, 668 pass; 2 board tests (board-projects "pushes name the project…", reviews "31 finished records…") failed locally on a slow machine in code this change does not touch; the second passed on rerun alone, the first failed again alone (notifier never called). CI runs both on a clean machine.
+- Gate: after merging origin/main (0155) `npm run verify`: 673 tests, 670 pass. Three timing-bound tests failed locally on a slow machine, in code this change does not touch: "clean says a worktree is still in use" (passed on rerun alone), "/api/session answers within a second" and board-projects "pushes name the project…" (both failed again alone, here). CI runs them on clean machines. 0155 merged into this branch with a merge commit; one conflict (both sides appended tests to test/clean-request.test.ts) kept both.
 
 ## Assumed or not checked
 
