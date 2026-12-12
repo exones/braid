@@ -52,13 +52,13 @@ Causes found so far:
 
 ## Completion
 
-- [ ] A benchmark of the commands above exists, runs repeatably and is kept
+- [x] A benchmark of the commands above exists, runs repeatably and is kept
   Proof: the benchmark's before and after tables in the final report.
-- [ ] Every read command above answers in under 1 s on this repository, the median under 0.3 s; closed on the numbers of 2026-12-12 by the user (request cheerful-rocket-0ghv): `requests` on the large fixture at 1.28 s and the median at about 0.4 s are accepted. Except these exemptions the user set on 2026-12-12 (request bumpy-blanket-8uie): `facts` (agents run it before a merge, never by default, and it reads GitHub fresh) and `status` (accepted at about 1.2 s warm, up to 3.7 s on this repository; its main cost is T3 thread reads, not braid's to fix); and, set on 2026-12-12 (request sleepy-cloud-fuz7), `accept` (exempt like `facts`: it decides merges and reads GitHub fresh) and `clean`'s dry run (accepted at about 1.5 s, from about 125 s)
+- [x] Every read command above answers in under 1 s on this repository, the median under 0.3 s; closed on the numbers of 2026-12-12 by the user (request cheerful-rocket-0ghv): `requests` on the large fixture at 1.28 s and the median at about 0.4 s are accepted. Except these exemptions the user set on 2026-12-12 (request bumpy-blanket-8uie): `facts` (agents run it before a merge, never by default, and it reads GitHub fresh) and `status` (accepted at about 1.2 s warm, up to 3.7 s on this repository; its main cost is T3 thread reads, not braid's to fix); and, set on 2026-12-12 (request sleepy-cloud-fuz7), `accept` (exempt like `facts`: it decides merges and reads GitHub fresh) and `clean`'s dry run (accepted at about 1.5 s, from about 125 s)
   Proof: the benchmark's after table on this repository and on the large project's copy.
-- [ ] Output unchanged
+- [x] Output unchanged
   Proof: old-against-new output comparison for each command on both repositories.
-- [ ] report.md written: what changed, before and after, Verified, Assumed or not checked
+- [x] report.md written: what changed, before and after, Verified, Assumed or not checked
   Proof: report.md in the final PR.
 
 ## Autonomy
