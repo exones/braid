@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-12T03:45:13.415Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-12T03:46:11.540Z",
+      "by": "coordinator",
+      "text": "fresh session started"
     }
   ]
 }
