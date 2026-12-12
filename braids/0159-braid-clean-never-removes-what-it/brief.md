@@ -1,7 +1,7 @@
 ---
 id: '0159'
 title: "braid clean never removes what it shouldn't, and is fast in a big project"
-status: To Do
+status: In Progress
 labels: ["kind:goal"]
 dependencies: []
 related: ['0155', '0154', '0152', '0085', '0081', '0158', '0088']
