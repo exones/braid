@@ -12,12 +12,19 @@
   "doneWhen": "pr:554",
   "pr": 554,
   "head": "15c6f42000b5bc01ba017dc51d3ac73734376561",
-  "eta": null,
+  "eta": "2026-12-12T17:14:03.836Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-12T15:13:28.395Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-12T16:14:03.836Z",
+      "by": "pm",
+      "text": "2026-12-12T17:14:03.836Z",
+      "reason": "PM live check of #554 running; the user said merge when ready, the PM merges once it passes"
     }
   ]
 }
