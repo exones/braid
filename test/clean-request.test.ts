@@ -52,7 +52,7 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.equal(scrub("cannot (C:\\Users\\me\\wt\\x) or /home/me/wt/z: busy"), "cannot (x) or z: busy");
   // A home folder with a space, in the other letter case and with the other slash, leaves no fragment.
   const home = "C:\\Users\\John Smith";
-  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: 'wt\\x' is locked");
+  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: 'x' is locked");
   assert.equal(scrub("fatal: c:/users/john smith/wt/x failed", [home]), "fatal: wt/x failed");
   assert.equal(scrub("in /Users/Jane Doe/work/proj/sub: busy", ["/Users/Jane Doe"]), "in work/proj/sub: busy");
   assert.match(out, /\(asked you: [a-z]+-[a-z]+-[a-z0-9]+\)/);
@@ -244,4 +244,35 @@ test("with no kept folder of a braid, the request opens on the newest Done braid
   assert.match(none, /no cleanup request opened: .*no Done braid/, none);
   assert.deepEqual(open(root).map((q: any) => q.id), ["0002"], "an open request stays on its item");
   git(root, "worktree", "remove", "--force", t3);
+});
+
+test("scrub leaves no fragment of a path (0158)", () => {
+  const home = "C:\\Users\\John";
+  // A prefix inside a longer folder name is not a match: the whole path goes.
+  for (const text of ["in C:\\Users\\John Smithson\\x: busy", "in C:\\Users\\Johnson\\x: busy"]) {
+    const out = scrub(text, [home]);
+    assert.ok(!/John|Smith|son|Users/.test(out), out);
+    assert.match(out, /: busy$/);
+  }
+  assert.equal(scrub("at C:\\Users\\John\\wt\\x now", [home]), "at wt\\x now");
+  assert.equal(scrub("at c:\\users\\JOHN\\wt now", [home]), "at wt now");
+  // Quoted paths with spaces go whole, in each quote.
+  for (const q of ["'", '"', "`"]) {
+    const out = scrub(`fatal: ${q}D:\\My Stuff\\Secret Dir\\proj${q} is locked`);
+    assert.equal(out, `fatal: ${q}proj${q} is locked`);
+  }
+  // Unquoted paths with spaces outside any known prefix.
+  const spaced = scrub("cannot remove D:\\Work Files\\Big Client\\proj\\sub: busy");
+  assert.equal(spaced, "cannot remove sub: busy");
+  assert.ok(!/Work|Client|Big/.test(scrub("cannot remove D:\\Work Files\\proj\\sub failed")));
+  assert.equal(scrub("in /home/ann lee/code/proj/sub: busy"), "in sub: busy");
+  assert.ok(!/ann|lee/.test(scrub("in /home/ann lee/code/proj: busy")));
+  // UNC, ~ and POSIX paths.
+  assert.equal(scrub("on \\\\fileserver\\share\\a\\b\\c: busy"), "on c: busy");
+  assert.ok(!/fileserver|share/.test(scrub("on \\\\fileserver\\share: busy")));
+  assert.equal(scrub("in ~/work/proj/sub: busy"), "in sub: busy");
+  assert.ok(!/ann/.test(scrub("in ~/ann: busy")));
+  assert.equal(scrub("in /var/lib/x/y: busy"), "in y: busy");
+  // Text that holds no path stays as it is.
+  assert.equal(scrub("it has 3/4 left and can't be removed"), "it has 3/4 left and can't be removed");
 });
