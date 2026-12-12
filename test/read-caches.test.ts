@@ -270,3 +270,33 @@ test("prefetchTips gives the tips of both branches with one process, as two sepa
   gitio.setReadRun(false);
   gitbranch.prefetchTips(root, [spec, inbox]);
 });
+
+// ---- the ancestry cache
+
+test("ancestry answers are kept by a read-only run, a damaged file is replaced, and a run that isn't read-only never touches it", () => {
+  const root = repo("anc");
+  const a = "a".repeat(40);
+  const b = "b".repeat(40);
+  const file = join(root, ".braid", "ancestry-cache.json");
+  mkdirSync(join(root, ".braid"));
+  writeFileSync(file, "{broken");
+  const script = (readRun: boolean) => `
+    const { Ancestry } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/ancestry.js", import.meta.url))).href)});
+    const { setReadRun } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/braids/gitio.js", import.meta.url))).href)});
+    setReadRun(${readRun});
+    const m = new Ancestry();
+    m.attach(${JSON.stringify(root)});
+    console.log(JSON.stringify([m.get("${a}:${b}"), m.has("not a pair")]));
+    if (m.get("${a}:${b}") === undefined) { m.set("${a}:${b}", true); m.set("${b}:${a}", false); m.set("not a pair", true); }
+  `;
+  const run = (readRun: boolean): string => {
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script(readRun)], { encoding: "utf8", env: process.env });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  assert.equal(run(false), "[null,false]");
+  assert.equal(readFileSync(file, "utf8"), "{broken", "a run that isn't read-only leaves the file alone");
+  assert.equal(run(true), "[null,false]", "a damaged file reads as empty");
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { [`${a}:${b}`]: true, [`${b}:${a}`]: false }, "what was learned is stored, but not a key that isn't a pair of commits");
+  assert.equal(run(true), "[true,false]", "the next run knows it");
+});
