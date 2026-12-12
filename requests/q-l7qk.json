@@ -1,0 +1,23 @@
+{
+  "code": "q-l7qk",
+  "item": "0152",
+  "kind": "review",
+  "text": "review PR #554 at 15c6f42",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. Braid 0152 (braid read commands answer in under a second) is a goal to make braid's read commands fast on Windows; its nine strands (benchmark, startup floor, batched git reads, history reads, GitHub cache with --fresh, working-tree read, T3/fetch/object caches, writing commands and clean, docs) are each reviewed and merged into the braid branch. This is its final PR into main. Results on this repository: list 44 s to 0.51 s, status 31.7 s to 1.27 s, requests 15.2 s to 0.51 s, clean dry run about 125 s to 1.33 s; output unchanged; the user's exemptions (facts, status, accept) and acceptances (median about 0.4 s, clean dry run about 1.5 s) are in the goal box. Checked: an independent review found nothing blocking (report numbers match the strand reports; deciding commands never read a cache; 42 cache and process-budget tests re-run green on Windows); CI green on ubuntu and windows at the head; braid facts shows no stop cases. Non-blocking notes: the reviewer's own busy-machine re-run had check, view and list at 0.65 to 0.94 s (still under 1 s); facts' 1.36 s times an error path (exempt). The merge into main is the user's or the PM's go.",
+  "words": "muddy carrot",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:554",
+  "pr": 554,
+  "head": "15c6f42000b5bc01ba017dc51d3ac73734376561",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T15:13:28.395Z",
+      "by": "coordinator"
+    }
+  ]
+}
