@@ -1,0 +1,29 @@
+old: C:\Users\exon\.braid\artifacts\agento\0152\wt-A\dist\cli.js
+new: C:\Users\exon\.braid\artifacts\agento\0152\wt-B\dist\cli.js
+repo: C:\Users\exon\.braid\artifacts\agento\0152\wt-B
+
+IDENTICAL     --version (--version): 1 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     help (help): 78 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     limits (limits): 15 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     decisions (decisions 0150): 2 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     check (check): 1 stdout lines, 1 stderr lines, exit 0
+IDENTICAL     view (view 0150): 47 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     autonomy (autonomy 0150): 22 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     requests (requests): 7 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     facts (facts 546): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     status (status 0150): 2 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     inbox (inbox --no-fetch): 312 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     list (list): 429 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     unknown-command (nope): 0 stdout lines, 2 stderr lines, exit 1
+IDENTICAL     --help (--help): 78 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     no-arguments (): 78 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     view-missing (view 9999): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     view-bad-id (view x): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     check-bad-argument (check --nope): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     list-bad-argument (list --nope): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     limits-bad-argument (limits --nope): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     decisions-missing (decisions 9999): 0 stdout lines, 1 stderr lines, exit 1
+IDENTICAL     board-help (board --help): 2 stdout lines, 0 stderr lines, exit 0
+IDENTICAL     pr-usage (pr): 0 stdout lines, 1 stderr lines, exit 2
+
+23 identical, 0 different, 0 can't decide. Normalisation rules that changed something: ago (a relative time (3m ago, 2 days ago), by at most 1 of its unit); age (an age that grows between two runs (64d, 4d, 3m), by at most 1 of its unit)

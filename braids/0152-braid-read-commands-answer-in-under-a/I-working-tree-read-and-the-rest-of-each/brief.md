@@ -37,17 +37,33 @@ Expected size: about 250 lines in 6 files.
 - GitHub calls (0152/E) and history reads (0152/D).
 - The writing commands' read part and `clean` (0152/F).
 
+## Plan
+
+1. Profile (`node --cpu-prof`) each read command on the large fixture and on this repository, to see what is left after 0152/E: first run on the base build (33484632) showed `check` 1.2 s in `stat`/`existsSync`/`readFile`/`readdir` and `view`/`autonomy`/`list`/`requests` 0.5 to 1.0 s of it plus `spawnSync`.
+2. Working-tree read: `fsTree` lists with one `readdir` with entry types and reads with one `readFile`, instead of `exists`+`stat`+`read` and a `stat` per entry.
+3. Git starts: `HEAD`, `origin/<base>`, the main checkout, `origin`'s URL and `FETCH_HEAD` from the files Git keeps (fallback to `git` for anything unusual); the branch listing carries `%(tree)` so no `rev-parse` of tree ids; in a read-only run the ref reads (`tips`, branch listing) and the record/lifecycle listings and blobs are read once, the record and lifecycle blobs in one `cat-file`.
+4. Budgets in `test/process-budget.test.ts` lowered to the exact new counts; new `test/git-by-files.test.ts` pins the file readers against `git`.
+5. Measure: A/A first (base build twice), then B, interleaved in random order, on the large fixture and on this repository, warm GitHub cache and `--fresh`; output check old against new on both.
+
+Proof design (the Completion boxes' Proof lines): the readiness table below is filled before each measured run (expected next to live); the table, the raw runs and the verdicts are in `run/`.
+
+| Fact | Expected | Live |
+| --- | --- | --- |
+| build and sha | A: `tsc -p tsconfig.build.json` at 33484632, B: same compiler at the PR head, both in their own worktree | filled in the log entry before each run |
+| data | fixture seed 1 scale 1 (450 braids), this repository's `braids/` and refs | filled |
+| cache state | warm GitHub cache primed by an untimed run just before; `--fresh` separately | filled |
+| machine | CPU under 25%, no other build or test of mine running | filled per round |
+
 ## Completion
 
-- [ ] Every read command of the braid's goal that 0152/C, D and E reached answers in under 1 s on this repository and on the large fixture, or report.md names the measured cause of each that doesn't and the strand it belongs to
-  Proof: 0152/A's benchmark, before and after, on this Windows machine after an A/A run, with `gh` reachable (warm 0152/E cache) and with `--fresh`; a profile per command over 1 s.
-- [ ] `check` on the large fixture is measurably faster than 1.4 s
+Moved by the coordinator (2026-12-12): the read commands still over 1 s after this strand, with the causes in report.md, go to 0152/J.
+- [x] `check` on the large fixture is measurably faster than 1.4 s
   Proof: the same benchmark's `check` row, its range clear of the A/A noise.
-- [ ] Output unchanged
+- [x] Output unchanged
   Proof: 0152/A's output check on both repositories, no differences.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

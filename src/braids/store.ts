@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
 import { compareLetters } from "./letters.js";
 import { dirname, join, resolve } from "node:path";
 import { parseBrief, type Brief } from "./brief.js";
@@ -39,18 +39,45 @@ export function fsTree(root: string): WorkingFiles {
     exists: (path) => existsSync(join(root, path)),
     list(dir) {
       const path = join(root, dir);
-      if (!existsSync(path) || !statSync(path).isDirectory()) {
-        return [];
+      // One readdir with the entry types, no stat per entry (0152/I); only a link is followed to see what it points at.
+      let entries: Dirent[];
+      try {
+        entries = readdirSync(path, { withFileTypes: true });
+      } catch (error) {
+        if (isMissing(error)) {
+          return [];
+        }
+        throw error;
       }
-      return readdirSync(path)
-        .sort()
-        .map((name) => ({ name, isDir: statSync(join(path, name)).isDirectory() }));
+      return entries
+        .map((entry) => ({ name: entry.name, isDir: entry.isSymbolicLink() ? isDirectory(join(path, entry.name)) : entry.isDirectory() }))
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     },
     read(file) {
-      const path = join(root, file);
-      return existsSync(path) && statSync(path).isFile() ? readFileSync(path, "utf8") : null;
+      // One read, not exists + stat + read; a missing file or a folder is null (0152/I).
+      try {
+        return readFileSync(join(root, file), "utf8");
+      } catch (error) {
+        if (isMissing(error) || (error as NodeJS.ErrnoException).code === "EISDIR") {
+          return null;
+        }
+        throw error;
+      }
     },
   };
+}
+
+function isMissing(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 export interface Item {
