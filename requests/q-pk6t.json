@@ -1,0 +1,21 @@
+{
+  "code": "q-pk6t",
+  "item": "0152",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0152 (braid read commands answer in under a second): hand-off 2026-12-12T0928Z-wait.md at 6a67007b on the braid branch, written before the wait for request bumpy-blanket-8uie; a fresh session is needed to continue (merge PR #551 for 0152/J after the answer, then 0152/F).",
+  "words": "bumpy castle",
+  "by": "coordinator",
+  "thread": "mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-12T09:28:54.600Z",
+      "by": "coordinator"
+    }
+  ]
+}
