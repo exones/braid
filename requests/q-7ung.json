@@ -1,0 +1,26 @@
+{
+  "code": "q-7ung",
+  "item": "0159/E",
+  "kind": "decision",
+  "text": "Merge 0159/E (Parallel worktree checks) with its speed box moved to 0159/F?",
+  "context": "0159/E (Parallel worktree checks), PR #563 at 586b3b0b: the review found nothing blocking (https://github.com/exones/braid/pull/563#issuecomment-7667212711), both CI checks passed, and braid facts shows no stop-case facts.\n\nE's first Completion box is not met: \"the whole-project dry run in the big project takes 10-20 s, with no silent stretch over about 5 s\". On everix, the dry run went from a median of 119.8 s on main to 85.1 s (ratio 0.71, ranges don't overlap, A/A spread 4%). The longest silent stretch went from 22.9 s to 12.9 s. Keep/remove output was byte-identical in all 30 runs.\n\nThe remaining ~55 s is reading plus T3 and git calls outside the checks: the brief's reading work, which 0088/B and 0159/F own. About 12-20 s of pass 2 is not yet explained (leftover 2026-12-13-wxjr). The braid's PM-run line says any change to Completion boxes is asked.\n\nOptions:\nA: merge E with that box unticked, and move the 10-20 s / 5 s-gap target into 0159/F's Completion, with wxjr folded into F's brief.\nB: send E back for more speed work before merging.",
+  "options": [
+    "A: merge E, move the 10-20 s target and wxjr into 0159/F",
+    "B: send E back for more speed work first"
+  ],
+  "words": "soft pencil",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-13T06:22:24.291Z",
+      "by": "coordinator"
+    }
+  ]
+}
