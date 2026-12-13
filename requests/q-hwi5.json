@@ -1,0 +1,26 @@
+{
+  "code": "q-hwi5",
+  "item": "0159/E",
+  "kind": "question",
+  "text": "0159/E: may the everix dry runs write braid's own ignored caches and fetch the record branch?",
+  "context": "Project braid, programme autonomous-dev-machine. 0159/E runs braid clean's per-worktree git checks in a bounded pool, to reach a 10-20 s whole-project dry run in the big-project reference (everix, about 105 worktrees). The brief allows dry runs only there, with nothing written. The worker found that a dry run is not write-free. It refreshes braid's own git-ignored caches in .braid/ (github, t3, fetch, and probably tree, blob and ancestry caches), and it fetches the braid-requests record branch, which updates one remote-tracking ref. It opens or changes no request or record, tracked files and git status stay the same, and no --yes is run. The PM's own earlier dry runs there did the same. Options: A allow those cache writes and the fetch, with before and after shown in the report and cache state noted in each readiness table (recommended); B keep everix strictly read-only, measure on 0155's synthetic fixture, and mark the everix timing not checked.",
+  "options": [
+    "A: Allow caches and fetch",
+    "B: Strictly read-only, fixture timings"
+  ],
+  "words": "curly kitten",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-13T03:55:14.694Z",
+      "by": "coordinator"
+    }
+  ]
+}
