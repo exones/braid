@@ -38,6 +38,14 @@ Expected size: about 350 lines in 6 files.
 
 - The pooled worktree checks (0159/E).
 
+## Plan
+
+1. Item read path: `readItem` in `coordinate.ts` (its own braid files and branches, GitHub's plain PR list, T3's list plus `show` for running threads and the braid's own recorded threads); `clean <number>` uses it, the whole-project run keeps `read()`. Cause of the T3 timeout goes in the log first (done).
+2. Cut what the dry run asks T3 twice: one memo for `thread show` answers (failures included, parents of records once), one prefetch of the records and their parents, and the same short cache for the item loops as for the read.
+3. Progress: a line for each part of the read; a heartbeat in a worker thread (the main thread is blocked in git calls); a line before each wait for accept's mergeability.
+4. Measure on the everix project (dry runs only), interleaved A / A' / B, readiness table first; record in `run/`.
+5. Tests (`test/clean-item.test.ts`), docs, gate, report.
+
 ## Completion
 
 - [ ] The whole-project dry run in the big project takes 10–20 s, with no silent stretch over about 5 s (moved here from 0159/E by the PM, soft-pencil-7ung).

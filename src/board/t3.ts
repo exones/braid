@@ -288,8 +288,8 @@ function remember(r: ReviewRecord, where: Where | null, now: number): void {
  * Why a checkout isn't a child's own: T3 gives its folder or branch to the thread that delegated the child too (a `shared` child).
  * Null when it doesn't, when the child has no parent, or when T3 can't show the parent.
  */
-export async function parentsCheckout(run: T3Runner, root: string, parent: string | null, folder: string, branch: string | null): Promise<string | null> {
-  const p = parent === null ? null : await showThread(run, root, parent);
+export async function parentsCheckout(run: T3Runner, root: string, parent: string | null, folder: string, branch: string | null, show: typeof showThread = showThread): Promise<string | null> {
+  const p = parent === null ? null : await show(run, root, parent);
   const same = (p?.worktreePath != null && normPath(p.worktreePath) === normPath(folder)) || (branch !== null && p?.branch === branch);
   return same ? `its parent thread ${parent} has the same checkout or branch` : null;
 }

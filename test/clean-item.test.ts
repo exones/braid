@@ -1,0 +1,144 @@
+import "./support/git-pin.ts";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
+
+// 0159/F: `braid clean <number>` reads only that braid (its card, its PR states, its own recorded threads), decides what the whole-project run decides for it,
+// asks T3 about nothing else, keeps its folders when T3 can't be read, and says what it is waiting for. Temp repositories and faked GitHub and T3 only.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const { recordReview }: any = await load("../../dist/braids/reviews.js");
+const { viewSettled }: any = await load("../../dist/commands/done.js");
+
+const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
+
+/** Braid 0001 (strand A merged, two recorded review children under one parent, one dirty checkout) and an unrelated braid 0002 with a recorded thread of its own. */
+async function world() {
+  const r = repo();
+  await startCommand(r.root, ["0001/A", "--force"], src(), r.env);
+  git(r.root, "merge", "-q", "--no-ff", "-m", "merge braid", "braid/0001-alpha");
+  git(r.root, "worktree", "remove", join(r.wt, "proj", "0001-A"));
+  mkdirSync(join(r.root, "braids", "0002-other"), { recursive: true });
+  writeFileSync(join(r.root, "braids", "0002-other", "brief.md"), `---\nid: '0002'\ntitle: "T 0002"\nstatus: To Do\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  const home = join(dirname(r.wt), "t3home");
+  mkdirSync(home);
+  const child = (name: string) => {
+    const path = join(home, `t3-${name}`);
+    git(r.root, "worktree", "add", "-q", "--detach", path, "origin/main");
+    return path;
+  };
+  const one = child("one");
+  const two = child("two");
+  const mine = child("mine");
+  writeFileSync(join(two, "work.txt"), "unpushed work");
+  recordReview(r.root, "0001/A", "rev1", undefined, { folder: one, branch: null }, "review");
+  recordReview(r.root, "0001/A", "rev2", undefined, { folder: two, branch: null }, "review");
+  recordReview(r.root, "0002", "other-thread", undefined, { folder: mine, branch: null }, "review");
+  const asked: string[] = [];
+  const t3 = (_r: string, args: readonly string[]) => {
+    if (args[1] === "list") {
+      return Promise.resolve(ok([]));
+    }
+    const id = args[2] ?? "";
+    asked.push(id);
+    const folder = id === "rev1" ? one : id === "rev2" ? two : id === "other-thread" ? mine : null;
+    return Promise.resolve(id === "coord" ? ok({ thread: { status: "completed", worktreePath: r.root, branch: "main", pendingRequestCount: 0 } }) : ok({ thread: { status: "completed", worktreePath: folder, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }));
+  };
+  return { ...r, t3, asked, prs: [merged(5, "braid/0001/A-first")], one, two };
+}
+
+/** The lines of a run that name braid 0001's items. */
+const ofItem = (out: string) => out.split("\n").filter((l) => /\b0001(\/A)?\b/.test(l));
+
+test("clean <number> decides for its braid what the whole-project run decides", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  const whole = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3: w.t3, live }, w.env);
+  const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live }, w.env);
+  const lines = ofItem(whole);
+  assert.ok(lines.length >= 3, `the whole run names the item: ${whole}`);
+  // The whole run also says "(would ask you)" on a kept folder only the user can settle, from the cleanup request it rebuilds; the item run opens no request.
+  assert.deepEqual(ofItem(item), lines.map((l) => l.replace(/ \(would ask you(: [^)]*)?\)$/, "")));
+  assert.match(item, /would remove 0001\/A: review thread rev1: checkout .*t3-one/);
+  assert.match(item, /skip 0001\/A: review thread rev2: .*uncommitted changes or untracked files/);
+  assert.doesNotMatch(item, /0002|other-thread/);
+  // The comparison sees a difference: with the dirty file gone the item run changes, as the whole run does.
+  writeFileSync(join(w.one, "late.txt"), "late");
+  const changed = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live }, w.env);
+  assert.notDeepEqual(ofItem(changed), lines);
+});
+
+test("clean <number> asks T3 only about its own recorded threads (once each, and a shared parent once); the whole run asks about every record", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: w.t3, live }, w.env);
+  const own = [...w.asked];
+  assert.deepEqual([...new Set(own)].sort(), ["coord", "rev1", "rev2"]);
+  assert.equal(own.filter((id) => id === "rev1").length, 1, "each thread once");
+  assert.equal(own.filter((id) => id === "coord").length, 1, "the parent of both records once");
+  w.asked.length = 0;
+  await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3: w.t3, live }, w.env);
+  assert.ok(w.asked.includes("other-thread"), "the whole-project read asks about braid 0002's thread (the control that the check can fail)");
+});
+
+test("clean <number> keeps its checkouts when T3 can't be read", async () => {
+  const w = await world();
+  const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
+  const out = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: down, live: () => Promise.resolve({ threads: [] }) }, w.env);
+  assert.match(out, /skip 0001\/A: review thread rev1: T3 could not be read, so its checkout is kept/);
+  assert.doesNotMatch(out, /would remove 0001\/A: review thread/);
+  assert.match(out, /note: T3 could not be read/);
+});
+
+test("a slow read says what it reads and that it is alive: no stretch over about 5 s without a line", async () => {
+  const w = await world();
+  const told: string[] = [];
+  const slow = async (r: string, args: readonly string[]) => {
+    if (args[1] === "list") {
+      await new Promise((done) => setTimeout(done, 5600));
+    }
+    return w.t3(r, args);
+  };
+  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3: slow, live: () => Promise.resolve({ threads: [] }), progress: (l: string) => told.push(l) }, w.env);
+  assert.ok(told.some((l) => /^reading T3's threads/.test(l)), told.join(" | "));
+  assert.ok(told.some((l) => /^reading GitHub/.test(l)), told.join(" | "));
+  assert.ok(told.some((l) => /^still reading, \d+ s$/.test(l)), `a heartbeat during the slow T3 answer: ${told.join(" | ")}`);
+});
+
+test("accept's wait for GitHub's mergeability says so before each wait", async () => {
+  const answers = ["UNKNOWN", "UNKNOWN", "MERGEABLE"];
+  const run = () => ok({ number: 7, url: "u", state: "OPEN", baseRefName: "main", headRefName: "h", headRefOid: "abc", mergeable: answers.shift() ?? "MERGEABLE", statusCheckRollup: [] });
+  const told: string[] = [];
+  const waited: number[] = [];
+  const pr = await viewSettled(run, process.cwd(), 7, (ms: number) => { waited.push(ms); return Promise.resolve(); }, (l: string) => told.push(l));
+  assert.equal(pr.mergeable, "MERGEABLE");
+  assert.equal(waited.length, 2);
+  assert.equal(told.length, 2, told.join(" | "));
+  assert.match(told[0] ?? "", /^waiting for GitHub to work out whether PR #7 is mergeable \(read 2 of 8\)$/);
+  // Each wait is 3 s, so a line before each leaves no stretch near 5 s; a PR that is mergeable at once says nothing.
+  const quiet: string[] = [];
+  await viewSettled(() => ok({ number: 7, url: "u", state: "OPEN", baseRefName: "main", headRefName: "h", headRefOid: "abc", mergeable: "MERGEABLE" }), process.cwd(), 7, () => Promise.resolve(), (l: string) => quiet.push(l));
+  assert.deepEqual(quiet, []);
+});
+
+test("the heartbeat thread speaks while the main thread is blocked, and stays quiet when the main thread talks", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { pathToFileURL, fileURLToPath } = await import("node:url");
+  const url = pathToFileURL(fileURLToPath(new URL("../dist/braids/heartbeat.js", import.meta.url))).href;
+  // Blocked for 5.5 s with no word: one line. Then 5.5 s of saying something every second: none.
+  const code = `import { startThreadBeat } from ${JSON.stringify(url)};
+    const beat = startThreadBeat();
+    const until = (ms) => { const end = Date.now() + ms; while (Date.now() < end) { /* blocked */ } };
+    until(5500);
+    for (let i = 0; i < 5; i++) { beat.touch(); await new Promise((d) => setTimeout(d, 1100)); }
+    beat.stop();`;
+  // From a file, as the command line runs it (a worker inherits `-e` and would run the script itself).
+  const file = join(mkdtempSync(join(tmpdir(), "braid-beat-")), "beat.mjs");
+  writeFileSync(file, code);
+  const r = spawnSync(process.execPath, [file], { encoding: "utf8", timeout: 60_000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /^still reading, [4-6] s\n$/, `exactly one heartbeat line: ${JSON.stringify(r.stderr)}`);
+});
