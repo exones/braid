@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-13T00:48:07.066Z",
       "reason": "PM live check of #557 running"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-13T00:27:33.092Z",
+      "by": "pm",
+      "text": "live check passed (main leaks path pieces in 7 of 9 forms, the PR in none) · merge PR #557 at 09c4dcc"
     }
   ]
 }
