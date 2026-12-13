@@ -5,6 +5,7 @@
 // neither it nor any submodule has uncommitted, untracked or unpushed work (`worktreeKept`, which a dry run also asks); the root `temp/` and empty
 // untracked files don't count as work, a `t3-create-` lock is lifted, and a folder still held is retried, then `busy, retry later` (asks nothing).
 // Without a number it also removes unrecorded T3 subagent checkouts (`t3-*`) whose work is pushed and merged and that no running thread uses,
+// finished planning (`plan-*`) and PM plan (`pm-*`, only a done or stopped programme's; the `pm/` branch stays) worktrees by the same rules (0159/D),
 // then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
 import { GIT_MAX_BUFFER, gitSync } from "../braids/gitio.js";
@@ -26,6 +27,8 @@ import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { failureReason, removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
+import { parsePlan, planPath } from "../braids/plan.js";
+import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 
 /** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
@@ -260,7 +263,8 @@ function othersOf(root: string, t3: T3 | undefined): Others {
 /** Merged `plan/<slug>` branches (the PR that planned a goal) and their worktrees, kept when the worktree is dirty or in use. */
 function plans(root: string, yes: boolean, src: Sources, github: Github | undefined, listed: readonly Worktree[], here: string, held: Held, bases: readonly string[], out: Out): void {
   const lines = out.lines;
-  const merged = (github ?? readGithub(root, src.gh ?? runGh, 0)).plans ?? new Map<string, number>();
+  const gh = github ?? readGithub(root, src.gh ?? runGh, 0);
+  const merged = gh.plans ?? new Map<string, number>();
   const planRefs = refNamesByFiles(root, "refs/heads/plan/") ?? git(root, ["for-each-ref", "--format=%(refname)", "refs/heads/plan/"]).stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "");
   for (const branch of planRefs.map((r) => r.slice("refs/heads/".length))) {
     const pr = merged.get(branch);
@@ -277,9 +281,9 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
       skip = "checked out in this checkout";
     } else if (why !== null) {
       skip = why;
-    } else if (!mergedTip(root, planTip, bases, undefined)) {
-      // A planning PR merges into a braid branch or main; GitHub gives no head for it here, so a squash-merged one is kept.
-      skip = `merged on GitHub, but its commits are in no braid branch on origin and not in origin/${bases[0] ?? "main"}: fetch first, or delete it by hand`;
+    } else if (!mergedTip(root, planTip, bases, gh.planHeads?.get(branch))) {
+      // A planning PR merges into a braid branch or main: its commits are there, or its tip is at or behind the merged PR's head (a squash merge, 0159/D).
+      skip = `merged on GitHub, but its commits are in no braid branch on origin and not in origin/${bases[0] ?? "main"}, and its tip is not the merged PR's head: fetch first, or delete it by hand`;
     } else if (tree !== undefined && existsSync(tree.path) && !yes && (skip = worktreeKept(root, tree.path)) !== null) {
       fromGit = true;
     } else if (tree !== undefined && existsSync(tree.path) && yes && !free(tree.path)) {
@@ -657,7 +661,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     plans(root, yes, src, first?.github, listed, here, held, [main, ...new Set(braidBranches)], out);
     // A dry run may use a live list up to 30 s old (the same short cache as T3's thread list); `--yes` asks T3 now.
     const live = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
-    await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed }, out);
+    await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed, bases: [main, ...new Set(braidBranches)] }, out);
   }
   const asked = only === null ? ask(root, out, live, yes, now(), sizes, age) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
@@ -710,6 +714,8 @@ interface RestContext {
   readonly live: LiveCheckouts;
   /** The worktrees listed at the start; a dry run changes none, so it reads the list once. */
   readonly listed: readonly Worktree[];
+  /** The branches a finished planning checkout's work may be merged into: the main branch and every braid branch. */
+  readonly bases: readonly string[];
 }
 
 /**
@@ -719,6 +725,7 @@ interface RestContext {
 async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promise<void> {
   const records = loadReviews(root);
   let live: Live | undefined;
+  let programmes: readonly PlanRead[] | undefined;
   for (const t of (yes ? worktrees(root) : c.listed).slice(1)) {
     if (out.said.has(norm(t.path))) {
       continue;
@@ -746,12 +753,26 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
         why = r.removed ? null : r.why;
         asks = why !== null;
       }
+    } else if (why === null && finishedKind(t, c.worktreesRoot) !== null) {
+      programmes ??= await readPlans(root).catch(() => []);
+      why = finishedWhy(root, t, c, programmes);
+      if (why === null && !yes) {
+        why = worktreeKept(root, t.path);
+        asks = why !== null;
+      } else if (why === null && !free(t.path)) {
+        why = "still in use, retry later";
+      } else if (why === null) {
+        const r = removeWorktree(root, t.path, [], out.unlockable(t.path));
+        why = r.removed ? null : r.why;
+        asks = why !== null;
+      }
     } else if (why === null) {
       why = norm(dirname(t.path)) === c.worktreesRoot ? "in the braid worktree folder, but no record or branch ties it to a finished item" : "not a braid worktree (no record, not in a braid worktree folder)";
     }
+    const kind = finishedKind(t, c.worktreesRoot);
     const what = t3 ? `unrecorded T3 checkout ${t.path}` : t.path;
     if (why === null) {
-      out.lines.push(`${yes ? "removed" : "would remove"} ${what} (pushed, merged, no running thread)`);
+      out.lines.push(`${yes ? "removed" : "would remove"} ${what} (${kind === "pm" ? "its programme is finished, pushed, no thread holds it; the branch pm/ stays" : kind === "plan" ? "its planning work is merged, pushed, no thread holds it" : "pushed, merged, no running thread"})`);
       mark(out, t.path, "removed");
     } else {
       out.lines.push(`keep ${what}: ${why}`);
@@ -759,6 +780,61 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       need(out, t.path, asks ? why : null, null);
     }
   }
+}
+
+/**
+ * A PM plan worktree (`pm-<slug>` on `pm/<slug>`) or a finished planning one (`plan-<slug>` in the braid worktree folder, on no branch any more) (0159/D).
+ * A `plan-` folder still on its `plan/` or braid branch is the sweeps' above, or kept with `itemWhy`.
+ */
+function finishedKind(t: Worktree, worktreesRoot: string): "pm" | "plan" | null {
+  if (t.branch !== null && t.branch.startsWith("pm/") && basename(t.path).startsWith("pm-")) {
+    return "pm";
+  }
+  return t.branch === null && basename(t.path).startsWith("plan-") && norm(dirname(t.path)) === worktreesRoot ? "plan" : null;
+}
+
+/**
+ * Why a PM or planning worktree stays, or null when it may go. A PM worktree goes only when its programme's plan is `done` or `stopped`, its commits are on
+ * `origin/pm/<slug>`, and no thread holds it (T3 read; no listed thread, in any state, has it); the record branch `pm/<slug>` is never deleted. A detached
+ * planning one goes when its commit is in the main branch or a braid branch on origin. Uncommitted work is `removeWorktree`'s check.
+ */
+function finishedWhy(root: string, t: Worktree, c: RestContext, programmes: readonly PlanRead[]): string | null {
+  const listedBy = (c.first?.t3.checkouts ?? []).find((l) => norm(l.folder) === norm(t.path));
+  if (listedBy !== undefined) {
+    return `T3 lists it as the checkout of thread ${listedBy.id}`;
+  }
+  if (c.first?.t3.status.state !== "ok") {
+    return "T3 could not be read, so a thread in it can't be ruled out";
+  }
+  const head = commitByFiles(t.path, "HEAD") ?? git(t.path, ["rev-parse", "--verify", "--quiet", "HEAD"]).stdout.trim();
+  if (head === "") {
+    return "its HEAD can't be read";
+  }
+  if (t.branch === null) {
+    // A detached commit is no branch tip, so `mergedTip` can't list it: ask each base on origin whether it holds the commit.
+    return c.bases.some((b) => git(root, ["merge-base", "--is-ancestor", head, `refs/remotes/origin/${b}`]).status === 0) ? null : `its commit is in no braid branch on origin and not in origin/${c.bases[0] ?? "main"}`;
+  }
+  const slug = t.branch.slice("pm/".length);
+  const read = programmes.find((p) => p.slug === slug);
+  if (read?.plan == null) {
+    return `its programme's plan can't be read${read?.error == null ? "" : ` (${read.error})`}`;
+  }
+  if (read.plan.state !== "done" && read.plan.state !== "stopped") {
+    return read.plan.state === "running" ? "programme running" : `programme ${read.plan.state}`;
+  }
+  const pushed = git(root, ["merge-base", "--is-ancestor", head, `refs/remotes/origin/${t.branch}`]);
+  if (pushed.status !== 0) {
+    return `its commits are not on origin/${t.branch}`;
+  }
+  // The PM may have moved the plan on origin past a stale local ref (and works here without T3 binding the folder): both must say finished.
+  const remote = git(root, ["show", `refs/remotes/origin/${t.branch}:${planPath(slug)}`]);
+  let state: string;
+  try {
+    state = parsePlan(remote.stdout, planPath(slug)).state;
+  } catch {
+    return `origin/${t.branch}'s plan can't be read`;
+  }
+  return state === "done" || state === "stopped" ? null : `origin/${t.branch} says programme ${state}`;
 }
 
 /** Why a worktree on an item's or a planning branch stays when clean didn't name it above: its item isn't finished. Null for any other branch. */

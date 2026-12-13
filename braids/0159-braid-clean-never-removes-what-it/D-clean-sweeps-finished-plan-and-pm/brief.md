@@ -33,13 +33,20 @@ Expected size: about 200 lines in 3 files.
 
 - Worker checkouts (unchanged); speed (0159/E, F).
 
+## Plan
+
+1. `plans` (merged `plan/` branches): use the merged PR's head, so a squash-merged planning PR's branch and worktree go (new `planHeads` in the GitHub read).
+2. `rest`: a `pm-<slug>` worktree on `pm/<slug>` goes only for a done/stopped plan, commits on `origin/pm/<slug>`, T3 read and not listing the folder, clean; running/held kept with "programme running"/"programme held"; the branch is never deleted.
+3. `rest`: a detached `plan-<slug>` worktree in the braid folder whose commit is in origin main or a braid branch goes when clean.
+4. New `test/clean-programmes.test.ts`; docs/cli.md and the help text.
+
 ## Completion
 
-- [ ] A finished, clean, pushed `plan-*` or `pm-*` worktree is removed; a live one is kept with its reason.
+- [x] A finished, clean, pushed `plan-*` or `pm-*` worktree is removed; a live one is kept with its reason.
   Proof: fixture tests: a merged plan worktree removed, a dirty one kept; a `done` programme's worktree removed, a `running` one kept, one with an unpushed commit kept; the `pm/<slug>` branch survives.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
