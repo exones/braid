@@ -21,6 +21,18 @@
       "event": "opened",
       "at": "2026-12-13T03:55:14.694Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-13T03:56:45.946Z",
+      "by": "user",
+      "text": "A: allow braid's own git-ignored caches in .braid/ and the braid-requests fetch (one remote-tracking ref) during everix dry runs; still no --yes, no request or record opened or changed, tracked files and git status unchanged; note cold/warm cache in each table. Earlier PM live checks there did the same. (PM, as the user's proxy.)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-13T03:56:45.947Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
