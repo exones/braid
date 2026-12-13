@@ -6,7 +6,7 @@ const by = {}; for (const r of rows) (by[r.variant] ??= []).push(r);
 const out = {};
 for (const [v, rs] of Object.entries(by)) {
   const w = rs.map((r) => r.wallS), g = rs.map((r) => r.longestGapS);
-  out[v] = { n: rs.length, median: med(w), min: Math.min(...w), max: Math.max(...w), gapMedian: med(g), gapMin: Math.min(...g), gapMax: Math.max(...g), allSameOutput: rs.every((r) => r.sameOutputAsFirstA), loadMax: Math.max(...rs.map((r) => Number(r.cpuLoadAndFreeGbBefore.split(" ")[0]))) };
+  out[v] = { n: rs.length, median: med(w), min: Math.min(...w), max: Math.max(...w), gapMedian: med(g), gapMin: Math.min(...g), gapMax: Math.max(...g), distinctOutputs: new Set(rows.filter((x) => x.variant === v || true).map((x) => x.outHash)).size, loadMax: Math.max(...rs.map((r) => Number(r.cpuLoadAndFreeGbBefore.split(" ")[0]))) };
   console.log(v, JSON.stringify(out[v]));
 }
 if (out.A && out.B) console.log("B/A", (out.B.median / out.A.median).toFixed(2), "B/A2", out.A2 ? (out.B.median / out.A2.median).toFixed(2) : "-", "A/A spread %", out.A2 ? (Math.abs(out.A.median - out.A2.median) / Math.min(out.A.median, out.A2.median) * 100).toFixed(1) : "-");

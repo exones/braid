@@ -33,3 +33,7 @@ Decided: The 10 to 20 s target for the whole-project dry run and the "few second
 ## 2026-12-13 08:25Z
 
 Decided: The item run does not see a recorded thread of another braid that runs in this braid's checkout and that T3's thread list does not show (a subagent): `holder` takes running threads from the shows of the running listed threads and of this braid's records only. `othersOf` still holds every record's folder from the local records, so a checkout another braid's recorded child owns stays kept. The whole-project run is unchanged. I chose it because the brief asks for T3 questions about the item's threads only and "T3 unreadable keeps" stays; logged in D0159.3. (architecture, decided myself.)
+
+## 2026-12-13 08:47Z
+
+Decided: Closed the item run's gap (review of PR #564): `readItem` also asks T3 about other braids' records that name no folder, so a running thread of an old record in this braid's checkout holds it as in the whole run; records with a folder stay held by `othersOf`. Test fails without it (checked by removing the condition in dist). Cached-error preview left as is (unchanged behaviour, in report.md). (architecture, decided myself.)

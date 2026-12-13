@@ -187,7 +187,9 @@ export async function read(root: string, number: string, command: string, src: S
  */
 export async function readItem(root: string, number: string, command: string, src: Sources, skipped?: FormatError[], progress: (line: string) => void = () => undefined): Promise<World> {
   const own = (id: string): boolean => id === number || id.startsWith(`${number}/`);
-  const reviews = loadReviews(root).filter((r) => own(r.id));
+  // The braid's own records, and any other braid's record that names no folder (an old one): its folder is only known from T3's answer, and a running thread of another
+  // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. Records with a folder need none: `othersOf` holds them.
+  const reviews = loadReviews(root).filter((r) => own(r.id) || (!r.id.startsWith("pm/") && r.folder === undefined && r.kept === undefined));
   // T3 is asked first and answers in its own processes while this one reads the braid's files and GitHub's list (both block it for a second or more).
   progress(`reading T3's threads (the list, the running ones and ${reviews.length} recorded for braid ${number})`);
   const t3Read = withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), reviews }), src.t3Limit ?? T3_LIMIT_MS);

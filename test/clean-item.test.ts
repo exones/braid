@@ -84,6 +84,22 @@ test("clean <number> asks T3 only about its own recorded threads (once each, and
   assert.ok(w.asked.includes("other-thread"), "the whole-project read asks about braid 0002's thread (the control that the check can fail)");
 });
 
+test("clean <number> keeps a checkout that a running thread of another braid's old record (no folder) works in, as the whole run does", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  recordReview(w.root, "0002", "old-thread", undefined, null, "review");
+  // T3's list doesn't show it (a subagent); `thread show` says it runs in braid 0001's rev1 checkout.
+  const t3 = (r: string, args: readonly string[]) =>
+    args[1] === "show" && args[2] === "old-thread"
+      ? Promise.resolve(ok({ thread: { status: "running", worktreePath: w.one, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }))
+      : w.t3(r, args);
+  const whole = await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3, live }, w.env);
+  const item = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env);
+  assert.match(whole, /skip 0001\/A: review thread rev1: .*running thread old-thread uses the checkout/);
+  assert.match(item, /skip 0001\/A: review thread rev1: .*running thread old-thread uses the checkout/);
+  assert.doesNotMatch(item, /would remove 0001\/A: review thread rev1/);
+});
+
 test("clean <number> keeps its checkouts when T3 can't be read", async () => {
   const w = await world();
   const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
