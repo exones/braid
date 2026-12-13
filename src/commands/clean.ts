@@ -27,6 +27,7 @@ import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { failureReason, removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
+import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 
@@ -822,7 +823,18 @@ function finishedWhy(root: string, t: Worktree, c: RestContext, programmes: read
     return read.plan.state === "running" ? "programme running" : `programme ${read.plan.state}`;
   }
   const pushed = git(root, ["merge-base", "--is-ancestor", head, `refs/remotes/origin/${t.branch}`]);
-  return pushed.status === 0 ? null : `its commits are not on origin/${t.branch}`;
+  if (pushed.status !== 0) {
+    return `its commits are not on origin/${t.branch}`;
+  }
+  // The PM may have moved the plan on origin past a stale local ref (and works here without T3 binding the folder): both must say finished.
+  const remote = git(root, ["show", `refs/remotes/origin/${t.branch}:${planPath(slug)}`]);
+  let state: string;
+  try {
+    state = parsePlan(remote.stdout, planPath(slug)).state;
+  } catch {
+    return `origin/${t.branch}'s plan can't be read`;
+  }
+  return state === "done" || state === "stopped" ? null : `origin/${t.branch} says programme ${state}`;
 }
 
 /** Why a worktree on an item's or a planning branch stays when clean didn't name it above: its item isn't finished. Null for any other branch. */
