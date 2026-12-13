@@ -531,10 +531,26 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   // the slow part and run in a pool of worker threads between the passes); the second pass is the run, with the same decisions and the same order.
   // `--yes` removes things one after the other, as before. A caller that hands in its own GitHub reader (a test) gets the plain run unless it asks for a pool.
   const pool = src.pool ?? (yes || src.gh !== undefined ? 0 : POOL_SIZE);
+  let beatTimer: NodeJS.Timeout | undefined;
   try {
     if (yes || pool <= 0) {
       return await cleanRun(root, args, src, env, now, false);
     }
+    // A stretch of reading with nothing to name still says it is alive: a line whenever 4 s passed without one.
+    const told = src.progress;
+    let lastLine = Date.now();
+    const say = told === undefined ? undefined : (line: string): void => {
+      lastLine = Date.now();
+      told(line);
+    };
+    const began = Date.now();
+    beatTimer = told === undefined ? undefined : setInterval(() => {
+      if (Date.now() - lastLine >= 4000) {
+        say?.(`still reading, ${Math.round((Date.now() - began) / 1000)} s`);
+      }
+    }, 1000);
+    beatTimer?.unref();
+    src = say === undefined ? src : { ...src, progress: say };
     const pooled = new CheckPool(root, pool, (p) => src.progress?.(`checked ${p}`));
     wanted = pooled;
     const seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {};
@@ -550,6 +566,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     // The first pass has just read GitHub, T3 and the branches: the second goes on with that read, and what it asks again comes from the caches it filled.
     return await cleanRun(root, args, { ...src, ...(src.gh === undefined && src.githubCacheMs === undefined ? { githubCacheMs: 120_000 } : {}), ...(src.t3 === undefined && src.t3CacheMs === undefined ? { t3CacheMs: 120_000 } : {}) }, env, now, false, seed);
   } finally {
+    clearInterval(beatTimer);
     normMemo = null;
     showMemo = null;
     mergedMemo = null;
