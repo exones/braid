@@ -1,0 +1,11 @@
+ M .vscode/settings.json
+ M data
+ M scripts/flo/FloGui-WebUI-ReponseClient.md
+ M scripts/flo/FloGui-WebUI.md
+ M scripts/flo/mermaid-diagram.png
+?? devops/terraform/hel01-argo-workflows/x.tfplan
+?? env/sfil/prod/.build/EverixPackages.Versions.Debug.props
+?? scripts/flo/FloGui-WebUI-ReponseClient2.md
+?? scripts/flo/FloGui-WebUI.docx
+?? "scripts/flo/Note technique.docx"
+?? scripts/flo/diagram.mmd

@@ -1,6 +1,6 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -136,9 +136,11 @@ test("the heartbeat thread speaks while the main thread is blocked, and stays qu
     for (let i = 0; i < 5; i++) { beat.touch(); await new Promise((d) => setTimeout(d, 1100)); }
     beat.stop();`;
   // From a file, as the command line runs it (a worker inherits `-e` and would run the script itself).
-  const file = join(mkdtempSync(join(tmpdir(), "braid-beat-")), "beat.mjs");
+  const folder = mkdtempSync(join(tmpdir(), "braid-beat-"));
+  const file = join(folder, "beat.mjs");
   writeFileSync(file, code);
   const r = spawnSync(process.execPath, [file], { encoding: "utf8", timeout: 60_000 });
+  rmSync(folder, { recursive: true, force: true });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /^still reading, [4-6] s\n$/, `exactly one heartbeat line: ${JSON.stringify(r.stderr)}`);
 });

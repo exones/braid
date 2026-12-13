@@ -1,0 +1,14 @@
+import { readT3, runT3, showThread } from "../../../../dist/board/t3.js";
+import { cachedT3 } from "../../../../dist/board/t3cache.js";
+import { loadReviews } from "../../../../dist/braids/reviews.js";
+const root = process.argv[2];
+let n = 0; const base = async (r, a, i) => { n++; return runT3(r, a, i); };
+let t = performance.now();
+const t3 = await readT3(root, { run: cachedT3(base, 30000) });
+console.log("read", ((performance.now() - t) / 1000).toFixed(1), "calls", n);
+n = 0; t = performance.now();
+const run2 = cachedT3(base, 30000);
+const recs = loadReviews(root);
+console.log("records", recs.length);
+for (const r of recs.slice(0, 30)) await showThread(run2, root, r.thread);
+console.log("30 shows via fresh cached instance", ((performance.now() - t) / 1000).toFixed(1), "s, underlying calls", n);
