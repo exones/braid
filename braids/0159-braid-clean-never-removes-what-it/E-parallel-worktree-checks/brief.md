@@ -3,8 +3,8 @@ id: '0159/E'
 title: "Parallel worktree checks"
 status: To Do
 labels: ["kind:task", "tier:M", "experiment"]
-dependencies: ['0159/A', '0159/B', '0159/C', '0159/D']
-order: 50
+dependencies: ['0159/A', '0159/B', '0159/D']
+order: 28
 ---
 
 ## Goal

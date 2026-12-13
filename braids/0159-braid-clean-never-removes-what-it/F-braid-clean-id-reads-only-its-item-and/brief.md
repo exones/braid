@@ -3,7 +3,7 @@ id: '0159/F'
 title: "braid clean <id> reads only its item, and says what it reads"
 status: To Do
 labels: ["kind:story", "tier:M", "experiment"]
-dependencies: ['0159/E']
+dependencies: ['0159/C', '0159/E']
 order: 60
 ---
 
