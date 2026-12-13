@@ -30,6 +30,8 @@ export interface DoneOptions extends Sources {
   readonly gateMs?: number;
   /** The wait between reads of an unknown mergeability, in ms; replaced in tests. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** Says what a wait is for (the CLI writes it to stderr), so no stretch of it is silent: a line before each wait for GitHub's mergeability (0159/F). */
+  readonly progress?: (line: string) => void;
 }
 
 export interface PrView {
@@ -77,9 +79,11 @@ const MERGEABLE_READS = 7;
 const MERGEABLE_WAIT_MS = 3000;
 
 /** The PR as `view` reads it, read again a few times while GitHub hasn't worked out whether it is mergeable. */
-export async function viewSettled(run: GhRunner, root: string, pr: number, sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms))): Promise<PrView> {
+export async function viewSettled(run: GhRunner, root: string, pr: number, sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)), progress?: (line: string) => void): Promise<PrView> {
   let seen = view(run, root, pr);
   for (let i = 0; i < MERGEABLE_READS && seen.state === "OPEN" && seen.mergeable === "UNKNOWN"; i++) {
+    // One line per wait (3 s each): GitHub computes mergeability lazily after a push and the wait can last about 21 s.
+    progress?.(`waiting for GitHub to work out whether PR #${pr} is mergeable (read ${i + 2} of ${MERGEABLE_READS + 1})`);
     await sleep(MERGEABLE_WAIT_MS);
     seen = view(run, root, pr);
   }
@@ -481,7 +485,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       if (!merge || head === undefined) {
         throw new UsageError(`${t.id} not accepted: PR #${found.number} is open, and a strand is accepted with its merge; run braid accept ${t.id} --head <reviewed sha> --merge, or merge it first; nothing changed`);
       }
-      const pr = await viewSettled(run, root, found.number, opts.sleep);
+      const pr = await viewSettled(run, root, found.number, opts.sleep, opts.progress);
       if (pr.state !== "OPEN") {
         throw new UsageError(`${t.id} not accepted: PR #${found.number} is ${pr.state.toLowerCase()} now; run braid accept again; nothing changed`);
       }
@@ -523,7 +527,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   if (head === undefined) {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} is open; give the reviewed head with --head <sha>; nothing changed`);
   }
-  const pr = await viewSettled(run, root, found.number, opts.sleep);
+  const pr = await viewSettled(run, root, found.number, opts.sleep, opts.progress);
   if (pr.state !== "OPEN") {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} is ${pr.state.toLowerCase()} now; run braid accept again; nothing changed`);
   }

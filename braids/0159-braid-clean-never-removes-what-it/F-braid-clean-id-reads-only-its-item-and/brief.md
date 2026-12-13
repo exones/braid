@@ -38,21 +38,29 @@ Expected size: about 350 lines in 6 files.
 
 - The pooled worktree checks (0159/E).
 
+## Plan
+
+1. Item read path: `readItem` in `coordinate.ts` (its own braid files and branches, GitHub's plain PR list, T3's list plus `show` for running threads and the braid's own recorded threads); `clean <number>` uses it, the whole-project run keeps `read()`. Cause of the T3 timeout goes in the log first (done).
+2. Cut what the dry run asks T3 twice: one memo for `thread show` answers (failures included, parents of records once), one prefetch of the records and their parents, and the same short cache for the item loops as for the read.
+3. Progress: a line for each part of the read; a heartbeat in a worker thread (the main thread is blocked in git calls); a line before each wait for accept's mergeability.
+4. Measure on the everix project (dry runs only), interleaved A / A' / B, readiness table first; record in `run/`.
+5. Tests (`test/clean-item.test.ts`), docs, gate, report.
+
 ## Completion
 
 - [ ] The whole-project dry run in the big project takes 10–20 s, with no silent stretch over about 5 s (moved here from 0159/E by the PM, soft-pencil-7ung).
   Proof: like-for-like timings on the everix project, dry run only: main's build and this branch's alternated, at least 3 runs each with an A/A pair, median and spread, load and cache state noted, the same checkout state for both (a readiness table first: builds, worktree count, T3 state, load). The progress lines' timestamps show the longest gap. If the target isn't reached, report.md names what is left and whose it is (0088/B or later).
 - [ ] `braid clean <id>` takes a few seconds in the big project.
   Proof: like-for-like timings of `braid clean <id>` (dry run) on the everix project for one item with worktrees, main's build and this branch's alternated, 3 runs each, median and spread, load noted, a readiness table first (builds, item, worktree count, T3 state).
-- [ ] It decides the same as the whole-project run for that item.
+- [x] It decides the same as the whole-project run for that item.
   Proof: a test that compares the item run's lines with the whole-project run's lines for that item on a fixture; the everix dry-run outputs of main and this branch for the item, diff empty apart from timings.
-- [ ] `braid clean <id>` asks T3 only for its item's threads, and doesn't time out where T3 answers thread lists quickly.
+- [x] `braid clean <id>` asks T3 only for its item's threads, and doesn't time out where T3 answers thread lists quickly.
   Proof: the cause of the 60 s timeout in the log, measured (which call, how long); a test through the `T3Runner` seam that `clean <id>` asks only for the item's threads; three `braid clean <id>` dry runs in a row on the everix project with no T3 timeout (load noted), and a test that an unreadable T3 still keeps the folders.
-- [ ] No silent stretch over about 5 s in clean's read or accept's mergeability wait.
+- [x] No silent stretch over about 5 s in clean's read or accept's mergeability wait.
   Proof: progress lines with timestamps from a big-project dry run; a test that a slow fake read and a slow mergeability answer print progress.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
