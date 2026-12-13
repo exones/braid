@@ -24,12 +24,13 @@ Expected size: about 350 lines in 6 files.
 - A per-item read path for `braid clean <id>`: no other items, no project-wide GitHub or T3 reads, no cleanup-request rebuild (a whole-project run still does that).
 - T3: find what clean asks T3 for (every thread, or only the item's), and why that read can take 60 s and time out while `t3` thread lists answer quickly; then make `braid clean <id>` ask T3 only for that item's recorded threads (and the T3 worktree list the keep rules need). Seen by the PM in the everix project with braid 5522828: `braid clean 0085 --yes` worked, then `braid clean 0086 --yes` and `braid clean 0087 --yes` right after each printed "T3 could not be read (T3 didn't answer within 60 s)" and kept the review checkouts; 0155's live check saw the same timeout on a loaded machine. Write the cause in the log before the fix. "T3 unreadable → keep" stays the safe default.
 - Progress lines for each part of the read and for accept's mergeability wait, so no stretch is silent for more than about 5 s.
+- The whole-project dry run's remaining time, taken over from 0159/E (PM, soft-pencil-7ung): after E's pooled checks it takes about 85 s on everix (main 120 s), with the longest silent stretch 12.9 s. About 55 s is reading plus T3 and git calls outside the checks, about 12–20 s of the second pass is per-worktree work that isn't a check and whose cause wasn't found, and the first pass blocks the heartbeat in synchronous git calls (leftover 2026-12-13-wxjr, read it with `braid inbox`). Find and cut what you can within this strand's read path; what belongs to 0088/B's fewer `t3` calls stays there, and report.md says which.
 - Shared: the board's read (`read()`), used by the board and every reading command: add a second path, don't change the whole-project one.
 
 ## Already decided
 
 - `braid clean <id>` keeps and removes exactly what the whole-project run would keep and remove for that item.
-- The everix project is the big-project reference: dry runs only, never `--yes`, nothing written. Fixtures for `--yes`.
+- The everix project is the big-project reference: dry runs only, never `--yes`, nothing written. Fixtures for `--yes`. Allowed there (PM, curly-kitten-hwi5): braid's own git-ignored caches in `.braid/` and the `braid-requests` fetch; no request or record opened or changed, tracked files and `git status` unchanged (shown before and after), cold or warm cache noted in each timing table.
 
 - Related to 0088: 0088/B cuts the number of `t3` calls; this strand narrows what `braid clean <id>` asks T3 for. Coordinate through the coordinator if both touch the same functions.
 
@@ -39,6 +40,8 @@ Expected size: about 350 lines in 6 files.
 
 ## Completion
 
+- [ ] The whole-project dry run in the big project takes 10–20 s, with no silent stretch over about 5 s (moved here from 0159/E by the PM, soft-pencil-7ung).
+  Proof: like-for-like timings on the everix project, dry run only: main's build and this branch's alternated, at least 3 runs each with an A/A pair, median and spread, load and cache state noted, the same checkout state for both (a readiness table first: builds, worktree count, T3 state, load). The progress lines' timestamps show the longest gap. If the target isn't reached, report.md names what is left and whose it is (0088/B or later).
 - [ ] `braid clean <id>` takes a few seconds in the big project.
   Proof: like-for-like timings of `braid clean <id>` (dry run) on the everix project for one item with worktrees, main's build and this branch's alternated, 3 runs each, median and spread, load noted, a readiness table first (builds, item, worktree count, T3 state).
 - [ ] It decides the same as the whole-project run for that item.
