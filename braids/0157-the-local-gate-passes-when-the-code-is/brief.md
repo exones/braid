@@ -33,7 +33,7 @@ delivery: epic
 
 - [x] Each listed leftover is fixed or shown already fixed, with the cause named in the report.
   Proof: report.md lists each handle · cause · fix (file and test).
-- [ ] The gate passes repeatedly under load.
+- [x] The gate passes repeatedly under load.
   Proof: the listed tests run 10 times in a row while the machine is loaded (for example a parallel `node --test --test-concurrency=12` of the suite), with 0 failures; the full `npm run verify` passes twice under the same load. Numbers in report.md.
 - [x] A hanging test fails the gate with its name within a bounded time instead of going silent.
   Proof: a deliberately hanging test (not committed) makes the gate fail naming it; shown in report.md.

@@ -18,16 +18,18 @@ Docs: `docs/development.md` describes the timeout, `--test-force-exit` and `rena
 - Hang fails by name: a throwaway test that never settles (not committed), run through `npm run test` with `BRAID_TEST_TIMEOUT_MS=3000`, ended in 4.7 s with exit 1 and `✖ deliberately hanging test (3010ms) 'test timed out after 3000ms'`. With `--test-timeout` alone the process kept running until my outer 40 s kill.
 - The limit works in the real gate: in the full verify run below a test hit the 15-minute cap and the gate failed naming it.
 - Listed tests 10 of 10: `test/lock`, `reviews`, `inbox`, `start-clean`, `requests` as 10 parallel copies (5 at a time, two waves) while the whole suite ran at `--test-concurrency=12` in the background on a 24-core machine other agents also used: all ten exit 0, 85 of 85 tests each.
-- Full `npm run verify` under the same 12-way background load: the second of two runs passed (exit 0, 1410 s, tests counted in the artifact verifyb.txt); the first is described below.
+- Full `npm run verify` under the same 12-way background load: run 1 failed on the 900 s cap above (3653 s, 1555 of 1560 passed); run 2 passed (exit 0, 1410 s, 1560 of 1561 tests, 1 skipped); run 3, fresh after the timeout fix, passed (exit 0, 2165 s, 1560 of 1561, 1 skipped).
 - done-fixtures.ts is text: `git grep -c -P "\x00" test/support/done-fixtures.ts` has no hit; the file diffs as text from this commit on.
 
 ## Assumed or not checked
 
-- The full `npm run verify` passed once, not twice, under load: the first run under the 12-way background load (3653 s, 1560 tests) passed 1555 and failed `test/clean-submodules.test.ts` (new from 0155, not a listed leftover): one test passed 900 s and hit the cap, its siblings were cancelled. The same file alone passes 18 of 18. The second run, right after, under the same load: exit 0 in 1410 s. I read the first as load slowness; I did not find its cause.
+- Cause of the 900 s stall in `test/clean-submodules.test.ts`: no hang. The file's whole story is one test with about ten subtests (a dozen `clean` runs over a fixture of several git repositories), so the runner's per-test limit counts all of them together; alone the file takes about 6 minutes on this loaded machine, and under the 12-way suite load it passed 15 minutes once (569 s in run 3). Ruled out: a prompt or lock wait (the file passes alone, 18 of 18, and the second full run passed). Fix: the story test has its own `{ timeout: 3_600_000 }`.
 - My first cap, 5 minutes, failed all ten copies when ten copies ran at once (about 50 test files on 24 cores), so I raised it to 15 minutes. assumed: enough for a loaded developer machine.
 - inferred: `--test-force-exit` hides nothing, since the suites pass and the temp-folder leak check still runs.
 
-For later items: `test/clean-submodules.test.ts` takes minutes per test under load (900 s once); worth finding what it waits on.
+For later items:
+- `test/clean-submodules.test.ts` is one test of about ten subtests; splitting it would make the limit per step again.
+- About 15 other `renameSync` state writes (`src/board/signals.ts`, `src/braids/kept.ts`, `src/braids/longruns.ts` and others) have the same Windows race and still use plain `renameSync`; they could use `renameRetry`.
 
 Needs the user: none
 
