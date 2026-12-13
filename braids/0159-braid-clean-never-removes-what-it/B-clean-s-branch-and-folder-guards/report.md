@@ -6,7 +6,8 @@
 - `submoduleUnsafe` (`src/braids/remove-worktree.ts`) keeps a worktree whose submodule has a tag on a commit no remote has, naming the tag (qaam).
 - `braid clean <number|id>` prints the skip lines for unreadable folders of its own braid (hnu4).
 - `failureReason` says `no message from git` for status 0 with no text, never `exit 0` (zdvr).
-- One `GIT_MAX_BUFFER` constant in `src/braids/gitio.ts`, used by every git reader (q0iv).
+- One `GIT_MAX_BUFFER` constant in `src/braids/gitio.ts`, now also `gitSync`'s default `maxBuffer` (a caller's own value wins), so no reader falls back to Node's 1 MB (q0iv).
+- `deleteBranchAt` keeps the branch when `git worktree list` can't be read (test: a repository that isn't there).
 - `rest()`'s sweep of unrecorded `t3-*` checkouts keeps any folder in the T3 snapshot's `checkouts` (running or idle thread), `T3 lists it as the checkout of thread <id>` (0159/A's follow-up).
 
 ## Leftovers re-checked on main

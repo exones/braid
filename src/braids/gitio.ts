@@ -48,7 +48,7 @@ export function noteSyncGit(args: readonly string[]): void {
   spy?.(args, true);
 }
 
-/** The output limit of every git reader: Node's 1 MB default fails on a large repository's listings (0147), so none falls back to it. */
+/** The output limit of every git reader: Node's 1 MB default fails on a large repository's listings (0147): `gitSync` uses this unless a caller passes its own `maxBuffer`. */
 export const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 
 /** Options of `gitSync`; the rest (`core.quotePath=false`, `windowsHide`, UTF-8 text) is the same for every caller. */
@@ -66,7 +66,7 @@ export function gitSync(root: string, args: readonly string[], options: GitSyncO
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
-    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
+    maxBuffer: options.maxBuffer ?? GIT_MAX_BUFFER,
     ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),

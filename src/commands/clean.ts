@@ -24,7 +24,7 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { failureReason, removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 
@@ -51,9 +51,12 @@ function git(root: string, args: readonly string[]) {
 }
 
 function worktrees(root: string): Worktree[] {
-  const r = git(root, ["worktree", "list", "--porcelain"]);
+  return parseWorktrees(git(root, ["worktree", "list", "--porcelain"]).stdout);
+}
+
+function parseWorktrees(text: string): Worktree[] {
   const out: Worktree[] = [];
-  for (const block of r.stdout.split(/\r?\n\r?\n/)) {
+  for (const block of text.split(/\r?\n\r?\n/)) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     if (path !== undefined) {
       out.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null });
@@ -125,7 +128,12 @@ function need(out: Out, path: string, why: string | null, item: string | null): 
  */
 export function deleteBranchAt(root: string, branch: string, expected: string): { status: number; stderr: string; stdout: string } {
   // `update-ref -d` doesn't refuse a branch a worktree has checked out, as `git branch -D` does (0159/B, xv4b): keep it and say where.
-  const where = worktrees(root).find((t) => t.branch === branch);
+  // When in doubt, keep: a list that can't be read can't rule a checkout out.
+  const list = git(root, ["worktree", "list", "--porcelain"]);
+  if (list.status !== 0) {
+    return { status: 1, stdout: "", stderr: `the worktree list can't be read (${failureReason({ stderr: list.stderr ?? "", ...(list.error === undefined ? {} : { error: list.error.message }), status: list.status })}), so a checkout of it can't be ruled out; kept` };
+  }
+  const where = parseWorktrees(list.stdout).find((t) => t.branch === branch);
   if (where !== undefined) {
     return { status: 1, stdout: "", stderr: `checked out in worktree ${where.path}, kept` };
   }

@@ -38,6 +38,10 @@ test("xv4b: deleteBranchAt keeps a branch a worktree has checked out and says wh
   git(root, "worktree", "remove", "--force", a);
   assert.equal(deleteBranchAt(root, "braid/0001/A-first", tip).status, 0);
   assert.equal(gone(root, "braid/0001/A-first"), true);
+  // When in doubt, keep: a worktree list that can't be read (here, a repository that isn't there) rules nothing out.
+  const blind = deleteBranchAt(join(root, "missing"), "braid/0001/A-first", tip);
+  assert.notEqual(blind.status, 0);
+  assert.match(blind.stderr, /worktree list can't be read .* kept$/);
 });
 
 // zdvr: a real git failure through worktreeUnsafe, shown end to end.
