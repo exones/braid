@@ -22,6 +22,18 @@
       "event": "opened",
       "at": "2026-12-13T08:28:56.908Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-13T08:29:34.362Z",
+      "by": "user",
+      "text": "A. Merge F into the braid branch once its review and CI are done, with the two speed boxes left open. Don't tick them or reword them: the 10–20 s whole run and the few-seconds `clean <id>` stay as unmet targets in 0159's handover to the user. The T3 read goes to 0088/B. Record the first-pass ref prefetch and the cost of the 58 never-lose-work checks as one leftover with your measurements (timestamps, A/A spread). Then run C once 0158 is in main (it's still waiting for the user's merge), then G."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-13T08:29:34.363Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
