@@ -4,7 +4,7 @@ title: "clean sweeps finished plan and PM worktrees"
 status: To Do
 labels: ["kind:story", "tier:M"]
 dependencies: ['0159/B']
-order: 40
+order: 25
 ---
 
 ## Goal
