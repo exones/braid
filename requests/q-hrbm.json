@@ -25,6 +25,12 @@
       "by": "pm",
       "text": "2026-12-13T04:23:38.331Z",
       "reason": "PM live check of #561 running"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-13T04:23:29.446Z",
+      "by": "pm",
+      "text": "live check passed (listed tests 2/2 runs clean and the full gate passed under heavy load; hang fails by name in 12 s) · merge PR #561 at 1bf4ba01"
     }
   ]
 }
