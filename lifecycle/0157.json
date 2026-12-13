@@ -6,6 +6,13 @@
       "at": "2026-12-12T19:28:01.550Z",
       "thread": "thread:delegated-task:command%3Amcp%3A06bdbec9-ef29-47f2-b2b1-ea9edfb6e987%3Adelegate-task%3A82a365ec-24fd-4958-9a0b-a48f84242179",
       "branch": "braid/0157-the-local-gate-passes-when-the-code-is"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-13T03:22:38.311Z",
+      "head": "1bf4ba015d895b101e51ac46c58fa8ee1069de18",
+      "review": "https://github.com/exones/braid/pull/561#issuecomment-7664890326",
+      "thread": "thread:delegated-task:command%3Amcp%3A06bdbec9-ef29-47f2-b2b1-ea9edfb6e987%3Adelegate-task%3A82a365ec-24fd-4958-9a0b-a48f84242179"
     }
   ]
 }
