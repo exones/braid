@@ -1,0 +1,27 @@
+{
+  "code": "q-03et",
+  "item": "0159/F",
+  "kind": "question",
+  "text": "Merge 0159/F with its two speed boxes open?",
+  "context": "Project braid, programme run by the PM. Braid 0159 (braid clean never removes what it shouldn't, and is fast in a big project), strand 0159/F (braid clean <id> reads only its item, and says what it reads), PR #564 into the braid branch.\nF delivered the per-item read, the T3 timeout fix (each thread asked once per dry run, the cause measured: 79 sequential-answered thread show calls at about 1.2 s each) and progress lines with no gap over about 5 s. Two Completion boxes stay unticked: the whole-project dry run in the big project is 115 s (main 226-299 s, A/A spread 32% from machine load), not 10-20 s; braid clean <id> is 26.6 s (main 57-58 s), not \"a few seconds\".\nWhat is left, measured from progress timestamps: the T3 read about 23 s (T3 answers thread show one after another; 0088/B cuts the calls), first-pass for-each-ref --merged calls 13-17 s (a parallel prefetch, not taken), and the 58 never-lose-work checks to about 118 s (the pool from 0159/E or later); clean <id> is mostly its 9 checks plus about 8 s of read.\nChanging Completion boxes is the PM's call. The review is running; CI pending. The answer decides whether F goes to handover as is.",
+  "options": [
+    "Merge, rest to 0088/B and leftover",
+    "Worker adds the ref prefetch first",
+    "Hold F"
+  ],
+  "words": "wild violin",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-13T08:28:56.908Z",
+      "by": "coordinator"
+    }
+  ]
+}
