@@ -1,0 +1,21 @@
+{
+  "code": "q-juyy",
+  "item": "0159",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "hand-off at f1ba42f7 on braid/0159-braid-clean-never-removes-what-it (0159 braid clean never removes what it shouldn't, and is fast in a big project): braids/0159-braid-clean-never-removes-what-it/handoffs/2026-12-13T0625Z-wait.md; a fresh session is needed when 0158 is in main",
+  "words": "crunchy basket",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-13T06:25:57.096Z",
+      "by": "coordinator"
+    }
+  ]
+}
