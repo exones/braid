@@ -22,6 +22,18 @@
       "event": "opened",
       "at": "2026-12-13T01:36:44.360Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-13T01:38:11.618Z",
+      "by": "user",
+      "text": "A: merge on CI evidence once CI on 3ec70b77 is green; the gate box note names leftover fvfr and 0157 (which fixes that test). (PM, as the user's proxy.)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-13T01:38:11.619Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
