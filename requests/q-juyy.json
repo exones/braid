@@ -16,6 +16,12 @@
       "event": "opened",
       "at": "2026-12-13T06:25:57.096Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-13T06:27:00.442Z",
+      "by": "coordinator",
+      "text": "PM said run 0159/F now; this session continues"
     }
   ]
 }
