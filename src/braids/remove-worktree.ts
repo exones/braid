@@ -2,7 +2,7 @@
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { gitSync } from "./gitio.js";
+import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
 
 interface Out {
@@ -16,7 +16,7 @@ interface Out {
 
 function git(cwd: string, args: readonly string[]): Out {
   // Output grows with the repository (`ls-files --stage` passes 1 MB, Node's default, in a large one): the 256 MB the other readers use.
-  const r = gitSync(cwd, args, { maxBuffer: 256 * 1024 * 1024 });
+  const r = gitSync(cwd, args, { maxBuffer: GIT_MAX_BUFFER });
   const base = { status: r.error === undefined ? r.status : null, signal: r.signal, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   return r.error === undefined ? base : { ...base, error: r.error.message };
 }
@@ -31,7 +31,9 @@ export function failRemovalForTest(hook: ((path: string) => boolean | string) | 
 
 /** Why a git call failed, as one short line: the spawn error's message first, else git's first line of stderr; never stdout. */
 export function failureReason(r: { readonly stderr: string; readonly error?: string; readonly status?: number | null; readonly signal?: string | null }): string {
-  const line = ((r.error ?? "") || r.stderr).trim().split(/\r?\n/)[0] || (r.signal ? `signal ${r.signal}` : `exit ${r.status ?? "unknown"}`);
+  // Exit 0 is no failure: a caller that reaches here with it (git said nothing and succeeded, but the check failed) gets "no message", not "exit 0".
+  const code = r.status === 0 || r.status === undefined || r.status === null ? "no message from git" : `exit ${r.status}`;
+  const line = ((r.error ?? "") || r.stderr).trim().split(/\r?\n/)[0] || (r.signal ? `signal ${r.signal}` : code);
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
 
@@ -91,6 +93,16 @@ function submoduleUnsafe(dir: string, name: string): string | null {
     const heads = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).stdout.split(/\r?\n/).filter((b) => b !== "");
     const branch = heads.find((b) => git(dir, ["rev-list", "-n", "1", b, "--not", "--remotes"]).stdout.trim() !== "");
     return `submodule ${name} has commits that are on no remote${branch === undefined ? "" : ` (branch ${branch})`}`;
+  }
+  // Tags live in the submodule's git dir too and go with the worktree; `--branches` above doesn't see them (0159/B, qaam).
+  const tagged = git(dir, ["rev-list", "--tags", "--not", "--remotes"]);
+  if (tagged.status !== 0) {
+    return `submodule ${name} can't be read (${first(tagged)})`;
+  }
+  if (tagged.stdout.trim() !== "") {
+    const tags = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/tags"]).stdout.split(/\r?\n/).filter((t) => t !== "");
+    const tag = tags.find((t) => git(dir, ["rev-list", "-n", "1", t, "--not", "--remotes"]).stdout.trim() !== "");
+    return `submodule ${name} has a tag on a commit that is on no remote${tag === undefined ? "" : ` (tag ${tag})`}`;
   }
   return null;
 }
