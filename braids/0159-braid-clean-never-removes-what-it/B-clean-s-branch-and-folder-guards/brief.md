@@ -28,6 +28,7 @@ Expected size: about 300 lines in 6 files, most of it tests.
 - 7uiu: the item branch of a recorded worker child is the item's own: removed (by the same safe rules) once its recorded checkout is gone, with no "name the strand" skip line.
 - hnu4: `braid clean <id>` prints the skip lines for its own braid's folders, as the whole-project run does.
 - zdvr: a test that forces a real git failure through `worktreeUnsafe` and shows the reason end to end; `failureReason` never says "exit 0" for a failure.
+- From 0159/A (its report): the sweep of unrecorded `t3-*` checkouts (`rest()` in `src/commands/clean.ts`) checks only running threads, so an idle coordinator's merged checkout could still be swept. Keep any folder in the T3 snapshot's `checkouts` (added by 0159/A) there too, with a reason; a regression test that fails on the braid branch before the change. Read leftover 2026-12-13-zq6u (which threads `checkouts` holds) first.
 - q0iv: one exported maxBuffer constant (or a reader default in `gitSync`) used by every git reader.
 - Shared: `gitSync` / the maxBuffer constant (`src/braids/gitio.ts`), used by every git reader.
 
@@ -46,6 +47,8 @@ Expected size: about 300 lines in 6 files, most of it tests.
   Proof: a regression test each (xv4b, qaam) that fails on main and passes here; report.md maps handle → test.
 - [ ] A recorded worker child's item branch goes with its checkout, and `braid clean <id>` shows its skips.
   Proof: a regression test each (7uiu, hnu4) that fails on main and passes here.
+- [ ] An idle thread's checkout is never swept as an unrecorded `t3-*` folder.
+  Proof: a regression test (idle coordinator holding a merged `t3-*` checkout) that fails before the change and passes after.
 - [ ] zdvr and q0iv done.
   Proof: the forced-failure test; `rg "256 \* 1024 \* 1024" src` shows only the one constant.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
