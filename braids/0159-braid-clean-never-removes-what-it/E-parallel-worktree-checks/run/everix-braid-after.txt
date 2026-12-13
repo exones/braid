@@ -1,0 +1,14 @@
+.braid/.gitignore 2
+.braid/ancestry-cache.json 213372
+.braid/blob-cache.json 5945195
+.braid/broke.json 104789
+.braid/done-cache.json 7310
+.braid/fetch-cache.json 74
+.braid/github-cache.json 166916
+.braid/long-runs.json 3443
+.braid/notified.json 10707
+.braid/pauses.json 20217
+.braid/resumed.json 90
+.braid/reviews.json 16900
+.braid/t3-cache.json 546848
+.braid/tree-cache.json 3850361

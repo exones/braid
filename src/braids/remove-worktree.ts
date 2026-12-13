@@ -148,6 +148,9 @@ function realChanges(dir: string, porcelainZ: string): string[] {
   return out;
 }
 
+/** The one reason that `safe` (heads that are safe) can lift: every other reason of `worktreeUnsafe` is the same whatever `safe` holds. */
+export const NO_BRANCH_NO_REMOTE = "its worktree has commits on no branch and no remote";
+
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
  * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a local branch, a remote-tracking ref or
@@ -182,7 +185,7 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
     // A local branch keeps its commits: branches live in the shared repository, and clean deletes one only with `git branch -d` or when its tip is safe.
     const ahead = git(root, ["rev-list", head, "--not", "--remotes", "--branches"]);
     if (ahead.status !== 0 || ahead.stdout.trim() !== "") {
-      return "its worktree has commits on no branch and no remote";
+      return NO_BRANCH_NO_REMOTE;
     }
   }
   return null;

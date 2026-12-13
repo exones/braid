@@ -34,15 +34,21 @@ Expected size: about 300 lines in 4 files.
 
 - The item-only read for `braid clean <id>` and the read's progress lines (0159/F).
 
+## Plan
+
+- Pool of 6 worker threads (`src/braids/worktree-checks.ts`) running the same synchronous `worktreeKept`; `worktreeKept` itself unchanged and synchronous for `braid start` and accept's cleanup.
+- A dry run reads twice: pass 1 finds which worktrees get checked and hands each to the pool at once; pass 2 reuses pass 1's read, takes the answers from the pool and prints the same lines in the same order. `--yes` stays sequential.
+- Measure on everix (dry runs only): readiness table, A / A' / B interleaved 5 rounds, output compared byte for byte.
+
 ## Completion
 
 - [ ] The whole-project dry run in the big project takes 10–20 s, with no silent stretch over about 5 s.
   Proof: like-for-like timings on the everix project, dry run only: main's build and this branch's build alternated, 3 runs each, median and spread, machine load noted before each pair, the same checkout state for both (a readiness table first: builds, worktree count, T3 state, load). The progress lines' timestamps show the longest gap.
-- [ ] Keep/remove decisions are identical to main.
+- [x] Keep/remove decisions are identical to main.
   Proof: the dry-run outputs of main and this branch on the everix project, sorted the same way, diff empty apart from timings; the comparison shown to fail on a planted difference (a fixture worktree made dirty on one side).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

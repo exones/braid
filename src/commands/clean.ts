@@ -25,7 +25,8 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { failureReason, removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { NO_BRANCH_NO_REMOTE, failureReason, removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { CheckPool, POOL_SIZE } from "../braids/worktree-checks.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
@@ -34,8 +35,26 @@ import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
 /** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
 let progress: (line: string) => void = () => undefined;
 
+/** First pass of a dry run (0159/E): the pool the worktrees the run asks `worktreeKept` about go to, while it answers "nothing against it". */
+let wanted: CheckPool | null = null;
+/** Second pass: what the pool answered for them (no `safe`), the same `worktreeKept` run in worker threads. */
+let answers: ReadonlyMap<string, string | null> | null = null;
+/** T3's answer about each recorded thread, kept for the passes of one dry run. */
+let showMemo: Map<string, ReturnType<typeof showThread>> | null = null;
+
 const worktreeKept: typeof keptChecked = (root, path, safe) => {
+  if (wanted !== null) {
+    if (existsSync(path)) {
+      wanted.add(path);
+    }
+    return null;
+  }
   progress(`checking ${path}`);
+  const known = answers?.get(path);
+  // `safe` lifts one reason only (a commit on no branch and no remote); every other answer is the same whatever `safe` holds.
+  if (known !== undefined && !(known === NO_BRANCH_NO_REMOTE && safe !== undefined && safe.length > 0)) {
+    return known;
+  }
   return keptChecked(root, path, safe);
 };
 
@@ -155,6 +174,22 @@ export function deleteBranchAt(root: string, branch: string, expected: string): 
  * commits stay as well), never this checkout's HEAD, or the merged PR's head or an ancestor of it, which is how a squash-merged branch is told.
  */
 function mergedTip(root: string, tip: string, bases: readonly string[], prHead: string | undefined): boolean {
+  if (mergedMemo === null) {
+    return mergedTipRead(root, tip, bases, prHead);
+  }
+  const key = `${tip}\0${bases.join("\0")}\0${prHead ?? ""}`;
+  let v = mergedMemo.get(key);
+  if (v === undefined) {
+    v = mergedTipRead(root, tip, bases, prHead);
+    mergedMemo.set(key, v);
+  }
+  return v;
+}
+
+/** `mergedTip`'s answers of one dry run: the passes ask the same questions about the same commits, and a dry run changes nothing between them. */
+let mergedMemo: Map<string, boolean> | null = null;
+
+function mergedTipRead(root: string, tip: string, bases: readonly string[], prHead: string | undefined): boolean {
   for (const b of bases) {
     for (const ref of [`refs/remotes/origin/${b}`, `refs/heads/${b}`]) {
       // The ref's commit from the files Git keeps (a ref that isn't there is no process either), then one listing of every branch tip in it.
@@ -355,7 +390,13 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       named(r.folder, "kept");
       continue;
     }
-    const where = await showThread(run, root, r.thread);
+    // A dry run asks T3 about a thread once, however many passes it makes (0159/E).
+    let asked = showMemo?.get(r.thread);
+    if (asked === undefined) {
+      asked = showThread(run, root, r.thread);
+      showMemo?.set(r.thread, asked);
+    }
+    const where = await asked;
     let folder: string | null;
     let rawBranch: string | null;
     let skip: string | null = null;
@@ -481,16 +522,60 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
   return { ...first, braid, card };
 }
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
-  normMemo = args.includes("--yes") ? null : new Map();
+export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+  const yes = args.includes("--yes");
+  normMemo = yes ? null : new Map();
+  showMemo = yes ? null : new Map();
+  mergedMemo = yes ? null : new Map();
+  // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
+  // the slow part and run in a pool of worker threads between the passes); the second pass is the run, with the same decisions and the same order.
+  // `--yes` removes things one after the other, as before. A caller that hands in its own GitHub reader (a test) gets the plain run unless it asks for a pool.
+  const pool = src.pool ?? (yes || src.gh !== undefined ? 0 : POOL_SIZE);
+  let beatTimer: NodeJS.Timeout | undefined;
   try {
-    return await cleanRun(root, args, src, env, now);
+    if (yes || pool <= 0) {
+      return await cleanRun(root, args, src, env, now, false);
+    }
+    // A stretch of reading with nothing to name still says it is alive: a line whenever 4 s passed without one.
+    const told = src.progress;
+    let lastLine = Date.now();
+    const say = told === undefined ? undefined : (line: string): void => {
+      lastLine = Date.now();
+      told(line);
+    };
+    const began = Date.now();
+    beatTimer = told === undefined ? undefined : setInterval(() => {
+      if (Date.now() - lastLine >= 4000) {
+        say?.(`still reading, ${Math.round((Date.now() - began) / 1000)} s`);
+      }
+    }, 1000);
+    beatTimer?.unref();
+    src = say === undefined ? src : { ...src, progress: say };
+    const pooled = new CheckPool(root, pool, (p) => src.progress?.(`checked ${p}`));
+    wanted = pooled;
+    const seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {};
+    try {
+      await cleanRun(root, args, { ...src, progress: () => undefined }, env, now, true, seed);
+      wanted = null;
+      src.progress?.("reading done, the last checks are running");
+      answers = await pooled.finish();
+    } catch (e) {
+      await pooled.stop();
+      throw e;
+    }
+    // The first pass has just read GitHub, T3 and the branches: the second goes on with that read, and what it asks again comes from the caches it filled.
+    return await cleanRun(root, args, { ...src, ...(src.gh === undefined && src.githubCacheMs === undefined ? { githubCacheMs: 120_000 } : {}), ...(src.t3 === undefined && src.t3CacheMs === undefined ? { t3CacheMs: 120_000 } : {}) }, env, now, false, seed);
   } finally {
+    clearInterval(beatTimer);
     normMemo = null;
+    showMemo = null;
+    mergedMemo = null;
+    wanted = null;
+    answers = null;
   }
 }
 
-async function cleanRun(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date): Promise<string> {
+async function cleanRun(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date, planOnly: boolean, seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {}): Promise<string> {
   const yes = args.includes("--yes");
   const sizes = args.includes("--sizes");
   const ids = args.filter((a) => a !== "--yes" && a !== "--sizes");
@@ -525,11 +610,12 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     lines.push(`skip ${e.file.replace(/\/brief\.md$/, "")}: can't read ${e.file}: ${e.message}; its worktrees and branches are kept`);
   }
   let notes = "";
-  let first: Awaited<ReturnType<typeof read>> | undefined;
+  // The second pass of a dry run goes on with the read the first pass made (seconds old), not a new one.
+  let first: Awaited<ReturnType<typeof read>> | undefined = seed.first;
   // A T3 creation lock is lifted only when T3 was read and its live list (subagents too) names no thread in the folder; one read, only when such a lock exists.
   const liveList: Live | undefined = yes && listed.some((t) => t3CreateLock(root, t.path) !== null) ? await (src.live ?? signedInLive())() : undefined;
   out.unlockable = (path) => liveList !== undefined && !("why" in liveList) && first?.t3.status.state === "ok" && !liveList.threads.some((l) => l.folder !== null && norm(l.folder) === norm(path));
-  let homes = new Set<string>([worktreesRoot]);
+  let homes = first === undefined ? new Set<string>([worktreesRoot]) : t3Homes(root, first.t3, worktreesRoot);
   /** One read of the records and T3's checkouts serves every merged item. */
   let others: Others | undefined;
   /** Braids with strands: their braid branch is where a strand's work merges. */
@@ -655,6 +741,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
       notes = `note: T3 could not be read (${w.t3.status.reason}); a running agent in a merged item's worktree can't be ruled out\n`;
     }
   }
+  if (planOnly) {
+    seed.first = first;
+  }
   if (only === null) {
     const held = holder(listed, here, first?.t3);
     const braidBranches = (first?.refs ?? []).filter((r) => r.letter === null).map(local);
@@ -663,7 +752,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     const live = src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age));
     await rest(root, yes, { main, held, homes, worktreesRoot, withStrands, first, local, live, listed, bases: [main, ...new Set(braidBranches)] }, out);
   }
-  const asked = only === null ? ask(root, out, live, yes, now(), sizes, age) : "";
+  const asked = only === null && !planOnly ? ask(root, out, live, yes, now(), sizes, age) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
   const count = out.said.size === 0 ? "" : yes ? `worktrees: ${removed} removed, ${kept} kept\n` : `worktrees: ${removed} would be removed, ${kept} kept\n`;
