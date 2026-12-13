@@ -1,0 +1,23 @@
+{
+  "code": "q-hrbm",
+  "item": "0157",
+  "kind": "review",
+  "text": "review PR #561 at 1bf4ba0",
+  "context": "Project: braid (the braid CLI and its agent skills). Item 0157, a fast-lane sweep story: the local gate (npm run verify) should fail only when the code is wrong, even on a loaded developer machine. PR #561 into main closes nine leftovers about flaky or hanging tests: it adds a short retry to the Windows rename of reviews.json and the board's lease files (a product race), makes two timing-dependent tests wait on conditions, gives every test a 15-minute limit with --test-force-exit so a hang fails the gate naming the test, gives one long multi-step test (clean-submodules) its own documented one-hour limit, and writes a NUL in a test fixture as an escape so git sees text. Checked: an independent review plus a re-check with nothing blocking, CI green on Ubuntu and Windows at this head, the listed tests 10 of 10 under parallel load, the full gate passing twice under load (one earlier run hit the cap, recorded). Not checked live. Merging it into main is the user's decision.",
+  "words": "fancy carrot",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A06bdbec9-ef29-47f2-b2b1-ea9edfb6e987%3Adelegate-task%3A82a365ec-24fd-4958-9a0b-a48f84242179",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:561",
+  "pr": 561,
+  "head": "1bf4ba015d895b101e51ac46c58fa8ee1069de18",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-13T03:22:52.902Z",
+      "by": "coordinator"
+    }
+  ]
+}
