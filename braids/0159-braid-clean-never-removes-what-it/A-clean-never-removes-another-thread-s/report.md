@@ -52,6 +52,8 @@ Needs the user: none
 
 ## Verified
 
+- Merged on CI evidence (the PM's decision, funny-cookie-4ny3, A): the local gate passed except start-clean's "still in use" test, which fails under load (leftover 2026-11-28-fvfr, which 0157 fixes); both CI verify jobs ran the full suite green on 4324a101.
+
 - The three leftovers fail on main and pass here: log `Measured:` 2026-12-12 (main), and `node --test test/reviews.test.ts` on this branch: `ℹ tests 31, ℹ pass 31, ℹ fail 0` (duration 2622 s).
 - Worker gate, `npm run verify -- -Tests` with test/clean-leftovers, clean-sweep, clean-request, clean-unreadable, clean-submodules, clean-large-index, launch, t3, sprinters, thread-check, start-clean, unreadable-other-items, writing-reads: docs-gate passed; `ℹ tests 127, pass 125, fail 2` (58 min). `launch.test.ts`'s `--child` test gave a worker and a reviewer one folder, now refused: fixture fixed (a folder per child). Re-run of launch + start-clean: `ℹ tests 32, pass 31, fail 1` (53 min); the one failure is below (log `Measured:` 2026-12-12).
 - `test/board-t3-mcp.test.ts` (the signed-in snapshot equals the CLI one, after CI found `checkouts` differed): `ℹ tests 10, pass 10`.

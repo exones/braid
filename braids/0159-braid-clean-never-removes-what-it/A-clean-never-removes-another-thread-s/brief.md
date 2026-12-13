@@ -52,7 +52,8 @@ Expected size: about 250 lines in 5 files, most of it tests.
   Proof: tests for the coordinator's own checkout, the main checkout and another record's folder; a normal child's `t3-` checkout is still recorded.
 - [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
+  Merged on CI evidence (the PM's decision, funny-cookie-4ny3, A): the local gate passed except start-clean's "still in use" test, which fails under load (leftover 2026-11-28-fvfr, which 0157 fixes); both CI verify jobs ran the full suite green on 4324a101.
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
