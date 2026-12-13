@@ -36,7 +36,7 @@ The tests sit in `test/reviews.test.ts`, not `clean-leftovers` / `clean-sweep`: 
 
 ## Open
 
-- Gate duration: this machine was heavily loaded (about 80 node/git processes); single clean tests took 1–3 minutes. `test/reviews.test.ts` alone ran 44 minutes.
+- Gate duration: this machine was heavily loaded (about 80 node/git processes); single clean tests took 1–5 minutes. `test/reviews.test.ts` alone ran 44 minutes, the gate 58. One start-clean test failed locally from the load (see Assumed); CI decides.
 
 For later items:
 - `rest()`'s sweep of unrecorded `t3-*` checkouts checks the live list (running threads) but not idle threads in T3's list: an idle coordinator's own `t3-` checkout whose HEAD is pushed and merged could be swept. `checkouts` now makes that check cheap; 0159/B (guards) could add it.
@@ -53,8 +53,11 @@ Needs the user: none
 ## Verified
 
 - The three leftovers fail on main and pass here: log `Measured:` 2026-12-12 (main), and `node --test test/reviews.test.ts` on this branch: `ℹ tests 31, ℹ pass 31, ℹ fail 0` (duration 2622 s).
-- Worker gate (`npm run verify -- -Tests <13 files>`): see below.
+- Worker gate, `npm run verify -- -Tests` with test/clean-leftovers, clean-sweep, clean-request, clean-unreadable, clean-submodules, clean-large-index, launch, t3, sprinters, thread-check, start-clean, unreadable-other-items, writing-reads: docs-gate passed; `ℹ tests 127, pass 125, fail 2` (58 min). `launch.test.ts`'s `--child` test gave a worker and a reviewer one folder, now refused: fixture fixed (a folder per child). Re-run of launch + start-clean: `ℹ tests 32, pass 31, fail 1` (53 min); the one failure is below (log `Measured:` 2026-12-12).
+- Test set: the picker suggested 108 of 143 files, nearly all by import alone. Kept: every `clean-*` test, launch, start-clean (spawn the clean and launch paths), t3 (the snapshot's new field), sprinters and thread-check (record children), unreadable-other-items and writing-reads (call clean); reviews.test.ts ran on its own (above). Dropped: the request, board, trace and stats tests that import requests.ts, t3.ts or clean.ts but never record a child or run clean.
 
 ## Assumed or not checked
+
+- inferred: start-clean's "clean says a worktree is still in use and keeps it" fails here from machine load, not this change: its helper process holds the folder for 20 s, but clean took 196 s and 285 s to reach it on this machine, and the item-worktree path it tests is unchanged. CI on Windows is the check.
 
 - inferred: the sign-in (MCP) read's `named` and `known` rows carry `worktreePath` as `t3_thread_list` gives it (src/t3/live.ts reads the same field); only the CLI read is covered by the new tests.

@@ -46,13 +46,13 @@ Expected size: about 250 lines in 5 files, most of it tests.
 
 ## Completion
 
-- [ ] An old record holding the parent's or the main checkout's folder never leads to its removal, with the child known, forgotten, or T3 unreadable.
+- [x] An old record holding the parent's or the main checkout's folder never leads to its removal, with the child known, forgotten, or T3 unreadable.
   Proof: a regression test per leftover (wap4, 9ufl, kw5d) that fails on main and passes here (show the failing run on main in the log); report.md maps handle → test.
-- [ ] `braid review` and `braid launch --child` refuse a record whose folder is another thread's checkout.
+- [x] `braid review` and `braid launch --child` refuse a record whose folder is another thread's checkout.
   Proof: tests for the coordinator's own checkout, the main checkout and another record's folder; a normal child's `t3-` checkout is still recorded.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
