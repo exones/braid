@@ -36,15 +36,24 @@ Expected size: about 250 lines in 5 files, most of it tests.
 
 - Branch guards, cleanup requests and speed (0159/B, C, E, F).
 
+## Plan
+
+1. Re-check the three leftovers on `main` with regression tests in `test/reviews.test.ts` (its fixtures already make merged items with T3-style child checkouts): wap4 (old record whose folder is another record's, child forgotten by T3), 9ufl (old record whose folder is an idle parent's checkout that T3's thread list names, child forgotten), kw5d (`braid review` for a shared researcher from the coordinator's checkout). Run them on `main`'s build first and log the failures.
+2. T3's snapshot (`snapshotOf`, src/board/t3.ts) gains `checkouts`: every thread T3's list names (running or not, the live list's too) with its `worktreePath`.
+3. `braid clean` (`reviewThreads`): one keep rule `recordedKeep` before any removal of a recorded folder: the main checkout and this checkout (`held`, as now), another record's folder (`folder` or `kept.folder`, any item), or a folder T3's list gives any other thread, whether or not T3 still knows the record's child. T3 unreadable: everything stays kept, as now.
+4. `recordChild` (src/commands/requests.ts, behind `braid review` and `braid launch --child`): a worker or review child whose folder is the main checkout, the caller's checkout, another record's folder or its parent's checkout is refused (UsageError, nothing recorded), naming `braid launch <id> --role research --child <thread>` for a shared researcher and `isolation: worktree` for a worker or reviewer. A branch-only match stays a `kept` record as before. Researchers and sprinters are unchanged.
+5. Update the existing tests of 0081's `kept` records, docs/braids-format.md and docs/cli.md where they describe the record, and docs/decisions.md (amend D69's 0081 rule).
+
 ## Completion
 
-- [ ] An old record holding the parent's or the main checkout's folder never leads to its removal, with the child known, forgotten, or T3 unreadable.
+- [x] An old record holding the parent's or the main checkout's folder never leads to its removal, with the child known, forgotten, or T3 unreadable.
   Proof: a regression test per leftover (wap4, 9ufl, kw5d) that fails on main and passes here (show the failing run on main in the log); report.md maps handle → test.
-- [ ] `braid review` and `braid launch --child` refuse a record whose folder is another thread's checkout.
+- [x] `braid review` and `braid launch --child` refuse a record whose folder is another thread's checkout.
   Proof: tests for the coordinator's own checkout, the main checkout and another record's folder; a normal child's `t3-` checkout is still recorded.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Merged on CI evidence (the PM's decision, funny-cookie-4ny3, A): the local gate passed except start-clean's "still in use" test, which fails under load (leftover 2026-11-28-fvfr, which 0157 fixes); both CI verify jobs ran the full suite green on 4324a101.
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
