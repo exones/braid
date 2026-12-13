@@ -1,7 +1,7 @@
 ---
 id: '0159/B'
 title: "clean's branch and folder guards"
-status: To Do
+status: In Progress
 labels: ["kind:story", "tier:M"]
 dependencies: ['0159/A']
 order: 20
@@ -43,17 +43,17 @@ Expected size: about 300 lines in 6 files, most of it tests.
 
 ## Completion
 
-- [ ] No branch checked out in a worktree is deleted, and an unpushed submodule tag keeps its folder.
+- [x] No branch checked out in a worktree is deleted, and an unpushed submodule tag keeps its folder.
   Proof: a regression test each (xv4b, qaam) that fails on main and passes here; report.md maps handle → test.
-- [ ] A recorded worker child's item branch goes with its checkout, and `braid clean <id>` shows its skips.
+- [x] A recorded worker child's item branch goes with its checkout, and `braid clean <id>` shows its skips.
   Proof: a regression test each (7uiu, hnu4) that fails on main and passes here.
-- [ ] An idle thread's checkout is never swept as an unrecorded `t3-*` folder.
+- [x] An idle thread's checkout is never swept as an unrecorded `t3-*` folder.
   Proof: a regression test (idle coordinator holding a merged `t3-*` checkout) that fails before the change and passes after.
-- [ ] zdvr and q0iv done.
+- [x] zdvr and q0iv done.
   Proof: the forced-failure test; `rg "256 \* 1024 \* 1024" src` shows only the one constant.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

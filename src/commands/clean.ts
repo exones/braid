@@ -7,7 +7,7 @@
 // Without a number it also removes unrecorded T3 subagent checkouts (`t3-*`) whose work is pushed and merged and that no running thread uses,
 // then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
-import { gitSync } from "../braids/gitio.js";
+import { GIT_MAX_BUFFER, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -23,7 +23,7 @@ import { agentsDir } from "../braids/worktree-folders.js";
 import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { parentsCheckout, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
-import { assertReadable, type Braid } from "../braids/store.js";
+import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
 import { removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
 import { signedInLive, type Live, type LiveCheckouts } from "../t3/live.js";
@@ -47,7 +47,7 @@ interface Worktree {
 }
 
 function git(root: string, args: readonly string[]) {
-  return gitSync(root, args, { maxBuffer: 256 * 1024 * 1024 });
+  return gitSync(root, args, { maxBuffer: GIT_MAX_BUFFER });
 }
 
 function worktrees(root: string): Worktree[] {
@@ -119,15 +119,16 @@ function need(out: Out, path: string, why: string | null, item: string | null): 
 }
 
 /**
- * Whether the branch tip `tip` is merged: in one of `bases` as `origin/<base>` after the caller's fetch (or the local `<base>`, whose
- * commits stay as well), never this checkout's HEAD, or the merged PR's head or an ancestor of it, which is how a squash-merged branch is told.
- */
-/**
  * Deletes a local branch only while its tip is still `expected`, the commit the merged check was made on (0152/F): a new commit that landed on the
  * branch after the world was read is never lost, because `update-ref -d <ref> <old>` refuses when the tip moved. Like `git branch -D` it also drops the
  * branch's own config section.
  */
 export function deleteBranchAt(root: string, branch: string, expected: string): { status: number; stderr: string; stdout: string } {
+  // `update-ref -d` doesn't refuse a branch a worktree has checked out, as `git branch -D` does (0159/B, xv4b): keep it and say where.
+  const where = worktrees(root).find((t) => t.branch === branch);
+  if (where !== undefined) {
+    return { status: 1, stdout: "", stderr: `checked out in worktree ${where.path}, kept` };
+  }
   const d = git(root, ["update-ref", "-d", `refs/heads/${branch}`, expected]);
   if (d.status !== 0) {
     const now = refCommit(root, `refs/heads/${branch}`);
@@ -138,6 +139,10 @@ export function deleteBranchAt(root: string, branch: string, expected: string): 
   return { status: 0, stdout: "", stderr: "" };
 }
 
+/**
+ * Whether the branch tip `tip` is merged: in one of `bases` as `origin/<base>` after the caller's fetch (or the local `<base>`, whose
+ * commits stay as well), never this checkout's HEAD, or the merged PR's head or an ancestor of it, which is how a squash-merged branch is told.
+ */
 function mergedTip(root: string, tip: string, bases: readonly string[], prHead: string | undefined): boolean {
   for (const b of bases) {
     for (const ref of [`refs/remotes/origin/${b}`, `refs/heads/${b}`]) {
@@ -490,6 +495,11 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   // A braid or strand of the working tree that can't be read is left out with one line; its worktrees and branches stay (nothing here judges them).
   const unreadable: FormatError[] = [];
   const live = only === null ? loadLiveBraids(root, undefined, undefined, unreadable) : [];
+  if (only !== null) {
+    // A braid or strand number or id names one braid: what can't be read in its own folders is said too, as in the whole-project run (0159/B, hnu4).
+    loadTree(fsTree(root), unreadable);
+    unreadable.splice(0, unreadable.length, ...unreadable.filter((e) => e.file.startsWith(`braids/${only.number}-`)));
+  }
   const numbers = only === null ? live.map((b) => b.number) : [only.number];
 
   repoName(root);
@@ -714,7 +724,9 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       why = "its folder is gone (git worktree prune drops the entry)";
     } else if (t3) {
       live ??= await c.live();
-      why = t3Kept(root, t, c, live);
+      // A folder T3 lists for any thread of this project, running or not (an idle coordinator's), is that thread's whatever its work says (0159/B).
+      const listedBy = (c.first?.t3.checkouts ?? []).find((l) => norm(l.folder) === norm(t.path));
+      why = listedBy === undefined ? t3Kept(root, t, c, live) : `T3 lists it as the checkout of thread ${listedBy.id}`;
       asks = why === "its HEAD is on no remote branch";
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);

@@ -2,7 +2,7 @@
 // is newer than the copy in the working tree. Branch names (docs/braids-format.md):
 // `braid/0006-<slug>` for a braid and `braid/0006/A-<slug>` for a strand, local or on a remote.
 import { FormatError } from "./frontmatter.js";
-import { catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
+import { GIT_MAX_BUFFER, catBatch, catBatchSync, gitAsync, gitSync, gitWrites, isReadRun, type GitOut } from "./gitio.js";
 import { ancestryMap, blobMap, KeptMap, OID } from "./kept.js";
 import {
   BRAID_FOLDER,
@@ -30,7 +30,7 @@ export const BRAID_BRANCH = /^braid\/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const STRAND_BRANCH = /^braid\/(\d{4})\/([A-Z]{1,2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function git(root: string, args: readonly string[]) {
-  return gitSync(root, args, { maxBuffer: 256 * 1024 * 1024 });
+  return gitSync(root, args, { maxBuffer: GIT_MAX_BUFFER });
 }
 
 /** A braid or strand branch, local or remote-tracking. */
@@ -205,7 +205,7 @@ function prefetchTreeListings(root: string, commits: readonly string[]): void {
     unknown.forEach((c, i) => treeIds.set(c, found[i] ?? ""));
   }
   const wantedTrees = wanted.map((c) => treeIds.get(c) ?? "");
-  const r = gitSync(root, ["diff-tree", "--stdin", "-r", "-t", "-z", "--no-renames", "--", "braids"], { maxBuffer: 256 * 1024 * 1024, input: wantedTrees.map((t) => `${EMPTY_TREE} ${t}\n`).join("") });
+  const r = gitSync(root, ["diff-tree", "--stdin", "-r", "-t", "-z", "--no-renames", "--", "braids"], { maxBuffer: GIT_MAX_BUFFER, input: wantedTrees.map((t) => `${EMPTY_TREE} ${t}\n`).join("") });
   if (r.status !== 0) {
     return;
   }
