@@ -1,0 +1,27 @@
+{
+  "code": "q-4ny3",
+  "item": "0159/A",
+  "kind": "question",
+  "text": "0159/A: local gate fails only the known-flaky start-clean test; merge on CI evidence?",
+  "context": "Project braid, programme autonomous-dev-machine. 0159/A makes braid clean never remove another thread's folder and refuses such records. The PR into the braid branch has two independent reviews with nothing blocking and both CI verify jobs green (full suite, Windows and Ubuntu). The worker's local gate failed twice on one test only: start-clean's \"clean says a worktree is still in use and keeps it\", whose helper holds the folder for 20 s while clean took 196-285 s to reach it on the loaded machine. This change does not touch that path. It is leftover 2026-11-28-fvfr, which braid 0157 (flaky local gate) is fixing. The same check failing twice is a quality stop. Options: A merge into the braid branch on the CI evidence, the gate box ticked with a note naming fvfr and 0157 (recommended); B wait for 0157 to merge into main, merge main into the braid branch, re-run the test; C stop here.",
+  "options": [
+    "A: Merge on CI evidence",
+    "B: Wait for 0157, re-run",
+    "C: Stop here"
+  ],
+  "words": "funny cookie",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-13T01:36:44.360Z",
+      "by": "coordinator"
+    }
+  ]
+}
