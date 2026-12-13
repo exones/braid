@@ -3,7 +3,7 @@
 ## What changed
 
 - `braid clean` judges a recorded child's folder with one more keep rule (`othersOf` in `src/commands/clean.ts`), after `holder` (main checkout, this checkout, a running thread's checkout) and before any removal: it keeps a folder that is another record's folder (its own or the one it keeps), or that T3's thread list gives another thread, running or idle. The rule needs no answer about the record's own child, so an old record whose child T3 has forgotten no longer leads to the removal of the parent's checkout. When T3 can't be read every recorded folder is still kept, as before.
-- T3's snapshot (`snapshotOf`, `src/board/t3.ts`) carries `checkouts`: the `worktreePath` of every thread the list names (the CLI's `thread list`, and the sign-in's live list), plus each running thread read.
+- T3's snapshot (`snapshotOf`, `src/board/t3.ts`) carries `checkouts`: one folder per thread, sorted by id, from the `worktreePath` of every thread of the project the list names, overridden by each running thread read; the CLI read and the signed-in read give the same list.
 - `braid review` and `braid launch --child` (`recordChild` / `notOwn` in `src/commands/requests.ts`) refuse a worker or reviewer whose folder is the main checkout, the caller's own checkout, another recorded thread's folder or its parent's checkout, and record nothing. The error names what to do instead: `braid launch <id> --role research --child <thread>` for a shared researcher ("a shared researcher is no review") and `isolation: worktree` for a worker or reviewer. A child whose branch only is another's is still recorded with `kept`, as before. Researchers, sprinters and PM checkers are unchanged.
 - Existing records are not rewritten; clean only refuses to act on them.
 
@@ -54,6 +54,7 @@ Needs the user: none
 
 - The three leftovers fail on main and pass here: log `Measured:` 2026-12-12 (main), and `node --test test/reviews.test.ts` on this branch: `ℹ tests 31, ℹ pass 31, ℹ fail 0` (duration 2622 s).
 - Worker gate, `npm run verify -- -Tests` with test/clean-leftovers, clean-sweep, clean-request, clean-unreadable, clean-submodules, clean-large-index, launch, t3, sprinters, thread-check, start-clean, unreadable-other-items, writing-reads: docs-gate passed; `ℹ tests 127, pass 125, fail 2` (58 min). `launch.test.ts`'s `--child` test gave a worker and a reviewer one folder, now refused: fixture fixed (a folder per child). Re-run of launch + start-clean: `ℹ tests 32, pass 31, fail 1` (53 min); the one failure is below (log `Measured:` 2026-12-12).
+- `test/board-t3-mcp.test.ts` (the signed-in snapshot equals the CLI one, after CI found `checkouts` differed): `ℹ tests 10, pass 10`.
 - Test set: the picker suggested 108 of 143 files, nearly all by import alone. Kept: every `clean-*` test, launch, start-clean (spawn the clean and launch paths), t3 (the snapshot's new field), sprinters and thread-check (record children), unreadable-other-items and writing-reads (call clean); reviews.test.ts ran on its own (above). Dropped: the request, board, trace and stats tests that import requests.ts, t3.ts or clean.ts but never record a child or run clean.
 
 ## Assumed or not checked

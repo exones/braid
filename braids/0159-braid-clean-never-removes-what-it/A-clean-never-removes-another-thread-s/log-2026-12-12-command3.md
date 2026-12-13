@@ -5,3 +5,7 @@ Measured: The three leftovers are still open on main (514992b1, src equal to ori
 ## 2026-12-13 00:08Z
 
 Measured: Worker gate on 13 files (clean-*, launch, t3, sprinters, thread-check, start-clean, unreadable-other-items, writing-reads): 125/127 in 58 min on a loaded machine (about 80 node/git processes, CPU about 70%). launch.test.ts failed because its fixture gave a worker and a reviewer the same folder, which is now refused: fixed with a folder per child, then 31/32 with start-clean. The one left, start-clean's "still in use" test, holds the folder with a process that lives 20 s, while clean took 196 s and 285 s to reach it here: the holder had exited. It covers item worktrees, a path this change doesn't touch; inferred load, left to CI on Windows.
+
+## 2026-12-13 00:22Z
+
+Fixed: CI (ubuntu) failed two tests in test/board-t3-mcp.test.ts that compare the signed-in snapshot with the CLI one: `checkouts` differed. Cause: it was built from `byId`, which in the signed-in read also holds `known` (every live thread, other projects and subagents too), and running threads were added a second time from `occupied`. Fix: one folder per thread from the project's listed threads (`named`), overridden by the running threads read, sorted by id. The t3cache path never builds it. board-t3-mcp 10/10, the six new reviews tests 6/6.

@@ -619,18 +619,21 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  const checkouts: { id: string; folder: string }[] = [];
-  for (const [id, t] of byId) {
+  // One folder per thread, sorted by id: the CLI read and the signed-in one (whose live list also holds other projects' threads) give the same list.
+  const folderOf = new Map<string, string>();
+  for (const t of named) {
+    const id = str(t["threadId"]) ?? str(t["id"]);
     const folder = str(t["worktreePath"]);
-    if (folder !== null) {
-      checkouts.push({ id, folder });
+    if (id !== null && folder !== null) {
+      folderOf.set(id, folder);
     }
   }
   for (const o of occupied) {
     if (o.folder !== null) {
-      checkouts.push({ id: o.id, folder: o.folder });
+      folderOf.set(o.id, o.folder);
     }
   }
+  const checkouts = [...folderOf].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, folder]) => ({ id, folder }));
   return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
 }
 
