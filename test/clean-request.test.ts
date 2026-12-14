@@ -1,7 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
@@ -11,7 +11,7 @@ import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { loadRecord, loadRequests, openRequest }: any = await load("../../dist/braids/requests.js");
-const { folderSize, human, scrub }: any = await load("../../dist/braids/cleanup-request.js");
+const { folderSize, human, scrub, localPrefixes, contextOf }: any = await load("../../dist/braids/cleanup-request.js");
 const { recordReview }: any = await load("../../dist/braids/reviews.js");
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -330,4 +330,37 @@ test("scrub leaves routes and slash commands, and drops paths under machine root
   for (const path of ["C:\\Users\\annlee", "C:/Users/annlee", "/c/Users/annlee", "\\\\annlee\\share", "//annlee/share/x", "~/annlee", "file:///home/annlee"]) {
     assert.ok(!scrub(`at ${path}: busy`).includes("annlee"), scrub(`at ${path}: busy`));
   }
+});
+
+test("scrub with the prefixes the real caller builds keeps no piece of a user name (0158)", () => {
+  // A worktree directly in the home folder: the folders' parents include the folder that holds the home folders.
+  const home = homedir();
+  const prefixes = localPrefixes(join(home, "repo"), [join(home, "wt")]);
+  assert.ok(prefixes.includes(dirname(home)));
+  const sibling = join(dirname(home), "Zed Qworp", "x");
+  for (const path of [sibling, sibling.replace(/\\/g, "/")]) {
+    const text = contextOf([{ path: join(home, "wt"), why: `cannot lock ${path}` }], prefixes);
+    assert.ok(!/Zed|Qworp/.test(text), text);
+    assert.match(text, /cannot lock <path>/);
+  }
+});
+
+test("scrub catches a private path after a colon or a host, and all of a drive or share path (0158)", () => {
+  for (const text of [
+    "buildbox:/home/annlee/repo.git",
+    "error:/home/annlee/wt",
+    "file://localhost/home/annlee/wt",
+    "annlee@buildbox:/home/annlee/wt",
+    "cannot open C:\\Program Files (x86)\\Acme Corp\\x",
+    "cannot open C:\\Users\\Smith, John\\x",
+    "cannot open C:\\Users\\J. Smith\\x",
+    "cannot open 'C:\\Users\\O'Brien\\x' now",
+    "cannot open \\\\srv\\homes\\annlee",
+  ]) {
+    for (const prefixes of [[], ["C:\\Users\\Smith", "C:\\Users"]]) {
+      const out = scrub(text, prefixes);
+      assert.ok(!/annlee\/?(wt|$)|Acme|Corp|x86|John|Smith|Brien/.test(out), `${text} -> ${out}`);
+    }
+  }
+  assert.equal(scrub("(C:\\a b\\c) then stop"), "(<path>) then stop");
 });

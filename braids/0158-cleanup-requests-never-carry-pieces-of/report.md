@@ -6,8 +6,9 @@
 
 - Scrubbed: the known prefixes (home, repository and their parents), only where they end a folder name; drive paths; UNC (`\\host\` and `//host/share`); `~/`; POSIX paths under `/home/`, `/Users/`, `/root/`, `/mnt/`, `/media/`, `/Volumes/`, `/tmp/`, `/private/`, `/cygdrive/`, `/var/folders/`, `/var/home/`, `/var/tmp/`, `/run/user/`, `/c/`…`/z/` (also after `file://`).
 - Left alone: every other `/a/b` (routes, slash commands), URLs, 3/4, and/or.
-- A quoted path goes whole. An unquoted drive or UNC path still drops the words after it up to a bracket, quote, line end or punctuation before a space. An unquoted POSIX or `~` path ends at the first white space, so a spaced one goes whole only when quoted or under a known prefix.
-- A known prefix followed by punctuation or a bracket now matches too (`<path>`), so a spaced home folder before a colon goes whole.
+- A quoted path goes whole. An unquoted drive or UNC path, or one under a folder of home folders, drops everything up to the line end, a character no Windows name holds, a colon before a space or a closing bracket it didn't open; commas, brackets and full stops don't end it (they may be in a folder name). An unquoted POSIX or `~` path ends at the first white space, so a spaced one goes whole only when quoted or under a known prefix.
+- A known prefix followed by a colon (POSIX: also other punctuation or a bracket) matches too (`<path>`). A prefix that holds home folders (the home's parent, `Users`, `home`) is never cut off; a path under it goes whole.
+- A private root counts after `:` and `host:` too. The host of `file://host/` and `user@host:` is removed.
 - A deep path without a space shows its last folder name, any other (a home folder itself included) `<path>`.
 - T3 question text and `braid queue` text are now scrubbed with the known prefixes (home, repository, its parent).
 
@@ -28,7 +29,7 @@ Test expectations changed by the user's rule: `in /home/ann lee: busy` now leave
 
 - Both edges fixed: new test "scrub leaves no fragment of a path (0158)" covers prefix inside a longer name, quoted path with spaces (3 quotes), unquoted with spaces (lowercase and multi-word names after the space), a URL left alone, UNC, POSIX, `~`, plain text unchanged; `node --test test/clean-request.test.ts`: all tests passing in the gate run below; the round-2 test "scrub leaves routes and slash commands, and drops paths under machine roots" covers the three reported examples and each scrubbed form.
 - Existing records: `braid-requests` fetched read-only, 379 request files scanned for drive, UNC, `~/` and absolute POSIX forms. No cleanup request (key `cleanup`) holds a fragment. 8 agent-typed requests match by form (q-4mnk, q-6kjn, q-6udm, q-9pwn, q-k3q9, q-ktvq, q-tvx0, q-v9ju); most are generic `~/.tool` names, q-6udm quotes a local drive path. Nothing rewritten.
-- Gate (round 2, the shape-and-roots rule): `npm run verify`, 674 tests, 673 pass. The one failure, "/api/session answers within a second while a read's git calls take seconds", is a timing test in code this change does not touch; it also failed here in round 1. An earlier run of this round hung in test/github.test.ts (47 minutes, stopped by me); that file passes alone (16/16) and the full run repeated.
+- Gate (fix round 2): `npm run verify`, 676 tests, 675 pass. The one failure, board-projects "pushes name the project…" (the notifier is never called), is in code this change does not touch and failed here in earlier rounds; CI runs it on clean machines. New tests go through `localPrefixes` and `contextOf` with the home's parent among the prefixes, and cover `host:`, `file://host/`, brackets and commas after a drive.
 
 ## Assumed or not checked
 
@@ -40,6 +41,9 @@ Test expectations changed by the user's rule: `in /home/ann lee: busy` now leave
 
 - data: cleanup request context text (new requests only; published records untouched).
 
-For later items: scan the agent-typed requests above if the user wants them purged (not done here).
+For later items:
+- Scan the agent-typed requests above if the user wants them purged (not done here).
+- A bare `host:` before a private path (`buildbox:/home/…`) keeps the host name: it can't be told from a word such as `error:`.
+- On POSIX, T3 question and queue text can leave part of a spaced home followed by more words: their prefixes don't include the home's parent.
 
 Needs the user: none
