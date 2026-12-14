@@ -24,6 +24,25 @@
       "at": "2026-12-14T16:11:21.405Z",
       "by": "pm",
       "text": "report-only item (no live check needed: no code); review passed, CI green · merge PR #565 at 1c497e8"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-14T16:45:30.372Z",
+      "by": "user",
+      "text": "The user merged PR #565 (0160)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-14T16:45:30.373Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-14T16:45:30.373Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
