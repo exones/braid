@@ -1,0 +1,23 @@
+{
+  "code": "q-ysot",
+  "item": "0158",
+  "kind": "review",
+  "text": "review PR #557 at 2968a40",
+  "context": "Project braid, fast-lane fix 0158 (Cleanup requests never carry pieces of local paths), sent back by the user once. Requests live on the public braid-requests branch. PR #557 makes the scrub of braid-made request text (cleanup reasons, T3 question text, braid queue text) work by path shape and known private roots. It removes drive, UNC and home paths, paths under private roots such as home, users, tmp and mounts, and the repository and home prefixes, including after a colon or a host. Routes, slash commands, URLs and plain slashes stay unchanged, as the user asked. Review: two fix rounds after the user's round; the re-check at 2968a40 found nothing blocking. CI is green on Ubuntu and Windows at 2968a40. The PM live-checks before the user merges into main.",
+  "words": "ancient island",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A06bdbec9-ef29-47f2-b2b1-ea9edfb6e987%3Adelegate-task%3A1c5c7cde-e4ac-44dc-b5e4-9c569913f239",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:557",
+  "pr": 557,
+  "head": "2968a40d7e8d6562ee416115a601590b0038dfba",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-14T20:07:46.506Z",
+      "by": "coordinator"
+    }
+  ]
+}
