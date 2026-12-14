@@ -1,7 +1,7 @@
 // The checkouts of every live T3 thread, subagents included at any depth, for `braid clean` (0085/B): T3's own live list
 // (`t3_thread_list` with `allProjects`, `includeSubagents` and the live statuses) over the stored sign-in, each thread's
 // worktree from the row or from `t3_thread_read`. The `t3` command line lists no subagents, so without the sign-in there is no answer.
-import { LIVE_STATUSES } from "../board/t3-mcp.js";
+import { LIVE_STATUSES, listEvery } from "../board/t3-mcp.js";
 import { mcpClient, type McpClient } from "../t3mcp/client.js";
 import { keyringStore, type SecretStore } from "./secret.js";
 import { readSettings, type T3Settings } from "./settings.js";
@@ -52,6 +52,28 @@ export async function liveThreads(client: McpClient): Promise<Live> {
     threads.push({ id, folder });
   }
   return { threads };
+}
+
+/** Every thread T3 knows (subagents included, any status) as list rows; null when it can't be read this way. */
+export type ListThreads = () => Promise<readonly Json[] | null>;
+
+/** `listEvery` over the stored sign-in (0159/H); null with `access: cli`, signed out or unreachable, and on any failure: the caller then asks thread by thread. */
+export function signedInThreads(options: { readonly store?: SecretStore; readonly settings?: () => T3Settings } = {}): ListThreads {
+  return async () => {
+    try {
+      if ((options.settings ?? readSettings)().access === "cli") {
+        return null;
+      }
+      const entry = await (options.store ?? keyringStore()).read();
+      if (entry === null || Date.parse(entry.expiresAt) <= Date.now()) {
+        return null;
+      }
+      const rows = await listEvery(mcpClient(entry.mcpUrl, () => entry.token, { timeoutMs: 30_000 }));
+      return rows.length === 0 ? null : rows;
+    } catch {
+      return null;
+    }
+  };
 }
 
 /** The live list over the stored sign-in; with `access: cli`, signed out or unreachable it says why there is no answer. */

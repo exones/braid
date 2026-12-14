@@ -1,7 +1,7 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
 
@@ -61,6 +61,31 @@ function submodules(dir: string, name = ""): string[] | { readonly why: string }
   return links.filter((p) => existsSync(join(dir, p, ".git")));
 }
 
+/**
+ * Whether the files of the submodule at `dir` show it has no stash, so no `git` process needs to be asked (0159/H): a plain git dir with refs in
+ * files, no `refs/stash` in it or in `packed-refs`. Anything else (a reftable, a linked git dir, an unreadable file) is false: ask git.
+ */
+function stashAbsent(dir: string): boolean {
+  try {
+    const dot = join(dir, ".git");
+    let gitDir = dot;
+    if (!statSync(dot).isDirectory()) {
+      const named = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, "utf8"))?.[1]?.trim();
+      if (named === undefined) {
+        return false;
+      }
+      gitDir = resolve(dir, named);
+    }
+    if (!existsSync(join(gitDir, "HEAD")) || existsSync(join(gitDir, "commondir")) || existsSync(join(gitDir, "reftable")) || existsSync(join(gitDir, "refs", "stash"))) {
+      return false;
+    }
+    const packed = join(gitDir, "packed-refs");
+    return !existsSync(packed) || !/ refs\/stash\r?$/m.test(readFileSync(packed, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
 /** The reason to keep the submodule at `dir` (shown as `name`) and those inside it, or null when nothing in them would be lost. */
 function submoduleUnsafe(dir: string, name: string): string | null {
   const nested = submodules(dir, name);
@@ -82,8 +107,13 @@ function submoduleUnsafe(dir: string, name: string): string | null {
     return `submodule ${name} has uncommitted changes or untracked files`;
   }
   // Its stash and branches live in its git dir under the worktree's: they go with the worktree.
-  if (git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
+  if (!stashAbsent(dir) && git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
     return `submodule ${name} has a stash`;
+  }
+  // One walk answers for HEAD, the branches and the tags together (0159/H): the two below run only when it finds something, to say which, or fails.
+  const lost = git(dir, ["rev-list", "-n", "1", "HEAD", "--branches", "--tags", "--not", "--remotes"]);
+  if (lost.status === 0 && lost.stdout.trim() === "") {
+    return null;
   }
   const ahead = git(dir, ["rev-list", "HEAD", "--branches", "--not", "--remotes"]);
   if (ahead.status !== 0) {

@@ -20,6 +20,8 @@ export interface CheckAnswer {
 
 /** Workers in the pool: the checks wait on git and the disk, so a few workers help, but not a process per worktree. */
 export const POOL_SIZE = 6;
+/** Workers for `braid clean <id>` (0159/H): its few checks run all at once. */
+export const ITEM_POOL_SIZE = 12;
 
 export class CheckPool {
   private readonly queue: CheckJob[] = [];

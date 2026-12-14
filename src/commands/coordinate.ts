@@ -6,7 +6,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
-import { loadReviews } from "../braids/reviews.js";
+import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
@@ -19,7 +19,8 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { readT3, runT3, type T3, type T3Runner } from "../board/t3.js";
+import { readT3, runT3, working, type T3, type T3Runner } from "../board/t3.js";
+import type { ListThreads } from "../t3/live.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./usage-error.js";
 
@@ -34,6 +35,8 @@ export interface Sources {
   readonly t3CacheMs?: number;
   /** The read leaves out when each Done item was done (a history walk): `braid clean` never shows it (0152/F). */
   readonly noDoneDates?: boolean;
+  /** `readItem`: every thread T3 knows, as list rows (0159/H); absent or null: it asks about each record with `thread show`. */
+  readonly threads?: ListThreads;
 }
 
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
@@ -182,17 +185,35 @@ export async function read(root: string, number: string, command: string, src: S
 /**
  * The read of one braid for `braid clean <number>` (0159/F): its own card from its own braid files, its own branches, GitHub's PR states (one list
  * without the check rollup, which clean never looks at), and T3's thread list with a `thread show` for the running threads and the braid's own recorded
- * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). It starts no pause or plan reads and writes nothing
+ * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). Another braid's record with no folder gets a `show`
+ * only when `threads` (one signed-in list of every thread) says it works or doesn't list it (0159/H). It starts no pause or plan reads and writes nothing
  * (no alarms are committed). The world has one card; `read` stays the project-wide read of the board and every other command.
  */
 export async function readItem(root: string, number: string, command: string, src: Sources, skipped?: FormatError[], progress: (line: string) => void = () => undefined): Promise<World> {
   const own = (id: string): boolean => id === number || id.startsWith(`${number}/`);
   // The braid's own records, and any other braid's record that names no folder (an old one): its folder is only known from T3's answer, and a running thread of another
   // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. Records with a folder need none: `othersOf` holds them.
-  const reviews = loadReviews(root).filter((r) => own(r.id) || (!r.id.startsWith("pm/") && r.folder === undefined && r.kept === undefined));
+  const all = loadReviews(root);
+  const mine = all.filter((r) => own(r.id));
+  const others = all.filter((r) => !own(r.id) && !r.id.startsWith("pm/") && r.folder === undefined && r.kept === undefined);
   // T3 is asked first and answers in its own processes while this one reads the braid's files and GitHub's list (both block it for a second or more).
-  progress(`reading T3's threads (the list, the running ones and ${reviews.length} recorded for braid ${number})`);
-  const t3Read = withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), reviews }), src.t3Limit ?? T3_LIMIT_MS);
+  progress(`reading T3's threads (the list, the running ones and ${mine.length} recorded for braid ${number})`);
+  // Only a working thread holds a folder, and its answer is the list row's own (`working`): so one list spares a `show` for every other old record.
+  // Without the list (no sign-in), or for a record it doesn't show, the `show` is asked as before.
+  const ask = async (): Promise<ReviewRecord[]> => {
+    if (others.length === 0) {
+      return mine;
+    }
+    const rows = src.threads === undefined ? null : await src.threads();
+    if (rows === null) {
+      progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in)`);
+      return [...mine, ...others];
+    }
+    const idle = new Set(rows.filter((t) => !working(t)).map((t) => t["threadId"]));
+    return [...mine, ...others.filter((r) => !idle.has(r.thread))];
+  };
+  const run = src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs);
+  const t3Read = withinLimit(readT3(root, { run, reviews: ask() }), src.t3Limit ?? T3_LIMIT_MS);
   t3Read.catch(() => {});
   progress(`reading braid ${number}`);
   const own1 = loadLiveBraids(root, number, undefined, skipped).filter((b) => b.number === number);

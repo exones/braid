@@ -100,6 +100,44 @@ test("clean <number> keeps a checkout that a running thread of another braid's o
   assert.doesNotMatch(item, /would remove 0001\/A: review thread rev1/);
 });
 
+test("clean <number> asks T3 about another braid's old record only when the thread list says it works or doesn't list it", async () => {
+  const w = await world();
+  const live = () => Promise.resolve({ threads: [] });
+  for (const id of ["idle-old", "busy-old", "waiting-old", "gone-old"]) {
+    recordReview(w.root, "0002", id, undefined, null, "review");
+  }
+  // T3's list: one thread finished, one running, one finished but with a pending task (working, as `thread show` judges it), one it doesn't list.
+  const threads = () =>
+    Promise.resolve([
+      { threadId: "idle-old", status: "completed", pendingBackgroundTasks: [] },
+      { threadId: "busy-old", status: "running" },
+      { threadId: "waiting-old", status: "completed", pendingBackgroundTasks: [{ kind: "monitor" }] },
+    ]);
+  const t3 = (r: string, args: readonly string[]) =>
+    args[1] === "show" && args[2] === "busy-old"
+      ? (w.asked.push("busy-old"), Promise.resolve(ok({ thread: { status: "running", worktreePath: w.one, branch: null, pendingRequestCount: 0 } })))
+      : w.t3(r, args);
+  const out = await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads }, w.env);
+  assert.deepEqual([...new Set(w.asked)].sort(), ["busy-old", "coord", "gone-old", "rev1", "rev2", "waiting-old"]);
+  assert.match(out, /skip 0001\/A: review thread rev1: .*running thread busy-old uses the checkout/);
+  // No list over the sign-in: every old record is asked, as before.
+  w.asked.length = 0;
+  const told: string[] = [];
+  await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live, threads: () => Promise.resolve(null), progress: (l: string) => told.push(l) }, w.env);
+  assert.ok(w.asked.includes("idle-old"), w.asked.join());
+  assert.ok(told.some((l) => /4 old records of other braids, one by one/.test(l)), told.join(" | "));
+});
+
+test("the signed-in thread list gives no answer without a usable sign-in, so every record is asked", async () => {
+  const { signedInThreads }: any = await load("../../dist/t3/live.js");
+  const store = (entry: unknown) => ({ read: () => Promise.resolve(entry), write: () => Promise.resolve(), remove: () => Promise.resolve() });
+  const auto = () => ({ access: "auto" });
+  assert.equal(await signedInThreads({ store: store(null), settings: auto })(), null);
+  assert.equal(await signedInThreads({ store: store({ expiresAt: "2000-01-01T00:00:00Z" }), settings: auto })(), null);
+  assert.equal(await signedInThreads({ store: store({ expiresAt: "2999-01-01T00:00:00Z", mcpUrl: "http://127.0.0.1:1/mcp", token: "x" }), settings: auto })(), null, "unreachable");
+  assert.equal(await signedInThreads({ store: store({ expiresAt: "2999-01-01T00:00:00Z" }), settings: () => ({ access: "cli" }) })(), null);
+});
+
 test("clean <number> keeps its checkouts when T3 can't be read", async () => {
   const w = await world();
   const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });

@@ -39,17 +39,24 @@ Expected size: about 200 lines in 4 files.
 - The whole-project dry run's speed (leftover 6y2d's whole-run parts).
 - The cleanup request (0159/C).
 
+## Plan
+
+1. Trace a base-build `clean 0074` on everix (dry run) to see where the time goes.
+2. Item read: ask T3 about another braid's folder-less record only when one signed-in list of every thread says it works or does not list it (fallback: ask all).
+3. Submodule checks: one ref walk for HEAD, branches and tags; no `git` call for the stash when the files show there is none.
+4. Tests per cheaper check (known bad case), then everix measurements (A/A/B, interleaved), item-vs-whole diff, docs, gate, PR.
+
 ## Completion
 
 - [ ] `braid clean <id>` takes a few seconds on everix for a finished item with worktrees.
   Proof: like-for-like timings of `braid clean <id>` (dry run) on everix for one finished item with worktrees (0074, as F used, or another named), main's build (or F's merge) and this branch's alternated, an A/A pair first, at least 3 runs each, median and spread, load and cache state noted, a readiness table first (builds, item, worktree count, T3 state, load). If the target isn't reached, report.md names what is left (which call, how long) and whose it is.
-- [ ] It keeps and removes exactly what it did before, and what the whole run decides for that item.
+- [x] It keeps and removes exactly what it did before, and what the whole run decides for that item.
   Proof: the everix dry-run outputs of the base build and this branch for the item, diff empty apart from timings; the existing item-vs-whole fixture test passes; a test per check made cheaper that it still keeps the folder on its known bad case (dirty, unpushed, stash, local tag, held by another thread).
-- [ ] No silent stretch over about 5 s in `braid clean <id>`.
+- [x] No silent stretch over about 5 s in `braid clean <id>`.
   Proof: progress-line timestamps from the everix runs.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
