@@ -31,6 +31,25 @@
       "at": "2026-12-13T00:27:33.092Z",
       "by": "pm",
       "text": "live check passed (main leaks path pieces in 7 of 9 forms, the PR in none) · merge PR #557 at 09c4dcc"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-14T16:49:32.670Z",
+      "by": "user",
+      "text": "Send back (B): don't merge yet. The scrub over-cleans routes and slash commands (leftovers o342, i666). Fix in #557, then the PM re-checks before the user's merge."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-14T16:49:32.670Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-14T16:49:32.670Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
