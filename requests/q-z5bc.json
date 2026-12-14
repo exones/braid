@@ -22,6 +22,18 @@
       "event": "opened",
       "at": "2026-12-14T20:38:37.705Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-14T20:40:48.469Z",
+      "by": "user",
+      "text": "A and B together. Merge 0159/H into the braid branch once its wording fixes pass review and CI, with box 1 left open and unticked. Then add one small strand before G for the never-lose-work checks of a one-item run, because the user's priority (2026-12-14) is exactly this: when a strand or braid finishes, cleaning its own worktrees must be quick; the global run may stay slow.\nLimits on that strand: simple wins only, no caching of safety results between runs, no change to what is kept or removed (byte-identical decisions, as H showed). First explain why a single item needs about 23 s of checks (how many checks, on what, which git commands), then cut what is plainly redundant or not needed for that item's own worktrees and branches. Time-box it: if simple changes can't bring `clean <id>` on everix near 10–15 s, stop, record the measurements and the reason as a leftover, and leave the box open. Measure as F and H did (A/A first; note the machine load). The T3 calls stay with 0088/B."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-14T20:40:48.471Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
