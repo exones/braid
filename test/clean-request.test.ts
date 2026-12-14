@@ -280,20 +280,23 @@ test("scrub leaves no fragment of a path (0158)", () => {
   const spaced = scrub("cannot remove D:\\Work Files\\Big Client\\proj\\sub: busy");
   assert.equal(spaced, "cannot remove <path>: busy");
   assert.ok(!/Work|Client|Big/.test(scrub("cannot remove D:\\Work Files\\proj\\sub failed")));
-  assert.equal(scrub("in /home/ann lee/code/proj/sub: busy"), "in <path>: busy");
-  // The word after a space may be a name: lowercase, a second bare word, the lot goes to the next boundary.
-  assert.equal(scrub("in /home/ann lee: busy"), "in <path>: busy");
+  assert.equal(scrub("in /home/ann lee/code/proj/sub: busy", ["/home/ann lee"]), "in code/proj/sub: busy");
+  // After a drive the words after a space may be a name: the lot goes to the next boundary. A POSIX path without quotes ends at white space,
+  // so a spaced one goes whole only when quoted or under a known prefix.
+  assert.equal(scrub("in /home/ann lee: busy"), "in <path> lee: busy");
+  assert.equal(scrub("in '/home/ann lee': busy"), "in '<path>': busy");
+  assert.equal(scrub("in /home/ann lee: busy", ["/home/ann lee"]), "in <path>: busy");
   assert.equal(scrub("C:\\Users\\ann lee failed"), "<path>");
   assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path>");
   // A URL is no path.
   assert.equal(scrub("fetch https://github.com/a/b.git failed"), "fetch https://github.com/a/b.git failed");
-  assert.ok(!/ann|lee/.test(scrub("in /home/ann lee/code/proj: busy")));
+  assert.ok(!/ann|lee/.test(scrub("in '/home/ann lee/code/proj': busy")));
   // UNC, ~ and POSIX paths.
   assert.equal(scrub("on \\\\fileserver\\share\\a\\b\\c: busy"), "on c: busy");
   assert.ok(!/fileserver|share/.test(scrub("on \\\\fileserver\\share: busy")));
   assert.equal(scrub("in ~/work/proj/sub: busy"), "in sub: busy");
   assert.ok(!/ann/.test(scrub("in ~/ann: busy")));
-  assert.equal(scrub("in /var/lib/x/y: busy"), "in y: busy");
+  assert.equal(scrub("in /var/lib/x/y: busy"), "in /var/lib/x/y: busy");
   // Text that holds no path stays as it is.
   assert.equal(scrub("it has 3/4 left and can't be removed"), "it has 3/4 left and can't be removed");
 });
@@ -307,4 +310,24 @@ test("braid clean <id> --yes cleans only that item: another finished item's work
   assert.ok(existsSync(a), "the other item's worktree is not looked at");
   assert.equal(existsSync(b), false);
   assert.deepEqual(open(root), []);
+});
+
+test("scrub leaves routes and slash commands, and drops paths under machine roots (0158)", () => {
+  for (const text of [
+    "Should GET /apples/grapes return 404 for an unknown id?",
+    "See /api/v1/apples/grapes for details",
+    "Run /clear now?",
+    "GET /users/42 and/or 3/4 of https://example.com/home/ann/x",
+  ]) {
+    assert.equal(scrub(text), text);
+  }
+  const roots = ["/home/", "/Users/", "/root/", "/mnt/c/Users/", "/media/", "/Volumes/", "/tmp/", "/var/folders/", "/private/var/", "/run/user/", "/c/Users/", "/z/"];
+  for (const root of roots) {
+    const out = scrub(`fatal: ${root}annlee/wt is locked`);
+    assert.ok(!out.includes("annlee/") && !out.includes(root), out);
+    assert.match(out, / is locked$/);
+  }
+  for (const path of ["C:\\Users\\annlee", "C:/Users/annlee", "/c/Users/annlee", "\\\\annlee\\share", "//annlee/share/x", "~/annlee", "file:///home/annlee"]) {
+    assert.ok(!scrub(`at ${path}: busy`).includes("annlee"), scrub(`at ${path}: busy`));
+  }
 });

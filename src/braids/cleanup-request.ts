@@ -27,31 +27,44 @@ export const folderName = (path: string): string => path.replace(/[\\/]+$/, "").
 /** The local prefixes a reason may quote, which the public record must not carry: the home folder, the repository and its parent, the folders' parents. */
 export const localPrefixes = (root: string, paths: readonly string[]): string[] => [homedir(), root, dirname(root), ...paths.map((p) => dirname(p)), ...paths.map((p) => dirname(dirname(p)))].filter((p) => p.length > 3);
 
-const ROOT = String.raw`(?:(?<!\w)[A-Za-z]:[\\/]|\\\\[^\s\\/'"\x60]|(?<![\w.~])~[\\/]|(?<![\w.:~/])/(?=[^\s/]))`;
+// Whether a path is local can't be told from its text, so it is scrubbed by shape and by the roots that name a machine or a person (0158):
+// drive paths, UNC, `~`, and POSIX paths under the roots below. Any other `/a/b` (a route, a slash command, a URL's path) is left alone.
+const DRIVE = String.raw`(?<!\w)[A-Za-z]:[\\/]`;
+const UNC = String.raw`\\\\[^\s\\/'"\x60]|(?<![\w.:~/-])//(?=[\w.$-]+/)`;
+const PRIVATE_ROOTS = "home|Users|root|mnt|media|Volumes|tmp|private|cygdrive|var/folders|var/home|var/tmp|run/user|[c-z]";
+const POSIX = String.raw`(?:(?<![\w.:~/-])|(?<=file://))/(?:${PRIVATE_ROOTS})/(?=[^\s/'"\x60])`;
+const ROOT = String.raw`(?:${DRIVE}|${UNC}|(?<![\w.~])~[\\/]|${POSIX})`;
+/** A drive or a share: its unquoted path may hold spaces and goes on to a clear boundary. */
+const WINDOWS = new RegExp(`^(?:${DRIVE}|${UNC})`);
 const SEP = /[\\/]/;
 
-/** What stands in for a path: its last folder name when the path is deep and holds no space (a name with a space may be a user's), else a fixed word. */
+/** What stands in for a path: its last folder name when the path is deep, holds no space and is no home folder itself (a name there is a user's), else a fixed word. */
 const shown = (path: string): string => {
   const segments = path.split(SEP).filter((x) => x !== "" && !/^[A-Za-z]:$/.test(x) && x !== "~");
-  return segments.length >= 3 && !/\s/.test(path) ? folderName(path) : "<path>";
+  const above = segments.at(-2) ?? "";
+  return segments.length >= 3 && !/\s/.test(path) && !/^(?:home|users)$/i.test(above) ? folderName(path) : "<path>";
 };
 
-/** The end of an unquoted path: the first quote, bracket or line end, a colon, comma, semicolon or full stop followed by white space or the end. Words after a space belong to the path (they may be a folder name), so it drops more rather than less. */
+/**
+ * The end of an unquoted path: the first quote, bracket or line end, or punctuation before white space or the end. A path without a drive or
+ * share (POSIX, `~`) ends at the first white space too; after a drive or share the words after a space belong to it (they may be a folder name).
+ */
 function pathEnd(text: string, start: number): number {
-  const m = /['"\x60()\r\n]|[:,;.!?]+(?=\s|$)/.exec(text.slice(start));
+  const rest = text.slice(start);
+  const m = (WINDOWS.test(rest) ? /['"\x60()\r\n]|[:,;.!?]+(?=\s|$)/ : /['"\x60()\s]|[:,;.!?]+(?=\s|$)/).exec(rest);
   return m === null ? text.length : start + m.index;
 }
 
 /**
  * A reason without any local path in it (a git message may quote one). In order: a quoted path goes whole, whatever spaces it holds; the known
- * local prefixes go (case-insensitive, either slash), only where the prefix ends a folder name; any absolute path left (drive, UNC, `~`, POSIX)
- * goes up to a clear boundary (a bracket, quote, line end, or a colon, comma or full stop before a space), so words after a space go too. A deep path without a space shows its last name, others `<path>`.
+ * local prefixes go (case-insensitive, either slash), only where the prefix ends a folder name; any path left that `ROOT` knows by its shape goes
+ * (`pathEnd`). A deep path without a space shows its last name, others `<path>`. Nothing is looked up on disk.
  */
 export function scrub(why: string, prefixes: readonly string[] = []): string {
   let out = why.replace(new RegExp(`(["'\x60])(${ROOT}[^"'\x60\n]*?)\\1`, "g"), (_m, q: string, p: string) => `${q}${shown(p)}${q}`);
   for (const p of [...new Set(prefixes)].sort((a, b) => b.length - a.length)) {
     const pattern = p.replace(/[\\/]+$/, "").split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]+");
-    out = out.replace(new RegExp(`${pattern}(?:[\\\\/]+|(?=["'\x60]|$))`, "gi"), "");
+    out = out.replace(new RegExp(`${pattern}(?:[\\\\/]+|(?=["'\x60]|$)|(?=[:,;.!?]+(?:\\s|$)|[()]))`, "gi"), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
   }
   const root = new RegExp(ROOT, "g");
   let result = "";

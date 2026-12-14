@@ -2,7 +2,14 @@
 
 ## What changed
 
-`scrub` (src/braids/cleanup-request.ts) now works in three steps: a quoted path (single, double, backtick) goes whole, spaces included; a known prefix matches only where it ends a folder name (followed by a separator, a quote or the end), case-insensitive; any absolute path left (drive, UNC, `~/`, POSIX) goes up to a clear boundary (bracket, quote, line end, or a colon, comma or full stop before a space), so words after a space go too and it drops more rather than less. A deep path (3+ folders) without a space shows its last name, any other `<path>`, so a user or host name never stands in for it.
+`scrub` (src/braids/cleanup-request.ts) removes what identifies the machine or the person, by shape and by known-private roots (no filesystem lookup, since whether a path is local can't be told from its text). The rule is D0158.1 in docs/decisions.md:
+
+- Scrubbed: the known prefixes (home, repository and their parents), only where they end a folder name; drive paths; UNC (`\\host\` and `//host/share`); `~/`; POSIX paths under `/home/`, `/Users/`, `/root/`, `/mnt/`, `/media/`, `/Volumes/`, `/tmp/`, `/private/`, `/cygdrive/`, `/var/folders/`, `/var/home/`, `/var/tmp/`, `/run/user/`, `/c/`…`/z/` (also after `file://`).
+- Left alone: every other `/a/b` (routes, slash commands), URLs, 3/4, and/or.
+- A quoted path goes whole. An unquoted drive or UNC path still drops the words after it up to a bracket, quote, line end or punctuation before a space. An unquoted POSIX or `~` path ends at the first white space, so a spaced one goes whole only when quoted or under a known prefix.
+- A known prefix followed by punctuation or a bracket now matches too (`<path>`), so a spaced home folder before a colon goes whole.
+- A deep path without a space shows its last folder name, any other (a home folder itself included) `<path>`.
+- T3 question text and `braid queue` text are now scrubbed with the known prefixes (home, repository, its parent).
 
 Writers of free text to request records (braid-made):
 
@@ -13,17 +20,20 @@ Writers of free text to request records (braid-made):
 - Withdraw/met texts in cleanup-request.ts, done.ts, start.ts: fixed words or handles; can't carry a path.
 - `braid ask`, `handover`, `queue` text and context: typed by the user or an agent, out of scope.
 
-Docs: none affected (internal behaviour of a scrub).
+Docs: docs/decisions.md (D0158.1). No other doc describes the scrub.
+
+Test expectations changed by the user's rule: `in /home/ann lee: busy` now leaves `lee` (whole when quoted or under a known prefix); the two `/home/ann lee/code/proj…` cases now use a prefix or quotes; `/var/lib/x/y` is left alone.
 
 ## Verified
 
-- Both edges fixed: new test "scrub leaves no fragment of a path (0158)" covers prefix inside a longer name, quoted path with spaces (3 quotes), unquoted with spaces (lowercase and multi-word names after the space), a URL left alone, UNC, POSIX, `~`, plain text unchanged; `node --test test/clean-request.test.ts`: 11 pass, 0 fail.
+- Both edges fixed: new test "scrub leaves no fragment of a path (0158)" covers prefix inside a longer name, quoted path with spaces (3 quotes), unquoted with spaces (lowercase and multi-word names after the space), a URL left alone, UNC, POSIX, `~`, plain text unchanged; `node --test test/clean-request.test.ts`: all tests passing in the gate run below; the round-2 test "scrub leaves routes and slash commands, and drops paths under machine roots" covers the three reported examples and each scrubbed form.
 - Existing records: `braid-requests` fetched read-only, 379 request files scanned for drive, UNC, `~/` and absolute POSIX forms. No cleanup request (key `cleanup`) holds a fragment. 8 agent-typed requests match by form (q-4mnk, q-6kjn, q-6udm, q-9pwn, q-k3q9, q-ktvq, q-tvx0, q-v9ju); most are generic `~/.tool` names, q-6udm quotes a local drive path. Nothing rewritten.
-- Gate: after merging origin/main (0155) `npm run verify`: 673 tests, 670 pass. Three timing-bound tests failed locally on a slow machine, in code this change does not touch: "clean says a worktree is still in use" (passed on rerun alone), "/api/session answers within a second" and board-projects "pushes name the project…" (both failed again alone, here). CI runs them on clean machines. 0155 merged into this branch with a merge commit; one conflict (both sides appended tests to test/clean-request.test.ts) kept both.
+- Gate (round 2, the shape-and-roots rule): `npm run verify`, 674 tests, 673 pass. The one failure, "/api/session answers within a second while a read's git calls take seconds", is a timing test in code this change does not touch; it also failed here in round 1. An earlier run of this round hung in test/github.test.ts (47 minutes, stopped by me); that file passes alone (16/16) and the full run repeated.
 
 ## Assumed or not checked
 
-- inferred: an unquoted path drops the words after it up to the boundary (`C:\a\b failed` gives `<path>`); accepted per "drop more rather than less".
+- inferred: an unquoted drive or UNC path drops the words after it up to the boundary (`C:\a\b failed` gives `<path>`); kept from round 1.
+- inferred: a route under a listed root (`/home/…`, `/tmp/…`, `/t/…`) is scrubbed too; accepted with the list. Private roots not on the list (`/srv/`, `/opt/`, `/data/`) are left alone.
 - not checked: paths with non-ASCII drive forms or `file://` URLs.
 
 ## Impact
