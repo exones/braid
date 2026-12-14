@@ -27,17 +27,89 @@ export const folderName = (path: string): string => path.replace(/[\\/]+$/, "").
 /** The local prefixes a reason may quote, which the public record must not carry: the home folder, the repository and its parent, the folders' parents. */
 export const localPrefixes = (root: string, paths: readonly string[]): string[] => [homedir(), root, dirname(root), ...paths.map((p) => dirname(p)), ...paths.map((p) => dirname(dirname(p)))].filter((p) => p.length > 3);
 
+// Whether a path is local can't be told from its text, so it is scrubbed by shape and by the roots that name a machine or a person (0158):
+// drive paths, UNC, `~`, and POSIX paths under the roots below. Any other `/a/b` (a route, a slash command, a URL's path) is left alone.
+const DRIVE = String.raw`(?<!\w)[A-Za-z]:[\\/]`;
+const UNC = String.raw`\\\\[^\s\\/'"\x60]|(?<![\w.:~/-])//(?=[\w.$-]+/)`;
+const PRIVATE_ROOTS = "home|Users|root|mnt|media|Volumes|tmp|private|cygdrive|var/folders|var/home|var/tmp|run/user|[c-z]";
+const POSIX = String.raw`(?:(?<![\w.~/-])|(?<=file://))/(?:${PRIVATE_ROOTS})/(?=[^\s/'"\x60])`;
+const ROOT = String.raw`(?:${DRIVE}|${UNC}|(?<![\w.~])~[\\/]|${POSIX})`;
+/** A host or `user@host` in front of a private path names the machine; it goes. */
+const HOSTS = new RegExp(`(?<=file://)[^\\s/'"\\x60]+(?=/(?:${PRIVATE_ROOTS})/)|[\\w.-]+@[\\w.-]+(?=:(?:~|/(?:${PRIVATE_ROOTS})/))`, "g");
+/** A drive or a share: its unquoted path may hold spaces and goes on to a clear boundary. */
+const WINDOWS = new RegExp(`^(?:${DRIVE}|${UNC})`);
+const SEP = /[\\/]/;
+
+/** What stands in for a path: its last folder name when the path is deep, holds no space and is no home folder itself (a name there is a user's), else a fixed word. */
+const shown = (path: string): string => {
+  const segments = path.split(SEP).filter((x) => x !== "" && !/^[A-Za-z]:$/.test(x) && x !== "~");
+  const above = segments.at(-2) ?? "";
+  return segments.length >= 3 && !/\s/.test(path) && !/^(?:homes?|users|profiles)$/i.test(above) ? folderName(path) : "<path>";
+};
+
 /**
- * A reason without any local path in it (a git message may quote one): the known local prefixes go first, whatever spaces they hold (case-insensitive,
- * either slash), then any absolute path left is cut to its last name.
+ * The end of an unquoted path; a closing bracket the path didn't open ends it. A drive or share path, and one under a folder of home folders
+ * (`wide`), may hold spaces, commas and brackets, so it ends only at a line end, a character no Windows name holds, or a colon before white
+ * space. Any other (POSIX, `~`) ends at the first white space or quote, or punctuation before white space.
+ */
+function pathEnd(text: string, start: number, wide: boolean): number {
+  const stop = wide ? /^(?:["<>|*?\r\n]|:(?=\s|$))/ : /^(?:['"\x60\s]|[:,;.!?]+(?=\s|$))/;
+  let depth = 0;
+  let end = start;
+  for (; end < text.length; end += 1) {
+    const c = text.charAt(end);
+    if ((c === ")" && depth === 0) || stop.test(text.slice(end, end + 8))) {
+      break;
+    }
+    depth += c === "(" ? 1 : c === ")" ? -1 : 0;
+  }
+  // Punctuation the text ends with is not part of the path.
+  return start + text.slice(start, end).replace(/[.,;!\s]+$/, "").length;
+}
+
+/** A folder that holds home folders: what follows it starts with a user name, so it is never just cut off. */
+function holdsHomes(prefix: string): boolean {
+  const parts = (p: string): string[] => p.split(SEP).filter((x) => x !== "").map((x) => x.toLowerCase());
+  const own = parts(prefix);
+  const home = parts(homedir());
+  return /^(?:homes?|users|profiles)$/.test(own.at(-1) ?? "") || (own.length < home.length && own.every((x, i) => x === home[i]));
+}
+
+/** The pattern of a known prefix, either slash. */
+const patternOf = (prefix: string): string => prefix.replace(/[\\/]+$/, "").split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]+");
+
+/**
+ * A reason without any local path in it (a git message may quote one). In order: host names in front of a private path go; a quoted path goes
+ * whole, whatever it holds; the known local prefixes go (case-insensitive, either slash), only where the prefix ends a folder name, but never
+ * a folder of home folders (that would leave the name behind); any path left that `ROOT` knows by its shape, or that starts with such a folder,
+ * goes (`pathEnd`). A deep path without a space shows its last name, others `<path>`. Nothing is looked up on disk.
  */
 export function scrub(why: string, prefixes: readonly string[] = []): string {
-  let out = why;
-  for (const p of [...new Set(prefixes)].sort((a, b) => b.length - a.length)) {
-    const pattern = p.replace(/[\\/]+$/, "").split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]+");
-    out = out.replace(new RegExp(`${pattern}(?:[\\\\/]+|$)`, "gi"), "");
+  const known = [...new Set(prefixes)].sort((a, b) => b.length - a.length);
+  const holders = known.filter(holdsHomes).map((p) => `${patternOf(p)}(?=[\\\\/])`);
+  const anyRoot = `(?:${[ROOT, ...holders].join("|")})`;
+  let out = why.replace(HOSTS, (host) => (host.includes("@") ? "<host>" : ""));
+  out = out.replace(new RegExp(`(["'\x60])(${anyRoot}[^\\n]*?)\\1(?!\\w)`, "g"), (_m, q: string, p: string) => `${q}${shown(p)}${q}`);
+  for (const p of known.filter((x) => !holdsHomes(x))) {
+    // After a drive or share only a colon ends a name: a comma or bracket may go on it.
+    const after = WINDOWS.test(p) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
+    out = out.replace(new RegExp(`${patternOf(p)}(?:[\\\\/]+|(?=["'\x60](?!\\w)|$|${after}))`, "gi"), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
   }
-  return out.replace(/[A-Za-z]:[\\/][^\s'"()]*|(?<![\w.])\/(?:[^\s'"()/]+\/)+[^\s'"()/]*/g, (p) => folderName(p));
+  const root = new RegExp(anyRoot, "g");
+  const held = holders.length === 0 ? null : new RegExp(`^(?:${holders.join("|")})`);
+  let result = "";
+  let at = 0;
+  for (let m = root.exec(out); m !== null; m = root.exec(out)) {
+    if (m.index < at) {
+      continue;
+    }
+    const rest = out.slice(m.index);
+    const end = pathEnd(out, m.index, WINDOWS.test(rest) || held?.test(rest) === true);
+    result += out.slice(at, m.index) + shown(out.slice(m.index, end));
+    at = end;
+    root.lastIndex = end;
+  }
+  return result + out.slice(at);
 }
 
 export const CLEANUP_KEY = "cleanup";
