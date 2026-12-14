@@ -117,7 +117,8 @@ test("clean never removes the checked-out branch, and refuses when GitHub can't 
 test("clean says a worktree is still in use and keeps it (Windows holds a working directory)", { skip: process.platform !== "win32" }, async () => {
   const { root, env, wt, prs } = await started();
   const a = join(wt, "proj", "0001-A");
-  const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { cwd: a, stdio: "ignore" });
+  // Holds the folder until the test ends (stdin closes, or the test kills it), not for a fixed time a loaded machine could outlast.
+  const holder = spawn(process.execPath, ["-e", "process.stdin.resume()"], { cwd: a, stdio: ["pipe", "ignore", "ignore"] });
   try {
     await new Promise((r) => setTimeout(r, 500));
     const out = await cleanCommand(root, ["--yes"], src(prs), env);
