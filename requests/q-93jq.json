@@ -15,6 +15,12 @@
       "event": "opened",
       "at": "2026-12-13T09:11:30.738Z",
       "by": "coordinator"
+    },
+    {
+      "event": "met",
+      "at": "2026-12-14T16:51:52.788Z",
+      "by": "coordinator",
+      "text": "lifted by the coordinator"
     }
   ],
   "queue": {
