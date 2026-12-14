@@ -9,3 +9,7 @@ Decided: Cut only what an earlier check of the same worktree already answers: th
 ## 2026-12-14 21:22Z
 
 Plan: everix `clean 0074` dry runs only (HEAD 1373f6aea1, 112 worktrees, 9 of 0074, T3 signed in, caches warm, 31 s between runs), 5 rounds of A / A-again / B in seeded random order, a fresh process each; A = build of 1c5f2c5c, B = this branch, Node 26.13.0; load and free GB read before each run. Threshold 20%; faster needs non-overlapping ranges and a difference over the A/A spread. Other agents and programs use this machine, so no quiet number.
+
+## 2026-12-14 22:09Z
+
+Measured: everix `clean 0074`, 5 interleaved rounds: A median 24.9 s (23.6-37.1), A again 27.1 s (20.1-28.1), B 21.8 s (16.9-32.8), one output hash; ranges overlap, so can't decide, and 10-15 s is not met (read about 11 s, then checks about 10 s). 262 git processes became 208. Filed leftover 2026-12-14-275x.
