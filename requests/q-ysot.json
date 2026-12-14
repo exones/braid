@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-14T20:07:46.506Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-14T20:41:55.788Z",
+      "by": "pm",
+      "text": "live check PASS with gaps: no route or slash command mangled; every leak main has is closed (main doesn't scrub board questions at all). Remaining: file://host before a drive path keeps the host (koyl, new), an unquoted spaced /Users or /mnt path keeps the surname (xp60), ifsi when worktrees sit in home. PM recommends merge now and fold all three into 0159/C (cleanup-request edge cases) · merge PR #557 at 2968a40"
     }
   ]
 }
