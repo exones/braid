@@ -31,6 +31,12 @@
       "at": "2026-12-13T04:23:29.446Z",
       "by": "pm",
       "text": "live check passed (listed tests 2/2 runs clean and the full gate passed under heavy load; hang fails by name in 12 s) · merge PR #561 at 1bf4ba01"
+    },
+    {
+      "event": "met",
+      "at": "2026-12-14T14:26:39.031Z",
+      "by": "board",
+      "text": "PR #561 merged"
     }
   ]
 }
