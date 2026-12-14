@@ -32,11 +32,23 @@ The fixes and the braid workarounds they may retire:
 
 ## Completion
 
-- [ ] Each of the five fixes has a verdict under T3: fixed, still present, or can't decide.
+- [x] Each of the five fixes has a verdict under T3: fixed, still present, or can't decide.
   Proof: report.md has one section per fix with the steps run, the measured result (times, exit, what the session reported) and the verdict.
-- [ ] Each braid workaround the fixes touch has a recommendation: drop, keep or change.
+- [x] Each braid workaround the fixes touch has a recommendation: drop, keep or change.
   Proof: report.md lists each workaround with where it lives (skill section, memory note, code), the recommendation and the evidence it rests on.
-- [ ] The versions actually run are recorded.
+- [x] The versions actually run are recorded.
   Proof: report.md names the Claude Code version each session kind reported.
-- [ ] Problems that remain under T3 are recorded.
+- [x] Problems that remain under T3 are recorded.
   Proof: report.md names the leftovers noted (`braid note`) and any `t3_feedback` sent.
+
+## Plan
+
+Readiness: Claude Code 2.1.346 (`claude --version`), Windows 11, git 2.55.0, BASH_DEFAULT/MAX_TIMEOUT_MS=1800000 (environment of this session), C: 355 GB free; session versions are read from each session's transcript.
+
+1. A throwaway repo in the session scratch folder for the test script; delegated children can only run in this project, so they work in this worktree or their own.
+2. Check 1: delegated children run a 12-minute foreground command, and several rounds of background command + `t3_background_wait`; a script writes its own start/end marks.
+3. Check 2: a delegated child and native Agent subagents start a Monitor and must report after it ends; a resumed subagent keeps its task.
+4. Check 3: parallel Agent subagents in a large shallow clone run Bash at once; waits read from transcript timestamps against `git status` time.
+5. Check 4: delegated worktree children and native worktree subagents finish; time until `git worktree remove` succeeds, several runs.
+6. Check 5: read the request records, thread history and transcripts behind 4s1a and 3x6f: scheduled task or T3/board send.
+7. Write report.md, leftovers and `t3_feedback`; `braid check --changed main` and links; PR.
