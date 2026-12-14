@@ -91,6 +91,7 @@ So the skill gets shorter while the rules get stricter: the code enforces, the p
 - The process and its guarantees stay; this is a text and CLI-ergonomics diet, not a redesign. D0127.1 (merging a PR behind main) stays.
 - Skill changes are the user's to merge (AGENTS.md).
 - Order (the user, fancy-penguin-rucb C, 2026-12-06): after 0132, 0135 and 0134, before 0124.
+- The user, 2026-12-14: they want to go through the skills by hand themselves (not immediately). The planning stage fits around that pass (for example tooling, budget and measurement here, the wording edits theirs) and asks them before splitting the work.
 - The programme rule of 2026-11-22 applies: no new state file or state kind where an existing one carries it; prefer one CLI call that records and checks over prose rules.
 
 ## Questions for the planning stage
@@ -99,7 +100,7 @@ So the skill gets shorter while the rules get stricter: the code enforces, the p
 - How to measure the gain: 0132's Control view (before and after, daily ranges, better/worse/can't decide) on coordinator effective usage and skill bytes read; this is why the braid depends on 0132. Whether the braid-experimenter rules apply.
 - Order: the editing pass first (largest gain, lowest risk), or the review-bloat rules first (they change behaviour, so they need the user's view)?
 - Which CLI additions are needed so prose can go (a context-size flag, commands printing their next step, a `ceremony` command per p0lt), and whether they fit here or in separate braids.
-- How to keep it from growing back: a word budget per skill checked by the gate, or a review rule.
+- How to keep it from growing back. Evidence (idea 2026-12-14-b3ei, Anthropic's multi-agent governance study, 2026-12-09): Claude added a rule in more than 1 in 5 sessions and deleted one in about 1 in 100; a cap or a sunset clause curbed the growth, a review body did not. So prefer a mechanical brake over a review rule: a rule or word budget per skill checked by `braid check` or a test; a new rule names the slip it answers and replaces a rule or carries a review date; a self-observation proposes a CLI refusal or a test before a prose rule.
 
 ## Working at the end
 
