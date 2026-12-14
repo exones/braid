@@ -1,0 +1,23 @@
+{
+  "code": "q-pfln",
+  "item": "0160",
+  "kind": "review",
+  "text": "review PR #565 at 1c497e8",
+  "context": "Project braid (the braid CLI and skills). 0160 is a fast-lane check, not a code change: under T3, on Claude Code 2.1.346, it tested five Claude Code fixes (2.1.339 to 2.1.346) that might retire braid workarounds, and wrote the verdicts to the braid's report.md. Nothing is dropped in this item. Results: long commands and Monitor in subagents fixed; parallel subagents' Bash on a slow git status can't decide; delegated worktrees can still be held just after the result (removal retry stays); scheduled-task duplicates can't decide (braid's duplicate wakes were board sends). Recommendation: drop no workaround. One new T3 problem (a lost child report) is a leftover with t3_feedback sent. The PR changes only the braid folder; review passed after one fix round; CI green on Ubuntu and Windows. The merge into main is the user's; it unblocks the user's decisions on which workarounds to retire later.",
+  "words": "lucky table",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aa41e0b7a-09f5-4cad-99e8-e06cd9e49aa3%3Adelegate-task%3Ad88bfddc-8df5-464f-955b-820402057660",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:565",
+  "pr": 565,
+  "head": "1c497e80d930b8b71f8ea24b56563578e71cd902",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-14T16:10:23.859Z",
+      "by": "coordinator"
+    }
+  ]
+}
