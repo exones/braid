@@ -4,7 +4,7 @@ Found: One worktree check of everix `clean 0074` (base 1c5f2c5c) ran about 29 gi
 
 ## 2026-12-14 21:22Z
 
-Decided: Cut only what an earlier check of the same worktree already answers: the status uses `--ignore-submodules=dirty` (reached only after every initialised submodule, nested too, was found clean; the recorded commit is still compared), and the `rev-list HEAD --not --remotes` of a moved submodule pointer goes (its walk of HEAD, branches and tags already passed). Not changed: `--yes` still checks one worktree after another, and the checks still start after the read.
+Decided: (withdrawn after review, see the Fixed entry below; neither cut was kept) Cut the worktree status's walk of the submodules (`--ignore-submodules=dirty`) and the `rev-list HEAD --not --remotes` of a moved pointer, as answered by the submodule checks. They are not: those ran earlier, and a commit can land in between.
 
 ## 2026-12-14 21:22Z
 
@@ -13,3 +13,7 @@ Plan: everix `clean 0074` dry runs only (HEAD 1373f6aea1, 112 worktrees, 9 of 00
 ## 2026-12-14 22:09Z
 
 Measured: everix `clean 0074`, 5 interleaved rounds: A median 24.9 s (23.6-37.1), A again 27.1 s (20.1-28.1), B 21.8 s (16.9-32.8), one output hash; ranges overlap, so can't decide, and 10-15 s is not met (read about 11 s, then checks about 10 s). 262 git processes became 208. Filed leftover 2026-12-14-275x.
+
+## 2026-12-14 22:33Z
+
+Fixed: Review of af208231 showed `clean --yes` could remove an unpushed submodule commit the base keeps: a commit made after that submodule was checked and before the worktree's own status. With `dirty` and the second remote check restored, a variant still loses it (the commit also recorded by a commit in the worktree, plus a new file in the submodule: only `--ignore-submodules=none` shows it). Both cuts reverted; `remove-worktree.ts` equals the base. Measured: the two new race tests fail 2/2 at af208231, 1/2 with only the remote check restored, 0/2 on the base code.

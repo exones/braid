@@ -21,7 +21,7 @@ by command (n, summed s, child?)
    1     0.1 remote get-url origin
    1     0.1 for-each-ref --format=%(refname) %(objectname) refs/heads/braid-requests origin/X
 
-Branch build, one clean 0074 dry run, load higher (not like for like for durations; counts are):
+Dropped change (72b4ff3b, not kept), one clean 0074 dry run, load higher (not like for like for durations; counts are):
 processes 208 (children of another git 0); span 43.3 s; summed 40.6 s
 
 by command (n, summed s, child?)

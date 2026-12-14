@@ -140,6 +140,12 @@ function submoduleUnsafe(dir: string, name: string): string | null {
 /** Whether a porcelain entry is a plain modification (` M`, `M `, `MM`); a merge conflict (`U` either side, `AA`, `DD`) is not. */
 export const plainChange = (entry: string): boolean => /^( M|M |MM) /.test(entry);
 
+/** Whether the commit checked out in the repository at `dir` is on one of its remote-tracking refs. */
+function onRemote(dir: string): boolean {
+  const r = git(dir, ["rev-list", "-n", "1", "HEAD", "--not", "--remotes"]);
+  return r.status === 0 && r.stdout.trim() === "";
+}
+
 /**
  * The entries of `git status --porcelain -z` that are work: an untracked file or folder under the root `temp/` (the gate's scratch) or an
  * untracked empty file is disposable and left out; a changed tracked file, or any other untracked one, stays.
@@ -193,15 +199,13 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
       return why;
     }
   }
-  // `dirty`, not `none`: every initialised submodule's own changes and untracked files were just checked above (nested ones too), so git need not walk
-  // them all again (0159/I). Its recorded commit is still compared, and a moved pointer still shows.
-  const status = git(path, ["status", "--porcelain", "-z", "--ignore-submodules=dirty"]);
+  const status = git(path, ["status", "--porcelain", "-z", "--ignore-submodules=none"]);
   if (status.status !== 0) {
     return `its worktree can't be read (${first(status)})`;
   }
-  // The submodules above are clean and their HEAD on a remote, so a changed one is its pointer: the superproject records another commit than the one checked
-  // out. That commit stays on the remote, so it holds no work and doesn't count as a change.
-  const changes = realChanges(path, status.stdout).filter((l) => !(plainChange(l) && subs.includes(l.slice(3))));
+  // The submodules above are clean, so a changed one is its pointer: the superproject records another commit than the one checked out. A pointer
+  // that moved to a commit a remote has holds no work (the commit stays there), so it doesn't count as a change.
+  const changes = realChanges(path, status.stdout).filter((l) => !(plainChange(l) && subs.includes(l.slice(3)) && onRemote(join(path, l.slice(3)))));
   if (changes.length > 0) {
     const moved = changes.map((l) => l.slice(3)).filter((f) => subs.includes(f));
     return moved.length > 0 ? `the submodule pointer of ${moved[0]} changed and is not committed` : "its worktree has uncommitted changes or untracked files";

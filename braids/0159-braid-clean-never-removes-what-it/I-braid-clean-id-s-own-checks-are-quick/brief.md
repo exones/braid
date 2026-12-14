@@ -60,5 +60,5 @@ Expected size: about 150 lines in 3 files.
 ## Plan
 
 1. Trace every `git` process of an everix `clean 0074` dry run (`GIT_TRACE2_EVENT`) with the base build (1c5f2c5c): counts and durations per command and worktree.
-2. Cut only what another check already answers: the worktree status recursing into submodules checked just before (`--ignore-submodules=dirty`), and the second HEAD-on-remote walk of a moved submodule pointer.
+2. Cut only what another check already answers. Both candidates were dropped after review: they can lose work written between two reads.
 3. Tests for the cases these rely on; then time `clean 0074`, base and branch alternated with an A/A pair, 5 rounds, and compare outputs.
