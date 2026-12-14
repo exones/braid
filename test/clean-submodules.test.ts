@@ -8,7 +8,9 @@ import { cleanCommand, git, gone, load, repo, src, startCommand } from "./suppor
 // `braid clean` on worktrees with checked-out submodules: removed once nothing would be lost, kept with a line naming the submodule otherwise.
 // Fixture repositories only, in the scratch folder; local submodules need protocol.file.allow=always.
 
-const { failRemovalForTest, removeWorktree, plainChange } = (await load("../../dist/braids/remove-worktree.js")) as {
+const { spyOnGit } = (await load("../../dist/braids/gitio.js")) as { spyOnGit: (observer: ((args: readonly string[]) => void) | undefined) => void };
+const { failRemovalForTest, removeWorktree, plainChange, worktreeKept } = (await load("../../dist/braids/remove-worktree.js")) as {
+  worktreeKept: (root: string, path: string) => string | null;
   plainChange: (entry: string) => boolean;
   failRemovalForTest: (hook: ((path: string) => boolean) | undefined) => void;
   removeWorktree: (root: string, path: string) => { removed: boolean; why?: string };
@@ -105,6 +107,14 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     make: (a) => {
       writeFileSync(join(a, "lib", "nested", "nested.txt"), "changed");
       return () => git(join(a, "lib", "nested"), "checkout", "--", "nested.txt");
+    },
+    line: /submodule lib\/nested has uncommitted changes or untracked files/,
+  },
+  {
+    name: "an untracked file in a nested submodule",
+    make: (a) => {
+      writeFileSync(join(a, "lib", "nested", "new.txt"), "x");
+      return () => rmSync(join(a, "lib", "nested", "new.txt"));
     },
     line: /submodule lib\/nested has uncommitted changes or untracked files/,
   },
@@ -234,6 +244,49 @@ test("clean keeps a worktree with submodules while anything in it would be lost,
       git(join(a, "lib"), "stash", "drop", "-q");
     } finally {
       git(join(a, "lib"), "update-ref", "-d", "refs/remotes/origin/pushed");
+      git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
+    }
+  });
+
+  // The checks are not one instant: the submodules are read first, the worktree's own status after them. What lands in between must still keep the folder.
+  const afterTheSubmoduleChecks = (land: () => void): string | null => {
+    let landed = false;
+    spyOnGit((args) => {
+      if (!landed && args[0] === "status" && args.includes("-z")) {
+        landed = true;
+        land();
+      }
+    });
+    try {
+      return worktreeKept(root, a);
+    } finally {
+      spyOnGit(undefined);
+      assert.ok(landed, "the worktree's own status was asked");
+    }
+  };
+  const commitInLib = () => git(join(a, "lib"), ...who, "commit", "-q", "--allow-empty", "-m", "made during the check");
+
+  await t.test("a submodule commit made after its check keeps the worktree", () => {
+    try {
+      assert.equal(afterTheSubmoduleChecks(commitInLib), "the submodule pointer of lib changed and is not committed");
+    } finally {
+      git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
+    }
+  });
+
+  // Why the worktree's status walks the submodules once more (`--ignore-submodules=none`): with the new commit recorded here too, only the file shows.
+  await t.test("a submodule commit recorded by the worktree and a new file, both after its check, keep it", () => {
+    try {
+      const why = afterTheSubmoduleChecks(() => {
+        commitInLib();
+        git(a, ...who, "commit", "-q", "-m", "record lib", "lib");
+        writeFileSync(join(a, "lib", "new.txt"), "x");
+      });
+      assert.equal(why, "the submodule pointer of lib changed and is not committed");
+    } finally {
+      rmSync(join(a, "lib", "new.txt"), { force: true });
+      git(a, "reset", "-q", "--soft", "HEAD~1");
+      git(a, "reset", "-q", "HEAD", "--", "lib");
       git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
     }
   });

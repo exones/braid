@@ -42,17 +42,23 @@ Expected size: about 150 lines in 3 files.
 
 ## Completion
 
-- [ ] report.md explains where a one-item run's check time goes.
+- [x] report.md explains where a one-item run's check time goes.
   Proof: per check and per git command, counts and durations from an everix `clean 0074` dry run (or another named finished item with worktrees), with the progress-line timestamps.
 - [ ] `braid clean <id>`'s checks take less time, or report.md says why simple changes can't, with a leftover.
   Proof: like-for-like timings of `braid clean <id>` (dry run) on everix, 0159/H's merge and this branch alternated, an A/A pair first, at least 3 runs each, median and spread, load and cache state noted, a readiness table first; the verdict faster, slower or can't decide. If not near 10–15 s, the leftover's handle and what is left (which check, how long).
-- [ ] It keeps and removes exactly what it did before.
+- [x] It keeps and removes exactly what it did before.
   Proof: the everix dry-run outputs of the base build and this branch for the item, diff empty apart from timings; the item-vs-whole fixture test passes; a test per check changed that it still keeps the folder on its known bad case (dirty, unpushed, stash, local tag, submodule, held by another thread).
-- [ ] No silent stretch over about 5 s in `braid clean <id>`.
+- [x] No silent stretch over about 5 s in `braid clean <id>`.
   Proof: progress-line timestamps from the everix runs.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Trace every `git` process of an everix `clean 0074` dry run (`GIT_TRACE2_EVENT`) with the base build (1c5f2c5c): counts and durations per command and worktree.
+2. Cut only what another check already answers. Both candidates were dropped after review: they can lose work written between two reads.
+3. Tests for the cases these rely on; then time `clean 0074`, base and branch alternated with an A/A pair, 5 rounds, and compare outputs.

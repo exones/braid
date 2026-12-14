@@ -1,0 +1,5 @@
+The nine checks of clean 0074 alone through CheckPool (run/pool.mjs), base (A) and the dropped change 72b4ff3b (B) alternated, seconds, CPU load % read before each:
+size 1:  A 31.7(76) 29.7(79) 27.4(23) 36.6(83) 30.7(27) | B 31.8(62) 24.6(34) 26.0(19) 21.9(9) 27.4(23)
+size 12: A 7.6(10) 11.7(59) 9.3(77) 14.4(42) 15.9(42)   | B 17.4(45) 9.3(28) 14.2(25) 13.5(86) 14.0(32)
+Every run: 9 answered, 0 kept.
+git status of one worktree (run/st.mjs, 3 worktrees x 4 alternated, load 88): --ignore-submodules=none median 0.84 s (0.45-2.30), dirty median 0.24 s (0.20-0.56), same output.
