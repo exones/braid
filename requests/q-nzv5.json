@@ -1,0 +1,21 @@
+{
+  "code": "q-nzv5",
+  "item": "0159",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Daily hand-off at b38c58a on the 0159 braid branch (2026-12-14T1656Z-daily.md); a fresh session is needed, which launches 0159/H first.",
+  "words": "grumpy cactus",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-14T16:57:14.275Z",
+      "by": "coordinator"
+    }
+  ]
+}
