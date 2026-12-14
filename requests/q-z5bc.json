@@ -1,0 +1,27 @@
+{
+  "code": "q-z5bc",
+  "item": "0159/H",
+  "kind": "question",
+  "text": "Merge 0159/H with its few-seconds box open?",
+  "context": "Project braid, programme run by the PM. Braid 0159 (braid clean never removes what it shouldn't, and is fast in a big project), strand 0159/H (braid clean <id> is fast and safe for a finished item), PR #566 into the braid branch.\nH was added (2026-12-14) to bring `braid clean <id>` down to a few seconds in the big project. It removed the per-record T3 calls for other braids (66 extra thread show calls were the cause of T3 timeouts that kept everything), cut a submodule check from 5 to 3 git processes, and runs up to 12 checks at once for a one-item run. Measured on the big project, 5 interleaved runs each on a loaded machine: median 59 s against 105 s for the base; the ranges overlap, so the verdict is \"can't decide\". No quiet-machine timing. Keep/remove decisions were byte-identical to the base wherever T3 answered.\nWhat is left: the remaining T3 command-line calls (0088/B) and the never-lose-work checks, about 23 s of a 41 s run at about 23 git processes per worktree.\nThe independent review found no safety defect; its blocking findings are report text (being fixed now) and this box. CI green. The same question for 0159/F was answered \"merge, box stays open as an unmet target\". Changing Completion boxes is the PM's call. The answer decides whether H goes on to merge, gets a follow-up strand, or waits.",
+  "options": [
+    "Merge, box stays open",
+    "Another strand for the checks",
+    "Hold H"
+  ],
+  "words": "tidy cloud",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-14T20:38:37.705Z",
+      "by": "coordinator"
+    }
+  ]
+}
