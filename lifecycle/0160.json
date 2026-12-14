@@ -1,0 +1,11 @@
+{
+  "id": "0160",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-14T14:59:08.773Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aa41e0b7a-09f5-4cad-99e8-e06cd9e49aa3%3Adelegate-task%3Ad88bfddc-8df5-464f-955b-820402057660",
+      "branch": "braid/0160-claude-code-2-1-346-s-fixes-are-checked"
+    }
+  ]
+}
