@@ -109,6 +109,14 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     line: /submodule lib\/nested has uncommitted changes or untracked files/,
   },
   {
+    name: "an untracked file in a nested submodule",
+    make: (a) => {
+      writeFileSync(join(a, "lib", "nested", "new.txt"), "x");
+      return () => rmSync(join(a, "lib", "nested", "new.txt"));
+    },
+    line: /submodule lib\/nested has uncommitted changes or untracked files/,
+  },
+  {
     name: "a submodule that can't be read",
     make: (a) => {
       // Windows marks the .git file hidden, which refuses an overwrite: move it aside and put a broken one in its place.
