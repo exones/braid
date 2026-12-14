@@ -209,7 +209,8 @@ export async function readItem(root: string, number: string, command: string, sr
       progress(`asking T3 about ${others.length} old records of other braids, one by one (no thread list over the sign-in)`);
       return [...mine, ...others];
     }
-    const idle = new Set(rows.filter((t) => !working(t)).map((t) => t["threadId"]));
+    // A row that doesn't say which tasks are pending can't be called idle: its `show` is asked.
+    const idle = new Set(rows.filter((t) => Array.isArray(t["pendingBackgroundTasks"]) && !working(t)).map((t) => t["threadId"]));
     return [...mine, ...others.filter((r) => !idle.has(r.thread))];
   };
   const run = src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs);
