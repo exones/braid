@@ -11,7 +11,7 @@ autonomy: free
 
 ## Goal
 
-`braid clean` deletes folders and branches, so it must never remove anything that still holds work or belongs to another thread, and every folder it keeps must say why. It must also be quick in a big project (about 90 worktrees): the whole-project dry run in 10–20 s and `braid clean <id>` in a few seconds, never silent for long. This is group A of the leftover sweep the user chose (request crunchy-button-ml2m, answer A). Read each leftover in full with `braid inbox`; re-check each on main first and say in the report which were already fixed.
+`braid clean` deletes folders and branches, so it must never remove anything that still holds work or belongs to another thread, and every folder it keeps must say why. When a strand or braid finishes, `braid clean <id>` must remove its own worktrees safely and in a few seconds in a big project (about 90 worktrees); the whole-project clean may stay slow (it covers a big surface), but never silent for long (user, 2026-12-14). This is group A of the leftover sweep the user chose (request crunchy-button-ml2m, answer A). Read each leftover in full with `braid inbox`; re-check each on main first and say in the report which were already fixed.
 
 Safety (the leftovers that matter most):
 - 2026-11-26-wap4, 2026-11-26-9ufl, 2026-11-26-kw5d: a record whose folder is the parent's or the coordinator's checkout (an old review record, or `braid review` run for a shared researcher) can be removed when T3 has forgotten the child or the thread is idle. Never remove a folder that is the main checkout, another record's folder, or a worktree T3 lists for any thread; refuse such a record when it is written.
@@ -36,7 +36,7 @@ Speed and feedback:
 - Cleanup-request text stays scrubbed of local paths; 0158 is fixing the scrub at the same time in src/braids/cleanup-request.ts, so merge main often and coordinate through the PM if both touch the same lines.
 - Don't change the skills, AGENTS.md or BRAID.md.
 - Related to 0088 (braid tidies up after itself in T3, on `braid/0088-braid-tidies-up-after-itself-in-t3`): its 0088/B cuts the `t3` calls in `braid clean`; 0159 changes clean's git checks, its keep rules and its per-item read, not how it asks T3. Whichever merges second merges `main` and keeps both; tell the PM if both touch the same lines.
-- Strands: safety first (0159/A–D), then speed (0159/E, F), then the docs strand. 0159/C starts after 0158 is in `main` and merged into the braid branch.
+- Strands: safety first (0159/A–D), then speed (0159/E, F, H), then the docs strand. 0159/C starts after 0158 is in `main` and merged into the braid branch.
 
 ## Completion
 
@@ -46,8 +46,8 @@ Speed and feedback:
   Proof: tests for vwss/u4a8/py2b cases; docs/cli.md says what counts as the same list.
 - [ ] Finished plan-* and pm-* worktrees are swept when safe.
   Proof: fixture test; a live one is kept.
-- [ ] Whole-project dry run in a big project in 10–20 s; `braid clean <id>` in a few seconds; no silent stretch over ~5 s.
-  Proof: timings on the big-project reference (median of 3, machine load noted, main vs this braid alternated), and identical keep/remove decisions to main.
+- [ ] `braid clean <id>` for a finished strand or braid in a few seconds in a big project; no silent stretch over ~5 s in clean, whole-project run included (no time target for the whole run: user, 2026-12-14).
+  Proof: timings on the big-project reference (median of 3, machine load noted, main vs this braid alternated), progress-line timestamps, and identical keep/remove decisions to main.
 - [ ] zdvr and q0iv done.
   Proof: the test and the shared constant.
 
