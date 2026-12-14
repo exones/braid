@@ -155,6 +155,18 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     line: /submodule lib\/nested has a stash/,
   },
   {
+    name: "a stash whose ref is packed (no loose refs/stash file to find)",
+    make: (a) => {
+      const lib = join(a, "lib");
+      writeFileSync(join(lib, "lib.txt"), "stashed");
+      git(lib, ...who, "stash", "-q");
+      git(lib, "pack-refs", "--all");
+      assert.ok(!existsSync(join(git(lib, "rev-parse", "--path-format=absolute", "--git-dir").trim(), "refs", "stash")), "the stash ref is packed");
+      return () => git(lib, "stash", "drop", "-q");
+    },
+    line: /submodule lib has a stash/,
+  },
+  {
     name: "files in a submodule folder that is not initialised",
     make: (a) => {
       // The folder of an uninitialised submodule: git status says nothing of the files in it, and --force would delete them.

@@ -315,8 +315,8 @@ export interface T3Options {
   readonly agents?: string;
   /** The T3 project folder; the main checkout when not given. */
   readonly project?: string;
-  /** The recorded review threads; read from `.braid/reviews.json` of the main checkout when not given. */
-  readonly reviews?: readonly ReviewRecord[];
+  /** The recorded review threads; read from `.braid/reviews.json` of the main checkout when not given. A promise is awaited beside T3's thread list. */
+  readonly reviews?: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>;
   /** The clock for the checker cap; now when not given. */
   readonly now?: Date;
   /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
@@ -395,9 +395,9 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date, prs?: PrChecks): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, prs?: PrChecks): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
-  const listed = await run(root, ["thread", "list", "--project", project, "--json"]);
+  const [listed, reviews] = await Promise.all([run(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
     return down(callFailure("T3", "t3", listed.error));
   }
