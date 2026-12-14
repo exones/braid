@@ -37,3 +37,7 @@ Measured: a 720 s foreground command with an explicit 1500000 ms timeout finishe
 ## 2026-12-14 15:22Z
 
 Measured: background command + t3_background_wait woke a delegated child 4 of 4 rounds (60, 90, 180, 660 s; 4-8 s after the command ended; exit 0, no lost or repeated wake) on 2.1.346.
+
+## 2026-12-14 16:04Z
+
+Measured: check 3 re-run (review 1), 60,000 empty folders: git status 9.5-11 s warm, 15.5-33 s while timed in a loop during the run; three parallel subagents' Bash calls 1.4-10.3 s, none as long as a git status. The first run's 10-13 s first-call waits stay unexplained (no folders had just been made before it, so my cold-cache reason was wrong). Decided: check 3 is can't decide.
