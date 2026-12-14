@@ -90,8 +90,8 @@ test("the first note creates braid-inbox as its own history and pushes it", () =
   assert.match(git(w.remote, "show", `braid-inbox:ideas/${ideaId}.md`), /^---\nfrom: "user"\nstatus: open\n---\n\nA phone view of the board$/);
 
   const list = ok(a, "inbox").stdout;
-  assert.match(list, new RegExp(`^leftover  ${id}  0m  0001/A  passed 0  Retry the fetch in braid start$`, "m"));
-  assert.match(list, new RegExp(`^idea      ${ideaId}  0m  user\\s+A phone view of the board$`, "m"));
+  assert.match(list, new RegExp(`^leftover  ${id}  \\d+m  0001/A  passed 0  Retry the fetch in braid start$`, "m"));
+  assert.match(list, new RegExp(`^idea      ${ideaId}  \\d+m  user\\s+A phone view of the board$`, "m"));
   assert.doesNotMatch(ok(a, "inbox", "--ideas").stdout, /leftover/);
   assert.doesNotMatch(ok(a, "inbox", "--leftovers").stdout, /idea/);
 

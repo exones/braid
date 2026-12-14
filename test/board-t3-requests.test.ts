@@ -302,3 +302,9 @@ test("the banner and the Needs You lane read one count and agree on a mixed set"
   assert.match(app, /needsYou=\{needsYouCount\(board\.braids\)\}/, "the banner reads needsYouCount");
   assert.match(app, /lane === "Waiting" \? needsYouCount\(data\.braids\)/, "the lane's count reads needsYouCount");
 });
+
+test("a T3 question's text goes public without any local path in it (0158)", () => {
+  const t3 = t3With(waiting("t-q", "0001/A", 1, [{ id: "r1", text: "Delete C:\\Users\\ann lee\\work\\proj\\x? Or 'D:\\My Stuff\\p' ?" }]));
+  const [r] = T3R.wantedOf(t3, [card("0001", "In Progress", [card("0001/A")])], [], NOW);
+  assert.ok(r !== undefined && !/Users|ann|lee|Stuff/.test(r.text), r?.text);
+});

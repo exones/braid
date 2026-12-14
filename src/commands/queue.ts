@@ -6,6 +6,7 @@ import { threadShort } from "../braids/logs.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
 import { etaAt, hostThread, itemId, pmOfBraid, threadOf, type RequestOptions } from "./requests.js";
+import { localPrefixes, scrub } from "../braids/cleanup-request.js";
 
 const USAGE = 'usage: braid queue <number> "<what it waits for>" --for pm [--until <iso|16:30|2h>] --thread <id> | braid queue <number> --lift [--by pm|coordinator] | braid queue';
 
@@ -84,7 +85,7 @@ export function queueCommand(root: string, args: readonly string[], opts: Reques
     throw new UsageError("braid queue needs --thread <your thread id> (the coordinator's): the PM's go and the board's reminder name it; nothing opened");
   }
   const pm = pmOfBraid(root, number);
-  const opened = openRequest(root, { id: number, kind: "question", text, at: now.toISOString(), thread, to: "self", doneWhen: until === null ? QUEUE_OPEN : `time:${until}`, queue: { for: "pm", until }, ...(pm === null ? {} : { pm }) });
+  const opened = openRequest(root, { id: number, kind: "question", text: scrub(text, localPrefixes(root, [])), at: now.toISOString(), thread, to: "self", doneWhen: until === null ? QUEUE_OPEN : `time:${until}`, queue: { for: "pm", until }, ...(pm === null ? {} : { pm }) });
   const replaced = opened.replaced.length === 0 ? "" : `Replaced ${opened.replaced.join(", ")}.\n`;
   const noPm = pm === null ? "warning: the brief names no PM (PM-run (thread <id>)), so a passed until time reminds the programme's PM, if any\n" : "";
   return `Queued ${number} for the PM's go${until === null ? "" : ` until ${stamp(until)}`} (${opened.handle}).\n${replaced}${noPm}${warned(opened.warning)}`;

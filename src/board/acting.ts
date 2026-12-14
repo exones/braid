@@ -7,10 +7,10 @@
 //   - every change happens under the file's lock (src/braids/state.ts `locked`), so two boards started together can't both win;
 //   - a board that stops removes its leases.
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { braidHome } from "../notify/config.js";
-import { locked } from "../braids/state.js";
+import { locked, renameRetry } from "../braids/state.js";
 import { mainCheckoutOf } from "../braids/worktrees.js";
 
 /** One lease file. */
@@ -147,7 +147,7 @@ export function actingBoard(opts: ActingOptions): ActingBoard {
   const write = (file: string, lease: Lease): void => {
     const tmp = `${file}.${id}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(lease, null, 2)}\n`);
-    renameSync(tmp, file);
+    renameRetry(tmp, file);
   };
   return {
     id,

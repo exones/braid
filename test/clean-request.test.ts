@@ -1,7 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/start-fixtures.ts";
@@ -11,7 +11,7 @@ import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { loadRecord, loadRequests, openRequest }: any = await load("../../dist/braids/requests.js");
-const { folderSize, human, scrub }: any = await load("../../dist/braids/cleanup-request.js");
+const { folderSize, human, scrub, localPrefixes, contextOf }: any = await load("../../dist/braids/cleanup-request.js");
 const { recordReview }: any = await load("../../dist/braids/reviews.js");
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -54,7 +54,7 @@ test("a dry run says what it would ask and opens nothing; --yes opens one reques
   assert.equal(scrub("cannot (C:\\Users\\me\\wt\\x) or /home/me/wt/z: busy"), "cannot (x) or z: busy");
   // A home folder with a space, in the other letter case and with the other slash, leaves no fragment.
   const home = "C:\\Users\\John Smith";
-  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: 'wt\\x' is locked");
+  assert.equal(scrub("fatal: 'C:\\Users\\John Smith\\wt\\x' is locked", [home]), "fatal: '<path>' is locked");
   assert.equal(scrub("fatal: c:/users/john smith/wt/x failed", [home]), "fatal: wt/x failed");
   assert.equal(scrub("in /Users/Jane Doe/work/proj/sub: busy", ["/Users/Jane Doe"]), "in work/proj/sub: busy");
   assert.match(out, /\(asked you: [a-z]+-[a-z]+-[a-z0-9]+\)/);
@@ -261,6 +261,46 @@ test("with no kept folder of a braid, the request opens on the newest Done braid
   git(root, "worktree", "remove", "--force", t3);
 });
 
+test("scrub leaves no fragment of a path (0158)", () => {
+  const home = "C:\\Users\\John";
+  // A prefix inside a longer folder name is not a match: the whole path goes.
+  for (const text of ["in C:\\Users\\John Smithson\\x: busy", "in C:\\Users\\Johnson\\x: busy"]) {
+    const out = scrub(text, [home]);
+    assert.ok(!/John|Smith|son|Users/.test(out), out);
+    assert.match(out, /: busy$/);
+  }
+  assert.equal(scrub("at C:\\Users\\John\\wt\\x now", [home]), "at wt\\x now");
+  assert.equal(scrub("at c:\\users\\JOHN\\wt now", [home]), "at wt now");
+  // Quoted paths with spaces go whole, in each quote.
+  for (const q of ["'", '"', "`"]) {
+    const out = scrub(`fatal: ${q}D:\\My Stuff\\Secret Dir\\proj${q} is locked`);
+    assert.equal(out, `fatal: ${q}<path>${q} is locked`);
+  }
+  // Unquoted paths with spaces outside any known prefix.
+  const spaced = scrub("cannot remove D:\\Work Files\\Big Client\\proj\\sub: busy");
+  assert.equal(spaced, "cannot remove <path>: busy");
+  assert.ok(!/Work|Client|Big/.test(scrub("cannot remove D:\\Work Files\\proj\\sub failed")));
+  assert.equal(scrub("in /home/ann lee/code/proj/sub: busy", ["/home/ann lee"]), "in code/proj/sub: busy");
+  // After a drive the words after a space may be a name: the lot goes to the next boundary. A POSIX path without quotes ends at white space,
+  // so a spaced one goes whole only when quoted or under a known prefix.
+  assert.equal(scrub("in /home/ann lee: busy"), "in <path> lee: busy");
+  assert.equal(scrub("in '/home/ann lee': busy"), "in '<path>': busy");
+  assert.equal(scrub("in /home/ann lee: busy", ["/home/ann lee"]), "in <path>: busy");
+  assert.equal(scrub("C:\\Users\\ann lee failed"), "<path>");
+  assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path>");
+  // A URL is no path.
+  assert.equal(scrub("fetch https://github.com/a/b.git failed"), "fetch https://github.com/a/b.git failed");
+  assert.ok(!/ann|lee/.test(scrub("in '/home/ann lee/code/proj': busy")));
+  // UNC, ~ and POSIX paths.
+  assert.equal(scrub("on \\\\fileserver\\share\\a\\b\\c: busy"), "on c: busy");
+  assert.ok(!/fileserver|share/.test(scrub("on \\\\fileserver\\share: busy")));
+  assert.equal(scrub("in ~/work/proj/sub: busy"), "in sub: busy");
+  assert.ok(!/ann/.test(scrub("in ~/ann: busy")));
+  assert.equal(scrub("in /var/lib/x/y: busy"), "in /var/lib/x/y: busy");
+  // Text that holds no path stays as it is.
+  assert.equal(scrub("it has 3/4 left and can't be removed"), "it has 3/4 left and can't be removed");
+});
+
 test("braid clean <id> --yes cleans only that item: another finished item's worktree stays, and the project's cleanup request is left alone", async () => {
   const { root, env, prs, a, b } = await finished();
   writeFileSync(join(a, "scratch.txt"), "x");
@@ -270,4 +310,57 @@ test("braid clean <id> --yes cleans only that item: another finished item's work
   assert.ok(existsSync(a), "the other item's worktree is not looked at");
   assert.equal(existsSync(b), false);
   assert.deepEqual(open(root), []);
+});
+
+test("scrub leaves routes and slash commands, and drops paths under machine roots (0158)", () => {
+  for (const text of [
+    "Should GET /apples/grapes return 404 for an unknown id?",
+    "See /api/v1/apples/grapes for details",
+    "Run /clear now?",
+    "GET /users/42 and/or 3/4 of https://example.com/home/ann/x",
+  ]) {
+    assert.equal(scrub(text), text);
+  }
+  const roots = ["/home/", "/Users/", "/root/", "/mnt/c/Users/", "/media/", "/Volumes/", "/tmp/", "/var/folders/", "/private/var/", "/run/user/", "/c/Users/", "/z/"];
+  for (const root of roots) {
+    const out = scrub(`fatal: ${root}annlee/wt is locked`);
+    assert.ok(!out.includes("annlee/") && !out.includes(root), out);
+    assert.match(out, / is locked$/);
+  }
+  for (const path of ["C:\\Users\\annlee", "C:/Users/annlee", "/c/Users/annlee", "\\\\annlee\\share", "//annlee/share/x", "~/annlee", "file:///home/annlee"]) {
+    assert.ok(!scrub(`at ${path}: busy`).includes("annlee"), scrub(`at ${path}: busy`));
+  }
+});
+
+test("scrub with the prefixes the real caller builds keeps no piece of a user name (0158)", () => {
+  // A worktree directly in the home folder: the folders' parents include the folder that holds the home folders.
+  const home = homedir();
+  const prefixes = localPrefixes(join(home, "repo"), [join(home, "wt")]);
+  assert.ok(prefixes.includes(dirname(home)));
+  const sibling = join(dirname(home), "Zed Qworp", "x");
+  for (const path of [sibling, sibling.replace(/\\/g, "/")]) {
+    const text = contextOf([{ path: join(home, "wt"), why: `cannot lock ${path}` }], prefixes);
+    assert.ok(!/Zed|Qworp/.test(text), text);
+    assert.match(text, /cannot lock <path>/);
+  }
+});
+
+test("scrub catches a private path after a colon or a host, and all of a drive or share path (0158)", () => {
+  for (const text of [
+    "buildbox:/home/annlee/repo.git",
+    "error:/home/annlee/wt",
+    "file://localhost/home/annlee/wt",
+    "annlee@buildbox:/home/annlee/wt",
+    "cannot open C:\\Program Files (x86)\\Acme Corp\\x",
+    "cannot open C:\\Users\\Smith, John\\x",
+    "cannot open C:\\Users\\J. Smith\\x",
+    "cannot open 'C:\\Users\\O'Brien\\x' now",
+    "cannot open \\\\srv\\homes\\annlee",
+  ]) {
+    for (const prefixes of [[], ["C:\\Users\\Smith", "C:\\Users"]]) {
+      const out = scrub(text, prefixes);
+      assert.ok(!/annlee\/?(wt|$)|Acme|Corp|x86|John|Smith|Brien/.test(out), `${text} -> ${out}`);
+    }
+  }
+  assert.equal(scrub("(C:\\a b\\c) then stop"), "(<path>) then stop");
 });

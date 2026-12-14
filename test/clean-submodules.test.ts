@@ -187,7 +187,9 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
 ];
 
 // One fixture for the whole story, as each fixture costs several git runs: the kept cases in turn, a failed removal, then the removal.
-test("clean keeps a worktree with submodules while anything in it would be lost, then removes it and leaves other checkouts' submodules alone", async (t) => {
+// The whole story is this one test with its subtests, so the runner's per-test limit counts all of them together: about a dozen `clean` runs over a fixture of several git repositories,
+// minutes on a loaded machine. It gets an hour of its own, not the default 15 minutes of one ordinary test.
+test("clean keeps a worktree with submodules while anything in it would be lost, then removes it and leaves other checkouts' submodules alone", { timeout: 3_600_000 }, async (t) => {
   const { root, env, a, c, prs } = await withSubmodules(true);
   const mainBefore = snapshot(root);
   const otherBefore = snapshot(c);

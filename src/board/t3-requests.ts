@@ -9,6 +9,7 @@ import type { PlanRead } from "./plans.js";
 import type { T3, T3Runner, T3Waiting } from "./t3.js";
 import { safeText, type Waker } from "./wake.js";
 import { braidOfId, pmThreadOf } from "./waits.js";
+import { localPrefixes, scrub } from "../braids/cleanup-request.js";
 import { planOfBraid } from "../braids/sprinters.js";
 
 import { OPEN_IN_T3 } from "./question-list.js";
@@ -45,7 +46,7 @@ const openBraid = (cards: readonly BraidCard[], item: string): boolean => {
 };
 
 /** The requests T3's waiting threads call for now, one per pending prompt, opened at `at`. Pure. */
-export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly PlanRead[] | undefined, at: Date): (NewRequest & { readonly doneWhen: string })[] {
+export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly PlanRead[] | undefined, at: Date, prefixes: readonly string[] = []): (NewRequest & { readonly doneWhen: string })[] {
   if (t3.status.state !== "ok") {
     return [];
   }
@@ -60,7 +61,7 @@ export function wantedOf(t3: T3, cards: readonly BraidCard[], plans: readonly Pl
     const approvals = w.questions === null ? w.pending : w.pending - questions.length;
     return [
       ...(approvals > 0 ? [{ ...base, text: approvalText(w.role, w.questions !== null), doneWhen: t3Done(w.thread) }] : []),
-      ...questions.map((q) => ({ ...base, text: q.text.replace(/\s+/g, " ").trim().slice(0, QUESTION_MAX) || "A question waits for your answer in T3", doneWhen: t3Done(w.thread, q.id) })),
+      ...questions.map((q) => ({ ...base, text: scrub(q.text.replace(/\s+/g, " ").trim(), prefixes).slice(0, QUESTION_MAX) || "A question waits for your answer in T3", doneWhen: t3Done(w.thread, q.id) })),
     ];
   });
 }
@@ -114,7 +115,7 @@ export function t3Requests(t3run: T3Runner): Waker {
       }
     }
     const have = new Set(open.filter((r) => t3Ending(r, good.t3) === null).map((r) => r.doneWhen));
-    for (const want of wantedOf(good.t3, good.board.braids, good.sig.plans, at)) {
+    for (const want of wantedOf(good.t3, good.board.braids, good.sig.plans, at, localPrefixes(root, []))) {
       if (!have.has(want.doneWhen)) {
         await openUniqueAsync(root, want).catch((error: unknown) => warn(`a T3 request of ${want.id} couldn't be opened (${error instanceof Error ? error.message : String(error)}); retrying at each refresh`, `t3 ${want.doneWhen}`));
       }
