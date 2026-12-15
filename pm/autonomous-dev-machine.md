@@ -90,7 +90,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-15T1600Z-before-0162.md` (only that hand-off) and continue from its Next: 0162 approved, its go is given; the rest is held.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-16T0010Z-free-night-0162.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -402,6 +402,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-16 — 0162/F merged into its braid branch (#587, 64d392f) on the user's word. 0162/E PR #588 at 2c04643: re-check clean, CI pending; then 0162/H.
 - 2026-12-16 — 0166 merged into main (#584, bd9f30f) on the user's word and cleaned; installed braid from main bd9f30f (no skills change; board on 7800); main CI on bd9f30f running (2d3f764 green). P69 done; P70 waits for 0162 in main. 0162 merges main before its final PR.
 - 2026-12-16 — The user liked the compact chips and asked about a very long Next on the other project's programme card: it is that PM's front-matter next: used as a log. That PM asked to keep it one line; P70 also clamps Next on the card and braid check --plan warns over ~120 characters (PM decision, cheap). Own next: shortened.
+- 2026-12-16 00:10Z — The user, out for the night: "advance under free autonomy". PM hand-off written (2026-12-16T0010Z-free-night-0162) before the long wait; fresh session.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
 - 2026-12-15 — 0162/B merged into the braid branch (#580, b21ca7e): the plan's queue: list; its writer commits to origin/pm/<slug> only (D0162.3), so the PM pulls before each plan edit (as it does). Older CLIs refuse a plan with queue:, so install the new CLI everywhere before a queue is written. 0162 coordinator reset (hand-off 2140Z-after-B), fresh session sent; next 0162/D. Leftovers ivi8, p67w.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
