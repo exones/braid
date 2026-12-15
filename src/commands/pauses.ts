@@ -7,7 +7,7 @@ import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
 import { threadShort } from "../braids/logs.js";
 import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsAt, openBraids, planHeldOf, planHoldReads, planSaysHeld, releasedIn, type HoldInput } from "../braids/holds.js";
-import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
+import { clearPause, HOLDERS, loadPauses, markResumed, PAUSERS, readablePauses, reasonOf, setPause, takeHoldWarnings, type Holder, type Pause, type Pauser } from "../braids/pauses.js";
 import { readGithub, runGh, type GhRunner } from "../board/github.js";
 import { sendGo, type GoReply } from "../board/holding.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -473,3 +473,69 @@ function noGo(reply: GoReply, text: string): string {
   }
   return text;
 }
+
+const HOLD_USAGE = 'usage: braid hold <number> "<words>" --thread <id> [--waits-for "<what>"] [--by user|pm|coordinator]  (holds a braid: it stops where it is and goes back there on braid release)\n   or: braid hold --programme <slug> "<words>" [--waits-for "<what>"] [--thread <id>] [--by pm|user]  (one hold per open braid of the programme)\n   or: braid hold --all "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository)\n  The words are public on braid-requests: a local path, this machine\'s user or host name, a Tailscale name or an IP address is refused.';
+const RELEASE_USAGE = "usage: braid release <number>  (lifts the braid's hold; a limit pause it covered stays until its resume)\n   or: braid release --programme <slug>  (lifts the holds made for the programme; a braid's own hold stays)\n   or: braid release --all  (Go all: lifts only the holds Hold all made)";
+
+/**
+ * `braid hold` (0162/C): the hold named after the state it moves to. The same records and texts as `braid pause --hold`,
+ * `braid pause --programme <slug> --hold` and `braid pause --all --hold`, with the words as the last argument.
+ */
+export async function holdCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
+  const { positionals, values } = parse("braid hold", args, { thread: { type: "string" }, by: { type: "string" }, "waits-for": { type: "string" }, programme: { type: "string" }, all: { type: "boolean" } });
+  const programme = str(values, "programme");
+  const all = values["all"] === true;
+  const words = positionals.at(-1);
+  if (words === undefined || (programme !== undefined && all) || positionals.length !== (programme !== undefined || all ? 1 : 2)) {
+    throw new UsageError(HOLD_USAGE);
+  }
+  const flags = (["thread", "by", "waits-for"] as const).flatMap((k) => {
+    const v = str(values, k);
+    return v === undefined ? [] : [`--${k}`, v];
+  });
+  if (all) {
+    return pauseAllCommand(root, ["--all", "--hold", words, ...flags], options);
+  }
+  if (programme !== undefined) {
+    return pauseCommand(root, ["--programme", programme, "--hold", words, ...flags], options);
+  }
+  if (str(values, "thread") === undefined) {
+    throw new UsageError(HOLD_USAGE);
+  }
+  return pauseCommand(root, [positionals[0] ?? "", "--hold", words, ...flags], options);
+}
+
+/**
+ * `braid release` (0162/C): lifts a hold and sends the go texts, as `braid resume` does for a hold; the braid goes back where it was
+ * (Queued, Working or Not started). It never resumes a limit pause: that is `braid resume <n> --limit`, or its own resume time.
+ */
+export async function releaseCommand(root: string, args: readonly string[], options: PauseOptions = {}): Promise<string> {
+  const { positionals, values } = parse("braid release", args, { programme: { type: "string" }, all: { type: "boolean" } });
+  const programme = str(values, "programme");
+  const all = values["all"] === true;
+  if (all) {
+    if (positionals.length !== 0 || programme !== undefined) {
+      throw new UsageError(RELEASE_USAGE);
+    }
+    return resumeAllHoldsCommand(root, ["--all-holds"], options);
+  }
+  if (programme !== undefined) {
+    if (positionals.length !== 0) {
+      throw new UsageError(RELEASE_USAGE);
+    }
+    return resumeHoldCommand(root, ["--programme", programme], options);
+  }
+  if (positionals.length !== 1) {
+    throw new UsageError(RELEASE_USAGE);
+  }
+  const braid = braidOf(root, positionals[0], RELEASE_USAGE);
+  const record = readablePauses(root).find((p) => p.braid === braid);
+  if (record !== undefined && reasonOf(record) === "limit") {
+    markNoChange();
+    return `${braid} is paused for a limit, not held; nothing changed (braid resume ${braid} --limit resumes it)\n`;
+  }
+  return resumeHoldCommand(root, [braid], options);
+}
+
+/** The warnings of this command's hold writes (a record write that stayed on this machine), one line each. */
+export const holdWarnings = (): string => takeHoldWarnings().map((w) => `warning: ${w}\n`).join("");

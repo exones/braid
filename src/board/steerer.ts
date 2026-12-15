@@ -22,6 +22,7 @@ import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { holdsOf, planHeldOf, releasedIn } from "../braids/holds.js";
+import { primeHolds } from "../braids/holdrecord.js";
 import { readPlans } from "./plans.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { recordEventRow } from "../trace/events.js";
@@ -938,6 +939,8 @@ ${c.pause.provider ?? ""}`;
         // a push never stops the pause
       }
     }
+    // The holds of each project, read once without blocking (0162/C): every read of this tick answers from it.
+    await Promise.all(seen.map((s) => primeHolds(s.project.root).catch(() => undefined)));
     const at = now();
     // A project whose hold file is unreadable is left alone this tick (0086/F): nothing there is resumed, released, paused, woken,
     // reminded or nudged, as any braid of it may be held. The next refresh that reads the file goes on as usual.

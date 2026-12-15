@@ -4,7 +4,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -56,7 +56,12 @@ function project(plan = planText()): string {
   return root;
 }
 
-const stored = (root: string): any[] => JSON.parse(readFileSync(pausesFile(root), "utf8"));
+const stored = (root: string): any[] => (existsSync(pausesFile(root)) ? JSON.parse(readFileSync(pausesFile(root), "utf8")) : []);
+/** A braid's hold file on the record branch (0162/C): its events, the last one the hold now. */
+const published = (root: string, braid: string): any => {
+  const r = spawnSync("git", ["show", `braid-requests:holds/${braid}.json`], { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? JSON.parse(r.stdout) : null;
+};
 const byBraid = (root: string) => new Map(loadPauses(root).pauses.map((p: any) => [p.braid, p]));
 
 // ---- The older reader: `valid()` and `PAUSERS` as braid shipped them before 0086/C (src/braids/pauses.ts at 29a07573), verbatim but for types.
@@ -92,10 +97,12 @@ test("a braid's hold records its words, who, since and what it waits for; --by u
   const root = project();
   const out = pauseCommand(root, ["0062", "--hold", "  my own   hold ", "--thread", CO, "--by", "user", "--waits-for", "the user's go"], { now: NOW });
   assert.match(out, /^0062 held: Held/);
-  const [r] = stored(root);
+  // The hold is a record on braid-requests (0162/C), not in .braid/pauses.json.
+  assert.equal(stored(root).length, 0);
+  const r = published(root, "0062").events.at(-1).hold;
   assert.deepEqual(
     { words: r.words, who: r.who, by: r.by, waitsFor: r.waitsFor, at: r.at, reason: r.reason, programme: r.programme },
-    { words: "my own hold", who: "user", by: "coordinator", waitsFor: "the user's go", at: NOW.toISOString(), reason: "hold", programme: undefined },
+    { words: "my own hold", who: "user", by: "coordinator", waitsFor: "the user's go", at: NOW.toISOString(), reason: undefined, programme: undefined },
   );
   assert.throws(() => pauseCommand(root, ["0062", "--hold", "x", "--thread", CO, "--by", "board"]), /--by is user, pm, coordinator; got: board/);
   assert.throws(() => pauseCommand(root, ["0062", "--provider", "claude", "--thread", CO, "--waits-for", "x"]), /--waits-for goes with --hold/);
@@ -155,21 +162,25 @@ test("a plain braid resume names a hold that only the plan sets", () => {
   assert.match(resumeCommand(root, ["--programme", "p"]), /cleared the holds of 0061, 0062; a braid's own hold stays\. Its plan still says held/);
 });
 
-test("older readers: today's records and the new shape read as holds by the new reader and by the old valid()", () => {
+test("older readers: a hold in .braid/pauses.json from before 0162/C reads as a hold, and stays there until released", () => {
   const root = project();
-  pauseCommand(root, ["--programme", "p", "--hold", "freeze", "--waits-for", "the T3 restart", "--by", "user"], { now: NOW });
   pauseCommand(root, ["0062", "--hold", "own", "--thread", CO, "--by", "user", "--waits-for", "x"], { now: NOW });
   const older = { braid: "0063", reason: "hold", words: "older", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: CO, by: "pm", at: NOW.toISOString() };
-  writeFileSync(pausesFile(root), JSON.stringify([...stored(root), older]));
-  const records = stored(root);
-  assert.equal(records.length, 3);
-  for (const r of records) {
-    assert.ok(oldValid(r), `the old valid() keeps ${r.braid}: unknown keys are ignored and by is ${r.by}`);
-    assert.equal(r.reason, "hold");
+  const today = { ...older, braid: "0061", words: "today's shape", who: "user", waitsFor: "the go", programme: "p" };
+  writeFileSync(pausesFile(root), JSON.stringify([today, older]));
+  for (const r of stored(root)) {
+    assert.ok(oldValid(r), `the old valid() keeps ${r.braid}`);
   }
   const read = readPausesFile(pausesFile(root));
   assert.equal(read.note, null, "the new reader leaves none out");
-  assert.deepEqual(read.pauses.map((p: any) => p.who ?? null), ["user", "user", null]);
+  const all = byBraid(root) as Map<string, any>;
+  assert.deepEqual([...all.keys()].sort(), ["0061", "0062", "0063"], "the older holds and the published one, in one view");
+  assert.deepEqual([all.get("0061").words, all.get("0061").who, all.get("0063").who ?? null, all.get("0062").words], ["today's shape", "user", null, "own"]);
+  assert.equal(published(root, "0061"), null, "an older hold's words are not published");
+  // Releasing it clears it from the file, and nothing is published.
+  assert.equal(goBraid(root, "0063")?.words, "older");
+  assert.deepEqual(stored(root).map((p: any) => p.braid), ["0061"]);
+  assert.equal(published(root, "0063"), null);
   // A who this version doesn't know is ignored, not the hold: the record still reads, without it.
   writeFileSync(pausesFile(root), JSON.stringify([{ ...older, who: "robot" }]));
   const robot = readPausesFile(pausesFile(root));

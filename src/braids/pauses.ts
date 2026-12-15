@@ -2,9 +2,16 @@
 // (found from any worktree), one record per braid. `braid pause` and `braid resume` write it, and the running board
 // for provider limits (`by: board`, 0064 and 0074/C: `claimPauses`, `patchPauses`, `clearPause`); the board and `braid status` read it. A missing file is no pauses. A damaged or unreadable one reads as no pauses with a note, for display
 // only: what decides a go text or a release reads `knownPauses` (the answer is then "unknown"), and no write ever overwrites such a file.
+// Holds (0162/C) live on the record branch `braid-requests` (src/braids/holdrecord.ts), so every checkout and machine reads them;
+// what the board did for a hold on this machine (`targets`, `replies`, `stop`, `live`) stays in `.braid/hold-delivery.json`, and a
+// limit pause under a hold stays the braid's record in `.braid/pauses.json`. Every reader and writer here works on one view of the
+// three, one record per braid as before, and each write splits it again. A hold in `.braid/pauses.json` from before the upgrade
+// still reads (marked `local` in memory) and stays there until it is released or replaced: its words never go to the public branch.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { locked, mainCheckout } from "./requests.js";
+import { lockedBranch, writeBranchUnlocked } from "./gitbranch.js";
+import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, type HoldsRead, type PublicHold } from "./holdrecord.js";
+import { locked, mainCheckout, REQUESTS } from "./requests.js";
 import { LockError } from "./state.js";
 
 export const PAUSERS = ["coordinator", "pm", "board"] as const;
@@ -143,6 +150,8 @@ export interface Pause {
   readonly limit?: Pause;
   /** In memory only: a hold read from an older plan's `hold:` / `state: held` (`holdsOf`), with no record the board could act on. */
   readonly fromPlan?: true;
+  /** In memory only: a hold kept in `.braid/pauses.json` from before 0162/C, not on the record branch; it stays there until released. */
+  readonly local?: true;
 }
 
 /** A thread of a braid as the stop names it on the card. */
@@ -254,13 +263,253 @@ export class PausesError extends LockError {
   }
 }
 
-/** The records as stored, for a write over them: refused when anything of the file can't be read, as the write would drop it. */
-function stored(file: string): readonly Pause[] {
-  const { pauses, note } = readPausesFile(file);
-  if (note !== null) {
-    throw new PausesError(note);
+// ---- The view (0162/C): the public holds, this machine's delivery state for them, and `.braid/pauses.json`.
+
+/**
+ * `.braid/hold-delivery.json`: what the board did for each braid's hold on this machine (its targets, replies, stop and live list),
+ * with the run of the hold it was done for (`run`, src/braids/holdrecord.ts). A hold released and held again (from any checkout)
+ * is a new run: what was done for the old one no longer reads, so its targets, replies and stop are never inherited.
+ */
+export function deliveryFile(root: string): string {
+  return join(mainCheckout(root), ".braid", "hold-delivery.json");
+}
+
+type Delivery = Readonly<Record<string, Partial<Pause> & { readonly run?: string }>>;
+
+/** The delivery file; missing or damaged reads as none (it is only what the board did, and the board redoes what is missing). */
+function readDelivery(root: string): Delivery {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(deliveryFile(root), "utf8"));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Delivery) : {};
+  } catch {
+    return {};
   }
-  return pauses;
+}
+
+/** The fields of a hold record that are public (on the record branch) or the view's own: the rest is the board's delivery state. */
+const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan"]);
+
+const deliveryOf = (p: Pause): Partial<Pause> => Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_DELIVERY.has(k))) as Partial<Pause>;
+
+/** A hold from before the upgrade, marked so a write keeps it in `.braid/pauses.json` (its Hold all holder too). */
+const markLocal = (p: Pause): Pause => ({ ...p, local: true, ...(p.heldAll === undefined ? {} : { heldAll: { ...p.heldAll, local: true } }) });
+
+/** A record as `.braid/pauses.json` stores it: without the view's in-memory marks. */
+function unmarked(p: Pause): Pause {
+  const { local: _local, ...rest } = p;
+  return rest.heldAll === undefined ? rest : { ...rest, heldAll: unmarked(rest.heldAll) };
+}
+
+/** This machine's delivery state for a braid's hold, when it was done for the hold's run now. */
+function deliveryFor(delivery: Delivery, read: HoldsRead, braid: string): Partial<Pause> {
+  const d = delivery[braid];
+  if (d === undefined || d.run === undefined || d.run !== read.runs.get(braid)) {
+    return {};
+  }
+  const { run: _run, ...rest } = d;
+  return rest;
+}
+
+/** The view: one record per braid. A public hold carries this machine's delivery state for its run and the braid's limit record under it. */
+function compose(local: readonly Pause[], delivery: Delivery, read: HoldsRead): Pause[] {
+  const pub = read.holds;
+  const out: Pause[] = [];
+  for (const p of local) {
+    const h = pub.get(p.braid);
+    if (h === undefined) {
+      out.push(reasonOf(p) === "hold" ? markLocal(p) : p);
+      continue;
+    }
+    // A public hold wins over a local record of the braid; a limit pause (or one an older hold kept) stays under it.
+    const limit = reasonOf(p) === "limit" ? p : p.limit;
+    out.push({ ...pauseOfPublic(p.braid, h), ...deliveryFor(delivery, read, p.braid), ...(limit === undefined ? {} : { limit }) });
+  }
+  for (const [braid, h] of pub) {
+    if (!local.some((p) => p.braid === braid)) {
+      out.push({ ...pauseOfPublic(braid, h), ...deliveryFor(delivery, read, braid) });
+    }
+  }
+  return out;
+}
+
+interface Parts {
+  readonly local: Pause[];
+  readonly delivery: Record<string, Partial<Pause> & { readonly run?: string }>;
+  readonly pub: Map<string, PublicHold>;
+}
+
+/**
+ * The view split again: limit records and older holds to the file, public holds to the branch, their delivery state to its file,
+ * stamped with the run each hold has after the write (`runAfter`).
+ */
+function decompose(list: readonly Pause[], runAfter: (braid: string) => string | undefined = () => undefined): Parts {
+  const local: Pause[] = [];
+  const delivery: Record<string, Partial<Pause> & { readonly run?: string }> = {};
+  const pub = new Map<string, PublicHold>();
+  for (const p of list) {
+    const h = publicOf(p);
+    if (h === null) {
+      local.push(unmarked(p));
+      continue;
+    }
+    pub.set(p.braid, h);
+    if (p.limit !== undefined) {
+      local.push(unmarked(p.limit));
+    }
+    const d = deliveryOf(p);
+    const run = runAfter(p.braid);
+    if (Object.keys(d).length > 0 && run !== undefined) {
+      delivery[p.braid] = { ...d, run };
+    }
+  }
+  return { local, delivery, pub };
+}
+
+/** The braids whose public hold differs between two readings, with the new one (null: released). */
+function pubChanges(before: ReadonlyMap<string, PublicHold>, after: ReadonlyMap<string, PublicHold>): Map<string, PublicHold | null> {
+  const out = new Map<string, PublicHold | null>();
+  for (const braid of new Set([...before.keys(), ...after.keys()])) {
+    const next = after.get(braid) ?? null;
+    if (!samePublic(before.get(braid) ?? null, next)) {
+      out.set(braid, next);
+    }
+  }
+  return out;
+}
+
+function writeJson(file: string, value: unknown): void {
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  renameSync(tmp, file);
+}
+
+function writeLocal(root: string, parts: Parts, local: readonly Pause[], delivery: Delivery): void {
+  if (JSON.stringify(parts.local) !== JSON.stringify(local)) {
+    writeJson(pausesFile(root), parts.local);
+  }
+  if (JSON.stringify(parts.delivery) !== JSON.stringify(delivery)) {
+    writeJson(deliveryFile(root), parts.delivery);
+  }
+}
+
+/** The public holds as read from the local refs (a Git failure is a note, never "no hold"). */
+const publicHolds = (root: string): HoldsRead => loadPublicHolds(root);
+
+/** The runs after a write: a hold that was there keeps its run; a new one starts its run at the write (`at`). */
+const runsAfter =
+  (before: HoldsRead, after: ReadonlyMap<string, PublicHold>, at: string | null) =>
+  (braid: string): string | undefined =>
+    !after.has(braid) ? undefined : before.holds.has(braid) ? before.runs.get(braid) : (at ?? undefined);
+
+let warnings: string[] = [];
+
+/** The warnings of the hold writes since the last call (a record write that stayed local: offline, a refused push), for a command to print. */
+export function takeHoldWarnings(): string[] {
+  const out = warnings;
+  warnings = [];
+  return out;
+}
+
+type Change<T> = (list: readonly Pause[]) => { readonly next: readonly Pause[] | null; readonly out: T };
+
+/**
+ * One change of the view under the lock: `change` gets the records and returns the new list (null: leave everything alone) and what
+ * to return; `unreadable` answers when `.braid/pauses.json` can't be read (throw `PausesError`, or return what the caller returns).
+ * A change of the local parts only is written under the pauses lock with no fetch (the board's per-tick patches). One that changes a
+ * public hold is made again inside the record's write, holding the record's lock and then the pauses lock, on the branch as fetched:
+ * the hold files get one event each, then the local files are written from the same result.
+ */
+function editView<T>(root: string, change: Change<T>, unreadable: (note: string) => T): T {
+  const file = pausesFile(root);
+  type First = { readonly done: true; readonly out: T } | { readonly done: false };
+  const first = locked<First>(
+    file,
+    () => {
+      const { pauses: local, note } = readPausesFile(file);
+      if (note !== null) {
+        return { done: true, out: unreadable(note) };
+      }
+      const pub = publicHolds(root);
+      if (pub.note !== null) {
+        return { done: true, out: unreadable(pub.note) };
+      }
+      const delivery = readDelivery(root);
+      const r = change(compose(local, delivery, pub));
+      if (r.next === null) {
+        return { done: true, out: r.out };
+      }
+      if (pubChanges(pub.holds, decompose(r.next).pub).size > 0) {
+        return { done: false };
+      }
+      const parts = decompose(r.next, runsAfter(pub, decompose(r.next).pub, null));
+      writeLocal(root, parts, local, delivery);
+      return { done: true, out: r.out };
+    },
+    "the pauses store",
+  );
+  if (first.done) {
+    return first.out;
+  }
+  return lockedBranch(root, REQUESTS, () =>
+    locked(
+      file,
+      () => {
+        let result: { readonly out: T; readonly write: (() => void) | null } | null = null;
+        const at = new Date().toISOString();
+        const w = writeBranchUnlocked(root, REQUESTS, (view) => {
+          const { pauses: local, note } = readPausesFile(file);
+          if (note !== null) {
+            result = { out: unreadable(note), write: null };
+            return { files: new Map(), message: "" };
+          }
+          const pub = viewHolds(view);
+          const delivery = readDelivery(root);
+          const r = change(compose(local, delivery, pub));
+          if (r.next === null) {
+            result = { out: r.out, write: null };
+            return { files: new Map(), message: "" };
+          }
+          const after = decompose(r.next).pub;
+          const changes = pubChanges(pub.holds, after);
+          const parts = decompose(r.next, runsAfter(pub, after, at));
+          const runs = new Map([...after.keys()].flatMap((braid) => {
+            const run = runsAfter(pub, after, at)(braid);
+            return run === undefined ? [] : [[braid, run] as const];
+          }));
+          result = {
+            out: r.out,
+            write: () => {
+              writeLocal(root, parts, local, delivery);
+              noteHolds(root, { holds: parts.pub, runs, note: null });
+            },
+          };
+          const braids = [...changes].map(([braid, h]) => `${braid} ${h === null ? "released" : "held"}`).join(", ");
+          return { files: holdChanges(view, changes, at), message: `docs(record): hold ${braids}` };
+        });
+        if (w.warning !== null) {
+          warnings.push(w.warning);
+        }
+        const r = result as { readonly out: T; readonly write: (() => void) | null } | null;
+        if (r === null) {
+          throw new Error("the hold write ran no change");
+        }
+        r.write?.();
+        return r.out;
+      },
+      "the pauses store",
+    ),
+  );
+}
+
+/** The view, read under the writers' lock; the note when `.braid/pauses.json` can't be read. */
+function readView(root: string, lock: boolean): PausesRead {
+  const file = pausesFile(root);
+  const read = (): PausesRead => {
+    const { pauses, note } = readPausesFile(file);
+    const pub = publicHolds(root);
+    return { pauses: compose(pauses, readDelivery(root), pub), note: note ?? pub.note };
+  };
+  return lock ? locked(file, read, "the pauses store") : read();
 }
 
 export type KnownPauses = { readonly pauses: readonly Pause[]; readonly note: null } | { readonly pauses: null; readonly note: string };
@@ -271,8 +520,7 @@ export type KnownPauses = { readonly pauses: readonly Pause[]; readonly note: nu
  */
 export function knownPauses(root: string): KnownPauses {
   try {
-    const file = pausesFile(root);
-    const { pauses, note } = locked(file, () => readPausesFile(file), "the pauses store");
+    const { pauses, note } = readView(root, true);
     return note === null ? { pauses, note } : { pauses: null, note };
   } catch (error) {
     return { pauses: null, note: error instanceof Error ? error.message : String(error) };
@@ -288,33 +536,21 @@ export function readablePauses(root: string): readonly Pause[] {
   return known.pauses;
 }
 
-function writePauses(file: string, list: readonly Pause[]): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify(list, null, 2)}\n`);
-  renameSync(tmp, file);
-}
+const refuse = (note: string): never => {
+  throw new PausesError(note);
+};
 
 /**
  * Changes the whole list under the lock: `change` gets the records as stored and returns the new list (null: leave the file alone)
- * and what to return. For changes of several records at once (`holdProgramme`, `goProgramme`).
+ * and what to return. For changes of several records at once (`holdProgramme`, `goProgramme`). A damaged file is left as it is (`PausesError`).
  */
-export function editPauses<T>(root: string, change: (list: readonly Pause[]) => { readonly next: readonly Pause[] | null; readonly out: T }): T {
-  const file = pausesFile(root);
-  return locked(
-    file,
-    () => {
-      const { next, out } = change(stored(file));
-      if (next !== null) {
-        writePauses(file, next);
-      }
-      return out;
-    },
-    "the pauses store",
-  );
+export function editPauses<T>(root: string, change: Change<T>): T {
+  return editView(root, change, refuse);
 }
 
+/** Every record (the view: limit pauses, the holds, older holds still in the file); a damaged file reads as none with a note. */
 export function loadPauses(root: string): PausesRead {
-  return readPausesFile(pausesFile(root));
+  return readView(root, false);
 }
 
 /** The same pause apart from when it was recorded. */
@@ -327,20 +563,13 @@ function same(a: Pause, b: Pause): boolean {
  * recorded (the file is left alone). A damaged file is left as it is (`PausesError`).
  */
 export function setPause(root: string, pause: Pause): "recorded" | "updated" | "unchanged" {
-  const file = pausesFile(root);
-  return locked(
-    file,
-    () => {
-      const list = stored(file);
-      const old = list.find((p) => p.braid === pause.braid);
-      if (old !== undefined && same(old, pause)) {
-        return "unchanged";
-      }
-      writePauses(file, [...list.filter((p) => p.braid !== pause.braid), pause]);
-      return old === undefined ? "recorded" : "updated";
-    },
-    "the pauses store",
-  );
+  return editPauses(root, (list) => {
+    const old = list.find((p) => p.braid === pause.braid);
+    if (old !== undefined && same(old, pause)) {
+      return { next: null, out: "unchanged" as const };
+    }
+    return { next: [...list.filter((p) => p.braid !== pause.braid), pause], out: old === undefined ? ("recorded" as const) : ("updated" as const) };
+  });
 }
 
 /**
@@ -351,21 +580,13 @@ export function claimPauses(root: string, records: readonly Pause[]): Pause[] {
   if (records.length === 0) {
     return [];
   }
-  const file = pausesFile(root);
-  return locked(
-    file,
-    () => {
-      const { pauses: list, note } = readPausesFile(file);
-      if (note !== null) {
-        return [];
-      }
+  return editView(
+    root,
+    (list) => {
       const added = records.filter((r) => !list.some((p) => p.braid === r.braid));
-      if (added.length > 0) {
-        writePauses(file, [...list, ...added]);
-      }
-      return added;
+      return { next: added.length === 0 ? null : [...list, ...added], out: added };
     },
-    "the pauses store",
+    () => [],
   );
 }
 
@@ -374,14 +595,9 @@ export const byBoard = (p: Pause): boolean => p.by === "board";
 
 /** Changes the board's records of these braids under the lock (`change` gets each and returns the new one); records of others, or not `by: board` (`which`: a hold), stay. Returns the new records. */
 export function patchPauses(root: string, braids: readonly string[], change: (p: Pause) => Pause, which: (p: Pause) => boolean = byBoard): Pause[] {
-  const file = pausesFile(root);
-  return locked(
-    file,
-    () => {
-      const { pauses: list, note } = readPausesFile(file);
-      if (note !== null) {
-        return [];
-      }
+  return editView(
+    root,
+    (list) => {
       const out: Pause[] = [];
       const next = list.map((p) => {
         if (!which(p) || !braids.includes(p.braid)) {
@@ -391,12 +607,9 @@ export function patchPauses(root: string, braids: readonly string[], change: (p:
         out.push(n);
         return n;
       });
-      if (out.length > 0) {
-        writePauses(file, next);
-      }
-      return out;
+      return { next: out.length === 0 ? null : next, out };
     },
-    "the pauses store",
+    () => [],
   );
 }
 
@@ -454,23 +667,17 @@ export function markResumed(root: string, providers: readonly string[], at: Date
 
 /** Changes one braid's limit record of any pauser under the lock (`change` gets it and returns the new one); null when it has none (a hold is never changed). */
 export function patchPause(root: string, braid: string, change: (p: Pause) => Pause): Pause | null {
-  const file = pausesFile(root);
-  return locked(
-    file,
-    () => {
-      const { pauses: list, note } = readPausesFile(file);
-      if (note !== null) {
-        return null;
-      }
+  return editView(
+    root,
+    (list) => {
       const old = list.find((p) => p.braid === braid && reasonOf(p) === "limit");
       if (old === undefined) {
-        return null;
+        return { next: null, out: null };
       }
       const next = change(old);
-      writePauses(file, list.map((p) => (p === old ? next : p)));
-      return next;
+      return { next: list.map((p) => (p === old ? next : p)), out: next };
     },
-    "the pauses store",
+    () => null,
   );
 }
 
@@ -479,24 +686,16 @@ export function patchPause(root: string, braid: string, change: (p: Pause) => Pa
  * it rejects is left alone and null returned: the board and `braid resume --limit` clear a limit pause only, never a hold.
  */
 export function clearPause(root: string, braid: string, only: (p: Pause) => boolean = () => true): Pause | null {
-  const file = pausesFile(root);
-  if (!readPausesFile(file).pauses.some((p) => p.braid === braid && only(p))) {
+  if (!loadPauses(root).pauses.some((p) => p.braid === braid && only(p))) {
     return null;
   }
-  return locked(
-    file,
-    () => {
-      const { pauses: list, note } = readPausesFile(file);
-      if (note !== null) {
-        return null;
-      }
+  return editView(
+    root,
+    (list) => {
       const found = list.find((p) => p.braid === braid) ?? null;
       const old = found !== null && only(found) ? found : null;
-      if (old !== null) {
-        writePauses(file, list.filter((p) => p.braid !== braid));
-      }
-      return old;
+      return { next: old === null ? null : list.filter((p) => p.braid !== braid), out: old };
     },
-    "the pauses store",
+    () => null,
   );
 }
