@@ -1,0 +1,26 @@
+{
+  "code": "q-l0qj",
+  "item": "0162/E",
+  "kind": "decision",
+  "text": "Approve the 0162/E board mockups (six lanes, drag and drop into Queued, phone up/down) before the build",
+  "context": "Project braid, programme run by the PM. Braid 0162 (States and lanes say what moves without you), strand 0162/E (Board UI: six lanes, drag and drop into Queued) is a ui item: the worker made mockups on demo data and stopped; nothing is built until the user approves the design.\nMockups (item branch braid/0162/E-board-ui-six-lanes-drag-and-drop-into at 18130570, folder braids/0162-states-and-lanes-say-what-moves-without/E-board-ui-six-lanes-drag-and-drop-into/mockups/): lanes.html plus four pictures: desktop with all six lanes mid-drag into Queued (blue outline, place bar, toast naming the commit to pm/<slug>); Done opened with the All/Merged/Dropped filter and a dropped card with its why and Undo drop; the buttons, the Drop dialog with a reason, and a refused drop that puts the card back with its reason; the phone with up/down arrows in Queued instead of dragging, Not started with Planned above Backlog, Done with the filter.\nWorker's decisions: a card dragged out of Queued lands in Planned (as the commands do); the Done filter is a view only, not stored.\nThe lanes, their order and meaning, the buttons and drag and drop were decided by the user in the plan; this round is about look and feel.\nThe answer unblocks the 0162/E build, then 0162/G (docs).",
+  "options": [
+    "Approve as shown",
+    "Change something",
+    "Show me the page"
+  ],
+  "words": "windy potato",
+  "by": "coordinator",
+  "thread": "mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T22:30:34.324Z",
+      "by": "coordinator"
+    }
+  ]
+}
