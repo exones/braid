@@ -152,6 +152,15 @@ export function filterQuestions<T extends Groupable>(questions: readonly T[], f:
   );
 }
 
+/**
+ * The one count of the Questions panel (0166/E): the requests the filter accepts, FYIs included. The header, the "x of N" line, the
+ * collapsed rail and the phone's Requests tab all read it, so no two of them can disagree.
+ */
+export const shownCount = <T extends Groupable>(questions: readonly T[], f: QuestionFilter): number => filterQuestions(questions, f).length;
+
+/** The braids a filter names that have no open request among `questions`: the panel says so in a line of its own. */
+export const idleBraids = (questions: readonly { readonly project: string; readonly owner: Owner }[], f: QuestionFilter): string[] => f.braids.filter((b) => !questions.some((q) => braidKey(q) === b));
+
 export interface QuestionGroup<T> {
   /** Stable across reads, for the collapsed state. */
   readonly key: string;

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TaggedQuestion } from "../../src/board/combined.ts";
 import { parseQuestionView, questionViewSearch, type QuestionView } from "../../src/board/filter.ts";
-import { ASKERS, DEFAULT_GROUP, GROUP_BYS, KIND_ORDER, NO_FILTER, braidKey, isFiltered, programmeKey, askerOf, type GroupBy, type QuestionFilter } from "../../src/board/question-list.ts";
+import { ASKERS, DEFAULT_GROUP, GROUP_BYS, KIND_ORDER, NO_FILTER, braidKey, isFiltered, programmeKey, askerOf, idleBraids, type GroupBy, type QuestionFilter } from "../../src/board/question-list.ts";
 import { useRemembered } from "./App.tsx";
 
 /** Fired after the panel writes the address, so the page's other readers of `location.search` read it again. */
@@ -125,9 +125,8 @@ export function Controls({ control, questions, shown }: { control: QuestionContr
   const f = control.view.filter;
   const several = new Set(questions.map((q) => q.project)).size > 1;
   const options = (counts: Map<string, number>, text: (v: string) => string) => [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([value, n]) => ({ value, text: text(value), count: n }));
+  const idle = idleBraids(questions, f);
   const titles = new Map(questions.flatMap((q) => (braidKey(q) === null ? [] : [[braidKey(q) ?? "", `${q.owner.braid ?? ""} ${q.owner.title}`] as const])));
-  // Braids the address names that have no open request: the chip stays, and this says why the list is empty.
-  const idle = f.braids.filter((b) => !titles.has(b));
   const slugOf = (key: string) => (several ? key : key.slice(key.indexOf("/") + 1));
   return (
     <div className="mt-2">

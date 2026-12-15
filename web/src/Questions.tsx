@@ -3,7 +3,7 @@
 // full screen, and the board is the other tab (0084/C).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
-import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, ownerCode, splitQuestions, type QuestionGroup } from "../../src/board/question-list.ts";
+import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, idleBraids, ownerCode, shownCount, splitQuestions, type QuestionGroup } from "../../src/board/question-list.ts";
 import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
@@ -379,7 +379,7 @@ function GroupHeader({ g, level, open, onToggle }: { g: QuestionGroup<TaggedQues
 
 const KIND_HINT: Readonly<Record<string, string>> = { decide: "a choice only you can make", do: "something only you can do", merge: "a PR waits for your merge", [FYI]: "for your information, nothing blocked" };
 
-function List({ a, grouped, decided, filtered, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; decided: readonly TaggedDecided[]; filtered: boolean; clear: () => void }) {
+function List({ a, grouped, decided, filtered, idle, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
   const [decidedOpen, setDecidedOpen] = useState(false);
   const [shown, setShown] = useState(CLOSED_PAGE);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -396,7 +396,8 @@ function List({ a, grouped, decided, filtered, clear }: { a: Answering; grouped:
       {!shut.has(g.key) && (g.children.length > 0 ? g.children.map((c) => section(c, 2)) : <div className={level === 2 ? "ml-2.5" : ""}>{g.items.map((q) => item(q, false))}</div>)}
     </div>
   );
-  const empty = grouped.pinned.length === 0 && grouped.groups.length === 0;
+  // A filter naming a braid with no open request already has its own line (Controls): no second "nothing matches".
+  const empty = grouped.pinned.length === 0 && grouped.groups.length === 0 && !(filtered && idle);
   return (
     <>
       {empty && (
@@ -440,9 +441,9 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
   const grouped = groupQuestions(shown, control.by);
   const a = useAnswering(shown, shownOrder(grouped), refresh);
   const open_ = splitQuestions(questions).ranked;
-  const count = open_.length;
+  const count = shownCount(questions, control.view.filter);
   const escalated = open_.filter((q) => q.rank === "escalated").length;
-  const tip = `${count} open question${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}`;
+  const tip = `${count} request${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}`;
   return (
     <>
       {!open && (
@@ -470,12 +471,12 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
           <div className="flex items-center gap-2 max-md:hidden">
             <span aria-hidden>❓</span>
             <b className="text-[15px]">Questions</b>
-            <span className="text-xs text-slate-500">{shown.length}</span>
+            <span className="text-xs text-slate-500">{count}</span>
             <span className="flex-1" />
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>»</IconButton></span>
           </div>
-          <Controls control={control} questions={questions} shown={shown.length} />
-          <List a={a} grouped={grouped} decided={decided} filtered={isFiltered(control.view.filter)} clear={control.clear} />
+          <Controls control={control} questions={questions} shown={count} />
+          <List a={a} grouped={grouped} decided={decided} filtered={isFiltered(control.view.filter)} idle={idleBraids(questions, control.view.filter).length > 0} clear={control.clear} />
         </aside>
       </div>
     </>
