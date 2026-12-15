@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-15T14:26:54.719Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T14:27:42.649Z",
+      "by": "pm",
+      "text": "The user shaped this design, so the user reviews the plan. PM view: matches the agreed diagram; suggest folding leftovers n6ai and kmi7 into 0162/B."
     }
   ]
 }
