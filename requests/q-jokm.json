@@ -1,0 +1,25 @@
+{
+  "code": "q-jokm",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fast-lane plan for the reported CLI bugs: four sprinters by area (braid log; record-branch pushes under LFS; reviewer PR in the wrong repository; short thread ids)?",
+  "context": "Project: braid. Programme: autonomous-dev-machine.\nWhat: other projects' agents reported CLI bugs, now leftovers. The PM proposes fast-lane fixes (one sprinter, one small PR into main each, the user merges), grouped by code area, at most three at once, beside braid 0162:\n1. braid log: a lone \"-\" becomes an empty bullet instead of reading stdin (1549); --file - stages but does not commit or push (apxz, cause to confirm first).\n2. Record-branch pushes fail in a repository using Git LFS locking (nulz): skip LFS lock checks for braid's own record branches, or retry and say the fix.\n3. Reviewer launch takes a same-numbered PR from the wrong repository (4tc2): resolve the PR in the item's repository everywhere a bare PR number becomes a URL, or refuse when ambiguous.\n4. Short thread ids in braid tables can't be used (qbnw): print full ids, or expand an unambiguous short id in --thread.\nNot fast lane: workers on a linked T3 environment (cy2d) needs a design (a story later); the failed board stop during install (w82o) has no known cause (kept until it recurs); the skill lines for --from pm (parj) are a skills change, which waits for the 0162 skills strand (0162/F) to avoid two skill edits in flight; purging agent-typed requests (vpjy) rewrites the public record branch's history, the user's call.\nAlternative: one braid with these as strands (one final PR for the user to merge, but a coordinator, planning and reviews first).",
+  "options": [
+    "Four sprinters",
+    "One braid, strands",
+    "Fewer, merged sprinters"
+  ],
+  "words": "friendly tiger",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T16:22:04.802Z",
+      "by": "pm"
+    }
+  ]
+}
