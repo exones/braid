@@ -4,7 +4,8 @@
 // check finished), 2 no answer (closed or merged PR, `gh` error, a `ci` check that never reported within 5
 // minutes), 3 still running at the timeout, 4 the PR's head moved away from the one waited on.
 import { runGh, type GhRunner } from "../board/github.js";
-import { UsageError } from "./usage-error.js";
+import { normaliseId, UsageError } from "./usage-error.js";
+import { itemBranch, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
 import { ciChecks } from "./coordinate.js";
 import { parse, str } from "./args.js";
 
@@ -27,7 +28,7 @@ export interface PrWaitResult {
   readonly stdout: string;
 }
 
-const usage = "usage: braid pr wait <number> [--head <sha>] [--timeout <minutes>]  (minutes may be a fraction; default 20)";
+const usage = "usage: braid pr wait <number|PR url> [--item <id>] [--head <sha>] [--timeout <minutes>]  (minutes may be a fraction; default 20)";
 const PASSED = new Set(["SUCCESS", "NEUTRAL", "SKIPPED"]);
 
 interface Rollup {
@@ -46,6 +47,8 @@ interface View {
   readonly state: string;
   readonly headRefOid: string;
   readonly statusCheckRollup: readonly Rollup[] | null;
+  readonly url?: string;
+  readonly headRefName?: string;
 }
 interface Check {
   readonly name: string;
@@ -107,19 +110,21 @@ function viewOf(text: string): View | null {
   if (roll !== null && roll !== undefined && !Array.isArray(roll)) {
     return null;
   }
-  return { state: o.state, headRefOid: o.headRefOid, statusCheckRollup: (roll ?? []).filter((r) => typeof r === "object" && r !== null) };
+  return { state: o.state, headRefOid: o.headRefOid, ...(typeof o.url === "string" ? { url: o.url } : {}), ...(typeof o.headRefName === "string" ? { headRefName: o.headRefName } : {}), statusCheckRollup: (roll ?? []).filter((r) => typeof r === "object" && r !== null) };
 }
 
 const line = (c: Check) => `${c.name}: ${c.shown}${c.url === "" ? "" : ` ${c.url}`}`;
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function prWaitCommand(root: string, args: readonly string[], opts: PrWaitOptions = {}): Promise<PrWaitResult> {
-  const { positionals, values } = parse("braid pr wait", args, { head: { type: "string" }, timeout: { type: "string" } });
-  const m = positionals.length === 1 ? /^#?(\d+)$/.exec(positionals[0] ?? "") : null;
-  if (m === null) {
+  const { positionals, values } = parse("braid pr wait", args, { head: { type: "string" }, timeout: { type: "string" }, item: { type: "string" } });
+  const ref = positionals.length === 1 ? parsePrRef(positionals[0] ?? "") : null;
+  if (ref === null) {
     throw new UsageError(usage);
   }
-  const number = m[1] ?? "";
+  const number = String(ref.number);
+  const itemId = str(values, "item");
+  const expect = itemId === undefined ? null : { id: normaliseId(itemId), branch: await itemBranch(root, itemId) };
   const rawTimeout = str(values, "timeout") ?? String(DEFAULT_MINUTES);
   const minutes = Number(rawTimeout);
   if (!/^\d+(\.\d+)?$/.test(rawTimeout) || !(minutes > 0)) {
@@ -139,12 +144,18 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
   const known = new Set<string>();
   let grewAt = 0;
   for (;;) {
-    const r = run(root, ["pr", "view", number, "--json", "state,headRefOid,statusCheckRollup"]);
+    const r = run(root, ["pr", "view", number, ...repoArgs(ref), "--json", "state,headRefOid,statusCheckRollup" + (expect === null ? "" : ",number,url,headRefName")]);
     if (r.error !== undefined || r.status !== 0) {
       const why = (r.error?.message ?? r.stderr).trim().split("\n")[0] ?? "";
       return { code: 2, stdout: `no answer: gh could not read PR #${number}: ${why}\n` };
     }
     const view = viewOf(r.stdout);
+    if (view !== null && expect !== null) {
+      const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch);
+      if (why !== null) {
+        return { code: 2, stdout: `no answer: ${why}\n` };
+      }
+    }
     if (view === null) {
       return { code: 2, stdout: `no answer: gh gave no usable answer for PR #${number}\n` };
     }

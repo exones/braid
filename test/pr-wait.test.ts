@@ -207,3 +207,10 @@ test("a cancelled check is a failure: exit 1", async () => {
   const w = world([{ statusCheckRollup: [done(NAMES[0]!, "CANCELLED"), done(NAMES[1]!, "SUCCESS")] }]);
   assert.equal((await prWaitCommand(w.root, ["7"], w.opts)).code, 1);
 });
+
+test("a PR URL names its repository in the gh call", async () => {
+  const w = world([{ statusCheckRollup: green }]);
+  const url = await prWaitCommand(w.root, ["https://github.com/o/data/pull/3"], w.opts);
+  assert.equal(url.code, 0);
+  assert.deepEqual(w.calls[0]?.slice(0, 5), ["pr", "view", "3", "--repo", "o/data"]);
+});
