@@ -5,7 +5,7 @@
 // 0162/A: the moves made from any checkout (`braid backlog`, `braid drop`, its undo) are events here too, which win
 // over an older stored status until the brief catches up at its branch's next commit.
 import type { PullRequest } from "../board/github.js";
-import { statusWord, type Status } from "./brief.js";
+import { finished, statusWord, type Status } from "./brief.js";
 import { catBatch } from "./gitio.js";
 import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, writeBranch, type WriteResult } from "./gitbranch.js";
 import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
@@ -234,7 +234,8 @@ export function goalMerged(pr: PullRequest | null, strands: readonly { readonly 
     if (s.pr?.state === "merged") {
       return (s.pr.mergedAt ?? "") <= at;
     }
-    return s.status === "Done";
+    // A dropped strand doesn't hold the braid's merge (0162/A: `finished`).
+    return finished(s.status);
   });
 }
 

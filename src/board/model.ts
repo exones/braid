@@ -2,7 +2,7 @@ import { type Github, type PullRequest } from "./github.js";
 import type { Failure } from "./failure.js";
 import type { Problem } from "../braids/readiness.js";
 import { ideaPlanning, NO_T3, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
-import { statusWord, type Status } from "../braids/brief.js";
+import { finished, statusWord, type Status } from "../braids/brief.js";
 import { braidStatuses, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
 import { NO_INBOX, type InboxData } from "./inbox.js";
@@ -763,7 +763,7 @@ export function derive(word: Status, labels: readonly string[], key: string, gh:
   const alarms: Alarm[] = [];
   const raise = raiseTo(sig, alarms);
   // A dropped item is finished with, as a Done one: it shows in Done (0162 decision 19) and raises no alarm.
-  if (status === "Done" || status === "Dropped") {
+  if (finished(status)) {
     raise(key, "checks failed", false);
     raise(key, "stalled", false);
     if (!key.includes("/")) {
@@ -885,7 +885,7 @@ export function mergeOf(key: string, gh: Github, sig: Signals, t3: T3 = NO_T3, r
  */
 export function braidLane(word: Status, strands: readonly { readonly lane: Lane }[], own: { readonly lane: Lane } | null): Lane {
   const status = statusWord(word) ?? word;
-  if (status === "Done" || status === "Dropped") {
+  if (finished(status)) {
     return "Done";
   }
   const lane = laneOfLanes([...strands.map((s) => s.lane).filter((l) => l !== "Done"), ...(own === null ? [] : [own.lane])]);
@@ -979,9 +979,14 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
       };
     }
     const own = statusOfItem(`${braid.number}/${s.letter}`, s.brief.status);
-    // The siblings it depends on that aren't Done.
-    const unfinished = braid.strands.map((x) => ({ id: `${braid.number}/${x.letter}`, stored: x.brief.status })).filter((x) => s.brief.dependencies.includes(x.id) && statusOfItem(x.id, x.stored).status !== "Done").map((x) => x.id);
-    const d = derive(own.status, s.brief.labels, `${braid.number}/${s.letter}`, gh, t3, sig, own.accepted, undefined, unfinished, t3, self.status === "Done");
+    // The siblings it depends on that aren't Done; a dropped one holds it too (`dependencyBlock`: only Done releases).
+    const sibling = new Map<string, Status>(braid.strands.map((x) => [`${braid.number}/${x.letter}`, statusOfItem(`${braid.number}/${x.letter}`, x.brief.status).status]));
+    const deps = s.brief.dependencies.filter((id) => sibling.has(id));
+    const unfinished = deps.filter((id) => sibling.get(id) !== "Done");
+    const droppedDeps = finished(own.status) ? [] : deps.filter((id) => sibling.get(id) === "Dropped");
+    const d0 = derive(own.status, s.brief.labels, `${braid.number}/${s.letter}`, gh, t3, sig, own.accepted, undefined, unfinished, t3, finished(self.status));
+    // A dependency that was dropped is said on the card whatever the strand's state: "waiting on dropped 0001/A: …" (0162/A).
+    const d = droppedDeps.length === 0 ? d0 : { ...d0, waitingOn: `dropped ${droppedDeps.join(", ")}: drop it too or change its dependencies` };
     alarms.push(...d.alarms);
     return {
       id: s.brief.id,
@@ -1027,7 +1032,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const asked = asksOf(braid.number, sig, t3);
   const pm = asked.pm ?? strands.find((s) => s.pm !== null)?.pm ?? null;
   // A Done braid keeps its open requests (6B), its final PR merged or not.
-  const done = self.status === "Done";
+  const done = finished(self.status);
   // A merged early PR leaves no coordinator's request to ask about; the PM's own stay.
   let asks = done || pr?.state !== "merged" ? asked.user : asked.user.filter((n) => n.by === "pm");
   const finalPr = pr?.state === "open" && strands.every((s) => s.lane === "Done");

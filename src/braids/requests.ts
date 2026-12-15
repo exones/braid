@@ -2,6 +2,7 @@
 // `requests/<code>.json`, on the branch `braid-requests`, written by braid commands and the running board (its wake,
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
+import { finished, statusWord } from "./brief.js";
 import { randomBytes } from "node:crypto";
 import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch } from "./gitio.js";
@@ -888,8 +889,8 @@ export function voidEnding(request: PrFields, pr: NonNullable<PrNow>): Ending {
 export interface Conditions {
   /** What GitHub says of a PR; null when it can't be read. */
   readonly pr: (number: number) => PrNow;
-  /** Whether braid `number` is Done on the main branch on origin; null or absent when it can't be told. */
-  readonly braidDone?: (number: string) => boolean | null;
+  /** Whether braid `number` is Done on the main branch on origin, `"dropped"` when it was dropped (0162/A); null or absent when it can't be told. */
+  readonly braidDone?: (number: string) => boolean | "dropped" | null;
   /** The time a `time:` condition is compared with; the clock when absent. */
   readonly now?: Date;
 }
@@ -901,7 +902,7 @@ const conditionsOf = (check: Check): Conditions => (typeof check === "function" 
 
 /**
  * How an open request ends now, by its "done when": `pr:<n>` (and a review's PR) as `voidEnding` says when
- * the PR is void; `braid:<number>` met when that braid is Done on main; `time:<iso>` met once now is at or
+ * the PR is void; `braid:<number>` met when that braid is Done on main, or dropped; `time:<iso>` met once now is at or
  * after it. Null while it doesn't hold, can't be told, or the request waits for an answer.
  */
 export function conditionEnding(request: PrFields, check: Check): Ending | null {
@@ -917,7 +918,9 @@ export function conditionEnding(request: PrFields, check: Check): Ending | null 
   }
   const braid = /^braid:(\d{4})$/.exec(request.doneWhen ?? "")?.[1];
   if (braid !== undefined) {
-    return c.braidDone?.(braid) === true ? { state: "met", who: "board", text: `braid ${braid} merged into main` } : null;
+    // A wait on a braid that was dropped ends too, saying so: it will never merge (0162/A).
+    const done = c.braidDone?.(braid);
+    return done === true ? { state: "met", who: "board", text: `braid ${braid} merged into main` } : done === "dropped" ? { state: "met", who: "board", text: `braid ${braid} was dropped; it will not merge` } : null;
   }
   const time = /^time:(.+)$/.exec(request.doneWhen ?? "")?.[1];
   const due = time === undefined ? Number.NaN : Date.parse(time);
@@ -1021,7 +1024,10 @@ export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly ki
   if (number === undefined || braid === undefined) {
     return [];
   }
-  const live = (id: string): boolean => items.get(id)?.status !== "Done";
+  const live = (id: string): boolean => {
+    const s = statusWord(items.get(id)?.status ?? "");
+    return s === null || !finished(s);
+  };
   const seeds = request.id === number && braid.strands.length > 0 ? braid.strands.map((s) => `${number}/${s.letter}`) : [request.id];
   const found = new Set<string>();
   const queue = [...seeds, ...(request.id === number ? [number] : [])];

@@ -7,8 +7,26 @@ export type Status = (typeof STATUSES)[number];
 /** The words briefs used before 0162, still read: each maps to the word that replaced it. Writers never write them. */
 export const OLD_STATUSES: Readonly<Record<string, Status>> = { Outline: "Backlog", "To Do": "Planned", "In Progress": "Working" };
 
-/** Done or Dropped: nothing more happens to the item, and it isn't open. */
+/**
+ * Done or Dropped: nothing more happens to the item, and it isn't open (0162/A). The one rule for every reader that asks
+ * whether an item is over: clean, the fast-lane slots, wakes on a braid, holds, plan notes, `braid list --open`. A
+ * dependency is the exception: only Done releases it (`dependencyBlock`).
+ */
 export const finished = (status: Status): boolean => status === "Done" || status === "Dropped";
+
+/**
+ * Why an item's dependencies hold it, or null when every one is Done (0162/A, the coordinator's decision): a dropped
+ * dependency never releases its dependants silently, it holds them until it is dropped too or the dependency goes.
+ * `statusOf` gives each dependency's status as every reader sees it; an unknown one holds.
+ */
+export function dependencyBlock(deps: readonly string[], statusOf: (id: string) => Status | undefined): string | null {
+  const dropped = deps.filter((d) => statusOf(d) === "Dropped");
+  if (dropped.length > 0) {
+    return `depends on dropped ${dropped.join(", ")}: drop it too or change its dependencies`;
+  }
+  const open = deps.filter((d) => statusOf(d) !== "Done");
+  return open.length > 0 ? `blocked by ${open.join(", ")}` : null;
+}
 
 /** The status a stored word means, a new word or an old one; null for any other word. Case matters, as in the brief. */
 export function statusWord(word: string): Status | null {

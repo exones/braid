@@ -10,6 +10,7 @@ import { recordEvent, type LifeEvent } from "../braids/lifecycle.js";
 import { REQUESTS, REQUESTS_BRANCH } from "../braids/requests.js";
 import { assertReadable, type Braid, type Item } from "../braids/store.js";
 import { runGh, type GhRunner } from "../board/github.js";
+import { read, type Sources } from "./coordinate.js";
 import { parse, str, type Parsed } from "./args.js";
 import { live } from "./braids.js";
 import type { Said } from "./inbox.js";
@@ -66,7 +67,8 @@ const threadOf = (values: Parsed["values"]): string | null => {
 const BACKLOG_USAGE = "usage: braid backlog <id> [--thread <id>]  (Planned → Backlog; a braid like 0002 or a strand like 0002/A)";
 
 /** `braid backlog <id>`: a Planned item goes back to the backlog. */
-export function backlogCommand(root: string, args: readonly string[], gh: GhRunner = runGh): Said {
+export function backlogCommand(root: string, args: readonly string[], src: Sources = {}): Said {
+  const gh: GhRunner = src.gh ?? runGh;
   const { positionals, values } = parse("braid backlog", args, { thread: { type: "string" } });
   if (positionals.length !== 1) {
     throw new UsageError(BACKLOG_USAGE);
@@ -86,7 +88,32 @@ export function backlogCommand(root: string, args: readonly string[], gh: GhRunn
   return recorded(root, f, { kind: "backlog", at: new Date().toISOString(), thread }, "Backlog");
 }
 
-const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--thread <id>] | braid drop <id> --undo [--thread <id>]';
+const DROP_USAGE = 'usage: braid drop <id> --why "<reason>" [--force] [--thread <id>] | braid drop <id> --undo [--thread <id>]';
+
+/**
+ * What still works on the item, as `braid start` and the board read it: a running agent of it (a worker, reviewer or
+ * sprinter), a running coordinator of a braid, an open PR (for a braid, its strands' too). A drop over these would leave
+ * an agent pushing to an item the board shows in Done, so `braid drop` refuses them without `--force`.
+ */
+async function underWay(root: string, id: string, src: Sources): Promise<string[]> {
+  const number = id.slice(0, 4);
+  const w = await read(root, number, "drop", src);
+  const strand = id.includes("/");
+  const cards = strand ? w.card.strands.filter((s) => s.id === id) : [w.card, ...w.card.strands];
+  const out: string[] = [];
+  if (!strand && w.t3.coordinators?.has(number) === true) {
+    out.push(`the coordinator of ${number} is running`);
+  }
+  for (const c of cards) {
+    if (c.running) {
+      out.push(`a ${c.threadRole ?? "agent"} of ${c.id} is running`);
+    }
+    if (c.pr?.state === "open") {
+      out.push(`PR #${c.pr.number} of ${c.id} is open`);
+    }
+  }
+  return out;
+}
 
 /** The why of a drop, refused when it is empty, long, more than one line, or holds a local path, user or host name. */
 export function dropWhy(root: string, raw: string): string {
@@ -108,11 +135,13 @@ export function dropWhy(root: string, raw: string): string {
 }
 
 /** `braid drop <id> --why "<reason>"`: any item not Done is dropped; `--undo` moves a dropped one back to the backlog. */
-export function dropCommand(root: string, args: readonly string[], gh: GhRunner = runGh): Said {
-  const { positionals, values } = parse("braid drop", args, { why: { type: "string" }, undo: { type: "boolean" }, thread: { type: "string" } });
+export async function dropCommand(root: string, args: readonly string[], src: Sources = {}): Promise<Said> {
+  const gh: GhRunner = src.gh ?? runGh;
+  const { positionals, values } = parse("braid drop", args, { why: { type: "string" }, undo: { type: "boolean" }, force: { type: "boolean" }, thread: { type: "string" } });
   const why = str(values, "why");
   const undo = values["undo"] === true;
-  if (positionals.length !== 1 || undo === (why !== undefined)) {
+  const force = values["force"] === true;
+  if (positionals.length !== 1 || undo === (why !== undefined) || (undo && force)) {
     throw new UsageError(DROP_USAGE);
   }
   const thread = threadOf(values);
@@ -130,6 +159,12 @@ export function dropCommand(root: string, args: readonly string[], gh: GhRunner 
   }
   if (f.status === "Dropped") {
     throw new UsageError(`${f.id} is already Dropped (braid list --dropped); nothing was recorded`);
+  }
+  if (!force) {
+    const busy = await underWay(root, f.id, src);
+    if (busy.length > 0) {
+      throw new UsageError(`${f.id} has work under way: ${busy.join("; ")}. Stop it first, or drop it anyway with --force; nothing was recorded`);
+    }
   }
   return recorded(root, f, { kind: "dropped", at, why: reason, thread }, "Dropped");
 }

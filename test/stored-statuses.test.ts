@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { configureRepo } from "./support/git-setup.ts";
@@ -19,16 +19,24 @@ const life = (await load("../dist/braids/lifecycle.js")) as {
   statusOf: (stored: string, l: object | undefined, pr: object | null) => { status: string; accepted: string | null };
   loadLifecycle: (root: string) => ReadonlyMap<string, { events: { kind: string; why?: string }[] }>;
 };
-const moves = (await load("../dist/commands/moves.js")) as { backlogCommand: (root: string, args: string[], gh: Gh) => Said; dropCommand: (root: string, args: string[], gh: Gh) => Said };
+type Src = { gh?: Gh; t3?: (root: string, args: readonly string[]) => Promise<{ status: number; stdout: string; stderr: string }> };
+const moves = (await load("../dist/commands/moves.js")) as { backlogCommand: (root: string, args: string[], src: Src) => Said; dropCommand: (root: string, args: string[], src: Src) => Promise<Said> };
 const lists = (await load("../dist/commands/braids.js")) as { listBraids: (root: string, gh: Gh) => string; listDropped: (root: string, gh: Gh) => string };
 const edit = (await load("../dist/commands/edit.js")) as { editItem: (root: string, args: string[]) => Said; newBraid: (root: string, args: string[]) => Said; newStrand: (root: string, args: string[]) => string };
 const check = (await load("../dist/braids/check.js")) as { checkBraids: (root: string, o?: object) => { errors: string[]; warnings: string[] } };
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-stored-statuses-"));
+process.env.BRAID_WORKTREES_DIR = join(scratch, "worktrees");
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
 /** GitHub can't be read: statuses come from the record and the briefs. */
 const noGh: Gh = () => ({ status: 1, stdout: "", stderr: "offline" });
+const ok = (data: unknown) => ({ status: 0, stdout: JSON.stringify(data), stderr: "" });
+/** A T3 stub: the listed threads, each shown in the worktree folder `folders[threadId]` (`<number>-<letter>`, or `<number>` for a story). */
+const t3With = (threads: { threadId: string; status: string }[] = [], folders: Record<string, string> = {}) => (root: string, args: readonly string[]) =>
+  Promise.resolve(args[1] === "list" ? ok(threads) : ok({ thread: { worktreePath: folders[args[2] ?? ""] === undefined ? null : join(process.env.BRAID_WORKTREES_DIR as string, basename(root), folders[args[2] ?? ""] ?? ""), pendingRequestCount: 0 } }));
+/** No GitHub, no running thread. */
+const S: Src = { gh: noGh, t3: t3With() };
 
 const git = (cwd: string, ...args: string[]) => {
   const r = spawnSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
@@ -56,7 +64,7 @@ function repo(files: Record<string, string>): { root: string; remote: string } {
   return { root, remote };
 }
 
-test("every stored word reads: the five new ones as they are, the three older ones as their new word", () => {
+test("every stored word reads: the five new ones as they are, the three older ones as their new word", async () => {
   const read = (word: string) => brief.parseBrief(text("0001", word), "braids/0001-a/brief.md", "0001").status;
   assert.deepEqual(["Backlog", "Planned", "Working", "Done", "Dropped"].map(read), ["Backlog", "Planned", "Working", "Done", "Dropped"]);
   assert.deepEqual(["Outline", "To Do", "In Progress"].map(read), ["Backlog", "Planned", "Working"]);
@@ -65,7 +73,7 @@ test("every stored word reads: the five new ones as they are, the three older on
   assert.equal(brief.statusWord("constructor"), null);
 });
 
-test("writers write only the new words: braid new, strand new and edit --status, an older word given included", () => {
+test("writers write only the new words: braid new, strand new and edit --status, an older word given included", async () => {
   const { root } = repo({ "README.md": "x\n" });
   edit.newBraid(root, ["One", "--no-fetch"]);
   const file = join(root, "braids/0001-one/brief.md");
@@ -85,7 +93,7 @@ test("writers write only the new words: braid new, strand new and edit --status,
   assert.throws(() => edit.editItem(root, ["0001", "--status", "Doing"]), /status must be one of Backlog, Planned, Working, Done, Dropped; got: Doing/);
 });
 
-test("statusOf: a move on the record wins over the stored status; without one the stored word stands", () => {
+test("statusOf: a move on the record wins over the stored status; without one the stored word stands", async () => {
   const at = (h: number) => `2026-12-15T${String(h).padStart(2, "0")}:00:00Z`;
   const l = (...kinds: string[]) => ({ id: "0001", events: kinds.map((k, i) => (k === "dropped" ? { kind: k, at: at(i), why: "w", thread: null } : k === "started" ? { kind: k, at: at(i), thread: null, branch: "b" } : { kind: k, at: at(i), thread: null })) });
   const s = (stored: string, record: object | undefined, pr: object | null = null) => life.statusOf(stored, record, pr).status;
@@ -103,7 +111,7 @@ test("statusOf: a move on the record wins over the stored status; without one th
   assert.equal(s("Planned", l("started")), "Working");
 });
 
-test("braid backlog and braid drop record their event, the item reads the new state at once, and each refuses what its state doesn't allow", () => {
+test("braid backlog and braid drop record their event, the item reads the new state at once, and each refuses what its state doesn't allow", async () => {
   const { root, remote } = repo({
     "braids/0001-a/brief.md": text("0001", "To Do"),
     "braids/0002-b/brief.md": text("0002", "In Progress"),
@@ -111,7 +119,7 @@ test("braid backlog and braid drop record their event, the item reads the new st
     "braids/0004-d/brief.md": text("0004", "Outline"),
   });
   const status = (id: string) => (lists.listBraids(root, noGh).split("\n").find((x) => x.startsWith(id)) ?? "").split(/\s{2,}/)[1];
-  const out = moves.backlogCommand(root, ["1"], noGh);
+  const out = moves.backlogCommand(root, ["1"], S);
   assert.equal(out.stdout, "0001: Planned → Backlog, recorded on braid-requests. The brief catches up at the next commit on its branch: braid edit 0001 --status Backlog\n");
   assert.equal(out.stderr, "");
   assert.equal(status("0001"), "Backlog");
@@ -119,41 +127,41 @@ test("braid backlog and braid drop record their event, the item reads the new st
   assert.match(readFileSync(join(root, "braids/0001-a/brief.md"), "utf8"), /^status: To Do$/m, "no code branch is written");
   // Refusals, each with its reason; nothing is recorded.
   const before = git(root, "--git-dir", remote, "rev-parse", "braid-requests");
-  assert.throws(() => moves.backlogCommand(root, ["0001"], noGh), /0001 can't move to Backlog: it is already in the backlog; nothing was recorded$/);
-  assert.throws(() => moves.backlogCommand(root, ["0002"], noGh), /0002 can't move to Backlog: it has started: a started item doesn't go back to the backlog \(drop it with braid drop 0002 --why, or let it finish\)/);
-  assert.throws(() => moves.backlogCommand(root, ["0003"], noGh), /0003 can't move to Backlog: it is Done/);
-  assert.throws(() => moves.backlogCommand(root, ["0004"], noGh), /it is already in the backlog/, "Outline reads Backlog");
-  assert.throws(() => moves.dropCommand(root, ["0003", "--why", "no longer needed"], noGh), /0003 is Done: a finished item isn't dropped/);
-  assert.throws(() => moves.dropCommand(root, ["0001"], noGh), /usage: braid drop <id> --why/);
-  assert.throws(() => moves.dropCommand(root, ["0001", "--why", "x", "--undo"], noGh), /usage: braid drop <id> --why/);
-  assert.throws(() => moves.dropCommand(root, ["0001", "--why", "  "], noGh), /--why must say why/);
-  assert.throws(() => moves.dropCommand(root, ["0001", "--undo"], noGh), /0001 is Backlog, not Dropped: there is no drop to undo/);
-  assert.throws(() => moves.dropCommand(root, ["0009", "--why", "x"], noGh), /no braid 0009/);
+  assert.throws(() => moves.backlogCommand(root, ["0001"], S), /0001 can't move to Backlog: it is already in the backlog; nothing was recorded$/);
+  assert.throws(() => moves.backlogCommand(root, ["0002"], S), /0002 can't move to Backlog: it has started: a started item doesn't go back to the backlog \(drop it with braid drop 0002 --why, or let it finish\)/);
+  assert.throws(() => moves.backlogCommand(root, ["0003"], S), /0003 can't move to Backlog: it is Done/);
+  assert.throws(() => moves.backlogCommand(root, ["0004"], S), /it is already in the backlog/, "Outline reads Backlog");
+  await assert.rejects(() => moves.dropCommand(root, ["0003", "--why", "no longer needed"], S), /0003 is Done: a finished item isn't dropped/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001"], S), /usage: braid drop <id> --why/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x", "--undo"], S), /usage: braid drop <id> --why/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "  "], S), /--why must say why/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo"], S), /0001 is Backlog, not Dropped: there is no drop to undo/);
+  await assert.rejects(() => moves.dropCommand(root, ["0009", "--why", "x"], S), /no braid 0009/);
   assert.equal(git(root, "--git-dir", remote, "rev-parse", "braid-requests"), before, "no refusal wrote the record");
   // A started item can be dropped; it reads Dropped and leaves braid list.
-  const dropped = moves.dropCommand(root, ["2", "--why", "replaced by 0005", "--thread", "mcp:t"], noGh);
+  const dropped = await moves.dropCommand(root, ["2", "--why", "replaced by 0005", "--thread", "mcp:t"], S);
   assert.match(dropped.stdout, /^0002: Working → Dropped, recorded on braid-requests\./);
   const event = life.loadLifecycle(root).get("0002")?.events.at(-1);
   assert.deepEqual([event?.kind, event?.why], ["dropped", "replaced by 0005"]);
   assert.equal(status("0002"), undefined, "a dropped braid is left out of braid list");
   assert.match(lists.listBraids(root, noGh), /\nDropped: 1 \(braid list --dropped\)\n/);
-  assert.throws(() => moves.dropCommand(root, ["0002", "--why", "again"], noGh), /0002 is already Dropped/);
-  assert.throws(() => moves.backlogCommand(root, ["0002"], noGh), /it is Dropped: braid drop 0002 --undo moves it back to the backlog/);
+  await assert.rejects(() => moves.dropCommand(root, ["0002", "--why", "again"], S), /0002 is already Dropped/);
+  assert.throws(() => moves.backlogCommand(root, ["0002"], S), /it is Dropped: braid drop 0002 --undo moves it back to the backlog/);
 });
 
-test("the why of a drop is public: a local path, a user's home or a host is refused", () => {
+test("the why of a drop is public: a local path, a user's home or a host is refused", async () => {
   const { root, remote } = repo({ "braids/0001-a/brief.md": text("0001", "Planned") });
   for (const why of [`see ${join(root, "notes.txt")}`, "see C:\\Users\\someone\\x.md", "on /home/someone/work", "copied from build-box:/home/x"]) {
-    assert.throws(() => moves.dropCommand(root, ["0001", "--why", why], noGh), /--why is published on braid-requests: leave out local paths, user and host names; nothing was recorded/, why);
+    await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", why], S), /--why is published on braid-requests: leave out local paths, user and host names; nothing was recorded/, why);
   }
-  assert.throws(() => moves.dropCommand(root, ["0001", "--why", "a\nb"], noGh), /--why must be one line/);
-  assert.throws(() => moves.dropCommand(root, ["0001", "--why", "x".repeat(301)], noGh), /--why is 301 characters/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "a\nb"], S), /--why must be one line/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "x".repeat(301)], S), /--why is 301 characters/);
   assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-requests"]).status, 1, "nothing recorded");
   // A route or a URL is no local path.
-  moves.dropCommand(root, ["0001", "--why", "superseded: see https://example.com/a/b and /api/v1"], noGh);
+  await moves.dropCommand(root, ["0001", "--why", "superseded: see https://example.com/a/b and /api/v1"], S);
 });
 
-test("braid drop --undo returns a dropped item to Backlog; braid list --dropped lists the dropped items with their why, strands too", () => {
+test("braid drop --undo returns a dropped item to Backlog; braid list --dropped lists the dropped items with their why, strands too", async () => {
   const { root } = repo({
     "braids/0001-a/brief.md": text("0001", "In Progress"),
     "braids/0001-a/A-x/brief.md": text("0001/A", "To Do"),
@@ -161,26 +169,26 @@ test("braid drop --undo returns a dropped item to Backlog; braid list --dropped 
     "braids/0002-b/brief.md": text("0002", "Planned"),
     "braids/0003-c/brief.md": text("0003", "Dropped"),
   });
-  moves.dropCommand(root, ["0002", "--why", "the user chose another way"], noGh);
-  moves.dropCommand(root, ["1/b", "--why", "folded into 0001/A"], noGh);
+  await moves.dropCommand(root, ["0002", "--why", "the user chose another way"], S);
+  await moves.dropCommand(root, ["1/b", "--why", "folded into 0001/A"], S);
   assert.equal(lists.listDropped(root, noGh), "0001/B  Title 0001/B\n  why: folded into 0001/A\n0002  Title 0002\n  why: the user chose another way\n0003  Title 0003\n  why: no reason recorded\n");
   const list = lists.listBraids(root, noGh);
   assert.doesNotMatch(list, /0001\/B|^0002|^0003/m);
   assert.match(list, /^ {2}0001\/A {2}Planned/m);
   assert.match(list, /\nDropped: 3 \(braid list --dropped\)\n/);
-  const undo = moves.dropCommand(root, ["0002", "--undo"], noGh);
+  const undo = await moves.dropCommand(root, ["0002", "--undo"], S);
   assert.match(undo.stdout, /^0002: Dropped → Backlog, recorded on braid-requests\. The brief catches up at the next commit on its branch: braid edit 0002 --status Backlog\n$/);
   assert.equal(lists.listDropped(root, noGh), "0001/B  Title 0001/B\n  why: folded into 0001/A\n0003  Title 0003\n  why: no reason recorded\n");
   assert.match(lists.listBraids(root, noGh), /^0002 {2}Backlog {2}Title 0002$/m);
-  moves.dropCommand(root, ["0003", "--undo"], noGh);
+  await moves.dropCommand(root, ["0003", "--undo"], S);
   assert.match(lists.listBraids(root, noGh), /^0003 {2}Backlog {2}Title 0003$/m, "a brief dropped by hand is undone too");
 });
 
-test("braid check names a brief whose stored status is behind its record; braid edit --status catches it up and keeps the record in step", () => {
+test("braid check names a brief whose stored status is behind its record; braid edit --status catches it up and keeps the record in step", async () => {
   const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Planned"), "braids/0002-b/brief.md": text("0002", "Planned") });
   assert.deepEqual(check.checkBraids(root, { record: true }).warnings, []);
-  moves.dropCommand(root, ["0001", "--why", "not needed"], noGh);
-  moves.backlogCommand(root, ["0002"], noGh);
+  await moves.dropCommand(root, ["0001", "--why", "not needed"], S);
+  moves.backlogCommand(root, ["0002"], S);
   const warned = check.checkBraids(root, { record: true });
   assert.deepEqual(warned.errors, []);
   assert.deepEqual(warned.warnings, [
@@ -201,4 +209,63 @@ test("braid check names a brief whose stored status is behind its record; braid 
   assert.throws(() => edit.editItem(root, ["0001", "--status", "Working"]), /0001 reads Dropped on the record \(braid-requests\), so --status Working wouldn't show: braid drop 0001 --undo first; nothing changed/);
   assert.throws(() => edit.editItem(root, ["0002", "--status", "Dropped"]), /drop it with braid drop 0002 --why "<reason>"/);
   assert.match(readFileSync(join(root, "braids/0001-a/brief.md"), "utf8"), /^status: Dropped$/m, "a refused edit writes nothing");
+});
+
+// Fix round of 0162/A's review: one rule for "finished", one for dependencies, and no drop over work under way.
+
+const coordinate = (await load("../dist/commands/coordinate.js")) as { nextCommand: (root: string, args: string[], src: object) => Promise<string> };
+const wake = (await load("../dist/board/wake.js")) as { braidDoneOn: (root: string, main: string, prs: () => null) => (n: string) => boolean | "dropped" | null };
+const req = (await load("../dist/braids/requests.js")) as { conditionEnding: (r: object, c: object) => { state: string; text?: string } | null };
+const plan = (await load("../dist/braids/plan.js")) as { planNotes: (p: object, done: ReadonlyMap<string, boolean | "dropped"> | null) => string[] };
+const lifeMore = (await load("../dist/braids/lifecycle.js")) as { goalMerged: (pr: object | null, strands: object[]) => boolean; recordEvent: (root: string, id: string, e: object) => unknown };
+const model = (await load("../dist/board/model.js")) as { toCard: (b: object, gh: object, t3?: object, sig?: object) => { lane: string; status: string; strands: { id: string; status: string; lane: string; waitingOn: string | null }[] } };
+
+const dropEvent = (root: string, id: string) => lifeMore.recordEvent(root, id, { kind: "dropped", at: new Date().toISOString(), why: "not needed", thread: null });
+
+test("braid drop refuses an item with a running agent or an open PR, naming them; --force drops it anyway", async () => {
+  const { root, remote } = repo({ "braids/0001-a/brief.md": text("0001", "Working"), "braids/0002-b/brief.md": text("0002", "Working") });
+  const running: Src = { gh: noGh, t3: t3With([{ threadId: "w", status: "running" }], { w: "0001" }) };
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--why", "not needed"], running), /^UsageError: 0001 has work under way: a worker of 0001 is running\. Stop it first, or drop it anyway with --force; nothing was recorded$/);
+  const openPr: Src = { gh: () => ok([{ number: 7, url: "https://github.com/o/r/pull/7", state: "OPEN", headRefName: "braid/0002-b", statusCheckRollup: [] }]), t3: t3With() };
+  await assert.rejects(() => moves.dropCommand(root, ["0002", "--why", "not needed"], openPr), /0002 has work under way: PR #7 of 0002 is open\. Stop it first, or drop it anyway with --force/);
+  assert.equal(spawnSync("git", ["--git-dir", remote, "rev-parse", "--verify", "-q", "braid-requests"]).status, 1, "nothing recorded");
+  assert.match((await moves.dropCommand(root, ["0001", "--why", "not needed", "--force"], running)).stdout, /^0001: Working → Dropped/);
+  assert.match((await moves.dropCommand(root, ["0002", "--why", "not needed", "--force"], openPr)).stdout, /^0002: Working → Dropped/);
+  await assert.rejects(() => moves.dropCommand(root, ["0001", "--undo", "--force"], S), /usage: braid drop/);
+});
+
+test("a dropped dependency holds its dependants, and next, start and the board say why", async () => {
+  const strand = (id: string, status: string, deps: string[] = []) => text(id, status).replace("---\n\n", `dependencies: [${deps.map((d) => `'${d}'`).join(", ")}]\n---\n\n`);
+  const { root } = repo({
+    "BRAID.md": "---\ngate: x\nmain: main\nci: none\nmodels: {}\n---\n",
+    "braids/0001-a/brief.md": text("0001", "Working"),
+    "braids/0001-a/A-x/brief.md": strand("0001/A", "Planned"),
+    "braids/0001-a/B-y/brief.md": strand("0001/B", "Planned", ["0001/A"]),
+  });
+  dropEvent(root, "0001/A");
+  const why = "depends on dropped 0001/A: drop it too or change its dependencies";
+  const next = await coordinate.nextCommand(root, ["1"], S);
+  assert.match(next, new RegExp(`0001/B: ${why}`));
+  const start = (await load("../dist/commands/start.js")) as { startCommand: (root: string, args: string[], src: object, env: object) => Promise<string> };
+  await assert.rejects(() => start.startCommand(root, ["0001/B"], S, { BRAID_WORKTREES_DIR: join(scratch, "wt") }), new RegExp(`0001/B is not ready: ${why}`));
+  // The board: the dropped strand in Done, its dependant saying why it waits.
+  const b = (id: string, status: string, deps: string[] = []) => ({ id, title: id, status, labels: [], dependencies: deps, related: [], order: null, delivery: null, autonomy: null, body: "", sections: [] });
+  const braid = { number: "0001", folder: "braids/0001-a", source: null, logs: [], hasReport: false, brief: b("0001", "Working"), strands: [{ letter: "A", folder: "braids/0001-a/A-x", source: null, logs: [], hasReport: false, brief: b("0001/A", "Dropped") }, { letter: "B", folder: "braids/0001-a/B-y", source: null, logs: [], hasReport: false, brief: b("0001/B", "Planned", ["0001/A"]) }] };
+  const card = model.toCard(braid, { status: { state: "ok" }, prs: new Map() }, { status: { state: "ok" }, threads: new Map(), coordinators: new Map() });
+  assert.deepEqual(card.strands.map((s) => [s.id, s.status, s.lane, s.waitingOn]), [["0001/A", "Dropped", "Done", null], ["0001/B", "Planned", "To Do", "dropped 0001/A: drop it too or change its dependencies"]]);
+});
+
+test("everything else reads a dropped item as finished: a wait on it ends saying so, its braid's merge isn't held, plan notes say dropped", async () => {
+  const { root } = repo({ "braids/0001-a/brief.md": text("0001", "Planned"), "braids/0002-b/brief.md": text("0002", "Planned") });
+  dropEvent(root, "0001");
+  const done = wake.braidDoneOn(root, "main", () => null);
+  assert.deepEqual([done("0001"), done("0002")], ["dropped", false]);
+  const wait = { id: "0002", kind: "question", text: "t", at: "2026-12-15T00:00:00Z", thread: null, doneWhen: "braid:0001" };
+  assert.deepEqual(req.conditionEnding(wait, { pr: () => null, braidDone: done }), { state: "met", who: "board", text: "braid 0001 was dropped; it will not merge" });
+  assert.deepEqual(req.conditionEnding(wait, { pr: () => null, braidDone: () => true }), { state: "met", who: "board", text: "braid 0001 merged into main" });
+  const merged = { number: 1, url: "u", state: "merged", checks: "passing", mergedAt: "2026-12-15T10:00:00Z" };
+  assert.equal(lifeMore.goalMerged(merged, [{ status: "Done", pr: null }, { status: "Dropped", pr: null }]), true, "a dropped strand doesn't hold the braid's merge");
+  assert.equal(lifeMore.goalMerged(merged, [{ status: "Working", pr: null }]), false);
+  const rows = { rows: [{ row: 3, braid: "0001", state: "running" }, { row: 4, braid: "0001", state: "dropped" }, { row: 5, braid: "0002", state: "running" }] };
+  assert.deepEqual(plan.planNotes(rows, new Map<string, boolean | "dropped">([["0001", "dropped"], ["0002", false]])), ["row 3 says running but braid 0001 is Dropped: mark the row dropped (the board reads it done until 0162/D)"]);
 });

@@ -17,3 +17,15 @@ Measured: `braid check` went from 0 to 3 git processes on the process-budget fix
 ## 2026-12-15 17:03Z
 
 Found: test/braids.test.ts "usage errors exit 1" fails locally on `view 0009`: the fixture test/fixtures/braids-repo sits inside this checkout, so braid reads this clone's origin/plan/skills-diet-2 branch, which holds a braid 0009. Not from this change (the fixture has no git repo of its own); CI clones have no such branch.
+
+## 2026-12-15 17:29Z
+
+Decided (scope, the coordinator's decision on the review's question): a dependency on a dropped item does not count as done. `dependencyBlock` in src/braids/brief.ts is the one rule for `braid next`, `braid start` and the board: "depends on dropped <id>: drop it too or change its dependencies" (the board: "waiting on dropped <id>: ..."). Before, notReady and start released a dependant (they read the lane, which is Done for a dropped item) while the board kept it waiting.
+
+## 2026-12-15 17:29Z
+
+Fixed: the review found eleven readers that asked `status === "Done"` and so kept treating a dropped item as open: clean (the braid-branch skip, the running set, the request's host braid), the fast-lane slot count, the braid wait, programme holds (pauses, inputs), unblocksOf, goalMerged, accept's strand list, check --plan. My first search was for the old words only, and "Done" kept its name, so these never showed. All now go through `finished()`; rg '"Done"' src outside lanes and statusOf leaves no reader. New tests for clean and the launch slot fail with the old comparison and pass with it (checked by reverting the two lines and rebuilding).
+
+## 2026-12-15 17:29Z
+
+Decided (process): `braid drop` reads the item as `braid start` does (coordinate's `read`: GitHub and T3) and refuses while an agent of it runs, a braid's coordinator runs, or a PR of it (or of a braid's strand) is open, naming each; `--force` drops anyway. The check comes after the Done/Dropped refusals, so a refused move costs no T3 read. Mixed fleet and clock skew are documented (braids-format.md, D0162.1) rather than guarded; dropped strands in the card's done count go to For later items.
