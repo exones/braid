@@ -1,0 +1,23 @@
+{
+  "code": "q-enob",
+  "item": "0164",
+  "kind": "review",
+  "text": "review PR #574 at b5f5f4e",
+  "context": "braid (the braid CLI project), fast-lane fix 0164 (Record-branch pushes work under Git LFS locking), after one fix round from the PM's live check. Record-branch pushes (braid-inbox, braid-requests) now run with GIT_LFS_SKIP_PUSH=1, so LFS locking, set generally or per URL, no longer blocks them; the project's own pre-push hooks still run. A server-side rejection is no longer retried and warns with git's reason. Every local-only write, including an unreachable remote, warns that the entry is committed locally only and how to push it. Tests with real git-lfs cover both locking forms. The re-check reviews at the fix head and the CI-fix head found nothing blocking, and CI is green on Windows and Ubuntu at this head. Merging into main is the user's call.",
+  "words": "brown cookie",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3A1be35aed-57d4-4559-8f9b-f780bb19db73",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:574",
+  "pr": 574,
+  "head": "b5f5f4e72c13f7ddfa16520f3e27cb9fbc3f7100",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T17:59:51.198Z",
+      "by": "coordinator"
+    }
+  ]
+}
