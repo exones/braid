@@ -92,7 +92,7 @@ test("status shows stored status, lane, branches, PR, ci checks and thread per s
   const a = lines.find((l) => l.includes("0001/A")) ?? "";
   assert.match(a, /Working {2}Working {2}branch local\+pushed {2}PR #7 open {2}ci verify \(ubuntu-latest\): passing, verify \(windows-latest\): pending {2}thread -/);
   const b = lines.find((l) => l.includes("0001/B")) ?? "";
-  assert.match(b, /Planned {2}To Do {2}branch - {2}PR - {2}ci - {2}thread -/);
+  assert.match(b, /Planned {2}Not started {2}branch - {2}PR - {2}ci - {2}thread -/);
   assert.match(out, /remote branches: as of this clone's last fetch \(it never fetched/);
   assert.doesNotMatch(out, /note:/);
 });
@@ -138,7 +138,7 @@ test("next skips a strand with an open PR, a pushed branch or an Outline, and sa
   git(root, "update-ref", "refs/remotes/origin/braid/0001/B-s", git(root, "rev-parse", "HEAD"));
   const out = await nextCommand(root, ["1"], src([pr(9, "braid/0001/A-s", [])]));
   assert.match(out, /^none ready in 0001:\n/);
-  assert.match(out, /0001\/A: PR #9 is open \(To Do\)/);
+  assert.match(out, /0001\/A: PR #9 is open \(Not started\)/);
   assert.match(out, /0001\/B: branch already pushed/);
   assert.match(out, /0001\/C: blocked by 0001\/B/);
   assert.match(out, /0001\/D: Backlog/);
@@ -299,7 +299,7 @@ test("braid status, the board and the Merge action read the same inputs, so they
     const line = out.split("\n").find((l) => l.trimStart().startsWith(`${id} `)) ?? "";
     assert.ok(line.includes(`  ${LANE_LABEL[lane]}`), `${id}: status reads ${lane} like the board: ${line}`);
   }
-  assert.deepEqual([lanes.get("0001/A"), lanes.get("0001/B")], ["In Review", "Waiting"]);
+  assert.deepEqual([lanes.get("0001/A"), lanes.get("0001/B")], ["Waiting", "Waiting"]);
   // The Merge action reads the same inputs (T3 too): the board's merge button and the action agree on the open review request.
   const sent: string[][] = [];
   const merged = await mergeAction(sources, root, (_r: string, args: readonly string[]) => {

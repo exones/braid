@@ -68,7 +68,7 @@ test("a pause whose resume never came still needs the user", () => {
 
 test("the lane counts leave held and paused braids out of Working", () => {
   const board = model.toBoard("shop", [braid()], gh(), t3(), sig([], [hold()]));
-  assert.deepEqual(board.lanes, ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"]);
+  assert.deepEqual(board.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
   const counts = combined.projectInfo({ name: "shop", repo: "shop", board, readAt: null, failure: null, problems: [] }).counts;
   assert.equal(counts["In Progress"], 0);
   assert.equal(counts.Held, 1);
@@ -104,7 +104,7 @@ test("a forward under a programme, a merge too, stays on the board without a pus
 
 test("To Review leaves out a PR the PM is checking and one the coordinator merges", () => {
   const accepted = (base: string, requests: any[] = []) => model.derive("In Progress", [], "0001/A", gh([["0001/A", pr({ base })]]), t3(), sig(requests, [], {}), "abc");
-  assert.equal(accepted("main").lane, "In Review");
+  assert.equal(accepted("main").lane, "Waiting");
   assert.equal(accepted("braid/0001-a").lane, "In Progress");
   const checking = accepted("main", [request("0001/A", "review", { to: "pm", pm: "pm", pr: 7, at: ago(1) })]);
   assert.equal(checking.lane, "In Progress");
@@ -113,8 +113,8 @@ test("To Review leaves out a PR the PM is checking and one the coordinator merge
 test("the demo board has braids in Held: held by the user, by a PM and paused for a limit", () => {
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), demo.demoShown(NOW), demo.DEMO_START);
   const held = board.braids.filter((b: any) => b.lane === "Held");
-  assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026"]);
-  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit"]);
+  assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026", "0038"]);
+  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "the PM of working-product"]);
   assert.ok(board.questions.some((q: any) => q.id === "0001/B" && q.held?.as === "held"));
 });
 

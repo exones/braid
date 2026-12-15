@@ -74,7 +74,7 @@ test("Done, as statusOf reads it (a merged PR, or a stored Done with no open PR)
 
 test("an open review request is To Review; another open request is Needs You with its text", () => {
   const review = lane("In Progress", gh(pr("open")), t3([thread()]), sig([request("review", { pr: 7 })]));
-  assert.deepEqual([review.lane, review.reason, review.need?.text, review.need?.age], ["In Review", null, "Merge PR #7", "35m"]);
+  assert.deepEqual([review.lane, review.reason, review.need?.text, review.need?.age], ["Waiting", null, "Merge PR #7", "35m"]);
   for (const kind of ["question", "decision", "plan"]) {
     const d = lane("To Do", gh(null), t3(), sig([request(kind)]));
     assert.deepEqual([d.lane, d.reason, d.need?.text, d.need?.verb], ["Waiting", kind, `a ${kind} text`, "asked"], kind);
@@ -192,11 +192,11 @@ test("a braid's final PR: every strand Done, the braid's own PR open", () => {
   const gh2 = { status: { state: "ok" }, prs: new Map([["0008/A", { number: 15, url: "u", state: "merged", checks: "passing" }], ["0008", { number: 16, url: "u", state: "open", checks: "passing" }]]) };
   const coordinator = { status: { state: "ok" }, threads: new Map([["0008", [thread("worker", 1)]]]) };
   const done = model.toCard(braidKey("Done"), gh2, coordinator, sig());
-  assert.deepEqual([done.lane, done.need?.text, done.need?.who, done.reason], ["In Review", "Merge PR #16", null, null], "stored Done, open PR, no request: To Review");
+  assert.deepEqual([done.lane, done.need?.text, done.need?.who, done.reason], ["Waiting", "Merge PR #16", null, null], "stored Done, open PR, no request: To Review");
   const working = model.toCard(braidKey("In Progress"), gh2, coordinator, sig());
   assert.deepEqual([working.lane, working.need, working.running], ["In Progress", null, false], "the coordinator on the braid branch is no agent");
   const reviewed = model.toCard(braidKey("In Progress"), gh2, coordinator, sig([{ ...request("review", { pr: 16 }), id: "0008" }]));
-  assert.deepEqual([reviewed.lane, reviewed.need?.text], ["In Review", "Merge PR #16"]);
+  assert.deepEqual([reviewed.lane, reviewed.need?.text], ["Waiting", "Merge PR #16"]);
   // Merged: Done again.
   const merged = { ...gh2, prs: new Map([...gh2.prs, ["0008", { number: 16, url: "u", state: "merged", checks: "passing" }]]) };
   assert.equal(model.toCard(braidKey("Done"), merged, coordinator, sig()).lane, "Done");
@@ -247,7 +247,7 @@ test("a braid being planned is Working: a running coordinator or an open plannin
     assert.equal(card(b, planning("pending"), coordinator(false)).activity, "checks", "its checks run");
     assert.equal(card(b, planning("passing", "merged"), coordinator(false)).lane, "To Do", "a merged or closed one lifts nothing and never makes Done");
     assert.equal(card(b, planning("passing"), coordinator(false), sig([{ ...request("plan"), id: "0007" }])).lane, "Waiting", "an open request wins");
-    assert.equal(card(b, planning("passing"), coordinator(), sig([{ ...request("review", { pr: 7 }), id: "0007" }])).lane, "In Review", "so does a review request");
+    assert.equal(card(b, planning("passing"), coordinator(), sig([{ ...request("review", { pr: 7 }), id: "0007" }])).lane, "Waiting", "so does a review request");
   }
   const c = card(todo, gh(null), coordinator());
   assert.deepEqual([c.running, c.need, c.strands.map((s) => s.lane)], [false, null, ["To Do", "To Do", "To Do", "To Do"]], "the coordinator is no agent and changes no strand");

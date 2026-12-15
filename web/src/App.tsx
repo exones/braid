@@ -10,7 +10,7 @@ import { MetricsPage } from "./Metrics.tsx";
 import { LANE_LABEL, ageText, cardMarks, leadOf, questionsIn, splitId, strandMarks, t3codeUrl, threadEmoji, type Marks } from "../../src/board/marks.ts";
 import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
-import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks, type QueueView } from "../../src/board/model.ts";
+import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
 import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
@@ -80,7 +80,6 @@ const LANE_DOT: Record<Lane, string> = {
   "To Do": "bg-slate-300",
   "In Progress": "bg-blue-600",
   Queued: "bg-slate-500",
-  "In Review": "bg-violet-600",
   Held: "bg-sky-600",
   Waiting: "bg-amber-500",
   Done: "bg-green-600",
@@ -1040,7 +1039,7 @@ function Actions({ id, lane, thread, threadRole = null, coordinator = null, merg
       <OpenThread id={id} link={thread} role={threadRole} />
       <OpenThread id={id} link={coordinator} coordinator />
       {start !== null && <StartButton id={id} start={start} {...(onLaunched === undefined ? {} : { onLaunched })} />}
-      {(lane === "In Review" || ((lane === "Waiting" || lane === "Held") && merge !== null)) && <MergeButton id={id} merge={merge} />}
+      {((lane === "Waiting" || lane === "Held") && merge !== null) && <MergeButton id={id} merge={merge} />}
     </span>
   );
 }
@@ -1079,13 +1078,13 @@ const untilDay = (iso: string): string => {
   return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** A queued braid's line (0145): ⏳ queued · reason · since · until (· passed), and the coordinator's words under it. */
-export function QueuedLine({ queue }: { queue: QueueView }) {
+/** A Working braid's waits badge (0145, 0162/D): ⏳ waits on · reason · since · until (· passed), and the coordinator's words under it. */
+export function QueuedLine({ queue }: { queue: WaitsView }) {
   return (
     <div role="note" className="mt-1.5 text-xs leading-snug text-slate-700">
       <div className="flex flex-wrap items-center gap-1">
         <span aria-hidden>⏳</span>
-        <b className="font-semibold text-slate-600">queued</b>· {queue.label} · since {queue.age}
+        <b className="font-semibold text-slate-600">waits on</b> {queue.label} · since {queue.age}
         {queue.until !== null && queue.reason === "pm-go" && <> · until {untilDay(queue.until)}</>}
         {queue.passed && <> · <b className="font-semibold text-amber-700" title="The until time has passed: the PM was reminded once">passed</b></>}
       </div>
@@ -1157,8 +1156,8 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} />}
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
-      {braid.queued != null && braid.lane !== "Done" && braid.lane !== "Held" && <QueuedLine queue={braid.queued} />}
-      {details && !open && (braid.lane === "Waiting" || braid.lane === "In Review" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
+      {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && <QueuedLine queue={braid.waitsOn} />}
+      {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
       {!open && asking.map((s) => (
         <div key={s.id}>
           {s.need !== null && <ItemNeeds id={s.id} need={{ ...s.need, who: s.id }} asks={s.asks} merge={s.merge} braid />}
@@ -1426,7 +1425,7 @@ function InboxPage({ inbox }: { inbox: MergedInbox }) {
   );
 }
 
-const SHORT_LABEL: Record<Lane, string> = { Waiting: "Needs you", "In Review": "Review", "In Progress": "Working", Queued: "Queued", Held: "Held", "To Do": "To Do", Done: "Done" };
+const SHORT_LABEL: Record<Lane, string> = { Waiting: "Needs you", "In Progress": "Working", Queued: "Queued", Held: "Held", "To Do": "Not started", Done: "Done" };
 
 /** Touches starting within this many px of the left or right screen edge are the browser's back and forward gestures, not swipes. */
 const EDGE = 30;
@@ -1482,7 +1481,7 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
 }
 
 /** The lanes open until the user chooses otherwise: only where the user is needed. */
-const OPEN_LANES: readonly Lane[] = ["Waiting", "In Review"];
+const OPEN_LANES: readonly Lane[] = ["Waiting"];
 
 /** Which lanes are open (from `md` up), remembered per lane in this browser. */
 function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
@@ -1672,13 +1671,13 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
       {!item.id.includes("/") && item.braid.coordinator?.warning != null && <Warn>{item.braid.coordinator.warning}</Warn>}
       {banners.map((need) => (
         <div key={need.code ?? need.text} className={`my-3.5 max-w-[75ch] rounded-lg border-l-[3px] px-3.5 py-2.5 ${toneOf(need)}`}>
-          <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "In Review" ? "To review" : item.lane === "Held" ? "Held" : "Needs you"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
+          <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.lane === "Held" ? "Held" : "Needs you"}{ageText(need) === "" ? "" : ` · ${ageText(need)}`}</b>
           {need.held !== undefined && <HeldChip as={need.held.as} />}
           {need.code !== undefined && <><CodeChip code={need.handle ?? need.code} />{" "}<BlockLine blocks={need.blocks} act={need.act} /><br /></>}
           {need.text}
           {need === banners[0] && also !== undefined && <div className={`mt-2 rounded-md border-l-[3px] px-1.5 py-1 ${toneOf(also)}`}>{also.text}</div>}
           {need.code !== undefined && <div className="mt-2 flex flex-wrap items-center gap-1.5"><AskingLink link={need.asking ?? null} t3={need.t3} /><span className="text-[11px] text-slate-500">Say <b>{need.handle ?? need.code}</b> in any thread to refer to it.</span></div>}
-          <div className="mt-1.5 text-[11px] text-slate-500">{need.t3 === true ? "Approve or answer it in T3; the card leaves Needs You when T3 no longer shows it." : item.lane === "Held" ? (need.code === undefined && need.kind !== "review" ? "The braid deals with it after Go or its resume." : "Answer or merge now; the braid acts on it after Go or its resume.") : need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : item.lane === "In Review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
+          <div className="mt-1.5 text-[11px] text-slate-500">{need.t3 === true ? "Approve or answer it in T3; the card leaves Needs You when T3 no longer shows it." : item.lane === "Held" ? (need.code === undefined && need.kind !== "review" ? "The braid deals with it after Go or its resume." : "Answer or merge now; the braid acts on it after Go or its resume.") : need.by === "pm" ? "Answer in the PM thread; the card leaves Needs You when the PM closes the request." : need.kind === "review" ? "Merge the PR, or ask the coordinator for changes." : need.kind !== "limit" && item.lane === "Done" ? "This item is Done, but the request is still open: answer it in the coordinator thread." : need.kind === "limit" ? (need.text.startsWith("Pause failed") ? "Check which agents still run on the provider, then resume the braid." : "Wait for the reset, or move the role to another model in BRAID.md and resume the braid.") : "Answer in the coordinator thread; the card leaves Needs You when the coordinator acts."}</div>
         </div>
       ))}
       <SeveralAsks asks={item.asks.filter((n) => n.by !== "pm")} />
@@ -2015,7 +2014,7 @@ function readiness(info: ProjectInfo): { tone: Tone; text: string; age: string }
 
 const TONE: Record<Tone, string> = { ok: "text-green-800", nr: "text-amber-800", fail: "font-semibold text-red-800", none: "text-slate-500" };
 const TONE_MARK: Record<Tone, string> = { ok: "✓", nr: "▲", fail: "✕", none: "…" };
-const LANES_ORDER: readonly Lane[] = ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"];
+const LANES_ORDER: readonly Lane[] = ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"];
 
 function ReadinessText({ info }: { info: ProjectInfo }) {
   const r = readiness(info);
@@ -2487,9 +2486,9 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   );
 }
 
-const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", queued: "bg-slate-500", done: "bg-green-600" } as const;
-const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", queued: "text-slate-600", done: "text-slate-500" } as const;
-const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "queued" ? `⏳ ${s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
+const SPRINTER_DOT = { merge: "bg-amber-500", running: "bg-blue-600", waiting: "bg-slate-500", done: "bg-green-600" } as const;
+const SPRINTER_TONE = { merge: "font-semibold text-amber-800", running: "text-blue-700", waiting: "text-slate-600", done: "text-slate-500" } as const;
+const sprinterWord = (s: SprinterItem): string => (s.state === "merge" ? "waits for your merge" : s.state === "running" ? "running" : s.state === "waiting" ? `⏳ ${s.detail}` : `done ${s.detail.replace(/^merged /, "").split(" · ")[0] ?? ""}`);
 /** "1 waits for your merge" in the section's head, or nothing. */
 const toMerge = (list: readonly SprinterItem[]): string | null => {
   const n = list.filter((s) => s.state === "merge").length;
@@ -2798,7 +2797,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
   );
 }
 
-const ROW_TONE: Readonly<Record<string, string>> = { done: "text-slate-500", running: "text-slate-700", "waiting on user": "font-semibold text-amber-800", "ready to merge": "text-violet-800", planned: "text-slate-500", stopped: "text-slate-500", dropped: "text-slate-400 line-through" };
+const ROW_TONE: Readonly<Record<string, string>> = { done: "text-slate-500", running: "text-slate-700", queued: "text-slate-600", held: "text-sky-800", planned: "text-slate-500", backlog: "text-slate-400", dropped: "text-slate-400 line-through" };
 
 const DetailHead = ({ children }: { children: ReactNode }) => <h4 className="mb-1 mt-4 text-xs font-semibold tracking-wide text-slate-500 uppercase">{children}</h4>;
 
@@ -2861,7 +2860,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
                   {r.lane !== null ? <LaneDot lane={r.lane} /> : <span aria-hidden className="size-2 flex-none rounded-full border border-dashed border-slate-400" />}
                   {r.braid !== null && <b className="flex-none">{r.braid}</b>}
                   <span className="min-w-0 flex-1">{r.title}</span>
-                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.queued == null ? r.state : `⏳ queued · ${r.queued.label}${r.queued.until !== null && r.queued.reason === "pm-go" ? ` · until ${untilDay(r.queued.until)}` : ""}${r.queued.passed ? " · passed" : ""}`}</span>
+                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.waitsOn != null ? `⏳ waits on ${r.waitsOn.label}${r.waitsOn.until !== null && r.waitsOn.reason === "pm-go" ? ` · until ${untilDay(r.waitsOn.until)}` : ""}${r.waitsOn.passed ? " · passed" : ""}` : r.queue != null && r.state === "queued" ? `queued #${r.queue.place}` : r.state}</span>
                 </button>
               ))}
               <SprintersSection p={p} details />

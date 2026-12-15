@@ -26,8 +26,8 @@ const REASON = /status must be one of/;
 function badBraid(root: string, self = false): void {
   const dir = join(root, "braids", "0002-bad");
   mkdirSync(join(dir, "A-strand"), { recursive: true });
-  writeFileSync(join(dir, "brief.md"), brief("0002", self ? "In Review" : "To Do"));
-  writeFileSync(join(dir, "A-strand", "brief.md"), brief("0002/A", "In Review"));
+  writeFileSync(join(dir, "brief.md"), brief("0002", self ? "Waiting" : "To Do"));
+  writeFileSync(join(dir, "A-strand", "brief.md"), brief("0002/A", "Waiting"));
 }
 
 async function quietly<T>(body: () => Promise<T> | T): Promise<{ result: T; stderr: string }> {

@@ -5,7 +5,7 @@
 // merge also its short head and the PM's note):
 // a topic on ntfy.sh is readable by anyone who knows its name, so nothing else from the repository goes out.
 import { compareIds } from "../braids/letters.js";
-import type { BoardData, Lane, Need } from "../board/model.js";
+import type { BoardData, Need } from "../board/model.js";
 import { LANE_LABEL, t3codeUrl } from "../board/marks.js";
 import type { LongTurn } from "../board/long.js";
 import { ESCALATED_WORDS, FORWARDED_WORDS } from "../board/pm.js";
@@ -45,7 +45,7 @@ export const TAGS: Readonly<Record<Need["kind"] | "done", string>> = {
 };
 
 /** The key of a need: its push item, lane, reason and when it began (else the PR it is about). */
-export function needKey(item: string, lane: Lane, need: Need): string {
+export function needKey(item: string, lane: PushLane, need: Need): string {
   return [item, lane, need.kind, need.since ?? (need.pr === null ? "-" : `#${need.pr}`)].join("|");
 }
 
@@ -136,7 +136,7 @@ function stallPush(repo: string, id: string, slug: string, need: Need, link: str
 export const doneKey = (id: string): string => `${id}|done`;
 
 /** A request to the user, or one the PM forwarded (the PM asking: 🧭, high, the PM's thread). Each request has its own key and sequence ID, so clearing one leaves the others'. */
-function needPush(repo: string, id: string, title: string, lane: Lane, need: Need, kind: PushKind, link: string | null): Push {
+function needPush(repo: string, id: string, title: string, lane: PushLane, need: Need, kind: PushKind, link: string | null): Push {
   const thread = clickOf(link);
   const forward = kind === "forward";
   const fyi = need.kind === "look";
@@ -148,7 +148,7 @@ function needPush(repo: string, id: string, title: string, lane: Lane, need: Nee
     key: needKey(item, lane, need),
     item,
     kind: "need",
-    title: fyi ? `${repo} ${id}: FYI` : forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL[lane]}`,
+    title: fyi ? `${repo} ${id}: FYI` : forward ? `${repo} ${id}: the PM asks` : `${repo} ${id}: ${escalated ? "Escalated to you" : LANE_LABEL.Waiting}`,
     body: withBoard(lines(coded(need, title), askLine(need), text), thread),
     tags: [forward ? "compass" : TAGS[need.kind]],
     // An escalation or a forward is high even for a review: the PM was meant to deal with it, and didn't or couldn't.
@@ -222,11 +222,15 @@ function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
   };
 }
 
-/** The lane a request puts its item in: a review is To Review, any other request Needs You. */
-const laneOf = (need: Need): Lane => (need.kind === "review" ? "In Review" : "Waiting");
+/**
+ * What a request's push is keyed and ranked by: every request puts its item in Needs You (0162 folds To Review into it), but a review keeps the key and
+ * the default priority it had as To Review, so a push already sent for a PR to merge isn't sent again after the upgrade.
+ */
+export type PushLane = "Waiting" | "In Review";
+const laneOf = (need: Need): PushLane => (need.kind === "review" ? "In Review" : "Waiting");
 
 /** The push `forUser` calls for, or none. */
-function pushOf(repo: string, id: string, title: string, lane: Lane, need: Need | null | undefined, fallback: string | null): Push[] {
+function pushOf(repo: string, id: string, title: string, lane: PushLane, need: Need | null | undefined, fallback: string | null): Push[] {
   const rule = forUser(need, fallback);
   if (need == null || rule === null) {
     return [];

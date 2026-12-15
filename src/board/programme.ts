@@ -8,7 +8,7 @@ import { planHoldReads } from "../braids/holds.js";
 import { sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
-import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type Lane, type Need, type NudgeTarget, type QueueView, type Raise, type Signals } from "./model.js";
+import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type NudgeTarget, type WaitsView, type Raise, type Signals } from "./model.js";
 import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
@@ -27,12 +27,14 @@ export type Section = "needs" | "working" | "held" | "finished";
 export const livePm = (p: { readonly section: Section | null }): boolean => p.section !== null && p.section !== "finished";
 
 export interface ProgrammeRow extends Omit<PlanRow, "state"> {
-  /** The row's state as the board reads it: from the braid's lane, only dropped and stopped kept by hand (`shownState`). */
+  /** The row's state as the board reads it: from the braid's lane and section, only dropped kept by hand (`shownState`). */
   readonly state: ShownState;
   /** The braid's lane on the board; null when the row has no braid or the braid isn't on the board. */
   readonly lane: Lane | null;
-  /** What a queued braid waits for (0145); null unless its lane is Queued. */
-  readonly queued: QueueView | null;
+  /** What a Working braid waits on on purpose (the badge, 0145, 0162/D); null unless it waits. */
+  readonly waitsOn: WaitsView | null;
+  /** Its place in the programme's line (the plan file's `queue:`); null unless the braid is in the line. */
+  readonly queue: QueueSlot | null;
 }
 
 export interface Programme {
@@ -72,8 +74,10 @@ export interface Programme {
   readonly closed: { readonly by: Who; readonly at: string } | null;
   /** Its braids that are live: started, not Done, not Queued, with an agent, pending checks, a coordinator working or waiting, or the PM handling it. */
   readonly running: number;
-  /** Its braids in the Queued lane (0145): started, nothing running, waiting on purpose; a sprinter's item too. */
+  /** Its braids in the Queued lane (0162/D): the line the runner starts from, a sprinter's item too. */
   readonly queued: number;
+  /** Its Working braids that wait on purpose (the waits badge, 0145): nothing of them runs, and they stall nothing. */
+  readonly waiting: number;
   /** Its braids in the Held lane. */
   readonly onHold: number;
   /** The oldest open programme request, the PM's long turn, or the stall; null otherwise. */
@@ -104,8 +108,8 @@ export interface Programme {
 export interface SprinterItem {
   readonly id: string;
   readonly title: string;
-  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; `queued`: in the Queued lane (0145); else `running`. */
-  readonly state: "merge" | "running" | "queued" | "done";
+  /** `merge`: an open merge handover, forwarded or not, waits for the user; `done`: Done today; `waiting`: Working with the waits badge (0145); else `running`. */
+  readonly state: "merge" | "running" | "waiting" | "done";
   /** The sprinter's thread and its T3 link (null when it can't be built). */
   readonly thread: string;
   readonly link: string | null;
@@ -146,8 +150,8 @@ export interface Forward {
   readonly note?: string;
 }
 
-const AFTER_NUDGE_PM = "Stalled after a nudge: the PM stopped and none of its braids is running";
-export const STALLED_TEXT = "Stalled: the PM stopped and none of its braids is running";
+const AFTER_NUDGE_PM = "Stalled after a nudge: the PM stopped and none of its braids is working now";
+export const STALLED_TEXT = "Stalled: the PM stopped and none of its braids is working now";
 
 /** Whether something of a braid works right now (an agent, its coordinator, checks pending): what keeps its programme from stalling. */
 const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
@@ -162,8 +166,8 @@ const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwar
 function runs(card: BraidCard, t3: T3): boolean {
   // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
   // reach everyone counts, while something of the braid is in fact busy.
-  // A queued braid waits on purpose with nothing of it running (0145).
-  if (card.lane === "Held" || card.lane === "Queued") {
+  // A queued braid isn't started, and one that waits on purpose has nothing of it running (0145, the badge).
+  if (card.lane === "Held" || card.lane === "Queued" || card.waitsOn != null) {
     return false;
   }
   if (card.pause !== null && card.lane !== "Done") {
@@ -245,14 +249,14 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     raise(clock, "stalled", false);
     return {
       slug: read.slug, branch: read.branch, title: read.slug, goal: null, state: null, section: asked === null ? "working" : "needs", thread: request?.thread ?? null, link: asked?.link ?? null, pmState: null,
-      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, queued: 0, onHold: 0, need: asked, long: null, asks, forwards: [], requests: [], sprinters: [],
+      hold: null, held: null, holding: null, paused: false, resume: null, next: null, digest: null, limit: null, rows: [], braids: [], done: 0, total: 0, closable: false, closed: null, running: 0, queued: 0, waiting: 0, onHold: 0, need: asked, long: null, asks, forwards: [], requests: [], sprinters: [],
       status: `plan unreadable: ${read.error ?? "unknown"}`, handling: [], seen: null, error: `plan unreadable: ${read.error ?? "unknown"}`,
     };
   }
   const rows = plan.rows.map((r): ProgrammeRow => {
     const card = r.braid === null ? undefined : cards.get(r.braid);
     const lane = card?.lane ?? null;
-    return { ...r, state: shownState(r, lane), lane, queued: lane === "Queued" ? (card?.queued ?? null) : null };
+    return { ...r, state: shownState(r, lane, card?.section ?? null, card?.dropped != null), lane, waitsOn: card?.waitsOn ?? null, queue: card?.queue ?? null };
   });
   // The braids it runs: its rows', then those of its PM's sprinters with no row in any plan (0134).
   const braids = [...rows.flatMap((r) => (r.braid === null ? [] : [r.braid])), ...sprinterBraids(read)];
@@ -260,10 +264,12 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     const c = cards.get(n);
     return c === undefined ? [] : [c];
   });
+  // A dropped row is no work to do: it leaves the count.
   const counted = rows.filter((r) => r.state !== "dropped");
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
   const queued = mine.filter((c) => c.lane === "Queued").length;
+  const waiting = mine.filter((c) => c.waitsOn != null && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;
   const t3ok = t3.status.state === "ok";
   const thread = plan.thread ?? request?.thread ?? null;
@@ -291,7 +297,9 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     : forwardedOf(sig, t3, read).flatMap((r) => {
         return braids.includes(r.id.slice(0, 4)) ? [{ id: r.id, title: titleOf(cards, r.id), need: needOfForward(r, sig.now, t3, sig.unblocks?.(r) ?? [], sig), ...(r.head === undefined ? {} : { head: r.head }), ...(r.note === undefined ? {} : { note: r.note }) }] : [];
       });
-  const holds = over || held || asked !== null || forwards.some((f) => f.need.kind !== "look") ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
+  // What the user is asked by its braids (`theirs`) is no stall of the PM's either: the PM may be idle for the user's answer (kmi7).
+  const theirs = over ? [] : mine.flatMap(requestsOfCard).filter((f) => f.need.kind !== "look");
+  const holds = over || held || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   const since = raise(clock, "stalled", holds, nudge);
@@ -302,7 +310,6 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
   const long = over || held ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
-  const theirs = over ? [] : mine.flatMap(requestsOfCard).filter((f) => f.need.kind !== "look");
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
@@ -315,7 +322,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
-      ? `No braid running${queued > 0 ? ` · ${queued} queued` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
+      ? `No braid running${waiting > 0 ? ` · ${waiting} waiting` : ""}${queued > 0 ? ` · ${queued} queued` : ""}${pmRunning ? " · the PM is working" : ""}${handling.length > 0 ? ` · the PM is handling ${handling.join(", ")}` : ""}`
       : plan.next === null
         ? `${running} braid${running === 1 ? "" : "s"} running`
         : `Next: ${plan.next}`;
@@ -345,6 +352,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     closed,
     running,
     queued,
+    waiting,
     onHold,
     need,
     long,
@@ -359,7 +367,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   };
 }
 
-const ORDER = { merge: 0, running: 1, queued: 2, done: 3 } as const;
+const ORDER = { merge: 0, running: 1, waiting: 2, done: 3 } as const;
 /** The local day of a time, for "done today". */
 const dayOf = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
@@ -382,8 +390,8 @@ export function sprintersOf(read: PlanRead, cards: ReadonlyMap<string, BraidCard
         const by = forward === undefined ? "handed over" : `forwarded by the PM ${forward.need.age} ago`;
         return [{ id: card.id, title: card.title, state: "merge", thread: s.thread, link, detail: [by, pr].filter((x) => x !== "").join(" · ") }];
       }
-      if (card.lane === "Queued" && card.queued !== null) {
-        return [{ id: card.id, title: card.title, state: "queued", thread: s.thread, link, detail: `queued · ${card.queued.label} · since ${card.queued.age}` }];
+      if (card.waitsOn != null && card.lane !== "Held") {
+        return [{ id: card.id, title: card.title, state: "waiting", thread: s.thread, link, detail: `waits on ${card.waitsOn.label} · since ${card.waitsOn.age}` }];
       }
       const state = t3.states?.get(s.thread);
       return [{ id: card.id, title: card.title, state: "running", thread: s.thread, link, detail: state === undefined ? "sprinter thread not known" : `sprinter ${state}` }];

@@ -20,10 +20,10 @@ function put(root: string, file: string, text: string): void {
 function broken(root: string): void {
   put(root, "braids/0003-mixed/brief.md", brief("0003", "To Do"));
   put(root, "braids/0003-mixed/A-good/brief.md", brief("0003/A", "To Do"));
-  put(root, "braids/0003-mixed/B-bad/brief.md", brief("0003/B", "In Review").replace(/title: "[^"]*"/, "title: Bad strand"));
+  put(root, "braids/0003-mixed/B-bad/brief.md", brief("0003/B", "Waiting").replace(/title: "[^"]*"/, "title: Bad strand"));
   put(root, "braids/0003-mixed/D-bare/report.md", "only a report\n");
   put(root, "braids/0004-nofront/brief.md", "no front matter here\n");
-  put(root, "braids/0005-badstatus/brief.md", brief("0005", "In Review").replace(/title: "[^"]*"/, "title: Named braid"));
+  put(root, "braids/0005-badstatus/brief.md", brief("0005", "Waiting").replace(/title: "[^"]*"/, "title: Named braid"));
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "docs: broken briefs");
 }

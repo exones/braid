@@ -201,14 +201,14 @@ test("a programme stall nudges the PM once, then shows the stall after the nudge
   assert.deepEqual(s.sent, [{ thread: PM, text: "Nudge from the board: the PM of p looks idle: no braid running, no open request, no hold. Go on with the next step, or open a request or wait and end your turn." }]);
   assert.equal((await run(15)).section, "working");
   const late = await run(20);
-  assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is running"]);
+  assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is working now"]);
   assert.equal(s.sent.length, 1, "once; and the PM is the one stalled, nobody else to tell");
   assert.equal((await run(21, "running")).section, "working");
   assert.deepEqual(Object.keys(brokeOf(w.root)), [], "the stall ended");
   // A thread that is gone can't be nudged.
   await run(30, null);
   const gone = await run(40, null);
-  assert.equal(gone.need.text, "Stalled: the PM stopped and none of its braids is running");
+  assert.equal(gone.need.text, "Stalled: the PM stopped and none of its braids is working now");
   assert.equal(s.sent.length, 1);
 });
 
