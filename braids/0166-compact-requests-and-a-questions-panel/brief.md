@@ -1,7 +1,7 @@
 ---
 id: '0166'
 title: "Compact requests and a Questions panel you can group and filter"
-status: To Do
+status: In Progress
 labels: ["kind:story", "tier:M", "ui"]
 dependencies: []
 related: ['0162']
