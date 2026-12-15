@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-15T22:30:34.324Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T22:31:07.264Z",
+      "by": "pm",
+      "text": "PM recommends A: the lanes, order and buttons follow your plan; check the drag feedback (place bar, toast) and the phone's up/down."
     }
   ]
 }
