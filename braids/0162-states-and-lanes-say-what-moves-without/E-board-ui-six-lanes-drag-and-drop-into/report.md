@@ -12,12 +12,13 @@
   - Done has a filter, All / Merged / Dropped with counts (remembered per browser). A dropped row shows its why and Undo drop.
   - Every lane but Done starts open.
   - A Needs You card with Details off shows a band saying "Merge PR #n" or "Question: …" (`NeedsBand`, beside `BraidNeeds`/`ItemNeeds`/`NeedLine` in `App.tsx`, so the request display on a card is one place for story P70's request-count chip).
+- **Start / Plan it:** a Backlog card's Start action reads **Plan it** (words, as in the mockup); a Planned card has Queue, To backlog and Drop only, no Start. The item's side panel keeps Start.
 - **`holdOnCard`:** a Queued card now offers Hold with no thread (a Queued braid has none yet; a hold keeps the PM's auto-advance from starting it).
-- **Docs and pictures:** `docs/board.md` (lane defaults, the Done filter, a new "Moving cards" section, Hold on Queued, Start only on Not started), `docs/decisions.md` D0162.5, README alt texts; the lane screenshots retaken from the demo board (below).
+- **Docs and pictures:** `docs/board.md` (lane defaults, the Done filter, a new "Moving cards" section, Hold on Queued, Plan it on Backlog cards), `docs/decisions.md` D0162.5, README alt texts; the lane screenshots retaken from the demo board (below).
 
 ## Validation
 
-- Gate: `npm run verify -- -Tests <53 files>`: docs gate, typecheck, build, **598 tests pass, 0 fail**, 4 min 47 s.
+- Gate: `npm run verify -- -Tests <53 files>`: docs gate, typecheck, build, **598 tests pass, 0 fail**, 4 min 47 s. After the review fix (Plan it, no Start on Planned) the touched tests (`board-start`, `board-lane-moves`, `board-actions`) pass again: 32 tests, 0 fail.
 - The picker said "every test" (`web/src/App.tsx` and `Lanes.tsx` are unclassified). I ran the explicit set of every `board-*` test, plus `holds`, `pauses`, `hold-record`, `states`, `queue`, `plan-queue`, `coordinate`, `stored-statuses` and the new `board-lane-moves`. Not run: the Pester suites and the rest of the suite (CI).
 - New `test/board-lane-moves.test.ts` (5 tests, on a temporary repository with a `pm/demo` branch and a remote): queue, order and unqueue each make one commit that changes only `pm/demo.md`; refusals (no programme, already queued, wrong line, bad bodies) leave the tip unchanged; a push that can't be made is refused with "nothing changed" and the line stays; backlog, drop (reason needed, one line), undrop; `holdOnCard` for Queued.
 - Demo board (`braid board --demo`) in the preview browser: lanes and sections, the Done filter, phone tabs and a scripted drag from Planned into Queued (insertion bar shown, drop posted, toast shown). The demo never writes, so the commit itself is proved by the action tests, not by the screenshots.
@@ -57,7 +58,6 @@
 
 ## For later items
 
-- A Backlog card has no "Plan it" button (the mockup drew one): the existing Start button does that job; rename it in a later wording pass if wanted.
 - 0162/F or G: the skills and `plan-format.md` row words stay with 0162/F as D listed.
 - `docs/design/board-screenshots/122-queued-lane.png` and `123-queued-phone.png` show the old Queued meaning and are referenced nowhere.
 

@@ -12,4 +12,4 @@ Found: `msedge --headless --screenshot` against the running board never exits (t
 
 ## 2026-12-15 23:26Z
 
-Decided: Start stays on Not started cards only (the page already did that; startOf and braid launch allow Queued). A Queued braid is started by its programme PM when a slot is free, so a Start button there would bypass the line. Cheap to reverse. Also: the mockups showed a Plan it button on Backlog cards; the page keeps the existing Start button there instead, since it is today's way to plan an idea.
+Decided: Start stays off Planned cards (a Planned braid is queued; a Queued one is started by its programme PM when a slot is free, though startOf and braid launch allow both). A Backlog card keeps today's Start action under the label Plan it, as in the mockup (review of 7b9f1c99, which found Start shown on Planned cards). The item's side panel keeps its Start. Cheap to reverse.

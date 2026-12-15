@@ -789,7 +789,10 @@ interface Launched {
  * Start: opens the confirmation; on confirm the server launches a new coordinator thread for the braid.
  * Off, with `Start: <reason>` in the tooltip, when T3 isn't reachable, the braid isn't To Do or a coordinator runs.
  */
-function StartButton({ id, start, onLaunched }: { id: string; start: StartInfo; onLaunched?: (l: Launched) => void }) {
+/** A button with words (Plan it) instead of the 24 px icon. */
+const WORDS = "!size-auto px-2 py-0.5 text-xs";
+
+function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; start: StartInfo; onLaunched?: (l: Launched) => void; label?: string }) {
   const project = useContext(ProjectContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -816,14 +819,14 @@ function StartButton({ id, start, onLaunched }: { id: string; start: StartInfo; 
         {launched !== null && <small className="text-[11px] text-green-700">Coordinator started</small>}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
-            <span className="inline-flex" tabIndex={0} aria-label={`Start: ${reason}`}>
-              <button type="button" disabled aria-label="Start" className={`${BUTTON} cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400`}>
-                <StartIcon /> <Label>Start</Label>
+            <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
+              <button type="button" disabled aria-label={label} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400`}>
+                {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <span>{label}</span>}
               </button>
             </span>
           </Tooltip.Trigger>
           <Tooltip.Portal>
-            <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">Start: {reason}</Tooltip.Content>
+            <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: {reason}</Tooltip.Content>
           </Tooltip.Portal>
         </Tooltip.Root>
       </span>
@@ -834,13 +837,13 @@ function StartButton({ id, start, onLaunched }: { id: string; start: StartInfo; 
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <Dialog.Trigger asChild>
-            <button type="button" aria-label="Start" onClick={(e) => e.stopPropagation()} className={`${BUTTON} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
-              <StartIcon /> <Label>Start</Label>
+            <button type="button" aria-label={label} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
+              {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <span>{label}</span>}
             </button>
           </Dialog.Trigger>
         </Tooltip.Trigger>
         <Tooltip.Portal>
-          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">Start: launch a coordinator</Tooltip.Content>
+          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: launch a coordinator</Tooltip.Content>
         </Tooltip.Portal>
       </Tooltip.Root>
       <Dialog.Portal>
@@ -1048,12 +1051,12 @@ function ProgrammeResumeButton({ slug, resume }: { slug: string; resume: Program
 }
 
 /** Open thread where the item has a thread, Coordinator on a braid with a coordinator thread; Start on a To Do braid; Merge on In Review items. */
-function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, onLaunched }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; onLaunched?: (l: Launched) => void }) {
+function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, startLabel, onLaunched }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; startLabel?: string; onLaunched?: (l: Launched) => void }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 max-md:gap-2">
       <OpenThread id={id} link={thread} role={threadRole} />
       <OpenThread id={id} link={coordinator} coordinator />
-      {start !== null && <StartButton id={id} start={start} {...(onLaunched === undefined ? {} : { onLaunched })} />}
+      {start !== null && <StartButton id={id} start={start} {...(startLabel === undefined ? {} : { label: startLabel })} {...(onLaunched === undefined ? {} : { onLaunched })} />}
       {((lane === "Waiting" || lane === "Held") && merge !== null) && <MergeButton id={id} merge={merge} />}
     </span>
   );
@@ -1218,7 +1221,7 @@ function Card({ braid, details, extra = null }: { braid: TaggedCard; details: bo
         {extra}
         <span onClick={(e) => e.stopPropagation()} className="contents"><BraidHoldGo braid={braid} /></span>
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
-        <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" ? braid.start : null} onLaunched={setLaunched} />
+        <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" && braid.section === "Backlog" ? braid.start : null} startLabel="Plan it" onLaunched={setLaunched} />
       </div>
     </div>
     </ProjectContext>
