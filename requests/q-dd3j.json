@@ -1,0 +1,23 @@
+{
+  "code": "q-dd3j",
+  "item": "0161",
+  "kind": "review",
+  "text": "review PR #571 at af7efc7",
+  "context": "Project: braid (the braid CLI). Item 0161, a tier S fast-lane story: two CLI bugs that lost who a request belongs to. (1) A timed self-wait (`braid ask --to self`) from one thread silently replaced another thread's self-wait on the same item, so a worker could lose its wake. Now it replaces only a self-wait from the same thread. (2) `braid answer` always recorded \"the user\". Now it records who answered with `--from user|pm|coordinator`, and a request addressed to the PM and not forwarded records the PM by default. Old records read as before.\nOne change from the brief: the flag is `--from`, not `--by`, because `braid answer --by` already means whose request to answer (decision D97). The reviewer agrees.\nChecked: an independent review (one blocking docs finding fixed in one round, the re-check found nothing blocking) and CI green on Ubuntu and Windows at this head. Not checked live on the board.\nThe answer unblocks: the merge of PR #571 into main, which is the user's.",
+  "words": "tiny lantern",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Aa39e3b71-94c1-4fd7-b090-3948216af634%3Adelegate-task%3A9db8c85f-f6e7-4981-93d2-7417af3b8d2c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:571",
+  "pr": 571,
+  "head": "af7efc7440443341d115fca4c661341cc3fc5cbd",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T10:58:54.518Z",
+      "by": "coordinator"
+    }
+  ]
+}
