@@ -174,14 +174,14 @@ for (let i = 0; i < 3; i++) openRequest(root, { id: prefix + i, kind: "question"
   assert.equal(onOrigin(origin).length, 6);
 });
 
-test("offline, a request opens on the local branch and the next write pushes it; an offline change to a request the remote also changed keeps both events", () => {
+test("offline, a request opens on the local branch and the next braid write pushes it; an offline change to a request the remote also changed keeps both events", () => {
   const { origin, clones } = world(2);
   const [a, b] = clones as [string, string];
   const shared = R.openRequest(a, q("0001", { to: "pm", pm: "pm-thread-1234" })).code;
   git(b, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
   git(a, "remote", "set-url", "origin", join(scratch, "nowhere.git"));
   const offline = R.openRequest(a, q("0002"));
-  assert.match(offline.warning, /the request is on the local braid-requests branch and the next write pushes it/);
+  assert.match(offline.warning, /the request is committed to the local braid-requests branch only, and the next braid write pushes it/);
   assert.ok(R.loadRequests(a).some((r: any) => r.code === offline.code), "listed from the local branch");
   assert.ok(!onOrigin(origin).includes(`requests/${offline.code}.json`));
   // Offline, a answers the shared request; meanwhile b forwards it, online.

@@ -158,7 +158,7 @@ test("offline, a note stays on the local branch with a warning, and the next not
   const r = ok(a, "note", "written offline", "--from", "user");
   const offline = idOf(r.stdout);
   assert.match(r.stdout, /kept on the local braid-inbox/);
-  assert.match(r.stderr, /^warning: can't reach origin .*next write pushes it/);
+  assert.match(r.stderr, /^warning: can't reach origin .*next braid write pushes it/);
   // The reason is the first line of Git's error (the `fatal:` that says why), not its last.
   assert.match(r.stderr, /can't reach origin \(fatal: .*missing\.git.*\); the entry/);
   assert.doesNotMatch(r.stderr, /Could not read from remote|Please make sure/);
