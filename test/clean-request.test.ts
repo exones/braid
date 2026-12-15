@@ -290,12 +290,12 @@ test("scrub leaves no fragment of a path (0158)", () => {
   assert.equal(spaced, "cannot remove <path>: busy");
   assert.ok(!/Work|Client|Big/.test(scrub("cannot remove D:\\Work Files\\proj\\sub failed")));
   assert.equal(scrub("in /home/ann lee/code/proj/sub: busy", ["/home/ann lee"]), "in code/proj/sub: busy");
-  // A word after a space may be a name, so it belongs to the path until a word that is clearly the message's own (0159/C).
+  // A word after a space may be a name, so an unquoted private path goes to a clear sentence end (0159/C).
   assert.equal(scrub("in /home/ann lee: busy"), "in <path>: busy");
   assert.equal(scrub("in '/home/ann lee': busy"), "in '<path>': busy");
   assert.equal(scrub("in /home/ann lee: busy", ["/home/ann lee"]), "in <path>: busy");
-  assert.equal(scrub("C:\\Users\\ann lee failed"), "<path> failed");
-  assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path> failed");
+  assert.equal(scrub("C:\\Users\\ann lee failed"), "<path>");
+  assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path>");
   // A URL is no path.
   assert.equal(scrub("fetch https://github.com/a/b.git failed"), "fetch https://github.com/a/b.git failed");
   assert.ok(!/ann|lee/.test(scrub("in '/home/ann lee/code/proj': busy")));
@@ -333,7 +333,7 @@ test("scrub leaves routes and slash commands, and drops paths under machine root
   for (const root of roots) {
     const out = scrub(`fatal: ${root}annlee/wt is locked`);
     assert.ok(!out.includes("annlee/") && !out.includes(root), out);
-    assert.match(out, / is locked$/);
+    assert.match(out, /^fatal: (wt is locked|<path>)$/);
   }
   for (const path of ["C:\\Users\\annlee", "C:/Users/annlee", "/c/Users/annlee", "\\\\annlee\\share", "//annlee/share/x", "~/annlee", "file:///home/annlee"]) {
     assert.ok(!scrub(`at ${path}: busy`).includes("annlee"), scrub(`at ${path}: busy`));
@@ -422,11 +422,11 @@ test("the same list is the same folders, items and reasons, sizes aside; past th
 });
 
 // The exact inputs of the leftovers from the live check of 0158 (names and hosts made up).
-test("the host of a file:// URL goes before a drive path too, and the words after the path stay (0159/C, koyl)", () => {
-  assert.equal(scrub("open file://workstation/C:/Users/John/x now"), "open file:///x now");
+test("the host of a file:// URL goes before a drive path too; words stay only past a clear end (0159/C, koyl)", () => {
+  assert.equal(scrub("open file://workstation/C:/Users/John/x now"), "open file:///<path>");
   assert.equal(scrub("open file://workstation/srv/share now"), "open file:///srv/share now");
-  assert.equal(scrub("Should I delete D:\\work\\proj\\sub now or later?"), "Should I delete sub now or later?");
-  assert.equal(scrub("in C:\\work\\Research and Development\\x: busy"), "in <path>: busy");
+  assert.equal(scrub("Should I delete D:\\work\\proj\\sub? It is old."), "Should I delete sub? It is old.");
+  assert.equal(scrub("cannot lock D:\\work\\proj\\sub: it is busy"), "cannot lock sub: it is busy");
 });
 
 test("a spaced path under a private root leaves no surname or folder name, and a bare host: goes (0159/C, xp60)", () => {
@@ -437,25 +437,71 @@ test("a spaced path under a private root leaves no surname or folder name, and a
     "is /home/J. Smith/x locked",
     "see /home/Smith, John/x",
     "rm /mnt/data/Big Client",
+    "cd ~/Big Client now",
     "buildbox:/home/annlee/repo.git",
+    "buildbox:C:\\Users\\John\\x",
+    "annlee@buildbox:C:\\Users\\John\\x",
   ]) {
     const out = scrub(text);
     assert.ok(!/John|Smith|Big|Client|buildbox|annlee/.test(out), `${text} -> ${out}`);
   }
   assert.equal(scrub("buildbox:/home/annlee/repo.git"), "<host>:repo.git");
-  // Routes and slash commands after a path are never taken for more of it.
-  assert.equal(scrub("after /tmp/a/b then run /clear, then GET /api/users"), "after b then run /clear, then GET /api/users");
-  for (const rest of ["(/api/users)", "url=/api/users", "[/clear]", "see https://example.com/a/b"]) {
-    assert.ok(scrub(`open /tmp/a/b ${rest}`).endsWith(rest), scrub(`open /tmp/a/b ${rest}`));
+  // Routes, slash commands and URLs after a path are never taken for more of it.
+  for (const rest of ["/clear", "then GET /api/users", "(/api/users)", "url=/api/users", "[/clear]", "see https://example.com/a/b"]) {
+    const kept = rest.slice(rest.search(/[([]?\/|url=|https/));
+    assert.ok(scrub(`open /tmp/a/b ${rest}`).endsWith(kept), scrub(`open /tmp/a/b ${rest}`));
   }
 });
 
-test("a known prefix matches only at a left boundary, so a route that holds it stays whole (0159/C, ifsi)", () => {
+test("no word, punctuation or character inside a folder or user name leaves a part of it (0159/C, review)", () => {
+  for (const text of [
+    "D:\\Big File Client\\x: busy",
+    "\\\\srv01\\share\\Big File Client\\x is locked",
+    "C:\\work\\Acme Now Ltd\\secret\\x",
+    "D:\\Clients\\Bank of America: busy",
+    "C:\\Users\\Jane\\Mergers and Acquisitions failed",
+    "C:\\Users\\Clifford Still failed",
+    "C:\\Users\\Lisa See",
+    "D:\\Work\\Acme, Inc. Files\\x: busy",
+    "D:\\Clients\\Smith, John Paul\\x",
+    "D:\\a\\Acme; Sons Ltd\\x",
+    "D:\\work\\Smith + Jones\\proj\\sub",
+    "C:\\Users\\ann\\OneDrive \u2013 Contoso Ltd\\Documents\\x",
+    "C:\\Users\\John Smith -old backup\\x",
+  ]) {
+    for (const t of [text, text.replace(/^[A-Z]:|^\\\\srv01\\share/, "/mnt/d").replace(/\\/g, "/")]) {
+      const out = scrub(t);
+      assert.ok(!/File|Client|Now|Ltd|America|Acquisitions|Still|See|Inc|John|Paul|Sons|Jones|Contoso|backup|Smith|srv01/.test(out), `${t} -> ${out}`);
+    }
+  }
+});
+
+test("a known prefix is left alone only inside a route or an http URL (0159/C, ifsi)", () => {
   for (const prefixes of [["/home"], ["/Users"], ["/home/annlee"]]) {
-    for (const text of ["GET /api/home/settings return 404…", "GET /api/Users/settings return 404", "GET /api/home/annlee/x and /clear"]) {
+    for (const text of ["GET /api/home/settings return 404…", "GET /api/Users/settings return 404", "GET /api/home/annlee/x and /clear", "see url=/v1/item/home/annlee", "fetch https://example.com/home/annlee/x failed"]) {
       assert.equal(scrub(text, prefixes), text);
     }
   }
+  for (const text of ["ssh://buildbox/home/annlee/repo.git", "vscode://file/home/annlee/x", "cc -I/home/annlee/inc", "--dir=/home/annlee/x", "file:///home/annlee/wt is locked"]) {
+    for (const prefixes of [["/home/annlee"], ["/home"]]) {
+      assert.ok(!scrub(text, prefixes).includes("annlee"), `${text} -> ${scrub(text, prefixes)}`);
+    }
+  }
+  assert.ok(!scrub("cc -IC:\\Users\\john\\inc", ["C:\\Users\\john"]).includes("john"));
   assert.equal(scrub("in /home/annlee/wt: busy", ["/home"]), "in wt: busy");
-  assert.ok(!/annlee|home/.test(scrub("file:///home/annlee/wt is locked", ["/home/annlee"])));
+  // A known folder in a private path, with punctuation after it, leaves no tail.
+  assert.ok(!/Inc/.test(scrub("in /home/annlee/Acme, Inc/x", ["/home/annlee/Acme"])));
+});
+
+test("a request closed during the write with no braid to put a new one on opens none (0159/C)", async () => {
+  const { root } = await finished();
+  const need = (why: string) => ({ path: join(root, "..", "a"), why, item: null });
+  assert.equal(syncCleanupRequest(root, [need("one")], "0001", false).did, "opened");
+  raceForTest(() => closeRequest(root, open(root)[0].id, undefined, { state: "withdrawn", who: "board", text: "x" }));
+  try {
+    assert.equal(syncCleanupRequest(root, [need("two")], "", false).did, "no braid");
+  } finally {
+    raceForTest(undefined);
+  }
+  assert.deepEqual(open(root), []);
 });

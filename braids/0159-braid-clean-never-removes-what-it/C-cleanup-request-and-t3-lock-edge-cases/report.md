@@ -13,17 +13,28 @@ Seven leftovers about the text and life of the cleanup request. Each was re-chec
 | u4a8 (quoted submodule path) | already fixed (`status -z`, 0154) | Regression test only. | `clean-submodules`: "a changed submodule pointer is named also for a path git would quote" |
 | py2b (same list) | open | cli.md says it; the number of folders past the length limit now counts too. | `clean-request`: "the same list is the same folders, items and reasons…" |
 | py2b (older build's request) | open | A request on a braid that is not Done and holds none of the listed folders moves (`moved to <number>`). | `clean-request`: "a request on a running braid that holds no kept folder moves…" |
-| koyl | open | A `file://` host goes before any path; words after a drive or share path stay. | `clean-request`: "the host of a file:// URL goes before a drive path too…" |
-| xp60 | open | A spaced path leaves no surname or folder name; a bare `host:` becomes `<host>:`. | `clean-request`: "a spaced path under a private root…" |
-| ifsi | open | Known prefixes match only at a left boundary. | `clean-request`: "a known prefix matches only at a left boundary…" |
+| koyl | open | A `file://` host goes before any path; words after a path stay only past a clear end (below). | `clean-request`: "the host of a file:// URL goes before a drive path too; words stay only past a clear end" |
+| xp60 | open | An unquoted path leaves no surname or folder name; a bare `host:` becomes `<host>:`. | `clean-request`: "a spaced path under a private root…" |
+| ifsi | open | Known prefixes are left alone inside a route or an http(s) URL. | `clean-request`: "a known prefix is left alone only inside a route or an http URL" |
 
-Choices the brief didn't settle:
+## Where an unquoted path ends (review of d8cbfe57)
 
-- **Where an unquoted path ends** is now one rule for drive, share, POSIX and `~` paths. It goes on past a space unless the next word is a plain message word (`is`, `failed`, `now`, `folder`, …), a route, a slash command, a URL or a `key=/route`. This is a word list, so in doubt a word is scrubbed: `/tmp/x tomorrow` loses `tomorrow`.
-- **A locked folder that a live thread owns** also reads `retry later` and asks nothing; before, `--yes` put it in the user's request. It passes by itself, like any running thread.
+The first version ended a path at a list of message words. The review showed it published parts of folder and user names (`D:\Big File Client\x` → `File Client\x`), so the list is gone. An unquoted drive, share, `~` or private-root path now goes to the line end, as drive paths did on the base: it ends only at `"<>|*`, a line end, a closing bracket it didn't open, a colon or `?` before a space, or a space before a route, slash command, `key=/…` or URL. The left boundary now spares a known prefix only inside a route or an http(s) URL, a bare `host:` also goes before a drive path, and a request closed with no braid for a new one is not opened on an empty item.
+
+**koyl "words after a path are kept" is met only where that can't leak a name.** These still lose text:
+
+- `open file://workstation/C:/Users/John/x now` → `open file:///<path>` (`now` lost; the host and the name go).
+- Any words after an unquoted path with none of the ends above: `C:\…\x is locked`, `fatal: /home/…/wt is locked`, `/tmp/x tomorrow`, `/home/…/a and /srv/b` (both the words and, for a non-private path, the path).
+- Kept: words after `: `, `? `, `)`, a quote or a line end, and routes, slash commands and URLs (words between the path and the route are lost).
+
+Unchanged from the base: after a known prefix is removed, the rest under it stays (`/home/<me>/Acme Corp/x` → `Acme Corp/x`), and `ssh://host/…` keeps its host name.
+
+## Choices the brief didn't settle
+
+- **A locked folder that a live thread owns** reads `retry later` and asks nothing; before, `--yes` put it in the user's request. It passes by itself, like any running thread.
 - **A signed-out T3** therefore keeps a locked folder with `retry later` on every run and never asks; the run's output names it.
 
-Changed assertions in 0158's test: `in /home/ann lee: busy` now scrubs `lee` too; `C:\Users\ann lee failed` keeps `failed`; a request that is open is now refreshed where the test expected `no cleanup request opened`.
+Changed assertions in 0158's tests: `in /home/ann lee: busy` scrubs `lee` too; `fatal: <root>annlee/wt is locked` may lose `is locked`; a request that is open is now refreshed where the test expected `no cleanup request opened`.
 
 ## Docs
 
@@ -32,15 +43,16 @@ Changed assertions in 0158's test: `in /home/ann lee: busy` now scrubs `lee` too
 
 ## Verified
 
-- The new and changed tests fail on the base: the three test files over 92bf977b's `src` (with only the race hook added, so that test can run) gave 55 tests, 10 failed: every row above but the already-fixed one, plus the changed 0158 assertions. Log entry `Measured:` of 2026-12-15.
-- Worker gate on the final code, `npm run verify -- -Tests <24 files>`: docs gate passed, typecheck and build passed, 266 tests, 266 pass, 0 fail, 0 skipped. Picked from `-List` (61 suggested): the clean, start, reviews, sprinters, cli, board, queue, t3, coordinate and request suites; dropped those that reach clean only through the shared fixtures or board imports (metrics, stats, trace, launch, github, holds, notify, readiness). CI runs all of them.
+- The new and changed tests fail on the base: the three clean test files over 92bf977b's `src` (with only the race hook added) gave 57 tests, 12 failed: every row above but the already-fixed one, the review and empty-item tests, and the changed 0158 assertions. Log entry `Measured:` of 2026-12-15.
+- The review's inputs: `clean-request` over d8cbfe57's `src` gave 24 tests, 6 failed (the review, xp60, ifsi, koyl, empty-item tests and a changed 0158 assertion); all pass now.
+- Worker gate on the final code, `npm run verify -- -Tests <24 files>`: docs gate passed, typecheck and build passed, 268 tests, 268 pass, 0 fail, 0 skipped. Picked from `-List` (61 suggested): the clean, start, reviews, sprinters, cli, board, queue, t3, coordinate and request suites; dropped those that reach clean only through the shared fixtures or board imports (metrics, stats, trace, launch, github, holds, notify, readiness). CI runs all of them.
 - 0158's route and slash-command tests still pass (same gate, `clean-request`).
 - `braid check`: OK.
 
 ## Assumed or not checked
 
-- assumed: the word list covers the messages braid scrubs; it was tried on the tests' texts, not on a corpus of real T3 questions.
-- assumed: a folder name ending in a listed word (`Research and`, `My folder`) is rare enough; such a last word would stay.
+- assumed: no name holds `"<>|*`, a colon or `?` before a space, an unopened `)`, or a `/` word; Windows allows none of the first, POSIX allows them but they are rare.
+- assumed: losing the words after a path in T3 question and `braid queue` text is acceptable (the coordinator's decision, 2026-12-15); not tried on a corpus of real questions.
 - not measured: Linux, until CI; the dry run's added T3 live-list read happens only when a `t3-create-` lock exists, and was not timed.
 
 For later items: none.
@@ -49,6 +61,6 @@ Needs the user: none
 
 ## Impact
 
-- components: the `braid` CLI. `scrub` has three callers (`rg "scrub\(" src`): the cleanup request, `braid queue` (`src/commands/queue.ts`) and the board's T3 question text (`src/board/t3-requests.ts`); all three now also drop bare hosts and may drop more words after an unquoted path. `syncCleanupRequest` has one caller, `ask` in `src/commands/clean.ts`. `removeWorktree`'s lock reason now starts with `busy, retry later` (`rg "remove-worktree.js" src`: only `clean.ts` calls `removeWorktree`; the request reads `BUSY` through `userCanAct`; the check pool calls `worktreeKept`, unchanged).
+- components: the `braid` CLI. `scrub` has three callers (`rg "scrub\(" src`): the cleanup request, `braid queue` (`src/commands/queue.ts`) and the board's T3 question text (`src/board/t3-requests.ts`); all three now also drop bare hosts and drop the words after an unquoted private path up to a clear end. `syncCleanupRequest` has one caller, `ask` in `src/commands/clean.ts`. `removeWorktree`'s lock reason now starts with `busy, retry later` (`rg "remove-worktree.js" src`: only `clean.ts` calls `removeWorktree`; the request reads `BUSY` through `userCanAct`; the check pool calls `worktreeKept`, unchanged).
 - data: the request record keeps its format; a moved request is withdrawn with `replaced by <handle>` and a new one opened.
 - docs: the files above.

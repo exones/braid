@@ -36,11 +36,14 @@ const POSIX = String.raw`(?:(?<![\w.~/-])|(?<=file://))/(?:${PRIVATE_ROOTS})/(?=
 const ROOT = String.raw`(?:${DRIVE}|${UNC}|(?<![\w.~])~[\\/]|${POSIX})`;
 /** A host in front of a path names the machine; it goes: of a `file://` URL, `user@host:`, or a bare `host:` before a private path (0159/C). */
 const FILE_HOST = /(?<=file:\/\/)(?![A-Za-z]:)[^\s/'"\x60]+(?=\/)/gi;
-const HOSTS = new RegExp(`(?:[\\w.-]+@[\\w.-]+|(?<![\\w.@\\\\-]|(?<!/)/)(?!file:)[\\w.-]{2,})(?=:(?:~[\\\\/]|/(?:${PRIVATE_ROOTS})/))`, "g");
-/** A drive or a share. */
-const WINDOWS = new RegExp(`^(?:${DRIVE}|${UNC})`);
-/** A known prefix starts only here, never inside a longer path such as the route `/api/home/x` (0159/C). */
-const LEFT = String.raw`(?:(?<![\w.~/\\-])|(?<=file://)|(?<=file:///))`;
+const HOSTS = new RegExp(`(?:[\\w.-]+@[\\w.-]+|(?<![\\w.@\\\\-]|(?<!/)/)(?!file:)[\\w.-]{2,})(?=:(?:~[\\\\/]|/(?:${PRIVATE_ROOTS})/|[A-Za-z]:[\\\\/]))`, "g");
+/** A path that names a person or a machine by its shape. */
+const PRIVATE = new RegExp(`^${ROOT}`);
+/**
+ * A known prefix is left alone only inside a route or an http(s) URL (`/api/home/x`): after a `/segment` or `segment/` that starts a word.
+ * After `//host`, `:`, `=` or a glued option (`-I/home/x`) it still goes (0159/C).
+ */
+const LEFT = String.raw`(?<!(?<![^\s([{"'\x60=,])(?:/|(?=[A-Za-z]))[\w.%{}~-]+(?:/[\w.%{}~-]+)*|https?://[^\s"'\x60]*)`;
 const SEP = /[\\/]/;
 
 /** What stands in for a path: its last folder name when the path is deep, holds no space and is no home folder itself (a name there is a user's), else a fixed word. */
@@ -50,62 +53,24 @@ const shown = (path: string): string => {
   return segments.length >= 3 && !/\s/.test(path) && !/^(?:homes?|users|profiles)$/i.test(above) ? folderName(path) : "<path>";
 };
 
-/** A word an unquoted path never runs on into: it starts the message's own words. */
-const MESSAGE_WORD = /^(?:is|are|was|were|has|have|had|not|cannot|can't|could|couldn't|does|doesn't|did|didn't|now|failed|fails|already|busy|locked|exists|because|but|then|when|while|before|after|since|again|yet|still|isn't|see|if|folder|directory|file)$/i;
-/** A word a folder name may hold ("Research and Development"): it ends the path unless a later word goes on with it. */
-const JOINING_WORD = /^(?:and|or|and\/or|of|the|for|in|on|to|at|by|with|from|this|that|it|no)$/i;
-/** A route, a slash command, a quoted or `~` path, a flag or a drive, also in brackets: never more of the path before it. */
-const OWN_START = /^(?:[([{]*[\\/~'"\x60-]|[A-Za-z]:|and\/or)/;
-/** A word whose first separator follows a name (`Smith\x`); not one of `OWN_START`, a URL or a `key=/route`. */
-const goesOn = (word: string): boolean => !word.includes("://") && !OWN_START.test(word) && /^[^\\/=]*[\p{L}\p{N}_.)\]'][\\/]/u.test(word);
-/** The path's last name is a user's: it sits right under a folder of home folders. */
-const atUserName = (path: string): boolean => /(?:^|[\\/])(?:homes?|users|profiles)[\\/][^\\/]*$/i.test(path);
+/** A route, a slash command, a `key=/…` or a URL after a space: no name holds a `/` there, so the path before it ends. */
+const NEW_PATH = /^[ \t]+(?:[([{'\x60]*\/[\w.~%{-]|[\w.-]+=\/|[a-z][a-z0-9+.-]*:\/\/)/i;
 
 /**
- * Whether an unquoted path goes on past the space after `path`, into `rest`. A folder or user name may hold spaces, so a word belongs to
- * the path unless it is clearly the message's own: in doubt it is scrubbed. A route, a slash command or a URL is never taken.
- */
-function continues(path: string, rest: string): boolean {
-  const next = /^\S+/.exec(rest)?.[0];
-  if (next === undefined || next.includes("://") || /^[^\\/]*=[\\/]/.test(next) || (OWN_START.test(next) && next !== "-") || !/^(?:[\p{L}\p{N}([{_@#$]|&(?!&)|-$|\.\w)/u.test(next)) {
-    return false;
-  }
-  const word = next.replace(/^[([{]+|[)\]}.,;:!?'"]+$/g, "");
-  const punctuation = /[.,;!]$/.exec(path)?.[0];
-  if (punctuation !== undefined) {
-    // "J. Smith\x", "Smith, John\x"; a name at the end ("Users\Smith, John") only where a user's name stands.
-    return goesOn(next) || (/[.,]/.test(punctuation) && atUserName(path) && !MESSAGE_WORD.test(word) && !JOINING_WORD.test(word));
-  }
-  if (goesOn(next)) {
-    return true;
-  }
-  if (MESSAGE_WORD.test(word)) {
-    return false;
-  }
-  return !JOINING_WORD.test(word) || (rest.split(/[\r\n"<>|*]|[.,;:!?](?=\s|$)/)[0] ?? "").split(/[ \t]+/).some(goesOn);
-}
-
-/**
- * The end of an unquoted path, the same for a drive, share, POSIX or `~` one: it takes the words after a space while `continues` says they
- * may be part of it, and ends at a line end, a character no Windows name holds, a closing quote, a closing bracket it didn't open, or a colon
- * or question mark before white space.
+ * The end of an unquoted path. A folder or user name may hold spaces, commas, dashes or any word, so nothing in the text tells where a name
+ * ends: the path goes to the line end, a character no Windows name holds, a closing bracket it didn't open, a colon or question mark before
+ * white space, or a route, slash command or URL (`NEW_PATH`). Words after a path are lost rather than a part of a name published.
  */
 function pathEnd(text: string, start: number): number {
   let depth = 0;
   let end = start;
-  for (;;) {
-    for (; end < text.length; end += 1) {
-      const c = text.charAt(end);
-      if (/\s/.test(c) || (c === ")" && depth === 0) || /^(?:["<>|*]|['\x60](?!\w)|[:?](?=\s|$))/.test(text.slice(end, end + 2))) {
-        break;
-      }
-      depth += c === "(" ? 1 : c === ")" ? -1 : 0;
-    }
-    const gap = /^[ \t]+/.exec(text.slice(end))?.[0];
-    if (gap === undefined || !continues(text.slice(start, end), text.slice(end + gap.length))) {
+  for (; end < text.length; end += 1) {
+    const c = text.charAt(end);
+    const ahead = text.slice(end, end + 64);
+    if ((c === ")" && depth === 0) || /^(?:["<>|*\r\n]|[:?](?=\s|$))/.test(ahead) || NEW_PATH.test(ahead)) {
       break;
     }
-    end += gap.length;
+    depth += c === "(" ? 1 : c === ")" ? -1 : 0;
   }
   // Punctuation the text ends with is not part of the path.
   return start + text.slice(start, end).replace(/[.,;!\s]+$/, "").length;
@@ -124,7 +89,7 @@ const patternOf = (prefix: string): string => prefix.replace(/[\\/]+$/, "").spli
 
 /**
  * A reason without any local path in it (a git message may quote one). In order: host names go (`HOSTS`); a quoted path goes
- * whole, whatever it holds; the known local prefixes go (case-insensitive, either slash), only at a left boundary (`LEFT`) and where the prefix ends a folder name, but never
+ * whole, whatever it holds; the known local prefixes go (case-insensitive, either slash), not inside a route (`LEFT`) and only where the prefix ends a folder name, but never
  * a folder of home folders (that would leave the name behind); any path left that `ROOT` knows by its shape, or that starts with such a folder,
  * goes (`pathEnd`). A deep path without a space shows its last name, others `<path>`. Nothing is looked up on disk.
  */
@@ -135,8 +100,8 @@ export function scrub(why: string, prefixes: readonly string[] = []): string {
   let out = why.replace(FILE_HOST, "").replace(HOSTS, "<host>");
   out = out.replace(new RegExp(`(["'\x60])(${anyRoot}[^\\n]*?)\\1(?!\\w)`, "g"), (_m, q: string, p: string) => `${q}${shown(p)}${q}`);
   for (const p of known.filter((x) => !holdsHomes(x))) {
-    // After a drive or share only a colon ends a name: a comma or bracket may go on it.
-    const after = WINDOWS.test(p) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
+    // In a private path only a colon ends a name: a comma or bracket may go on it (`pathEnd` then takes it whole).
+    const after = PRIVATE.test(`${p}/x`) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
     out = out.replace(new RegExp(`${LEFT}${patternOf(p)}(?:[\\\\/]+|(?=["'\x60](?!\\w)|$|${after}))`, "gi"), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
   }
   const root = new RegExp(anyRoot, "g");
@@ -302,6 +267,10 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
       }
       return { did: "updated", handle: handleOf(current), warning };
     }
+  }
+  // Closed during the write with no braid to put a new one on: none is opened on an empty item.
+  if (id === "") {
+    return { did: "no braid" };
   }
   const opened = openRequest(root, { id, kind: "action", text: TEXT, context, key: CLEANUP_KEY, at: now.toISOString(), thread: null });
   warning ??= opened.warning;
