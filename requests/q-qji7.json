@@ -1,0 +1,25 @@
+{
+  "code": "q-qji7",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Compact requests on programme cards and a grouped, filterable Questions panel: pick a direction (parallel story to 0162)",
+  "context": "Project: braid (the board). Programme: autonomous-dev-machine.\nWhat: the user finds that a programme card in the board's Programmes panel shows each open request almost in full (code, kind, question, a scrolling context box), so three requests fill a phone screen. They want only an icon there, the rest on click. They also find the Questions panel hard to use: it sorts by what a request blocks (escalated, T3 approvals, stops, several, one, nothing, FYI) and then by date, so requests of one braid or programme end up far apart, and nothing can be grouped or filtered by project, programme or braid.\nProposals (the PM's):\n1. Programme and braid cards: a single chip \"? 3 · 2 decide · 1 do\"; a click opens the Questions panel filtered to that programme (a removable filter chip, linkable URL). Variant: the click opens a popover of one-line titles first.\n2. Questions panel: grouped by project, then programme or braid, collapsible, each group with its count and oldest age; one line per request (code, kind, title, age, a \"blocks 3\" badge), expanded on click to the context and the answer buttons. Escalated and T3 approvals stay pinned on top. A \"Group by\" switch (owner, kind, urgency as today, none by date) and filter chips (project, programme, braid, kind, who asked) plus search.\n3. Alternative: a two-pane inbox, groups on the left, the group's requests on the right (desktop; the phone drills in).\nNext: a story run beside 0162 (States and lanes say what moves without you); its worker makes mockups on the demo board first, and the user reviews them before the build. It merges before 0162's board UI strand (0162/E), which then merges main.",
+  "options": [
+    "Recommended set",
+    "Popover variant",
+    "Two-pane inbox"
+  ],
+  "words": "snowy mango",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T16:20:55.002Z",
+      "by": "pm"
+    }
+  ]
+}
