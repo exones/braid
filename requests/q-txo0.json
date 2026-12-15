@@ -1,0 +1,23 @@
+{
+  "code": "q-txo0",
+  "item": "0163",
+  "kind": "review",
+  "text": "review PR #573 at 3ba0640",
+  "context": "Project braid (the braid CLI). Fast-lane story 0163: braid log reads a lone \"-\" from stdin, says \"(staged, not committed)\", and gains --commit, which commits the log file alone and pushes. Fix round 1 after the PM's live check: --commit now commits the log file's own earlier staged entries with the new one instead of refusing; on a detached HEAD it refuses before writing (\"--commit needs a branch; nothing changed\"); the failed-push message lost its doubled period. Each has a test. Re-check review of the delta: nothing blocking; one edge case (an older-date staged log of the same thread stays staged) recorded as a leftover. CI green on both platforms at the new head. Not checked live again. Merging into main is the user's call.",
+  "words": "sticky rocket",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3Adf92fd89-8245-49eb-a7be-76b50831a1c3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:573",
+  "pr": 573,
+  "head": "3ba0640ae09db3abf26a0a26c2c844432f63462c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T17:36:07.087Z",
+      "by": "coordinator"
+    }
+  ]
+}
