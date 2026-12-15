@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-15T16:05:59.598Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T16:06:46.311Z",
+      "by": "pm",
+      "text": "Reworked plan with the user's 7 decisions binding; 6 new proposals (14-19) for the user. PM view: matches; the user reviews it themselves."
     }
   ]
 }
