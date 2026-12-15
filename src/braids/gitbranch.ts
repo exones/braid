@@ -161,6 +161,18 @@ export function firstLine(text: string): string {
   return text.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() ?? "";
 }
 
+/** A git error's first line; when it ends in a colon ("Consider disabling it with:"), the next line too, so the reason names what follows. */
+export function reasonLine(text: string): string {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "");
+  const first = lines[0] ?? "";
+  return first.endsWith(":") && lines[1] !== undefined ? `${first} ${lines[1]}` : first;
+}
+
+/** The warning for an entry that stays on the local branch: why, then where it is and how it gets pushed. */
+function localOnly(b: BranchSpec, why: string): string {
+  return `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (or push it by hand: git push ${REMOTE} ${b.branch})`;
+}
+
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
 export type FetchResult = { readonly state: "present" | "absent" } | { readonly state: "offline"; readonly why: string };
 
@@ -174,7 +186,7 @@ function* fetchBranchG(b: BranchSpec, root: string): Gen<FetchResult> {
   if (f.status === 0) {
     return { state: "present" };
   }
-  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** Fetches the branch from origin into its remote-tracking ref. */
@@ -626,7 +638,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   if ((yield* gitG(["remote", "get-url", REMOTE])).status !== 0) {
     return { state: "offline", why: `no remote ${REMOTE}` };
   }
-  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: firstLine(f.stderr || String(f.error ?? "") || f.stdout) };
+  return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
 /** How long a writer waits for the branch's lock: a write fetches and pushes, so a queue of them takes longer than a local file's. */
@@ -659,19 +671,20 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     checkHeld(`${b.lock}.lock`);
     if (fetched.state === "offline") {
       yield* moveLocalG(b, commit, l);
-      return { commit, pushed: false, warning: push ? `can't reach ${REMOTE} (${fetched.why}); the ${b.noun} is on the local ${b.branch} branch and the next write pushes it` : null };
+      return { commit, pushed: false, warning: push ? localOnly(b, `can't reach ${REMOTE} (${fetched.why})`) : null };
     }
-    // A record branch holds no LFS files, so LFS's lock verification (which fails in a repository with locking) has nothing to check.
-    const pushed = yield* gitG(["-c", "lfs.locksverify=false", "push", "--porcelain", REMOTE, `${commit}:${local(b)}`]);
+    // A record branch holds no LFS files, so LFS's pre-push has nothing to verify or upload: GIT_LFS_SKIP_PUSH skips its lock check (set per URL or not) and leaves the project's other hooks alone.
+    const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`], { env: { GIT_LFS_SKIP_PUSH: "1", LC_ALL: "C" } });
     if (pushed.status === 0) {
       yield* movePushedG(b, commit, l);
       return { commit, pushed: true, warning: null };
     }
-    const rejected = pushed.stdout.split(/\r?\n/).some((line) => line.startsWith("!") && line.includes(local(b)));
-    if (!rejected || attempt >= TRIES) {
+    // `[rejected]` (fetch first, non-fast-forward) is a moved tip: fetch and redo. A tip that moved during the push (`failed to update ref`, `incorrect old value provided`) is redone too; any other `[remote rejected]` (a declining hook, a protected branch) is final.
+    const moved = pushed.stdout.split(/\r?\n/).some((line) => line.startsWith("!") && (line.includes("[rejected]") || /\((failed to update ref|incorrect old value provided)\)/.test(line)) && line.includes(local(b)));
+    if (!moved || attempt >= TRIES) {
       yield* moveLocalG(b, commit, l);
-      const why = rejected ? `the push was refused ${TRIES} times` : `the push failed: ${firstLine(pushed.stderr || pushed.stdout)}`;
-      return { commit, pushed: false, warning: `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (or push it by hand: git push ${REMOTE} ${b.branch})` };
+      const why = moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`;
+      return { commit, pushed: false, warning: localOnly(b, why) };
     }
   }
 }

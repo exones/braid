@@ -134,7 +134,7 @@ test("two writers, one offline: the events of both are unioned when the offline 
   git(b, "remote", "set-url", "origin", join(remote, "..", "nowhere.git"));
   const offline = life.recordEvent(b, "0002", { kind: "accepted", at: "2026-11-20T11:00:00Z", head: "e".repeat(40), review: "r", thread: null });
   assert.equal(offline.pushed, false);
-  assert.match(offline.warning ?? "", /the next write pushes it/);
+  assert.match(offline.warning ?? "", /the next braid write pushes it/);
   // Meanwhile a writes another event on the remote.
   life.recordEvent(a, "0002", { kind: "started", at: "2026-11-20T10:00:00Z", thread: "again", branch: "braid/0002-x" });
   // b comes back; its next write replays the offline commit over the remote one.

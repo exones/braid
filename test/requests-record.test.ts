@@ -174,14 +174,14 @@ for (let i = 0; i < 3; i++) openRequest(root, { id: prefix + i, kind: "question"
   assert.equal(onOrigin(origin).length, 6);
 });
 
-test("offline, a request opens on the local branch and the next write pushes it; an offline change to a request the remote also changed keeps both events", () => {
+test("offline, a request opens on the local branch and the next braid write pushes it; an offline change to a request the remote also changed keeps both events", () => {
   const { origin, clones } = world(2);
   const [a, b] = clones as [string, string];
   const shared = R.openRequest(a, q("0001", { to: "pm", pm: "pm-thread-1234" })).code;
   git(b, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
   git(a, "remote", "set-url", "origin", join(scratch, "nowhere.git"));
   const offline = R.openRequest(a, q("0002"));
-  assert.match(offline.warning, /the request is on the local braid-requests branch and the next write pushes it/);
+  assert.match(offline.warning, /the request is committed to the local braid-requests branch only, and the next braid write pushes it/);
   assert.ok(R.loadRequests(a).some((r: any) => r.code === offline.code), "listed from the local branch");
   assert.ok(!onOrigin(origin).includes(`requests/${offline.code}.json`));
   // Offline, a answers the shared request; meanwhile b forwards it, online.
@@ -239,12 +239,7 @@ test("readers list from the local refs without fetching", () => {
 /** The `git` processes `fn` starts, by subcommand. */
 async function processes(fn: () => unknown): Promise<string[]> {
   const seen: string[] = [];
-  G.spyOnGit((args: string[]) => {
-    // A leading `-c name=value` is a setting for this one process, not the subcommand (the record push carries lfs.locksverify=false, 0164).
-    const at = args[0] === "-c" ? 2 : 0;
-    seen.push(args[at] as string);
-    if (args[at] === "push") assert.deepEqual(args.slice(0, 2), ["-c", "lfs.locksverify=false"]);
-  });
+  G.spyOnGit((args: string[]) => seen.push(args[0] as string));
   try {
     await fn();
   } finally {
