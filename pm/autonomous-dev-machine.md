@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "18:55 · 0163-0165 merged · 1 running (0162, C in fix round) · 0 queued · rest held"
+digest: "0163-0165, 0167 merged · 2 running (0162 D, 0166 E fix) · 0 queued · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -390,6 +390,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-15 — 0166 final PR #584 at 8f4242bb ready (reviews clean, CI green; handover bright-tiger-8q7i); PM live check launched on the demo board. Leftovers 0v6n, 8f0z, 1uno, d1u8, zlyc.
 - 2026-12-15 — 0166 live check at 8f4242bb: works (groupings, pins, filters in the address, chips match the panel), but differs from the approved mockups: rows show the request name, not the owner (the braid in a programme group), and the header count ignores filters; plus small link defects. One fix round sent before the user's merge.
 - 2026-12-15 — 0166: fix strand 0166/E (Live-check fixes: owner codes, header count, address edge cases) added and running; re-check on #584's new head after it merges.
+- 2026-12-15 — The user said merge #579 from the board; the 0167 sprinter merged it (2d3f764) and cleaned it. Installed braid from main 2d3f764 (no skills change; board back on 7800); the other project's PM told.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
 - 2026-12-15 — 0162/B merged into the braid branch (#580, b21ca7e): the plan's queue: list; its writer commits to origin/pm/<slug> only (D0162.3), so the PM pulls before each plan edit (as it does). Older CLIs refuse a plan with queue:, so install the new CLI everywhere before a queue is written. 0162 coordinator reset (hand-off 2140Z-after-B), fresh session sent; next 0162/D. Leftovers ivi8, p67w.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
