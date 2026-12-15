@@ -197,13 +197,20 @@ export const resumeOnCard = (pause: PauseView | null, lane: Lane): pause is Paus
 
 /**
  * Whether a braid's card carries ⏸ Hold (0086/E, frame 4a): a braid with a thread (`threaded`) in Needs You, To Review or Working
- * with no hold, or one paused for a limit (the hold keeps that pause under it). A held card carries Go instead; To Do and Done none.
+ * with no hold, a Queued braid (threaded or not), or one paused for a limit (the hold keeps that pause under it). A held card carries Go instead; Not started and Done none.
  */
 export function holdOnCard(pause: PauseView | null, lane: Lane, threaded: boolean): boolean {
-  if (!threaded || pause?.hold !== undefined) {
+  if (pause?.hold !== undefined) {
     return false;
   }
-  return lane === "Waiting" || lane === "In Progress" || lane === "Queued" || (lane === "Held" && pause !== null);
+  // A Queued braid has no thread yet; a hold on it still keeps the PM's auto-advance from starting it.
+  if (lane === "Queued") {
+    return true;
+  }
+  if (!threaded) {
+    return false;
+  }
+  return lane === "Waiting" || lane === "In Progress" || (lane === "Held" && pause !== null);
 }
 
 /** Who a resume asks: `the PM` or `the coordinator`. */

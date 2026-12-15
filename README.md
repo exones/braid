@@ -15,7 +15,7 @@
 Tell braid a goal, or a business need. It splits the goal into small work items, has a coding agent build each one on its own branch, has the work reviewed, and hands you pull requests that are ready to merge. Everything is written down as plain files in your repository, so nothing depends on one chat staying alive.
 
 <p align="center">
-  <img src="docs/images/board.png" alt="The braid attention board on sample data: six lanes, Needs You, To Review, Working, Held, To Do and Done, with a Long turn mark and the Held lane open" width="900">
+  <img src="docs/images/board.png" alt="The braid attention board on sample data: six lanes, Needs You, Working, Queued (numbered, next in line), Held, Not started (Planned above Backlog) and Done, with the Held lane open" width="900">
 </p>
 <p align="center"><em>The board on sample data: what needs you comes first, the rest stays out of your way.</em></p>
 
@@ -92,7 +92,7 @@ You ask for dark mode. Here is what happens next.
 Away from your desk, the same board fits a phone, and the inbox keeps ideas and leftovers from getting lost:
 
 <p align="center">
-  <img src="docs/images/board-phone.png" alt="The board on a phone: tabs for Needs you, Review, Working, Held, To Do and Done" width="260">
+  <img src="docs/images/board-phone.png" alt="The board on a phone: tabs for Needs you, Working, Queued, Held, Not started and Done" width="260">
   &nbsp;&nbsp;
   <img src="docs/images/inbox.png" alt="The inbox page on a phone: leftovers, each with its source and age" width="260">
 </p>
