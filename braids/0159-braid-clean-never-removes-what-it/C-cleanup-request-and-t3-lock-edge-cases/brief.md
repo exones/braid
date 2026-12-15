@@ -43,19 +43,26 @@ Expected size: about 350 lines in 6 files, most of it tests.
 
 - Changing D0158.1's rule beyond the three gaps; records holding another thread's folder (0159/A).
 
+## Plan
+
+1. Scrub: one end rule for every unquoted path (goes on past a space unless the next word is clearly the message's own, a route, a slash command or a URL); known prefixes only at a left boundary; `file://` and bare `host:` hosts go.
+2. Request: refresh before the "no braid" early return; open a new one when the write found it closed; move one off a running braid that holds no kept folder; count the cut-off folders in the list key.
+3. T3 lock: the dry run applies `--yes`'s rule from the `worktree list` already read; the keep reason starts with `busy, retry later`, so it asks nothing.
+4. Tests with each leftover's input, checked to fail on the base; cli.md, braids-format.md, D0158.1, D0085.3.
+
 ## Completion
 
-- [ ] The dry run and `--yes` agree on a T3-locked folder, and a T3-unreadable keep stays out of the user's request.
+- [x] The dry run and `--yes` agree on a T3-locked folder, and a T3-unreadable keep stays out of the user's request.
   Proof: a regression test for vui4 that fails on main and passes here.
-- [ ] The request survives the race, and every run refreshes or withdraws it.
+- [x] The request survives the race, and every run refreshes or withdraws it.
   Proof: tests for vwss (forced close between read and write; unlock paths on plan, review and rest) and u4a8 (both cases); report.md maps handle → test.
-- [ ] The scrub closes koyl, xp60 and ifsi, and routes and slash commands still stay.
+- [x] The scrub closes koyl, xp60 and ifsi, and routes and slash commands still stay.
   Proof: a test per leftover with its exact input from the leftover, failing on main and passing here; 0158's route and slash-command tests still pass.
-- [ ] What counts as the same list is documented, and an older build's request moves.
+- [x] What counts as the same list is documented, and an older build's request moves.
   Proof: docs/cli.md in the PR; a test for py2b (2).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

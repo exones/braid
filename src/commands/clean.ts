@@ -25,7 +25,7 @@ import { childRole, dropReviews, loadReviews, type ReviewRecord } from "../braid
 import { parentsCheckout, pool as inPool, runT3, showThread, type T3, type T3Runner } from "../board/t3.js";
 import { mainBranch, repoName } from "./start.js";
 import { assertReadable, fsTree, loadTree, type Braid } from "../braids/store.js";
-import { NO_BRANCH_NO_REMOTE, failureReason, removeWorktree as removeChecked, t3CreateLock, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
+import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, removeWorktree as removeChecked, worktreeKept as keptChecked } from "../braids/remove-worktree.js";
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
@@ -86,6 +86,9 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
   await inPool(parents, (id) => shown(run, root, id));
 }
 
+/** A dry run keeps a folder under a T3 creation lock that `--yes` couldn't lift (0159/C); set per run. */
+let lockKept: (path: string) => string | null = () => null;
+
 const worktreeKept: typeof keptChecked = (root, path, safe) => {
   if (wanted !== null) {
     if (existsSync(path)) {
@@ -96,10 +99,8 @@ const worktreeKept: typeof keptChecked = (root, path, safe) => {
   progress(`checking ${path}`);
   const known = answers?.get(path);
   // `safe` lifts one reason only (a commit on no branch and no remote); every other answer is the same whatever `safe` holds.
-  if (known !== undefined && !(known === NO_BRANCH_NO_REMOTE && safe !== undefined && safe.length > 0)) {
-    return known;
-  }
-  return keptChecked(root, path, safe);
+  const kept = known !== undefined && !(known === NO_BRANCH_NO_REMOTE && safe !== undefined && safe.length > 0) ? known : keptChecked(root, path, safe);
+  return kept ?? lockKept(path);
 };
 
 const removeWorktree: typeof removeChecked = (root, path, safe, unlock) => {
@@ -110,6 +111,8 @@ const removeWorktree: typeof removeChecked = (root, path, safe, unlock) => {
 interface Worktree {
   readonly path: string;
   readonly branch: string | null;
+  /** The reason of its lock, `""` for one without; null when not locked. */
+  readonly lock: string | null;
 }
 
 function git(root: string, args: readonly string[]) {
@@ -125,7 +128,8 @@ function parseWorktrees(text: string): Worktree[] {
   for (const block of text.split(/\r?\n\r?\n/)) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     if (path !== undefined) {
-      out.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null });
+      const lock = /^locked(?: (.*))?$/m.exec(block);
+      out.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null, lock: lock === null ? null : (lock[1] ?? "") });
     }
   }
   return out;
@@ -625,6 +629,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     t3Memo = null;
     wanted = null;
     answers = null;
+    lockKept = () => null;
   }
 }
 
@@ -671,8 +676,14 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   // The second pass of a dry run goes on with the read the first pass made (seconds old), not a new one.
   let first: Awaited<ReturnType<typeof read>> | undefined = seed.first;
   // A T3 creation lock is lifted only when T3 was read and its live list (subagents too) names no thread in the folder; one read, only when such a lock exists.
-  const liveList: Live | undefined = yes && listed.some((t) => t3CreateLock(root, t.path) !== null) ? await (src.live ?? signedInLive())() : undefined;
+  // A dry run judges it by the same rule (0159/C), with a live list as old as the one `rest` may use.
+  const locked = listed.filter((t) => t.lock?.startsWith("t3-create-") === true);
+  const liveList: Live | undefined = locked.length === 0 ? undefined : await (src.live ?? (age === undefined ? signedInLive() : cachedLive(root, signedInLive(), age)))();
   out.unlockable = (path) => liveList !== undefined && !("why" in liveList) && first?.t3.status.state === "ok" && !liveList.threads.some((l) => l.folder !== null && norm(l.folder) === norm(path));
+  lockKept = (path) => {
+    const lock = locked.find((t) => norm(t.path) === norm(path))?.lock;
+    return lock == null || out.unlockable(path) ? null : lockedWhy(lock);
+  };
   let homes = first === undefined ? new Set<string>([worktreesRoot]) : t3Homes(root, first.t3, worktreesRoot);
   /** One read of the records and T3's checkouts serves every merged item. */
   let others: Others | undefined;
@@ -837,22 +848,23 @@ function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at:
   // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would show Needs You).
   const id = needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])).sort().reverse()[0]
     ?? braids.filter((b) => b.brief.status === "Done").map((b) => b.number).sort().reverse()[0];
-  // With nothing to ask, an open request is withdrawn whatever the project's braids are: it has its own item.
-  if (id === undefined && needs.length > 0) {
-    return "no cleanup request opened: no kept folder belongs to a braid and the project has no Done braid to put it on\n";
-  }
   // Sizes only on request (`--sizes`), each folder measured once: the walk is slow in a large project, and the finished item's folders are rarely the question.
   const measured = needs.map((n) => ({ path: n.path, why: n.why, item: n.item, ...(sizes ? { size: folderSize(n.path) } : {}) }));
-  const done = syncCleanupRequest(root, measured, id ?? "", !yes, at, fetchAge);
+  // With a request open already, it is refreshed or withdrawn whatever the project's braids are: it has its own item.
+  const running = new Set(braids.filter((b) => b.brief.status !== "Done").map((b) => b.number));
+  const done = syncCleanupRequest(root, measured, id ?? "", !yes, at, fetchAge, running);
   if (done.did === "none") {
     return "";
+  }
+  if (done.did === "no braid") {
+    return "no cleanup request opened: no kept folder belongs to a braid and the project has no Done braid to put it on\n";
   }
   const handle = "handle" in done ? done.handle : "";
   for (const n of needs) {
     out.lines[n.line] = `${out.lines[n.line] ?? ""} (${yes ? "asked you" : "would ask you"}${handle === "" ? "" : `: ${handle}`})`;
   }
   const total = sizes ? `, ${human(measured.reduce((n, x) => n + (x.size ?? 0), 0))}` : "";
-  const verb = { opened: ["opened", "open"], updated: ["updated", "update"], kept: ["unchanged", "keep"], closed: ["closed (nothing left to clean)", "close"] }[done.did];
+  const verb = { opened: ["opened", "open"], updated: ["updated", "update"], moved: [`moved to ${id?.slice(0, 4)}`, "move"], kept: ["unchanged", "keep"], closed: ["closed (nothing left to clean)", "close"] }[done.did];
   const line = yes ? `cleanup request ${handle} ${verb[0]}` : `would ${verb[1]} the cleanup request${handle === "" ? "" : ` ${handle}`}`;
   const warn = "warning" in done && done.warning !== null ? `\n${done.warning}` : "";
   return `${line}${needs.length === 0 ? "" : `: ${needs.length} folder${needs.length === 1 ? "" : "s"} only you can settle${total}`}${warn}\n`;
