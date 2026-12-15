@@ -25,13 +25,13 @@ Two `braid log` bugs reported by another project's coordinator (leftovers 2026-1
 
 ## Completion
 
-- [ ] `braid log <id> --thread <t> -` with text on stdin writes that text; with empty stdin it refuses
+- [x] `braid log <id> --thread <t> -` with text on stdin writes that text; with empty stdin it refuses
   Proof: tests, and the output in a throwaway repository.
-- [ ] Without `--commit` the output says the entry is staged and not committed; with `--commit` the log file is committed alone and pushed, and other staged changes make it refuse with their names
+- [x] Without `--commit` the output says the entry is staged and not committed; with `--commit` the log file is committed alone and pushed, and other staged changes make it refuse with their names
   Proof: tests on a temporary repository with a remote.
-- [ ] Help text and docs/cli.md describe the lone `-` and `--commit`
+- [x] Help text and docs/cli.md describe the lone `-` and `--commit`
   Proof: the diff.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: its summary line in report.md.
-- [ ] report.md written with `## Verified` and `## Assumed or not checked`
+- [x] report.md written with `## Verified` and `## Assumed or not checked`
   Proof: report.md in the PR.
