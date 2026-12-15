@@ -24,6 +24,25 @@
       "at": "2026-12-15T11:45:11.297Z",
       "by": "pm",
       "text": "PM live check PASS with gaps (rr3m): both fixes work in the CLI and on the board; verify 1609/1610 (1 skipped). Doc fixes since (docs only, CI green). Merge PR #571 at 84a7633b."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T12:17:10.655Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges). The user said: 571 you can merge."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T12:17:10.656Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T12:17:10.656Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
