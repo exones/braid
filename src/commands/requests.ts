@@ -618,7 +618,7 @@ function answerText(values: Parameters<typeof str>[0]): string | undefined {
   return text === "" ? undefined : text;
 }
 
-const ANSWER_USAGE = "usage: braid answer <name|code>|<id>|pm/<slug> [<answer>|<option letter> | --ack | --dismiss] [--from user|pm] [--reason <text>] [--file <file>|-] [--by coordinator|pm] [--thread <id>]  (--ack: the user saw an FYI; --dismiss: the user closes it without an answer; a wait takes no --from: met when its condition holds)";
+const ANSWER_USAGE = "usage: braid answer <name|code>|<id>|pm/<slug> [<answer>|<option letter> | --ack | --dismiss] [--from user|pm|coordinator] [--reason <text>] [--file <file>|-] [--by coordinator|pm] [--thread <id>]  (--ack: the user saw an FYI; --dismiss: the user closes it without an answer; a wait takes no --from: met when its condition holds; without --from a request --to pm that wasn't forwarded is recorded as the PM's answer, any other as the user's)";
 
 /** What a "done when" is checked against here: GitHub's PRs, and main as origin has it (offline, the last fetched one). */
 function conditions(root: string, requests: readonly Pick<Request, "doneWhen">[], run: GhRunner, now: Date, cacheMs?: number): Conditions {
@@ -676,15 +676,17 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
   if (close !== null && (positionals.length === 2 || ["file", "log", "from", "reason"].some((k) => str(values, k) !== undefined))) {
     throw new UsageError(`braid answer: ${close} is the user's own and carries no answer: drop the text, --file, --from and --reason`);
   }
-  const from = str(values, "from") ?? "user";
-  if (from !== "user" && from !== "pm") {
-    throw new UsageError(`--from is user or pm; got: ${from}`);
+  // No --from: the PM for an unforwarded `--to pm` request (answerEnding reads it inside the write), else the user.
+  const given0 = str(values, "from");
+  const from = given0 ?? "user";
+  if (from !== "user" && from !== "pm" && from !== "coordinator") {
+    throw new UsageError(`--from is user, pm or coordinator; got: ${from}`);
   }
   const reason = str(values, "reason")?.replace(/\s+/g, " ").trim();
   if (from === "pm" && (reason === undefined || reason === "")) {
     throw new UsageError("--from pm needs --reason <text>: why the PM answered so");
   }
-  if (from === "user" && reason !== undefined) {
+  if (from !== "pm" && reason !== undefined) {
     throw new UsageError("--reason is the PM's: add --from pm");
   }
   const given = positionals[1]?.trim();
@@ -704,7 +706,7 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
   if (wait !== undefined && str(values, "from") !== undefined) {
     throw new UsageError(`braid answer: ${handleOf(wait)} (${wait.id}) is a wait, which asks neither the user nor the PM: drop --from; nothing changed`);
   }
-  const ending: Ending | ((r: Request) => Ending) = close !== null ? closeEnding(close, "braid answer") : wait === undefined ? answerEnding(from, text, reason) : waitEnding(root, wait, text, opts);
+  const ending: Ending | ((r: Request) => Ending) = close !== null ? closeEnding(close, "braid answer") : wait === undefined ? answerEnding(given0 === undefined ? undefined : (from as "user" | "pm" | "coordinator"), text, reason) : waitEnding(root, wait, text, opts);
   // The thread this answer is recorded in needs no wake; every other that waits for it is owed one (src/board/wake.ts).
   const recorder = str(values, "thread") ?? hostThread(opts);
   const lifecycle = loadLifecycle(root);
@@ -718,13 +720,13 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
   if (last?.event === "met") {
     return `${name}: met: ${last.text ?? ""} (the board sends no wake for a wait closed by hand${text === undefined ? "" : "; your text isn't recorded"})\n${warned(done.warning)}`;
   }
-  return `${name}: answered by ${WHO[last?.by ?? from]}${last?.text === undefined ? "" : `: ${oneLine(last.text)}`}\n${warned(done.warning)}`;
+  return `${name}: answered by ${WHO[last?.by ?? (from as Who)]}${last?.text === undefined ? "" : `: ${oneLine(last.text)}`}\n${warned(done.warning)}`;
 }
 
 /** The ending `braid answer` records: a lone letter of a stored option (`A`, any case) records that option's text, read from the record inside the write. */
 const answerEnding =
-  (who: "user" | "pm", text: string | undefined, reason: string | undefined) =>
-  (r: Request): Ending => ({ state: "answered", who, ...(text === undefined ? {} : { text: optionAnswer(r, text) }), ...(reason === undefined ? {} : { reason }) });
+  (who: "user" | "pm" | "coordinator" | undefined, text: string | undefined, reason: string | undefined) =>
+  (r: Request): Ending => ({ state: "answered", who: who ?? (r.to === "pm" && r.forwarded === undefined ? "pm" : "user"), ...(text === undefined ? {} : { text: optionAnswer(r, text) }), ...(reason === undefined ? {} : { reason }) });
 
 /** An ending that also records who is still to hear it. */
 const telling =

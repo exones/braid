@@ -85,7 +85,7 @@ test("who answered and the PM's reason round-trip, and show in the history, deci
   const code = codeOf(R.askCommand(w.root, ["--context", "Why.", "0002", "Ship the CLI flag as --from?", "--kind", "decision"]));
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "pm"]), /--from pm needs --reason/);
   assert.throws(() => R.answerCommand(w.root, w.root, [code, "--reason", "x"]), /--reason is the PM's: add --from pm/);
-  assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "board"]), /--from is user or pm/);
+  assert.throws(() => R.answerCommand(w.root, w.root, [code, "--from", "board"]), /--from is user, pm or coordinator/);
   const out = R.answerCommand(w.root, w.root, [code, "--from", "pm", "--reason", "the user chose names like this   before", "--file", file(w.root, "Yes, --from.")]);
   assert.match(out, new RegExp(`^${nameOf(w.root, code)} 0002: answered by the PM: Yes, --from\\.\\n$`));
   const e = record(w.root, code).events.find((x) => x.event === "answered");
