@@ -11,7 +11,7 @@ order: 65
 
 Make "Already decided" 11 true as the braid-pm skill (0162/F) states it: a braid the user queues while a programme has a free slot starts at once, because the PM hears of the queue change, and the PM's take never hands it a held or blocked braid, so it never has to rewrite the user's line. Found by 0162/F's review (https://github.com/exones/braid/pull/587#issuecomment-7752349230): nothing in the board wakes the PM when the user queues (`braid queue` and the board's queue actions message no thread), and `braid queue --take` takes the first braid even when it is held.
 
-Expected size: about 300 lines in 6 files, much of it tests.
+Expected size: about 400 lines in 8 files, much of it tests.
 
 ## Start here
 
@@ -24,7 +24,8 @@ Expected size: about 300 lines in 6 files, much of it tests.
 - **Wake on a queue change.** When the line of `pm/<slug>` changes (a queue, unqueue, reorder or take from the CLI, or the board's queue actions from 0162/E) and the programme has a free slot, the running board sends the programme's PM thread one short message naming the change and the braid now first in line (for example `Queue: 0310 queued at place 1 of pm/<slug>; a slot is free.`), deduplicated per tip of the line so one change wakes once. A change the PM made itself (its own take or reorder) wakes nobody. No board running: nothing is sent, and the PM sees the line at its next wake, as today.
 - **Take skips held.** `braid queue --take` takes the first braid of the line that is neither held (a hold record, a programme hold, or the coordinator-provider limit hold D derives) nor blocked by a dependency on an unmerged braid; it names each braid it skipped and why, and leaves the skipped ones in place, so the user's order stays as they set it. Nothing startable: it takes nothing and says why (exit as today for an empty line).
 - **Take is safe to repeat.** A braid taken but not started (the PM's turn ended between the take and the start message) can be put back at place 1 by `braid queue <n> --at 1`; the take's output says so.
-- `docs/board.md` and `docs/cli.md` say both.
+- **`braid answer` on a wait for the PM's go (leftover 2026-12-15-wa99).** Another project's PM reported that `braid answer` sends the caller in a circle on such a wait: with `--from pm --reason` it says "is a wait, drop --from"; without `--from`, "--reason is the PM's: add --from pm"; without `--reason`, the wait's condition does not hold. Only lifting the wait worked (`braid queue <n> --lift --by pm` on their older CLI). `braid answer` on such a wait names the command that lifts it in this braid's CLI (after 0162/B and D: check whether it is `braid wait <n> --lift` or `braid queue <n> --lift`), and the `--from`/`--reason` checks agree, so no combination points to another that is refused.
+- `docs/board.md` and `docs/cli.md` say all three.
 
 ## Already decided
 
@@ -41,6 +42,8 @@ Expected size: about 300 lines in 6 files, much of it tests.
   Proof: board tests on a temporary repository with a fake T3 runner counting sends per case.
 - [ ] `braid queue --take` skips a held braid (own hold, programme hold, limit hold) and a blocked one, names each skipped with why, takes the first startable, and leaves the line's order otherwise unchanged; with nothing startable it takes nothing and says why
   Proof: command tests per case, with the line read back from `pm/<slug>` after each.
+- [ ] `braid answer` on a wait for the PM's go names the command that lifts it, and no combination of `--from pm` and `--reason` gives an error that points to another refused combination
+  Proof: command tests for each combination on such a wait, each error checked for the lift command and against the others.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
