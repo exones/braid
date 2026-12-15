@@ -69,8 +69,12 @@ export function oldAskWait(args: readonly string[]): string | null {
     return null;
   }
   const n = args.find((a) => !a.startsWith("-")) ?? "<id>";
+  // Only the forms `braid wait` writes: `--to self --done-when time:` and `--to <braid> --done-when braid:<that braid>`.
+  const doneWhen = args.includes("--done-when") ? (args[args.indexOf("--done-when") + 1] ?? "") : "";
   if (to === "self") {
-    return `note: a timed wait is now braid wait ${n} --until <time> --thread <id>`;
+    return doneWhen.startsWith("time:") ? `note: a timed wait is now braid wait ${n} --until <time> --thread <id>` : null;
   }
-  return /^\d{1,4}$/.test(to) ? `note: a wait on another braid is now braid wait ${n} --for ${to.padStart(4, "0")} --thread <id>` : null;
+  const braid = /^\d{1,4}$/.test(to) ? to.padStart(4, "0") : null;
+  const waitsOn = /^braid:(\d{1,4})$/.exec(doneWhen)?.[1]?.padStart(4, "0");
+  return braid !== null && waitsOn === braid ? `note: a wait on another braid is now braid wait ${n} --for ${braid} --thread <id>` : null;
 }

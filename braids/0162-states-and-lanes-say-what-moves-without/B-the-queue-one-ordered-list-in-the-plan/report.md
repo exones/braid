@@ -3,7 +3,7 @@
 ## What changed
 
 - **The queue is `queue:` in the plan file** (`src/braids/plan.ts`). It is a list of `<braid number> [<ISO time it was queued>]` items, read as `plan.queue` (`{ braid, since }`). A plan without `queue:` reads as an empty line. `parsePlan` refuses an item that is no braid number, one listed twice, or one in no row; `braid check --plan` also refuses one whose braid is known in the working tree and isn't Planned. `setQueue` rewrites only the `queue:` key and its items, or adds the key as the last line of the front matter. It keeps the line endings and a byte order mark.
-- **The `pm/<slug>` writer** (`src/braids/planqueue.ts`, `editQueue`) goes through `writeBranch`, so it gets the fetch, the one commit, the push with 0164's `GIT_LFS_SKIP_PUSH`, and the redo on a moved tip. Its commit subject is `docs(pm): <slug> <change>`. The PM keeps `pm/<slug>` checked out in its own worktree. `writeBranch` refuses to move such a branch, so it has a new option `checkedOut: "remote"`: the commit is made on the remote tip and pushed, and only `origin/pm/<slug>` moves. The PM's branch and worktree are left alone, and a `note:` says to pull there. Offline that write is refused. The plan readers (`src/board/plans.ts`) now read `origin/pm/<slug>` when it is ahead of the local branch (one `merge-base --is-ancestor`, only when the two tips differ), so the board sees a queue change at once.
+- **The `pm/<slug>` writer** (`src/braids/planqueue.ts`, `editQueue`) goes through `writeBranch`, so it gets the fetch, the one commit, the push with 0164's `GIT_LFS_SKIP_PUSH`, and the redo on a moved tip. Its commit subject is `docs(pm): <slug> <change>`. A change that leaves the line as it was writes nothing, also in a plan that has no `queue:` key yet. The PM keeps `pm/<slug>` checked out in its own worktree. `writeBranch` refuses to move such a branch, so it has a new option `checkedOut: "remote"`: the commit is made on the remote tip and pushed, and only `origin/pm/<slug>` moves. The PM's branch and worktree are left alone, and a `note:` says to pull there. If that write is offline, finds no branch on origin, has its push refused 5 times or declined by the remote, it fails, changing nothing. The plan readers (`src/board/plans.ts`) now read `origin/pm/<slug>` when it is ahead of the local branch (one `merge-base --is-ancestor`, only when the two tips differ), so the board sees a queue change at once. `braid clean` names that source in its reason (`origin/pm/<slug> says programme running`).
 - **Commands** (`src/commands/queue.ts`):
   - `braid queue <n> [--at k]` puts a braid in the line. It is refused for a strand id, a braid in no running programme's rows ("no programme runs <n>: start it with braid launch or the board's Start"), a braid not Planned (read through `live`, as `braid backlog` reads it), or one already in the line.
   - `braid unqueue <n>` takes a braid out of the line.
@@ -15,12 +15,12 @@
   - `--for pm` writes 0145's queued record, through the old code, now `pmWaitCommand`.
   - `--for <braid>` calls `braid ask <id> --to <braid> --done-when braid:<braid>`.
   - `--until <time>` calls `braid ask <id> --to self --done-when time:<iso>`.
-  - `--lift [--by]` ends the PM wait. `braid wait` alone lists every open wait.
+  - `--lift [--by]` ends the PM wait. `braid wait` alone lists every open wait. That is deliberate: before 0162/B it was a usage error, and the PM's digest needs the listing `braid queue` used to give.
   - The words are optional, and `--thread` (or the host's thread id) is required.
 - **`braid ci <n>`** is the CI wait (`src/commands/wait.ts`, usage renamed).
 - **Old forms still work and name the new one** on stderr:
   - `braid queue <n> "<what>" --for pm` and `braid queue <n> --lift` (`oldQueueForm`).
-  - `braid ask --to <braid>` and `braid ask --to self` (`oldAskWait`).
+  - `braid ask --to <braid> --done-when braid:<that braid>` and `braid ask --to self --done-when time:` (`oldAskWait`; a question to another braid's coordinator gets no note).
   - `braid wait <n>` without `--for`, `--until` or `--lift`: the CI wait, with a note naming `braid ci`.
 - **Full thread ids** (leftover 2026-12-14-qbnw): the `braid wait` table, `braid status`'s paused/held line (`statusLine`), `braid resume`'s lines and the board's pause box now print the whole thread id. An 8-character id couldn't reach the thread.
 - **CLI help** for `queue`, `unqueue`, `wait` and `ci`.
@@ -32,6 +32,10 @@ These are 0162's decisions 7, 9, 11, 16 and 17 (answers fancy-otter-4xu5 and rou
 ## Validation
 
 - New `test/plan-queue.test.ts` (7 tests) runs on a temporary repository with a bare remote and `pm/demo` checked out in a PM worktree. It checks each command's resulting `queue:`, the commit subject, and that the commit's diff changes only `pm/demo.md` and only queue lines. It also checks that the PM's branch and worktree don't move, that the readers take `origin/pm/demo` and then `pm/demo` after the PM pulls, and the empty take. The concurrent case uses a pre-push hook that makes the PM push a digest change during the queue's push: both changes are kept, the queue commit lands on top, and the digest line is the PM's. The file also covers the refusals with their texts, the old `braid queue` forms with their notes, and `braid wait --for <braid>` / `--until` records (the same fields `braid ask` writes). It copies a printed thread id into `--thread`, parses plans with and without `queue:` along with the bad lines, and runs `braid check --plan` refusing a queued Working braid.
+- `test/plan-queue.test.ts` (review round) also checks:
+  - `--take` on an empty line, and an unchanged unqueue, on a plan that never had `queue:`: no commit, no key added;
+  - each failure of the remote-only write (offline, origin without the branch, the push refused 5 times by a PM pushing first, a remote `pre-receive` that declines): an error naming the cause, and no branch, tracking ref or worktree moved;
+  - `braid unqueue` taking out a braid that started while still in the line.
 - `test/queue.test.ts` (0145's tests) runs against `braid wait --for pm` / `--lift` / `braid wait`.
 - `test/board-wake.test.ts` has a new wake test: a `--for <braid>` wait and an `--until` wait are woken by the running board's waker, with the same texts as the `braid ask` waits.
 - `test/wait.test.ts` covers `braid ci`, and `braid wait` still running the CI wait with its note.
@@ -56,7 +60,8 @@ These are 0162's decisions 7, 9, 11, 16 and 17 (answers fancy-otter-4xu5 and rou
 
 ## Open
 
-- The gate's picker suggested every test (`src/cli.ts` is shared), so the gate ran an explicit set of 69 files, listed below. CI runs the full suite.
+- The gate's picker suggested every test (`src/cli.ts` is shared), so the gate ran an explicit set of 116 files, listed below. CI runs the full suite. CI at 5464d0a failed `test/clean-programmes.test.ts`, which the first set (chosen by text matches) missed. It is fixed, and the set now holds the tests of every `readPlans` caller.
+- A local `pm/<slug>` with unpushed commits diverges from origin after a queue write. The readers then read the local branch (it isn't behind), so the queue change stays out of sight until the PM pulls and pushes. The braid-pm skill already has the PM push every plan change at once, so the window is short. 0162/F's "pull before each plan edit" closes it.
 - An older braid CLI or board reads a plan with a `queue:` key as unreadable ("unknown key: queue"). As with 0162/A's status words, every machine that runs a board or a PM needs the new CLI before a queue is written.
 
 For later items:
@@ -68,6 +73,7 @@ For later items:
 - 0162/E: `editQueue` is synchronous. The board's drag and drop wants an async variant (`writeBranchUnlockedAsync` under `lockedBranchAsync`) with the same `op`.
 - 0162/D: the Queued lane reads `plan.queue` (`readPlans`). The waits badge can reuse `waitsOn` in `src/commands/queue.ts` ("the PM's go / braid 0158 / until 14:00Z").
 - `scripts/Install-Skills.ps1` could check `braid ci 9999` once installed CLIs all have it. `braid wait 9999` still exits 2, with a note on stderr it discards.
+- If `braid launch`'s take-out push fails, the braid starts but stays in the line, and stderr names `braid unqueue <n>`, which takes out a braid in any status (tested). A runner could retry it at its next take; for 0162/F.
 - `braid launch`'s stderr still says `lifted the queue of <n>` for the PM wait. That wording could become "lifted the wait" with 0162/F.
 
 Needs the user: none
@@ -78,6 +84,7 @@ Needs the user: none
   - The `braid` CLI: `queue`, `unqueue`, `wait`, `ci`, the old forms' notes, `check --plan`, `launch` taking a braid out of a line.
   - The board: `readPlans` picks `origin/pm/<slug>` when it is ahead.
   - The pause box and `braid status` print whole thread ids.
+  - `braid clean`'s keep reason names `origin/pm/<slug>` when the plan came from there.
   - The record branches: braid now commits to `pm/<slug>`, only its `queue:` lines.
   - `writeBranch` gained `checkedOut: "remote"`. Its five callers (`branch.ts`, `lifecycle.ts`, `pauses.ts`, `requests.ts`, `planqueue.ts`; `rg "writeBranch(Unlocked)?(Async)?\("`) keep the default, which refuses as before.
   - `readPlans`/`readPlansSync` have 12 callers (`rg "readPlans(Sync)?\("`). All read the same `PlanRead` with a new `plan.queue` field, and the local ref still wins unless the remote contains it.
@@ -101,9 +108,11 @@ Needs the user: none
 - `braid ci` and the old `braid wait`: `test/wait.test.ts` "the CLI exits 2 on an error … names braid ci".
 - Full thread ids: `test/pauses.test.ts` (status line, due line), `test/pm-requests.test.ts` (held line), the `braid wait` table in `test/queue.test.ts`, and a printed id copied into `--thread` in `test/plan-queue.test.ts`.
 - A plan without `queue:` still reads: `test/programmes.test.ts`, `test/programme-close.test.ts` and `test/sprinters.test.ts` pass (today's plan fixtures), plus the parse test in `test/plan-queue.test.ts`.
-- The worker gate: `npm run verify -- -Tests <69 files>` exited 0 in 8 minutes: `ℹ tests 832 ℹ pass 832 ℹ fail 0` (docs-gate passed, typecheck passed). The set is every test file matching the changed areas (`readPlans|plans\.js|parsePlan|check --plan|plan OK|writeBranch|gitbranch|queue|statusLine|pauseBox|resumeCommand|launch\.js|waitCommand|commands/wait|helpText|cli\.md|"ask"|askCommand|by coordinator|thread\.slice`) plus `startup-modules` and `quiet-warnings` (module loading and stderr of CLI runs). Added beyond the picker's "every test": none. Dropped: every file with no reader of the changed code.
+- The worker gate after the review round: `npm run verify -- -Tests <116 files>` exited 0 in 12 minutes: `ℹ tests 1350 ℹ pass 1350 ℹ fail 0` (docs-gate passed, typecheck passed). The set is every test file matching the changed areas (`readPlans|plans\.js|parsePlan|check --plan|plan OK|writeBranch|gitbranch|queue|statusLine|pauseBox|resumeCommand|launch\.js|waitCommand|commands/wait|helpText|cli\.md|"ask"|askCommand|by coordinator|thread\.slice`), plus the tests of the `readPlans` callers (`commands/(clean|start|done|programme|coordinate|launch|pauses|board)`, `board/(steerer|wake|holding|plans|model|inputs)`, `cleanCommand|statusCommand|startCommand|acceptCommand`), plus `startup-modules` and `quiet-warnings`. Added beyond the picker's "every test": none. Dropped: every file with no reader of the changed code.
+- `braid clean`'s source in its reason: `node --test test/clean-programmes.test.ts`, 6 of 6 pass (it failed in CI at 5464d0a).
 
 ## Assumed or not checked
 
 - inferred: the board's async plan read (`readPlans`) picks `origin/pm/<slug>` like the synchronous one the tests exercise. Both call the same `chooseRefs`, and only the `merge-base` runner differs (`gitAsync` vs `gitSync`).
+- inferred: the new no-change test fails without the fix, because before it `setQueue(text, [])` added `queue:`, so the file changed and was committed. That run wasn't made.
 - not checked: a real PM worktree on another machine pulling after a queue write. The test pulls in the same repository.

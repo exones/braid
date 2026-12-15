@@ -45,9 +45,15 @@ export function editQueue(root: string, slug: string, op: QueueOp): QueueWrite {
       const now = parsePlan(text, path);
       const next = op(now);
       before = now.queue;
+      // A line the change leaves as it was writes nothing, also in a plan that has no `queue:` key yet (setQueue would add it).
+      const same = next.queue.length === now.queue.length && next.queue.every((e, i) => e.braid === now.queue[i]?.braid && e.since === now.queue[i]?.since);
+      if (same) {
+        plan = now;
+        return { files: new Map(), message: "" };
+      }
       const written = setQueue(text, next.queue);
       plan = parsePlan(written, path);
-      return { files: written === text ? new Map() : new Map([[path, written]]), message: `docs(pm): ${slug} ${next.message}` };
+      return { files: new Map([[path, written]]), message: `docs(pm): ${slug} ${next.message}` };
     },
     { checkedOut: "remote" },
   );

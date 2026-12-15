@@ -15,6 +15,7 @@ const W: any = await load("../../dist/commands/waitfor.js");
 const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
 const Rec: any = await load("../../dist/braids/requests.js");
+const Pq: any = await load("../../dist/braids/planqueue.js");
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
 const CO = "c0001111-aaaa-4bbb-8ccc-333333333333";
@@ -166,6 +167,75 @@ test("a push the remote refused because the PM pushed meanwhile is redone on the
   assert.ok(onlyQueueLines(p.last().changed));
 });
 
+test("a change that leaves the line as it was writes nothing, also in a plan that never had queue:", () => {
+  const p = programme();
+  const before = p.tip();
+  const take = Q.queueCommand(p.w.root, ["--take"], p.opts);
+  assert.deepEqual([take.stdout, take.stderr], ["", "the line of pm/demo is empty; nothing taken\n"]);
+  const unchanged = Pq.editQueue(p.w.root, "demo", (plan: any) => ({ queue: plan.queue.filter((e: any) => e.braid !== "0003"), message: "unqueue 0003" }));
+  assert.equal(unchanged.commit, null);
+  assert.equal(Q.unqueueOnStart(p.w.root, "0003"), "");
+  assert.equal(p.tip(), before, "no commit was pushed");
+  assert.equal(`${p.remoteFile()}\n`, PLAN, "no queue: key was added");
+});
+
+test("braid unqueue takes out a braid that started without leaving the line (a failed take-out at its launch)", () => {
+  const p = programme();
+  Pq.editQueue(p.w.root, "demo", () => ({ queue: [{ braid: "0001", since: null }], message: "queue 0001" }));
+  assert.match(Q.unqueueCommand(p.w.root, ["1"]).stdout, /^Unqueued 0001 from pm\/demo/);
+  assert.deepEqual(p.queueOf(), []);
+});
+
+test("the remote-only write's failures change nothing: offline, origin without the branch, a push refused 5 times, a remote that declines", () => {
+  const hook = (path: string, lines: string[]): void => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, ["#!/bin/sh", ...lines, ""].join("\n"));
+    chmodSync(path, 0o755);
+  };
+  const unchanged = (p: ReturnType<typeof programme>, pmTip: string): void => {
+    assert.equal(git(p.pm, "rev-parse", "HEAD").trim(), pmTip, "the PM's branch didn't move");
+    assert.equal(git(p.pm, "status", "--porcelain").trim(), "");
+  };
+  const checkedOut = /pm\/demo is checked out in the worktree .*pm-demo, so the queue of pm\/demo is written on origin only, and /;
+
+  const offline = programme();
+  const offTip = git(offline.pm, "rev-parse", "HEAD").trim();
+  git(offline.w.root, "remote", "set-url", "origin", join(dirname(offline.w.root), "no-such-remote.git"));
+  assert.throws(() => Q.queueCommand(offline.w.root, ["3"], offline.opts), new RegExp(`${checkedOut.source}can't reach origin .*Nothing was changed\\.`));
+  unchanged(offline, offTip);
+  assert.deepEqual(offline.queueOf(), []);
+
+  const absent = programme();
+  const absTip = git(absent.pm, "rev-parse", "HEAD").trim();
+  git(absent.w.root, "--git-dir", absent.w.remote, "branch", "-D", "pm/demo");
+  assert.throws(() => Q.queueCommand(absent.w.root, ["3"], absent.opts), new RegExp(`${checkedOut.source}origin has no pm/demo\\. Nothing was changed\\.`));
+  unchanged(absent, absTip);
+
+  // Each push loses to a PM commit made just before it (a pre-push hook), five times over.
+  const busy = programme();
+  const pmDir = busy.pm.replace(/\\/g, "/");
+  hook(join(busy.w.root, ".git", "hooks", "pre-push"), [
+    "unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE",
+    '[ -n "$BRAID_TEST_IN_HOOK" ] && exit 0',
+    "export BRAID_TEST_IN_HOOK=1",
+    `cd "${pmDir}" && echo x >> pm/notes.txt && git add pm/notes.txt && git commit -qm "docs(pm): demo note" && git push -q origin pm/demo`,
+    "exit 0",
+  ]);
+  const busyBefore = busy.tip();
+  assert.throws(() => Q.queueCommand(busy.w.root, ["3"], busy.opts), new RegExp(`${checkedOut.source}the push was refused 5 times\\. Nothing was changed\\.`));
+  assert.equal(git(busy.w.root, "--git-dir", busy.w.remote, "rev-list", "--count", `${busyBefore}..pm/demo`).trim(), "5", "the PM's five commits, none of the queue's");
+  assert.deepEqual(busy.queueOf(), []);
+
+  const declined = programme();
+  const decTip = git(declined.pm, "rev-parse", "HEAD").trim();
+  hook(join(declined.w.remote, "hooks", "pre-receive"), ["echo 'declined by the test' >&2", "exit 1"]);
+  const remoteBefore = declined.tip();
+  assert.throws(() => Q.queueCommand(declined.w.root, ["3"], declined.opts), new RegExp(`${checkedOut.source}the push failed: .*Nothing was changed\\.`));
+  assert.equal(declined.tip(), remoteBefore);
+  unchanged(declined, decTip);
+  assert.equal(git(declined.w.root, "rev-parse", "origin/pm/demo").trim(), remoteBefore, "the tracking ref didn't move");
+});
+
 test("refusals change nothing: a strand id, a braid in no programme, one not Planned, one already in the line; unqueue of one in no line", () => {
   const p = programme();
   Q.queueCommand(p.w.root, ["3"], p.opts);
@@ -218,6 +288,8 @@ test("braid wait --for <braid> and --until write what braid ask --to <braid> and
   assert.equal(W.oldAskWait(["1", "x", "--to", "2", "--done-when", "braid:2"]), "note: a wait on another braid is now braid wait 1 --for 0002 --thread <id>");
   assert.equal(W.oldAskWait(["1", "x", "--to", "self", "--done-when", "time:2026-12-15T14:00:00Z"]), "note: a timed wait is now braid wait 1 --until <time> --thread <id>");
   assert.equal(W.oldAskWait(["1", "x", "--to", "pm"]), null);
+  assert.equal(W.oldAskWait(["1", "x", "--to", "2", "--context", "c"]), null, "a question to another braid's coordinator is no wait braid wait writes");
+  assert.equal(W.oldAskWait(["1", "x", "--to", "2", "--done-when", "braid:3"]), null);
   assert.deepEqual([W.isWaitVerb(["1", "--timeout", "5"]), W.isWaitVerb(["1", "--for", "pm"]), W.isWaitVerb([])], [false, true, true]);
 });
 
