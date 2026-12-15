@@ -1,0 +1,25 @@
+{
+  "code": "q-0lk6",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fast-lane fix for gpei: finished items read In Progress once their PR falls outside braid's 500-PR window; go?",
+  "context": "Project: braid. Programme: autonomous-dev-machine.\nWhat: another project reported finished, accepted items (a strand and its braid, and an older braid) still reading In Progress, and the board nudging that they look idle. Diagnosis (read-only, reproduced): braid reads all PRs with one list call capped at the 500 newest. In a project past 500 PRs, older items' PRs drop out of that window; with no merged PR found, braid falls back to the status in the brief (often In Progress), and a braid's merged final PR doesn't count while one of its strands reads unfinished. This repository has hit the same cap before. Not fixed on main, and not by braid 0162 (States and lanes).\nProposed fix (inferred size about 60 to 120 lines plus tests): for an item with an \"accepted\" record whose PR is not in the window, take the PR number from the record's review link and read that one PR; keep merged results in a lasting cache, since a merge is final. Paging through all PRs was the alternative; it costs several seconds on every read.\nAfter it: the stuck items in the other project read Done by themselves, without hand edits. Items accepted before accepted records existed still rely on a stored Done.\nRuns as a fast-lane sprinter beside 0162 and 0166; one PR into main, the user merges.",
+  "options": [
+    "Go, fast lane",
+    "Plan it as a story",
+    "Not now"
+  ],
+  "words": "curly garden",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T19:25:21.699Z",
+      "by": "pm"
+    }
+  ]
+}
