@@ -1,0 +1,11 @@
+{
+  "id": "0165",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T16:33:57.039Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3Aad8c17d3-e794-47fe-8433-604cc731703b",
+      "branch": "braid/0165-a-pr-number-resolves-in-the-item-s-own"
+    }
+  ]
+}
