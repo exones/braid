@@ -86,9 +86,18 @@ export interface QuestionChoices {
 
 const PARAMS = { by: "qgroup", projects: "qproject", programmes: "qprogramme", braids: "qbraid", kinds: "qkind", askers: "qwho", search: "qsearch" } as const;
 
-const list = (params: URLSearchParams, name: string, known: readonly string[]): string[] => {
-  const asked = new Set((params.get(name) ?? "").split(",").map((v) => v.trim()).filter((v) => v !== ""));
-  return known.filter((v) => asked.has(v));
+/** Every value a parameter names: commas and a repeated parameter both count. */
+const asked = (params: URLSearchParams, name: string): string[] => params.getAll(name).flatMap((raw) => raw.split(",")).map((v) => v.trim()).filter((v) => v !== "");
+
+const list = (params: URLSearchParams, name: string, known: readonly string[], loose = false): string[] => {
+  const want = new Set(asked(params, name).map((v) => (loose ? v.toLowerCase() : v)));
+  return known.filter((v) => want.has(loose ? v.toLowerCase() : v));
+};
+
+/** A braid the address names stays when it has no open request (0166/E): the panel then says so. Only a `<project>/<number>` is kept. */
+const braids = (params: URLSearchParams, known: readonly string[]): string[] => {
+  const keep = asked(params, PARAMS.braids).filter((v) => known.includes(v) || /^[^/]+\/[^/]+$/.test(v));
+  return [...new Set(keep)];
 };
 
 /** The panel's view the address asks for, unknown values dropped. `?qgroup=`, `?qproject=`, `?qprogramme=<project>/<slug>`, `?qbraid=<project>/<number>`, `?qkind=`, `?qwho=pm,coordinator`, `?qsearch=`. */
@@ -100,9 +109,9 @@ export function parseQuestionView(search: string, choices: QuestionChoices): Que
     filter: {
       projects: list(params, PARAMS.projects, choices.projects),
       programmes: list(params, PARAMS.programmes, choices.programmes),
-      braids: list(params, PARAMS.braids, choices.braids),
-      kinds: list(params, PARAMS.kinds, KIND_ORDER),
-      askers: list(params, PARAMS.askers, ASKERS) as Asker[],
+      braids: braids(params, choices.braids),
+      kinds: list(params, PARAMS.kinds, KIND_ORDER, true),
+      askers: list(params, PARAMS.askers, ASKERS, true) as Asker[],
       search: (params.get(PARAMS.search) ?? "").slice(0, 200),
     },
   };

@@ -279,3 +279,28 @@ test("a count chip equals the filtered panel for its programme or braid: FYIs an
   assert.equal(chip({ braid: "demo/0006" }), "❓ 1 · 1 FYI");
   assert.deepEqual(handles(list.ownerQuestions(board, { braid: "demo/0004" })), handles(panel({ braids: ["demo/0004"] })));
 });
+
+test("a row's code is its owner: the strand, the braid, or PM for a programme's own request (0166/E)", () => {
+  assert.equal(list.ownerCode({ id: "0004/B", programme: null }), "0004/B");
+  assert.equal(list.ownerCode({ id: "0006", programme: null }), "0006");
+  assert.equal(list.ownerCode({ id: "pm/working-product", programme: "working-product" }), "PM");
+  const filtered = list.filterQuestions([q("a", "demo"), q("b", "demo", { act: "FYI", rank: "look" }), q("c", "api")], { ...list.NO_FILTER, projects: ["demo"] });
+  assert.equal(filtered.length, 2, "the count the header and the 'x of N' line share includes FYIs and follows the filter");
+});
+
+test("every count of the panel's requests is the one shownCount: header, line, rail and phone tab agree (0166/E)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const all = [q("a", "demo"), q("b", "demo", { act: "FYI", rank: "look" }), q("c", "api"), q("d", "demo", { owner: { programme: null, braid: "0007", title: "Import" } })];
+  const f = { ...list.NO_FILTER, projects: ["demo"] };
+  assert.equal(list.shownCount(all, list.NO_FILTER), 4, "FYIs count, unfiltered");
+  assert.equal(list.shownCount(all, f), 3, "the filter applies");
+  assert.equal(list.shownCount(all, f), list.filterQuestions(all, f).length, "and equals the 'x of N' line's x");
+  assert.deepEqual(list.idleBraids(all, { ...f, braids: ["demo/0004", "demo/0011"] }), ["demo/0011"]);
+  // This scan guards the spelling of the call sites: a reformat may need the patterns below updated.
+  const app = await readFile(new URL("../web/src/App.tsx", import.meta.url), "utf8");
+  const panel = await readFile(new URL("../web/src/Questions.tsx", import.meta.url), "utf8");
+  assert.match(app, /waiting=\{shownCount\(/, "the phone tab reads shownCount");
+  assert.doesNotMatch(app, /waiting=\{waiting\.length\}/, "not the unfiltered open count");
+  assert.match(panel, /const count = shownCount\(/, "the header and the rail read shownCount");
+  assert.doesNotMatch(panel, /\{shown\.length\}|open_\.length/, "no other count in the panel");
+});

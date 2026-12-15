@@ -119,6 +119,9 @@ export const askerOf = (who: string): Asker => (who.startsWith("PM") ? "pm" : "c
 export const programmeKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.programme === null ? null : `${q.project}/${q.owner.programme}`);
 export const braidKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.braid === null ? null : `${q.project}/${q.owner.braid}`);
 
+/** The owner's code a row shows (0166/E): the braid (`0006`) or strand (`0004/B`) it belongs to, `PM` for a programme's own request. */
+export const ownerCode = (q: { readonly id: string; readonly programme: string | null }): string => (q.programme !== null ? "PM" : q.id);
+
 /** Each filter is a set of accepted values; an empty set accepts everything. `search` matches code, text, who and owner title, case ignored. */
 export interface QuestionFilter {
   readonly projects: readonly string[];
@@ -148,6 +151,15 @@ export function filterQuestions<T extends Groupable>(questions: readonly T[], f:
       (needle === "" || [q.handle, q.text, q.who, q.owner.title].some((t) => t.toLowerCase().includes(needle))),
   );
 }
+
+/**
+ * The one count of the Questions panel (0166/E): the requests the filter accepts, FYIs included. The header, the "x of N" line, the
+ * collapsed rail and the phone's Requests tab all read it, so no two of them can disagree.
+ */
+export const shownCount = <T extends Groupable>(questions: readonly T[], f: QuestionFilter): number => filterQuestions(questions, f).length;
+
+/** The braids a filter names that have no open request among `questions`: the panel says so in a line of its own. */
+export const idleBraids = (questions: readonly { readonly project: string; readonly owner: Owner }[], f: QuestionFilter): string[] => f.braids.filter((b) => !questions.some((q) => braidKey(q) === b));
 
 export interface QuestionGroup<T> {
   /** Stable across reads, for the collapsed state. */
