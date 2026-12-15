@@ -333,3 +333,18 @@ test("only a plain modified entry can be a harmless submodule pointer: a merge c
     assert.equal(plainChange(no), false, no);
   }
 });
+
+test("a changed submodule pointer is named also for a path git would quote (0159/C, u4a8)", async () => {
+  const r = repo();
+  const base = dirname(r.root);
+  const lib = remote(base, "lib");
+  git(r.root, "config", "core.quotePath", "true");
+  git(r.root, ...file, "submodule", "add", "-q", lib, "my l\u00efb");
+  git(r.root, "commit", "-q", "-m", "add lib");
+  const tree = join(base, "side");
+  git(r.root, "worktree", "add", "-q", "--detach", tree, "HEAD");
+  init(tree);
+  git(join(tree, "my l\u00efb"), ...who, "commit", "-q", "--allow-empty", "-m", "local");
+  git(join(tree, "my l\u00efb"), "update-ref", "refs/remotes/origin/elsewhere", "HEAD~1");
+  assert.match(worktreeKept(r.root, tree) ?? "", /my l\u00efb/);
+});

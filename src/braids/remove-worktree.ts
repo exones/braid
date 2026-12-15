@@ -279,6 +279,9 @@ export function t3CreateLock(root: string, path: string): string | null {
   return reason !== null && /^t3-create-/.test(reason) ? reason : null;
 }
 
+/** Why a folder under a T3 creation lock stays when no live check ruled out a thread in it: it passes by itself, so it asks the user nothing (0159/C). */
+export const lockedWhy = (lock: string): string => `${BUSY}: locked by T3's creation (${lock}), and no live check ruled out a thread in it`;
+
 /** A short pause, for a folder the system lets go of a moment after its last user. */
 function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -307,7 +310,7 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   const lock = t3CreateLock(root, path);
   if (lock !== null) {
     if (!unlock) {
-      return { removed: false, why: `locked by T3's creation (${lock}), and no live check ruled out a thread in it` };
+      return { removed: false, why: lockedWhy(lock) };
     }
     git(root, ["worktree", "unlock", path]);
   }

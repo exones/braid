@@ -10,8 +10,8 @@ import { cleanCommand, git, load, ok, repo, src, startCommand } from "./support/
 // key `cleanup`, kept up to date by each run. The temp repository has its own request record (a branch of its bare origin), never the real one.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const { loadRecord, loadRequests, openRequest }: any = await load("../../dist/braids/requests.js");
-const { folderSize, human, scrub, localPrefixes, contextOf }: any = await load("../../dist/braids/cleanup-request.js");
+const { closeRequest, loadRecord, loadRequests, openRequest }: any = await load("../../dist/braids/requests.js");
+const { folderSize, human, scrub, localPrefixes, contextOf, raceForTest, syncCleanupRequest }: any = await load("../../dist/braids/cleanup-request.js");
 const { recordReview }: any = await load("../../dist/braids/reviews.js");
 
 const merged = (n: number, branch: string) => ({ number: n, url: `https://github.com/o/r/pull/${n}`, state: "MERGED", headRefName: branch, mergedAt: "2026-11-14T00:00:00Z", statusCheckRollup: [] });
@@ -255,9 +255,18 @@ test("with no kept folder of a braid, the request opens on the newest Done braid
   git(root, "rm", "-q", "-r", "braids/0002-other");
   git(root, "commit", "-q", "-m", "drop 0002");
   git(root, "push", "-q", "origin", "main");
+  const refreshed = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(refreshed, /cleanup request \S+ unchanged/, "an open request is kept up to date, whatever braids there are (0159/C)");
+  git(root, "worktree", "add", "-q", "--detach", `${t3}-2`, "HEAD");
+  writeFileSync(join(`${t3}-2`, "scratch.txt"), "x");
+  assert.match(await cleanCommand(root, ["--yes"], src(prs), env), /cleanup request \S+ updated: \d folders/);
+  assert.match(open(root)[0].context, /t3-scratch-2/);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0002"], "an open request stays on its item");
+  closeRequest(root, "0002", undefined, { state: "withdrawn", who: "board", text: "x" });
   const none = await cleanCommand(root, ["--yes"], src(prs), env);
   assert.match(none, /no cleanup request opened: .*no Done braid/, none);
-  assert.deepEqual(open(root).map((q: any) => q.id), ["0002"], "an open request stays on its item");
+  assert.deepEqual(open(root), []);
+  git(root, "worktree", "remove", "--force", `${t3}-2`);
   git(root, "worktree", "remove", "--force", t3);
 });
 
@@ -281,13 +290,12 @@ test("scrub leaves no fragment of a path (0158)", () => {
   assert.equal(spaced, "cannot remove <path>: busy");
   assert.ok(!/Work|Client|Big/.test(scrub("cannot remove D:\\Work Files\\proj\\sub failed")));
   assert.equal(scrub("in /home/ann lee/code/proj/sub: busy", ["/home/ann lee"]), "in code/proj/sub: busy");
-  // After a drive the words after a space may be a name: the lot goes to the next boundary. A POSIX path without quotes ends at white space,
-  // so a spaced one goes whole only when quoted or under a known prefix.
-  assert.equal(scrub("in /home/ann lee: busy"), "in <path> lee: busy");
+  // A word after a space may be a name, so it belongs to the path until a word that is clearly the message's own (0159/C).
+  assert.equal(scrub("in /home/ann lee: busy"), "in <path>: busy");
   assert.equal(scrub("in '/home/ann lee': busy"), "in '<path>': busy");
   assert.equal(scrub("in /home/ann lee: busy", ["/home/ann lee"]), "in <path>: busy");
-  assert.equal(scrub("C:\\Users\\ann lee failed"), "<path>");
-  assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path>");
+  assert.equal(scrub("C:\\Users\\ann lee failed"), "<path> failed");
+  assert.equal(scrub("C:\\Users\\Ann Marie Lee failed"), "<path> failed");
   // A URL is no path.
   assert.equal(scrub("fetch https://github.com/a/b.git failed"), "fetch https://github.com/a/b.git failed");
   assert.ok(!/ann|lee/.test(scrub("in '/home/ann lee/code/proj': busy")));
@@ -363,4 +371,91 @@ test("scrub catches a private path after a colon or a host, and all of a drive o
     }
   }
   assert.equal(scrub("(C:\\a b\\c) then stop"), "(<path>) then stop");
+});
+
+test("a request closed between the read and the write is opened again, not reported as updated (0159/C, vwss)", async () => {
+  const { root, env, prs, a, b } = await finished();
+  writeFileSync(join(a, "one.txt"), "x");
+  await cleanCommand(root, ["--yes"], src(prs), env);
+  const [first] = open(root);
+  git(root, "worktree", "add", "-q", "-B", "braid/0001/B-second-one", b, "HEAD");
+  writeFileSync(join(b, "two.txt"), "x");
+  raceForTest(() => closeRequest(root, first.id, undefined, { state: "withdrawn", who: "board", text: "closed meanwhile" }));
+  try {
+    const out = await cleanCommand(root, ["--yes"], src(prs), env);
+    assert.match(out, /cleanup request \S+ opened: 2 folders/, out);
+  } finally {
+    raceForTest(undefined);
+  }
+  const [now, ...none] = open(root);
+  assert.equal(none.length, 0);
+  assert.notEqual(now.code, first.code);
+  assert.match(now.context, /0001-B/);
+});
+
+test("a request on a running braid that holds no kept folder moves to the kept folders' braid (0159/C, py2b)", async () => {
+  const { root, env, prs, a } = await finished();
+  addBraids(root, ["0003", "In Progress"]);
+  // What an older build left: the request on an unrelated running braid.
+  openRequest(root, { id: "0003", kind: "action", text: "Clean up", context: "c", key: "cleanup", at: "2026-01-01T00:00:00.000Z", thread: null });
+  writeFileSync(join(a, "notes.md"), "x");
+  assert.match(await cleanCommand(root, [], src(prs), env), /would move the cleanup request/);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0003"], "a dry run writes nothing");
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  assert.match(out, /cleanup request \S+ moved to 0001: 1 folder/, out);
+  assert.deepEqual(open(root).map((q: any) => q.id), ["0001"]);
+  assert.match(cleanups(root).find((q: any) => q.id === "0003").events.at(-1).text, /^replaced by /);
+  assert.match(await cleanCommand(root, ["--yes"], src(prs), env), /cleanup request \S+ unchanged/);
+});
+
+test("the same list is the same folders, items and reasons, sizes aside; past the cut only their number counts (0159/C, py2b)", async () => {
+  const { root } = await finished();
+  const need = (name: string, why: string) => ({ path: join(root, "..", name), why, item: "0001/A" });
+  assert.equal(syncCleanupRequest(root, [need("a", "one")], "0001", false).did, "opened");
+  assert.equal(syncCleanupRequest(root, [{ ...need("a", "one"), size: 5 }], "0001", false).did, "kept");
+  assert.equal(syncCleanupRequest(root, [need("a", "two")], "0001", false).did, "updated");
+  const many = (n: number) => Array.from({ length: n }, (_, i) => need(`folder-${i}`, "x".repeat(100)));
+  assert.equal(syncCleanupRequest(root, many(200), "0001", false).did, "updated");
+  assert.match(open(root)[0].context, /- … and \d+ more/);
+  assert.equal(syncCleanupRequest(root, many(200), "0001", false).did, "kept");
+  assert.equal(syncCleanupRequest(root, many(201), "0001", false).did, "updated");
+});
+
+// The exact inputs of the leftovers from the live check of 0158 (names and hosts made up).
+test("the host of a file:// URL goes before a drive path too, and the words after the path stay (0159/C, koyl)", () => {
+  assert.equal(scrub("open file://workstation/C:/Users/John/x now"), "open file:///x now");
+  assert.equal(scrub("open file://workstation/srv/share now"), "open file:///srv/share now");
+  assert.equal(scrub("Should I delete D:\\work\\proj\\sub now or later?"), "Should I delete sub now or later?");
+  assert.equal(scrub("in C:\\work\\Research and Development\\x: busy"), "in <path>: busy");
+});
+
+test("a spaced path under a private root leaves no surname or folder name, and a bare host: goes (0159/C, xp60)", () => {
+  assert.equal(scrub("/mnt/c/Users/John Smith/x"), "<path>");
+  for (const text of [
+    "cannot lock /mnt/c/Users/John Smith/x now",
+    "is /Users/John Smith failed",
+    "is /home/J. Smith/x locked",
+    "see /home/Smith, John/x",
+    "rm /mnt/data/Big Client",
+    "buildbox:/home/annlee/repo.git",
+  ]) {
+    const out = scrub(text);
+    assert.ok(!/John|Smith|Big|Client|buildbox|annlee/.test(out), `${text} -> ${out}`);
+  }
+  assert.equal(scrub("buildbox:/home/annlee/repo.git"), "<host>:repo.git");
+  // Routes and slash commands after a path are never taken for more of it.
+  assert.equal(scrub("after /tmp/a/b then run /clear, then GET /api/users"), "after b then run /clear, then GET /api/users");
+  for (const rest of ["(/api/users)", "url=/api/users", "[/clear]", "see https://example.com/a/b"]) {
+    assert.ok(scrub(`open /tmp/a/b ${rest}`).endsWith(rest), scrub(`open /tmp/a/b ${rest}`));
+  }
+});
+
+test("a known prefix matches only at a left boundary, so a route that holds it stays whole (0159/C, ifsi)", () => {
+  for (const prefixes of [["/home"], ["/Users"], ["/home/annlee"]]) {
+    for (const text of ["GET /api/home/settings return 404…", "GET /api/Users/settings return 404", "GET /api/home/annlee/x and /clear"]) {
+      assert.equal(scrub(text, prefixes), text);
+    }
+  }
+  assert.equal(scrub("in /home/annlee/wt: busy", ["/home"]), "in wt: busy");
+  assert.ok(!/annlee|home/.test(scrub("file:///home/annlee/wt is locked", ["/home/annlee"])));
 });
