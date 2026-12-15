@@ -24,6 +24,25 @@
       "at": "2026-12-15T18:13:52.998Z",
       "by": "pm",
       "text": "live re-check passed at cf13e559 (lone - reads stdin, empty refused; staged without --commit; --commit commits this thread's staged log files of any date and pushes; refuses with others staged or a detached HEAD, nothing changed; failed push says local) · merge PR #573 at cf13e559."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T18:51:24.798Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges). The user, 2026-12-15: \"So for 163, 164 and 165 you can merge if you think it's all done.\" The PM merges."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T18:51:24.799Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T18:51:24.799Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
