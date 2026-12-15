@@ -96,3 +96,13 @@ test("a count chip's address (0166/B): the programme's filter replaces any other
   assert.equal(ownerChipSearch("", { braid: "demo/0004" }), "?qbraid=demo/0004");
   assert.equal(ownerChipSearch(opened, { programme: "demo/working-product" }), opened, "the chip of the open view reads as on");
 });
+
+test("the chip is on when the panel is filtered to its owner, whatever else is filtered (0166/B)", () => {
+  const { viewHasOwner } = filter;
+  assert.equal(viewHasOwner("?qprogramme=demo/wp", { programme: "demo/wp" }), true);
+  assert.equal(viewHasOwner("?qprogramme=demo/wp&qkind=do&qsearch=x&qgroup=kind", { programme: "demo/wp" }), true);
+  assert.equal(viewHasOwner("?qprogramme=demo/wp,api/wp", { programme: "api/wp" }), true);
+  assert.equal(viewHasOwner("?qprogramme=api/wp", { programme: "demo/wp" }), false);
+  assert.equal(viewHasOwner("", { programme: "demo/wp" }), false);
+  assert.equal(viewHasOwner("?qbraid=demo/0004&qkind=do", { braid: "demo/0004" }), true);
+});

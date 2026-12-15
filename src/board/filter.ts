@@ -140,3 +140,10 @@ export function ownerChipSearch(search: string, owner: { readonly programme: str
   const filter = "programme" in owner ? { ...NO_FILTER, programmes: [owner.programme] } : { ...NO_FILTER, braids: [owner.braid] };
   return questionViewSearch(search, { by, filter });
 }
+
+/** Whether the address's view is filtered to this programme or braid: the chip's on state, whatever else is filtered. */
+export function viewHasOwner(search: string, owner: { readonly programme: string } | { readonly braid: string }): boolean {
+  const key = "programme" in owner ? owner.programme : owner.braid;
+  const f = parseQuestionView(search, { projects: [], programmes: [key], braids: [key] }).filter;
+  return ("programme" in owner ? f.programmes : f.braids).includes(key);
+}

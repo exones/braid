@@ -228,6 +228,15 @@ export function countByKind(acts: readonly (string | undefined)[]): KindCount[] 
   });
 }
 
+/**
+ * The requests a count chip stands for: the board's open requests of one programme (`<project>/<slug>`) or braid
+ * (`<project>/<number>`), picked exactly as the panel's `?qprogramme=` and `?qbraid=` filters pick them, so the chip and the
+ * filtered panel always agree (FYIs, a finished programme's requests and a braid's own included).
+ */
+export function ownerQuestions<T extends Groupable>(questions: readonly T[], owner: { readonly programme: string } | { readonly braid: string }): T[] {
+  return filterQuestions(questions, "programme" in owner ? { ...NO_FILTER, programmes: [owner.programme] } : { ...NO_FILTER, braids: [owner.braid] });
+}
+
 /** The chip's words: `❓ 3 · 2 decide · 1 do`; "" when there is none. */
 export function chipText(acts: readonly (string | undefined)[]): string {
   const kinds = countByKind(acts);

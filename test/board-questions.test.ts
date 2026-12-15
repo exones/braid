@@ -261,3 +261,21 @@ test("the count chip reads kinds in KIND_ORDER, leaves out kinds with none, and 
   assert.equal(chipText(["do", "weird", undefined]), "❓ 2 · 1 do · 1 weird", "an unknown act counts after the known ones; a missing one isn't counted");
   assert.equal(chipText([]), "", "no request, no chip");
 });
+
+test("a count chip equals the filtered panel for its programme or braid: FYIs and a finished programme's requests included (0166/B)", () => {
+  const board = [
+    ...LIST,
+    q("h-fyi", "demo", { act: "FYI", rank: "look", blocks: [], owner: { programme: "wp", braid: "0006", title: "Notes" }, since: ago(40), age: "40m" }),
+    q("i-finished", "demo", { act: "decide", owner: { programme: "old", braid: null, title: "Old" }, who: "PM of old", since: ago(60), age: "1h" }),
+  ];
+  const chip = (owner: object) => list.chipText(list.ownerQuestions(board, owner).map((x: any) => x.act));
+  const panel = (extra: object) => list.filterQuestions(board, { ...list.NO_FILTER, ...extra });
+  const wp = panel({ programmes: ["demo/wp"] });
+  assert.deepEqual(handles(list.ownerQuestions(board, { programme: "demo/wp" })), handles(wp), "the same requests as the ?qprogramme= filter");
+  assert.deepEqual(handles(wp).sort(), ["a-plain", "b-newer", "c-pm", "h-fyi"]);
+  assert.equal(chip({ programme: "demo/wp" }), "❓ 4 · 2 decide · 1 merge · 1 FYI", "the braid FYI counts");
+  assert.equal(chip({ programme: "demo/old" }), "❓ 1 · 1 decide", "a programme the board no longer lists as working still counts");
+  assert.equal(chip({ programme: "demo/none" }), "");
+  assert.equal(chip({ braid: "demo/0006" }), "❓ 1 · 1 FYI");
+  assert.deepEqual(handles(list.ownerQuestions(board, { braid: "demo/0004" })), handles(panel({ braids: ["demo/0004"] })));
+});

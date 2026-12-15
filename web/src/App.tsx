@@ -19,7 +19,7 @@ import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT } from "./QuestionControls.tsx";
-import { RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
+import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
@@ -2354,7 +2354,6 @@ function ProgrammeNeed({ p }: { p: TaggedProgramme }) {
 
 /** A programme card's needs (0166/B): one count chip for its open requests by kind, the stall and the long turn as short marks. The details page lists the requests in full (`ProgrammeNeed`). */
 function ProgrammeCardNeed({ p }: { p: TaggedProgramme }) {
-  const acts = [...p.asks.map((n) => n.act), ...asked(p).map((f) => f.need.act)];
   return (
     <>
       {p.long != null && (
@@ -2368,7 +2367,7 @@ function ProgrammeCardNeed({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.need?.t3 === true && <div className="mt-1.5 text-[13px] font-semibold leading-snug text-amber-950">{p.need.text}</div>}
-      <RequestChip acts={acts} owner={{ programme: p.key }} />
+      <RequestChip owner={{ programme: p.key }} />
     </>
   );
 }
@@ -3053,16 +3052,18 @@ export function App() {
   useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
   const waiting = splitQuestions(questions).ranked;
   const [view, setView] = usePhoneView(all.state === "ready", waiting.length);
+  const showRequests = useRef(() => {});
+  showRequests.current = () => {
+    setView("requests");
+    if (!sides.open.questions) {
+      sides.set("questions", true);
+    }
+  };
   useEffect(() => {
-    const show = () => {
-      setView("requests");
-      if (!sides.open.questions) {
-        sides.set("questions", true);
-      }
-    };
+    const show = () => showRequests.current();
     addEventListener(SHOW_REQUESTS_EVENT, show);
     return () => removeEventListener(SHOW_REQUESTS_EVENT, show);
-  });
+  }, []);
   const inbox = mergeInbox(shown);
   // One project served keeps the page as it was: its notes in the header, its problems in a banner.
   const single = infos.length === 1 ? infos[0] : undefined;
@@ -3082,6 +3083,7 @@ export function App() {
   return (
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
     <ScopeContext value={scope}>
+    <QuestionsContext value={questions}>
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>
     <Tooltip.Provider>
@@ -3179,6 +3181,7 @@ export function App() {
     </Tooltip.Provider>
     </RefreshContext>
     </FilterContext>
+    </QuestionsContext>
     </ScopeContext>
     </RemoteContext>
   );
