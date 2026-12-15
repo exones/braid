@@ -24,6 +24,25 @@
       "at": "2026-12-15T18:04:15.285Z",
       "by": "pm",
       "text": "live re-check passed at b5f5f4e7 (git-lfs 3.7.1, local reproduction: per-URL and generic locksverify, both record branches push; code-branch pushes unchanged; server rejection one attempt with its reason; own pre-push hook still runs; racing push retried) · merge PR #574 at b5f5f4e7. Not tested against a real LFS server."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T18:51:13.494Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges). The user, 2026-12-15: \"So for 163, 164 and 165 you can merge if you think it's all done.\" The PM merges."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T18:51:13.496Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T18:51:13.496Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
