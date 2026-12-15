@@ -6,7 +6,7 @@
 - **Speed and feedback (E, F, H, I):** a dry run's keep checks run in a worker pool; `braid clean <id>` reads only its item and no longer asks T3 about other braids' records; progress lines and a heartbeat keep the longest silent stretch to about 5 s; `accept --merge` says when it waits for mergeability. Keep/remove output stayed byte-identical to `main` in every everix comparison.
 - **Docs (G):** `docs/cli.md` has a `braid clean` section; D0159.5 and D0159.6 added; D0085.1–3, D0154.1 and D0158.1 amended; README, braids-format, board, roadmap, development and the `clean` help line updated.
 
-Open: the speed box. `braid clean <id>` for a finished item on everix takes about a minute on a loaded machine (0159/H: median 59 s vs 104–105 s on the base; verdict can't decide), with about 11 s reading T3 and GitHub and about 13–15 s of checks (0159/I). The user time-boxed it (tidy-cloud-z5bc); the rest is leftover 2026-12-14-53p7 and 0088/B (the T3 read).
+Speed box: accepted by the user as satisfactory for now (muddy-turtle-0t6r, 2026-12-15), at the speed measured below. `braid clean <id>` for a finished item on everix takes about a minute on a loaded machine (0159/H: median 59 s vs 104–105 s on the base; verdict can't decide), with about 11 s reading T3 and GitHub and about 13–15 s of checks (0159/I). The user time-boxed it (tidy-cloud-z5bc); the rest is leftover 2026-12-14-53p7 and 0088/B (the T3 read).
 
 Decisions: the user dropped the whole-project time target and kept "a few seconds" for `braid clean <id>` (2026-12-14, via the PM); H and I merged with that box open (tidy-cloud-z5bc); F merged with the speed boxes open (wild-violin-03et); the two new scrub shapes accepted for the braid branch (polite-kitten-38eg), to be decided with this PR; the PM's ordering decisions (E, F before C while 0158 waited). Own: B also covered rest()'s sweep of idle threads' t3-* folders; C's scrub keeps privacy over kept words.
 For later items: leftovers 2026-12-15-berb (clean can remove a worktree a thread still has checked out: an idle thread's merged item or plan worktree, and with T3 unreadable one with a running thread), 2026-12-15-tw5c (scrub leaks, the base's and the two new shapes), 2026-12-14-53p7 (overlap clean <id>'s checks with the read), 2026-12-15-npyn (roadmap wording), and the earlier strands' leftovers named in the log.
@@ -30,5 +30,5 @@ Needs the user: security: two narrow new scrub shapes publish a name the base re
 
 ## Assumed or not checked
 
-- The speed box is not met (measured, see above); no timing on Linux or a cold cache (E).
+- The few-seconds target is not met (measured, see above); the user accepted the box at this speed; no timing on Linux or a cold cache (E).
 - inferred: berb's removals of an idle thread's merged checkout are mostly the intended cleanup of a finished child; the case with T3 unreadable and a running thread is not tested.

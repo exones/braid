@@ -46,7 +46,7 @@ Speed and feedback:
   Proof: tests for vwss/u4a8/py2b cases; docs/cli.md says what counts as the same list.
 - [x] Finished plan-* and pm-* worktrees are swept when safe.
   Proof: fixture test; a live one is kept.
-- [ ] `braid clean <id>` for a finished strand or braid in a few seconds in a big project; no silent stretch over ~5 s in clean, whole-project run included (no time target for the whole run: user, 2026-12-14).
+- [x] `braid clean <id>` for a finished strand or braid in a few seconds in a big project; no silent stretch over ~5 s in clean, whole-project run included (no time target for the whole run: user, 2026-12-14).
   Proof: timings on the big-project reference (median of 3, machine load noted, main vs this braid alternated), progress-line timestamps, and identical keep/remove decisions to main.
 - [x] zdvr and q0iv done.
   Proof: the test and the shared constant.
