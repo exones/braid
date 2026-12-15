@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-15T21:16:12.844Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T21:16:50.519Z",
+      "by": "pm",
+      "text": "B: ship A and B first. Run 0166/D (docs) next and open the final PR into main for my go. The braid-card chip and its Completion box move to a follow-up story (tier S, reusing RequestChip) that the PM adds to the plan and runs after 0162 reaches main.",
+      "reason": "ship the grouped panel and programme chips now, because they are done and reviewed and the user asked for them, instead of waiting days for 0162 or growing 0162/E's user-reviewed plan"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T21:16:50.520Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
