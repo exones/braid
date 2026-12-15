@@ -1,0 +1,23 @@
+{
+  "code": "q-4rxg",
+  "item": "0166",
+  "kind": "review",
+  "text": "review PR #584 at 4494270",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0166 (Compact requests and a Questions panel you can group and filter) is ready to merge into main again after the PM's live check: PR #584 at 44942704. Since the earlier head (8f4242bb), fix strand 0166/E made the board match the mockups the user approved: each request row shows its owner (braid, strand or PM), every count of the panel follows the filter and includes FYIs, a link to a braid with no open request says so, repeated address parameters and lower-case kinds read, and an empty programme card says \"No open requests\". main was merged in (braid 0167; one docs conflict, both rows kept). Every head was reviewed independently (not blocking at the end) and CI is green at 44942704. The answer is the PM's re-check and go for the merge into main.",
+  "words": "brave spoon",
+  "by": "coordinator",
+  "thread": "mcp:launch:5dd1e30799c5474dd1014cf4e02fda12e6ff25ab777de0ab97f6f16aac67dcda",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:584",
+  "pr": 584,
+  "head": "44942704b79329fc8568b9e6c9d2bbd2b5f1a4cd",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T23:16:54.091Z",
+      "by": "coordinator"
+    }
+  ]
+}
