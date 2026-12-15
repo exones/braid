@@ -119,6 +119,9 @@ export const askerOf = (who: string): Asker => (who.startsWith("PM") ? "pm" : "c
 export const programmeKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.programme === null ? null : `${q.project}/${q.owner.programme}`);
 export const braidKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.braid === null ? null : `${q.project}/${q.owner.braid}`);
 
+/** The owner's code a row shows (0166/E): the braid (`0006`) or strand (`0004/B`) it belongs to, `PM` for a programme's own request. */
+export const ownerCode = (q: { readonly id: string; readonly programme: string | null }): string => (q.programme !== null ? "PM" : q.id);
+
 /** Each filter is a set of accepted values; an empty set accepts everything. `search` matches code, text, who and owner title, case ignored. */
 export interface QuestionFilter {
   readonly projects: readonly string[];

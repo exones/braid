@@ -3,7 +3,7 @@
 // full screen, and the board is the other tab (0084/C).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
-import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, splitQuestions, type QuestionGroup } from "../../src/board/question-list.ts";
+import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, ownerCode, splitQuestions, type QuestionGroup } from "../../src/board/question-list.ts";
 import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
@@ -163,7 +163,7 @@ function Line({ q, onOpen, pinned }: { q: TaggedQuestion; onOpen: () => void; pi
     >
       <div className="flex items-start gap-1.5">
         <span aria-hidden className="mt-1 flex-none text-[10px] text-slate-400">▸</span>
-        <CodeChip code={q.handle} />
+        <span data-owner-code className="mt-px flex-none whitespace-nowrap rounded bg-slate-200 px-1.5 font-mono text-[11px] font-semibold text-slate-700">{ownerCode(q)}</span>
         <span className={`flex-none rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${KIND_TONE[q.t3 ? "t3" : q.act] ?? "bg-slate-500"}`}>{kind}</span>
         {q.held !== null && <span className="flex-none text-[11px]" title={q.held.note}>⏸</span>}
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold max-md:line-clamp-2 max-md:whitespace-normal">{q.text}</span>
@@ -470,7 +470,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
           <div className="flex items-center gap-2 max-md:hidden">
             <span aria-hidden>❓</span>
             <b className="text-[15px]">Questions</b>
-            <span className="text-xs text-slate-500">{count}</span>
+            <span className="text-xs text-slate-500">{shown.length}</span>
             <span className="flex-1" />
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>»</IconButton></span>
           </div>

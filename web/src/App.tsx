@@ -2367,7 +2367,7 @@ function ProgrammeCardNeed({ p }: { p: TaggedProgramme }) {
         </div>
       )}
       {p.need?.t3 === true && <div className="mt-1.5 text-[13px] font-semibold leading-snug text-amber-950">{p.need.text}</div>}
-      <RequestChip owner={{ programme: p.key }} />
+      <RequestChip owner={{ programme: p.key }} emptyText="No open requests" />
     </>
   );
 }

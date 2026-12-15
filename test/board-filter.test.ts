@@ -73,7 +73,7 @@ test("the Questions panel's view reads from the address, each filter on its own"
 });
 
 test("unknown values drop from the view: a grouping, a project, a programme, a braid, a kind, an asker", () => {
-  const v = parseQuestionView("?qgroup=colour&qproject=gone,api&qprogramme=demo/nope&qbraid=demo/9999&qkind=fix,do&qwho=boss", choices);
+  const v = parseQuestionView("?qgroup=colour&qproject=gone,api&qprogramme=demo/nope&qbraid=junk&qkind=fix,do&qwho=boss", choices);
   assert.equal(v.by, null);
   assert.deepEqual(v.filter, { ...NO_FILTER, projects: ["api"], kinds: ["do"] });
 });
@@ -105,4 +105,12 @@ test("the chip is on when the panel is filtered to its owner, whatever else is f
   assert.equal(viewHasOwner("?qprogramme=api/wp", { programme: "demo/wp" }), false);
   assert.equal(viewHasOwner("", { programme: "demo/wp" }), false);
   assert.equal(viewHasOwner("?qbraid=demo/0004&qkind=do", { braid: "demo/0004" }), true);
+});
+
+test("a braid with no open request keeps its place in the view; a repeated parameter and a lower-case kind read (0166/E)", () => {
+  assert.deepEqual(parseQuestionView("?qbraid=demo/0011", choices).filter.braids, ["demo/0011"]);
+  assert.deepEqual(parseQuestionView("?qbraid=demo/0004&qbraid=demo/0011,demo/0011", choices).filter.braids, ["demo/0004", "demo/0011"]);
+  assert.deepEqual(parseQuestionView("?qproject=api&qproject=demo", choices).filter.projects, ["demo", "api"]);
+  assert.deepEqual(parseQuestionView("?qkind=fyi,DECIDE&qkind=Merge", choices).filter.kinds, ["decide", "merge", "FYI"]);
+  assert.deepEqual(parseQuestionView("?qwho=PM", choices).filter.askers, ["pm"]);
 });

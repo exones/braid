@@ -126,6 +126,8 @@ export function Controls({ control, questions, shown }: { control: QuestionContr
   const several = new Set(questions.map((q) => q.project)).size > 1;
   const options = (counts: Map<string, number>, text: (v: string) => string) => [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([value, n]) => ({ value, text: text(value), count: n }));
   const titles = new Map(questions.flatMap((q) => (braidKey(q) === null ? [] : [[braidKey(q) ?? "", `${q.owner.braid ?? ""} ${q.owner.title}`] as const])));
+  // Braids the address names that have no open request: the chip stays, and this says why the list is empty.
+  const idle = f.braids.filter((b) => !titles.has(b));
   const slugOf = (key: string) => (several ? key : key.slice(key.indexOf("/") + 1));
   return (
     <div className="mt-2">
@@ -158,6 +160,11 @@ export function Controls({ control, questions, shown }: { control: QuestionContr
         <div className="mb-1 flex items-center gap-2 text-xs text-slate-500">
           {shown} of {questions.length} requests
           <button type="button" onClick={control.clear} className="cursor-pointer border-0 bg-transparent p-0 text-blue-700 hover:underline">Clear all</button>
+        </div>
+      )}
+      {idle.length > 0 && (
+        <div data-no-open className="mb-1 text-xs text-slate-500">
+          {idle.length === 1 ? `Braid ${idle[0] ?? ""} has no open requests.` : `Braids ${idle.join(", ")} have no open requests.`}
         </div>
       )}
     </div>

@@ -30,12 +30,12 @@ const useSearch = (): string => {
   return search;
 };
 
-/** `owner`: `{ programme: "<project>/<slug>" }` or `{ braid: "<project>/<number>" }`. Nothing renders when the owner has no open request. */
-export function RequestChip({ owner }: { owner: ChipOwner }) {
+/** `owner`: `{ programme: "<project>/<slug>" }` or `{ braid: "<project>/<number>" }`. Nothing renders when the owner has no open request, or `emptyText` when given. */
+export function RequestChip({ owner, emptyText }: { owner: ChipOwner; emptyText?: string }) {
   const search = useSearch();
   const text = chipText(ownerQuestions(useContext(QuestionsContext), owner).map((q) => q.act));
   if (text === "") {
-    return null;
+    return emptyText === undefined ? null : <div className="mt-1.5 text-xs text-slate-500">{emptyText}</div>;
   }
   const target = ownerChipSearch(search, owner);
   const on = viewHasOwner(search, owner);

@@ -279,3 +279,11 @@ test("a count chip equals the filtered panel for its programme or braid: FYIs an
   assert.equal(chip({ braid: "demo/0006" }), "❓ 1 · 1 FYI");
   assert.deepEqual(handles(list.ownerQuestions(board, { braid: "demo/0004" })), handles(panel({ braids: ["demo/0004"] })));
 });
+
+test("a row's code is its owner: the strand, the braid, or PM for a programme's own request (0166/E)", () => {
+  assert.equal(list.ownerCode({ id: "0004/B", programme: null }), "0004/B");
+  assert.equal(list.ownerCode({ id: "0006", programme: null }), "0006");
+  assert.equal(list.ownerCode({ id: "pm/working-product", programme: "working-product" }), "PM");
+  const filtered = list.filterQuestions([q("a", "demo"), q("b", "demo", { act: "FYI", rank: "look" }), q("c", "api")], { ...list.NO_FILTER, projects: ["demo"] });
+  assert.equal(filtered.length, 2, "the count the header and the 'x of N' line share includes FYIs and follows the filter");
+});

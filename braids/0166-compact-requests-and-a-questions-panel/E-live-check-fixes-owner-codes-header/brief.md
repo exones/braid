@@ -1,7 +1,7 @@
 ---
 id: '0166/E'
 title: "Live-check fixes: owner codes, header count, address edge cases"
-status: To Do
+status: In Progress
 labels: ["kind:task", "tier:S", "ui"]
 dependencies: []
 order: 50
@@ -42,17 +42,21 @@ Your call: a chip click closes the Programmes panel on a narrow desktop, where `
 
 ## Completion
 
-- [ ] Rows show the owner code (braid, strand or PM), the request name in the expanded part
+- [x] Rows show the owner code (braid, strand or PM), the request name in the expanded part
   Proof: a component or unit test on the row's code for a strand's, a braid's and a programme's own request; a demo screenshot matching `d-owner`.
-- [ ] The header count follows the filter and equals the "x of N" count
+- [x] The header count follows the filter and equals the "x of N" count
   Proof: a test with a filter applied, FYIs included; a screenshot.
-- [ ] Address edge cases: an empty braid filter keeps its chip with "0 of N" and a line; repeated parameters and lower-case kinds read
+- [x] Address edge cases: an empty braid filter keeps its chip with "0 of N" and a line; repeated parameters and lower-case kinds read
   Proof: unit tests in `test/board-filter.test.ts`, each failing before the change.
-- [ ] A programme card with no requests says "No open requests"
+- [x] A programme card with no requests says "No open requests"
   Proof: a screenshot of the demo's launch-v1 card.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+A pure `ownerCode` (strand, braid, or PM) for the row, the header count from the filtered list, braid values of the address kept when well-formed, repeated parameters and case-insensitive kinds in `src/board/filter.ts`, a "No open requests" line on a programme card; docs/board.md and the demo screenshots follow.
