@@ -27,6 +27,25 @@
       "at": "2026-12-15T19:25:16.561Z",
       "by": "pm",
       "text": "PM recommends A (approve as drawn: one group per programme, the braid named in each row's code). PM checked the owner view and phone cards; they follow your answer to snowy-mango-qji7. The chip's kind order will be fixed (decide, do, merge, FYI) in the build."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T19:27:05.213Z",
+      "by": "user",
+      "text": "A: approve as drawn. The user, 2026-12-15: \"Rainy garden a\"."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T19:27:05.214Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T19:27:05.214Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
