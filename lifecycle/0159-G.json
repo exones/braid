@@ -1,0 +1,11 @@
+{
+  "id": "0159/G",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T01:26:39.721Z",
+      "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+      "branch": "braid/0159/G-docs-braid-clean-never-removes-what-it"
+    }
+  ]
+}
