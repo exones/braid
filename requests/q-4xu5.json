@@ -27,6 +27,25 @@
       "at": "2026-12-15T14:27:42.649Z",
       "by": "pm",
       "text": "The user shaped this design, so the user reviews the plan. PM view: matches the agreed diagram; suggest folding leftovers n6ai and kmi7 into 0162/B."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T16:01:40.619Z",
+      "by": "user",
+      "text": "C: change the plan, then show it to the user again. The user's decisions (2026-12-15, in the PM thread):\n1. Command names, each named after the state it moves to: braid queue <n> [--at k] (Planned -> Queued); braid unqueue <n> (Queued -> Planned); braid queue (lists the line) and braid queue --order a,b,c (reorders); braid backlog <n> (Planned -> Backlog); braid hold <n> / braid release <n> (Queued or Working -> Held -> back where it was; pause --hold / resume keep working); braid drop <n> --why (any -> Dropped); braid wait <n> --for ... (agents: the mid-way \"waits on\" badge; today's braid queue <n> --for pm keeps working and names it). Board buttons: Queue, Unqueue, To backlog, Drop, Hold, Release. No braid go.\n2. Stored status in brief.md uses the board's words: Backlog, Planned, Working, Done, Dropped. Old values keep reading: Outline -> Backlog, To Do -> Planned, In Progress -> Working. Queued, Held and Needs You are not stored statuses.\n3. The queue is one ordered list in the programme's plan file on pm/<slug> (for example a queue: list), not per-item records. The board reorders it by drag and drop inside Queued, and by dragging cards from Not started into Queued and back; each drop is one commit to pm/<slug>. braid queue --order writes the same list. The runner takes the first item when a slot frees and removes it from the list when it starts. A braid outside any programme has no queue.\n4. Holds move off the single machine into git: hold records live on braid-requests (per repository, so they work for a single braid with no programme too), like requests and waits. A programme hold is a hold record tagged with the programme. Hold text is public there, like requests: no paths, names or hosts. Old .braid/pauses.json keeps reading during the upgrade. Limit pauses: the plan proposes whether they move too.\n5. Diagram: Working -> Done also happens automatically when an agent merges under the preset.\n6. Leftovers 2026-11-26-n6ai and 2026-11-26-kmi7 fold into 0162/B.\n7. Go on a queued item inside a programme with a free slot: it starts at once (the coordinator's proposal 3 stands)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:01:40.621Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:01:40.621Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
