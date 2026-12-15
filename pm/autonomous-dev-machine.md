@@ -79,7 +79,7 @@ rows:
   - P66 | 0152 | braid read commands answer in under a second | done
   - P67 | 0159 | braid clean never removes what it shouldn't, and is fast in a big project | done
   - P68 | 0162 | Item states the user can read at a glance | running
-  - P69 | 0166 | Compact requests and a grouped Questions panel | planned
+  - P69 | 0166 | Compact requests and a grouped Questions panel | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -377,6 +377,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-15 20:05Z — The user picked A (recommended set) for the requests UI (snowy-mango-qji7): row P69, run beside 0162 on the user's word ("Parallel story"), limit 2. Coordinator launched to plan; mockups first, the user reviews.
 - 2026-12-15 — Another project's PM reported accepted, merged items staying In Progress (leftover gpei); read-only diagnosis delegated; a fix goes through the fast lane on the user's go.
 - 2026-12-15 — P69 is 0166: plan (strands A panel + all mockups, B programme chip, C braid chip after 0162 reaches main, D docs) forwarded to the user (funny-robot-31xn), PM recommends A. 0162's coordinator told: 0166/A adds functions to question-list.ts, maybe one field in questions.ts.
+- 2026-12-15 — The user approved the 0166 plan (funny-robot-31xn, A); the PM gave the go to start 0166/A (mockups first) after its planning PR.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
 - 2026-12-15 18:55Z — The user: "for 163, 164 and 165 you can merge if you think it's all done". The PM merged #574 (0164, aea0d79), #573 (0163, 4f22372), #575 (0165, 51b82c8) after green CI, cleaned all three, installed braid from main 51b82c8 everywhere (no skills change; board back on 7800). 0162: main merged into its branch (976a466); 0162/C in a fix round (#577, privacy check); 0162/B after it.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
