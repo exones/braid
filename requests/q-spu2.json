@@ -1,0 +1,23 @@
+{
+  "code": "q-spu2",
+  "item": "0167",
+  "kind": "review",
+  "text": "review PR #579 at de91f58",
+  "context": "Project braid (the braid CLI and board). Fast-lane fix 0167: an accepted item whose PR is older than the 500 newest PRs read In Progress again, because braid reads PRs with one `gh pr list --limit 500` (reported by another project's PM with over 2,000 PRs; this repo hit it too). The fix reads such an item's PR by the number in its `accepted` event's review link with `gh pr view`, counts it only when GitHub says MERGED on the item's own branch, and keeps merged answers in a local cache so each is read once; a failed read changes nothing and is retried. `braid accept` finds such a PR the same way. statusOf/goalMerged are untouched, so braid 0162 (States and lanes) merges cleanly.\nChecked: independent review at this head (deep on the shared PR lookup), nothing blocking; both CI verify jobs (Ubuntu, Windows) green at this head; no stop-case facts. Not checked live against a repository with over 500 PRs. Merging this into main is the user's.",
+  "words": "bright lantern",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ace26d9c5-0ffc-459a-a814-6fdb5e42b713%3Adelegate-task%3A5882a24f-5c19-4c4b-86c2-ad59607d031d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:579",
+  "pr": 579,
+  "head": "de91f584712555bb49f9228c5bfeef42824ef561",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T19:54:17.121Z",
+      "by": "coordinator"
+    }
+  ]
+}
