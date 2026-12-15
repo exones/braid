@@ -224,7 +224,7 @@ braid pause 0061 --provider Claude_Everix --thread 3194eef8-be42 --task 9c1e42  
 braid resume 0061                                       # clear the pause; prints what was cleared
 braid brief 0002 Goal --file goal.md                    # set a section; --file - reads standard input
 braid log 0002/A --thread mcp:launch:5d80964a 'Parser done'   # a dated entry in that thread's log file, staged with git add
-'Parser done' | braid log 0002/A --thread mcp:launch:5d80964a --commit -   # text from stdin; committed alone and pushed
+'Parser done' | braid log 0002/A --thread mcp:launch:5d80964a --commit -   # text from stdin; committed with the thread's other staged logs and pushed
 braid log 0002/A --checkpoint 'Paused after the parser'       # a checkpoint entry; no thread: the log-<date>-user.md file
 braid report 0002/A --file report.md                    # write report.md; --append adds to it
 braid import-backlog --dry-run   # list the braids a Backlog.md backlog/ would become; without --dry-run, write braids/
