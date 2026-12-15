@@ -27,6 +27,25 @@
       "at": "2026-12-15T16:06:46.311Z",
       "by": "pm",
       "text": "Reworked plan with the user's 7 decisions binding; 6 new proposals (14-19) for the user. PM view: matches; the user reviews it themselves."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T16:13:24.705Z",
+      "by": "user",
+      "text": "B: change the plan, then show it to the user again. The user's decisions (2026-12-15, in the PM thread), on top of fancy-otter-4xu5:\n1. Mid-way wait and the CI wait get different verbs. braid wait <n> --for pm | --for <braid> | --until <time> is the mid-way wait for all three cases (the PM, another braid, a time); the card shows \"waits on the PM / 0162 / until 14:00\". It replaces braid queue <n> \"<what>\" --for pm, and covers what braid ask --to <braid> and the timed self-wait do for this purpose (old forms keep working and name the new one). Today's blocking braid-branch CI wait becomes braid ci <n>; the old braid wait <n> without --for/--until keeps working for a while and points to braid ci.\n2. braid queue --take (proposal 17) is fine.\n3. Dropped items: the Done lane gets a filter All / Merged / Dropped, the card shows the --why; braid list --dropped; braid drop <n> --undo (and a button on the card) moves it back to Backlog.\n4. Proposal 15 (the board records backlog and drop on braid-requests, the brief catches up later) is understood: the CLI combines the brief and the newer records, as started does today. Keep it.\n5. Proposals 14, 16 (replaced by 1), 18, 19 and the phone buttons: as proposed unless changed above."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:13:24.706Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:13:24.706Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
