@@ -230,11 +230,24 @@ test("the filters (project, programme, braid, kind, who asked) and the search ea
   assert.deepEqual(f({ projects: ["api"], programmes: ["demo/wp"] }), []);
 });
 
-test("an owner is in the demo's programme and braid fields: a braid's request names its programme, a programme's own has no braid", () => {
-  const rows = list.groupQuestions(LIST, "owner");
-  assert.ok(rows.groups.length > 0);
+test("questionsOf gives each request its owner: the programme, the braid's number and the title of the one it names", () => {
+  const b = board([
+    req("0003", "question", 5),
+    req("0005/B", "question", 6),
+    req("0001/D", "question", 7),
+    req("pm/shop", "decision", 8, { by: "pm" }),
+  ]);
+  const owner = (id: string) => b.questions.find((q: any) => q.id === id).owner;
+  // A braid in a programme: that programme, its number, its title.
+  assert.deepEqual(owner("0003"), { programme: "shop", braid: "0003", title: "Braid 0003" });
+  // A strand's request: the braid's title, not the strand's.
+  assert.deepEqual(owner("0005/B"), { programme: null, braid: "0005", title: "Braid 0005" });
+  // A braid no programme lists.
+  assert.deepEqual(owner("0001/D"), { programme: null, braid: "0001", title: "Braid 0001" });
+  // A programme's own request: no braid, the programme's title.
+  assert.deepEqual(owner("pm/shop"), { programme: "shop", braid: null, title: "Shop" });
+  assert.equal(list.programmeKey({ project: "agento", owner: owner("0003") }), "agento/shop");
+  assert.equal(list.braidKey({ project: "agento", owner: owner("pm/shop") }), null);
   assert.equal(list.askerOf("PM of wp, for 0004 Billing"), "pm");
   assert.equal(list.askerOf("coordinator of 0004 Billing"), "coordinator");
-  assert.equal(list.programmeKey(LIST[2]), "demo/wp");
-  assert.equal(list.braidKey(LIST[2]), null);
 });
