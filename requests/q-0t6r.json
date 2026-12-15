@@ -1,0 +1,23 @@
+{
+  "code": "q-0t6r",
+  "item": "0159",
+  "kind": "review",
+  "text": "review PR #570 at 7693b9d",
+  "context": "Project braid (the braid CLI), programme autonomous-dev-machine. Braid 0159 makes `braid clean` never remove what still holds work or belongs to another thread, and makes it faster and never silent for long. This is its final PR (#570) into main, combining nine strands (A-I), each reviewed and merged into the braid branch.\n\nChecked: an independent review of the whole braid at head 7693b9d found nothing blocking (deep on the keep rules); CI (verify ubuntu and windows) is green at that head; braid facts shows no dependency, process or size facts.\n\nNeeds the user before the merge:\n- security: two narrow new scrub shapes publish a name that main removes in public request text (a Linux/macOS user name after a relative or route-like segment such as rootfs/home/<user>/x; part of a Windows folder name holding \"=/\" or \" (/\"). Accepted for the braid branch; leftover 2026-12-15-tw5c. Accept, or ask for a fix first.\n- scope: the speed box is open: `braid clean <id>` takes about a minute on a big project, not a few seconds (time-boxed by the user; leftover 2026-12-14-53p7 and 0088/B). Because that box is unticked, braid accept refuses before the merge; it is recorded after the merge.\n- scope: leftover 2026-12-15-berb (with 2026-12-15-qb7u): clean can still remove a worktree a thread has checked out (an idle thread on a merged item; with T3 unreadable or a child's show failing, a running one). Accept as a follow-up, or hold the merge.\n\nThe merge into main is the user's: on the PM's go after its live check.",
+  "words": "muddy turtle",
+  "by": "coordinator",
+  "thread": "mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:570",
+  "pr": 570,
+  "head": "7693b9d7af1dfff7f858ab22f86bc2dce32e764b",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T02:29:21.057Z",
+      "by": "coordinator"
+    }
+  ]
+}
