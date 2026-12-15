@@ -49,14 +49,17 @@ export function logEntry(root: string, cwd: string, args: readonly string[]): st
   const { item } = find(loadBraids(root), positionals[0], "braid log");
   const text = input("braid log", values, cwd, positionals[1]);
   const commit = values["commit"] === true;
+  const ownStaged: string[] = [];
   if (commit) {
     if (gitSync(root, ["symbolic-ref", "-q", "HEAD"]).status !== 0) {
       throw new GitError("--commit needs a branch; nothing changed");
     }
-    // This thread's own log files are what --commit commits, so their earlier staged entries aren't "other" changes.
+    // This thread's own log files, of any date, are what --commit commits together, so they aren't "other" changes.
     const own = (n: string) => n.startsWith(`${item.folder}/log-`) && n.endsWith(`-${short}.md`);
     const staged = gitSync(root, ["diff", "--cached", "--name-only"]);
-    const names = staged.stdout.split("\n").filter((n) => n !== "" && !own(n));
+    const all = staged.stdout.split("\n").filter((n) => n !== "");
+    ownStaged.push(...all.filter(own));
+    const names = all.filter((n) => !own(n));
     if (staged.status !== 0 || names.length > 0) {
       throw new GitError(`--commit refused, nothing changed: other changes are staged (${names.join(", ") || "git diff --cached failed"}); commit or unstage them first`);
     }
@@ -70,7 +73,9 @@ export function logEntry(root: string, cwd: string, args: readonly string[]): st
   if (!commit) {
     return `Logged ${item.brief.id}: ${path} (staged, not committed)\n`;
   }
-  const done = gitSync(root, ["commit", "-m", `docs(braids): log ${item.brief.id}`, "--", path]);
+  const files = [path, ...ownStaged.filter((n) => n !== path)];
+  const named = files.length > 1 ? `, with ${files.slice(1).join(", ")}` : "";
+  const done = gitSync(root, ["commit", "-m", `docs(braids): log ${item.brief.id}`, "--", ...files]);
   if (done.status !== 0) {
     throw new GitError(`wrote and staged ${path} but git commit failed: ${(done.stderr || done.stdout || String(done.error ?? "")).trim()}`);
   }
@@ -78,7 +83,7 @@ export function logEntry(root: string, cwd: string, args: readonly string[]): st
   if (push.status !== 0) {
     throw new GitError(`committed ${path} locally, but the push failed: ${(push.stderr || String(push.error ?? "")).trim().replace(/\.$/, "")}. Push it with: git push -u origin HEAD`);
   }
-  return `Logged ${item.brief.id}: ${path} (committed and pushed)\n`;
+  return `Logged ${item.brief.id}: ${path} (committed and pushed${named})\n`;
 }
 
 export function reportItem(root: string, cwd: string, args: readonly string[]): string {

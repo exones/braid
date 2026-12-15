@@ -89,3 +89,19 @@ test("--commit on a detached HEAD refuses before committing", () => {
   assert.equal(git(root, "rev-parse", "HEAD"), head);
   assert.equal(git(root, "status", "--porcelain"), "");
 });
+
+test("--commit commits every staged log file of this thread, of any date, and names them", () => {
+  const { root } = repo();
+  const old = "braids/0001-alpha/log-2020-01-01-5d80964a.md";
+  writeFileSync(join(root, old), "# old\n\nyesterday\n");
+  git(root, "add", old);
+  writeFileSync(logFile(root), "# today\n\nearlier today\n");
+  git(root, "add", logFile(root));
+  const r = log(root, "Found: now\n", "-", "--commit");
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /committed and pushed, with /);
+  assert.equal(git(root, "status", "--porcelain"), "");
+  const files = git(root, "show", "--name-only", "--format=", "HEAD").split(/\r?\n/).sort();
+  assert.deepEqual(files, [old, "braids/0001-alpha/log-" + new Date().toISOString().slice(0, 10) + "-5d80964a.md"].sort());
+  assert.equal(git(root, "rev-parse", "HEAD"), git(root, "rev-parse", "origin/main"));
+});
