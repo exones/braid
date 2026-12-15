@@ -93,7 +93,7 @@ export function target(w: World, letter: string | null): { branch: string; slug:
     }
     const deps = w.braid.brief.dependencies.filter((d) => w.cards.get(d)?.lane !== "Done");
     const c = w.card;
-    const why = c.lane === "Done" ? "done" : c.running ? "running" : c.pr?.state === "open" ? `PR #${c.pr.number} is open` : c.status !== "To Do" ? `status ${c.status}` : deps.length > 0 ? `blocked by ${deps.join(", ")}` : null;
+    const why = c.lane === "Done" ? "done" : c.running ? "running" : c.pr?.state === "open" ? `PR #${c.pr.number} is open` : c.status !== "Planned" ? `status ${c.status}` : deps.length > 0 ? `blocked by ${deps.join(", ")}` : null;
     return { branch: `braid/${w.braid.number}-${braidSlug}`, slug: w.braid.number, folder: workFolder(w.braid.number, null), why };
   }
   const strand = w.braid.strands.find((s) => s.letter === letter);

@@ -105,7 +105,7 @@ export function holdAllView(cards: readonly BraidCard[], pauses: ReadonlyMap<str
     const p = pauses.get(c.id);
     return p?.reason === "hold" ? p : undefined;
   };
-  const eligible = (c: BraidCard): boolean => c.status === "In Progress" || c.strands.some((s) => s.status === "In Progress") || runningOf(c.id, t3).length > 0;
+  const eligible = (c: BraidCard): boolean => c.status === "Working" || c.strands.some((s) => s.status === "Working") || runningOf(c.id, t3).length > 0;
   // A braid only its plan holds is told too: Hold all records whom it tells, and the plan's hold stays (`planHeldOf`).
   const braids = open.filter((c) => (holdOf(c) === undefined || holdOf(c)?.fromPlan === true) && eligible(c)).map((c) => c.id);
   return {

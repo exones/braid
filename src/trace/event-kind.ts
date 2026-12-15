@@ -25,6 +25,8 @@ export function eventKindOf(argv: readonly string[]): string | null {
     case "report":
     case "brief":
     case "edit":
+    case "backlog":
+    case "drop":
     case "new":
       return first;
     case "strand":

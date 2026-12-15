@@ -15,6 +15,7 @@
 // lease this board holds (src/board/acting.ts, 0074/B): steps 1-3 and the blind push per provider account, step 4 and the pending limit pushes per
 // repository. A board that holds none still reads and shows. Only `.braid/pauses.json`, `notified.json` and (the wake)
 // `braid-requests` are written, and only `t3 thread show` is called here; every text goes through the seam (src/board/deliver.ts).
+import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { join } from "node:path";
 import { percent } from "../braids/percent.js";
@@ -288,8 +289,11 @@ export function steerer(opts: SteererOptions): Steerer {
   const holdRecords = (seen: readonly Seen[], repos: ReadonlySet<string>): Held[] =>
     seen.filter((s) => repos.has(s.project.root)).flatMap((s) => loadPauses(s.project.root).pauses.filter(isHold).map((pause) => ({ at: s, pause })));
 
-  /** Done as the board reads it (a merged PR too), not only a stored Done. */
-  const isDone = (s: Seen, b: Good["braids"][number]): boolean => b.brief.status === "Done" || s.good.board.braids.find((c) => c.id === b.number)?.status === "Done";
+  /** Done (or Dropped) as the board reads it (a merged PR too), not only a stored Done. */
+  const isDone = (s: Seen, b: Good["braids"][number]): boolean => {
+    const c = s.good.board.braids.find((x) => x.id === b.number);
+    return finished(b.brief.status) || (c !== undefined && finished(c.status));
+  };
 
   /** 0. A Done braid has nothing left to pause or resume (0074/H): its board record goes, with no send, so no PM is asked to resume it. */
   const clearDone = (seen: readonly Seen[], acts: (provider: string | null) => boolean): void => {

@@ -2,7 +2,8 @@
 // strands are made and changed, so nobody edits brief.md front matter by hand.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { BRAID_ID, DELIVERY_MODES, STATUSES, type Delivery, type Status } from "../braids/brief.js";
+import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
+import { loadLifecycle, recordEvent, statusOf } from "../braids/lifecycle.js";
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { fetchRemotes, nextLetter, nextNumber, takenIds } from "../braids/numbers.js";
@@ -57,12 +58,37 @@ function oneLine(what: string, text: string): string {
   return trimmed;
 }
 
+/** A status word, any case; an older word (`To Do`) is taken and written as its new one (`Planned`). */
 function status(text: string): Status {
-  const found = STATUSES.find((s) => s.toLowerCase() === text.trim().toLowerCase());
-  if (found === undefined) {
+  const found = [...STATUSES, ...Object.keys(OLD_STATUSES)].find((s) => s.toLowerCase() === text.trim().toLowerCase());
+  const word = found === undefined ? null : statusWord(found);
+  if (word === null) {
     throw new UsageError(`status must be one of ${STATUSES.join(", ")}; got: ${text}`);
   }
-  return found;
+  return word;
+}
+
+/**
+ * Keeps the record in step with a status written here (0162/A). A move on the record (`braid backlog`, `braid drop`)
+ * wins over the stored status, so a status the record would read otherwise is recorded too: Backlog and Planned as their
+ * event; Dropped only through `braid drop --why`, and Working or Done not over a record that reads Backlog or Dropped.
+ * Returns the write to make after the brief's, or null when the record already reads `to`.
+ */
+function recordFor(root: string, id: string, to: Status): (() => string) | null {
+  const life = loadLifecycle(root).get(id);
+  const reads = statusOf(to, life, null).status;
+  if (reads === to) {
+    return null;
+  }
+  if (to === "Backlog" || to === "Planned") {
+    const kind = to === "Backlog" ? "backlog" : "planned";
+    return () => {
+      const r = recordEvent(root, id, { kind, at: new Date().toISOString(), thread: null });
+      return r.warning === null ? "" : `warning: ${r.warning}\n`;
+    };
+  }
+  const how = to === "Dropped" ? `drop it with braid drop ${id} --why "<reason>"` : reads === "Dropped" ? `braid drop ${id} --undo first` : `braid edit ${id} --status Planned first`;
+  throw new UsageError(`${id} reads ${reads} on the record (braid-requests), so --status ${to} wouldn't show: ${how}; nothing changed`);
 }
 
 function delivery(text: string): Delivery {
@@ -239,7 +265,7 @@ export function newBraid(root: string, args: readonly string[]): Said {
   if (number === null) {
     throw new UsageError("no braid numbers left (9999 used)");
   }
-  const base: BriefFields = { id: number, title, status: "To Do", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null };
+  const base: BriefFields = { id: number, title, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null };
   const warnings: string[] = [];
   const fields = applyFields(root, base, values, braids, false, warnings);
   const folder = `braids/${number}-${slug(values, title, "braid")}`;
@@ -270,7 +296,7 @@ export function newStrand(root: string, args: readonly string[]): string {
     throw new UsageError(`no strand letters left in ${number} (ZZ used)`);
   }
   const id = `${number}/${letter}`;
-  const base: BriefFields = { id, title, status: "To Do", labels: [], dependencies: [], related: [], order: null, delivery: null, autonomy: null };
+  const base: BriefFields = { id, title, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: null, autonomy: null };
   const fields = applyFields(root, base, values, braids, true);
   const folder = `${braid.folder}/${letter}-${slug(values, title, "strand")}`;
   const dir = join(root, folder);
@@ -329,14 +355,17 @@ export function editItem(root: string, args: readonly string[]): Said {
   const warnings: string[] = [];
   const before = fieldsOf(item);
   const fields = applyFields(root, before, values, braids, strand, warnings);
-  if (JSON.stringify(fields) === JSON.stringify(before)) {
+  // A status given is checked against the record even when the brief has it already: the brief may have caught up before the record.
+  const record = str(values, "status") === undefined ? null : recordFor(root, item.brief.id, fields.status);
+  if (JSON.stringify(fields) === JSON.stringify(before) && record === null) {
     // Nothing to write: say so, and the trace records no event for it (0132/K).
     markNoChange();
     return { stdout: `Nothing changed in ${item.brief.id}
 `, stderr: warnings.join("") };
   }
   writeBrief(join(root, item.folder, "brief.md"), `${item.folder}/brief.md`, fields, item.brief.body);
-  return { stdout: `Updated ${item.brief.id}\n`, stderr: warnings.join("") };
+  const recorded = record === null ? "" : record();
+  return { stdout: `Updated ${item.brief.id}${record === null ? "" : `; recorded ${fields.status} on braid-requests`}\n`, stderr: warnings.join("") + recorded };
 }
 
 export function readText(values: Parsed["values"]): string {

@@ -55,13 +55,15 @@ export function helpText(version: string): string {
     "Usage: braid <command>",
     "",
     "Commands:",
-    "  list [--open] [--fresh]     List braids and their strands in run order; --open: every unfinished braid on any branch, with its goal (--no-fetch); GitHub's pull requests may be up to 30 s old, --fresh reads them now",
+    "  list [--open|--dropped] [--fresh]  List braids and their strands in run order, dropped ones left out; --open: every unfinished braid on any branch, with its goal (--no-fetch); --dropped: every dropped braid and strand with the why of its drop; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  view <id> [--links] [--fresh]  Show a braid (0002) or a strand (0002/A); --links adds the open braids that link to a braid; GitHub's pull requests may be up to 30 s old, --fresh reads them now",
     "  new <title>                 Create a braid with the next free number",
     "  strand new <braid> <title>  Create a strand with the next free letter",
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
     "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
-    "  edit <id>                   Change --status, --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-requests, from any checkout; refused for a started, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
+    "  drop <id> --why \"<reason>\" [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-requests with the why (public: no local paths, user or host names); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
     "  usage [--since <iso|2h|30m|1d>] [--top <n>] [--json] [--source auto|t3|claude]  Which sessions used the most, read-only. TEMPORARY source t3: T3's local database (~/.t3/userdata/statev2.sqlite or BRAID_T3_DB), every provider, one line per T3 thread: title, provider and model, turns, tokens by kind, context now / max, share of the weighted total as an estimate (cached 0.1, uncached in 1, out 5; tokens are T3's per-turn totals where it has them, else the turn's last call, marked [last call only], which undercounts), prompt-cache ttl (unknown when T3 gives none) and warm or cold, '[short cache: waits over <ttl> re-cache the whole context]' when the ttl is under 1 hour, '!' for a context over 300k, one total line; it may break with a T3 update and goes away when T3 exposes usage. Source claude (the exact view for Claude): the Claude Code transcripts under <CLAUDE_CONFIG_DIR or ~/.claude>/projects (subagents count toward their session; what each session is: its title, else the braid id its first message names, else launched by <sender id>, else a T3 thread id, else unknown). Default auto: t3 when readable, else claude after 'T3 usage unavailable: <reason>' on stderr; --source t3 then exits 1. The first line names the source. Default --since 24h, --top 10",
@@ -143,7 +145,7 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "queue", "import-backlog", "check", "list", "view", "new", "strand", "edit", "brief", "log", "report", "title", "handoff"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "queue", "import-backlog", "check", "list", "view", "new", "strand", "edit", "backlog", "drop", "brief", "log", "report", "title", "handoff"]);
 
 async function dispatch(command: string, args: readonly string[], cwd: string, root: string): Promise<string | Said> {
   switch (command) {
@@ -216,7 +218,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
       } else if (args.length > 0) {
         throw new UsageError(`braid check takes no arguments, or --plan <file>, or --changed <base>; got: ${args.join(" ")}`);
       }
-      const result = (await import("./braids/check.js")).checkBraids(root);
+      const result = (await import("./braids/check.js")).checkBraids(root, { record: true });
       const warnings = result.warnings.map((w) => `warning: ${w}\n`).join("");
       if (result.errors.length > 0 || linkErrors.length > 0) {
         throw new CheckError([...result.errors, ...linkErrors], warnings);
@@ -231,6 +233,12 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
       return (await import("./backlog/import.js")).importBacklog(root, args.includes("--dry-run"));
     }
     case "list":
+      if (args.includes("--dropped")) {
+        if (args.length > 1) {
+          throw new UsageError(`braid list --dropped takes no other arguments; got: ${args.join(" ")}`);
+        }
+        return (await import("./commands/braids.js")).listDropped(root);
+      }
       if (args.includes("--open")) {
         const extra = args.filter((a) => a !== "--open" && a !== "--no-fetch");
         if (extra.length > 0) {
@@ -264,6 +272,10 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
       return (await import("./commands/handoff.js")).handoffCommand(root, args);
     case "edit":
       return (await import("./commands/edit.js")).editItem(root, args);
+    case "backlog":
+      return (await import("./commands/moves.js")).backlogCommand(root, args);
+    case "drop":
+      return (await import("./commands/moves.js")).dropCommand(root, args);
     case "log":
       return (await import("./commands/logs.js")).logEntry(root, cwd, args);
     case "report":

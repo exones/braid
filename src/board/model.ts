@@ -2,7 +2,7 @@ import { type Github, type PullRequest } from "./github.js";
 import type { Failure } from "./failure.js";
 import type { Problem } from "../braids/readiness.js";
 import { ideaPlanning, NO_T3, type T3, type T3Coordinator, type T3Thread } from "./t3.js";
-import type { Status } from "../braids/brief.js";
+import { statusWord, type Status } from "../braids/brief.js";
 import { braidStatuses, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
 import type { Braid, Item, Source, Tree } from "../braids/store.js";
 import { NO_INBOX, type InboxData } from "./inbox.js";
@@ -304,9 +304,10 @@ export interface ItemDetail {
   readonly braid: BraidCard;
 }
 
-/** The lane a stored status shows in. Outline shows in To Do. */
-export function laneOfStatus(status: Status): Exclude<Lane, "Held" | "Queued"> {
-  return status === "Outline" || status === "To Do" ? "To Do" : status;
+/** The lane a status shows in: Backlog and Planned in To Do, Working in In Progress, Dropped in Done (0162 decision 19). */
+export function laneOfStatus(word: Status): Exclude<Lane, "Held" | "Queued"> {
+  const status = statusWord(word) ?? word;
+  return status === "Backlog" || status === "Planned" ? "To Do" : status === "Working" ? "In Progress" : "Done";
 }
 
 /** How long a broke condition must have held before it shows. */
@@ -750,7 +751,9 @@ function withLong(own: Own | null, long: readonly LongTurn[], now: Date): Own | 
  * the lane; it comes back as `ask` (none once the PR is merged) for the flag. It writes nothing: the alarm
  * conditions it saw come back as `alarms`.
  */
-export function derive(status: Status, labels: readonly string[], key: string, gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), accepted: string | null = null, prOf: PullRequest | null = gh.prs.get(key) ?? null, unfinished: readonly string[] = [], awake: T3 = t3, braidDone = false): Derived {
+export function derive(word: Status, labels: readonly string[], key: string, gh: Github, t3: T3 = NO_T3, sig: Signals = noSignals(), accepted: string | null = null, prOf: PullRequest | null = gh.prs.get(key) ?? null, unfinished: readonly string[] = [], awake: T3 = t3, braidDone = false): Derived {
+  // An older word from a caller (`In Progress`) reads as its new one, as in `statusOf`.
+  const status = statusWord(word) ?? word;
   const pr = prOf;
   const agents = t3.threads.get(key) ?? [];
   const activity = activityOf(agents, pr);
@@ -759,7 +762,8 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   const coordinatorMerges = waitsAccepted && /^braid\//.test(pr?.base ?? "");
   const alarms: Alarm[] = [];
   const raise = raiseTo(sig, alarms);
-  if (status === "Done") {
+  // A dropped item is finished with, as a Done one: it shows in Done (0162 decision 19) and raises no alarm.
+  if (status === "Done" || status === "Dropped") {
     raise(key, "checks failed", false);
     raise(key, "stalled", false);
     if (!key.includes("/")) {
@@ -787,9 +791,9 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   // The braid's running coordinator (`working()`, as in the braid-level stall) holds the stall off, a strand's too. It still isn't an agent of the card (D46).
   const coordinating = t3.coordinators?.has(key.slice(0, 4)) === true;
   // A started strand behind a sibling it depends on is parked, not stalled.
-  const waitingOn = status === "In Progress" && unfinished.length > 0 && !busy && !checking && agents.length === 0 ? unfinished.join(", ") : null;
+  const waitingOn = status === "Working" && unfinished.length > 0 && !busy && !checking && agents.length === 0 ? unfinished.join(", ") : null;
   // An open wait of the braid on another braid, or a timed wait still ahead, is the coordinator waiting on purpose: no item of it reads stalled; a broken wait on a braid does, on the braid.
-  const holds = busy || waitingOn !== null || waits(key.slice(0, 4), sig).length > 0 || status !== "In Progress" ? false : known ? agents.length === 0 && !checking && !coordinating : null;
+  const holds = busy || waitingOn !== null || waits(key.slice(0, 4), sig).length > 0 || status !== "Working" ? false : known ? agents.length === 0 && !checking && !coordinating : null;
   const stalls = stallsOf({ id: key, key, holds, words: "Stalled: nobody is working and nothing was asked", waiting: waitsOnPr(key.slice(0, 4), gh, sig) }, sig, t3, raise, awake);
   const names = pr?.failed ?? [];
   const asking: Own | null =
@@ -807,7 +811,7 @@ export function derive(status: Status, labels: readonly string[], key: string, g
   const long = longsOf(key, awake, sig, alarms, braidDone);
   const own = withLong(paused === null ? stalled : held(stalled, stalls), long, sig.now);
   // Started or an agent running is Working; an open PR alone is not (0145): a postponed braid is a hold, a waiting one Queued.
-  const lane: Lane = own?.lane ?? (status === "In Progress" || agents.length > 0 ? "In Progress" : laneOfStatus(status));
+  const lane: Lane = own?.lane ?? (status === "Working" || agents.length > 0 ? "In Progress" : laneOfStatus(status));
   const pause = paused === null ? null : pauseView(paused, sig.now);
   const reason = own?.reason ?? null;
   const need = own?.need ?? null;
@@ -879,12 +883,13 @@ export function mergeOf(key: string, gh: Github, sig: Signals, t3: T3 = NO_T3, r
  * strand or own request. When that comes out To Do but the braid has started (stored In Progress, or a strand is Done), it is
  * Working: the work is between strands, or its coordinator wraps up. Every strand Done is no Done braid.
  */
-export function braidLane(status: Status, strands: readonly { readonly lane: Lane }[], own: { readonly lane: Lane } | null): Lane {
-  if (status === "Done") {
+export function braidLane(word: Status, strands: readonly { readonly lane: Lane }[], own: { readonly lane: Lane } | null): Lane {
+  const status = statusWord(word) ?? word;
+  if (status === "Done" || status === "Dropped") {
     return "Done";
   }
   const lane = laneOfLanes([...strands.map((s) => s.lane).filter((l) => l !== "Done"), ...(own === null ? [] : [own.lane])]);
-  return lane === "To Do" && (status === "In Progress" || strands.some((s) => s.lane === "Done")) ? "In Progress" : lane;
+  return lane === "To Do" && (status === "Working" || strands.some((s) => s.lane === "Done")) ? "In Progress" : lane;
 }
 
 const ACTIVITY: readonly Activity[] = ["agent", "review", "checks"];
@@ -964,12 +969,12 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const st = braidStatuses(braid, sig.lifecycle ?? new Map(), gh.prs, reviews);
   const statusOfItem = (id: string, stored: Status) => st.get(id) ?? { status: stored, accepted: null };
   // An item braid can't read is neither To Do nor Done from what it makes of its brief: it stays as it is, in Needs You.
-  const self = braid.unreadable === undefined ? statusOfItem(braid.number, braid.brief.status) : { status: "To Do" as Status, accepted: null };
+  const self = braid.unreadable === undefined ? statusOfItem(braid.number, braid.brief.status) : { status: "Planned" as Status, accepted: null };
   const strands: StrandCard[] = braid.strands.map((s) => {
     if (s.unreadable !== undefined) {
       const u = unreadableOwn(s);
       return {
-        id: s.brief.id, title: s.brief.title, status: "To Do" as Status, lane: u.lane, branch: s.source?.branch ?? null, pr: null, reason: u.reason, need: u.need, ask: null, running: false, activity: null, thread: null, threadRole: null,
+        id: s.brief.id, title: s.brief.title, status: "Planned" as Status, lane: u.lane, branch: s.source?.branch ?? null, pr: null, reason: u.reason, need: u.need, ask: null, running: false, activity: null, thread: null, threadRole: null,
         merge: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, long: [],
       };
     }
@@ -1030,7 +1035,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   // a final PR open or merged, an open request or any other condition failing clears it.
   const quiet = strands.every((s) => s.lane === "To Do" || s.lane === "Done" || (s.waitingOn !== null && s.lane === "In Progress") || (s.lane === "Held" && !s.running && s.need === null));
   const known = gh.status.state === "ok" && t3.status.state === "ok";
-  const holds = finalPr || (asked.coordinator && pr?.state !== "merged") || asked.own || waits(braid.number, sig).length > 0 || pr?.state === "merged" || self.status !== "In Progress" || !quiet || (pr?.state === "open" && pr.checks === "pending") || t3.coordinators?.has(braid.number) === true ? false : known ? true : null;
+  const holds = finalPr || (asked.coordinator && pr?.state !== "merged") || asked.own || waits(braid.number, sig).length > 0 || pr?.state === "merged" || self.status !== "Working" || !quiet || (pr?.state === "open" && pr.checks === "pending") || t3.coordinators?.has(braid.number) === true ? false : known ? true : null;
   let own: Own | null = null;
   let long: readonly LongTurn[] = [];
   if (finalPr) {

@@ -1,7 +1,19 @@
 import { FormatError, parseFrontMatter, type FrontValue } from "./frontmatter.js";
 
-export const STATUSES = ["Outline", "To Do", "In Progress", "Done"] as const;
+/** The stored statuses, in the board's words (0162/A). Queued, Held and Needs You are not stored. */
+export const STATUSES = ["Backlog", "Planned", "Working", "Done", "Dropped"] as const;
 export type Status = (typeof STATUSES)[number];
+
+/** The words briefs used before 0162, still read: each maps to the word that replaced it. Writers never write them. */
+export const OLD_STATUSES: Readonly<Record<string, Status>> = { Outline: "Backlog", "To Do": "Planned", "In Progress": "Working" };
+
+/** Done or Dropped: nothing more happens to the item, and it isn't open. */
+export const finished = (status: Status): boolean => status === "Done" || status === "Dropped";
+
+/** The status a stored word means, a new word or an old one; null for any other word. Case matters, as in the brief. */
+export function statusWord(word: string): Status | null {
+  return (STATUSES as readonly string[]).includes(word) ? (word as Status) : Object.hasOwn(OLD_STATUSES, word) ? (OLD_STATUSES[word] ?? null) : null;
+}
 
 export const DELIVERY_MODES = ["epic", "main"] as const;
 export type Delivery = (typeof DELIVERY_MODES)[number];
@@ -130,9 +142,10 @@ export function parseBrief(text: string, file: string, expectedId: string): Brie
     throw new FormatError(file, `${where("id")}id ${id} does not match its folder (expected ${expectedId})`);
   }
   const title = text1("title", true) ?? "";
-  const status = text1("status", true) ?? "";
-  if (!(STATUSES as readonly string[]).includes(status)) {
-    throw new FormatError(file, `${where("status")}status must be one of ${STATUSES.join(", ")}; got: ${status}`);
+  const stored = text1("status", true) ?? "";
+  const status = statusWord(stored);
+  if (status === null) {
+    throw new FormatError(file, `${where("status")}status must be one of ${STATUSES.join(", ")} (older briefs: ${Object.keys(OLD_STATUSES).join(", ")}); got: ${stored}`);
   }
   const labels = list("labels");
   const dependencies = list("dependencies");
@@ -191,7 +204,7 @@ export function parseBrief(text: string, file: string, expectedId: string): Brie
   return {
     id,
     title,
-    status: status as Status,
+    status,
     labels,
     dependencies,
     related,

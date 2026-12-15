@@ -3,6 +3,7 @@
 // merged PR, so nothing is committed on a PR's branch and its head never moves (0075/B). A strand's braid log entry
 // (`--log`) is still committed on the braid branch after its merge. Every refusal names the condition that failed,
 // and nothing is written before all checks pass.
+import { finished } from "../braids/brief.js";
 import { markNoChange } from "../trace/nochange.js";
 import { gitSync } from "../braids/gitio.js";
 import { join } from "node:path";
@@ -303,8 +304,8 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
     fail(`report.md at ${pr.headRefOid.slice(0, 7)} ${problem} ${checkedFrom(evidence.from)}`);
   }
   if (t.letter === null) {
-    // A strand is Done once its PR merged (or by an older stored Done), as every reader sees it.
-    const notDone = w.card.strands.filter((s) => s.status !== "Done").map((s) => s.id);
+    // A strand is Done once its PR merged (or by an older stored Done), as every reader sees it; a dropped one is finished with too.
+    const notDone = w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id);
     if (notDone.length > 0) {
       fail(`strands not Done: ${notDone.join(", ")}`);
     }

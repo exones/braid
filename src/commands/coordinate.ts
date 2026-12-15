@@ -387,13 +387,15 @@ export function notReady(w: World, s: StrandCard): string | null {
   const b = branchState(w.refs, w.braid.number, letter);
   if (s.lane === "Done") {
     return "done";
-  } else if (s.status === "Outline") {
-    return "Outline, not ready to run";
+  } else if (s.status === "Dropped") {
+    return "dropped";
+  } else if (s.status === "Backlog") {
+    return "Backlog, not ready to run";
   } else if (s.running) {
     return "running";
   } else if (s.pr?.state === "open") {
     return `PR #${s.pr.number} is open (${LANE_LABEL[s.lane]})`;
-  } else if (s.status !== "To Do") {
+  } else if (s.status !== "Planned") {
     return `status ${s.status}, no running agent or PR`;
   } else if (blocked.length > 0) {
     return `blocked by ${blocked.join(", ")}`;
