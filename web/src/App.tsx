@@ -21,6 +21,7 @@ import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
+import { DragScope, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, Toasts } from "./Lanes.tsx";
 import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, splitQuestions } from "../../src/board/question-list.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme } from "./api.ts";
 import { isStale } from "../../src/board/live.ts";
@@ -413,6 +414,20 @@ function BraidNeeds({ braid, asksDone }: { braid: TaggedCard; asksDone: (who: st
   );
 }
 
+/**
+ * What a Needs You card says with Details off (0162/E): which it is, a PR to merge or a question. The card's request display lives in
+ * this file's BraidNeeds, ItemNeeds and NeedLine (Details on) and here (Details off), so a later change of how a card shows its requests
+ * (the request-count chip) has these to swap.
+ */
+function NeedsBand({ braid }: { braid: TaggedCard }) {
+  const merge = braid.merge;
+  if (merge !== null) {
+    return <div className="mt-1.5 rounded-md border-l-[3px] border-violet-600 bg-violet-50 px-1.5 py-1 text-[12.5px] text-violet-900"><b>Merge PR #{merge.pr}</b>{merge.reason === null ? " · ready" : ` · ${merge.reason}`}</div>;
+  }
+  const need = braid.need;
+  return need === null ? null : <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] text-amber-950">{need.kind === "review" ? "Review" : "Question"}: {need.text}</div>;
+}
+
 /** What answering a request unblocks and what the user does, on one line: `blocks 0072/B, 0072/C · decide`; just `decide` when nothing waits on it. */
 export function BlockLine({ blocks, act }: { blocks: readonly string[] | undefined; act: string | undefined }) {
   if (act === undefined) {
@@ -774,7 +789,10 @@ interface Launched {
  * Start: opens the confirmation; on confirm the server launches a new coordinator thread for the braid.
  * Off, with `Start: <reason>` in the tooltip, when T3 isn't reachable, the braid isn't To Do or a coordinator runs.
  */
-function StartButton({ id, start, onLaunched }: { id: string; start: StartInfo; onLaunched?: (l: Launched) => void }) {
+/** A button with words (Plan it) instead of the 24 px icon. */
+const WORDS = "!size-auto px-2 py-0.5 text-xs";
+
+function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; start: StartInfo; onLaunched?: (l: Launched) => void; label?: string }) {
   const project = useContext(ProjectContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -801,14 +819,14 @@ function StartButton({ id, start, onLaunched }: { id: string; start: StartInfo; 
         {launched !== null && <small className="text-[11px] text-green-700">Coordinator started</small>}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
-            <span className="inline-flex" tabIndex={0} aria-label={`Start: ${reason}`}>
-              <button type="button" disabled aria-label="Start" className={`${BUTTON} cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400`}>
-                <StartIcon /> <Label>Start</Label>
+            <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
+              <button type="button" disabled aria-label={label} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400`}>
+                {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <span>{label}</span>}
               </button>
             </span>
           </Tooltip.Trigger>
           <Tooltip.Portal>
-            <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">Start: {reason}</Tooltip.Content>
+            <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: {reason}</Tooltip.Content>
           </Tooltip.Portal>
         </Tooltip.Root>
       </span>
@@ -819,13 +837,13 @@ function StartButton({ id, start, onLaunched }: { id: string; start: StartInfo; 
       <Tooltip.Root>
         <Tooltip.Trigger asChild>
           <Dialog.Trigger asChild>
-            <button type="button" aria-label="Start" onClick={(e) => e.stopPropagation()} className={`${BUTTON} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
-              <StartIcon /> <Label>Start</Label>
+            <button type="button" aria-label={label} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
+              {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <span>{label}</span>}
             </button>
           </Dialog.Trigger>
         </Tooltip.Trigger>
         <Tooltip.Portal>
-          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">Start: launch a coordinator</Tooltip.Content>
+          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: launch a coordinator</Tooltip.Content>
         </Tooltip.Portal>
       </Tooltip.Root>
       <Dialog.Portal>
@@ -1033,12 +1051,12 @@ function ProgrammeResumeButton({ slug, resume }: { slug: string; resume: Program
 }
 
 /** Open thread where the item has a thread, Coordinator on a braid with a coordinator thread; Start on a To Do braid; Merge on In Review items. */
-function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, onLaunched }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; onLaunched?: (l: Launched) => void }) {
+function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, startLabel, onLaunched }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; startLabel?: string; onLaunched?: (l: Launched) => void }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 max-md:gap-2">
       <OpenThread id={id} link={thread} role={threadRole} />
       <OpenThread id={id} link={coordinator} coordinator />
-      {start !== null && <StartButton id={id} start={start} {...(onLaunched === undefined ? {} : { onLaunched })} />}
+      {start !== null && <StartButton id={id} start={start} {...(startLabel === undefined ? {} : { label: startLabel })} {...(onLaunched === undefined ? {} : { onLaunched })} />}
       {((lane === "Waiting" || lane === "Held") && merge !== null) && <MergeButton id={id} merge={merge} />}
     </span>
   );
@@ -1093,7 +1111,7 @@ export function QueuedLine({ queue }: { queue: WaitsView }) {
   );
 }
 
-function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
+function Card({ braid, details, extra = null }: { braid: TaggedCard; details: boolean; extra?: ReactNode }) {
   const scope = useContext(ScopeContext);
   const [open, setOpen] = useState(false);
   const [launched, setLaunched] = useState<Launched | null>(null);
@@ -1111,7 +1129,9 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       onClick={() => go(braid.id, "brief", braid.project)}
     >
       <div className="flex flex-wrap items-center gap-1.5">
+        {braid.lane === "Queued" && braid.queue !== null && <PlaceBadge place={braid.queue.place} of={braid.queue.of} />}
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
+        {braid.lane === "Queued" && braid.queue?.place === 1 && <span className="text-[11px] text-slate-500">next in line</span>}
         {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
         {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
         {tier.map((l) => (
@@ -1157,6 +1177,7 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && <QueuedLine queue={braid.waitsOn} />}
+      {!details && braid.lane === "Waiting" && !open && <NeedsBand braid={braid} />}
       {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
       {!open && asking.map((s) => (
         <div key={s.id}>
@@ -1195,10 +1216,12 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
       )}
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
       {(braid.valve ?? null) !== null && <LongThread text={braid.valve ?? ""} />}
-      <div className="mt-2 flex min-h-6 items-center justify-end gap-1.5">
+      <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
+        <MoveButtons braid={braid} />
+        {extra}
         <span onClick={(e) => e.stopPropagation()} className="contents"><BraidHoldGo braid={braid} /></span>
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
-        <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" ? braid.start : null} onLaunched={setLaunched} />
+        <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" && braid.section === "Backlog" ? braid.start : null} startLabel="Plan it" onLaunched={setLaunched} />
       </div>
     </div>
     </ProjectContext>
@@ -1440,7 +1463,10 @@ const dayOf = (iso: string | null): string => (iso === null ? "" : new Date(iso)
 function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open: boolean; setOpen: (open: boolean) => void }) {
   const tagged = useContext(ScopeContext).tagged;
   const [shown, setShown] = useState(DONE_PAGE);
-  const rows = doneNewestFirst(cards);
+  const [filter, setFilter] = useRemembered("braid-done-filter", "all");
+  const which = filter === "merged" || filter === "dropped" ? filter : "all";
+  const droppedCount = cards.filter((c) => c.dropped !== null).length;
+  const rows = doneNewestFirst(cards).filter((c) => which === "all" || (which === "dropped") === (c.dropped !== null));
   return (
     <div>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-6 w-full cursor-pointer items-center gap-1 rounded-md px-1 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase max-md:min-h-11 md:hidden">
@@ -1448,6 +1474,12 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
       </button>
       {open && (
         <div>
+          <div role="group" aria-label="Show in Done" className="mb-1.5 inline-flex overflow-hidden rounded-md border border-slate-300 bg-white text-[11.5px]">
+            {([["all", `All ${cards.length}`], ["merged", `Merged ${cards.length - droppedCount}`], ["dropped", `Dropped ${droppedCount}`]] as const).map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={which === key} onClick={() => { setFilter(key); setShown(DONE_PAGE); }} className={`cursor-pointer px-2 py-0.5 max-md:min-h-11 max-md:px-3 ${which === key ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{label}</button>
+            ))}
+          </div>
+          {rows.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">Nothing {which === "dropped" ? "dropped" : "merged"}.</div>}
           {rows.slice(0, shown).map((b) => (
             <div key={`${b.project}/${b.id}`} className="border-b border-slate-300/60">
             <button type="button" data-opens-details onClick={() => go(b.id, "brief", b.project)} className="flex w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 px-1 py-1.5 text-left text-[13px] hover:underline max-md:min-h-11">
@@ -1456,8 +1488,16 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
               {tagged && <ProjectTag name={b.project} />}
               {b.programme !== null && <span title={`Run by the programme ${b.programme}`} aria-label={`programme ${b.programme}`} className="flex-none text-xs">🧭</span>}
               <span className="min-w-24 flex-1">{b.title}</span>
-              <span className="ml-auto flex-none text-[11px] whitespace-nowrap text-slate-500">{dayOf(b.doneAt)}</span>
+              <span className="ml-auto flex-none text-[11px] whitespace-nowrap text-slate-500">{b.dropped === null ? dayOf(b.doneAt) : `dropped ${dayOf(b.dropped.at)}`}</span>
             </button>
+            {b.dropped !== null && (
+              <ProjectContext value={b.project}>
+                <div className="mx-1 mb-1.5 rounded-md border-l-[3px] border-red-500 bg-red-50 px-2 py-1 text-[12.5px] text-red-950">
+                  <b>Dropped</b> · why: “{b.dropped.why}”
+                  <div className="mt-1 flex justify-end"><MoveButtons braid={b} /></div>
+                </div>
+              </ProjectContext>
+            )}
             {/* An open question stays with its Done braid, whatever the Details setting: it isn't lost. */}
             {stillAsks(b) && (
               <ProjectContext value={b.project}>
@@ -1480,8 +1520,8 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
   );
 }
 
-/** The lanes open until the user chooses otherwise: only where the user is needed. */
-const OPEN_LANES: readonly Lane[] = ["Waiting"];
+/** The lanes open until the user chooses otherwise: every lane but Done (a long list of finished work). */
+const OPEN_LANES: readonly Lane[] = ["Waiting", "In Progress", "Queued", "Held", "To Do"];
 
 /** Which lanes are open (from `md` up), remembered per lane in this browser. */
 function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
@@ -1589,6 +1629,10 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
               <DoneLane cards={cards} open={open} setOpen={(on) => setOpen(lane, on)} />
             ) : lane === "Held" ? (
               <HeldLane cards={cards} details={details} />
+            ) : lane === "Queued" ? (
+              <QueuedLane cards={cards} all={data.braids} render={(b, extra) => <Card braid={b} details={details} extra={extra} />} />
+            ) : lane === "To Do" ? (
+              <NotStartedLane cards={cards} render={(b) => <Card braid={b} details={details} />} />
             ) : (
               cards.map((b) => <Card key={`${b.project}/${b.id}`} braid={b} details={details} />)
             );
@@ -3047,6 +3091,7 @@ export function App() {
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>
     <Tooltip.Provider>
+      <Toasts />
       <div className="min-h-screen bg-slate-100 text-sm text-slate-900">
         <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-5 py-2.5">
           <b className="text-base" title="Each braid sits in the lane where it needs you most.">braid · attention board</b>
@@ -3126,7 +3171,7 @@ export function App() {
                   <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
-                    <Board data={board} details={details} />
+                    <DragScope><Board data={board} details={details} /></DragScope>
                   </div>
                   <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} />
                 </div>

@@ -36,19 +36,24 @@ Expected size: about 800 lines in 12 files.
 
 ## Completion
 
-- [ ] Mockups of desktop and phone on the demo data, approved by the user before the build
+- [x] Mockups of desktop and phone on the demo data, approved by the user before the build
   Proof: the mockup files in the item folder and the user's answer in the log.
-- [ ] The page shows the six lanes in order, Not started with Planned above Backlog, Queued numbered, a Held card saying who, why and what releases it, Needs You cards saying "merge PR #n" or the question, dropped rows marked in Done
+- [x] The page shows the six lanes in order, Not started with Planned above Backlog, Queued numbered, a Held card saying who, why and what releases it, Needs You cards saying "merge PR #n" or the question, dropped rows marked in Done
   Proof: screenshots of the demo board, desktop and phone, under `run/`.
-- [ ] Dragging into Queued, out of it and within it, and the buttons, each make the expected change (one commit to `pm/<slug>` for the queue) and move the card; a failed drop puts the card back with its reason
+- [x] Dragging into Queued, out of it and within it, and the buttons, each make the expected change (one commit to `pm/<slug>` for the queue) and move the card; a failed drop puts the card back with its reason
   Proof: server action tests on a temporary repository; a demo run of each in screenshots.
-- [ ] The Done filter shows All, Merged or Dropped; Undo drop moves a dropped card to Backlog
+- [x] The Done filter shows All, Merged or Dropped; Undo drop moves a dropped card to Backlog
   Proof: screenshots of each filter and an action test for Undo drop.
-- [ ] The docs' board screenshots match the page
+- [x] The docs' board screenshots match the page
   Proof: report.md lists each picture retaken or unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Mockups (done): `mockups/lanes.html` with four pictures: 01 desktop (six lanes, a drag from Planned into Queued), 02 Done with its filter and a dropped card, 03 buttons, the Drop dialog and a refused drop, 04 phone (Queued with up/down, Not started, Done). Stop for the user's review.
+2. After approval: build in `web/` (lanes, Planned/Backlog sections, drag and drop, buttons, Done filter, phone tabs), the action endpoints on the 0162/B writer, `holdOnCard` for Queued, web strings, `demoPlans` row words, Start only for Not started; tests on a temporary repository; retake screenshots and the README image and alt text; update docs/board.md.
