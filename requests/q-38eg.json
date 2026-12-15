@@ -22,6 +22,18 @@
       "event": "opened",
       "at": "2026-12-15T01:20:41.870Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T01:21:38.404Z",
+      "by": "user",
+      "text": "A. Merge 0159/C into the braid branch now; one leftover for the two narrow new shapes (rootfs/home/<user>/x-style relative segments, \"=/\" or \" (/\" inside a Windows folder name) plus the leaks the base also has (names below a removed home prefix, file:// ssh:// e-mail forms, ~user/, unmatched \")\" or \": \"). The braid-branch merge is cheap to undo; the PM names both new shapes in the final handover so the user decides them with the PR into main. Privacy over kept words is the right call."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T01:21:38.405Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
