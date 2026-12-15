@@ -354,6 +354,9 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
   const queued = (id: string, text: string, minutes: number, ahead: number): Request => request(id, "question", text, minutes, { to: "self", doneWhen: `time:${until(ahead)}`, queue: { for: "pm", until: until(ahead) }, thread: `demo-co-${id}`, pm: "demo-pm-1" });
   waits.push(queued("0031", "the PM's go for strand 0031/B when a slot frees", 180, 20 * 60), queued("0032", "the PM's go at the build slot", 300, 5 * 1440), queued("0033", "after the demo, the PM's order", 1440, -30));
   requests.push(request("0034", "review", "review PR #22 at 0000016", 25, { pr: 22, head: demoHead(22), thread: "demo-co-0034", to: "pm", pm: "demo-pm-1" }));
+  // Requests for the Questions panel's grouping and filters (0166/A): a request of 0006 (programme inbox-sweep) that its PM hasn't answered for three hours (it escalates to you), and an FYI.
+  requests.push(request("0006", "question", "Should the audit log keep failed sign-ins for a year?", 190, { to: "pm", pm: "demo-pm-2", context: "Failed sign-ins are about 2% of the sample events. A year of them doubles the log.", options: ["Keep them a year", "Keep them 90 days"] }));
+  requests.push(request("0009", "look", "Report totals now include refunds (the PM decided).", 110));
   const began: Readonly<Record<string, number>> = { "0002/B": 14, "0004/A": 25, "demo/inbox-sweep pm": 14 };
   return {
     now,
