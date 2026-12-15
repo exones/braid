@@ -32,15 +32,20 @@ Finished, accepted items read In Progress again once their PR is older than the 
 
 ## Completion
 
-- [ ] An accepted strand whose merged PR is outside the 500 window reads Done, and its braid reads Done once its final PR merged
+- [x] An accepted strand whose merged PR is outside the 500 window reads Done, and its braid reads Done once its final PR merged
   Proof: a test with a stubbed `gh` whose list lacks the strand's PR and whose `pr view` returns it merged; `braid status` output in a throwaway repository.
-- [ ] A merged PR read this way is cached and not read again on the next refresh; a failed read changes nothing and is retried
+- [x] A merged PR read this way is cached and not read again on the next refresh; a failed read changes nothing and is retried
   Proof: tests counting the `gh pr view` calls.
-- [ ] `braid accept` finds the PR the same way instead of refusing with "it has no PR"
+- [x] `braid accept` finds the PR the same way instead of refusing with "it has no PR"
   Proof: a test.
-- [ ] Docs from BRAID.md `docs` that this makes untrue are updated (board.md on how Done is read; decisions.md), or report.md says none
+- [x] Docs from BRAID.md `docs` that this makes untrue are updated (board.md on how Done is read; decisions.md), or report.md says none
   Proof: report.md lists each doc checked.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: its summary line in report.md.
-- [ ] report.md written with `## Verified` and `## Assumed or not checked`
+- [x] report.md written with `## Verified` and `## Assumed or not checked`
   Proof: report.md in the PR.
+
+## Plan
+
+- `withAcceptedPrs` (src/board/accepted-prs.ts): for each accepted item the PR list lacks, `gh pr view <n>` of the PR in its event's review link; merged results kept in `.braid/accepted-prs.json`.
+- Wired into `readInputs` (board, status, accept) and `braid list/view`.
