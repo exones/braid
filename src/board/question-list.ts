@@ -208,3 +208,28 @@ export function groupQuestions<T extends Groupable>(questions: readonly T[], by:
   });
   return { pinned, groups };
 }
+
+/** One kind's share of a card's open requests: the act word and how many. */
+export interface KindCount {
+  readonly act: string;
+  readonly count: number;
+}
+
+/**
+ * The count chip's numbers (0166/B, 0166/C): the open requests by their act, in `KIND_ORDER` (decide, do, merge, FYI), kinds with
+ * none left out. An act the board doesn't know counts after them, so the parts always add up to the total.
+ */
+export function countByKind(acts: readonly (string | undefined)[]): KindCount[] {
+  const known: readonly string[] = KIND_ORDER;
+  const other = [...new Set(acts.filter((a): a is string => a !== undefined && !known.includes(a)))].sort();
+  return [...known, ...other].flatMap((act) => {
+    const count = acts.filter((a) => a === act).length;
+    return count === 0 ? [] : [{ act, count }];
+  });
+}
+
+/** The chip's words: `❓ 3 · 2 decide · 1 do`; "" when there is none. */
+export function chipText(acts: readonly (string | undefined)[]): string {
+  const kinds = countByKind(acts);
+  return kinds.length === 0 ? "" : `❓ ${kinds.reduce((n, k) => n + k.count, 0)} · ${kinds.map((k) => `${k.count} ${k.act}`).join(" · ")}`;
+}

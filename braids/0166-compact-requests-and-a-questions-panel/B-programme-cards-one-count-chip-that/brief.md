@@ -32,15 +32,20 @@ Expected size: about 200 lines in 4 files.
 
 - The braid card's chip (0166/C); the Questions panel itself (0166/A).
 
+## Plan
+
+- `question-list.ts`: `countByKind`, `chipText`; `filter.ts`: `ownerChipSearch`; `web/src/RequestChip.tsx`: the reusable chip; `App.tsx`: `ProgrammeCardNeed` on the card and the phone strip, `ProgrammeNeed` stays on the details page.
+- Tests on a fixed list; screenshots of the demo board; `docs/board.md`.
+
 ## Completion
 
-- [ ] A programme card shows one count chip by kind and no request text; a programme with none shows no chip
+- [x] A programme card shows one count chip by kind and no request text; a programme with none shows no chip
   Proof: a test of the count by kind on a fixed programme; desktop and phone screenshots of the demo board.
-- [ ] A click on the chip opens the Questions panel filtered to that programme, the filter a removable chip, and the same address opened fresh shows the same view
+- [x] A click on the chip opens the Questions panel filtered to that programme, the filter a removable chip, and the same address opened fresh shows the same view
   Proof: a test that the chip's link is 0166/A's filter address for the programme; a screenshot after the click on desktop and on the phone.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

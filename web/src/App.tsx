@@ -19,6 +19,7 @@ import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT } from "./QuestionControls.tsx";
+import { RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
@@ -2351,6 +2352,27 @@ function ProgrammeNeed({ p }: { p: TaggedProgramme }) {
   );
 }
 
+/** A programme card's needs (0166/B): one count chip for its open requests by kind, the stall and the long turn as short marks. The details page lists the requests in full (`ProgrammeNeed`). */
+function ProgrammeCardNeed({ p }: { p: TaggedProgramme }) {
+  const acts = [...p.asks.map((n) => n.act), ...asked(p).map((f) => f.need.act)];
+  return (
+    <>
+      {p.long != null && (
+        <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1.5 text-[13px] leading-snug text-amber-950">
+          <LongWords need={{ kind: "long turn", text: p.long.text, link: p.long.link } as Need} />
+        </div>
+      )}
+      {p.need?.kind === "stalled" && (
+        <div className="mt-1.5 text-[13px] leading-snug text-amber-950">
+          <b>⏳ Stalled</b> for {p.need.age ?? "?"}<small className="text-[11px] text-slate-500"> · wake it in the PM thread</small>
+        </div>
+      )}
+      {p.need?.t3 === true && <div className="mt-1.5 text-[13px] font-semibold leading-snug text-amber-950">{p.need.text}</div>}
+      <RequestChip acts={acts} owner={{ programme: p.key }} />
+    </>
+  );
+}
+
 function OneNeed({ p, need, item }: { p: TaggedProgramme; need: Need; item?: string }) {
   if (need.kind === "stalled") {
     return (
@@ -2449,7 +2471,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
       </div>
       {p.goal !== null && <div className="mt-0.5 text-xs leading-snug text-slate-500">{p.goal}</div>}
       {p.error !== null && <div className="mt-1.5 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2 py-1 text-xs text-red-900">{p.error}</div>}
-      <ProgrammeNeed p={p} />
+      <ProgrammeCardNeed p={p} />
       {p.error === null && (
         <div className="mt-2 flex items-center gap-1.5">
           <div className="h-1.5 flex-1 overflow-hidden rounded bg-slate-200">
@@ -2756,7 +2778,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   <span className="flex-1" />
                   <ProgrammeMark p={p} />
                 </div>
-                <ProgrammeNeed p={p} />
+                <ProgrammeCardNeed p={p} />
                 <SprintersSection p={p} />
                 <div className="mt-2 flex gap-2">
                   <PmThread p={p} big />
@@ -3031,6 +3053,16 @@ export function App() {
   useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
   const waiting = splitQuestions(questions).ranked;
   const [view, setView] = usePhoneView(all.state === "ready", waiting.length);
+  useEffect(() => {
+    const show = () => {
+      setView("requests");
+      if (!sides.open.questions) {
+        sides.set("questions", true);
+      }
+    };
+    addEventListener(SHOW_REQUESTS_EVENT, show);
+    return () => removeEventListener(SHOW_REQUESTS_EVENT, show);
+  });
   const inbox = mergeInbox(shown);
   // One project served keeps the page as it was: its notes in the header, its problems in a banner.
   const single = infos.length === 1 ? infos[0] : undefined;

@@ -86,3 +86,13 @@ test("the view round-trips through the address; the default view writes nothing 
   assert.equal(questionViewSearch(query, { by: "owner", filter: NO_FILTER }), "?projects=demo,api");
   assert.equal(questionViewSearch("?qgroup=kind&qkind=do", { by: null, filter: NO_FILTER }), "");
 });
+
+test("a count chip's address (0166/B): the programme's filter replaces any other, the grouping and other parameters stay", () => {
+  const { ownerChipSearch } = filter;
+  const opened = ownerChipSearch("", { programme: "demo/working-product" });
+  assert.equal(opened, "?qprogramme=demo/working-product");
+  assert.deepEqual(parseQuestionView(opened, choices).filter, { ...NO_FILTER, programmes: ["demo/working-product"] });
+  assert.equal(ownerChipSearch("?projects=demo&qgroup=kind&qkind=do&qbraid=demo/0004", { programme: "demo/working-product" }), "?projects=demo&qgroup=kind&qprogramme=demo/working-product");
+  assert.equal(ownerChipSearch("", { braid: "demo/0004" }), "?qbraid=demo/0004");
+  assert.equal(ownerChipSearch(opened, { programme: "demo/working-product" }), opened, "the chip of the open view reads as on");
+});

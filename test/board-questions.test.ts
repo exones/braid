@@ -251,3 +251,13 @@ test("questionsOf gives each request its owner: the programme, the braid's numbe
   assert.equal(list.askerOf("PM of wp, for 0004 Billing"), "pm");
   assert.equal(list.askerOf("coordinator of 0004 Billing"), "coordinator");
 });
+
+test("the count chip reads kinds in KIND_ORDER, leaves out kinds with none, and its parts add up (0166/B)", () => {
+  const { countByKind, chipText } = list;
+  const acts = ["do", "decide", "FYI", "decide", "decide", "merge"];
+  assert.deepEqual(countByKind(acts), [{ act: "decide", count: 3 }, { act: "do", count: 1 }, { act: "merge", count: 1 }, { act: "FYI", count: 1 }]);
+  assert.equal(chipText(["decide", "decide", "do"]), "❓ 3 · 2 decide · 1 do");
+  assert.equal(chipText(["FYI"]), "❓ 1 · 1 FYI");
+  assert.equal(chipText(["do", "weird", undefined]), "❓ 2 · 1 do · 1 weird", "an unknown act counts after the known ones; a missing one isn't counted");
+  assert.equal(chipText([]), "", "no request, no chip");
+});
