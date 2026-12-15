@@ -27,6 +27,25 @@
       "at": "2026-12-15T16:15:05.554Z",
       "by": "pm",
       "text": "Round 3: the user's round-2 changes applied (wait/ci split, dropped filter and undo); strands unchanged. PM view: matches; the user reviews it."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T16:16:20.282Z",
+      "by": "user",
+      "text": "A: approve. The user, 2026-12-15: approve the plan. The user also gave the go to start 0162 right after; the PM sends it once the planning PR is merged."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:16:20.284Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:16:20.284Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
