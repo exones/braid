@@ -1,0 +1,26 @@
+{
+  "code": "q-ni19",
+  "item": "0166/A",
+  "kind": "decision",
+  "text": "Review the mockups of 0166/A (Questions panel: grouped, filtered, one line each)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0166 (Compact requests and a Questions panel you can group and filter). Strand 0166/A's worker made the mockups for the whole braid on the demo board, desktop and phone, and stopped before building (mockups first, as the user decided): the Questions panel grouped by owner (default), kind, urgency and none, with escalated and T3 requests pinned in a box on top; one-line requests that expand to context and answer buttons; filter chips (project, programme, braid, kind, asked by) and a search box, each applied filter a removable chip; programme and braid cards showing only the count chip, which opens the panel filtered. They are in docs/design/board-mockups/questions-panel.html on the strand's branch, with PNGs in the strand's run folder. One open design choice: a programme's requests form one group (its own and its braids', the braid named in each row's code), or are sub-grouped by braid inside the programme. The answer lets the worker build the panel.",
+  "options": [
+    "Approve as drawn",
+    "Approve, sub-group by braid",
+    "Change something"
+  ],
+  "words": "rainy garden",
+  "by": "coordinator",
+  "thread": "mcp:launch:5dd1e30799c5474dd1014cf4e02fda12e6ff25ab777de0ab97f6f16aac67dcda",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T19:24:15.388Z",
+      "by": "coordinator"
+    }
+  ]
+}
