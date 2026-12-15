@@ -36,7 +36,7 @@ Expected size: about 800 lines in 12 files.
 
 ## Completion
 
-- [ ] Mockups of desktop and phone on the demo data, approved by the user before the build
+- [x] Mockups of desktop and phone on the demo data, approved by the user before the build
   Proof: the mockup files in the item folder and the user's answer in the log.
 - [ ] The page shows the six lanes in order, Not started with Planned above Backlog, Queued numbered, a Held card saying who, why and what releases it, Needs You cards saying "merge PR #n" or the question, dropped rows marked in Done
   Proof: screenshots of the demo board, desktop and phone, under `run/`.
