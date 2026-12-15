@@ -12,12 +12,19 @@
   "doneWhen": "pr:571",
   "pr": 571,
   "head": "af7efc7440443341d115fca4c661341cc3fc5cbd",
-  "eta": null,
+  "eta": "2026-12-15T12:59:36.001Z",
   "events": [
     {
       "event": "opened",
       "at": "2026-12-15T10:58:54.518Z",
       "by": "coordinator"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-15T10:59:36.001Z",
+      "by": "pm",
+      "text": "2026-12-15T12:59:36.001Z",
+      "reason": "PM live check of PR #571 running"
     }
   ]
 }
