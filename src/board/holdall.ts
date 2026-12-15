@@ -1,6 +1,7 @@
 // Hold all (0086/F, docs/board.md "Hold all"): which braids it would hold, and how far the one that is on got. Pure (no Node.js),
 // so the page uses its types and sums. It reads the same records as every hold (0086/C) and sends nothing: the records are written
 // by `holdAll` (src/braids/holds.ts) and the acting board's hold step sends and counts them (src/board/steerer.ts).
+import { finished } from "../braids/brief.js";
 import type { Pause } from "../braids/pauses.js";
 import type { BraidCard } from "./model.js";
 import { holderOf, holdingOf, type HoldingThread } from "./pause.js";
@@ -55,7 +56,7 @@ export interface HoldAllView {
   readonly on: HoldAllOn | null;
 }
 
-const done = (c: BraidCard): boolean => c.status === "Done" || c.lane === "Done";
+const done = (c: BraidCard): boolean => finished(c.status) || c.lane === "Done";
 
 /** The threads of a braid and its strands that T3 shows running: its coordinator and every agent. */
 export function runningOf(braid: string, t3: T3): HoldingThread[] {

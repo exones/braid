@@ -8,6 +8,7 @@ import { FYI, kindWord } from "../board/question-list.js";
 import { catBatch } from "./gitio.js";
 import { compareIds } from "./letters.js";
 import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { mergeHoldFile } from "./holdrecord.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { handleOf, pickWords, WORDS } from "./words.js";
 
@@ -62,6 +63,8 @@ export const REQUESTS_BRANCH = "braid-requests";
 const FOLDER = "requests";
 /** The items' lifecycle files on the same branch (src/braids/lifecycle.ts). */
 export const LIFECYCLE_FOLDER = "lifecycle";
+/** The folder of the hold records beside the requests (0162/C, src/braids/holdrecord.ts). */
+export const HOLDS_FOLDER = "holds";
 /** `q-` and four lowercase letters or digits; a new one has a letter (`newCode`), an older one may not. */
 export const CODE = /^q-[a-z0-9]{4,}$/;
 
@@ -273,14 +276,14 @@ export function mergeRecord(path: string, ours: string, theirs: string): string 
   return serialise({ ...b, events });
 }
 
-/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), with one lock, fetch and replay. */
+/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts) and the holds (src/braids/holdrecord.ts), with one lock, fetch and replay. */
 export const REQUESTS: BranchSpec = {
   branch: REQUESTS_BRANCH,
-  folders: [FOLDER, LIFECYCLE_FOLDER],
+  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER],
   lock: "requests",
   what: "the requests record",
   noun: "request",
-  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : mergeRecord(path, ours, theirs)),
+  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : mergeRecord(path, ours, theirs)),
 };
 
 /** A request's file on the record branch (the branch also holds `lifecycle/`). */

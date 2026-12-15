@@ -4,6 +4,8 @@
 // Go clears the hold through `goBraid` / `goProgramme` (a limit pause kept under the hold goes back), then sends the go texts through
 // the seam itself: to the threads that were told of the hold, the braid's coordinator and its PM (the user's Go outranks the PM's
 // hold, Q6). A send that fails is in the reply, never hidden. Go is the only board action that clears a hold.
+import { primeHolds } from "../braids/holdrecord.js";
+import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { UsageError } from "../commands/usage-error.js";
 import { goAll, goBraid, goProgramme, holdAll, holdBraid, holdProgramme, holdsOf, openBraids, planHeldOf, planHoldReads, releasedIn, type HoldInput } from "../braids/holds.js";
@@ -94,6 +96,7 @@ function readOf(plans: readonly PlanRead[], slug: string, verb: string): PlanRea
  */
 export function holdAction(root: string, now: () => Date = () => new Date()): BoardAction {
   return async (body, board) => {
+    await primeHolds(root);
     const b = bodyOf(body);
     const target = targetOf(b, "hold");
     const words = text(b["words"]);
@@ -125,8 +128,8 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
       if (data !== null && card === undefined) {
         throw new UsageError(`Hold: no braid ${target.braid} on the board`);
       }
-      if (card?.lane === "Done" || card?.status === "Done") {
-        throw new UsageError(`Hold: ${target.braid} is Done`);
+      if (card?.lane === "Done" || (card !== undefined && finished(card.status))) {
+        throw new UsageError(`Hold: ${target.braid} is ${card?.status === "Dropped" ? "dropped" : "Done"}`);
       }
       const old = holds.get(target.braid);
       if (old !== undefined) {
@@ -142,7 +145,7 @@ export function holdAction(root: string, now: () => Date = () => new Date()): Bo
     const slug = target.programme;
     // A sprinter braid the board shows Done (its PR merged) is not held with its programme.
     const cards = (board === undefined ? null : await board())?.braids ?? [];
-    const read = readOf(markDone(plans, (n) => cards.some((c) => c.id === n && (c.lane === "Done" || c.status === "Done"))), slug, "Hold");
+    const read = readOf(markDone(plans, (n) => cards.some((c) => c.id === n && (c.lane === "Done" || finished(c.status)))), slug, "Hold");
     if ([...holds.values()].some((p) => p.programme === slug)) {
       throw new UsageError(`Hold: programme ${slug} is already held; Go releases it`);
     }
@@ -262,6 +265,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
  */
 export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefined, now: () => Date = () => new Date()): BoardAction {
   return async (body, board) => {
+    await primeHolds(root);
     const target = targetOf(bodyOf(body), "go");
     const at = now();
     const plans = await readPlans(root).catch(() => []);

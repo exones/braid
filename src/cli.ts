@@ -70,6 +70,8 @@ export function helpText(version: string): string {
     "  trace on [--path <file>] [--keep <days>] | off | status | collect [--since <iso|2h|1d>] | mark \"<label>\" [--programme <slug>] [--at <iso>]  Opt-in tracing into a local SQLite database (default ~/.braid/trace.sqlite, setting in ~/.braid/trace.json): on creates it and keeps calls and events --keep days (default 180), off stops writing and leaves the file; every command and board action that changes state also writes an event (time, item, thread, duration, exit code; read-only, refused and no-op commands none), collect also takes limit snapshots of each provider window (at most every 5 minutes) and one row per message between agent threads (kind label, length and the woken run's cost, never text), collect reads Claude Code transcripts and Codex session files incrementally into calls (one row per model call, Claude by message id: uncached input, cache read, 5 m and 1 h cache writes, output, thinking, context, gap; calls before tracing was turned on are marked backfilled) and T3's local database per turn for the rest, Cursor included (a thread the transcripts or Codex files cover is counted from them only), and the board runs it every 5 minutes; braid launch --child and braid title --role [--thread <id>] tie threads to project, programme, braid, strand and role; mark writes a marker (an event named by your label, at most 60 characters) that the board's Metrics page draws on its charts, e.g. \"size valve on\"; status: the setting, rows per table, oldest and newest call, the backfill, failures. Numbers, ids, titles and roles only: no prompt or message text",
     "  stats [--by role|braid|strand|thread|model|day] [--since <iso|7d|12h>] [--until <iso|1d>] [--project <name>] [--programme <slug>] [--window] [--json]  (also: stats --metric <name>|--metrics, see below) Effective usage from the trace database (braid trace on), read-only: each call's tokens weighted by the price ratios in force at its time (Sonnet uncached input = 1), summed by role (default), braid, strand, thread, model or day, with each row's calls and its share of the range's total; models without a price are counted at the default and listed as unpriced. --window adds each row's % of the Claude weekly window, from the limit snapshots, with the calibration's spread, stretch count and unseen share. Default --since 7d. braid stats --metric <name> | --metrics prints the metrics (coordination, cache, cold, context, cost-per-strand, reviews, fix-rounds, live-checks, communication, reacting, answers, flow, handoff, idle-wake, burn) with the same filters, --by for the per-call ones and --json; a metric with no source for the range prints \"no data: <reason>\", never zero. braid stats sql \"<select>\" [--json] runs one SELECT on a read-only connection (a write is refused). braid stats baseline save <name> --since <date> [--until <date>] [--programme <slug>] [--project <name>] | baseline list | baseline delete <name> keeps named periods in ~/.braid/baselines.json (the trace database is not touched); braid stats compare <name> [--since <date>] [--until <date>] [--programme <slug>] [--json] compares a later period (default: the last N days) with one: per metric the daily median and range on each side and a verdict, better or worse only when the ranges do not overlap and the median moves beyond the baseline's own day-to-day spread and 5%, with at least 5 days each side, else can't decide; periods with another day count or scope get no verdict",
     "  pause <number> --provider <instance> --thread <id>  Record that a braid waits for a provider's usage window in .braid/pauses.json: window, usage and resume time from braid limits (without --until refused unless its verdict is pause, with --window too; --window <id> only picks the window, --until <iso> sets the resume time and pauses anyway), --task <id> the scheduled resume task, --by coordinator|pm|board; refused on a held braid. The board and status show it",
+    "  hold <number> \"<words>\" --thread <id>  Hold a braid (Queued, Working or not started): it stops where it is, shows Held with your words, and goes back where it was on braid release. The hold is a record on braid-requests, so every checkout reads it after a fetch; its words are public (no local paths, user or host names). --waits-for \"<what>\", --by user|pm|coordinator; --programme <slug> \"<words>\" holds a programme, --all \"<words>\" is Hold all. The same as braid pause --hold",
+    "  release <number>            Lift a braid's hold and send the go texts (braid resume for a hold); a limit pause it covered stays until its resume. --programme <slug>: the programme's holds; --all: the holds Hold all made",
     "  pause <number> --hold \"<words>\" --thread <id>  Record a deliberate hold (yours or the PM's): no provider, no resume time, never stalled; shows paused with your words until braid resume (--waits-for \"<what>\": what it waits for; --by user|pm|coordinator: who held it); the running board sends the braid's threads (not --thread's), its coordinator and its PM the hold text and counts their Held: replies, signed in to T3 stopping the working threads first; a limit pause it replaces comes back with braid resume",
     "  pause --all --hold \"<words>\"  Hold all in this repository: one hold per braid that is not Done and has a started item or a running thread; a braid with a recorded hold of its own keeps it and gets Hold all as its second holder (its threads already told get no new text); a braid held only by a plan has its threads told too, but the plan's hold stays and Go all doesn't release it; the holds are marked for Go all (--waits-for, --thread: left untold, --by user|pm|coordinator); the running board sends the hold texts and counts the Held: replies",
     "  pause --programme <slug> --hold \"<words>\"  Hold a programme: one hold record per open braid of its plan, tagged with the programme; a braid's own hold stays (--waits-for, --by pm|user, --thread: the plan's PM thread unless given). The board, its limit pause, resume, nudges, reminders and wakes honour it like any hold",
@@ -145,7 +147,7 @@ function fail(code: number, message: string): Output {
 ` };
 }
 
-const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "queue", "import-backlog", "check", "list", "view", "new", "strand", "edit", "backlog", "drop", "brief", "log", "report", "title", "handoff"]);
+const BRAID_COMMANDS = new Set(["autonomy", "limits", "pause", "programme", "resume", "hold", "release", "decisions", "times", "note", "inbox", "ask", "answer", "withdraw", "forward", "eta", "requests", "queue", "import-backlog", "check", "list", "view", "new", "strand", "edit", "backlog", "drop", "brief", "log", "report", "title", "handoff"]);
 
 async function dispatch(command: string, args: readonly string[], cwd: string, root: string): Promise<string | Said> {
   switch (command) {
@@ -155,10 +157,16 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
       return (await import("./commands/limits.js")).limitsCommand(root, args);
     case "programme":
       return (await import("./commands/programme.js")).programmeCommand(root, args);
-    case "pause":
-      return (await import("./commands/pauses.js")).pauseCommand(root, args);
-    case "resume":
-      return (await import("./commands/pauses.js")).resumeCommand(root, args);
+    case "pause": {
+      const m = await import("./commands/pauses.js");
+      const out = m.pauseCommand(root, args);
+      return `${out}${m.holdWarnings()}`;
+    }
+    case "resume": {
+      const m = await import("./commands/pauses.js");
+      const out = m.resumeCommand(root, args);
+      return `${out}${m.holdWarnings()}`;
+    }
     case "times":
       return (await import("./commands/times.js")).timesCommand(root, args);
     case "decisions":
@@ -663,9 +671,11 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
     return;
   }
   // The board's resume path (0074/D), Hold all and Go all (0086/F) read T3 or send by `t3`: they run here, not in the synchronous dispatch.
-  const pauses = argv[0] === "pause" || argv[0] === "resume" ? await import("./commands/pauses.js") : null;
+  const pauses = argv[0] === "pause" || argv[0] === "resume" || argv[0] === "hold" || argv[0] === "release" ? await import("./commands/pauses.js") : null;
   const sending =
     pauses === null ? null
+    : argv[0] === "hold" ? pauses.holdCommand
+    : argv[0] === "release" ? pauses.releaseCommand
     : argv[0] === "pause" && argv.includes("--all") ? pauses.pauseAllCommand
     : argv[0] === "resume" && argv.includes("--all-holds") ? pauses.resumeAllHoldsCommand
     : argv[0] === "resume" && argv.includes("--limit") ? pauses.resumeLimitCommand
@@ -673,7 +683,8 @@ async function dispatchMain(given: readonly string[]): Promise<void> {
     : null;
   if (sending !== null) {
     try {
-      process.stdout.write(await sending(await rootOf(process.cwd()), argv.slice(1)));
+      const said = await sending(await rootOf(process.cwd()), argv.slice(1));
+      process.stdout.write(`${said}${pauses?.holdWarnings() ?? ""}`);
     } catch (error) {
       const E = await errorClasses();
       if (error instanceof E.UsageError || error instanceof E.GitError || error instanceof E.LockError) {
