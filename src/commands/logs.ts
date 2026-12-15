@@ -1,5 +1,5 @@
 // braid log and braid report: record a strand's life. `braid log` stages its file
-// with git add; only with --commit does it commit that file alone and push.
+// with git add; only with --commit does it commit that file with this thread's other staged log files, and push.
 import { gitSync } from "../braids/gitio.js";
 import { join, resolve } from "node:path";
 import { appendLog, now, threadShort, writeReport } from "../braids/logs.js";

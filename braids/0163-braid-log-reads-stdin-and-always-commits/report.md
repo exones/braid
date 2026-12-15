@@ -4,7 +4,7 @@
 
 - `braid log <id> --thread <t> -` reads the entry from stdin like `--file -`; empty stdin is refused (`braid log text must not be empty`).
 - `braid log` output now ends `(staged, not committed)`.
-- New `--commit`: refuses first, changing nothing, on a detached HEAD ("--commit needs a branch") or when other changes are staged (naming them; this thread's own log files of any date are not "other": all staged ones are committed together and named); otherwise commits the log file alone (`docs(braids): log <id>`) and runs `git push -u origin HEAD`. A failed push says the commit is local and gives the push command.
+- New `--commit`: refuses first, changing nothing, on a detached HEAD ("--commit needs a branch") or when other changes are staged (naming them; this thread's own log files of any date are not "other": all staged ones are committed together and named); otherwise commits the new entry's log file with those (`docs(braids): log <id>`) and runs `git push -u origin HEAD`. A failed push says the commit is local and gives the push command.
 - Help text, `docs/cli.md` and `docs/braids-format.md` describe both. New test file `test/log-stdin-commit.test.ts` (7 tests).
 
 ## Verified
