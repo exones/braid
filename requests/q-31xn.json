@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-15T19:08:13.137Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T19:08:43.019Z",
+      "by": "pm",
+      "text": "PM recommends A (approve): it follows your answer to snowy-mango-qji7 exactly; one mockup round for the whole braid in 0166/A; braid-card chip waits for 0162 to avoid a clash with 0162/E."
     }
   ]
 }
