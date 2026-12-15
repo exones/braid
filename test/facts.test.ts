@@ -258,3 +258,18 @@ test("braid recap: the git processes don't grow with the briefs and logs at the 
   assert.equal(seen.filter((l) => l.startsWith("git cat-file --batch")).length, 2, "one batch for the briefs, one for the logs");
   assert.equal(out.split("\n").filter((l) => /^- \d{4}-\d{2}-\d{2} 0001\/[A-D]: Decided: choice/.test(l)).length, 4);
 });
+
+test("braid facts: a PR URL in another repository is refused, and --item refuses a bare number that isn't the item's PR", async () => {
+  const w = world("about 100 lines", (put) => put("src/a.ts", "export const a = 1;\n"));
+  const seen: string[][] = [];
+  const gh = (r: string, args: readonly string[]) => (seen.push([...args]), w.gh(r, args));
+  await assert.rejects(factsCommand(w.root, ["https://github.com/o/data/pull/7"], { gh }), /PR #7 is in o\/data, not in this repository/);
+  assert.deepEqual(seen[0]?.slice(0, 5), ["pr", "view", "7", "--repo", "o/data"]);
+  const moved = (r: string, args: readonly string[]) => {
+    const out = w.gh(r, args);
+    return { ...out, stdout: JSON.stringify({ ...JSON.parse(out.stdout), headRefName: "braid/0002-other" }) };
+  };
+  await assert.rejects(factsCommand(w.root, ["7", "--item", "0001"], { gh: moved }), /PR #7 in .* is not 0001's \(head braid\/0002-other\); pass the PR's URL/);
+  assert.match(await factsCommand(w.root, ["7", "--item", "0001"], { gh: w.gh }), /^PR #7: main <- braid\/0001-alpha/);
+  await assert.rejects(factsCommand(w.root, ["x"], { gh: w.gh }), /usage: braid facts <pr number or PR URL>/);
+});

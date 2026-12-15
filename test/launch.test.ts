@@ -123,7 +123,7 @@ test("the model follows the item's tier: a tier L worker reads the L line, and o
 
 test("a review launch prints the PR, head and focus, with the reviewer's options as an object", async () => {
   const { root, opts } = project();
-  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "h", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
   const { json, code } = await run(root, ["0001/B", "--role", "review", "--thread", "mcp:launch:coord1234", "--pr", "7", "--focus", "the edge cases"], { ...opts, gh: () => ok(pr) });
   assert.equal(code, 0);
   assert.ok(json);
@@ -136,6 +136,20 @@ test("a review launch prints the PR, head and focus, with the reviewer's options
   assert.ok(task.includes("https://github.com/x/y/pull/7, head abcdef01. Focus: the edge cases."));
   assert.equal(git(root, "ls-remote", "--heads", "origin", "braid/0001/B-second-one"), "", "a review starts nothing");
   await assert.rejects(run(root, ["0001/B", "--role", "review"], opts), /needs --pr/);
+});
+
+test("a review launch with a PR URL names that repository's PR; a bare number whose head isn't the item's branch is refused", async () => {
+  const { root, opts } = project();
+  const other = { number: 16, url: "https://github.com/o/data/pull/16", state: "OPEN", baseRefName: "main", headRefName: "braid/0001/B-second-one", headRefOid: "0123456789abcdef0123456789abcdef01234567" };
+  const calls: string[][] = [];
+  const gh = (_r: string, a: readonly string[]) => (calls.push([...a]), ok(other));
+  const out = await run(root, ["0001/B", "--role", "review", "--pr", "https://github.com/o/data/pull/16"], { ...opts, gh });
+  assert.ok((out.json?.["task"] as string).includes("PR: https://github.com/o/data/pull/16, head 01234567."));
+  assert.deepEqual(calls[0]?.slice(0, 5), ["pr", "view", "16", "--repo", "o/data"]);
+  // The same number here is another item's PR in this repository: refused, nothing started.
+  const here = { ...other, url: "https://github.com/x/y/pull/16", headRefName: "braid/0002-other" };
+  await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "16"], { ...opts, gh: () => ok(here) }), /PR #16 in x\/y is not 0001\/B's \(head braid\/0002-other\); pass the PR's URL/);
+  await assert.rejects(run(root, ["0001/B", "--role", "review", "--pr", "nope"], opts), /PR number or a PR URL/);
 });
 
 test("a research launch is shared, carries the question, and starts nothing", async () => {
@@ -153,7 +167,7 @@ test("a research launch is shared, carries the question, and starts nothing", as
 
 test("an item labelled experiment names braid-experimenter in its worker and review tasks; research and unlabelled items don't", async () => {
   const line = "Also use the braid-experimenter skill (sibling folder): this item measures or compares.";
-  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "h", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
   const task = async (root: string, opts: object, role: string) => {
     const extra = role === "review" ? ["--pr", "7"] : role === "research" ? ["--question", "Which?"] : ["--thread", "mcp:launch:coord1234"];
     const { json } = await run(root, ["0001/B", "--role", role, ...extra], { ...opts, gh: () => ok(pr) });
@@ -323,4 +337,19 @@ test("a sprinter launch is refused, starting nothing, while the story's branch i
   assert.deepEqual(loadReviews(root), [], "no record");
   git(root, "worktree", "remove", folder);
   assert.equal((await run(root, ["0002", "--role", "sprinter", "--thread", PM], opts)).code, 0, "freed, it launches");
+});
+
+test("braid pr wait: a PR URL names its repository; --item refuses a bare number whose head isn't the item's branch", async () => {
+  const { prWaitCommand } = (await load("../../dist/commands/pr-wait.js")) as { prWaitCommand: (root: string, args: string[], opts: object) => Promise<{ code: number; stdout: string }> };
+  const { root } = project();
+  let clock = 0;
+  const calls: string[][] = [];
+  const view = (head: string) => ({ state: "OPEN", headRefOid: "a".repeat(40), statusCheckRollup: [], number: 3, url: "https://github.com/x/y/pull/3", headRefName: head });
+  const gh = (head: string) => (_r: string, a: readonly string[]) => (calls.push([...a]), ok(view(head)));
+  const bad = await prWaitCommand(root, ["3", "--item", "0001/B"], { gh: gh("braid/0002-other") });
+  assert.equal(bad.code, 2);
+  assert.match(bad.stdout, /PR #3 in x\/y is not 0001\/B's \(head braid\/0002-other\); pass the PR's URL/);
+  const url = await prWaitCommand(root, ["https://github.com/o/data/pull/3", "--item", "0001/B", "--timeout", "0.001"], { gh: gh("braid/0002-other"), sleep: async (ms: number) => void (clock += ms), now: () => clock });
+  assert.notEqual(url.code, 2, url.stdout);
+  assert.deepEqual(calls.at(-1)?.slice(0, 5), ["pr", "view", "3", "--repo", "o/data"]);
 });

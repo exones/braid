@@ -327,7 +327,7 @@ test("braid log creates and appends the thread file, stages it and never commits
   const thread = "mcp:launch:5d80964a34704ff9";
   let r = run(["log", "1/A", "--thread", thread, "first"]);
   assert.equal(r.stderr, "");
-  assert.equal(r.stdout, "Logged 0001/A: braids/0001-logged/A-part/log-2026-11-13-5d80964a.md\n");
+  assert.equal(r.stdout, "Logged 0001/A: braids/0001-logged/A-part/log-2026-11-13-5d80964a.md (staged, not committed)\n");
   env1.BRAID_NOW = "2026-11-14T09:00:00Z";
   r = run(["log", "1/A", "--thread", thread, "--checkpoint", "--file", "-"], "line one\r\nline two\r\n");
   assert.equal(r.status, 0, r.stderr);

@@ -66,8 +66,8 @@ export function gh(run: GhRunner, root: string, args: readonly string[], what: s
   return r.stdout;
 }
 
-export function view(run: GhRunner, root: string, pr: number): PrView {
-  const out = gh(run, root, ["pr", "view", String(pr), "--json", "number,url,state,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup"], `can't read PR #${pr}`);
+export function view(run: GhRunner, root: string, pr: number, repo: string | null = null): PrView {
+  const out = gh(run, root, ["pr", "view", String(pr), ...(repo === null ? [] : ["--repo", repo]), "--json", "number,url,state,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup"], `can't read PR #${pr}`);
   try {
     return JSON.parse(out) as PrView;
   } catch {
