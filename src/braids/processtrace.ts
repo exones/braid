@@ -11,9 +11,18 @@ const TRACE_ARGS = 3;
  * With `BRAID_TRACE_TIMES=1`, a line `end <tool> <first arguments>` and the milliseconds since the program started, when a process that waits on a network
  * (`fetch`, `ls-remote`, `push`, any `gh`) has finished: how long it took is what a command's read part leaves out (0152/F). Otherwise nothing.
  */
+/** The git subcommand: the first argument after any leading `-c name=value` pairs. */
+function subcommand(args: readonly string[]): string {
+  let i = 0;
+  while (args[i] === "-c") {
+    i += 2;
+  }
+  return args[i] ?? "";
+}
+
 export function traceEnd(tool: "git" | "gh", args: readonly string[]): void {
   const file = process.env["BRAID_TRACE_PROCESSES"];
-  if (file === undefined || file === "" || process.env["BRAID_TRACE_TIMES"] !== "1" || (tool === "git" && !["fetch", "ls-remote", "push"].includes(args[0] ?? ""))) {
+  if (file === undefined || file === "" || process.env["BRAID_TRACE_TIMES"] !== "1" || (tool === "git" && !["fetch", "ls-remote", "push"].includes(subcommand(args)))) {
     return;
   }
   try {
