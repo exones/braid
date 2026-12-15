@@ -120,6 +120,9 @@ export function world(preset = "", ci = "[verify]") {
     { number: 6, branch: "braid/0002-story", base: "main", state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" },
   ];
   const merges: string[][] = [];
+  /** PRs `gh pr list` leaves out (older than its window); `gh pr view` still knows them. */
+  const hidden = new Set<number>();
+  const views: number[] = [];
   const comments: string[] = [];
   const headOf = (branch: string) => git(root, "ls-remote", remote, `refs/heads/${branch}`).split("\t")[0] ?? "";
   const rollup = (p: FakePr) => p.checks === "NONE" ? [] : [{ name: "verify", conclusion: p.checks === "PENDING" ? "" : p.checks, status: p.checks === "PENDING" ? "IN_PROGRESS" : "COMPLETED" }];
@@ -131,14 +134,15 @@ export function world(preset = "", ci = "[verify]") {
       return ok({ check_runs: green.has(sha) ? [{ name: "verify", status: "completed", conclusion: "success" }] : [] });
     }
     if (args[1] === "list") {
-      return ok(prs.map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, statusCheckRollup: rollup(p) })));
+      return ok(prs.filter((p) => !hidden.has(p.number)).map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, statusCheckRollup: rollup(p) })));
     }
     const p = prs.find((x) => x.number === Number(args[2]));
     if (p === undefined) {
       return { status: 1, stdout: "", stderr: "no such PR" };
     }
     if (args[1] === "view") {
-      return ok({ number: p.number, url: `u/${p.number}`, state: p.state, baseRefName: p.base, headRefName: p.branch, headRefOid: headOf(p.branch), mergeable: p.mergeable, statusCheckRollup: rollup(p) });
+      views.push(p.number);
+      return ok({ mergedAt: p.state === "MERGED" ? "2026-12-01T00:00:00Z" : null, number: p.number, url: `u/${p.number}`, state: p.state, baseRefName: p.base, headRefName: p.branch, headRefOid: headOf(p.branch), mergeable: p.mergeable, statusCheckRollup: rollup(p) });
     }
     if (args[1] === "comment") {
       comments.push(`${p.number}: ${args[args.indexOf("--body") + 1]}`);
@@ -178,6 +182,8 @@ export function world(preset = "", ci = "[verify]") {
     worker,
     prs,
     merges,
+    hidden,
+    views,
     comments,
     green,
     opts,
