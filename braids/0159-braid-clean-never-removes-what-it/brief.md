@@ -48,6 +48,7 @@ Speed and feedback:
   Proof: fixture test; a live one is kept.
 - [x] `braid clean <id>` for a finished strand or braid in a few seconds in a big project; no silent stretch over ~5 s in clean, whole-project run included (no time target for the whole run: user, 2026-12-14).
   Proof: timings on the big-project reference (median of 3, machine load noted, main vs this braid alternated), progress-line timestamps, and identical keep/remove decisions to main.
+  Accepted by the user: "the speed is satisfactory for now" (2026-12-15, muddy-turtle-0t6r), on the PM's live check: everix `braid clean <id>` 14-27 s vs main 35-60 s, whole run about 3 min vs about 8.5 min, longest silence 5 s or less.
 - [x] zdvr and q0iv done.
   Proof: the test and the shared constant.
 
