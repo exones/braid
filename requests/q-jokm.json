@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-15T16:22:04.802Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T16:26:25.097Z",
+      "by": "user",
+      "text": "A: four sprinters. The user, 2026-12-15: \"A four sprinters OK -- If they don't intersect considerably with the upcoming job about these lanes and new statuses\". PM check: braid log (1549, apxz), LFS pushes (nulz) and reviewer PR repository (4tc2) barely touch 0162; short thread ids (qbnw) sit in braid queue and pause output that 0162/B and 0162/C rewrite, so it folds into 0162/B instead of a sprinter."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T16:26:25.099Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
