@@ -1011,7 +1011,9 @@ function finishedWhy(root: string, t: Worktree, c: RestContext, programmes: read
     return `its programme's plan can't be read${read?.error == null ? "" : ` (${read.error})`}`;
   }
   if (read.plan.state !== "done" && read.plan.state !== "stopped") {
-    return read.plan.state === "running" ? "programme running" : `programme ${read.plan.state}`;
+    // The readers take origin/pm/<slug> when it is ahead of the local branch (0162/B): the reason names where the state came from.
+    const source = read.branch.startsWith("origin/") ? `${read.branch} says ` : "";
+    return `${source}programme ${read.plan.state}`;
   }
   const pushed = git(root, ["merge-base", "--is-ancestor", head, `refs/remotes/origin/${t.branch}`]);
   if (pushed.status !== 0) {

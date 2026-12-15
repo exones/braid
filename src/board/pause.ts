@@ -342,7 +342,8 @@ export function stalledText(p: Pause, now: Date): string {
 /** The details panel's box: heading, text and the small line under it. */
 export function pauseBox(view: PauseView, now: Date): { readonly head: string; readonly text: string; readonly foot: string } {
   const p = view.record;
-  const thread = p.thread.slice(0, 8);
+  // The whole id (leftover 2026-12-14-qbnw): an agent copies it into --thread or a T3 tool.
+  const thread = p.thread;
   if (reasonOf(p) === "hold") {
     return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
   }
@@ -378,7 +379,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
 /** The line `braid status` prints under a paused braid. */
 export function statusLine(view: PauseView, now: Date): string {
   const p = view.record;
-  const by = p.by === "board" ? "by the board" : `by ${p.by === "pm" ? "PM" : "coordinator"} ${p.thread.slice(0, 8)}`;
+  const by = p.by === "board" ? "by the board" : `by ${p.by === "pm" ? "PM" : "coordinator"} ${p.thread}`;
   const task = p.task === null ? "" : `, task ${p.task}`;
   if (reasonOf(p) === "hold") {
     return `${view.text} (${by} at ${clock(p.at, now)})`;

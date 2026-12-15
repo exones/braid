@@ -98,6 +98,25 @@ test("a braid: wait is woken once that braid is Done on origin's main, not befor
   assert.match(Cmd.requestsCommand(w.root, [], { gh: w.opts.gh, now: () => NOW }), /no open requests/);
 });
 
+test("braid wait --for <braid> and --until (0162/B) are woken as the braid: and time: waits they write", async () => {
+  const w = world();
+  const Wait: any = await load("../../dist/commands/waitfor.js");
+  const forBraid = codeOf(Wait.waitForCommand(w.root, ["0001", "Go on after 0002 lands", "--for", "2", "--thread", ASKER], { now: () => NOW }));
+  const until = codeOf(Wait.waitForCommand(w.root, ["0001/A", "--until", "2026-11-23T12:30:00Z", "--thread", ASKER], { now: () => NOW }));
+  assert.deepEqual([recordOf(w.root, forBraid).to, recordOf(w.root, forBraid).doneWhen, recordOf(w.root, until).to, recordOf(w.root, until).doneWhen], ["0002", "braid:0002", "self", "time:2026-11-23T12:30:00.000Z"]);
+  const s = sender();
+  const wake = waker(s.t3);
+  await wake({ root: w.root, good: good() }, NOW, warn);
+  assert.equal(s.sent.length, 0, "0002 is not Done and 12:30 hasn't come");
+  git(w.worker, "checkout", "-q", "-B", "m", "origin/main");
+  writeFileSync(join(w.worker, "braids/0002-story/brief.md"), brief("0002", "Done"));
+  git(w.worker, "commit", "-q", "-am", "0002 done");
+  git(w.worker, "push", "-q", "origin", "m:main");
+  await wake({ root: w.root, good: good() }, new Date("2026-11-23T12:31:00.000Z"), warn);
+  assert.deepEqual(s.sent.map((x) => x.text).sort(), [`Wake: ${nameOf(w.root, forBraid)} is met (braid 0002 merged into main): Go on after 0002 lands. Go on where you left off.`, `Wake: ${nameOf(w.root, until)} is met (time 2026-11-23T12:30:00.000Z reached): waits until 12:30Z. Go on where you left off.`].sort());
+  assert.deepEqual([recordOf(w.root, forBraid).state, recordOf(w.root, until).state], ["met", "met"]);
+});
+
 test("`braid requests` lists a due braid: or time: request as open and records nothing when no board runs", () => {
   const w = world();
   const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Later", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));

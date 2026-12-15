@@ -44,7 +44,7 @@ For each braid and strand, the first rule that matches wins (`derive` in `src/bo
 
 A started braid with nothing of it running that waits on purpose reads **Queued** (0145; the user chose a lane of its own between Working and Held, placement A of `design/board-mockups/queued.html`). "Something runs" is its coordinator's thread (a sprinter's too), an agent of one of its items, the PM's checker naming it, or a PR of it (or its planning PR) with checks pending (`runsNow` in `src/board/model.ts`); T3 unread decides nothing and the braid stays Working. The reason, first match winning (`queueOf`):
 
-1. **the PM's go:** an open queued record, written by the coordinator with `braid queue <number> "<what it waits for>" --for pm [--until <time>] --thread <id>` ([the CLI](cli.md#commands)), with its words, since and until.
+1. **the PM's go:** an open queued record, written by the coordinator with `braid wait <number> ["<what it waits for>"] --for pm [--until <time>] --thread <id>` (before 0162/B `braid queue <number> "<what>" --for pm`, which still works; [the CLI](cli.md#commands)), with its words, since and until.
 2. **the PM:** an open request of the braid to the PM that hasn't reached you (a handover waiting for the PM's live check reads "PR #n handed to the PM", a question "the PM").
 3. **another braid:** an open wait on another braid (`--to <n>`).
 4. **until a time:** an open timed wait still ahead.
@@ -53,7 +53,7 @@ The card is slate and reads "queued · <reason> · since <age> · until <date> �
 
 ![On the phone: the Queued tab](design/board-screenshots/123-queued-phone.png)
 
-The go lifts the record where it happens: `braid launch` of a worker, reviewer or researcher on the braid closes it, `braid queue <number> --lift [--by pm|coordinator]` closes it when the go launches nothing, and a new `braid queue` replaces it. `braid queue` with no number lists the open ones, and `braid status` prints `⏳ queued · …` under the braid.
+The go lifts the record where it happens: `braid launch` of a worker, reviewer or researcher on the braid closes it, `braid wait <number> --lift [--by pm|coordinator]` closes it when the go launches nothing, and a new `braid wait --for pm` replaces it. `braid wait` with no number lists the open waits, and `braid status` prints `⏳ queued · …` under the braid.
 
 **Held** goes over rules 2 to 9: an item of a braid under a hold or a limit pause, not Done, reads **Held** in place of the lane they give, keeping its need (a PR to merge or a question shows in Held, marked "held" or "paused", and stays in the Questions panel). A broken pause keeps the braid in Needs You, whatever else is open: a resume 25 minutes overdue (`stalled`) on a braid with nobody of it at work, or on any item that asks you even while its coordinator works, or a weekly, failed or partial limit pause (rule 6); a question or handover open beside it keeps the card's text with the alarm under it (a handover gives way to the alarm). The Held lane lists the holds under "On hold" and the limit pauses under "Paused for a limit".
 

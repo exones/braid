@@ -359,11 +359,11 @@ export async function resumeLimitCommand(root: string, args: readonly string[], 
   for (const c of out.cleared) {
     const p = c.pause;
     const to = out.sent.get(p.braid) ?? [];
-    const task = p.task === null ? "" : `; if scheduled task ${p.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${p.thread.slice(0, 8)} later`;
+    const task = p.task === null ? "" : `; if scheduled task ${p.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${p.thread} later`;
     lines.push(`${p.braid} resumed: ${to.length === 0 ? "" : `sent the resume text to ${to.join(", ")}; `}cleared ${statusLine(pauseView(p, now), now)}${task}`);
   }
   for (const a of out.asked) {
-    lines.push(`${a.pause.braid}: asked ${a.pause.by === "board" ? "the PM" : `the ${a.pause.by} ${a.pause.thread.slice(0, 8)}`} to resume it`);
+    lines.push(`${a.pause.braid}: asked ${a.pause.by === "board" ? "the PM" : `the ${a.pause.by} ${a.pause.thread}`} to resume it`);
   }
   for (const n of out.pending) {
     const p = loadPauses(root).pauses.find((x) => x.braid === n.pause.braid) ?? n.pause;
@@ -453,7 +453,7 @@ function resumeRecord(root: string, args: readonly string[], options: PauseOptio
     const all = cleared.heldAll === undefined ? "" : "; Hold all still holds it (braid resume --all-holds releases that)";
     return { text: `${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${all}${still}\n`, released: [cleared], programme: null, pm: null };
   }
-  const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread.slice(0, 8)} later`;
+  const task = cleared.task === null ? "" : `; if scheduled task ${cleared.task} is still set, delete it (delete_scheduled_task) so it doesn't wake ${cleared.thread} later`;
   return none(`${braid} resumed: cleared ${statusLine(pauseView(cleared, now), now)}${task}${still}\n`);
 }
 

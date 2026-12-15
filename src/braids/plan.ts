@@ -27,6 +27,13 @@ export interface Hold {
   readonly words: string;
 }
 
+export interface QueueEntry {
+  /** The braid number (`0006`). */
+  readonly braid: string;
+  /** When it was queued (ISO); null when the item gives no time (written by hand). */
+  readonly since: string | null;
+}
+
 export interface Plan {
   /** The slug: the branch is `pm/<slug>`. */
   readonly programme: string;
@@ -43,9 +50,11 @@ export interface Plan {
   /** The latest digest, one line. */
   readonly digest: string | null;
   readonly rows: readonly PlanRow[];
+  /** The line (0162/B): the braids the runner starts, in order; empty without `queue:`. */
+  readonly queue: readonly QueueEntry[];
 }
 
-const KEYS = new Set(["programme", "title", "goal", "thread", "limit", "state", "hold", "next", "digest", "rows"]);
+const KEYS = new Set(["programme", "title", "goal", "thread", "limit", "state", "hold", "next", "digest", "rows", "queue"]);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Parses a plan file's text; throws FormatError naming the line of the first problem. */
@@ -134,7 +143,72 @@ export function parsePlan(text: string, file: string): Plan {
       seen.add(r.braid);
     }
   }
-  return { programme, title: required("title"), goal: required("goal"), thread: scalar("thread"), limit: limitText === null ? null : Number(limitText), state: state as PlanState, hold, next: scalar("next"), digest: scalar("digest"), rows };
+  const queue = parseQueue(fm.fields.get("queue"), fm.lines.get("queue") ?? 1, text, file, seen);
+  return { programme, title: required("title"), goal: required("goal"), thread: scalar("thread"), limit: limitText === null ? null : Number(limitText), state: state as PlanState, hold, next: scalar("next"), digest: scalar("digest"), rows, queue };
+}
+
+/** The `queue:` list (0162/B): each item `<braid number> [<ISO time>]`, a braid of the rows, once. */
+function parseQueue(raw: FrontValue | undefined, keyLine: number, text: string, file: string, rows: ReadonlySet<string>): QueueEntry[] {
+  if (raw === undefined) {
+    return [];
+  }
+  if (typeof raw === "string") {
+    if (raw.trim() === "" || raw.trim() === "-") {
+      return [];
+    }
+    throw new FormatError(file, `line ${keyLine}: queue is a list of braid numbers, first in line first`);
+  }
+  const itemLines = rowLines(text, keyLine);
+  const seen = new Set<string>();
+  return raw.map((item, i) => {
+    const where = `line ${itemLines[i] ?? keyLine}`;
+    const m = /^(\d{1,4})(?:\s+(\S+))?$/.exec(item.trim());
+    if (m === null) {
+      throw new FormatError(file, `${where}: a queue item is "<braid number> [<ISO time it was queued>]"; got: ${item}`);
+    }
+    const braid = (m[1] ?? "").padStart(4, "0");
+    const time = m[2];
+    if (time !== undefined && (!/^\d{4}-\d{2}-\d{2}/.test(time) || Number.isNaN(Date.parse(time)))) {
+      throw new FormatError(file, `${where}: a queue item's time is an ISO time; got: ${time}`);
+    }
+    if (seen.has(braid)) {
+      throw new FormatError(file, `${where}: braid ${braid} is in the queue twice`);
+    }
+    seen.add(braid);
+    if (!rows.has(braid)) {
+      throw new FormatError(file, `${where}: braid ${braid} is in the queue but in no row; queue only braids of this plan`);
+    }
+    return { braid, since: time === undefined ? null : new Date(time).toISOString() };
+  });
+}
+
+/** A queue item as `setQueue` writes it. */
+const queueItem = (e: QueueEntry): string => (e.since === null ? e.braid : `${e.braid} ${e.since}`);
+
+/**
+ * The plan file's text with its `queue:` list replaced by `queue` (0162/B): only the `queue:` key and its items change, or the key is
+ * added as the last line of the front matter. Every other line, and the file's line endings, stay as they were.
+ */
+export function setQueue(text: string, queue: readonly QueueEntry[]): string {
+  const eol = /\r\n/.test(text) ? "\r\n" : "\n";
+  const bom = text.charCodeAt(0) === 0xfeff ? text.slice(0, 1) : "";
+  const all = text.slice(bom.length).split(/\r?\n/);
+  const end = all.indexOf("---", 1);
+  if (all[0] !== "---" || end === -1) {
+    throw new FormatError(planPath("?"), "the front matter is not between --- lines");
+  }
+  const block = queue.length === 0 ? ["queue:"] : ["queue:", ...queue.map((e) => `  - ${queueItem(e)}`)];
+  const at = all.findIndex((l, i) => i > 0 && i < end && /^queue:/.test(l));
+  if (at === -1) {
+    all.splice(end, 0, ...block);
+  } else {
+    let stop = at + 1;
+    while (stop < end && /^\s+-\s/.test(all[stop] ?? "")) {
+      stop++;
+    }
+    all.splice(at, stop - at, ...block);
+  }
+  return bom + all.join(eol);
 }
 
 /** The 1-based lines of a block list's items after the key on `keyLine`. */
