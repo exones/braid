@@ -25,8 +25,11 @@ test("a timed wait from another thread stays open; one from the same thread is r
   assert.deepEqual(openOf(w.root).sort(), [second, handleIn(same)].sort());
 });
 
-const answeredBy = (w: any, args: string[], extra: object): string => {
+const answeredBy = (w: any, args: string[], extra: object, forward = false): string => {
   const { handle } = Rec.openRequest(w.root, { id: "0001/A", kind: "question", text: "Which name?", at: new Date().toISOString(), thread: null, ...extra });
+  if (forward) {
+    Cmd.forwardCommand(w.root, [handle, "--note", "your call"]);
+  }
   Cmd.answerCommand(w.root, w.root, [handle, "Blue", ...args]);
   return Rec.loadRecord(w.root).requests.find((r: any) => Rec.handleOf(r) === handle).events.findLast((e: any) => e.event === "answered").by;
 };
@@ -39,5 +42,6 @@ test("an answer records who gave it: the PM for an unforwarded --to pm request, 
   assert.equal(answeredBy(w, ["--from", "user"], { to: "pm" }), "user");
   assert.equal(answeredBy(w, ["--from", "pm", "--reason", "cheap"], {}), "pm");
   assert.equal(answeredBy(w, ["--from", "coordinator"], {}), "coordinator");
+  assert.equal(answeredBy(w, [], { to: "pm" }, true), "user");
   assert.throws(() => answeredBy(w, ["--reason", "x"], {}), /--reason is the PM's/);
 });

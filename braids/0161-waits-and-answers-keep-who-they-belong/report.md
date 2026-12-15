@@ -7,7 +7,7 @@
 ## Verified
 
 - Self-wait from thread B stays when thread A opens one; same thread still replaces: `test/waits-answers-owner.test.ts` (two cases), passes.
-- Answerer: PM for unforwarded `--to pm`, user otherwise, `--from` overrides, `--reason` without pm refused: same file. `braid requests`/board/wake read the recorded `by`, unchanged code.
+- Answerer: PM for unforwarded `--to pm`, user otherwise, `--from` overrides, `--reason` without pm refused: same file. `braid requests`/board/wake read the recorded `by`, unchanged code.; a forwarded --to pm request answered without --from records the user (same file).
 - Gate: `npm run verify -- -Tests <34 files>`, 299 pass, 0 fail (output in the artifacts folder).
 
 ## Assumed or not checked
