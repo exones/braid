@@ -47,11 +47,11 @@ Decided at planning:
 
 ## Completion
 
-- [ ] A programme card in the Programmes panel shows its open requests as one count chip by kind, and a click opens the Questions panel filtered to that programme, the filter a removable chip and the address linkable
+- [x] A programme card in the Programmes panel shows its open requests as one count chip by kind, and a click opens the Questions panel filtered to that programme, the filter a removable chip and the address linkable
   Proof: 0166/B's component or page tests and its desktop and phone screenshots of the demo board.
-- [ ] The Questions panel groups by owner (project, then programme or braid) by default, with collapsible headers giving the count and oldest age; escalated requests and T3 approvals stay pinned on top; each request is one line that expands to its context and answer buttons
+- [x] The Questions panel groups by owner (project, then programme or braid) by default, with collapsible headers giving the count and oldest age; escalated requests and T3 approvals stay pinned on top; each request is one line that expands to its context and answer buttons
   Proof: 0166/A's unit tests of the grouping in `question-list.ts` and its desktop and phone screenshots of the demo board.
-- [ ] Group by owner, kind, urgency or none, remembered; filter chips for project, programme, braid, kind and who asked, and a search box, all in the address
+- [x] Group by owner, kind, urgency or none, remembered; filter chips for project, programme, braid, kind and who asked, and a search box, all in the address
   Proof: 0166/A's unit tests of the filter and address functions; a screenshot per grouping.
-- [ ] Docs from BRAID.md `docs` are true for the compact chips and the new panel
+- [x] Docs from BRAID.md `docs` are true for the compact chips and the new panel
   Proof: 0166/D's report lists each doc checked as updated or unchanged.
