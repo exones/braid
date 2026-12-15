@@ -293,9 +293,9 @@ test("the programme card's line for an approval names the role and the braid", (
 });
 
 test("the banner and the Needs You lane read one count and agree on a mixed set", () => {
-  const cards = [{ lane: "Waiting" }, { lane: "In Progress" }, { lane: "Waiting" }, { lane: "Held" }, { lane: "Done" }, { lane: "In Review" }];
+  const cards = [{ lane: "Waiting" }, { lane: "In Progress" }, { lane: "Waiting" }, { lane: "Held" }, { lane: "Done" }, { lane: "Waiting" }];
   assert.equal(needsYouCount(cards), laneCards(cards, "Waiting").length);
-  assert.equal(needsYouCount(cards), 2);
+  assert.equal(needsYouCount(cards), 3);
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), demo.demoShown(NOW), demo.DEMO_START);
   assert.equal(needsYouCount(board.braids), board.braids.filter((b: any) => b.lane === "Waiting").length);
   const app = readFileSync(join(import.meta.dirname, "..", "web", "src", "App.tsx"), "utf8");

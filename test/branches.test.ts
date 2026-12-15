@@ -128,7 +128,7 @@ test("a strand set In Progress on its branch shows In Progress on a board run fr
     assert.equal(card?.lane, "In Progress");
     assert.equal(card?.branch, null);
     assert.deepEqual(card?.strands, [
-      { id: "0001/A", title: "T 0001/A", status: "Working", lane: "In Progress", branch: "braid/0001/A-x", pr: null, reason: null, need: null, ask: null, running: false, activity: null, thread: null, threadRole: null, merge: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, long: [] },
+      { id: "0001/A", title: "T 0001/A", status: "Working", lane: "In Progress", branch: "braid/0001/A-x", pr: null, reason: null, need: null, ask: null, running: false, activity: null, thread: null, threadRole: null, merge: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, long: [], section: null, dropped: null },
     ]);
     const item = (await (await fetch(`${url}api/item?id=0001/A`)).json()) as {
       status: string;
@@ -235,7 +235,7 @@ test("a merged strand branch no longer overrides its braid branch's newer copy",
   onBranch(root, "braid/0001-a", { "braids/0001-a/A-x/brief.md": brief("0001/A", "In Progress") });
   // The strand branch forks from the braid branch, is worked on, and merges back; the strand branch stays.
   git(root, "checkout", "-q", "-b", "braid/0001/A-x", "braid/0001-a");
-  commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "In Review") });
+  commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "Waiting") });
   git(root, "checkout", "-q", "braid/0001-a");
   git(root, "merge", "-q", "--no-ff", "-m", "merge A", "braid/0001/A-x");
   commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "Done") });

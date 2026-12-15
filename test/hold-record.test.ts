@@ -112,15 +112,15 @@ test("a braid with no programme goes back where it was: not started, or Working"
   }
 });
 
-test("a queued braid can be held, and release leaves it in the line: it reads Queued again", async () => {
+test("a queued braid can be held, and release leaves it waiting: it reads Working with the badge again", async () => {
   const w = world();
   Queue.queueCommand(w.root, ["1", "the PM's go when a slot frees", "--for", "pm", "--thread", CO], { now: () => new Date(ago(30)), env: {} });
-  assert.equal(lane(w.root, "Working"), "Queued");
+  assert.equal(lane(w.root, "Working"), "In Progress");
   await Pauses.holdCommand(w.root, ["1", "hold the line", "--thread", CO, "--by", "user"], opts);
   assert.equal(lane(w.root, "Working"), "Held");
   assert.equal(Rec.loadRequests(w.root).filter((r: any) => Rec.isQueued(r)).length, 1, "the hold leaves the queued record alone");
   await Pauses.releaseCommand(w.root, ["1"], opts);
-  assert.equal(lane(w.root, "Working"), "Queued");
+  assert.equal(lane(w.root, "Working"), "In Progress");
 });
 
 test("a programme's hold is a hold record tagged with the programme; its release returns its braids where they were", () => {

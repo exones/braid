@@ -174,7 +174,7 @@ test("another project's braids/ written before 0075 (stored statuses only) read 
     "0012/C": "Planned / To Do",
     "0013": "Working / In Progress",
     "0014": "Planned / To Do",
-    "0015": "Working / In Review",
+    "0015": "Working / Waiting",
   });
   assert.equal(model.toCard(braids.find((b) => b.number === "0015") as Braid, g, t3).need?.text, "Merge PR #15");
   // Without GitHub, stored statuses alone decide, as before.

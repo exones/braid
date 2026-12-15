@@ -49,7 +49,7 @@ test("a request to the user pushes and opens its asking thread, any kind", () =>
     assert.equal(p.thread, url(ASKER), kind);
   }
   const [r] = pushes(boardOf([request("review", 3, { pr: 7 })], { github: gh(PR) }));
-  assert.deepEqual([r.title, r.thread], ["agento 0001: To Review", url(ASKER)]);
+  assert.deepEqual([r.title, r.thread], ["agento 0001: Needs You", url(ASKER)]);
   const [u] = pushes(boardOf([request("question", 3, { to: "user" })]));
   assert.equal(u.thread, url(ASKER), "to: user is the same");
 });
@@ -142,12 +142,12 @@ test("nothing else pushes: an alarm, a pending question, a Done waiting for its 
   assert.deepEqual(pushes(q), []);
   // A story stamped Done, its PR open, no request: waiting for the handover.
   const waiting = model.toBoard("agento", [braid("Done")], gh(PR), t3(), { now: NOW, requests: new Map(), alarm: () => null });
-  assert.equal(waiting.braids[0].lane, "In Review");
+  assert.equal(waiting.braids[0].lane, "Waiting");
   assert.deepEqual(pushes(waiting), []);
-  // A strand PR in To Review with no request.
+  // A strand PR to merge (Needs You) with no request.
   const strand = { ...braid(), strands: [{ letter: "A", folder: "braids/0001-a/A-s", brief: { id: "0001/A", title: "S", status: "Done", labels: [], dependencies: [] } }] };
   const strandBoard = model.toBoard("agento", [strand], { status: { state: "ok" }, prs: new Map([["0001/A", PR]]) }, t3(), { now: NOW, requests: new Map(), alarm: () => null });
-  assert.equal(strandBoard.braids[0].strands[0].lane, "In Review");
+  assert.equal(strandBoard.braids[0].strands[0].lane, "Waiting");
   assert.deepEqual(pushes(strandBoard), []);
   // A braid Done: pushes unless a programme runs it.
   assert.equal(pushes(boardOf([], { braids: [braid("Done")] })).length, 1);
@@ -196,7 +196,7 @@ test("under a PM merges forwarded to the user are one push opening the PM's thre
   const forwarded = (id: string, pr: number) => ({ ...request("review", 5, { to: "user", pm: PM, forwarded: ago(1), pr, head }), id });
   const github: any = { status: { state: "ok" }, prs: new Map([["0001", { ...PR, number: 7, head }], ["0002", { ...PR, number: 8, head, branch: "braid/0002-b" }]]) };
   const b = boardOf([forwarded("0001", 7), forwarded("0002", 8)], { plans: [two], github, braids: [braid("Done", "0001"), braid("Done", "0002")] });
-  assert.deepEqual(b.braids.map((c: any) => [c.lane, c.need?.since ?? null]), [["In Review", null], ["In Review", null]], "the cards keep the lane the open PM-less PR gives them");
+  assert.deepEqual(b.braids.map((c: any) => [c.lane, c.need?.since ?? null]), [["Waiting", null], ["Waiting", null]], "the cards keep the lane the open PM-less PR gives them");
   assert.ok(b.braids.every((c: any) => c.pm?.forwarded === true && c.pm.text.startsWith("Waiting on the user, through the PM:")));
   const [prog] = b.programmes;
   assert.deepEqual(prog.forwards.map((f: any) => [f.id, f.title, f.need.text, f.head]), [["0001", "B0001", "The PM asks you: merge PR #7", head], ["0002", "B0002", "The PM asks you: merge PR #8", head]]);

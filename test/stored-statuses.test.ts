@@ -267,5 +267,5 @@ test("everything else reads a dropped item as finished: a wait on it ends saying
   assert.equal(lifeMore.goalMerged(merged, [{ status: "Done", pr: null }, { status: "Dropped", pr: null }]), true, "a dropped strand doesn't hold the braid's merge");
   assert.equal(lifeMore.goalMerged(merged, [{ status: "Working", pr: null }]), false);
   const rows = { rows: [{ row: 3, braid: "0001", state: "running" }, { row: 4, braid: "0001", state: "dropped" }, { row: 5, braid: "0002", state: "running" }] };
-  assert.deepEqual(plan.planNotes(rows, new Map<string, boolean | "dropped">([["0001", "dropped"], ["0002", false]])), ["row 3 says running but braid 0001 is Dropped: mark the row dropped (the board reads it done until 0162/D)"]);
+  assert.deepEqual(plan.planNotes(rows, new Map<string, boolean | "dropped">([["0001", "dropped"], ["0002", false]])), ["row 3 says running but braid 0001 is Dropped: the board reads the row dropped from the braid; write dropped"]);
 });

@@ -326,7 +326,7 @@ test("Hold on a card: braids with a thread in Needs You, To Review and Working, 
   const held = { record: {}, hold: {} };
   const rows: [string, unknown, boolean, boolean][] = [
     ["Waiting", null, true, true],
-    ["In Review", null, true, true],
+    ["Waiting", null, true, true],
     ["In Progress", null, true, true],
     ["In Progress", null, false, false],
     ["Held", limit, true, true],

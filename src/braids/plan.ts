@@ -7,9 +7,12 @@ import { FormatError, parseFrontMatter, type FrontValue } from "./frontmatter.js
 export const PLAN_STATES = ["running", "held", "done", "stopped"] as const;
 export type PlanState = (typeof PLAN_STATES)[number];
 
-/** A plan row's state, as the braid-pm template lists them. */
-export const ROW_STATES = ["planned", "running", "waiting on user", "ready to merge", "done", "stopped", "dropped"] as const;
+/** A plan row's state (0162, "Already decided" 6): the board's words for where the braid stands. The board reads it from the braid's lane; the file's word is kept for a braid it can't see. */
+export const ROW_STATES = ["backlog", "planned", "queued", "running", "held", "done", "dropped"] as const;
 export type RowState = (typeof ROW_STATES)[number];
+
+/** The older row words still read ("Already decided" 18): each reads as the new word beside it. */
+export const OLD_ROW_STATES: Readonly<Record<string, RowState>> = { "waiting on user": "running", "ready to merge": "running", stopped: "dropped" };
 
 export interface PlanRow {
   /** `P2`: the row's own name, which never changes. */
@@ -18,6 +21,8 @@ export interface PlanRow {
   readonly braid: string | null;
   readonly title: string;
   readonly state: RowState;
+  /** The older word the row was written with (`waiting on user`, `ready to merge`, `stopped`), which `state` reads as; absent for a row in today's words. */
+  readonly old?: string;
 }
 
 export interface Hold {
@@ -129,10 +134,11 @@ export function parsePlan(text: string, file: string): Plan {
     if (title === "") {
       throw new FormatError(file, `${where}: a row's title must not be empty`);
     }
-    if (!(ROW_STATES as readonly string[]).includes(st)) {
+    const old = Object.hasOwn(OLD_ROW_STATES, st) ? st : undefined;
+    if (old === undefined && !(ROW_STATES as readonly string[]).includes(st)) {
       throw new FormatError(file, `${where}: a row's state is ${ROW_STATES.join(", ")}; got: ${st}`);
     }
-    return { row, braid: braid === "-" ? null : braid, title, state: st as RowState };
+    return { row, braid: braid === "-" ? null : braid, title, state: old === undefined ? (st as RowState) : (OLD_ROW_STATES[old] as RowState), ...(old === undefined ? {} : { old }) };
   });
   const seen = new Set<string>();
   for (const r of rows) {
@@ -230,36 +236,35 @@ function rowLines(text: string, keyLine: number): number[] {
 /** The plan file's path on its branch. */
 export const planPath = (slug: string): string => `pm/${slug}.md`;
 
-/** What a row shows: its state, `held` for a braid in the Held lane (0086/G), or `queued` for one in the Queued lane (0145). */
-export type ShownState = RowState | "held" | "queued";
+/** What a row shows: the board's states, read from the braid's lane (`held` and `queued` come from its Held and Queued lanes). */
+export type ShownState = RowState;
 
 /**
- * A row's state as the board reads it (0086/G): a row that names a braid on the board takes its state from the braid's lane
- * (Done: done; Held: held; Queued: queued; Waiting or In Review: waiting on user; In Progress: running; To Do: planned), a row with no braid reads
- * planned. Only `dropped` and `stopped` are kept by hand, and a hand-kept state that disagrees is ignored. A braid the board doesn't
- * hold (`lane` null) keeps the plan's own state, so an older plan with its braids archived still reads.
+ * A row's state as the board reads it (0086/G, 0162/D): a row that names a braid on the board takes its state from the braid's lane
+ * (Done: done, or dropped when it was dropped; Held: held; Queued: queued; Needs You or Working: running; Not started: planned or backlog by its
+ * section), a row with no braid reads as written (backlog or planned, else planned). A hand-kept `dropped` stays dropped. A braid the board
+ * doesn't hold (`lane` null) keeps the plan's own state, so an older plan with its braids archived still reads. `section` is the braid card's
+ * Not started section and `dropped` whether it was dropped; both are only read for the lanes they belong to.
  */
-export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string | null): ShownState {
-  if (row.state === "dropped" || row.state === "stopped") {
-    return row.state;
+export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string | null, section: string | null = null, dropped = false): ShownState {
+  if (row.state === "dropped") {
+    return "dropped";
   }
   if (row.braid === null) {
-    return "planned";
+    return row.state === "backlog" ? "backlog" : "planned";
   }
   switch (lane) {
     case "Done":
-      return "done";
+      return dropped ? "dropped" : "done";
     case "Held":
       return "held";
     case "Queued":
       return "queued";
     case "Waiting":
-    case "In Review":
-      return "waiting on user";
     case "In Progress":
       return "running";
     case "To Do":
-      return "planned";
+      return section === "Backlog" ? "backlog" : "planned";
     default:
       return row.state;
   }
@@ -272,11 +277,15 @@ export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string |
 export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropped"> | null): string[] {
   const notes: string[] = [];
   for (const r of plan.rows) {
-    if (r.state === "dropped" || r.state === "stopped") {
+    // An older word reads as its new one (0162, "Already decided" 18): said once, whatever else the row says.
+    if (r.old !== undefined) {
+      notes.push(`row ${r.row} says ${r.old}, an older state: the board reads it ${r.state}${r.old === "stopped" ? "" : " (Needs You shows in the braid's lane)"}; write ${r.state}`);
+    }
+    if (r.state === "dropped") {
       continue;
     }
     if (r.braid === null) {
-      if (r.state !== "planned") {
+      if (r.state !== "planned" && r.state !== "backlog") {
         notes.push(`row ${r.row} says ${r.state} but names no braid: the board reads it planned`);
       }
       continue;
@@ -290,7 +299,7 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropp
     }
     if (isDone === "dropped") {
       // A dropped braid is finished, not merged (0162/A): its row says dropped, kept by hand.
-      notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Dropped: mark the row dropped (the board reads it done until 0162/D)`);
+      notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Dropped: the board reads the row dropped from the braid; write dropped`);
     } else if (isDone && r.state !== "done") {
       notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Done: the board reads it done`);
     } else if (!isDone && r.state === "done") {

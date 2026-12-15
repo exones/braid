@@ -5,14 +5,13 @@ import { ROLES } from "../braids/roles.js";
 import { FYI } from "./question-list.js";
 import type { Activity, BraidCard, Lane, Need, StrandCard, ThreadRole } from "./model.js";
 
-/** The words the board shows for each lane; the stored statuses and internal lanes keep their names. */
+/** The words the board shows for each lane (0162): the lane names in code that differ are Waiting (Needs You), In Progress (Working) and To Do (Not started). */
 export const LANE_LABEL: Readonly<Record<Lane, string>> = {
   Waiting: "Needs You",
-  "In Review": "To Review",
   "In Progress": "Working",
   Queued: "Queued",
   Held: "Held",
-  "To Do": "To Do",
+  "To Do": "Not started",
   Done: "Done",
 };
 
@@ -157,7 +156,7 @@ function ofRow(row: Row, details: boolean, braid: boolean): { reasons: ReasonIco
   if (row.ask !== null && row.reason !== "decision") {
     reasons.push({ kind: "ask", tooltip: askTooltip(row.ask) });
   }
-  let review = row.lane === "In Review" || (row.lane === "Held" && row.need?.kind === "review") ? reviewTip(row) : null;
+  let review = (row.lane === "Waiting" || row.lane === "Held") && row.need?.kind === "review" ? reviewTip(row) : null;
   if (!details && row.need !== null) {
     const questions = questionsIn(row.asks ?? []);
     const several = questions.length > 1;
@@ -209,7 +208,7 @@ function heldReview(card: BraidCard, details: boolean): string | null {
 }
 
 export function cardMarks(card: BraidCard, details = true): Marks {
-  if ((card.lane === "Waiting" || card.lane === "In Review") && card.need !== null) {
+  if (card.lane === "Waiting" && card.need !== null) {
     const { reasons, review } = ofRow(needRow(card), details, true);
     return { reasons: reasons.slice(0, 1), paused: null, pm: null, review, activities: [], done: false };
   }

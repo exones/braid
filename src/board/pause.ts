@@ -203,7 +203,7 @@ export function holdOnCard(pause: PauseView | null, lane: Lane, threaded: boolea
   if (!threaded || pause?.hold !== undefined) {
     return false;
   }
-  return lane === "Waiting" || lane === "In Review" || lane === "In Progress" || (lane === "Held" && pause !== null);
+  return lane === "Waiting" || lane === "In Progress" || lane === "Queued" || (lane === "Held" && pause !== null);
 }
 
 /** Who a resume asks: `the PM` or `the coordinator`. */
