@@ -1,4 +1,4 @@
-// 0145: a braid waiting for its PM's go is not Working. `braid queue` opens, replaces, lists and lifts a queued record on
+// 0145: a braid waiting for its PM's go is not Working. `braid wait <n> --for pm` (0162/B; `braid queue <n> … --for pm` before) opens, replaces, lists and lifts a queued record on
 // braid-requests; an older reader takes it for a timed wait (no user need, no reminder); the board puts a started braid with
 // nothing running that waits on purpose in the Queued lane (the PM's eight cases), never stalls or nudges it, reminds the PM
 // once past its until time, and its programme counts it apart from running and held.
@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const Queue: any = await load("../../dist/commands/queue.js");
+const Wait: any = await load("../../dist/commands/waitfor.js");
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const model: any = await load("../../dist/board/model.js");
@@ -19,35 +19,35 @@ const CO = "c0001111-aaaa-4bbb-8ccc-333333333333";
 const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
 const T0 = new Date("2026-12-07T10:00:00.000Z");
 const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
-const queue = (root: string, args: string[], now = T0): string => Queue.queueCommand(root, args, { now: () => now, env: {} });
+const queue = (root: string, args: string[], now = T0): string => Wait.waitForCommand(root, args, { now: () => now, env: {} });
 const open = (root: string) => Rec.loadRequests(root).filter((r: any) => Rec.isQueued(r));
 
-test("braid queue opens a queued record for the PM's go, replacing the braid's open queue and its own timed wait; braid queue lists it", () => {
+test("braid wait --for pm opens a queued record for the PM's go, replacing the braid's open queue and its own timed wait; braid wait lists it", () => {
   const w = world();
   const timed = Cmd.askCommand(w.root, ["0001/A", "idle until the PM's go", "--to", "self", "--done-when", "time:2026-12-07T18:00:00Z", "--thread", CO], { now: () => T0 });
   const first = queue(w.root, ["1", "the PM's go for strand 0001/A when a slot frees", "--for", "pm", "--until", "2026-12-08T18:00:00Z", "--thread", CO]);
-  assert.match(first, /^Queued 0001 for the PM's go until 2026-12-08 18:00Z \([a-z]+-[a-z]+-\w+\)\.\nReplaced [a-z]+-[a-z]+-\w+\.\n/, "the timed wait on its strand is replaced");
+  assert.match(first, /^0001 waits for the PM's go until 2026-12-08 18:00Z \([a-z]+-[a-z]+-\w+\)\.\nReplaced [a-z]+-[a-z]+-\w+\.\n/, "the timed wait on its strand is replaced");
   assert.match(timed, /timed wait opened/);
   const [r] = open(w.root);
   assert.deepEqual([r.id, r.to, r.doneWhen, r.queue, r.thread, r.text], ["0001", "self", "time:2026-12-08T18:00:00.000Z", { for: "pm", until: "2026-12-08T18:00:00.000Z" }, CO, "the PM's go for strand 0001/A when a slot frees"]);
   assert.equal(Rec.loadRequests(w.root).length, 1, "the timed wait is withdrawn");
   const second = queue(w.root, ["1", "the PM's go at the build slot", "--for", "pm", "--thread", CO], at(5));
-  assert.match(second, /^Queued 0001 for the PM's go \(\S+\)\.\nReplaced \S+\./);
+  assert.match(second, /^0001 waits for the PM's go \(\S+\)\.\nReplaced \S+\./);
   assert.equal(open(w.root).length, 1, "one open queue per braid");
   assert.deepEqual([open(w.root)[0].queue, open(w.root)[0].doneWhen], [{ for: "pm", until: null }, "queued"]);
   const list = queue(w.root, [], at(65));
-  assert.match(list, /^Braid +Reason +Since +Until +Thread +Waits for\n0001 +PM's go +2026-12-07 10:05Z \(1h\) +- +\S+ +the PM's go at the build slot\n1 queued for the PM's go\.\n$/);
+  assert.match(list, new RegExp(`^Item +Waits on +Since +Until +Thread +What\n0001 +the PM's go +2026-12-07 10:05Z \\(1h\\) +- +${CO} +the PM's go at the build slot\n1 waiting, 1 for the PM's go\\.\n$`), "the whole thread id");
   assert.match(Cmd.requestsCommand(w.root, [], { gh: w.opts.gh, now: () => at(65) }), /queued for the PM's go {2}the PM's go at the build slot/);
 });
 
-test("braid queue --lift closes it (by the PM or the coordinator); a lift with nothing open changes nothing; refusals open nothing", () => {
+test("braid wait --lift closes it (by the PM or the coordinator); a lift with nothing open changes nothing; refusals open nothing", () => {
   const w = world();
   queue(w.root, ["1", "the PM's go", "--for", "pm", "--until", "2h", "--thread", CO]);
-  assert.match(queue(w.root, ["1", "--lift", "--by", "pm"], at(10)), /^Lifted the queue of 0001 \(by the PM\): \S+\.\n/);
+  assert.match(queue(w.root, ["1", "--lift", "--by", "pm"], at(10)), /^Lifted the wait of 0001 for the PM's go \(by the PM\): \S+\.\n/);
   const r = Rec.loadRecord(w.root).requests.find((x: any) => Rec.isQueued(x));
   assert.deepEqual([r.state, r.events.at(-1).by, r.events.at(-1).text], ["met", "pm", "lifted by the PM"]);
-  assert.equal(queue(w.root, ["1", "--lift"]), "0001 has no open queue; nothing changed\n");
-  assert.throws(() => queue(w.root, ["1", "words", "--thread", CO]), /--for pm/);
+  assert.equal(queue(w.root, ["1", "--lift"]), "0001 has no open wait for the PM's go; nothing changed\n");
+  assert.throws(() => queue(w.root, ["1", "words", "--thread", CO]), /usage: braid wait/);
   assert.throws(() => queue(w.root, ["1/A", "words", "--for", "pm", "--thread", CO]), /a braid number, not a strand/);
   assert.throws(() => queue(w.root, ["1", "words", "--for", "pm", "--until", "2026-12-01T09:00:00Z", "--thread", CO]), /--until is a time still to come/);
   assert.throws(() => queue(w.root, ["1", "words", "--for", "pm"]), /needs --thread/);

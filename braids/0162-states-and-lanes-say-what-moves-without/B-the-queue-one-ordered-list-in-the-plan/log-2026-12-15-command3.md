@@ -1,0 +1,3 @@
+## 2026-12-15 19:29Z
+
+Decided: (architecture) The PM keeps pm/<slug> checked out in its own worktree (braid-pm SKILL), and writeBranch refuses to move a checked-out branch. Options: commit in the PM's worktree (a second writer in its checkout), move the branch under it (leaves its worktree showing staged reversals), or write on origin/pm/<slug> only and leave the local branch alone. Chose the last: the queue writer commits on the remote tip, pushes, moves only the tracking ref; offline it refuses. The plan readers take the newer of pm/<slug> and origin/pm/<slug> by commit time, and the PM pulls before its next plan edit (proposed for 0162/F). Reversible: one option of writeBranch.

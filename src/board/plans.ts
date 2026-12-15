@@ -1,6 +1,6 @@
 // The programmes of a project: each `pm/<slug>` branch's plan file, read the way the braid branches are (one
 // `git for-each-ref`, then one `git cat-file --batch`). A local branch wins over `origin/pm/<slug>`: the PM works in
-// a worktree of this repository, so the local ref is the newest. Nothing here fails the board: a plan that can't be
+// a worktree of this repository, so the local ref is the newest; unless the remote is ahead of it, as after a queue change (0162/B). Nothing here fails the board: a plan that can't be
 // read or parsed comes back with its reason, and a project with no Git gives no programmes.
 import { catBatch, catBatchSync, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
@@ -41,7 +41,8 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
   if (had?.key === refs.stdout) {
     return [...had.plans];
   }
-  const chosen = chooseRefs(refs.stdout);
+  const found = tipsOf(refs.stdout);
+  const chosen = chooseRefs(found, await aheadAsync(root, found));
   const slugs = [...chosen.keys()].sort();
   if (slugs.length === 0) {
     return [];
@@ -61,19 +62,51 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
 
 const REFS = ["for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/pm/", "refs/remotes/origin/pm/"];
 
-/** Per slug the ref to read: the local `pm/<slug>` over `origin/pm/<slug>`. */
-function chooseRefs(stdout: string): Map<string, string> {
-  const chosen = new Map<string, string>();
-  for (const ref of stdout.split("\n").map((l) => l.split(" ")[0] ?? "").filter((l) => l !== "")) {
+type Tips = { local?: string; remote?: string };
+
+/** Per slug the commits of `pm/<slug>` and `origin/pm/<slug>`. */
+function tipsOf(stdout: string): Map<string, Tips> {
+  const found = new Map<string, Tips>();
+  for (const [ref = "", sha = ""] of stdout.split("\n").map((l) => l.trim().split(" ")).filter((l) => (l[0] ?? "") !== "")) {
     const local = /^refs\/heads\/pm\/(.+)$/.exec(ref)?.[1];
     const remote = /^refs\/remotes\/origin\/pm\/(.+)$/.exec(ref)?.[1];
     const slug = local ?? remote;
-    if (slug === undefined || !SLUG.test(slug) || (remote !== undefined && chosen.has(slug))) {
-      continue;
+    if (slug !== undefined && SLUG.test(slug)) {
+      found.set(slug, { ...found.get(slug), [local !== undefined ? "local" : "remote"]: sha });
     }
-    chosen.set(slug, local !== undefined ? `pm/${slug}` : `origin/pm/${slug}`);
+  }
+  return found;
+}
+
+/**
+ * Per slug the ref to read: the local `pm/<slug>` (the PM's worktree holds it, so it is usually the newest), unless `origin/pm/<slug>`
+ * is ahead of it: a queue change (0162/B) is written on the remote only while the PM's worktree has the branch checked out. `ahead`
+ * says whether the remote commit contains the local one; it is asked only when the two differ.
+ */
+function chooseRefs(found: ReadonlyMap<string, Tips>, ahead: ReadonlySet<string>): Map<string, string> {
+  const chosen = new Map<string, string>();
+  for (const [slug, t] of found) {
+    chosen.set(slug, t.local !== undefined && !ahead.has(slug) ? `pm/${slug}` : `origin/pm/${slug}`);
   }
   return chosen;
+}
+
+/** The slugs whose local and remote tips differ, as `[slug, local, remote]`. */
+const differing = (found: ReadonlyMap<string, Tips>): [string, string, string][] =>
+  [...found].flatMap(([slug, t]) => (t.local !== undefined && t.remote !== undefined && t.local !== t.remote ? [[slug, t.local, t.remote] as [string, string, string]] : []));
+
+async function aheadAsync(root: string, found: ReadonlyMap<string, Tips>): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const [slug, l, r] of differing(found)) {
+    if ((await gitAsync(root, ["merge-base", "--is-ancestor", l, r])).status === 0) {
+      out.add(slug);
+    }
+  }
+  return out;
+}
+
+function aheadSync(root: string, found: ReadonlyMap<string, Tips>): Set<string> {
+  return new Set(differing(found).filter(([, l, r]) => gitSync(root, ["merge-base", "--is-ancestor", l, r]).status === 0).map(([slug]) => slug));
 }
 
 /** `readPlans` for the CLI (`braid pause --programme`, `braid start`): the same plans with their sprinters, read synchronously and not cached. */
@@ -86,7 +119,8 @@ function readPlanFilesSync(root: string): PlanRead[] {
   if (refs.status !== 0) {
     return [];
   }
-  const chosen = chooseRefs(refs.stdout);
+  const found = tipsOf(refs.stdout);
+  const chosen = chooseRefs(found, aheadSync(root, found));
   const slugs = [...chosen.keys()].sort();
   if (slugs.length === 0) {
     return [];

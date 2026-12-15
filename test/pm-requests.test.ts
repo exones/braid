@@ -338,7 +338,7 @@ test("braid requests shows the addressee; braid forward hands the request on onc
 test("a hold: no provider or resume time, shown paused with its words, never amber or stalled, resume clears it", () => {
   const root = project();
   const out = pauseCommand(root, ["0001", "--hold", "Please   freeze work", "--thread", PM, "--by", "pm"], { now: NOW });
-  assert.match(out, /^0001 held: Held: “Please freeze work” \(by PM 11111111 at \d\d:\d\d/);
+  assert.match(out, /^0001 held: Held: “Please freeze work” \(by PM 11111111-aaaa-4bbb-8ccc-222222222222 at \d\d:\d\d/);
   const [p] = loadPauses(root).pauses;
   assert.deepEqual([p.reason, p.words, p.provider, p.resumeAt, p.window, p.task, p.by], ["hold", "Please freeze work", null, null, null, null, "pm"]);
   assert.match(pauseCommand(root, ["0001", "--hold", "Please freeze work", "--thread", PM, "--by", "pm"], { now: new Date(NOW.getTime() + 1000) }), /already held, unchanged/);
