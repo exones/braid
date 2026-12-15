@@ -1,0 +1,23 @@
+{
+  "code": "q-vdev",
+  "item": "0165",
+  "kind": "review",
+  "text": "review PR #575 at 259b350",
+  "context": "Project braid (the braid CLI), fast-lane fix 0165, \"A PR number resolves in the item's own repository\". braid launch --role review --pr <n> took a bare PR number as the current repository's, so an item whose PR lived in a second repository got a reviewer task for the wrong PR. PR #575 lets launch, pr wait and facts take a PR URL (used with gh --repo), and refuses a bare number whose PR head is not the item's branch (always in launch; in facts and pr wait with the new --item). Independent review: not blocking. CI green on both platforms at 259b350. Merging it into main is the user's; it unblocks nothing else. Not checked live.",
+  "words": "early blanket",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3Aad8c17d3-e794-47fe-8433-604cc731703b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:575",
+  "pr": 575,
+  "head": "259b350c3efd5686bbb62ee731a682b98de51302",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T17:20:35.474Z",
+      "by": "coordinator"
+    }
+  ]
+}
