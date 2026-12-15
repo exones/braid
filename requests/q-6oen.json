@@ -24,6 +24,25 @@
       "at": "2026-12-15T23:15:00.265Z",
       "by": "pm",
       "text": "PM recommends A (the coordinator merges at 64d392f into the 0162 braid branch, not main): reviewed after one fix round, CI green; skill text follows the plan you approved; the live check comes with 0162's final PR into main."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T23:32:57.177Z",
+      "by": "user",
+      "text": "A: merge now (the coordinator merges at 64d392f into the braid branch). The user, 2026-12-16: \"please advance in free mode and merge\"."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T23:32:57.178Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T23:32:57.178Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
