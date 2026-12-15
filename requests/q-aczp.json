@@ -1,0 +1,21 @@
+{
+  "code": "q-aczp",
+  "item": "0162",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "0162 (States and lanes say what moves without you): hand-off after 0162/B at 989a1ac on the braid branch; 0162/B merged, 0162/D is next; a fresh coordinator session is needed (context over the strand-border limit).",
+  "words": "noisy parrot",
+  "by": "coordinator",
+  "thread": "mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T20:44:23.858Z",
+      "by": "coordinator"
+    }
+  ]
+}
