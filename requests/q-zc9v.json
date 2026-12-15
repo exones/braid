@@ -1,0 +1,26 @@
+{
+  "code": "q-zc9v",
+  "item": "0162",
+  "kind": "plan",
+  "text": "Approve the plan of 0162 (States and lanes say what moves without you), round 3",
+  "context": "braid project, programme pm/autonomous-dev-machine. Braid 0162 (States and lanes say what moves without you), third round, after the user's answer to round-pebble-f9l5.\n\nWhat changed since round-pebble-f9l5:\n- The mid-way wait is one verb, braid wait <n> --for pm | --for <braid> | --until <time>, replacing braid queue <n> --for pm and, for this purpose, braid ask --to <braid> and the timed self-wait; the CI wait becomes braid ci <n>; every old form still works and names the new one (0162/B, now about 800 lines).\n- Dropped: braid drop --undo (back to Backlog) and braid list --dropped (0162/A); the Done lane's filter All / Merged / Dropped, the why on the card and an Undo drop button (0162/E).\n- Proposals 14, 15, 17, 18, 19 and the phone buttons are now recorded as the user's decisions; proposal 16 is replaced.\n- Two new braid Completion boxes (dropped items; wait and ci), and the strands' boxes to match.\n- Nothing is named after the later rename of braid-requests.\n\nStrands unchanged: A statuses, backlog, drop (L); B the queue in the plan file and the wait verbs (L); C holds on braid-requests (L); D board states (M); E board UI with mockups first (M, ui); F skills, merged by the user (L); G docs (S). Preset free with the PM-run exceptions.\nAnswers unblock the planning merge and the first worker (0162/A).",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "cheerful panda",
+  "by": "coordinator",
+  "thread": "mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T16:14:28.487Z",
+      "by": "coordinator"
+    }
+  ]
+}
