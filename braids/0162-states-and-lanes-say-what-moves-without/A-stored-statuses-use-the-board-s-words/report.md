@@ -55,7 +55,9 @@ Needs the user: none
 - check names a brief behind its record: test/stored-statuses.test.ts test 7 (dropped event, stored Planned); CLI smoke.
 - `check` costs 3 git processes, the board's check none: log `Measured:` 2026-12-15; test/process-budget.test.ts and test/board-async.test.ts pass.
 - Readers of finished and of dependencies, the drop guard: test/stored-statuses.test.ts tests 8–10, test/start-clean.test.ts and test/launch.test.ts (the "dropped" tests; both fail without the fix, log `Fixed:` 2026-12-15).
-- Gate: 1312 tests, 1311 pass, 1 environmental failure (log `Found:` 2026-12-15), which passed in CI on ubuntu and windows at f25922f.
+- Worker gate (local, `npm run verify -- -Tests <110 files>` at the fix round): docs gate, typecheck and build passed; 1312 tests, 1311 pass, 513 s.
+- The one local failure, `test/braids.test.ts` "usage errors exit 1": `view 0009` finds a braid 0009 because the fixture `test/fixtures/braids-repo` sits inside this checkout and braid reads this clone's `origin/plan/skills-diet-2`, which holds a braid 0009. It is local only: a CI clone has no `origin/plan/*` branches, and the test passed there (next bullet). Log `Found:` 2026-12-15.
+- CI, the full suite: verify (ubuntu-latest) and verify (windows-latest) passed at f25922f4, run https://github.com/exones/braid/actions/runs/49600023396 (ubuntu 3m25s, windows 21m45s).
 
 ## Assumed or not checked
 
