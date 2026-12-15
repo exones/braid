@@ -6,13 +6,15 @@ import { decidedEntries } from "../braids/decided.js";
 import { catBatchSync } from "../braids/gitio.js";
 import { answeredRows, loadRecord } from "../braids/requests.js";
 import { LOG_FILE } from "../braids/store.js";
-import { UsageError } from "./usage-error.js";
+import { normaliseId, UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
 import { checksProblem, git, must, view, type PrView } from "./done.js";
 import { readMergeGate } from "./mergegate.js";
 import { mainBranch } from "./start.js";
+import { itemBranch, parsePrRef, requireItemPr } from "./pr-ref.js";
 
 const REMOTE = "origin";
+const FACTS_USAGE = "usage: braid facts <pr number or PR URL> [--item <id>]  (--item: a bare number must be that item's PR, else refused)";
 
 const DEPENDENCY = ["*package.json", "*package-lock.json", "*npm-shrinkwrap.json", "*pnpm-lock.yaml", "*yarn.lock", "*bun.lock*", "*requirements*.txt", "*pyproject.toml", "*poetry.lock", "*uv.lock", "*Pipfile*", "*go.mod", "*go.sum", "*Cargo.toml", "*Cargo.lock", "*Gemfile*", "*composer.json", "*composer.lock", "*.csproj", "*packages.lock.json", "*Directory.Packages.props", "*pom.xml", "*build.gradle*"];
 const PROCESS = [".github/workflows", "BRAID.md", "AGENTS.md", "CLAUDE.md", ".agents/skills", "autonomy"];
@@ -82,8 +84,17 @@ interface Gathered {
   readonly facts: Fact[];
 }
 
-function gather(root: string, run: GhRunner, prNumber: number): Gathered {
-  const pr = view(run, root, prNumber);
+function gather(root: string, run: GhRunner, prNumber: number, repo: string | null = null, expect: { id: string; branch: string } | null = null): Gathered {
+  const pr = view(run, root, prNumber, repo);
+  if (repo !== null) {
+    const own = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/.exec(git(root, ["remote", "get-url", REMOTE]).stdout.trim())?.[1];
+    if (own === undefined || own.toLowerCase() !== repo.toLowerCase()) {
+      throw new UsageError(`PR #${pr.number} is in ${repo}, not in this repository (${own ?? "no origin"}); facts reads the PR's branches here, so run it in ${repo}'s checkout`);
+    }
+  }
+  if (expect !== null) {
+    requireItemPr({ number: prNumber, repo }, pr, expect.id, expect.branch);
+  }
   must(root, ["fetch", "-q", REMOTE, `+refs/heads/${pr.baseRefName}:refs/remotes/${REMOTE}/${pr.baseRefName}`, `+refs/heads/${pr.headRefName}:refs/remotes/${REMOTE}/${pr.headRefName}`], "can't fetch the PR's branches");
   const id = keyOfBranch(pr.headRefName);
   const item = id === null ? null : itemAt(root, pr.headRefOid, id);
@@ -110,11 +121,15 @@ export function mergeGateLine(root: string, base: string): string | null {
 }
 
 export async function factsCommand(root: string, args: readonly string[], opts: { gh?: GhRunner } = {}): Promise<string> {
-  const m = args.length === 1 ? /^#?(\d+)$/.exec(args[0] ?? "") : null;
-  if (m === null) {
-    throw new UsageError("usage: braid facts <pr number>");
+  const flagAt = args.indexOf("--item");
+  const itemId = flagAt < 0 ? undefined : args[flagAt + 1];
+  const rest = flagAt < 0 ? args : args.filter((_, i) => i !== flagAt && i !== flagAt + 1);
+  const ref = rest.length === 1 && (flagAt < 0 || itemId !== undefined) ? parsePrRef(rest[0] ?? "") : null;
+  if (ref === null) {
+    throw new UsageError(FACTS_USAGE);
   }
-  const { pr, item, facts } = gather(root, opts.gh ?? runGh, Number(m[1]));
+  const branch = itemId === undefined ? null : { id: normaliseId(itemId), branch: await itemBranch(root, itemId) };
+  const { pr, item, facts } = gather(root, opts.gh ?? runGh, ref.number, ref.repo, branch);
   const head = `PR #${pr.number}: ${pr.baseRefName} <- ${pr.headRefName} at ${pr.headRefOid}${item === null ? " (no braid item found for this branch: no size check)" : ""}`;
   const gate = mergeGateLine(root, pr.baseRefName);
   return `${[head, ...factLines(facts), ...(gate === null ? [] : [gate])].join("\n")}\n`;

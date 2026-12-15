@@ -14,6 +14,7 @@ import { live } from "./braids.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { read, type Sources } from "./coordinate.js";
 import { view } from "./done.js";
+import { itemBranch, parsePrRef, requireItemPr } from "./pr-ref.js";
 import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
@@ -22,7 +23,7 @@ import { startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
 
-const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>] [--focus <text>] [--question <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
+const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
 
 /** The role's key in BRAID.md `models`, its `delegate_task` role, isolation, title role and skill. */
 const ROLES = {
@@ -133,11 +134,13 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       "End your run with `PR <url>, head <sha>, checks <state>`.",
     ].join("\n");
   } else if (role === "review") {
-    const n = Number(/(\d+)\s*$/.exec(need("--pr <n>", str(values, "pr")))?.[1]);
-    if (!Number.isInteger(n) || n <= 0) {
-      throw new UsageError(`--pr needs a PR number; got: ${str(values, "pr") ?? ""}`);
+    const raw = need("--pr <n>", str(values, "pr"));
+    const ref = parsePrRef(raw);
+    if (ref === null) {
+      throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
-    const pr = view(opts.gh ?? runGh, root, n);
+    const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
+    requireItemPr(ref, pr, id, await itemBranch(root, id, opts.src));
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,

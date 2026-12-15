@@ -23,13 +23,13 @@ delivery: epic
 
 ## Completion
 
-- [ ] A review launch with a PR URL in another repository writes a task naming that repository's PR
+- [x] A review launch with a PR URL in another repository writes a task naming that repository's PR
   Proof: a test with a stubbed `gh`.
-- [ ] A bare number whose PR's head isn't the item's branch is refused with the message above, in launch, facts, accept and pr wait
+- [x] A bare number whose PR's head isn't the item's branch is refused with the message above, in launch, facts, accept and pr wait
   Proof: tests per command.
-- [ ] Help text and docs/cli.md describe the URL form
+- [x] Help text and docs/cli.md describe the URL form
   Proof: the diff.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: its summary line in report.md.
-- [ ] report.md written with `## Verified` and `## Assumed or not checked`
+- [x] report.md written with `## Verified` and `## Assumed or not checked`
   Proof: report.md in the PR.
