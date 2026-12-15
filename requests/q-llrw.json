@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-15T11:44:47.808Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T11:45:11.297Z",
+      "by": "pm",
+      "text": "PM live check PASS with gaps (rr3m): both fixes work in the CLI and on the board; verify 1609/1610 (1 skipped). Doc fixes since (docs only, CI green). Merge PR #571 at 84a7633b."
     }
   ]
 }
