@@ -32,9 +32,13 @@ Expected size: about 100 lines in 3 files.
 
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are brought up to date as a whole for what the braid changed
+- [x] Docs from BRAID.md `docs` are brought up to date as a whole for what the braid changed
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Read board.md and D0166.1 against the shipped code; fix what is untrue (stale 0166/C mention, stale screenshots of the old card list and panel); bring README, getting-started, roadmap and decisions up to date; no product code.
