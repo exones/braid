@@ -1,0 +1,11 @@
+{
+  "id": "0162/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T16:20:18.786Z",
+      "thread": "mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4",
+      "branch": "braid/0162/A-stored-statuses-use-the-board-s-words"
+    }
+  ]
+}
