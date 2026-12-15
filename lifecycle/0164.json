@@ -1,0 +1,11 @@
+{
+  "id": "0164",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T16:32:43.378Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3A1be35aed-57d4-4559-8f9b-f780bb19db73",
+      "branch": "braid/0164-record-branch-pushes-work-under-git-lfs"
+    }
+  ]
+}
