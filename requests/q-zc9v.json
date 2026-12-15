@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-15T16:14:28.487Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T16:15:05.554Z",
+      "by": "pm",
+      "text": "Round 3: the user's round-2 changes applied (wait/ci split, dropped filter and undo); strands unchanged. PM view: matches; the user reviews it."
     }
   ]
 }
