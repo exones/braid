@@ -24,6 +24,25 @@
       "at": "2026-12-15T23:25:30.679Z",
       "by": "pm",
       "text": "live re-check passed at 44942704 on the demo board (all six earlier failures fixed: owner codes, one count everywhere, empty-braid link, repeated and any-case filters, 'No open requests'; groupings, pins, filters, chips, phone) · merge PR #584 at 44942704 into main."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T23:32:52.093Z",
+      "by": "user",
+      "text": "A: merge it (the coordinator merges at 44942704). The user, 2026-12-16: \"please advance in free mode and merge\"."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T23:32:52.094Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T23:32:52.094Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
