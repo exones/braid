@@ -1,0 +1,11 @@
+{
+  "id": "0163",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T16:32:39.312Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3Adf92fd89-8245-49eb-a7be-76b50831a1c3",
+      "branch": "braid/0163-braid-log-reads-stdin-and-always-commits"
+    }
+  ]
+}
