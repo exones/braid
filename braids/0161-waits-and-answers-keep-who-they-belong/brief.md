@@ -27,11 +27,11 @@ Fix both so a wait replaces only its own thread's wait, and an answer records wh
 
 ## Completion
 
-- [ ] A self-wait from thread B is not replaced by a self-wait on the same item from thread A; a self-wait from the same thread is still replaced as today.
+- [x] A self-wait from thread B is not replaced by a self-wait on the same item from thread A; a self-wait from the same thread is still replaced as today.
   Proof: tests for both cases, and the output of the two commands in a throwaway repo.
-- [ ] `braid answer --by pm` records the PM as the answerer, and a `--to pm` request answered without `--by` records the PM; a request to the user still records the user.
+- [x] `braid answer --by pm` records the PM as the answerer, and a `--to pm` request answered without `--by` records the PM; a request to the user still records the user.
   Proof: tests, and `braid status`/the board's request view showing the answerer.
-- [ ] Help and docs describe both behaviours.
+- [x] Help and docs describe both behaviours.
   Proof: the diff of help text and docs.
-- [ ] `npm run verify` passes.
+- [x] `npm run verify` passes.
   Proof: its summary line.

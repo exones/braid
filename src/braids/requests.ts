@@ -302,8 +302,8 @@ export const isTimedWait = (r: Pick<Request, "to">): boolean => r.to === SELF;
 /** A queued record (`braid queue`, 0145): the braid waits on purpose for its PM's go. An older braid reads it as a timed wait. */
 export const isQueued = (r: Pick<Request, "to"> & { readonly queue?: Queue | undefined }): r is Pick<Request, "to"> & { readonly queue: Queue } => r.to === SELF && r.queue !== undefined;
 
-/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait (a queued record one too), a review a review. A question replaces nothing. */
-const replaces = (r: Request, next: Pick<Request, "to" | "kind">): boolean => (isWait(next) && r.to === next.to) || (next.kind === "review" && r.kind === "review");
+/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait of the same thread (another thread's stays; a queued record replaces any), a review a review. A question replaces nothing. */
+const replaces = (r: Request, next: Pick<Request, "to" | "kind" | "thread">): boolean => (isWait(next) && r.to === next.to && (!isTimedWait(r) || r.thread === next.thread)) || (next.kind === "review" && r.kind === "review");
 
 /** A queued record replaces its asker's open queued records and timed waits on any item of the braid (0145). */
 const queueReplaces = (r: Request, next: NewRequest): boolean => isQueued(next) && isTimedWait(r) && askerOf(r) === askerOf(next) && r.id.slice(0, 4) === next.id.slice(0, 4);
