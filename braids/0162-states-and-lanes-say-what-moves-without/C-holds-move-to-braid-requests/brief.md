@@ -4,7 +4,7 @@ title: "Holds move to braid-requests"
 status: To Do
 labels: ["kind:story", "tier:L"]
 dependencies: []
-order: 30
+order: 15
 ---
 
 ## Goal
