@@ -4,7 +4,8 @@
 // from before the upgrade still holds; a hold over a limit pause releases back to it; hold text with a local path is refused.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { hostname, userInfo } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
 
@@ -176,7 +177,7 @@ test("hold text naming a local path is refused before anything is written: a Win
     ["1", "see /home/someone/notes.txt first", "--thread", CO],
     ["1", "fine words", "--thread", CO, "--waits-for", "the file /Users/someone/plan.md"],
   ]) {
-    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests: leave out local paths, user and host names; nothing was held/, args[1]);
+    await assert.rejects(Pauses.holdCommand(w.root, args, opts), /would be published on braid-requests and name a local path, user or host name: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held/, args[1]);
   }
   await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "D:\\work\\x is broken" }), /would be published on braid-requests/);
   assert.deepEqual(view(w.root), {});
@@ -192,4 +193,88 @@ test("a dropped braid's hold is over, as a Done one's: the board's Hold refuses 
   const card = (status: string): any => ({ id: "0001", status, lane: "In Progress", running: true, strands: [], thread: CO });
   assert.deepEqual(Holdall.holdAllView([card("Dropped")], new Map(), T3, NOW).braids, []);
   assert.deepEqual(Holdall.holdAllView([card("Working")], new Map(), T3, NOW).braids, ["0001"]);
+});
+
+test("hold text naming this machine's user or host name, a Tailscale name or an IP address is refused, from the CLI and the board's Hold form; other words pass", async () => {
+  const names = ["exon", "DESKTOP-ABC1"];
+  const refused: [string, RegExp][] = [
+    ["ask exon about it", /user or host name/],
+    ["on my laptop desktop-abc1", /user or host name/],
+    ["Tailscale host mybox.tail1234.ts.net is down", /Tailscale name/],
+    ["the server at 10.0.0.12 is down", /IP address/],
+    ["fe80::1 answers no more", /IP address/],
+    ["2001:db8:0:0:0:0:2:1 is down", /IP address/],
+  ];
+  for (const [text, why] of refused) {
+    assert.throws(() => Holds.checkHoldText(".", { words: text, waitsFor: null }, names), why, text);
+    assert.throws(() => Holds.checkHoldText(".", { words: "fine", waitsFor: text }, names), /what the hold waits for would be published/, text);
+  }
+  for (const text of ["exonerate the build", "release 1.2 at 12:30", "the PM's go after 0162/B", "the T3 restart"]) {
+    assert.doesNotThrow(() => Holds.checkHoldText(".", { words: text, waitsFor: null }, names), text);
+  }
+  // This machine's real names, through the commands and the board.
+  const w = world();
+  const me = [userInfo().username, hostname()].filter((n) => n.length >= 3);
+  for (const name of me) {
+    await assert.rejects(Pauses.holdCommand(w.root, ["1", `waiting for ${name} to finish`, "--thread", CO], opts), /name this machine's user or host name/, name);
+  }
+  await assert.rejects(Pauses.holdCommand(w.root, ["1", "fine", "--thread", CO, "--waits-for", "box.tail1234.ts.net back up"], opts), /Tailscale name/);
+  await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "until 192.168.1.20 is back" }), /IP address/);
+  await assert.rejects(Holding.holdAction(w.root, () => NOW)({ braid: "0001", words: "ok", waitsFor: "mybox.tail1234.ts.net" }), /Tailscale name/);
+  assert.deepEqual(view(w.root), {});
+});
+
+/** Commits `text` as `holds/<braid>.json` on braid-requests, as a damaged write or a hand edit would leave it. */
+function damage(root: string, braid: string, text: string): void {
+  const dir = join(root, "..", `damage-${braid}`);
+  git(root, "worktree", "add", "-q", dir, "braid-requests");
+  writeFileSync(join(dir, "holds", `${braid}.json`), text);
+  git(dir, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-am", "damage");
+  git(root, "worktree", "remove", "--force", dir);
+}
+
+test("a damaged hold file reads as held, with the reason, until a release writes it again; a Git failure reading the record is unknown, never no hold", async () => {
+  const w = world();
+  await Pauses.holdCommand(w.root, ["1", "freeze", "--thread", CO], opts);
+  damage(w.root, "0001", "{ not json");
+  const [held] = Store.loadPauses(w.root).pauses;
+  assert.equal(held.reason, "hold");
+  assert.match(held.words, /the hold record holds\/0001\.json on braid-requests can't be read \(not a hold file\); braid release 0001 clears it/);
+  assert.equal(lane(w.root, "Working"), "Held");
+  assert.equal(Holds.pausedOrHeld(w.root, "0001", []), true);
+  assert.match(await Pauses.releaseCommand(w.root, ["1"], opts), /^0001 resumed: cleared /);
+  assert.deepEqual(view(w.root), {});
+  assert.equal(JSON.parse(git(w.root, "show", "braid-requests:holds/0001.json")).events.length, 1, "written again: the release");
+
+  // The record's tip points at an object Git can't read.
+  writeFileSync(join(w.root, ".git", "refs", "heads", "braid-requests"), `${"d".repeat(40)}\n`);
+  git(w.root, "update-ref", "-d", "refs/remotes/origin/braid-requests");
+  const known = Store.knownPauses(w.root);
+  assert.equal(known.pauses, null, "unknown, not no hold");
+  assert.match(known.note, /the holds on braid-requests could not be read/);
+  assert.match(Store.loadPauses(w.root).note, /could not be read/);
+  assert.equal(Holds.pausedOrHeld(w.root, "0001", []), true);
+  assert.throws(() => Pauses.resumeCommand(w.root, ["1"], opts), /hold file is unreadable/);
+});
+
+test("what the board did for a hold belongs to its run: a holder's change keeps it; a release and a new hold from another checkout don't inherit it", async () => {
+  const w = world();
+  const [a, b] = [w.root, w.worker];
+  await Pauses.holdCommand(a, ["1", "freeze", "--thread", CO], opts);
+  const told = { targets: [{ thread: "work-1", kind: "worker", item: "0001/A" }], replies: { sent: NOW.toISOString(), outcome: "paused", answered: 1, total: 1, got: ["work-1"], failed: [], noAnswer: [], reason: null } };
+  Store.patchPauses(a, ["0001"], (p: any) => ({ ...p, ...told }), (p: any) => p.reason === "hold");
+  const record = (root: string) => Store.loadPauses(root).pauses.find((p: any) => p.braid === "0001");
+  assert.deepEqual(record(a).targets, told.targets);
+  // Hold all joins as a second holder (no release between): the same run, what was done stays.
+  assert.deepEqual(Holds.holdAll(a, ["0001"], { ...h("hold everything"), at: NOW }).joined, ["0001"]);
+  assert.deepEqual([record(a).heldAll?.words, record(a).targets], ["hold everything", told.targets]);
+  assert.equal(JSON.parse(git(a, "show", "braid-requests:holds/0001.json")).events.length, 2, "the join is an event of the same run");
+  // Released and held again from the other checkout: a new run, so this machine tells its threads again.
+  await fetch(b);
+  await Pauses.releaseCommand(b, ["1"], opts);
+  await Pauses.releaseCommand(b, ["--all"], opts);
+  await Pauses.holdCommand(b, ["1", "freeze again", "--thread", CO], opts);
+  await fetch(a);
+  const again = record(a);
+  assert.deepEqual([again.words, again.targets, again.replies], ["freeze again", undefined, undefined]);
 });

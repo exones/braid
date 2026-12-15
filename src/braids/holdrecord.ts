@@ -166,84 +166,133 @@ function holderOf(p: Pause): PublicHold | null {
 /** Whether two public holds are the same. */
 export const samePublic = (a: PublicHold | null, b: PublicHold | null): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** The holds a set of branch files say there are now, by braid. */
-function holdsIn(paths: readonly string[], texts: readonly (string | null | undefined)[]): Map<string, PublicHold> {
-  const out = new Map<string, PublicHold>();
+/**
+ * What the record says of the holds now: each braid's hold, the run each belongs to (the time of the first event after the braid's
+ * last release: a release and a new hold start a new run, a change of holder doesn't), and a note when the record could not be read
+ * at all (who is held is then unknown, as for an unreadable `.braid/pauses.json`).
+ */
+export interface HoldsRead {
+  readonly holds: ReadonlyMap<string, PublicHold>;
+  readonly runs: ReadonlyMap<string, string>;
+  readonly note: string | null;
+}
+
+const NONE: HoldsRead = { holds: new Map(), runs: new Map(), note: null };
+
+/** The run a damaged file's stand-in hold belongs to. */
+export const UNREADABLE_RUN = "unreadable";
+
+/**
+ * The stand-in for a hold file that can't be read or parsed (0162/C): the braid reads held, never free to run, with the reason.
+ * `braid release` (or a new hold) writes the file again, which clears it; the damaged text stays in the branch's history.
+ */
+export function unreadableHold(braid: string, why: string): PublicHold {
+  return { words: `the hold record ${holdPath(braid)} on ${REQUESTS.branch} can't be read (${why}); braid release ${braid} clears it`, by: "coordinator", thread: "", at: "1970-01-01T00:00:00.000Z" };
+}
+
+/** The run of a hold file: the time of the first event after its last release; null when it holds nothing now. */
+function runOf(f: HoldFile): string | null {
+  const last = f.events.findLastIndex((e) => e.hold === null);
+  return f.events[last + 1]?.at ?? null;
+}
+
+/** The holds a set of branch files say there are now, by braid; a file that can't be read or parsed holds its braid. */
+function holdsIn(paths: readonly string[], texts: readonly (string | null | undefined)[]): HoldsRead {
+  const holds = new Map<string, PublicHold>();
+  const runs = new Map<string, string>();
   paths.forEach((path, i) => {
+    const braid = /^holds\/(\d{4})\.json$/.exec(path)?.[1];
+    if (braid === undefined) {
+      return;
+    }
     const text = texts[i];
     const f = text == null ? null : parseHoldFile(path, text);
+    if (f === null) {
+      holds.set(braid, unreadableHold(braid, text == null ? "Git could not give it" : "not a hold file"));
+      runs.set(braid, UNREADABLE_RUN);
+      return;
+    }
     const h = holdNow(f);
-    if (f !== null && h !== null) {
-      out.set(f.braid, h);
+    const run = runOf(f);
+    if (h !== null && run !== null) {
+      holds.set(braid, h);
+      runs.set(braid, run);
     }
   });
-  return out;
+  return { holds, runs, note: null };
 }
 
 const isHoldPath = (path: string): boolean => path.startsWith(`${HOLDS_FOLDER}/`);
 
+/** A Git failure reading the record: none when this is no repository (no record), else unknown with why. */
+function failed(error: unknown): HoldsRead {
+  const message = error instanceof Error ? error.message : String(error);
+  return /not a git repository/i.test(message) ? NONE : { ...NONE, note: `the holds on ${REQUESTS.branch} could not be read: ${message.split(/\r?\n/)[0] ?? ""}` };
+}
+
 /** The last holds read per root, with the tips they were read at; `primed`: read by the running board, trusted without asking Git again. */
-const cache = new Map<string, { key: string; map: ReadonlyMap<string, PublicHold>; primed: boolean }>();
+const cache = new Map<string, { key: string; read: HoldsRead; primed: boolean }>();
 
 /**
  * Every braid's hold now, from the local refs of `braid-requests` (no fetch: `braid` commands and the board fetch the record as
- * they do for requests). Not a repository, or no record branch: none. In the running board, the holds its refresh read
- * (`primeHolds`), so a tick's many reads start no process.
+ * they do for requests). Not a repository, or no record branch: none; a Git failure: a note (unknown, never "no hold"). In the
+ * running board, the holds its refresh read (`primeHolds`), so a tick's many reads start no process.
  */
-export function loadPublicHolds(root: string): ReadonlyMap<string, PublicHold> {
+export function loadPublicHolds(root: string): HoldsRead {
   const cached = cache.get(root);
   if (cached?.primed === true) {
-    return cached.map;
+    return cached.read;
   }
-  let at: ReturnType<typeof tips>;
   try {
-    at = tips(root, REQUESTS);
-  } catch {
-    return new Map();
+    const at = tips(root, REQUESTS);
+    const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+    if (cached !== undefined && cached.key === key) {
+      return cached.read;
+    }
+    const files = [...currentFiles(root, REQUESTS, at)].filter(([path]) => isHoldPath(path));
+    const read = holdsIn(
+      files.map(([path]) => path),
+      readBlobs(root, files.map(([, blob]) => blob)),
+    );
+    cache.set(root, { key, read, primed: false });
+    return read;
+  } catch (error) {
+    return failed(error);
   }
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
-  if (cached !== undefined && cached.key === key) {
-    return cached.map;
-  }
-  const files = [...currentFiles(root, REQUESTS, at)].filter(([path]) => isHoldPath(path));
-  const map = holdsIn(
-    files.map(([path]) => path),
-    readBlobs(root, files.map(([, blob]) => blob)),
-  );
-  cache.set(root, { key, map, primed: false });
-  return map;
 }
 
 /**
  * The running board's read of the holds (each refresh and action, without blocking the process): `loadPublicHolds` answers from it
- * until the next one. A root that is no repository is left unprimed.
+ * until the next one. A root that is no repository is left unprimed; a Git failure is kept as the note.
  */
 export async function primeHolds(root: string): Promise<void> {
-  let at: Awaited<ReturnType<typeof tipsAsync>>;
   try {
-    at = await tipsAsync(root, REQUESTS);
-  } catch {
-    return;
+    const at = await tipsAsync(root, REQUESTS);
+    const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
+    const cached = cache.get(root);
+    if (cached !== undefined && cached.key === key && cached.read.note === null) {
+      cache.set(root, { ...cached, primed: true });
+      return;
+    }
+    const files = [...(await currentFilesAsync(root, REQUESTS, at))].filter(([path]) => isHoldPath(path));
+    const texts = await catBatch(root, files.map(([, blob]) => blob));
+    cache.set(root, { key, read: holdsIn(files.map(([path]) => path), texts), primed: true });
+  } catch (error) {
+    const read = failed(error);
+    if (read.note !== null) {
+      cache.set(root, { key: "", read, primed: true });
+    }
   }
-  const key = `${at.local ?? "-"} ${at.remote ?? "-"}`;
-  const cached = cache.get(root);
-  if (cached !== undefined && cached.key === key) {
-    cache.set(root, { ...cached, primed: true });
-    return;
-  }
-  const files = [...(await currentFilesAsync(root, REQUESTS, at))].filter(([path]) => isHoldPath(path));
-  const texts = await catBatch(root, files.map(([, blob]) => blob));
-  cache.set(root, { key, map: holdsIn(files.map(([path]) => path), texts), primed: true });
 }
 
 /** After this process wrote the holds: what it now knows they are (a primed board reads them at once; others read Git again). */
-export function noteHolds(root: string, map: ReadonlyMap<string, PublicHold>): void {
+export function noteHolds(root: string, read: HoldsRead): void {
   const cached = cache.get(root);
-  cache.set(root, { key: "", map, primed: cached?.primed === true });
+  cache.set(root, { key: "", read, primed: cached?.primed === true });
 }
 
 /** The holds a write's view of the branch says there are now (the branch as fetched). */
-export function viewHolds(view: BranchView): Map<string, PublicHold> {
+export function viewHolds(view: BranchView): HoldsRead {
   const paths = view.paths().filter(isHoldPath);
   return holdsIn(paths, view.readMany(paths));
 }
@@ -255,7 +304,8 @@ export function holdChanges(view: BranchView, changes: ReadonlyMap<string, Publi
     const path = holdPath(braid);
     const text = view.read(path);
     const old = text === null ? null : parseHoldFile(path, text);
-    if (samePublic(holdNow(old), hold)) {
+    // A file that can't be parsed is written again whatever the change (its stand-in hold is no hold of the file's).
+    if ((text === null || old !== null) && samePublic(holdNow(old), hold)) {
       continue;
     }
     files.set(path, serialiseHoldFile({ braid, events: [...(old?.events ?? []), { at, hold }] }));

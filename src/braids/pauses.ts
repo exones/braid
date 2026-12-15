@@ -10,7 +10,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lockedBranch, writeBranchUnlocked } from "./gitbranch.js";
-import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, type PublicHold } from "./holdrecord.js";
+import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, type HoldsRead, type PublicHold } from "./holdrecord.js";
 import { locked, mainCheckout, REQUESTS } from "./requests.js";
 import { LockError } from "./state.js";
 
@@ -265,12 +265,16 @@ export class PausesError extends LockError {
 
 // ---- The view (0162/C): the public holds, this machine's delivery state for them, and `.braid/pauses.json`.
 
-/** `.braid/hold-delivery.json`: what the board did for each braid's hold on this machine (its targets, replies, stop and live list). */
+/**
+ * `.braid/hold-delivery.json`: what the board did for each braid's hold on this machine (its targets, replies, stop and live list),
+ * with the run of the hold it was done for (`run`, src/braids/holdrecord.ts). A hold released and held again (from any checkout)
+ * is a new run: what was done for the old one no longer reads, so its targets, replies and stop are never inherited.
+ */
 export function deliveryFile(root: string): string {
   return join(mainCheckout(root), ".braid", "hold-delivery.json");
 }
 
-type Delivery = Readonly<Record<string, Partial<Pause>>>;
+type Delivery = Readonly<Record<string, Partial<Pause> & { readonly run?: string }>>;
 
 /** The delivery file; missing or damaged reads as none (it is only what the board did, and the board redoes what is missing). */
 function readDelivery(root: string): Delivery {
@@ -296,8 +300,19 @@ function unmarked(p: Pause): Pause {
   return rest.heldAll === undefined ? rest : { ...rest, heldAll: unmarked(rest.heldAll) };
 }
 
-/** The view: one record per braid. A public hold carries this machine's delivery state and the braid's limit record under it. */
-function compose(local: readonly Pause[], delivery: Delivery, pub: ReadonlyMap<string, PublicHold>): Pause[] {
+/** This machine's delivery state for a braid's hold, when it was done for the hold's run now. */
+function deliveryFor(delivery: Delivery, read: HoldsRead, braid: string): Partial<Pause> {
+  const d = delivery[braid];
+  if (d === undefined || d.run === undefined || d.run !== read.runs.get(braid)) {
+    return {};
+  }
+  const { run: _run, ...rest } = d;
+  return rest;
+}
+
+/** The view: one record per braid. A public hold carries this machine's delivery state for its run and the braid's limit record under it. */
+function compose(local: readonly Pause[], delivery: Delivery, read: HoldsRead): Pause[] {
+  const pub = read.holds;
   const out: Pause[] = [];
   for (const p of local) {
     const h = pub.get(p.braid);
@@ -307,11 +322,11 @@ function compose(local: readonly Pause[], delivery: Delivery, pub: ReadonlyMap<s
     }
     // A public hold wins over a local record of the braid; a limit pause (or one an older hold kept) stays under it.
     const limit = reasonOf(p) === "limit" ? p : p.limit;
-    out.push({ ...pauseOfPublic(p.braid, h), ...(delivery[p.braid] ?? {}), ...(limit === undefined ? {} : { limit }) });
+    out.push({ ...pauseOfPublic(p.braid, h), ...deliveryFor(delivery, read, p.braid), ...(limit === undefined ? {} : { limit }) });
   }
   for (const [braid, h] of pub) {
     if (!local.some((p) => p.braid === braid)) {
-      out.push({ ...pauseOfPublic(braid, h), ...(delivery[braid] ?? {}) });
+      out.push({ ...pauseOfPublic(braid, h), ...deliveryFor(delivery, read, braid) });
     }
   }
   return out;
@@ -319,14 +334,17 @@ function compose(local: readonly Pause[], delivery: Delivery, pub: ReadonlyMap<s
 
 interface Parts {
   readonly local: Pause[];
-  readonly delivery: Record<string, Partial<Pause>>;
+  readonly delivery: Record<string, Partial<Pause> & { readonly run?: string }>;
   readonly pub: Map<string, PublicHold>;
 }
 
-/** The view split again: limit records and older holds to the file, public holds to the branch, their delivery state to its file. */
-function decompose(list: readonly Pause[]): Parts {
+/**
+ * The view split again: limit records and older holds to the file, public holds to the branch, their delivery state to its file,
+ * stamped with the run each hold has after the write (`runAfter`).
+ */
+function decompose(list: readonly Pause[], runAfter: (braid: string) => string | undefined = () => undefined): Parts {
   const local: Pause[] = [];
-  const delivery: Record<string, Partial<Pause>> = {};
+  const delivery: Record<string, Partial<Pause> & { readonly run?: string }> = {};
   const pub = new Map<string, PublicHold>();
   for (const p of list) {
     const h = publicOf(p);
@@ -339,8 +357,9 @@ function decompose(list: readonly Pause[]): Parts {
       local.push(unmarked(p.limit));
     }
     const d = deliveryOf(p);
-    if (Object.keys(d).length > 0) {
-      delivery[p.braid] = d;
+    const run = runAfter(p.braid);
+    if (Object.keys(d).length > 0 && run !== undefined) {
+      delivery[p.braid] = { ...d, run };
     }
   }
   return { local, delivery, pub };
@@ -373,14 +392,14 @@ function writeLocal(root: string, parts: Parts, local: readonly Pause[], deliver
   }
 }
 
-/** The public holds as read from the local refs; none when the record can't be read (not a repository). */
-function publicHolds(root: string): ReadonlyMap<string, PublicHold> {
-  try {
-    return loadPublicHolds(root);
-  } catch {
-    return new Map();
-  }
-}
+/** The public holds as read from the local refs (a Git failure is a note, never "no hold"). */
+const publicHolds = (root: string): HoldsRead => loadPublicHolds(root);
+
+/** The runs after a write: a hold that was there keeps its run; a new one starts its run at the write (`at`). */
+const runsAfter =
+  (before: HoldsRead, after: ReadonlyMap<string, PublicHold>, at: string | null) =>
+  (braid: string): string | undefined =>
+    !after.has(braid) ? undefined : before.holds.has(braid) ? before.runs.get(braid) : (at ?? undefined);
 
 let warnings: string[] = [];
 
@@ -411,15 +430,18 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
         return { done: true, out: unreadable(note) };
       }
       const pub = publicHolds(root);
+      if (pub.note !== null) {
+        return { done: true, out: unreadable(pub.note) };
+      }
       const delivery = readDelivery(root);
       const r = change(compose(local, delivery, pub));
       if (r.next === null) {
         return { done: true, out: r.out };
       }
-      const parts = decompose(r.next);
-      if (pubChanges(pub, parts.pub).size > 0) {
+      if (pubChanges(pub.holds, decompose(r.next).pub).size > 0) {
         return { done: false };
       }
+      const parts = decompose(r.next, runsAfter(pub, decompose(r.next).pub, null));
       writeLocal(root, parts, local, delivery);
       return { done: true, out: r.out };
     },
@@ -447,13 +469,18 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
             result = { out: r.out, write: null };
             return { files: new Map(), message: "" };
           }
-          const parts = decompose(r.next);
-          const changes = pubChanges(pub, parts.pub);
+          const after = decompose(r.next).pub;
+          const changes = pubChanges(pub.holds, after);
+          const parts = decompose(r.next, runsAfter(pub, after, at));
+          const runs = new Map([...after.keys()].flatMap((braid) => {
+            const run = runsAfter(pub, after, at)(braid);
+            return run === undefined ? [] : [[braid, run] as const];
+          }));
           result = {
             out: r.out,
             write: () => {
               writeLocal(root, parts, local, delivery);
-              noteHolds(root, parts.pub);
+              noteHolds(root, { holds: parts.pub, runs, note: null });
             },
           };
           const braids = [...changes].map(([braid, h]) => `${braid} ${h === null ? "released" : "held"}`).join(", ");
@@ -479,7 +506,8 @@ function readView(root: string, lock: boolean): PausesRead {
   const file = pausesFile(root);
   const read = (): PausesRead => {
     const { pauses, note } = readPausesFile(file);
-    return { pauses: compose(pauses, readDelivery(root), publicHolds(root)), note };
+    const pub = publicHolds(root);
+    return { pauses: compose(pauses, readDelivery(root), pub), note: note ?? pub.note };
   };
   return lock ? locked(file, read, "the pauses store") : read();
 }
