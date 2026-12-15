@@ -208,3 +208,37 @@ export function groupQuestions<T extends Groupable>(questions: readonly T[], by:
   });
   return { pinned, groups };
 }
+
+/** One kind's share of a card's open requests: the act word and how many. */
+export interface KindCount {
+  readonly act: string;
+  readonly count: number;
+}
+
+/**
+ * The count chip's numbers (0166/B, 0166/C): the open requests by their act, in `KIND_ORDER` (decide, do, merge, FYI), kinds with
+ * none left out. An act the board doesn't know counts after them, so the parts always add up to the total.
+ */
+export function countByKind(acts: readonly (string | undefined)[]): KindCount[] {
+  const known: readonly string[] = KIND_ORDER;
+  const other = [...new Set(acts.filter((a): a is string => a !== undefined && !known.includes(a)))].sort();
+  return [...known, ...other].flatMap((act) => {
+    const count = acts.filter((a) => a === act).length;
+    return count === 0 ? [] : [{ act, count }];
+  });
+}
+
+/**
+ * The requests a count chip stands for: the board's open requests of one programme (`<project>/<slug>`) or braid
+ * (`<project>/<number>`), picked exactly as the panel's `?qprogramme=` and `?qbraid=` filters pick them, so the chip and the
+ * filtered panel always agree (FYIs, a finished programme's requests and a braid's own included).
+ */
+export function ownerQuestions<T extends Groupable>(questions: readonly T[], owner: { readonly programme: string } | { readonly braid: string }): T[] {
+  return filterQuestions(questions, "programme" in owner ? { ...NO_FILTER, programmes: [owner.programme] } : { ...NO_FILTER, braids: [owner.braid] });
+}
+
+/** The chip's words: `❓ 3 · 2 decide · 1 do`; "" when there is none. */
+export function chipText(acts: readonly (string | undefined)[]): string {
+  const kinds = countByKind(acts);
+  return kinds.length === 0 ? "" : `❓ ${kinds.reduce((n, k) => n + k.count, 0)} · ${kinds.map((k) => `${k.count} ${k.act}`).join(" · ")}`;
+}

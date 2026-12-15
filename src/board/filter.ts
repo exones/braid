@@ -130,3 +130,20 @@ export function questionViewSearch(search: string, view: QuestionView): string {
   const text = params.toString().replaceAll("%2F", "/").replaceAll("%2C", ",");
   return text === "" ? "" : `?${text}`;
 }
+
+/**
+ * The address a count chip opens (0166/B, 0166/C): the Questions panel filtered to one programme (`<project>/<slug>`) or one
+ * braid (`<project>/<number>`). Any other filter is dropped, the chosen grouping and the other parameters stay.
+ */
+export function ownerChipSearch(search: string, owner: { readonly programme: string } | { readonly braid: string }): string {
+  const by = parseQuestionView(search, { projects: [], programmes: [], braids: [] }).by;
+  const filter = "programme" in owner ? { ...NO_FILTER, programmes: [owner.programme] } : { ...NO_FILTER, braids: [owner.braid] };
+  return questionViewSearch(search, { by, filter });
+}
+
+/** Whether the address's view is filtered to this programme or braid: the chip's on state, whatever else is filtered. */
+export function viewHasOwner(search: string, owner: { readonly programme: string } | { readonly braid: string }): boolean {
+  const key = "programme" in owner ? owner.programme : owner.braid;
+  const f = parseQuestionView(search, { projects: [], programmes: [key], braids: [key] }).filter;
+  return ("programme" in owner ? f.programmes : f.braids).includes(key);
+}
