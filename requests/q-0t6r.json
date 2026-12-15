@@ -12,7 +12,7 @@
   "doneWhen": "pr:570",
   "pr": 570,
   "head": "7693b9d7af1dfff7f858ab22f86bc2dce32e764b",
-  "eta": null,
+  "eta": "2026-12-15T05:29:44.065Z",
   "events": [
     {
       "event": "opened",
@@ -24,6 +24,13 @@
       "at": "2026-12-15T03:29:37.596Z",
       "by": "board",
       "text": "sent to the PM"
+    },
+    {
+      "event": "eta",
+      "at": "2026-12-15T03:29:44.065Z",
+      "by": "pm",
+      "text": "2026-12-15T05:29:44.065Z",
+      "reason": "live check of PR #570 running, then the user merges"
     }
   ]
 }
