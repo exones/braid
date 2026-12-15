@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "0163-0165, 0167 merged · 2 running (0162 D, 0166 E fix) · 0 queued · rest held"
+digest: "0163-0167 and 0166 merged · 1 running (0162: E, then H, G) · P70 next · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -79,7 +79,7 @@ rows:
   - P66 | 0152 | braid read commands answer in under a second | done
   - P67 | 0159 | braid clean never removes what it shouldn't, and is fast in a big project | done
   - P68 | 0162 | Item states the user can read at a glance | running
-  - P69 | 0166 | Compact requests and a grouped Questions panel | running
+  - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | - | Braid cards: the request count chip | planned
 ---
 # PM plan: Autonomous dev machine
@@ -400,6 +400,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-16 — 0166 live re-check PASS at 44942704; handover brave-spoon-4rxg forwarded to the user: merge #584 into main.
 - 2026-12-16 — The user: "please advance in free mode and merge". Relayed: merge #584 (0166 final, into main) and #587 (0162/F skills, into the braid branch). PM reading of "free mode" for the running work: strands into braid branches (skills included) merge under the preset without the user; stories and final PRs into main still get the PM's live check, and the PM has them merged once it passes, reporting in the digest. The user can take it back at any time.
 - 2026-12-16 — 0162/F merged into its braid branch (#587, 64d392f) on the user's word. 0162/E PR #588 at 2c04643: re-check clean, CI pending; then 0162/H.
+- 2026-12-16 — 0166 merged into main (#584, bd9f30f) on the user's word and cleaned; installed braid from main bd9f30f (no skills change; board on 7800); main CI on bd9f30f running (2d3f764 green). P69 done; P70 waits for 0162 in main. 0162 merges main before its final PR.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
 - 2026-12-15 — 0162/B merged into the braid branch (#580, b21ca7e): the plan's queue: list; its writer commits to origin/pm/<slug> only (D0162.3), so the PM pulls before each plan edit (as it does). Older CLIs refuse a plan with queue:, so install the new CLI everywhere before a queue is written. 0162 coordinator reset (hand-off 2140Z-after-B), fresh session sent; next 0162/D. Leftovers ivi8, p67w.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
