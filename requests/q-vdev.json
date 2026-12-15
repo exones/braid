@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-15T17:20:35.474Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T17:30:00.658Z",
+      "by": "pm",
+      "text": "live check passed at 259b350c (matching number accepted, another item's number refused with nothing written, another repository's PR URL used as given) · merge PR #575 at 259b350c. Two small leftovers noted (same-repository URL skips the item check; doubled 'braid' in one error)."
     }
   ]
 }
