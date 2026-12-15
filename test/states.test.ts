@@ -97,6 +97,16 @@ test("a dropped strand is no done work: the braid's done and total leave it out"
   assert.deepEqual([c.done, c.total, c.strands.map((s: any) => s.lane), c.strands[1].dropped !== null], [1, 2, ["Done", "Done", "In Progress"], true]);
 });
 
+test("a braid stored Planned whose only done strand is Dropped has not started: Not started, or Queued in the line, or held from Queued", () => {
+  const b = braid("0001", "Planned", ["Dropped", "Planned"]);
+  assert.equal(card(b).lane, "To Do");
+  const line = sig({ plans: [plan(["0001"])] });
+  assert.deepEqual([card(b, gh(), t3(), line).lane, card(b, gh(), t3(), line).queue.place], ["Queued", 1]);
+  const held = card(b, gh(), t3(), { ...line, pauses: new Map([["0001", hold("0001")]]) });
+  assert.deepEqual([held.lane, held.heldFrom], ["Held", "Queued"]);
+  assert.equal(card(braid("0001", "Planned", ["Done", "Planned"])).lane, "In Progress", "a strand really Done still starts it");
+});
+
 test("hold or limit on Queued or Working is Held and release gives it back where it was", () => {
   const line = sig({ plans: [plan(["0001"])] });
   const queued = card(braid("0001", "Planned"), gh(), t3(), line);

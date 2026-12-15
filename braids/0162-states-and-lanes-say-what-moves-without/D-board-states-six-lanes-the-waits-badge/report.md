@@ -12,6 +12,7 @@
 
 ## Validation
 
+- Review round: a Dropped strand no longer counts as started (`braidLane`, `heldFromOf`); new test in `states.test.ts`; gate on the touched tests re-run.
 - Gate: `npm run verify -- -Tests <79 candidate files + test/states.test.ts>`: docs gate, typecheck, build, 1011 tests, 0 fail, 4 min 49 s.
 - New `test/states.test.ts` (8 tests: each transition, queue/unqueue, start/question/handover/answer, merge/drop, dropped strand, hold/limit/release, a today's-format 0145 record read as the badge, one test per reader on a held Queued braid). New kmi7/n6ai test in `programmes.test.ts`; the kmi7 test fails without the fix.
 - Updated: the 0145 tests in `queue.test.ts` (now the badge) and about 30 other tests for lane names.
@@ -48,5 +49,5 @@
 - not checked: the full suite and the Pester suites (CI).
 - inferred: other repositories' plan files hold only old row words that read as decided.
 
-For later items: 0162/E: split Not started into Planned and Backlog sections, a Done filter, a Held tooltip for the live board, `holdOnCard` for Queued, the web strings `p.queued`/`waiting`, `demoPlans` row words, the README image; 0162/F: skills and `scripts/make-braid-fixture.mjs` words.
+For later items: 0162/E: split Not started into Planned and Backlog sections, a Done filter, a Held tooltip for the live board, `holdOnCard` for Queued, the web strings `p.queued`/`waiting`, `demoPlans` row words, the README image; 0162/E also: `web/src/App.tsx` offers Start only for Not started while `startOf` allows Queued. 0162/F: skills, `plan-format.md` row words (line 30) and `scripts/make-braid-fixture.mjs` words.
 Needs the user: none

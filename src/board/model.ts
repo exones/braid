@@ -938,13 +938,13 @@ export function mergeOf(key: string, gh: Github, sig: Signals, t3: T3 = NO_T3, r
  * strand or own request. When that comes out To Do but the braid has started (stored In Progress, or a strand is Done), it is
  * Working: the work is between strands, or its coordinator wraps up. Every strand Done is no Done braid.
  */
-export function braidLane(word: Status, strands: readonly { readonly lane: Lane }[], own: { readonly lane: Lane } | null): Lane {
+export function braidLane(word: Status, strands: readonly { readonly lane: Lane; readonly dropped?: unknown }[], own: { readonly lane: Lane } | null): Lane {
   const status = statusWord(word) ?? word;
   if (finished(status)) {
     return "Done";
   }
   const lane = laneOfLanes([...strands.map((s) => s.lane).filter((l) => l !== "Done"), ...(own === null ? [] : [own.lane])]);
-  return lane === "To Do" && (status === "Working" || strands.some((s) => s.lane === "Done")) ? "In Progress" : lane;
+  return lane === "To Do" && (status === "Working" || strands.some((s) => s.lane === "Done" && !s.dropped)) ? "In Progress" : lane;
 }
 
 const ACTIVITY: readonly Activity[] = ["agent", "review", "checks"];
@@ -1157,7 +1157,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   return {
     waitsOn,
     queue: slot,
-    heldFrom: lane === "Held" ? heldFromOf(slot, self.status, running || lift !== null || strands.some((s) => s.lane === "Done") || t3.coordinators?.has(braid.number) === true) : null,
+    heldFrom: lane === "Held" ? heldFromOf(slot, self.status, running || lift !== null || strands.some((s) => s.lane === "Done" && s.dropped === null) || t3.coordinators?.has(braid.number) === true) : null,
     heldByLimit: null,
     section: lane === "To Do" ? sectionOf(self.status) : null,
     dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)),
