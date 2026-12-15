@@ -25,13 +25,13 @@ In a repository that uses Git LFS file locking, pushes of braid's record branche
 
 ## Completion
 
-- [ ] Every record-branch push passes `-c lfs.locksverify=false`
+- [x] Every record-branch push passes `-c lfs.locksverify=false`
   Proof: a test that records the git arguments of an inbox write and a request write.
-- [ ] A failed record-branch push says it is local only and why
+- [x] A failed record-branch push says it is local only and why
   Proof: a test with a remote that refuses the push, and its output.
-- [ ] Where git-lfs is installed, a push to a remote with LFS locking configured succeeds for an inbox note
+- [x] Where git-lfs is installed, a push to a remote with LFS locking configured succeeds for an inbox note
   Proof: the commands and output in report.md, or "not run" with the reason under `## Assumed or not checked`.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: its summary line in report.md.
-- [ ] report.md written with `## Verified` and `## Assumed or not checked`
+- [x] report.md written with `## Verified` and `## Assumed or not checked`
   Proof: report.md in the PR.

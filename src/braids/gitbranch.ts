@@ -661,7 +661,8 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       yield* moveLocalG(b, commit, l);
       return { commit, pushed: false, warning: push ? `can't reach ${REMOTE} (${fetched.why}); the ${b.noun} is on the local ${b.branch} branch and the next write pushes it` : null };
     }
-    const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`]);
+    // A record branch holds no LFS files, so LFS's lock verification (which fails in a repository with locking) has nothing to check.
+    const pushed = yield* gitG(["-c", "lfs.locksverify=false", "push", "--porcelain", REMOTE, `${commit}:${local(b)}`]);
     if (pushed.status === 0) {
       yield* movePushedG(b, commit, l);
       return { commit, pushed: true, warning: null };
@@ -670,7 +671,7 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     if (!rejected || attempt >= TRIES) {
       yield* moveLocalG(b, commit, l);
       const why = rejected ? `the push was refused ${TRIES} times` : `the push failed: ${firstLine(pushed.stderr || pushed.stdout)}`;
-      return { commit, pushed: false, warning: `${why}; the ${b.noun} is on the local ${b.branch} branch and the next write pushes it` };
+      return { commit, pushed: false, warning: `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (or push it by hand: git push ${REMOTE} ${b.branch})` };
     }
   }
 }

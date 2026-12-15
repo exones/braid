@@ -239,7 +239,12 @@ test("readers list from the local refs without fetching", () => {
 /** The `git` processes `fn` starts, by subcommand. */
 async function processes(fn: () => unknown): Promise<string[]> {
   const seen: string[] = [];
-  G.spyOnGit((args: string[]) => seen.push(args[0] as string));
+  G.spyOnGit((args: string[]) => {
+    // A leading `-c name=value` is a setting for this one process, not the subcommand (the record push carries lfs.locksverify=false, 0164).
+    const at = args[0] === "-c" ? 2 : 0;
+    seen.push(args[at] as string);
+    if (args[at] === "push") assert.deepEqual(args.slice(0, 2), ["-c", "lfs.locksverify=false"]);
+  });
   try {
     await fn();
   } finally {
