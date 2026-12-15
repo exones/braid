@@ -1,0 +1,11 @@
+{
+  "id": "0161",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T10:09:52.915Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Aa39e3b71-94c1-4fd7-b090-3948216af634%3Adelegate-task%3A9db8c85f-f6e7-4981-93d2-7417af3b8d2c",
+      "branch": "braid/0161-waits-and-answers-keep-who-they-belong"
+    }
+  ]
+}
