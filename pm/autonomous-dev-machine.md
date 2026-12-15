@@ -3,7 +3,7 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 1
+limit: 2
 state: running
 hold: ""
 
@@ -79,6 +79,7 @@ rows:
   - P66 | 0152 | braid read commands answer in under a second | done
   - P67 | 0159 | braid clean never removes what it shouldn't, and is fast in a big project | done
   - P68 | 0162 | Item states the user can read at a glance | running
+  - P69 | - | Compact requests and a grouped Questions panel | planned
 ---
 # PM plan: Autonomous dev machine
 
@@ -198,6 +199,7 @@ Order: the user's priorities, then dependencies and overlap. A row starts when i
 | P66 | **braid read commands answer in under a second.** The user, 2026-12-11: "make the braid CLI faster, like ten times ... something bold as a goal". Every read command under 1 s on Windows, most under 0.3 s, output unchanged, a kept benchmark first. Causes measured: one git process per object (~80 ms each), gh calls one at a time. Outline by the PM; the user reviews the plan. | 0152 | mcp:bcd00eb5-9c9a-4ff8-9406-b02b3f1e67df | after 0151 on src/braids | done |
 | P67 | **braid clean never removes what it shouldn't, and is fast in a big project.** Sweep group A (the user, request crunchy-button-ml2m: A). The clean-safety leftovers (wap4, 9ufl, kw5d, xv4b, qaam, vui4, vwss, u4a8, py2b, 7uiu, hnu4, c562, zdvr, q0iv) and the speed follow-up from 0155 (ushq, ivmg). Brief by the PM. | 0159 | mcp:d3b2fb4e-a39f-410d-8f72-da4545b93b68 | after 0155; overlaps 0158 on cleanup-request.ts | done |
 | P68 | **Item states the user can read at a glance.** The user, 2026-12-15 (idea qeby): parked, held and queued items cannot be told apart now that programmes advance on their own. Agreed state diagram: Backlog → Planned (plan approved) → Queued (go, in order; the only source of auto-advance) → Working (waits are badges) ⇄ Needs You (To Review merged in) → Done; Held from Queued or Working returns where it was; six lanes. The user reviews the plan themselves. Coordinator launched to plan only. | 0162 | mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4 | after 0161 | running |
+| P69 | **Compact requests and a grouped Questions panel.** The user, 2026-12-15 (snowy-mango-qji7, A): programme and braid cards show only a count chip that opens the Questions panel filtered; the panel groups by project, then programme or braid, one line per request expanding on click, escalated and T3 pinned; Group by switch, filter chips, search. Mockups first; the user reviews them. Runs beside 0162 (limit 2 for it); overlaps 0162/D and E on the board, second to main merges main first. | - | mcp:launch:5dd1e30799c5474dd1014cf4e02fda12e6ff25ab777de0ab97f6f16aac67dcda | none | planned |
 
 Not in the programme: 0011 Reports and several agents (the user: "11 is aleady the case with PM, so I'm not sure we need it"); 0035 Delivery into main; T3 Issues (idea 2026-11-22-7zbv). Open with the user: inbox 2026-11-18-lpz8 (the whole ledger on its own branch).
 
@@ -372,6 +374,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-15 — 0164 live re-check PASS at b5f5f4e7; handover brown-cookie-enob forwarded to the user: merge #574 at b5f5f4e7 (not against a real LFS server). Leftover: no-remote warning wording.
 - 2026-12-15 — 0163 round 2 done at cf13e559 (all staged log files of the thread committed together; plus a docs-only third round, which the sprinter judged within the limit as wording only); CI green, review clean; handover humble-cookie-ibpl. PM live re-check launched.
 - 2026-12-15 — 0162/A merged into the braid branch (#576, 9e5fa20): stored statuses Backlog/Planned/Working/Done/Dropped, braid backlog, braid drop. Coordinator moved 0162/C ahead of 0162/B while #574 (0164) waits for the user's merge. Upgrade note for the final PR: older CLIs refuse briefs in the new status words, so install the new CLI everywhere right after 0162 reaches main. Leftover 5cyq.
+- 2026-12-15 20:05Z — The user picked A (recommended set) for the requests UI (snowy-mango-qji7): row P69, run beside 0162 on the user's word ("Parallel story"), limit 2. Coordinator launched to plan; mockups first, the user reviews.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
 - 2026-12-15 18:55Z — The user: "for 163, 164 and 165 you can merge if you think it's all done". The PM merged #574 (0164, aea0d79), #573 (0163, 4f22372), #575 (0165, 51b82c8) after green CI, cleaned all three, installed braid from main 51b82c8 everywhere (no skills change; board back on 7800). 0162: main merged into its branch (976a466); 0162/C in a fix round (#577, privacy check); 0162/B after it.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
