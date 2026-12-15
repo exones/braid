@@ -71,19 +71,19 @@ const started = { id: "0001", events: [{ kind: "started", at: "2026-11-20T09:00:
 test("statusOf: one rule from the record, the PR and the stored status", () => {
   const s = (stored: string, l: object | undefined, pr: object | null) => life.statusOf(stored, l, pr);
   // Old braids: stored In Progress and Done keep their meaning.
-  assert.deepEqual(s("In Progress", undefined, null), { status: "In Progress", accepted: null }, "stored In Progress, no started event");
+  assert.deepEqual(s("In Progress", undefined, null), { status: "Working", accepted: null }, "stored In Progress, no started event");
   assert.deepEqual(s("Done", undefined, null), { status: "Done", accepted: null }, "stored Done, no PR at all (merged long ago, branch deleted)");
   assert.deepEqual(s("Done", undefined, merged()), { status: "Done", accepted: null }, "stored Done and a merged PR");
-  assert.deepEqual(s("Done", undefined, closed), { status: "To Do", accepted: null }, "a closed PR never makes Done");
-  assert.deepEqual(s("Done", undefined, open("c".repeat(40))), { status: "In Progress", accepted: "c".repeat(40) }, "an older CLI's stamp before the merge waits for the merge");
+  assert.deepEqual(s("Done", undefined, closed), { status: "Planned", accepted: null }, "a closed PR never makes Done");
+  assert.deepEqual(s("Done", undefined, open("c".repeat(40))), { status: "Working", accepted: "c".repeat(40) }, "an older CLI's stamp before the merge waits for the merge");
   // New braids: the brief says To Do (or what the worker set); the record and the PR decide.
-  assert.deepEqual(s("To Do", started, null), { status: "In Progress", accepted: null }, "a started event");
+  assert.deepEqual(s("To Do", started, null), { status: "Working", accepted: null }, "a started event");
   assert.deepEqual(s("To Do", undefined, merged()), { status: "Done", accepted: null }, "a merged PR, never accepted");
   assert.deepEqual(s("In Progress", started, merged()), { status: "Done", accepted: null });
   const accepted = { id: "0001", events: [...started.events, { kind: "accepted", at: "2026-11-20T11:00:00Z", head: "b".repeat(40), review: "r", thread: "t" }] };
-  assert.deepEqual(s("In Progress", accepted, open()), { status: "In Progress", accepted: "b".repeat(40) }, "accepted at the open PR's head");
-  assert.deepEqual(s("In Progress", accepted, open("d".repeat(40))), { status: "In Progress", accepted: null }, "the head moved since the acceptance");
-  assert.deepEqual(s("Outline", started, merged()), { status: "Outline", accepted: null }, "Outline stays in the brief");
+  assert.deepEqual(s("In Progress", accepted, open()), { status: "Working", accepted: "b".repeat(40) }, "accepted at the open PR's head");
+  assert.deepEqual(s("In Progress", accepted, open("d".repeat(40))), { status: "Working", accepted: null }, "the head moved since the acceptance");
+  assert.deepEqual(s("Outline", started, merged()), { status: "Backlog", accepted: null }, "Outline (Backlog) stays in the brief");
   // A manual `braid edit --status` wins where it says more than the record: Done stays Done.
   assert.deepEqual(s("Done", started, null), { status: "Done", accepted: null });
 });
@@ -93,10 +93,10 @@ test("a goal is Done when its PR into main merged after every strand; an early P
   const st = (prs: [string, object][]) => life.braidStatuses(braid, new Map(), new Map(prs));
   // The early PR merged at 10:00 while B is open: the braid isn't Done.
   const early = st([["0001/A", merged("2026-11-20T09:00:00Z")], ["0001", merged("2026-11-20T10:00:00Z")]]);
-  assert.deepEqual([early.get("0001/A")?.status, early.get("0001/B")?.status, early.get("0001")?.status], ["Done", "To Do", "In Progress"]);
+  assert.deepEqual([early.get("0001/A")?.status, early.get("0001/B")?.status, early.get("0001")?.status], ["Done", "Planned", "Working"]);
   // B merged later, after the early PR, and no later PR from the braid merged: still not Done.
   const later = st([["0001/A", merged("2026-11-20T09:00:00Z")], ["0001/B", merged("2026-11-20T12:00:00Z")], ["0001", merged("2026-11-20T10:00:00Z")]]);
-  assert.equal(later.get("0001")?.status, "In Progress");
+  assert.equal(later.get("0001")?.status, "Working");
   // The final PR merged after both strands: Done.
   const final = st([["0001/A", merged("2026-11-20T09:00:00Z")], ["0001/B", merged("2026-11-20T12:00:00Z")], ["0001", merged("2026-11-20T13:00:00Z")]]);
   assert.equal(final.get("0001")?.status, "Done");
@@ -168,28 +168,28 @@ test("another project's braids/ written before 0075 (stored statuses only) read 
     "0010/A": "Done / Done",
     "0010/B": "Done / Done",
     "0011": "Done / Done",
-    "0012": "In Progress / In Progress",
+    "0012": "Working / In Progress",
     "0012/A": "Done / Done",
-    "0012/B": "In Progress / In Progress",
-    "0012/C": "To Do / To Do",
-    "0013": "In Progress / In Progress",
-    "0014": "To Do / To Do",
-    "0015": "In Progress / In Review",
+    "0012/B": "Working / In Progress",
+    "0012/C": "Planned / To Do",
+    "0013": "Working / In Progress",
+    "0014": "Planned / To Do",
+    "0015": "Working / In Review",
   });
   assert.equal(model.toCard(braids.find((b) => b.number === "0015") as Braid, g, t3).need?.text, "Merge PR #15");
   // Without GitHub, stored statuses alone decide, as before.
   const none = lanes(braids, { status: { state: "unavailable", reason: "x" }, prs: new Map() });
-  assert.deepEqual([none["0010"], none["0012/A"], none["0013"], none["0015"]], ["Done / Done", "Done / Done", "In Progress / In Progress", "Done / Done"]);
+  assert.deepEqual([none["0010"], none["0012/A"], none["0013"], none["0015"]], ["Done / Done", "Done / Done", "Working / In Progress", "Done / Done"]);
 });
 
-test("this repository's braids/: every stored Done reads Done, with its PR merged or with no PR at all; stored In Progress reads In Progress", () => {
+test("this repository's braids/: every stored Done reads Done, with its PR merged or with no PR at all; stored Working (In Progress) reads Working", () => {
   const braids = store.loadTree(store.fsTree(fileURLToPath(new URL("..", import.meta.url))));
   const done = braids.filter((b) => b.brief.status === "Done");
   assert.ok(done.length > 10, "this repository has Done braids");
   const items = braids.flatMap((b) => [{ id: b.number, stored: b.brief.status }, ...b.strands.map((s) => ({ id: `${b.number}/${s.letter}`, stored: s.brief.status }))]);
   for (const prs of [new Map(), new Map(items.filter((i) => i.stored === "Done").map((i) => [i.id, merged()]))]) {
     const read = new Map(braids.flatMap((b) => [...life.braidStatuses(b, new Map(), prs)]));
-    for (const i of items.filter((x) => x.stored === "Done" || x.stored === "In Progress")) {
+    for (const i of items.filter((x) => x.stored === "Done" || x.stored === "Working")) {
       assert.equal(read.get(i.id)?.status, i.stored, `${i.id} with ${prs.size === 0 ? "no PRs" : "merged PRs"}`);
     }
   }
@@ -197,14 +197,14 @@ test("this repository's braids/: every stored Done reads Done, with its PR merge
 
 test("fix round: a stored Done whose PR wasn't found keeps an open review request (To Do, so the request decides); a merge without mergedAt isn't the braid's", () => {
   // As before 0075 (0068, 0069/A): the review request holds a stored Done whose PR the lookup missed.
-  assert.deepEqual(life.statusOf("Done", undefined, null, true), { status: "To Do", accepted: null });
+  assert.deepEqual(life.statusOf("Done", undefined, null, true), { status: "Planned", accepted: null });
   assert.deepEqual(life.statusOf("Done", undefined, null, false), { status: "Done", accepted: null });
   assert.deepEqual(life.statusOf("Done", undefined, merged(), true), { status: "Done", accepted: null }, "a merged PR is Done whatever is open");
   const braid = { number: "0001", brief: { status: "In Progress" }, strands: [{ letter: "A", brief: { status: "To Do" } }] };
   const reviews = life.braidStatuses({ number: "0002", brief: { status: "Done" }, strands: [] }, new Map(), new Map(), new Set(["0002"]));
-  assert.equal(reviews.get("0002")?.status, "To Do");
+  assert.equal(reviews.get("0002")?.status, "Planned");
   // A merged braid PR with no merge time can't be placed after its strands' merges: not the braid's Done.
   const noTime = { ...merged(), mergedAt: undefined };
   const st = life.braidStatuses(braid, new Map(), new Map<string, object>([["0001/A", merged("2026-11-20T09:00:00Z")], ["0001", noTime]]));
-  assert.deepEqual([st.get("0001/A")?.status, st.get("0001")?.status], ["Done", "In Progress"]);
+  assert.deepEqual([st.get("0001/A")?.status, st.get("0001")?.status], ["Done", "Working"]);
 });

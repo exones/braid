@@ -1,6 +1,7 @@
 // The one input of the lanes (docs/board.md, "Lanes"): the board, `braid status`, Start, Open thread and the Merge action all read it here, so they
 // give the same lane for the same braid. It is the braids, GitHub, T3, the signals (requests, lifecycle, pauses, the plans of the programmes and
 // the pauses their holds put on the braids) and the start context. Reading it writes nothing; the step after a derivation (`sig.commit(alarms)`) does.
+import { finished } from "../braids/brief.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Braid } from "../braids/store.js";
@@ -75,7 +76,7 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     // A sprinter braid is Done as its card reads it (its merged PR, 0075), so a merged one is no longer open for its programme's hold.
     const done = (n: string): boolean => {
       const b = braids.find((x) => x.number === n);
-      return b !== undefined && withStatuses(b, read.lifecycle ?? new Map(), gh.prs).brief.status === "Done";
+      return b !== undefined && finished(withStatuses(b, read.lifecycle ?? new Map(), gh.prs).brief.status);
     };
     const plans = markDone(tied, done);
     // Every hold through the one reader (0086/C): the records' holds, and an older held plan's braids without one, held by the PM.

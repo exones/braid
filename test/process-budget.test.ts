@@ -28,7 +28,8 @@ const BUDGET: Record<string, { git: number; gh: number }> = {
   help: { git: 0, gh: 0 },
   limits: { git: 0, gh: 0 },
   decisions: { git: 3, gh: 0 },
-  check: { git: 0, gh: 0 },
+  // 0162/A: check reads the record on braid-requests (its tip, tree and files) to name a brief behind it.
+  check: { git: 3, gh: 0 },
   view: { git: 8, gh: 1 },
   autonomy: { git: 8, gh: 0 },
   requests: { git: 10, gh: 1 },

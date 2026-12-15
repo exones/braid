@@ -1,5 +1,6 @@
 // `braid pause <number>` and `braid resume <number>`: the coordinator (or the PM) records that a braid waits for a
 // provider's usage window, and clears it. The store is src/braids/pauses.ts; the values come from `braid limits`.
+import { finished } from "../braids/brief.js";
 import { markNoChange } from "../trace/nochange.js";
 import { join } from "node:path";
 import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
@@ -189,7 +190,7 @@ function waitsForOf(values: Values): string | null {
 /** Which of these braids read Done (`live`); briefs that can't be read count as open, so the hold still reaches them. */
 function doneOf(root: string, numbers: ReadonlySet<string>, gh: GhRunner): string[] {
   try {
-    return live(root, loadBraids(root).filter((b) => numbers.has(b.number)), gh).flatMap((b) => (b.brief.status === "Done" ? [b.number] : []));
+    return live(root, loadBraids(root).filter((b) => numbers.has(b.number)), gh).flatMap((b) => (finished(b.brief.status) ? [b.number] : []));
   } catch {
     return [];
   }

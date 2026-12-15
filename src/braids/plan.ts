@@ -193,9 +193,9 @@ export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string |
 
 /**
  * What `braid check --plan` notes (0086/G): a row's hand-kept state the board ignores. `done` maps each braid of the working
- * tree to whether it is Done (a braid not in it isn't checked; null: none known, so only rows without a braid are checked). The check still passes.
+ * tree to whether it is Done, or `"dropped"` (a braid not in it isn't checked; null: none known, so only rows without a braid are checked). The check still passes.
  */
-export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean> | null): string[] {
+export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropped"> | null): string[] {
   const notes: string[] = [];
   for (const r of plan.rows) {
     if (r.state === "dropped" || r.state === "stopped") {
@@ -214,7 +214,10 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean> | null)
     if (isDone === undefined) {
       continue;
     }
-    if (isDone && r.state !== "done") {
+    if (isDone === "dropped") {
+      // A dropped braid is finished, not merged (0162/A): its row says dropped, kept by hand.
+      notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Dropped: mark the row dropped (the board reads it done until 0162/D)`);
+    } else if (isDone && r.state !== "done") {
       notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Done: the board reads it done`);
     } else if (!isDone && r.state === "done") {
       notes.push(`row ${r.row} says done but braid ${r.braid} is not Done: the board reads it from the braid's lane`);

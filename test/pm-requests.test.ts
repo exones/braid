@@ -471,7 +471,7 @@ test("0075/B fix round: a strand stamped Done by an older CLI whose PR the looku
   const forwarded = request("review", 5, { pr: 7, to: "user", forwarded: ago(1), note: "live check passed · merge PR #7" });
   const braid = { number: "0001", folder: "braids/0001-x", source: null, brief: { id: "0001", title: "T", status: "In Progress", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null, sections: [] }, strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: { id: "0001/A", title: "A", status: "Done", labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] } }] };
   const card = model.toCard(braid, gh(), t3(), sig([forwarded]));
-  assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["To Do", "In Review"]);
+  assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["Planned", "In Review"]);
   // Without the request, the stored Done reads Done, as before.
   assert.equal(model.toCard(braid, gh(), t3(), sig([])).strands[0].lane, "Done");
 });

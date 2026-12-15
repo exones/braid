@@ -281,6 +281,14 @@ test("Done is read as the board reads it: a merged PR frees a slot though the br
   await assert.rejects(run(root, ["0005", "--role", "sprinter", "--thread", PM], { ...opts, gh: prList(["0003", "OPEN"]) }), /already in flight/);
 });
 
+test("a dropped fast-lane fix frees its slot like a merged one (0162/A)", async () => {
+  const { root, opts } = await threeInFlight();
+  const file = join(root, "braids/0003-story/brief.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("status: To Do", "status: Dropped"));
+  git(root, "commit", "-q", "-am", "0003 dropped");
+  assert.equal((await run(root, ["0005", "--role", "sprinter", "--thread", PM], opts)).code, 0, "0003 dropped: two in flight");
+});
+
 test("a sprinter --child without --thread is refused and records nothing", async () => {
   const { root, opts } = fastProject();
   await assert.rejects(launchCommand(root, ["0002", "--role", "sprinter", "--child", "mcp:child:sprinter0002"], { ...opts, t3: t3shows }), /needs --thread/);

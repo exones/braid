@@ -107,7 +107,7 @@ test("the dsyv case: an early PR from the braid branch merged while a strand is 
   w.prs.push({ number: 7, branch: "braid/0001-alpha", base: "main", state: "MERGED", checks: "SUCCESS", mergeable: "MERGEABLE" });
   resetGithubMemory();
   const status = await statusCommand(w.root, ["0001"], w.opts);
-  assert.match(status, /^0001  In Progress  /m);
+  assert.match(status, /^0001  Working  /m);
   assert.doesNotMatch(status, /run braid accept/);
   resetGithubMemory();
   await assert.rejects(acceptCommand(w.root, ["0001"], w.opts), /PR #7 merged into main while strands were open \(0001\/A\), so it doesn't make 0001 Done/);

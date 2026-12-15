@@ -1,6 +1,7 @@
 // `braid launch <id> --role worker|review|research`: what a coordinator does before `delegate_task`, in one call: the limits check
 // for the role's model, a worker's branch (no worktree), and the `delegate_task` input printed as JSON. With `--child <thread id>` it
 // records the child `delegate_task` returned. It prints; it never calls T3 to launch.
+import { finished } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
 import { gitSync } from "../braids/gitio.js";
@@ -225,7 +226,11 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
         .filter((r) => childRole(r) === "sprinter" && r.pm === thread && r.id !== id)
         .map((r) => r.id),
     ),
-  ].filter((fixId) => braids.find((b) => b.number === fixId)?.brief.status !== "Done");
+  ].filter((fixId) => {
+    // A dropped fix frees its slot like a merged one (0162/A): `finished`.
+    const b = braids.find((x) => x.number === fixId);
+    return b === undefined || !finished(b.brief.status);
+  });
   if (inFlight.length >= FAST_LANE_CAP) {
     throw new UsageError(`braid launch --role sprinter: ${FAST_LANE_CAP} fast-lane fixes are already in flight under this PM (${inFlight.join(", ")}); finish one (merged, or Done) before starting ${id}; nothing was started`);
   }

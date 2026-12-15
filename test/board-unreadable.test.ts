@@ -80,7 +80,7 @@ test("the stand-in is read from the working tree, never from its branch copy, an
   kept.push(...braids);
   const card = kept.find((b) => b.number === "0003");
   assert.ok(card.unreadable !== undefined, "the working tree's stand-in is not replaced by the branch copy");
-  assert.equal(card.brief.status, "To Do");
+  assert.equal(card.brief.status, "Planned");
   assert.equal(skipped.length, 1);
 });
 

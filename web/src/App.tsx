@@ -1113,7 +1113,8 @@ function Card({ braid, details }: { braid: TaggedCard; details: boolean }) {
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs text-slate-500"><Id id={braid.id} /></span>
-        {braid.status === "Outline" && <Badge tone="bg-amber-100 text-amber-800">Outline</Badge>}
+        {braid.status === "Backlog" && <Badge tone="bg-amber-100 text-amber-800">Backlog</Badge>}
+        {braid.status === "Dropped" && <Badge tone="bg-slate-200 text-slate-700">Dropped</Badge>}
         {tier.map((l) => (
           <Badge key={l}>{l}</Badge>
         ))}

@@ -189,7 +189,7 @@ function titleOf(text: string | null, file: string): string | null {
 function unreadableItem(tree: Tree, dir: string, id: string, error: FormatError): Item {
   const files = tree.list(dir).filter((e) => !e.isDir).map((e) => e.name);
   const folder = dir.slice(dir.lastIndexOf("/") + 1);
-  const brief: Brief = { id, title: titleOf(tree.read(`${dir}/brief.md`), `${dir}/brief.md`) ?? folder, status: "To Do", labels: [], dependencies: [], related: [], order: null, delivery: null, autonomy: null, body: "", sections: [] };
+  const brief: Brief = { id, title: titleOf(tree.read(`${dir}/brief.md`), `${dir}/brief.md`) ?? folder, status: "Planned", labels: [], dependencies: [], related: [], order: null, delivery: null, autonomy: null, body: "", sections: [] };
   return { brief, source: tree.source, folder: dir, hasReport: files.includes("report.md"), logs: files.filter((entry) => LOG_FILE.test(entry)).sort(), unreadable: { file: error.file, reason: error.message } };
 }
 
