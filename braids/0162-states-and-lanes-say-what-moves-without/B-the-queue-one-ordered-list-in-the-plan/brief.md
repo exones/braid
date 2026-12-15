@@ -26,6 +26,7 @@ Expected size: about 800 lines in 12 files.
 
 - `src/braids/plan.ts`: a `queue:` list of braid numbers; `braid check --plan` refuses a number not in the rows, one twice, or one not Planned.
 - A writer for `pm/<slug>` that edits only the front matter's `queue:` and commits and pushes it at once, retrying on a moved tip, never touching the PM's other lines. It goes through `writeBranch` in `src/braids/gitbranch.ts`, so it gets 0164's push flag (`-c lfs.locksverify=false`) and its warning when a push stays local; 0164 (PR #574) merges into `main` before this strand starts, and the braid branch takes `main` first. Shared: the board's drag and drop (0162/E) calls it.
+- Leftover 2026-12-14-qbnw (taken into 0162/B by the PM's decision): braid tables (`braid queue`'s Thread column, the hold and pause output) show the first 8 characters of a T3 thread id, which an agent can't use to reach the thread. Print full thread ids wherever an agent may copy one, or have `--thread` expand an unambiguous short id and say in the table header that the column is shortened.
 - Commands: `braid queue <n> [--at k]` (a Planned braid of a programme; outside any programme it refuses: "no programme runs <n>: start it with braid launch or the board's Start"), `braid unqueue <n>`, `braid queue` (the line, per programme: place, braid, title, since), `braid queue --order`, `braid queue --take [--programme <slug>]` (prints the first and removes it). `braid launch` of a braid still in the line removes it.
 - `braid wait <n> ["<what>"] --for pm | --for <braid> | --until <time> --thread <id>` and `braid wait <n> --lift [--by pm|coordinator]`: one record per wait, read by the board as the Working card's "waits on the PM / 0162 / until 14:00". `--for pm` writes what today's `braid queue <n> … --for pm` writes; `--for <braid>` and `--until` write what `braid ask --to <braid> --done-when braid:<n>` and `braid ask --to self --done-when time:<iso>` write today, so the board's wakes and reminders keep working. The old forms still work and print one line naming `braid wait`.
 - `braid ci <n> [--timeout <minutes>]`: today's braid-branch CI wait, same exits. `braid wait <n>` without `--for`/`--until`/`--lift` still runs it and prints one line naming `braid ci`.
@@ -46,6 +47,8 @@ Expected size: about 800 lines in 12 files.
   Proof: one test per refusal with its text.
 - [ ] `braid wait --for pm`, `--for <braid>` and `--until` write the records today's queue, braid wait and timed wait write, and the board's wake and reminders still fire on them; `braid ci` is today's CI wait; every old form still works and names the new one
   Proof: today's queue, wait and CI-wait tests run against the new verbs; one test per old form; a wake test on a `--for <braid>` wait.
+- [ ] Thread ids an agent may copy from braid tables (queue, wait, hold and pause output) reach the thread: full ids, or a short id that `--thread` expands, the header saying it is shortened
+  Proof: a test per table; one copying a printed id into `--thread`.
 - [ ] A plan file without `queue:` still reads
   Proof: today's plan fixtures pass.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
