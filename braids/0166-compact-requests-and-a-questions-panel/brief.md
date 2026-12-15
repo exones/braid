@@ -36,7 +36,7 @@ Decided at planning:
 6. Strand 0166/A makes every mockup, the cards' chips included, so the user reviews one design; 0166/B and 0166/C build the cards from the approved mockups without a second review round, unless the build has to depart from them.
 7. The panel's filter and grouping live in the page's address (`?q…` parameters next to today's `?projects=` and `?programme=`, `src/board/filter.ts`), so a card's click and a shared link open the same view; the Group by choice is also remembered in the browser, like the panels' open state.
 
-- Related to 0162 (States and lanes say what moves without you, on `braid/0162-states-and-lanes-say-what-moves-without`): 0162/D changes `src/board/model.ts`, `programme.ts` and `question-list.ts`; 0162/E rebuilds the lanes and their Needs You cards in `web/src/App.tsx`. This braid keeps to the Programmes panel's cards and the Questions panel: 0166/A adds grouping and filter functions to `question-list.ts` beside `rankQuestions` (which stays as the urgency order) and leaves `RANKS` and the lanes alone; it changes nothing in `programme.ts` or `model.ts` unless the data lacks a field, and then only adds one. The braid card's chip (0166/C) is in the Needs You card 0162/E rebuilds, so 0166/C starts only after 0162 reaches `main`, merging `main` into this braid branch first. Merge order: whichever of 0166 and 0162 reaches `main` second merges `main` first.
+- Related to 0162 (States and lanes say what moves without you, on `braid/0162-states-and-lanes-say-what-moves-without`): 0162/D changes `src/board/model.ts`, `programme.ts` and `question-list.ts`; 0162/E rebuilds the lanes and their Needs You cards in `web/src/App.tsx`. This braid keeps to the Programmes panel's cards and the Questions panel: 0166/A adds grouping and filter functions to `question-list.ts` beside `rankQuestions` (which stays as the urgency order) and leaves `RANKS` and the lanes alone; it changes nothing in `programme.ts` or `model.ts` unless the data lacks a field, and then only adds one. The braid card's chip moved out of this braid (soft-lantern-a8bu, B): it is a follow-up story in the PM's plan, run after 0162 reaches `main`, since it sits in the Needs You card 0162/E rebuilds. Merge order: whichever of 0166 and 0162 reaches `main` second merges `main` first.
 
 ## Out of scope
 
@@ -49,8 +49,6 @@ Decided at planning:
 
 - [ ] A programme card in the Programmes panel shows its open requests as one count chip by kind, and a click opens the Questions panel filtered to that programme, the filter a removable chip and the address linkable
   Proof: 0166/B's component or page tests and its desktop and phone screenshots of the demo board.
-- [ ] A braid card shows its open requests as the same chip, opening the panel filtered to that braid
-  Proof: 0166/C's tests and screenshots of the demo board.
 - [ ] The Questions panel groups by owner (project, then programme or braid) by default, with collapsible headers giving the count and oldest age; escalated requests and T3 approvals stay pinned on top; each request is one line that expands to its context and answer buttons
   Proof: 0166/A's unit tests of the grouping in `question-list.ts` and its desktop and phone screenshots of the demo board.
 - [ ] Group by owner, kind, urgency or none, remembered; filter chips for project, programme, braid, kind and who asked, and a search box, all in the address

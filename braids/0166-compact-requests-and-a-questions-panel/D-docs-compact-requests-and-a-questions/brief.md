@@ -3,7 +3,7 @@ id: '0166/D'
 title: "Docs: Compact requests and a Questions panel you can group and filter"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0166/A', '0166/B', '0166/C']
+dependencies: ['0166/A', '0166/B']
 order: 40
 ---
 
@@ -15,7 +15,7 @@ Expected size: about 100 lines in 3 files.
 
 ## Start here
 
-- The braid's brief and log, and the reports of 0166/A, 0166/B and 0166/C: everything the braid changed, from its first strand.
+- The braid's brief and log, and the reports of 0166/A and 0166/B: everything the braid changed, from its first strand. The braid card's chip is not in this braid (a follow-up story after 0162): the docs say only programme cards carry the chip.
 - `docs/board.md`, "Programmes" and "The Questions panel"; `README.md`; `docs/roadmap.md`; `docs/decisions.md`.
 
 ## Change
