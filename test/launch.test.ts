@@ -172,7 +172,8 @@ test("an item labelled experiment names braid-experimenter in its worker and rev
 
 test("--child records the child with its role and the checkout T3 gives; braid review records a review; old records read as review", async () => {
   const { root, opts } = project();
-  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/abc", worktreePath: "C:/t3/wt", pendingRequestCount: 0 } }));
+  // Each child has a checkout of its own: a second child in the worker's folder is refused (0159/A).
+  const t3 = (_root: string, args: readonly string[]) => Promise.resolve(ok({ thread: args[2] === "mcp:child:worker0001" ? { branch: "t3/abc", worktreePath: "C:/t3/wt", pendingRequestCount: 0 } : { branch: "t3/def", worktreePath: "C:/t3/wt2", pendingRequestCount: 0 } }));
   const out = await launchCommand(root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0001"], { ...opts, t3 });
   assert.match(out.stdout, /0001\/B: worker thread mcp:child:worker0001 recorded \(checkout C:\/t3\/wt, branch t3\/abc\)/);
   await reviewCommand(root, ["0001/B", "--thread", "mcp:child:review0001"], { t3 });

@@ -37,6 +37,8 @@ export interface Github {
   readonly prs: ReadonlyMap<string, PullRequest>;
   /** Merged PRs of planning branches (`plan/<slug>`), by head branch: the PR number. `braid clean` removes those branches. */
   readonly plans?: ReadonlyMap<string, number>;
+  /** The merged planning PR's head commit by head branch, when GitHub gave it: how `braid clean` tells a squash-merged `plan/<slug>` branch (0159/D). */
+  readonly planHeads?: ReadonlyMap<string, string>;
   /** Open planning PRs (head `plan/<slug>`, base `braid/<number>-<slug>`) by the braid number of the base. Never the braid's own PR, so they are not in `prs`. */
   readonly planning?: ReadonlyMap<string, PullRequest>;
 }
@@ -272,9 +274,15 @@ function assemble(root: string, mem: Memory, fetched: RawPr[] | string): Github 
   const open = fetched.filter((p) => p.state === "OPEN");
   const prs = pick(closed, merged, open);
   const plans = new Map<string, number>();
+  const planHeads = new Map<string, string>();
   for (const p of merged) {
     if (p.headRefName.startsWith("plan/") && !open.some((o) => o.headRefName === p.headRefName)) {
       plans.set(p.headRefName, p.number);
+      if (p.headRefOid !== undefined) {
+        planHeads.set(p.headRefName, p.headRefOid);
+      } else {
+        planHeads.delete(p.headRefName);
+      }
     }
   }
   const planning = new Map<string, PullRequest>();
@@ -284,7 +292,7 @@ function assemble(root: string, mem: Memory, fetched: RawPr[] | string): Github 
       planning.set(number, { number: raw.number, url: raw.url, state: "open", ...(raw.headRefOid === undefined ? {} : { head: raw.headRefOid }), base: raw.baseRefName ?? "", branch: raw.headRefName, checks: checksOf(raw.statusCheckRollup), failed: failedChecks(raw.statusCheckRollup), runs: runsOf(raw.statusCheckRollup) });
     }
   }
-  return { status: { state: "ok" }, prs, plans, planning };
+  return { status: { state: "ok" }, prs, plans, planHeads, planning };
 }
 
 /** The PR to show per item key: closed ones first, then merged, so a later (higher-numbered) one wins within a kind; an open PR wins over all of them. */

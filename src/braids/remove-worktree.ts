@@ -1,8 +1,8 @@
 // Removing one worktree of this repository without losing work, also when it has checked-out submodules
 // (`git worktree remove` refuses those without `--force`). The checks come first; `--force` only after they passed.
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { gitSync } from "./gitio.js";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { normPath as norm } from "./worktrees.js";
 
 interface Out {
@@ -16,7 +16,7 @@ interface Out {
 
 function git(cwd: string, args: readonly string[]): Out {
   // Output grows with the repository (`ls-files --stage` passes 1 MB, Node's default, in a large one): the 256 MB the other readers use.
-  const r = gitSync(cwd, args, { maxBuffer: 256 * 1024 * 1024 });
+  const r = gitSync(cwd, args, { maxBuffer: GIT_MAX_BUFFER });
   const base = { status: r.error === undefined ? r.status : null, signal: r.signal, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
   return r.error === undefined ? base : { ...base, error: r.error.message };
 }
@@ -31,7 +31,9 @@ export function failRemovalForTest(hook: ((path: string) => boolean | string) | 
 
 /** Why a git call failed, as one short line: the spawn error's message first, else git's first line of stderr; never stdout. */
 export function failureReason(r: { readonly stderr: string; readonly error?: string; readonly status?: number | null; readonly signal?: string | null }): string {
-  const line = ((r.error ?? "") || r.stderr).trim().split(/\r?\n/)[0] || (r.signal ? `signal ${r.signal}` : `exit ${r.status ?? "unknown"}`);
+  // Exit 0 is no failure: a caller that reaches here with it (git said nothing and succeeded, but the check failed) gets "no message", not "exit 0".
+  const code = r.status === 0 || r.status === undefined || r.status === null ? "no message from git" : `exit ${r.status}`;
+  const line = ((r.error ?? "") || r.stderr).trim().split(/\r?\n/)[0] || (r.signal ? `signal ${r.signal}` : code);
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
 
@@ -59,6 +61,31 @@ function submodules(dir: string, name = ""): string[] | { readonly why: string }
   return links.filter((p) => existsSync(join(dir, p, ".git")));
 }
 
+/**
+ * Whether the files of the submodule at `dir` show it has no stash, so no `git` process needs to be asked (0159/H): a plain git dir with refs in
+ * files, no `refs/stash` in it or in `packed-refs`. Anything else (a reftable, a linked git dir, an unreadable file) is false: ask git.
+ */
+function stashAbsent(dir: string): boolean {
+  try {
+    const dot = join(dir, ".git");
+    let gitDir = dot;
+    if (!statSync(dot).isDirectory()) {
+      const named = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, "utf8"))?.[1]?.trim();
+      if (named === undefined) {
+        return false;
+      }
+      gitDir = resolve(dir, named);
+    }
+    if (!existsSync(join(gitDir, "HEAD")) || existsSync(join(gitDir, "commondir")) || existsSync(join(gitDir, "reftable")) || existsSync(join(gitDir, "refs", "stash"))) {
+      return false;
+    }
+    const packed = join(gitDir, "packed-refs");
+    return !existsSync(packed) || !/ refs\/stash\r?$/m.test(readFileSync(packed, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
 /** The reason to keep the submodule at `dir` (shown as `name`) and those inside it, or null when nothing in them would be lost. */
 function submoduleUnsafe(dir: string, name: string): string | null {
   const nested = submodules(dir, name);
@@ -80,8 +107,13 @@ function submoduleUnsafe(dir: string, name: string): string | null {
     return `submodule ${name} has uncommitted changes or untracked files`;
   }
   // Its stash and branches live in its git dir under the worktree's: they go with the worktree.
-  if (git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
+  if (!stashAbsent(dir) && git(dir, ["rev-parse", "--verify", "--quiet", "refs/stash"]).status === 0) {
     return `submodule ${name} has a stash`;
+  }
+  // One walk answers for HEAD, the branches and the tags together (0159/H): the two below run only when it finds something, to say which, or fails.
+  const lost = git(dir, ["rev-list", "-n", "1", "HEAD", "--branches", "--tags", "--not", "--remotes"]);
+  if (lost.status === 0 && lost.stdout.trim() === "") {
+    return null;
   }
   const ahead = git(dir, ["rev-list", "HEAD", "--branches", "--not", "--remotes"]);
   if (ahead.status !== 0) {
@@ -91,6 +123,16 @@ function submoduleUnsafe(dir: string, name: string): string | null {
     const heads = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).stdout.split(/\r?\n/).filter((b) => b !== "");
     const branch = heads.find((b) => git(dir, ["rev-list", "-n", "1", b, "--not", "--remotes"]).stdout.trim() !== "");
     return `submodule ${name} has commits that are on no remote${branch === undefined ? "" : ` (branch ${branch})`}`;
+  }
+  // Tags live in the submodule's git dir too and go with the worktree; `--branches` above doesn't see them (0159/B, qaam).
+  const tagged = git(dir, ["rev-list", "--tags", "--not", "--remotes"]);
+  if (tagged.status !== 0) {
+    return `submodule ${name} can't be read (${first(tagged)})`;
+  }
+  if (tagged.stdout.trim() !== "") {
+    const tags = git(dir, ["for-each-ref", "--format=%(refname:short)", "refs/tags"]).stdout.split(/\r?\n/).filter((t) => t !== "");
+    const tag = tags.find((t) => git(dir, ["rev-list", "-n", "1", t, "--not", "--remotes"]).stdout.trim() !== "");
+    return `submodule ${name} has a tag on a commit that is on no remote${tag === undefined ? "" : ` (tag ${tag})`}`;
   }
   return null;
 }
@@ -136,6 +178,9 @@ function realChanges(dir: string, porcelainZ: string): string[] {
   return out;
 }
 
+/** The one reason that `safe` (heads that are safe) can lift: every other reason of `worktreeUnsafe` is the same whatever `safe` holds. */
+export const NO_BRANCH_NO_REMOTE = "its worktree has commits on no branch and no remote";
+
 /**
  * Why the worktree at `path` of the repository at `root` must stay, or null when removing it loses nothing: no uncommitted change or
  * untracked file in it or in any initialised submodule (nested ones too), its HEAD in this checkout's HEAD, on a local branch, a remote-tracking ref or
@@ -170,7 +215,7 @@ export function worktreeUnsafe(root: string, path: string, safe: readonly string
     // A local branch keeps its commits: branches live in the shared repository, and clean deletes one only with `git branch -d` or when its tip is safe.
     const ahead = git(root, ["rev-list", head, "--not", "--remotes", "--branches"]);
     if (ahead.status !== 0 || ahead.stdout.trim() !== "") {
-      return "its worktree has commits on no branch and no remote";
+      return NO_BRANCH_NO_REMOTE;
     }
   }
   return null;
@@ -234,6 +279,9 @@ export function t3CreateLock(root: string, path: string): string | null {
   return reason !== null && /^t3-create-/.test(reason) ? reason : null;
 }
 
+/** Why a folder under a T3 creation lock stays when no live check ruled out a thread in it: it passes by itself, so it asks the user nothing (0159/C). */
+export const lockedWhy = (lock: string): string => `${BUSY}: locked by T3's creation (${lock}), and no live check ruled out a thread in it`;
+
 /** A short pause, for a folder the system lets go of a moment after its last user. */
 function pause(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -262,7 +310,7 @@ export function removeWorktree(root: string, path: string, safe: readonly string
   const lock = t3CreateLock(root, path);
   if (lock !== null) {
     if (!unlock) {
-      return { removed: false, why: `locked by T3's creation (${lock}), and no live check ruled out a thread in it` };
+      return { removed: false, why: lockedWhy(lock) };
     }
     git(root, ["worktree", "unlock", path]);
   }

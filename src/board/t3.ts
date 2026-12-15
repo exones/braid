@@ -105,6 +105,8 @@ export interface T3 {
   readonly unread?: ReadonlySet<string>;
   /** The checkout and branch of every running thread read, braid's or not: `braid clean` leaves them alone. */
   readonly occupied?: readonly { readonly id: string; readonly folder: string | null; readonly branch: string | null }[];
+  /** The checkout of every thread T3's list names, running or not (`worktreePath`), and of every running thread read: `braid clean` never removes a recorded folder that is another thread's (0159/A). */
+  readonly checkouts?: readonly { readonly id: string; readonly folder: string }[];
 }
 
 export const IDEA_BRANCH = "coordinator/idea-";
@@ -286,8 +288,8 @@ function remember(r: ReviewRecord, where: Where | null, now: number): void {
  * Why a checkout isn't a child's own: T3 gives its folder or branch to the thread that delegated the child too (a `shared` child).
  * Null when it doesn't, when the child has no parent, or when T3 can't show the parent.
  */
-export async function parentsCheckout(run: T3Runner, root: string, parent: string | null, folder: string, branch: string | null): Promise<string | null> {
-  const p = parent === null ? null : await showThread(run, root, parent);
+export async function parentsCheckout(run: T3Runner, root: string, parent: string | null, folder: string, branch: string | null, show: typeof showThread = showThread): Promise<string | null> {
+  const p = parent === null ? null : await show(run, root, parent);
   const same = (p?.worktreePath != null && normPath(p.worktreePath) === normPath(folder)) || (branch !== null && p?.branch === branch);
   return same ? `its parent thread ${parent} has the same checkout or branch` : null;
 }
@@ -313,8 +315,8 @@ export interface T3Options {
   readonly agents?: string;
   /** The T3 project folder; the main checkout when not given. */
   readonly project?: string;
-  /** The recorded review threads; read from `.braid/reviews.json` of the main checkout when not given. */
-  readonly reviews?: readonly ReviewRecord[];
+  /** The recorded review threads; read from `.braid/reviews.json` of the main checkout when not given. A promise is awaited beside T3's thread list. */
+  readonly reviews?: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>;
   /** The clock for the checker cap; now when not given. */
   readonly now?: Date;
   /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
@@ -393,9 +395,9 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, reviews: readonly ReviewRecord[], now: Date, prs?: PrChecks): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, prs?: PrChecks): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
-  const listed = await run(root, ["thread", "list", "--project", project, "--json"]);
+  const [listed, reviews] = await Promise.all([run(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
     return down(callFailure("T3", "t3", listed.error));
   }
@@ -617,7 +619,22 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   }
   const pmChecks = [...listedChecks, ...recordedChecks.flat()];
-  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
+  // One folder per thread, sorted by id: the CLI read and the signed-in one (whose live list also holds other projects' threads) give the same list.
+  const folderOf = new Map<string, string>();
+  for (const t of named) {
+    const id = str(t["threadId"]) ?? str(t["id"]);
+    const folder = str(t["worktreePath"]);
+    if (id !== null && folder !== null) {
+      folderOf.set(id, folder);
+    }
+  }
+  for (const o of occupied) {
+    if (o.folder !== null) {
+      folderOf.set(o.id, o.folder);
+    }
+  }
+  const checkouts = [...folderOf].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, folder]) => ({ id, folder }));
+  return { status: { state: "ok" }, threads, coordinators, idle, idleCoordinators, ideaThreads, states, links, providers, sizes, pmChecks, turns, occupied, checkouts, waiting: waitingOf(threads, coordinators, shown, links), ...(unread.size === 0 ? {} : { unread }) };
 }
 
 /** The running agents and coordinators that wait on the user in T3, by thread id (0086/K). */

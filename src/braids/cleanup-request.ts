@@ -34,10 +34,16 @@ const UNC = String.raw`\\\\[^\s\\/'"\x60]|(?<![\w.:~/-])//(?=[\w.$-]+/)`;
 const PRIVATE_ROOTS = "home|Users|root|mnt|media|Volumes|tmp|private|cygdrive|var/folders|var/home|var/tmp|run/user|[c-z]";
 const POSIX = String.raw`(?:(?<![\w.~/-])|(?<=file://))/(?:${PRIVATE_ROOTS})/(?=[^\s/'"\x60])`;
 const ROOT = String.raw`(?:${DRIVE}|${UNC}|(?<![\w.~])~[\\/]|${POSIX})`;
-/** A host or `user@host` in front of a private path names the machine; it goes. */
-const HOSTS = new RegExp(`(?<=file://)[^\\s/'"\\x60]+(?=/(?:${PRIVATE_ROOTS})/)|[\\w.-]+@[\\w.-]+(?=:(?:~|/(?:${PRIVATE_ROOTS})/))`, "g");
-/** A drive or a share: its unquoted path may hold spaces and goes on to a clear boundary. */
-const WINDOWS = new RegExp(`^(?:${DRIVE}|${UNC})`);
+/** A host in front of a path names the machine; it goes: of a `file://` URL, `user@host:`, or a bare `host:` before a private path (0159/C). */
+const FILE_HOST = /(?<=file:\/\/)(?![A-Za-z]:)[^\s/'"\x60]+(?=\/)/gi;
+const HOSTS = new RegExp(`(?:[\\w.-]+@[\\w.-]+|(?<![\\w.@\\\\-]|(?<!/)/)(?!file:)[\\w.-]{2,})(?=:(?:~[\\\\/]|/(?:${PRIVATE_ROOTS})/|[A-Za-z]:[\\\\/]))`, "g");
+/** A path that names a person or a machine by its shape. */
+const PRIVATE = new RegExp(`^${ROOT}`);
+/**
+ * A known prefix is left alone only inside a route or an http(s) URL (`/api/home/x`): after a `/segment` or `segment/` that starts a word.
+ * After `//host`, `:`, `=` or a glued option (`-I/home/x`) it still goes (0159/C).
+ */
+const LEFT = String.raw`(?<!(?<![^\s([{"'\x60=,])(?:/|(?=[A-Za-z]))[\w.%{}~-]+(?:/[\w.%{}~-]+)*|https?://[^\s"'\x60]*)`;
 const SEP = /[\\/]/;
 
 /** What stands in for a path: its last folder name when the path is deep, holds no space and is no home folder itself (a name there is a user's), else a fixed word. */
@@ -47,18 +53,21 @@ const shown = (path: string): string => {
   return segments.length >= 3 && !/\s/.test(path) && !/^(?:homes?|users|profiles)$/i.test(above) ? folderName(path) : "<path>";
 };
 
+/** A route, a slash command, a `key=/…` or a URL after a space: no name holds a `/` there, so the path before it ends. */
+const NEW_PATH = /^[ \t]+(?:[([{'\x60]*\/[\w.~%{-]|[\w.-]+=\/|[a-z][a-z0-9+.-]*:\/\/)/i;
+
 /**
- * The end of an unquoted path; a closing bracket the path didn't open ends it. A drive or share path, and one under a folder of home folders
- * (`wide`), may hold spaces, commas and brackets, so it ends only at a line end, a character no Windows name holds, or a colon before white
- * space. Any other (POSIX, `~`) ends at the first white space or quote, or punctuation before white space.
+ * The end of an unquoted path. A folder or user name may hold spaces, commas, dashes or any word, so nothing in the text tells where a name
+ * ends: the path goes to the line end, a character no Windows name holds, a closing bracket it didn't open, a colon or question mark before
+ * white space, or a route, slash command or URL (`NEW_PATH`). Words after a path are lost rather than a part of a name published.
  */
-function pathEnd(text: string, start: number, wide: boolean): number {
-  const stop = wide ? /^(?:["<>|*?\r\n]|:(?=\s|$))/ : /^(?:['"\x60\s]|[:,;.!?]+(?=\s|$))/;
+function pathEnd(text: string, start: number): number {
   let depth = 0;
   let end = start;
   for (; end < text.length; end += 1) {
     const c = text.charAt(end);
-    if ((c === ")" && depth === 0) || stop.test(text.slice(end, end + 8))) {
+    const ahead = text.slice(end, end + 64);
+    if ((c === ")" && depth === 0) || /^(?:["<>|*\r\n]|[:?](?=\s|$))/.test(ahead) || NEW_PATH.test(ahead)) {
       break;
     }
     depth += c === "(" ? 1 : c === ")" ? -1 : 0;
@@ -79,32 +88,30 @@ function holdsHomes(prefix: string): boolean {
 const patternOf = (prefix: string): string => prefix.replace(/[\\/]+$/, "").split(/[\\/]+/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\\\/]+");
 
 /**
- * A reason without any local path in it (a git message may quote one). In order: host names in front of a private path go; a quoted path goes
- * whole, whatever it holds; the known local prefixes go (case-insensitive, either slash), only where the prefix ends a folder name, but never
+ * A reason without any local path in it (a git message may quote one). In order: host names go (`HOSTS`); a quoted path goes
+ * whole, whatever it holds; the known local prefixes go (case-insensitive, either slash), not inside a route (`LEFT`) and only where the prefix ends a folder name, but never
  * a folder of home folders (that would leave the name behind); any path left that `ROOT` knows by its shape, or that starts with such a folder,
  * goes (`pathEnd`). A deep path without a space shows its last name, others `<path>`. Nothing is looked up on disk.
  */
 export function scrub(why: string, prefixes: readonly string[] = []): string {
   const known = [...new Set(prefixes)].sort((a, b) => b.length - a.length);
-  const holders = known.filter(holdsHomes).map((p) => `${patternOf(p)}(?=[\\\\/])`);
+  const holders = known.filter(holdsHomes).map((p) => `${LEFT}${patternOf(p)}(?=[\\\\/])`);
   const anyRoot = `(?:${[ROOT, ...holders].join("|")})`;
-  let out = why.replace(HOSTS, (host) => (host.includes("@") ? "<host>" : ""));
+  let out = why.replace(FILE_HOST, "").replace(HOSTS, "<host>");
   out = out.replace(new RegExp(`(["'\x60])(${anyRoot}[^\\n]*?)\\1(?!\\w)`, "g"), (_m, q: string, p: string) => `${q}${shown(p)}${q}`);
   for (const p of known.filter((x) => !holdsHomes(x))) {
-    // After a drive or share only a colon ends a name: a comma or bracket may go on it.
-    const after = WINDOWS.test(p) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
-    out = out.replace(new RegExp(`${patternOf(p)}(?:[\\\\/]+|(?=["'\x60](?!\\w)|$|${after}))`, "gi"), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
+    // In a private path only a colon ends a name: a comma or bracket may go on it (`pathEnd` then takes it whole).
+    const after = PRIVATE.test(`${p}/x`) ? ":(?:\\s|$)" : "[:,;.!?]+(?:\\s|$)|[()]";
+    out = out.replace(new RegExp(`${LEFT}${patternOf(p)}(?:[\\\\/]+|(?=["'\x60](?!\\w)|$|${after}))`, "gi"), (match) => (/[\\/]$/.test(match) || match === "" ? "" : "<path>"));
   }
   const root = new RegExp(anyRoot, "g");
-  const held = holders.length === 0 ? null : new RegExp(`^(?:${holders.join("|")})`);
   let result = "";
   let at = 0;
   for (let m = root.exec(out); m !== null; m = root.exec(out)) {
     if (m.index < at) {
       continue;
     }
-    const rest = out.slice(m.index);
-    const end = pathEnd(out, m.index, WINDOWS.test(rest) || held?.test(rest) === true);
+    const end = pathEnd(out, m.index);
     result += out.slice(at, m.index) + shown(out.slice(m.index, end));
     at = end;
     root.lastIndex = end;
@@ -165,8 +172,11 @@ function openOnes(root: string): Request[] {
   return loadRequests(root).filter((r) => r.state === "open" && isCleanup(r)).sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** What a list says, without sizes (they change as the user works, and only `--sizes` runs have them): `path: why` per folder, in order. */
-const listKey = (context: string): string[] => [...context.matchAll(/^- (.+?)(?: \[[^\]]*\])?: (.*)$/gm)].map((m) => `${m[1]}: ${m[2]}`);
+/**
+ * What a list says: per listed folder its name, item and reason, in order, and how many more the cut left out. Sizes don't count (they change as
+ * the user works, and only `--sizes` runs have them), nor does the lead text.
+ */
+const listKey = (context: string): string[] => [...context.matchAll(/^- (?:(.+?)(?: \[[^\]]*\])?: (.*)|(… and \d+ more).*)$/gm)].map((m) => m[3] ?? `${m[1]}: ${m[2]}`);
 
 /** The request's context: one line per folder, with its size when it was measured, cut to the record's limit. */
 export function contextOf(needs: readonly Need[], prefixes: readonly string[] = []): string {
@@ -187,14 +197,23 @@ export function contextOf(needs: readonly Need[], prefixes: readonly string[] = 
   return `${lead}${lines.join("\n")}`;
 }
 
-export type Synced = { readonly did: "none" } | { readonly did: "opened" | "updated" | "kept" | "closed"; readonly handle: string; readonly warning: string | null };
+export type Synced = { readonly did: "none" | "no braid" } | { readonly did: "opened" | "updated" | "moved" | "kept" | "closed"; readonly handle: string; readonly warning: string | null };
+
+let betweenReadAndWrite: (() => void) | undefined;
+
+/** Sets or clears a test hook run after the open request was read and before its list is written, to close it in between. */
+export function raceForTest(hook: (() => void) | undefined): void {
+  betweenReadAndWrite = hook;
+}
 
 /**
  * Brings the project's cleanup request up to date with `needs` (a `size` on a need is shown; none is measured here). `id` is the item it opens
- * on, unless one is open already: an open request stays on its item, so its handle doesn't move between runs. Nothing opened and none open: `none`.
+ * on, unless one is open already: an open request stays on its item, so its handle doesn't move between runs, except one on a braid of `running`
+ * (not Done) that holds none of the folders, which moves to `id` (0159/C). Nothing opened and none open: `none`. A list, none open and no `id`
+ * (no braid to put it on): `no braid`.
  * With `dry`, nothing is written: the same answer, saying what a real run would do.
  */
-export function syncCleanupRequest(root: string, needs: readonly Need[], id: string, dry: boolean, now: Date = new Date(), fetchAgeMs?: number): Synced {
+export function syncCleanupRequest(root: string, needs: readonly Need[], id: string, dry: boolean, now: Date = new Date(), fetchAgeMs?: number, running: ReadonlySet<string> = new Set()): Synced {
   // A dry run may use a fetch of the record up to `fetchAgeMs` old (0152/F); a real run fetches now.
   if (dry && fetchAgeMs !== undefined) {
     fetchBranchCached(root, REQUESTS, fetchAgeMs);
@@ -217,30 +236,50 @@ export function syncCleanupRequest(root: string, needs: readonly Need[], id: str
     }
     return { did: "closed", handle: handleOf(current), warning };
   }
+  if (current === undefined && id === "") {
+    return { did: "no braid" };
+  }
   const context = contextOf(needs, localPrefixes(root, needs.map((n) => n.path)));
-  const same = current !== undefined && older.length === 0 && JSON.stringify(listKey(current.context ?? "")) === JSON.stringify(listKey(context));
+  const number = current?.id.slice(0, 4) ?? "";
+  // An older build opened it on a running braid, or its folders there are settled: it would show that braid as needing the user for nothing.
+  const move = current !== undefined && id !== "" && running.has(number) && !needs.some((n) => n.item?.slice(0, 4) === number);
+  const same = !move && current !== undefined && older.length === 0 && JSON.stringify(listKey(current.context ?? "")) === JSON.stringify(listKey(context));
   if (same) {
     return { did: "kept", handle: handleOf(current), warning: null };
   }
+  const did = current === undefined ? "opened" : move ? "moved" : "updated";
   if (dry) {
-    return { did: current === undefined ? "opened" : "updated", handle: current === undefined ? "" : handleOf(current), warning: null };
+    return { did, handle: current === undefined ? "" : handleOf(current), warning: null };
   }
   let warning: string | null = null;
-  if (current !== undefined) {
+  const withdraw = (o: Request, by: string): void => {
+    warning ??= closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: `replaced by ${by}` }, (r) => !isCleanup(r) || r.code !== o.code).warning;
+  };
+  if (current !== undefined && !move) {
     // The open request stays, with its handle: only its list is brought up to date. Any further open one (a crashed or concurrent run's) is withdrawn.
-    warning = setContext(root, current.code, context).warning;
-    for (const o of older) {
-      warning ??= closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: `replaced by ${handleOf(current)}` }, (r) => !isCleanup(r) || r.code !== o.code).warning;
+    betweenReadAndWrite?.();
+    const set = setContext(root, current.code, context);
+    warning = set.warning;
+    // Nothing written can also mean it says this already; only a request closed since the read is lost, and a new one is opened then.
+    if (set.found || openOnes(root).some((o) => o.code === current.code)) {
+      for (const o of older) {
+        withdraw(o, handleOf(current));
+      }
+      return { did: "updated", handle: handleOf(current), warning };
     }
-    return { did: "updated", handle: handleOf(current), warning };
+  }
+  // Closed during the write with no braid to put a new one on: none is opened on an empty item.
+  if (id === "") {
+    return { did: "no braid" };
   }
   const opened = openRequest(root, { id, kind: "action", text: TEXT, context, key: CLEANUP_KEY, at: now.toISOString(), thread: null });
-  warning = opened.warning;
-  // Two runs at once may each have opened one (each saw none): read the record again and keep only the newest, the same on both sides.
+  warning ??= opened.warning;
+  // The ones read above are replaced; two runs at once may each have opened one (each saw none): keep only the newest, the same on both sides.
+  const read = new Set(open.map((o) => o.code));
   for (const o of openOnes(root)) {
-    if (o.code !== opened.code && (o.at < now.toISOString() || (o.at === now.toISOString() && o.code < opened.code))) {
-      warning ??= closeRequest(root, o.id, undefined, { state: "withdrawn", who: "board", text: `replaced by ${opened.handle}` }, (r) => !isCleanup(r) || r.code !== o.code).warning;
+    if (o.code !== opened.code && (read.has(o.code) || o.at < now.toISOString() || (o.at === now.toISOString() && o.code < opened.code))) {
+      withdraw(o, opened.handle);
     }
   }
-  return { did: "opened", handle: opened.handle, warning };
+  return { did: move ? "moved" : "opened", handle: opened.handle, warning };
 }

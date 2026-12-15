@@ -8,6 +8,7 @@ import { cleanCommand, git, load, repo, src, startCommand } from "./support/star
 // 0154: `braid clean --yes` settles the usual leftovers itself: gate scratch (`temp/`), an empty file, a T3 creation lock, a folder still held.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { loadRecord, unblocksOf, openRequest }: any = await load("../../dist/braids/requests.js");
+const { recordReview }: any = await load("../../dist/braids/reviews.js");
 const { failRemovalForTest, setRetryPauseForTest }: any = await load("../../dist/braids/remove-worktree.js");
 setRetryPauseForTest(0);
 
@@ -156,4 +157,71 @@ test("a changed list updates the open request in place; two open ones are cut to
   const left = cleanups(root);
   assert.equal(left.length, 1);
   assert.equal(left[0].code, first.code);
+});
+
+test("a dry run judges a T3 creation lock as --yes does; kept because T3 can't be read, it says retry later and asks nothing (0159/C, vui4)", async () => {
+  const { root, env, prs, a } = await finished();
+  git(root, "worktree", "lock", "--reason", "t3-create-ddd", a);
+  for (const l of [{ why: "signed out" }, { threads: [{ id: "thr-1", folder: a }] }]) {
+    const source = { ...src(prs), live: () => Promise.resolve(l) };
+    const dry = await cleanCommand(root, [], source, env);
+    assert.match(dry, /skip 0001\/A: .*retry later: locked by T3's creation/, dry);
+    assert.doesNotMatch(dry, /would remove 0001\/A|would ask you|cleanup request/);
+    const out = await cleanCommand(root, ["--yes"], source, env);
+    assert.match(out, /skip 0001\/A: .*retry later: locked by T3's creation/, out);
+    assert.deepEqual(cleanups(root), []);
+  }
+  assert.match(await cleanCommand(root, [], src(prs), env), /would remove 0001\/A/);
+});
+
+/** A reviewer's recorded checkout, a merged planning worktree and an unrecorded T3 checkout: the three other paths that lift the lock. */
+async function otherPaths() {
+  const r = await finished();
+  const proj = join(r.wt, "proj");
+  const review = join(proj, "rev-checkout");
+  git(r.root, "worktree", "add", "-q", "--detach", review, "main");
+  recordReview(r.root, "0001/A", "rev-1", undefined, { folder: review, branch: null }, "review");
+  git(r.root, "branch", "plan/x", "main");
+  git(r.root, "push", "-q", "origin", "plan/x");
+  const plan = join(proj, "plan-x");
+  git(r.root, "worktree", "add", "-q", plan, "plan/x");
+  const t3 = join(proj, "t3-scratch");
+  git(r.root, "worktree", "add", "-q", "--detach", t3, "main");
+  const folders = [review, plan, t3];
+  for (const f of folders) {
+    git(r.root, "worktree", "lock", "--reason", "t3-create-eee", f);
+  }
+  return { ...r, folders, prs: [...r.prs, merged(7, "plan/x")] };
+}
+
+test("the plan, review and rest paths keep a locked folder a live thread owns or T3 can't vouch for, put the lock back when removal fails, and lift it (0159/C, vwss)", async () => {
+  const { root, env, prs, folders } = await otherPaths();
+  // The rest path judges the unrecorded checkout by T3's live list before it comes to the lock, and says that reason.
+  const kept = async (live: unknown, args: string[], t3Line: RegExp) => {
+    const out = await cleanCommand(root, args, { ...src(prs), live: () => Promise.resolve(live) }, env);
+    for (const f of folders) {
+      assert.ok(existsSync(f), `${f}\n${out}`);
+      assert.equal(locked(root, f), "t3-create-eee");
+    }
+    assert.equal(out.match(/retry later: locked by T3's creation/g)?.length, 2, out);
+    assert.match(out, t3Line);
+    assert.doesNotMatch(out, /asked you|would ask you/);
+  };
+  for (const [live, t3Line] of [[{ why: "signed out" }, /t3-scratch: signed out/], [{ threads: folders.map((folder, i) => ({ id: `thr-${i}`, folder })) }, /t3-scratch: live thread thr-2 uses the checkout/]] as const) {
+    await kept(live, [], t3Line);
+    await kept(live, ["--yes"], t3Line);
+  }
+  failRemovalForTest((p: string) => (folders.some((f) => p.replace(/\\/g, "/").endsWith(f.split(/[\\/]/).at(-1) as string)) ? "Directory not empty" : false));
+  try {
+    const out = await cleanCommand(root, ["--yes"], src(prs), env);
+    for (const f of folders) {
+      assert.equal(locked(root, f), "t3-create-eee", out);
+    }
+  } finally {
+    failRemovalForTest(undefined);
+  }
+  const out = await cleanCommand(root, ["--yes"], src(prs), env);
+  for (const f of folders) {
+    assert.equal(existsSync(f), false, out);
+  }
 });

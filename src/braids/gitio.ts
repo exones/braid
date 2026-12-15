@@ -48,6 +48,9 @@ export function noteSyncGit(args: readonly string[]): void {
   spy?.(args, true);
 }
 
+/** The output limit of every git reader: Node's 1 MB default fails on a large repository's listings (0147): `gitSync` uses this unless a caller passes its own `maxBuffer`. */
+export const GIT_MAX_BUFFER = 256 * 1024 * 1024;
+
 /** Options of `gitSync`; the rest (`core.quotePath=false`, `windowsHide`, UTF-8 text) is the same for every caller. */
 export interface GitSyncOptions {
   readonly input?: string;
@@ -63,7 +66,7 @@ export function gitSync(root: string, args: readonly string[], options: GitSyncO
     cwd: root,
     encoding: "utf8",
     windowsHide: true,
-    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
+    maxBuffer: options.maxBuffer ?? GIT_MAX_BUFFER,
     ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
@@ -110,7 +113,7 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
           const child = execFile(
             "git",
             ["-c", "core.quotePath=false", ...args],
-            { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
+            { cwd: root, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout: 60_000, windowsHide: true, ...(env === undefined ? {} : { env: { ...process.env, ...env } }) },
             (error, stdout, stderr) => {
               const code = error === null ? 0 : typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : null;
               done({ status: code, stdout, stderr });
@@ -202,7 +205,7 @@ export function catBatchSync(root: string, specs: readonly string[], timeoutMs: 
   const r = spawnSync(command[0] ?? "git", command.slice(1), {
     cwd: root,
     input: `${specs.join("\n")}\n`,
-    maxBuffer: 256 * 1024 * 1024,
+    maxBuffer: GIT_MAX_BUFFER,
     timeout: timeoutMs,
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],

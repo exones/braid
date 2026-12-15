@@ -8,7 +8,9 @@ import { cleanCommand, git, gone, load, repo, src, startCommand } from "./suppor
 // `braid clean` on worktrees with checked-out submodules: removed once nothing would be lost, kept with a line naming the submodule otherwise.
 // Fixture repositories only, in the scratch folder; local submodules need protocol.file.allow=always.
 
-const { failRemovalForTest, removeWorktree, plainChange } = (await load("../../dist/braids/remove-worktree.js")) as {
+const { spyOnGit } = (await load("../../dist/braids/gitio.js")) as { spyOnGit: (observer: ((args: readonly string[]) => void) | undefined) => void };
+const { failRemovalForTest, removeWorktree, plainChange, worktreeKept } = (await load("../../dist/braids/remove-worktree.js")) as {
+  worktreeKept: (root: string, path: string) => string | null;
   plainChange: (entry: string) => boolean;
   failRemovalForTest: (hook: ((path: string) => boolean) | undefined) => void;
   removeWorktree: (root: string, path: string) => { removed: boolean; why?: string };
@@ -109,6 +111,14 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
     line: /submodule lib\/nested has uncommitted changes or untracked files/,
   },
   {
+    name: "an untracked file in a nested submodule",
+    make: (a) => {
+      writeFileSync(join(a, "lib", "nested", "new.txt"), "x");
+      return () => rmSync(join(a, "lib", "nested", "new.txt"));
+    },
+    line: /submodule lib\/nested has uncommitted changes or untracked files/,
+  },
+  {
     name: "a submodule that can't be read",
     make: (a) => {
       // Windows marks the .git file hidden, which refuses an overwrite: move it aside and put a broken one in its place.
@@ -153,6 +163,18 @@ const kept: { name: string; make: (a: string) => () => void; line: RegExp }[] = 
       return () => git(nested, "stash", "drop", "-q");
     },
     line: /submodule lib\/nested has a stash/,
+  },
+  {
+    name: "a stash whose ref is packed (no loose refs/stash file to find)",
+    make: (a) => {
+      const lib = join(a, "lib");
+      writeFileSync(join(lib, "lib.txt"), "stashed");
+      git(lib, ...who, "stash", "-q");
+      git(lib, "pack-refs", "--all");
+      assert.ok(!existsSync(join(git(lib, "rev-parse", "--path-format=absolute", "--git-dir").trim(), "refs", "stash")), "the stash ref is packed");
+      return () => git(lib, "stash", "drop", "-q");
+    },
+    line: /submodule lib has a stash/,
   },
   {
     name: "files in a submodule folder that is not initialised",
@@ -226,6 +248,49 @@ test("clean keeps a worktree with submodules while anything in it would be lost,
     }
   });
 
+  // The checks are not one instant: the submodules are read first, the worktree's own status after them. What lands in between must still keep the folder.
+  const afterTheSubmoduleChecks = (land: () => void): string | null => {
+    let landed = false;
+    spyOnGit((args) => {
+      if (!landed && args[0] === "status" && args.includes("-z")) {
+        landed = true;
+        land();
+      }
+    });
+    try {
+      return worktreeKept(root, a);
+    } finally {
+      spyOnGit(undefined);
+      assert.ok(landed, "the worktree's own status was asked");
+    }
+  };
+  const commitInLib = () => git(join(a, "lib"), ...who, "commit", "-q", "--allow-empty", "-m", "made during the check");
+
+  await t.test("a submodule commit made after its check keeps the worktree", () => {
+    try {
+      assert.equal(afterTheSubmoduleChecks(commitInLib), "the submodule pointer of lib changed and is not committed");
+    } finally {
+      git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
+    }
+  });
+
+  // Why the worktree's status walks the submodules once more (`--ignore-submodules=none`): with the new commit recorded here too, only the file shows.
+  await t.test("a submodule commit recorded by the worktree and a new file, both after its check, keep it", () => {
+    try {
+      const why = afterTheSubmoduleChecks(() => {
+        commitInLib();
+        git(a, ...who, "commit", "-q", "-m", "record lib", "lib");
+        writeFileSync(join(a, "lib", "new.txt"), "x");
+      });
+      assert.equal(why, "the submodule pointer of lib changed and is not committed");
+    } finally {
+      rmSync(join(a, "lib", "new.txt"), { force: true });
+      git(a, "reset", "-q", "--soft", "HEAD~1");
+      git(a, "reset", "-q", "HEAD", "--", "lib");
+      git(join(a, "lib"), "reset", "-q", "--hard", "HEAD~1");
+    }
+  });
+
   await t.test("a dry run says would remove and changes nothing", async () => {
     const dry = await cleanCommand(root, [], src(prs), env);
     assert.match(dry, /would remove 0001\/A: worktree .*0001-A and branch braid\/0001\/A-first/);
@@ -267,4 +332,19 @@ test("only a plain modified entry can be a harmless submodule pointer: a merge c
   for (const no of ["UU lib", "AA lib", "DD lib", "AU lib", "UD lib", "DU lib", "UA lib", "A  lib", "D  lib", "?? lib"]) {
     assert.equal(plainChange(no), false, no);
   }
+});
+
+test("a changed submodule pointer is named also for a path git would quote (0159/C, u4a8)", async () => {
+  const r = repo();
+  const base = dirname(r.root);
+  const lib = remote(base, "lib");
+  git(r.root, "config", "core.quotePath", "true");
+  git(r.root, ...file, "submodule", "add", "-q", lib, "my l\u00efb");
+  git(r.root, "commit", "-q", "-m", "add lib");
+  const tree = join(base, "side");
+  git(r.root, "worktree", "add", "-q", "--detach", tree, "HEAD");
+  init(tree);
+  git(join(tree, "my l\u00efb"), ...who, "commit", "-q", "--allow-empty", "-m", "local");
+  git(join(tree, "my l\u00efb"), "update-ref", "refs/remotes/origin/elsewhere", "HEAD~1");
+  assert.match(worktreeKept(r.root, tree) ?? "", /my l\u00efb/);
 });

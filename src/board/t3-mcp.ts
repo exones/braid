@@ -56,6 +56,9 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
 /** The live threads of every project, subagents included. */
 export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] });
 
+/** Every thread of every project, subagents included, in any status. */
+export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });
+
 /** What a question's text is read from, first found first: T3 doesn't document the shape of `t3_pending_request` `read`. */
 const QUESTION_FIELDS = ["question", "text", "prompt", "header", "title"] as const;
 /** The text a question gets when T3 gives none it can read. */
