@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-15T19:54:17.121Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T20:05:53.682Z",
+      "by": "pm",
+      "text": "live check passed at de91f584 on the real 2,000-PR repository: main reads the stuck items In Progress, this PR reads them Done (strand, its braid, an older braid), each old PR read once then cached, a failed read changes nothing and is retried · merge PR #579 at de91f584. accept checked by unit test only."
     }
   ]
 }
