@@ -28,9 +28,14 @@ Expected size: about 100 lines in 4 files.
 
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- Read every strand's report and the braid's log; check the keep rules against `src/commands/clean.ts` and `src/braids/remove-worktree.ts`.
+- Move `braid clean`'s single table cell in docs/cli.md into its own section (removes, never removes, cleanup request, speed and progress); bring README, braids-format, roadmap, decisions, development and the help line up to date.
