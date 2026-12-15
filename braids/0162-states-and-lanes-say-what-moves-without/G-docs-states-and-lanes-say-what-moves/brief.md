@@ -3,7 +3,7 @@ id: '0162/G'
 title: "Docs: States and lanes say what moves without you"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0162/A', '0162/B', '0162/C', '0162/D', '0162/E', '0162/F']
+dependencies: ['0162/A', '0162/B', '0162/C', '0162/D', '0162/E', '0162/F', '0162/H']
 order: 70
 ---
 

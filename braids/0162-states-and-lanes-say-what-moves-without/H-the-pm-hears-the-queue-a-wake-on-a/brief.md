@@ -1,0 +1,49 @@
+---
+id: '0162/H'
+title: "The PM hears the queue: a wake on a change, take skips held"
+status: To Do
+labels: [kind:story, tier:M]
+dependencies: [0162/A, 0162/B, 0162/C, 0162/D]
+order: 65
+---
+
+## Goal
+
+Make "Already decided" 11 true as the braid-pm skill (0162/F) states it: a braid the user queues while a programme has a free slot starts at once, because the PM hears of the queue change, and the PM's take never hands it a held or blocked braid, so it never has to rewrite the user's line. Found by 0162/F's review (https://github.com/exones/braid/pull/587#issuecomment-7752349230): nothing in the board wakes the PM when the user queues (`braid queue` and the board's queue actions message no thread), and `braid queue --take` takes the first braid even when it is held.
+
+Expected size: about 300 lines in 6 files, much of it tests.
+
+## Start here
+
+- `src/commands/queue.ts` (`takeFirst`), `src/braids/planqueue.ts`; 0162/B's report (the queue writer, commits only to `origin/pm/<slug>`).
+- How the board already tells the PM thread things: `src/board/wake.ts`, `src/board/remind.ts`, `src/board/nudge.ts`, `src/board/sends.ts`, `src/board/pm.ts`; holds in `src/board/holding.ts` and `.braid/pauses.json`.
+- 0162/D's model: Held from Queued (`heldFrom`), the coordinator-provider limit hold.
+
+## Change
+
+- **Wake on a queue change.** When the line of `pm/<slug>` changes (a queue, unqueue, reorder or take from the CLI, or the board's queue actions from 0162/E) and the programme has a free slot, the running board sends the programme's PM thread one short message naming the change and the braid now first in line (for example `Queue: 0310 queued at place 1 of pm/<slug>; a slot is free.`), deduplicated per tip of the line so one change wakes once. A change the PM made itself (its own take or reorder) wakes nobody. No board running: nothing is sent, and the PM sees the line at its next wake, as today.
+- **Take skips held.** `braid queue --take` takes the first braid of the line that is neither held (a hold record, a programme hold, or the coordinator-provider limit hold D derives) nor blocked by a dependency on an unmerged braid; it names each braid it skipped and why, and leaves the skipped ones in place, so the user's order stays as they set it. Nothing startable: it takes nothing and says why (exit as today for an empty line).
+- **Take is safe to repeat.** A braid taken but not started (the PM's turn ended between the take and the start message) can be put back at place 1 by `braid queue <n> --at 1`; the take's output says so.
+- `docs/board.md` and `docs/cli.md` say both.
+
+## Already decided
+
+- The queue is the user's (braid 0162, "Already decided" 1, 9): the PM never reorders the line to skip a held braid; the take skips it instead.
+- Planning takes no slot (0162/F, logged).
+
+## Out of scope
+
+- The skill text (0162/F states the behaviour this strand delivers), the page (0162/E).
+
+## Completion
+
+- [ ] A queue change on the CLI or the board, with a free slot and a board running, sends the programme's PM one message, once per change; the PM's own take or reorder sends none; with no free slot none
+  Proof: board tests on a temporary repository with a fake T3 runner counting sends per case.
+- [ ] `braid queue --take` skips a held braid (own hold, programme hold, limit hold) and a blocked one, names each skipped with why, takes the first startable, and leaves the line's order otherwise unchanged; with nothing startable it takes nothing and says why
+  Proof: command tests per case, with the line read back from `pm/<slug>` after each.
+- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.
