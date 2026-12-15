@@ -40,15 +40,15 @@ Speed and feedback:
 
 ## Completion
 
-- [ ] No safety leftover above can lose work.
+- [x] No safety leftover above can lose work.
   Proof: a regression test per leftover (wap4/9ufl/kw5d, xv4b, qaam, vui4, 7uiu, hnu4) that fails on main and passes here; report.md maps handle → test.
-- [ ] Cleanup-request edge cases are settled and documented.
+- [x] Cleanup-request edge cases are settled and documented.
   Proof: tests for vwss/u4a8/py2b cases; docs/cli.md says what counts as the same list.
-- [ ] Finished plan-* and pm-* worktrees are swept when safe.
+- [x] Finished plan-* and pm-* worktrees are swept when safe.
   Proof: fixture test; a live one is kept.
 - [ ] `braid clean <id>` for a finished strand or braid in a few seconds in a big project; no silent stretch over ~5 s in clean, whole-project run included (no time target for the whole run: user, 2026-12-14).
   Proof: timings on the big-project reference (median of 3, machine load noted, main vs this braid alternated), progress-line timestamps, and identical keep/remove decisions to main.
-- [ ] zdvr and q0iv done.
+- [x] zdvr and q0iv done.
   Proof: the test and the shared constant.
 
 ## Autonomy
