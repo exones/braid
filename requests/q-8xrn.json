@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-15T17:09:11.817Z",
       "by": "coordinator"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-15T17:16:19.074Z",
+      "by": "coordinator",
+      "text": "the PM's live check found gaps at 3109b397; a fix round is running, and a new handover follows at the new head"
     }
   ]
 }
