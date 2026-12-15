@@ -49,17 +49,21 @@ Expected size: about 700 lines in 8 files, plus the mockups.
 
 ## Completion
 
-- [ ] Mockups of the panel (each grouping, filters, search, a request expanded) and of both cards' count chip, desktop and phone, on the demo data, approved by the user through the PM
+- [x] Mockups of the panel (each grouping, filters, search, a request expanded) and of both cards' count chip, desktop and phone, on the demo data, approved by the user through the PM
   Proof: the HTML files under `docs/design/board-mockups/` in the PR and the approving answer in this strand's log.
-- [ ] Grouping by owner (project, then programme or braid), kind, urgency and none, with escalated and T3 requests pinned first in each
+- [x] Grouping by owner (project, then programme or braid), kind, urgency and none, with escalated and T3 requests pinned first in each
   Proof: unit tests in `test/board-questions.test.ts` on a fixed list covering every grouping; a test that fails if the pinned requests aren't first.
-- [ ] Filters by project, programme, braid, kind and who asked, and the search, combine; the filter and grouping round-trip through the address and unknown values drop
+- [x] Filters by project, programme, braid, kind and who asked, and the search, combine; the filter and grouping round-trip through the address and unknown values drop
   Proof: unit tests in `test/board-filter.test.ts` (or a new test file) for each filter, a combination, and the address round trip.
-- [ ] The panel shows groups that collapse with count and oldest age, one-line requests that expand to context and answer buttons, the Group by switch remembered, on desktop and phone
+- [x] The panel shows groups that collapse with count and oldest age, one-line requests that expand to context and answer buttons, the Group by switch remembered, on desktop and phone
   Proof: screenshots of the demo board under `docs/design/board-screenshots/`, desktop and phone, one per grouping and one expanded request.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Mockups (done, approved as drawn), then `question-list.ts` grouping and filter functions and the `owner` field of a request, the address functions in `filter.ts`, the panel in `web/src/Questions.tsx` with its controls in `web/src/QuestionControls.tsx`, demo requests, tests, screenshots, docs.

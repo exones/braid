@@ -399,13 +399,20 @@ A braid or strand shows its open requests as banners above the brief ([several o
 
 ## The Questions panel
 
-A panel **right of the lanes** (624 px) lists every open question of every project shown, so you answer them in one place (0082; the approved design is `braids/0082-the-questions-panel/A-mockups-the-questions-panel/mockups.html`, decision D118; screens of the built panel are in `braids/0082-the-questions-panel/E-the-questions-panel-on-the-board/`). It scrolls by itself and stays on screen while the lanes scroll. A project filter narrows it with the board; a programme filter doesn't. » collapses it to a rail with the number of open questions (FYIs left out) and a red `!` while one is escalated; « opens it; the choice is kept in the browser (local storage `braid-questions-open`). Below 1600 px opening one side panel collapses the other to its rail, and the one opened last stays open after a reload. On the phone there is no rail: the panel is the **Requests** tab, full screen ([On the phone](#on-the-phone)).
+A panel **right of the lanes** (624 px) lists every open question of every project shown, so you answer them in one place (0082; the approved design is `braids/0082-the-questions-panel/A-mockups-the-questions-panel/mockups.html`, decision D118; screens of the built panel are in `braids/0082-the-questions-panel/E-the-questions-panel-on-the-board/`). It scrolls by itself and stays on screen while the lanes scroll. A project filter narrows it with the board; the lanes' programme filter doesn't, but the panel has its own filters (below). » collapses it to a rail with the number of open questions (FYIs left out) and a red `!` while one is escalated; « opens it; the choice is kept in the browser (local storage `braid-questions-open`). Below 1600 px opening one side panel collapses the other to its rail, and the one opened last stays open after a reload. On the phone there is no rail: the panel is the **Requests** tab, full screen ([On the phone](#on-the-phone)).
 
 ![The board with the Programmes panel on the left and the Questions panel on the right](design/board-screenshots/120-questions-panel.png)
 
 **What is listed** (`src/board/questions.ts`): each open request that is yours, routed as on the cards. A request the PM is still handling isn't listed until it escalates or is forwarded; a wait on another braid or a timed wait never is. A programme's own requests, a strand's request under a braid whose card shows another, and an open request on a Done braid or strand are all listed. A PR waiting for your merge is a question like any other, with its PR link and the card's Merge button.
 
-**The order** (`src/board/question-list.ts`), newest first inside each group (by when the request reached you; D0128.1):
+**The order** (`src/board/question-list.ts`). One set of requests, four groupings behind a **Group by** switch (D0166.1), the choice kept in the browser (local storage `braid-questions-group`) and the address winning when it names one:
+
+- **owner** (the default): project, then the programme (a programme's own requests and its braids' together) or the braid, programmes first; each header shows the count and the age of its oldest request, and collapses on a click.
+- **kind:** decide, do, merge, FYI, always in that order (the request's `act`).
+- **urgency:** the ranks below, today's order (`rankQuestions`).
+- **none:** one list, newest first.
+
+In the owner, kind and none groupings the escalated requests and the T3 approvals come out first into a **Pinned** box on top (escalated first, then T3, newest first inside); in the urgency grouping they are its first two groups. Inside every group the newest request is first (by when it reached you; D0128.1). The ranks, in `RANKS` order:
 
 1. **Escalated to you:** the PM didn't answer in time or is gone.
 2. **Waits for your approval in T3:** a thread waiting on you in T3 ([above](#waits-for-your-approval-in-t3)); its only action opens the thread.
@@ -413,17 +420,33 @@ A panel **right of the lanes** (624 px) lists every open question of every proje
 4. **Blocks several items:** the one that blocks more first.
 5. **Blocks one item.**
 6. **Blocks nothing:** a question on a Done item.
-7. **FYI:** the FYIs (kind `look`), in a folded group, not counted, an escalated one too.
+7. **FYI:** the FYIs (kind `look`); in the owner, kind and none groupings they sit in their group, in the urgency grouping in their own group. The count beside the title and on the rail leaves them out.
 
-A row shows the handle, how long it has waited, the escalation mark, the question, the project and who asks (`coordinator of 0009 Report totals`, `PM of working-product, for 0004 Billing`), and `blocks … · decide|do|merge|FYI`; a programme's own request reads `stops programme <slug>`.
+**Filters and search.** Chips for **Project** (with several projects), **Programme**, **Braid**, **Kind** and **Asked by** (the PM or a coordinator) each open a menu of checkboxes with counts; a chip with values shows `Programme: demo/working-product` with its ✕, and **Clear all** resets. The search box matches the handle, the question, who asks and the braid's or programme's title. The filters combine, and "n of m requests" says how many show. The Decided list below is not filtered. On the phone a chip's menu is a bottom sheet.
 
-**Answering.** A click opens the row as a roomy card with its context (open; a click folds it), the question in larger type and one button per likely answer. A click on a button sends it at once, with no confirmation or undo ([Answer from the board](#answer-from-the-board)); ✎ swaps the buttons for a one-line field with Send, and a request with no options has only the field. Each row also has ✎ Answer and [⊘ Dismiss](#acknowledge-and-dismiss) (an FYI: ✓ Acknowledge too), and the opened card has Dismiss; an FYI's field opens from ✎ Answer. An older request with no context shows a link to its item instead of a context box. A stored context also shows on the card's request box, on the line of a request forwarded through the PM, in the programme's Needs you and on the Requests tab; the PM's forward note stands beside it, never in its place. While an answer, an Acknowledge or a Dismiss goes, and after it, the row or card says what is happening ([While it sends](#answer-from-the-board)): "Sending…", "still sending" after 5 s, then "sent", or a refusal or error in words, on the card; an already answered request reads as answered there, with who and what, also after a reload. The answered card stays open with its "sent" line until a read of the board drops the request; only then does the next question open, and the line about the closed one moves to the bottom of the window. A wake that couldn't be sent at once is said in the same line.
+The view is in the address, written without a history entry, so a link opens the same view: `?qgroup=kind|urgency|none` (owner writes nothing), `?qproject=api`, `?qprogramme=<project>/<slug>`, `?qbraid=<project>/<number>`, `?qkind=decide,do`, `?qwho=pm,coordinator`, `?qsearch=text`, several values comma-separated. A value the board doesn't know is dropped. They sit beside `?projects=` and `?programme=` (which narrows the lanes, not this panel) and leave them alone (`parseQuestionView`, `questionViewSearch` in `src/board/filter.ts`). A request carries its `owner` (programme, braid and title) for this; a braid's request names the programme that lists the braid.
+
+![The panel grouped by owner](design/board-screenshots/130-questions-owner.png)
+
+![Grouped by kind](design/board-screenshots/130-questions-kind.png)
+
+![Grouped by urgency](design/board-screenshots/130-questions-urgency.png)
+
+![Not grouped, newest first](design/board-screenshots/130-questions-none.png)
+
+![Filters applied: a programme, a kind and a search, each with its ✕](design/board-screenshots/130-questions-filtered.png)
+
+On the phone it is the same list on the Requests tab ([screens](design/board-screenshots/140-questions-owner.png), [one request opened](design/board-screenshots/140-questions-expanded.png)). The mockups, including the cards' count chip that 0166/B and 0166/C build, are `docs/design/board-mockups/questions-panel.html`.
+
+A request is **one line**: its handle, the kind (decide, do, merge, FYI, T3), the question, a badge for what it blocks (`blocks 3`, `stops braid`, `stops programme`) and its age; a pinned one adds a line naming its project and owner and the escalation mark. A click or Enter opens it.
+
+**Answering.** A click opens the line as a roomy card with its context (open; a click folds it), the question in larger type and one button per likely answer. A click on a button sends it at once, with no confirmation or undo ([Answer from the board](#answer-from-the-board)); ✎ swaps the buttons for a one-line field with Send, and a request with no options has only the field. The opened card has [⊘ Dismiss](#acknowledge-and-dismiss) (an FYI: ✓ Acknowledge too); an FYI's field opens from ✎ Answer. An older request with no context shows a link to its item instead of a context box. A stored context also shows on the card's request box, on the line of a request forwarded through the PM, in the programme's Needs you and on the Requests tab; the PM's forward note stands beside it, never in its place. While an answer, an Acknowledge or a Dismiss goes, and after it, the row or card says what is happening ([While it sends](#answer-from-the-board)): "Sending…", "still sending" after 5 s, then "sent", or a refusal or error in words, on the card; an already answered request reads as answered there, with who and what, also after a reload. The answered card stays open with its "sent" line until a read of the board drops the request; only then does the next question open, and the line about the closed one moves to the bottom of the window. A wake that couldn't be sent at once is said in the same line.
 
 ![An opened card: its context, the question and the lettered answers](design/board-screenshots/121-questions-opened-card.png)
 
 **Decided**, folded at the bottom, lists the answered requests of braids and programmes, and the ones you acknowledged or dismissed, newest first, ten at first: the question, the answer, "decided by you" or "decided by the PM" with the PM's reason (or "acknowledged by you" / "dismissed by you", with no answer), when, and who asked. Waits are left out.
 
-`/api/board` and `/api/all` carry `questions` (ranked; `/api/all` ranks every project's together and adds `project`) and `decided`.
+`/api/board` and `/api/all` carry `questions` (ranked, each with its `owner`; `/api/all` ranks every project's together and adds `project`) and `decided`.
 
 ### Several open requests on one item
 

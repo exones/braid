@@ -154,3 +154,87 @@ test("after an answer the next question opens", () => {
   assert.equal(list.nextAfter(["a", "b"], "b"), "a");
   assert.equal(list.nextAfter(["a"], "a"), null);
 });
+
+// Grouping and filtering of the panel (0166/A): a fixed list, every grouping, the pinned ones first.
+const q = (handle: string, project: string, extra: Record<string, unknown> = {}): any => ({
+  handle,
+  project,
+  act: "decide",
+  who: "coordinator of 0004 Billing",
+  text: `question ${handle}`,
+  escalated: null,
+  t3: false,
+  rank: "one",
+  blocks: ["0004/B"],
+  since: ago(30),
+  age: "30m",
+  owner: { programme: null, braid: "0004", title: "Billing" },
+  ...extra,
+});
+const LIST: any[] = [
+  q("a-plain", "demo", { owner: { programme: "wp", braid: "0004", title: "Billing" }, since: ago(35), age: "35m" }),
+  q("b-newer", "demo", { owner: { programme: "wp", braid: "0003", title: "Export" }, act: "merge", since: ago(5), age: "5m", rank: "none", blocks: [] }),
+  q("c-pm", "demo", { owner: { programme: "wp", braid: null, title: "Working" }, who: "PM of wp", rank: "stops", blocks: [], since: ago(12), age: "12m" }),
+  q("d-braid", "demo", { owner: { programme: null, braid: "0007", title: "Import" }, act: "do", since: ago(20), age: "20m" }),
+  q("e-escalated", "demo", { escalated: "the PM did not answer", rank: "escalated", since: ago(190), age: "3h" }),
+  q("f-t3", "api", { t3: true, rank: "t3", act: "do", owner: { programme: "wp", braid: "0005", title: "Search" }, since: ago(26), age: "26m" }),
+  q("g-fyi", "api", { act: "FYI", rank: "look", blocks: [], owner: { programme: null, braid: "0001", title: "Limits" }, since: ago(300), age: "5h" }),
+];
+const handles = (xs: any[]) => xs.map((x) => x.handle);
+
+test("every grouping takes the escalated and T3 requests out first, most urgent first", () => {
+  for (const by of ["owner", "kind", "none"]) {
+    const g = list.groupQuestions(LIST, by);
+    assert.deepEqual(handles(g.pinned), ["e-escalated", "f-t3"], by);
+    assert.ok(!g.groups.some((x: any) => handles(x.items).some((h: string) => h === "e-escalated" || h === "f-t3")), `${by}: no pinned request in a group`);
+  }
+  // Urgency has no separate box: escalated and T3 are its first two groups.
+  const urgency = list.groupQuestions(LIST, "urgency");
+  assert.deepEqual(urgency.pinned, []);
+  assert.deepEqual(urgency.groups.map((g: any) => g.key), ["rank:escalated", "rank:t3", "rank:stops", "rank:one", "rank:none", "rank:look"]);
+});
+
+test("group by owner: project, then programmes before braids, each with its count and oldest age, newest first inside", () => {
+  const g = list.groupQuestions(LIST, "owner");
+  assert.deepEqual(g.groups.map((x: any) => [x.key, x.items.length, x.oldest]), [["demo", 4, "35m"], ["api", 1, "5h"]].sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  const demo = g.groups.find((x: any) => x.key === "demo");
+  assert.deepEqual(demo.children.map((c: any) => [c.key, c.label, handles(c.items), c.oldest]), [
+    ["demo/p:wp", "programme wp", ["b-newer", "c-pm", "a-plain"], "35m"],
+    ["demo/b:0007", "braid 0007 Import", ["d-braid"], "20m"],
+  ]);
+});
+
+test("group by kind reads decide, do, merge, FYI in that order; none is one list, newest first", () => {
+  assert.deepEqual(list.groupQuestions(LIST, "kind").groups.map((x: any) => [x.label, handles(x.items)]), [
+    ["decide", ["c-pm", "a-plain"]],
+    ["do", ["d-braid"]],
+    ["merge", ["b-newer"]],
+    ["FYI", ["g-fyi"]],
+  ]);
+  assert.deepEqual(handles(list.groupQuestions(LIST, "none").groups[0].items), ["b-newer", "c-pm", "d-braid", "a-plain", "g-fyi"]);
+});
+
+test("the filters (project, programme, braid, kind, who asked) and the search each narrow the list, and combine", () => {
+  const f = (extra: object) => handles(list.filterQuestions(LIST, { ...list.NO_FILTER, ...extra }));
+  assert.equal(f({}).length, 7);
+  assert.deepEqual(f({ projects: ["api"] }), ["f-t3", "g-fyi"]);
+  assert.deepEqual(f({ programmes: ["demo/wp"] }), ["a-plain", "b-newer", "c-pm"]);
+  assert.deepEqual(f({ braids: ["demo/0004"] }), ["a-plain", "e-escalated"]);
+  assert.deepEqual(f({ kinds: ["do", "FYI"] }), ["d-braid", "f-t3", "g-fyi"]);
+  assert.deepEqual(f({ askers: ["pm"] }), ["c-pm"]);
+  assert.deepEqual(f({ search: "BILLING" }), ["a-plain", "b-newer", "d-braid", "e-escalated", "f-t3", "g-fyi"]);
+  assert.deepEqual(f({ search: "wp" }), ["c-pm"]);
+  assert.deepEqual(f({ search: "question b-" }), ["b-newer"]);
+  // Together: every filter that is set must accept.
+  assert.deepEqual(f({ programmes: ["demo/wp"], kinds: ["decide"], askers: ["coordinator"] }), ["a-plain"]);
+  assert.deepEqual(f({ projects: ["api"], programmes: ["demo/wp"] }), []);
+});
+
+test("an owner is in the demo's programme and braid fields: a braid's request names its programme, a programme's own has no braid", () => {
+  const rows = list.groupQuestions(LIST, "owner");
+  assert.ok(rows.groups.length > 0);
+  assert.equal(list.askerOf("PM of wp, for 0004 Billing"), "pm");
+  assert.equal(list.askerOf("coordinator of 0004 Billing"), "coordinator");
+  assert.equal(list.programmeKey(LIST[2]), "demo/wp");
+  assert.equal(list.braidKey(LIST[2]), null);
+});

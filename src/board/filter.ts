@@ -1,3 +1,5 @@
+import { ASKERS, DEFAULT_GROUP, GROUP_BYS, KIND_ORDER, NO_FILTER, type Asker, type GroupBy, type QuestionFilter } from "./question-list.js";
+
 /**
  * Which projects the board shows: `?projects=a,b` in the page's address (`?project=a` is the older form and works
  * the same). No parameter, or none of its names served, means every project. Kept in the address so a bookmark or a
@@ -64,6 +66,67 @@ export function programmeSearch(search: string, key: string | null): string {
     params.set("programme", key);
   }
   // Keep `/` and `,` readable in the address, as `?projects=` writes them.
+  const text = params.toString().replaceAll("%2F", "/").replaceAll("%2C", ",");
+  return text === "" ? "" : `?${text}`;
+}
+
+/** The Questions panel's view in the address (0166/A): how it groups and which requests it shows. */
+export interface QuestionView {
+  /** The grouping the address names; null when it names none (the browser's remembered choice, then the default, apply). */
+  readonly by: GroupBy | null;
+  readonly filter: QuestionFilter;
+}
+
+/** What the panel's filters can name now: values not in these are dropped from the address. */
+export interface QuestionChoices {
+  readonly projects: readonly string[];
+  readonly programmes: readonly string[];
+  readonly braids: readonly string[];
+}
+
+const PARAMS = { by: "qgroup", projects: "qproject", programmes: "qprogramme", braids: "qbraid", kinds: "qkind", askers: "qwho", search: "qsearch" } as const;
+
+const list = (params: URLSearchParams, name: string, known: readonly string[]): string[] => {
+  const asked = new Set((params.get(name) ?? "").split(",").map((v) => v.trim()).filter((v) => v !== ""));
+  return known.filter((v) => asked.has(v));
+};
+
+/** The panel's view the address asks for, unknown values dropped. `?qgroup=`, `?qproject=`, `?qprogramme=<project>/<slug>`, `?qbraid=<project>/<number>`, `?qkind=`, `?qwho=pm,coordinator`, `?qsearch=`. */
+export function parseQuestionView(search: string, choices: QuestionChoices): QuestionView {
+  const params = new URLSearchParams(search);
+  const by = GROUP_BYS.find((g) => g === params.get(PARAMS.by)) ?? null;
+  return {
+    by,
+    filter: {
+      projects: list(params, PARAMS.projects, choices.projects),
+      programmes: list(params, PARAMS.programmes, choices.programmes),
+      braids: list(params, PARAMS.braids, choices.braids),
+      kinds: list(params, PARAMS.kinds, KIND_ORDER),
+      askers: list(params, PARAMS.askers, ASKERS) as Asker[],
+      search: (params.get(PARAMS.search) ?? "").slice(0, 200),
+    },
+  };
+}
+
+/**
+ * `search` with the panel's view written in; the other parameters stay in their order. The default grouping and an empty
+ * filter write nothing, so a plain address stays plain.
+ */
+export function questionViewSearch(search: string, view: QuestionView): string {
+  const params = new URLSearchParams(search);
+  const set = (name: string, values: readonly string[]) => (values.length === 0 ? params.delete(name) : params.set(name, values.join(",")));
+  if (view.by === null || view.by === DEFAULT_GROUP) {
+    params.delete(PARAMS.by);
+  } else {
+    params.set(PARAMS.by, view.by);
+  }
+  const f = view.filter ?? NO_FILTER;
+  set(PARAMS.projects, f.projects);
+  set(PARAMS.programmes, f.programmes);
+  set(PARAMS.braids, f.braids);
+  set(PARAMS.kinds, f.kinds);
+  set(PARAMS.askers, f.askers);
+  set(PARAMS.search, f.search.trim() === "" ? [] : [f.search]);
   const text = params.toString().replaceAll("%2F", "/").replaceAll("%2C", ",");
   return text === "" ? "" : `?${text}`;
 }

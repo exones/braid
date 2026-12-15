@@ -77,3 +77,134 @@ export function nextAfter(order: readonly string[], answered: string): string | 
 export const OUTCOME_LABEL = { acknowledged: "acknowledged by you", dismissed: "dismissed by you" } as const;
 export const outcomeText = (outcome: "acknowledged" | "dismissed", handle: string): string =>
   outcome === "acknowledged" ? "Seen. Nobody was woken." : `No answer. The asking thread is told once: "${handle} dismissed by the user without an answer; if you still need it, ask again with what changed."`;
+// Grouping and filtering of the Questions panel (0166/A). `rankQuestions` stays the urgency order; these sit beside it.
+
+/** How the panel groups its requests: by owner (project, then programme or braid; the default), kind, urgency, or not at all. */
+export const GROUP_BYS = ["owner", "kind", "urgency", "none"] as const;
+export type GroupBy = (typeof GROUP_BYS)[number];
+export const DEFAULT_GROUP: GroupBy = "owner";
+
+/** The kind words a request is counted and grouped by (its `act`), in the one order every list and chip reads them. */
+export const KIND_ORDER = ["decide", "do", "merge", FYI] as const;
+/** Who asked: the PM, or a coordinator (and the threads it runs). */
+export const ASKERS = ["pm", "coordinator"] as const;
+export type Asker = (typeof ASKERS)[number];
+
+/** Whom a request belongs to: its programme (a programme's own request, or a braid in one), its braid (null for a programme's own), and the title of whichever is named. */
+export interface Owner {
+  readonly programme: string | null;
+  readonly braid: string | null;
+  readonly title: string;
+}
+
+/** The fields grouping and filtering read; `TaggedQuestion` has them all. */
+export interface Groupable extends Rankable {
+  readonly project: string;
+  readonly act: string;
+  readonly who: string;
+  readonly text: string;
+  readonly escalated: string | null;
+  readonly t3: boolean;
+  readonly age: string;
+  readonly owner: Owner;
+}
+
+/** Escalated requests and T3 approvals: pinned on top in every grouping. */
+export const isPinned = (q: { readonly escalated: string | null; readonly t3: boolean }): boolean => q.escalated !== null || q.t3;
+
+/** Who asked, read from the request's `who` line (`PM of …`, `coordinator of …`). */
+export const askerOf = (who: string): Asker => (who.startsWith("PM") ? "pm" : "coordinator");
+
+/** `<project>/<slug>` and `<project>/<braid number>`: the values of the programme and braid filters, so equal slugs in two projects stay apart. */
+export const programmeKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.programme === null ? null : `${q.project}/${q.owner.programme}`);
+export const braidKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.braid === null ? null : `${q.project}/${q.owner.braid}`);
+
+/** Each filter is a set of accepted values; an empty set accepts everything. `search` matches code, text, who and owner title, case ignored. */
+export interface QuestionFilter {
+  readonly projects: readonly string[];
+  readonly programmes: readonly string[];
+  readonly braids: readonly string[];
+  readonly kinds: readonly string[];
+  readonly askers: readonly Asker[];
+  readonly search: string;
+}
+
+export const NO_FILTER: QuestionFilter = { projects: [], programmes: [], braids: [], kinds: [], askers: [], search: "" };
+
+export const isFiltered = (f: QuestionFilter): boolean => f.projects.length + f.programmes.length + f.braids.length + f.kinds.length + f.askers.length > 0 || f.search.trim() !== "";
+
+const accepts = <T>(set: readonly T[], value: T | null): boolean => set.length === 0 || (value !== null && set.includes(value));
+
+/** The requests the filters accept; all of them combine (a request must pass each filter that is set). */
+export function filterQuestions<T extends Groupable>(questions: readonly T[], f: QuestionFilter): T[] {
+  const needle = f.search.trim().toLowerCase();
+  return questions.filter(
+    (q) =>
+      accepts(f.projects, q.project) &&
+      accepts(f.programmes, programmeKey(q)) &&
+      accepts(f.braids, braidKey(q)) &&
+      accepts(f.kinds, q.act) &&
+      accepts(f.askers, askerOf(q.who)) &&
+      (needle === "" || [q.handle, q.text, q.who, q.owner.title].some((t) => t.toLowerCase().includes(needle))),
+  );
+}
+
+export interface QuestionGroup<T> {
+  /** Stable across reads, for the collapsed state. */
+  readonly key: string;
+  readonly label: string;
+  /** `project`, `programme`, `braid`, `kind`, `rank` or `all`: what the header draws. */
+  readonly of: "project" | "programme" | "braid" | "kind" | "rank" | "all";
+  readonly items: readonly T[];
+  /** The age of its oldest request (`3h`). */
+  readonly oldest: string;
+  /** Owner grouping: a project's programmes and braids. */
+  readonly children: readonly QuestionGroup<T>[];
+}
+
+const byNewest = <T extends Groupable>(a: T, b: T): number => Date.parse(b.since) - Date.parse(a.since) || String(a.handle).localeCompare(String(b.handle));
+
+/** The age text of the request that reached the user first. */
+const oldestOf = (items: readonly Groupable[]): string => items.reduce((a, q) => (Date.parse(q.since) < Date.parse(a.since) ? q : a)).age;
+
+const group = <T extends Groupable>(key: string, label: string, of: QuestionGroup<T>["of"], items: readonly T[], children: readonly QuestionGroup<T>[] = []): QuestionGroup<T> => ({ key, label, of, items: [...items].sort(byNewest), oldest: oldestOf(items), children });
+
+/**
+ * The panel's list: `pinned` (escalated and T3, most urgent first, then newest) and the groups of the rest. Urgency grouping
+ * has no separate pinned box: escalated and T3 are its first two groups. Every group lists its requests newest first.
+ */
+export function groupQuestions<T extends Groupable>(questions: readonly T[], by: GroupBy): { readonly pinned: T[]; readonly groups: QuestionGroup<T>[] } {
+  if (by === "urgency") {
+    const groups = RANKS.flatMap((r) => {
+      const items = questions.filter((q) => q.rank === r);
+      return items.length === 0 ? [] : [group(`rank:${r}`, RANK_LABEL[r], "rank", items)];
+    });
+    return { pinned: [], groups };
+  }
+  const pinned = rankQuestions(questions.filter(isPinned));
+  const rest = questions.filter((q) => !isPinned(q));
+  if (rest.length === 0) {
+    return { pinned, groups: [] };
+  }
+  if (by === "none") {
+    return { pinned, groups: [group("all", "Newest first", "all", rest)] };
+  }
+  if (by === "kind") {
+    return { pinned, groups: KIND_ORDER.flatMap((k) => (rest.some((q) => q.act === k) ? [group(`kind:${k}`, k, "kind", rest.filter((q) => q.act === k))] : [])) };
+  }
+  const projects = [...new Set(rest.map((q) => q.project))].sort();
+  const groups = projects.map((p) => {
+    const mine = rest.filter((q) => q.project === p);
+    const programmes = [...new Set(mine.flatMap((q) => (q.owner.programme === null ? [] : [q.owner.programme])))].sort();
+    const braids = [...new Set(mine.filter((q) => q.owner.programme === null).map((q) => q.owner.braid ?? ""))].sort();
+    const children = [
+      ...programmes.map((s) => group(`${p}/p:${s}`, `programme ${s}`, "programme", mine.filter((q) => q.owner.programme === s))),
+      ...braids.map((b) => {
+        const items = mine.filter((q) => q.owner.programme === null && (q.owner.braid ?? "") === b);
+        return group(`${p}/b:${b}`, `braid ${b} ${items[0]?.owner.title ?? ""}`.trim(), "braid", items);
+      }),
+    ];
+    return group(p, p, "project", mine, children);
+  });
+  return { pinned, groups };
+}

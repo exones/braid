@@ -18,6 +18,7 @@ import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
 import { CLOSED_PAGE, requestCount, type RequestRow, type RequestsView } from "../../src/board/record.ts";
 import { QuestionsPanel, closedOf } from "./Questions.tsx";
+import { SEARCH_EVENT } from "./QuestionControls.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
@@ -2182,7 +2183,7 @@ const LAST_KEY = "braid-side-panel";
 const NARROW = "(max-width: 1599px)";
 
 /** A value remembered in this browser (local storage), kept for the page when storage is off. */
-function useRemembered(key: string, fallback: string): [string, (value: string) => void] {
+export function useRemembered(key: string, fallback: string): [string, (value: string) => void] {
   const [value, setValue] = useState(() => {
     try {
       return localStorage.getItem(key) ?? fallback;
@@ -2903,7 +2904,12 @@ function useFilters(served: readonly string[], keys: readonly string[] | null): 
   useEffect(() => {
     const onChange = () => setSearch(location.search);
     addEventListener("popstate", onChange);
-    return () => removeEventListener("popstate", onChange);
+    // The Questions panel writes its own parameters (web/src/QuestionControls.tsx).
+    addEventListener(SEARCH_EVENT, onChange);
+    return () => {
+      removeEventListener("popstate", onChange);
+      removeEventListener(SEARCH_EVENT, onChange);
+    };
   }, []);
   const write = (query: string) => {
     history.replaceState(null, "", `${location.pathname}${query}${location.hash}`);
