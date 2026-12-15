@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-15T23:16:54.091Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T23:25:30.679Z",
+      "by": "pm",
+      "text": "live re-check passed at 44942704 on the demo board (all six earlier failures fixed: owner codes, one count everywhere, empty-braid link, repeated and any-case filters, 'No open requests'; groupings, pins, filters, chips, phone) · merge PR #584 at 44942704 into main."
     }
   ]
 }
