@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "18:30 · 1 running (0162, C working) · 3 PRs for the user (#573, #574, #575) · 0 queued · rest held"
+digest: "18:55 · 0163-0165 merged · 1 running (0162, C in fix round) · 0 queued · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -373,6 +373,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-15 — 0163 round 2 done at cf13e559 (all staged log files of the thread committed together; plus a docs-only third round, which the sprinter judged within the limit as wording only); CI green, review clean; handover humble-cookie-ibpl. PM live re-check launched.
 - 2026-12-15 — 0162/A merged into the braid branch (#576, 9e5fa20): stored statuses Backlog/Planned/Working/Done/Dropped, braid backlog, braid drop. Coordinator moved 0162/C ahead of 0162/B while #574 (0164) waits for the user's merge. Upgrade note for the final PR: older CLIs refuse briefs in the new status words, so install the new CLI everywhere right after 0162 reaches main. Leftover 5cyq.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
+- 2026-12-15 18:55Z — The user: "for 163, 164 and 165 you can merge if you think it's all done". The PM merged #574 (0164, aea0d79), #573 (0163, 4f22372), #575 (0165, 51b82c8) after green CI, cleaned all three, installed braid from main 51b82c8 everywhere (no skills change; board back on 7800). 0162: main merged into its branch (976a466); 0162/C in a fix round (#577, privacy check); 0162/B after it.
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
