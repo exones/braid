@@ -8,7 +8,7 @@ state: running
 hold: ""
 
 next: "Held (the user, 2026-12-06 23:15Z), except P30 · 0085 (resumed 2026-12-09 on the user's word). Open: o603 Antigravity folder check after ~20:10Z; friendly-lemon-3ix5 parked; 0135 held; 0139 · 0125 · 0130 planned; #500 waits for the user"
-digest: "2026-12-15 · 0157-0160 done · 0161 fast lane running · rest held"
+digest: "2026-12-15 · 0157-0161 done · rest held, the user decides next"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -352,6 +352,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-14 — The user merged 0158 (#557, 5c85f5a) after a second round and the PM's live check (PASS with gaps koyl, xp60, ifsi, folded into 0159/C); installed. 0159: H merged into its branch (#566, speed box open), I running, C started after 0158, then G. Everix braid CLI reports noted: 1549, apxz, nulz, 4tc2, qbnw, cy2d.
 - 2026-12-15 — PM live check of 0159's final PR #570: PASS with gaps (a3no); no keep became a remove on agento or everix; everix clean <id> 14-27 s vs main 35-60 s. The user accepted the speed box as satisfactory for now (muddy-turtle-0t6r); the coordinator ticked it (bd6e670); the PM merged #570 at the user's word (b8c40381) after green CI; installed, no skills change. Open with it: scrub shapes tw5c, thread worktrees berb/qb7u. New leftovers zus5, mcc6 (everix 0071). PC rebooted by an update; board back on 7800.
 - 2026-12-15 — Fast lane 0161 (waits and answers keep who they belong to) at the user's word: leftovers mcc6 and zus5 from everix 0071; sprinter launched.
+- 2026-12-15 — The user said merge: the PM merged 0161 (#571, 8849248) after its live check (PASS with gaps rr3m) and two doc fixes; installed (no skills change; first install run failed to stop the board, w82o); the sprinter cleaned 0161. New idea qeby (parked, held and queued items can't be told apart).
 - 2026-12-09: 0085 final PR #535 at 87313c0f: PM live check found the cleanup request on an unrelated running braid; fixed in 0085/E (#536); re-check passed (all four cases, 27 tests). Handover fancy-pillow-wuic forwarded to the user: merge #535 at 87313c0f. Leftovers qaam, 4x01, u4a8. After the merge: reinstall braid from main, dry-run braid clean in everix4.
 - 2026-12-09: 0085/B merged into the braid branch (#532, 37eb3484; CI green). PM condition met before the merge: a checkout any running T3 thread uses, at any depth, is kept (T3 live list by folder; unreadable keeps all; test). Unrecorded t3-* removal needs braid's T3 sign-in (signed in until 2026-12-28). The user set weekly: 4% left in both projects' BRAID.md (local edits); idea 2026-12-09-rbbw (combined board shows one project's thresholds). 0085/C launched (Sonnet medium).
 - 2026-12-09: 0085/A merged into the braid branch (#531, 968b1eff; CI green; Sonnet deep review, 3 data-loss findings fixed in one round). Leftover 2026-12-09-qaam (unpushed submodule tags). 0085/B launched (Opus medium) with the origin/squash merged check and T3's real checkout folder. Inbox: 155 open leftovers, a sweep is overdue (for the user once the hold lifts).
