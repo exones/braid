@@ -1,0 +1,26 @@
+{
+  "code": "q-31xn",
+  "item": "0166",
+  "kind": "plan",
+  "text": "Approve the plan of 0166 (Compact requests and a Questions panel you can group and filter)",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0166 makes the board's requests compact: programme and braid cards show one count chip by kind (\"3 · 2 decide · 1 do\") that opens the Questions panel filtered to them, and the Questions panel groups by owner (project, then programme or braid) by default, with a Group by switch (owner, kind, urgency, none), filter chips, a search box and one-line requests that expand. The user's design choices (request snowy-mango-qji7, A) are binding.\n\nPlan: a goal of three work strands and a docs strand, preset free with the PM-run exceptions.\n- 0166/A Questions panel: grouped, filtered, one line each (story, M, ui): mockups first for the whole braid (panel and both cards' chips, desktop and phone, demo board), stop for the user's review through the PM; then builds the panel, the grouping and filter functions in question-list.ts, the address parameters.\n- 0166/B Programme cards: one count chip that opens the panel filtered (story, M, ui), after A.\n- 0166/C Braid cards: the count chip (story, S, ui), after B, and only after braid 0162 reaches main (its strand 0162/E rebuilds the Needs You card the chip sits on); main is merged into this braid first.\n- 0166/D Docs (task, S), last.\n\nTouches question-list.ts (A: new grouping and filter functions beside rankQuestions; RANKS unchanged). programme.ts: not planned. questions.ts: possibly one added field (a braid request's programme).\n\nThe answer lets the planning PR merge and 0166/A start with its mockups.",
+  "options": [
+    "A: Approve",
+    "B: Change something",
+    "C: Show me the briefs"
+  ],
+  "words": "funny robot",
+  "by": "coordinator",
+  "thread": "mcp:launch:5dd1e30799c5474dd1014cf4e02fda12e6ff25ab777de0ab97f6f16aac67dcda",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T19:08:13.137Z",
+      "by": "coordinator"
+    }
+  ]
+}
