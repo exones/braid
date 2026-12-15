@@ -50,8 +50,13 @@ export function logEntry(root: string, cwd: string, args: readonly string[]): st
   const text = input("braid log", values, cwd, positionals[1]);
   const commit = values["commit"] === true;
   if (commit) {
+    if (gitSync(root, ["symbolic-ref", "-q", "HEAD"]).status !== 0) {
+      throw new GitError("--commit needs a branch; nothing changed");
+    }
+    // This thread's own log files are what --commit commits, so their earlier staged entries aren't "other" changes.
+    const own = (n: string) => n.startsWith(`${item.folder}/log-`) && n.endsWith(`-${short}.md`);
     const staged = gitSync(root, ["diff", "--cached", "--name-only"]);
-    const names = staged.stdout.split("\n").filter((n) => n !== "");
+    const names = staged.stdout.split("\n").filter((n) => n !== "" && !own(n));
     if (staged.status !== 0 || names.length > 0) {
       throw new GitError(`--commit refused, nothing changed: other changes are staged (${names.join(", ") || "git diff --cached failed"}); commit or unstage them first`);
     }
@@ -71,7 +76,7 @@ export function logEntry(root: string, cwd: string, args: readonly string[]): st
   }
   const push = gitSync(root, ["push", "-u", "origin", "HEAD"]);
   if (push.status !== 0) {
-    throw new GitError(`committed ${path} locally, but the push failed: ${(push.stderr || String(push.error ?? "")).trim()}. Push it with: git push -u origin HEAD`);
+    throw new GitError(`committed ${path} locally, but the push failed: ${(push.stderr || String(push.error ?? "")).trim().replace(/\.$/, "")}. Push it with: git push -u origin HEAD`);
   }
   return `Logged ${item.brief.id}: ${path} (committed and pushed)\n`;
 }

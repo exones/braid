@@ -63,5 +63,29 @@ test("a failed push says the commit is local", () => {
   const r = log(root, "Found: z\n", "x", "--commit");
   assert.equal(r.status, 1);
   assert.match(r.err, /committed .* locally, but the push failed.*git push -u origin HEAD/s);
+  assert.doesNotMatch(r.err, /\.\. Push/);
   assert.equal(git(root, "log", "-1", "--format=%s"), "docs(braids): log 0001");
+});
+
+test("--commit also commits this thread's earlier staged entries in the same log file", () => {
+  const { root } = repo();
+  assert.equal(log(root, "first\n", "-").status, 0);
+  const r = log(root, "second\n", "-", "--commit");
+  assert.equal(r.status, 0, r.err);
+  assert.match(r.out, /committed and pushed/);
+  const text = readFileSync(logFile(root), "utf8");
+  assert.match(text, /first/);
+  assert.match(text, /second/);
+  assert.equal(git(root, "status", "--porcelain"), "");
+});
+
+test("--commit on a detached HEAD refuses before committing", () => {
+  const { root } = repo();
+  git(root, "checkout", "-q", "--detach");
+  const head = git(root, "rev-parse", "HEAD");
+  const r = log(root, "x\n", "-", "--commit");
+  assert.equal(r.status, 1);
+  assert.match(r.err, /--commit needs a branch; nothing changed/);
+  assert.equal(git(root, "rev-parse", "HEAD"), head);
+  assert.equal(git(root, "status", "--porcelain"), "");
 });
