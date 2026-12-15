@@ -1,0 +1,23 @@
+{
+  "code": "q-8q7i",
+  "item": "0166",
+  "kind": "review",
+  "text": "review PR #584 at 8f4242b",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0166 (Compact requests and a Questions panel you can group and filter) is ready to merge into main: PR #584 at 8f4242bb. It delivers the Questions panel grouped by owner (project, then programme or braid) by default, or by kind, urgency or none, remembered; escalated and T3 requests pinned; one-line requests that expand; filter chips and search in the address; and programme cards that show one count chip by kind, opening the panel filtered. The user chose the design (snowy-mango-qji7 A) and approved the plan and the mockups; the braid-card chip moved to a follow-up story after 0162 (the PM, soft-lantern-a8bu B). Each strand and the final PR were reviewed independently (not blocking) and CI is green on the head. Merging it puts the new panel and chips on the board; braid 0162, which also changes question-list.ts, then merges main first.",
+  "words": "bright tiger",
+  "by": "coordinator",
+  "thread": "mcp:launch:5dd1e30799c5474dd1014cf4e02fda12e6ff25ab777de0ab97f6f16aac67dcda",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:584",
+  "pr": 584,
+  "head": "8f4242bb75097688ed7130543e692f973675b5f5",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T22:01:39.762Z",
+      "by": "coordinator"
+    }
+  ]
+}
