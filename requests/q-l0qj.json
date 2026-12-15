@@ -27,6 +27,25 @@
       "at": "2026-12-15T22:31:07.264Z",
       "by": "pm",
       "text": "PM recommends A: the lanes, order and buttons follow your plan; check the drag feedback (place bar, toast) and the phone's up/down."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T22:39:35.321Z",
+      "by": "user",
+      "text": "A: approve as shown. The user, 2026-12-15: \"windy potato A\"."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T22:39:35.322Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T22:39:35.322Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
