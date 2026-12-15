@@ -51,19 +51,19 @@ Expected size: about 800 lines in 12 files.
 
 ## Completion
 
-- [ ] `queue`, `unqueue`, `--order`, `--take` and a start each leave the plan file's `queue:` as expected, as one pushed commit to `pm/<slug>` that changes no other line
+- [x] `queue`, `unqueue`, `--order`, `--take` and a start each leave the plan file's `queue:` as expected, as one pushed commit to `pm/<slug>` that changes no other line
   Proof: tests on a temporary repository with a `pm/<slug>` branch and a remote: the file and `git log -1 --stat` after each; a concurrent push in between is retried, not lost.
-- [ ] Refusals: a braid outside any programme, not Planned, already in the line, or a strand id
+- [x] Refusals: a braid outside any programme, not Planned, already in the line, or a strand id
   Proof: one test per refusal with its text.
-- [ ] `braid wait --for pm`, `--for <braid>` and `--until` write the records today's queue, braid wait and timed wait write, and the board's wake and reminders still fire on them; `braid ci` is today's CI wait; every old form still works and names the new one
+- [x] `braid wait --for pm`, `--for <braid>` and `--until` write the records today's queue, braid wait and timed wait write, and the board's wake and reminders still fire on them; `braid ci` is today's CI wait; every old form still works and names the new one
   Proof: today's queue, wait and CI-wait tests run against the new verbs; one test per old form; a wake test on a `--for <braid>` wait.
-- [ ] Thread ids an agent may copy from braid tables (queue, wait, hold and pause output) reach the thread: full ids, or a short id that `--thread` expands, the header saying it is shortened
+- [x] Thread ids an agent may copy from braid tables (queue, wait, hold and pause output) reach the thread: full ids, or a short id that `--thread` expands, the header saying it is shortened
   Proof: a test per table; one copying a printed id into `--thread`.
-- [ ] A plan file without `queue:` still reads
+- [x] A plan file without `queue:` still reads
   Proof: today's plan fixtures pass.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

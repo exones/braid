@@ -51,7 +51,7 @@ const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: "T ${id}
 /** The fixture world plus Planned braids 0003, 0004 (rows of pm/demo) and 0005 (no programme), and pm/demo checked out in the PM's worktree. */
 function programme() {
   const w = world();
-  for (const [n, slug] of [["0003", "gamma"], ["0004", "delta"], ["0005", "eps"]]) {
+  for (const [n, slug] of [["0003", "gamma"], ["0004", "delta"], ["0005", "eps"]] as const) {
     put(w.root, `braids/${n}-${slug}/brief.md`, brief(n, "Planned"));
   }
   git(w.root, "add", "-A");
