@@ -24,6 +24,25 @@
       "at": "2026-12-15T17:30:00.658Z",
       "by": "pm",
       "text": "live check passed at 259b350c (matching number accepted, another item's number refused with nothing written, another repository's PR URL used as given) · merge PR #575 at 259b350c. Two small leftovers noted (same-repository URL skips the item check; doubled 'braid' in one error)."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-15T18:51:35.427Z",
+      "by": "user",
+      "text": "A: merge it (the PM merges). The user, 2026-12-15: \"So for 163, 164 and 165 you can merge if you think it's all done.\" The PM merges."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T18:51:35.429Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-15T18:51:35.429Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
