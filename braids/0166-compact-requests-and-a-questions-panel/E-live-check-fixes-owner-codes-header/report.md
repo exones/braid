@@ -8,6 +8,8 @@ The PM's live check of #584 on the demo board found the Questions panel off the 
 - **Programme card.** A programme with no requests shows "No open requests" (the demo's launch-v1).
 - Screenshots 130-*, 140-*, 150, 151, 160, 161 retaken (160, 161, 171 and the new 172 again after the badge fix: phone tab 27 / 11, the empty braid shows one line) from the demo board; new 170 (launch-v1) and 171 (empty braid filter).
 
+- A typo such as `?qbraid=demo/9999` now reads like an idle braid ("Braid demo/9999 has no open requests."), since any `<project>/<number>` is kept. The old test expected `demo/9999` to be dropped, so I changed that test to use `junk` (not of that shape).
+
 ## Deviations
 
 - Chip click on a narrow desktop (< 1600 px) closes the Programmes panel. The layout allows one side panel there by design (`useSidePanels`, 0084), so I kept it. At 1900 px both stay open (screenshots 150/151).

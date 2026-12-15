@@ -296,6 +296,7 @@ test("every count of the panel's requests is the one shownCount: header, line, r
   assert.equal(list.shownCount(all, f), 3, "the filter applies");
   assert.equal(list.shownCount(all, f), list.filterQuestions(all, f).length, "and equals the 'x of N' line's x");
   assert.deepEqual(list.idleBraids(all, { ...f, braids: ["demo/0004", "demo/0011"] }), ["demo/0011"]);
+  // This scan guards the spelling of the call sites: a reformat may need the patterns below updated.
   const app = await readFile(new URL("../web/src/App.tsx", import.meta.url), "utf8");
   const panel = await readFile(new URL("../web/src/Questions.tsx", import.meta.url), "utf8");
   assert.match(app, /waiting=\{shownCount\(/, "the phone tab reads shownCount");
