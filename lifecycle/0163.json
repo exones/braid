@@ -20,6 +20,13 @@
       "head": "3ba0640ae09db3abf26a0a26c2c844432f63462c",
       "review": "https://github.com/exones/braid/pull/573#issuecomment-7743350584",
       "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3Adf92fd89-8245-49eb-a7be-76b50831a1c3"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-15T18:09:57.152Z",
+      "head": "cf13e559c32dcef2b0b5f063f0467566e5fbe2af",
+      "review": "https://github.com/exones/braid/pull/573#issuecomment-7744586707",
+      "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3Adf92fd89-8245-49eb-a7be-76b50831a1c3"
     }
   ]
 }
