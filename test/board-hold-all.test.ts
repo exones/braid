@@ -400,7 +400,9 @@ test("a hold's `sending` left by a board that stopped mid-send, or by a holder t
   await press(root, t3, { all: true, words: "stop" });
   // What the board did for a hold is kept on the machine, beside the hold record on braid-requests (0162/C).
   const stuck = { targets: [{ thread: "co-a", kind: "coordinator", item: "0061" }, { thread: "work-a", kind: "worker", item: "0061/A" }], replies: { sent: NOW.toISOString(), outcome: "pausing", answered: 0, total: 2, got: [], failed: [], noAnswer: [], reason: null, sending: true } };
-  writeFileSync(deliveryFile(root), JSON.stringify({ "0061": stuck }));
+  // It belongs to the hold's run: the time of its first event on the record branch.
+  const run = JSON.parse(spawnSync("git", ["show", "braid-requests:holds/0061.json"], { cwd: root, encoding: "utf8" }).stdout).events[0].at;
+  writeFileSync(deliveryFile(root), JSON.stringify({ "0061": { ...stuck, run } }));
   t3 = snapshot("a", []);
   assert.notEqual((await boardOf(root, t3, later(1))).holdAll.on.state, "held");
   const next = board([{ name: "a", root, t3: () => t3 }]);

@@ -474,7 +474,7 @@ function noGo(reply: GoReply, text: string): string {
   return text;
 }
 
-const HOLD_USAGE = 'usage: braid hold <number> "<words>" --thread <id> [--waits-for "<what>"] [--by user|pm|coordinator]  (holds a braid: it stops where it is and goes back there on braid release)\n   or: braid hold --programme <slug> "<words>" [--waits-for "<what>"] [--thread <id>] [--by pm|user]  (one hold per open braid of the programme)\n   or: braid hold --all "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository)\n  The words are public on braid-requests: no local paths, user or host names.';
+const HOLD_USAGE = 'usage: braid hold <number> "<words>" --thread <id> [--waits-for "<what>"] [--by user|pm|coordinator]  (holds a braid: it stops where it is and goes back there on braid release)\n   or: braid hold --programme <slug> "<words>" [--waits-for "<what>"] [--thread <id>] [--by pm|user]  (one hold per open braid of the programme)\n   or: braid hold --all "<words>" [--waits-for "<what>"] [--thread <id>] [--by user|pm|coordinator]  (Hold all in this repository)\n  The words are public on braid-requests: a local path, this machine\'s user or host name, a Tailscale name or an IP address is refused.';
 const RELEASE_USAGE = "usage: braid release <number>  (lifts the braid's hold; a limit pause it covered stays until its resume)\n   or: braid release --programme <slug>  (lifts the holds made for the programme; a braid's own hold stays)\n   or: braid release --all  (Go all: lifts only the holds Hold all made)";
 
 /**

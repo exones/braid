@@ -17,3 +17,11 @@ Found: the board's tick must start no synchronous process (board-stop test 'a si
 ## 2026-12-15 18:38Z
 
 Found: go texts after a release reach only the releasing machine's threads: each machine's acting board tells its own threads at the hold (delivery state is local), but sendGo runs where the release ran. A hold made on A and released on B leaves A's agents told 'held' until someone tells them. Proposed for a later item, not built.
+
+## 2026-12-15 18:56Z
+
+Decided: (coordinator, review of 0162/C at 8d165c98) hold text also refuses this machine's user and host name (whole words, any case), Tailscale names (*.ts.net) and IP addresses; the docs say exactly what is checked and that anything else is the writer's care. A damaged holds/*.json or a Git read failure must never read as no hold. .braid/hold-delivery.json is keyed by the hold, so a release and a re-hold from another machine don't inherit the old targets, replies or stop.
+
+## 2026-12-15 18:56Z
+
+Decided: (worker) a damaged hold file reads as a hold of its braid with the reason, and braid release (or a new hold) writes the file again, so the user has a way out without editing the branch; only a Git failure reading the whole record makes every hold unknown, as an unreadable .braid/pauses.json does. Delivery is keyed by the hold's run (the time of the first event after the braid's last release), not by the top holder's at: Hold all joining or leaving keeps what the board did, as before; a release ends the run. Names shorter than 3 characters are not checked (too many false refusals).

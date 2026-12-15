@@ -8,7 +8,15 @@
   - A write that changes a public hold runs again inside the record's write on the fetched branch, taking the record lock and then the pauses lock. It adds one event per changed braid, then writes the local files.
   - An offline or refused push leaves the commit on the local branch, as for requests, and the command prints the warning.
 - **Older holds still hold.** A hold in `.braid/pauses.json` from before the upgrade reads as a hold (marked `local` in memory). It stays in that file until it is released or replaced, and its words are never published.
-- **Public text.** `checkHoldText` refuses words or a waits-for that name a local path, user or host. It uses the same scrub as `braid drop --why`, at every writer: the CLI, the board's Hold and Hold all, and the programme hold.
+- **Public text.** `checkHoldText` refuses words or a waits-for that name any of these, at every writer (the CLI, the board's Hold form and Hold all, the programme hold):
+  - a local path (the same scrub as `braid drop --why`);
+  - this machine's user or host name (`os.userInfo().username`, `os.hostname()` and its first label; whole words, any case, 3 characters or more);
+  - a Tailscale name (`*.ts.net`);
+  - an IPv4 or IPv6 address.
+
+  Anything else private is the writer's care, and the docs say exactly that.
+- **A damaged record never reads as no hold.** A `holds/<braid>.json` that can't be parsed (or that Git can't give) reads as a hold of its braid, with the reason and `braid release <n> clears it`. A release or a new hold writes the file again. A Git failure reading the record at all is a note: who is held is unknown, exactly as for an unreadable `.braid/pauses.json` (commands refuse, and the board leaves the project alone).
+- **Delivery state is keyed by the hold's run.** The run is the time of the first event after the braid's last release. `.braid/hold-delivery.json` stores it with the targets, replies and stop, and they read only while the hold's run is the same. Hold all joining or leaving keeps them, as before. A release and a new hold, from any checkout, start a new run, so the old targets, replies and stop are never inherited.
 - **Commands.** `braid hold <n> "<words>" --thread <id>` (also `--programme <slug> "<words>"` and `--all "<words>"`) and `braid release <n>` (also `--programme <slug>` and `--all`) are aliases of `braid pause --hold` and `braid resume` for holds. `braid release` never resumes a limit pause. The help lines and usage are updated.
 - **The board doesn't block.** The board reads the holds once per refresh, tick and Hold/Go action without blocking (`primeHolds`), and the tick's many reads answer from that. Without it, a tick started 25 synchronous git calls (the board-stop test caught this).
 - **Dropped counts as over.** The board's Hold and Hold all use `finished()`, so a Dropped braid is treated like a Done one: Hold refuses it ("is dropped") and Hold all leaves it out.
@@ -19,28 +27,32 @@ Braid 0162, "Already decided" 7, 10 and 14 (answers fancy-otter-4xu5, 4 and roun
 
 ## Validation
 
-- New `test/hold-record.test.ts` (8 tests):
+- New `test/hold-record.test.ts` (11 tests):
   - Two clones of one repository share a bare origin. In each case a hold is made in one clone and read in the other after a fetch, then released there and read back in the first. This covers `braid hold`/`braid release`, `braid pause --hold`/`braid resume`, the board's Hold/Go and Hold all/Go all.
   - The lane before the hold and after the release, for a braid with no programme (To Do and In Progress), a queued braid (Queued → Held → Queued, its queued record untouched) and a programme hold.
   - Upgrade fixtures in today's `.braid/pauses.json` format: an older hold, and an older hold with its limit kept under it. A new hold over a local limit pause, released back to that limit pause.
   - Windows and POSIX paths refused in the words and in waits-for, from both the CLI and the board.
   - A dropped braid refused by Hold and left out of Hold all.
+  - This machine's real user and host name, a Tailscale name and IPv4 and IPv6 addresses refused, from the CLI and the board's Hold form, in the words and in waits-for. Ordinary words pass: `exonerate`, `12:30`, `1.2`.
+  - A damaged hold file reads held with its reason, and the release writes it again. A record tip Git can't read makes `knownPauses` unknown, `pausedOrHeld` true, and `braid resume` refuses.
+  - What the board did for a hold survives Hold all joining (same run), and is not inherited after a release and a new hold from the other clone.
 - Five existing fixtures that read or wrote holds straight from `.braid/pauses.json` now use the record branch or `.braid/hold-delivery.json`: `test/holds.test.ts` (2), `test/board-hold-all.test.ts` (3, one with a changed expectation) and `test/pm-requests.test.ts` (1). The behaviour under test is the same, with one exception in the board-hold-all "sending doesn't stick" test. That fixture used to overwrite the whole file, which also dropped braid 0062's Hold all hold. Now 0062 stays held, so its coordinator `co2-a` is told too.
-- The worker gate passed (`npm run verify -- -Tests <32 files>`, under Verified below).
+- The worker gate passed on the branch with the braid branch merged in (0163, 0164, 0165): `npm run verify -- -Tests <33 files>`, under Verified below.
 
 Docs updated: `docs/cli.md` (Pauses, and table rows for `braid hold` and `braid release`), `docs/board.md` (Paused, Hold all's "one record", unreadable hold file, programme Held), `docs/braids-format.md` (Pauses, and a new Holds section), `docs/getting-started.md` (the hold paragraph), `docs/decisions.md` (D0162.2, and a pointer in D0086.1). The CLI help is in `src/cli.ts`. Unchanged: README.md (it names no hold file), docs/autonomy.md (limit pauses only), docs/development.md, docs/roadmap.md and docs/npm-distribution.md (nothing about holds).
 
 ## Open
 
-- Test choice for the gate: the picker suggested every test, because `src/cli.ts` is shared. I ran an explicit set of 32 files:
+- Test choice for the gate: the picker suggested every test, because `src/cli.ts` is shared. I ran an explicit set of 33 files:
   - every test file that names hold or pause functions or `.braid/pauses.json` (19);
   - the new test;
   - `cli`, `startup-modules` (the CLI's help and module loading);
   - `lifecycle`, `requests`, `requests-record`, `requests-read`, `board-requests` (the record branch's spec gained a folder and a merge);
-  - `board-wake`, `board-start`, `start`, `stored-statuses` (readers of holds through `pausedOrHeld` and the wake).
-  
+  - `board-wake`, `board-start`, `start`, `stored-statuses` (readers of holds through `pausedOrHeld` and the wake);
+  - `record-push-lfs` (0164's push flags, which the hold writer goes through via `writeBranch`).
+
   CI runs the full suite.
-- Run time: the gate took 219 s.
+- Run time: the gate took 280 s.
 
 For later items:
 - (0162/D, 0162/F) The PM's auto-advance (the runner) should skip a held Queued braid. The hold doesn't touch the queue, which 0162/B will put in the plan file, so release leaves the braid in line. The runner has to read `holdsOf` before it takes a braid.
@@ -64,10 +76,12 @@ Needs the user: none
 - An older `.braid/pauses.json` hold still holds, and a hold over a limit pause releases back to the limit pause: `test/hold-record.test.ts`, two upgrade tests, plus `test/holds.test.ts` "older readers: …", passing.
 - Hold text with a Windows or POSIX path is refused: `test/hold-record.test.ts` "hold text naming a local path is refused …", passing.
 - The board's tick still starts no synchronous process: `test/board-stop.test.ts` "a signed-in pause starts no synchronous process", passing. It failed with 25 `spawnSync git` calls before `primeHolds` (log, Found).
-- Worker gate: `npm run verify -- -Tests <32 files>` exited 0 in 219 s. The docs gate passed, typecheck and build passed, and the tests reported `ℹ tests 464`, `ℹ pass 464`, `ℹ fail 0`.
+- Worker gate: `npm run verify -- -Tests <33 files>` exited 0 in 280 s. The docs gate passed (no trailing whitespace), typecheck and build passed, and the tests reported `ℹ tests 472`, `ℹ pass 472`, `ℹ fail 0`.
+- The new hold-text, damaged-record and run tests pass in `test/hold-record.test.ts`. The run test fails on the first round's code: that code applied delivery by braid, so the old targets read after the re-hold.
 
 ## Assumed or not checked
 
 - assumed: two real machines behave as the two clones with a bare origin in the test. Only the fetch and push of `braid-requests` cross between them, and those use the record's existing writer.
+- assumed: the IPv6 pattern catches the full and the `::` forms. A bare four-group string such as `a:b:c:d` is not refused, so that is the writer's care.
 - inferred: holding the pauses lock during a hold write's push (one push per hold or release, seconds) is acceptable. The board's patches wait for it under the lock's 10 s rule, and a push longer than that would make a board patch give up for one tick. Not measured.
 - not checked: the full suite (CI runs it on the PR).
