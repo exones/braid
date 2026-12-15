@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-15T23:14:25.841Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-15T23:15:00.265Z",
+      "by": "pm",
+      "text": "PM recommends A (the coordinator merges at 64d392f into the 0162 braid branch, not main): reviewed after one fix round, CI green; skill text follows the plan you approved; the live check comes with 0162's final PR into main."
     }
   ]
 }
