@@ -1,0 +1,23 @@
+{
+  "code": "q-8xrn",
+  "item": "0164",
+  "kind": "review",
+  "text": "review PR #574 at 3109b39",
+  "context": "braid (the braid CLI project), fast-lane fix 0164 (Record-branch pushes work under Git LFS locking). In a repository that uses Git LFS file locking, braid's record-branch pushes (braid-inbox, braid-requests) failed LFS's pre-push lock check, so notes stayed local without a clear message. The PR turns off LFS lock verification for those pushes only, which is safe because those branches hold no LFS files. Code-branch pushes are unchanged. A push that still fails now says the entry is committed locally only, with git's first error line and how it gets pushed. An independent review at this head found nothing blocking, and CI is green on Windows and Ubuntu. Not checked live against a real LFS locking server. Merging into main is the user's call.",
+  "words": "purple pebble",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A6dafe58c-9032-4d06-83a9-247ddc3db687%3Adelegate-task%3A1be35aed-57d4-4559-8f9b-f780bb19db73",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:574",
+  "pr": 574,
+  "head": "3109b39759bbe8c6768688b8cfd9a7795f5c3318",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T17:09:11.817Z",
+      "by": "coordinator"
+    }
+  ]
+}
