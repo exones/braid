@@ -1,0 +1,27 @@
+{
+  "code": "q-a8bu",
+  "item": "0166",
+  "kind": "decision",
+  "text": "0166: wait for 0162 before the braid-card chip, or ship the panel and programme chips to main first",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0166 (Compact requests and a Questions panel you can group and filter). Strands 0166/A (the grouped, filtered Questions panel) and 0166/B (programme cards show one count chip that opens the panel filtered) are merged into the braid branch, reviewed and green. Left: 0166/C (braid cards in the lanes get the same chip), which the plan starts only after braid 0162 reaches main, because 0162/E rebuilds the Needs You card the chip sits on; then the docs strand and the final PR. 0162 is mid-way: 0162/D is running, 0162/E, F and G have not started, so 0166 would sit for days with A and B unshipped.\nOptions: A, wait as planned. B, ship A and B now: run the docs strand next, open the final PR into main, and move the braid-card chip (0166/C) out of this braid into a small follow-up story that starts after 0162 merges; this changes the braid's Completion boxes (the braid-card box moves to the follow-up). C, hand the braid-card chip to 0162/E (its worker reuses RequestChip with owner braid), dropping 0166/C; also a Completion change, and a change to 0162's brief through its coordinator.\nThe answer decides whether 0166 ships soon or waits.",
+  "options": [
+    "Wait for 0162 (as planned)",
+    "Ship A and B first",
+    "Hand the braid chip to 0162/E"
+  ],
+  "words": "soft lantern",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:launch:5dd1e30799c5474dd1014cf4e02fda12e6ff25ab777de0ab97f6f16aac67dcda",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-15T21:16:12.844Z",
+      "by": "coordinator"
+    }
+  ]
+}
