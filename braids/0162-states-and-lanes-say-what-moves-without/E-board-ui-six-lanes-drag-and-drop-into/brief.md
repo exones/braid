@@ -52,3 +52,8 @@ Expected size: about 800 lines in 12 files.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Mockups (done): `mockups/lanes.html` with four pictures: 01 desktop (six lanes, a drag from Planned into Queued), 02 Done with its filter and a dropped card, 03 buttons, the Drop dialog and a refused drop, 04 phone (Queued with up/down, Not started, Done). Stop for the user's review.
+2. After approval: build in `web/` (lanes, Planned/Backlog sections, drag and drop, buttons, Done filter, phone tabs), the action endpoints on the 0162/B writer, `holdOnCard` for Queued, web strings, `demoPlans` row words, Start only for Not started; tests on a temporary repository; retake screenshots and the README image and alt text; update docs/board.md.
