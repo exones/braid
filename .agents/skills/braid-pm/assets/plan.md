@@ -9,7 +9,8 @@ hold:
 next: <which row starts next, and what it waits for>
 digest:
 rows:
-  - P1 | - | <title> | planned
+  - P1 | - | <title> | backlog
+queue:
 ---
 # PM plan: <short goal>
 
