@@ -1,0 +1,11 @@
+{
+  "id": "0167",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-15T19:29:10.116Z",
+      "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+      "branch": "braid/0167-finished-items-read-done-after-their-pr"
+    }
+  ]
+}
