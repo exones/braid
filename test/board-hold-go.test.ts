@@ -350,6 +350,7 @@ test("the seam is the only sender of hold, go, pause and limit-resume texts: eve
     "board/wake.ts": "a request's wake",
     "board/remind.ts": "a reminder",
     "board/nudge.ts": "a nudge",
+    "board/queuewake.ts": "the queue wake: the PM hears a braid queued while a slot is free (0162/H)",
     "board/notices.ts": "the notice gate: its combined send of the notices it queued",
     "board/valve.ts": "the size valve's ask and fresh start",
     "board/t3-requests.ts": "the PM's FYI of a thread waiting on the user in T3 (0086/K)",
