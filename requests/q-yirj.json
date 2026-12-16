@@ -1,0 +1,24 @@
+{
+  "code": "q-yirj",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fix the false 'PM looks idle' nudges now as a fast lane, or leave them for 0170?",
+  "context": "Project braid, programme autonomous-dev-machine. The board's 'PM looks idle' nudge fires wrongly for PMs in another project: about 9 times in 4 hours today, each waking the PM with nothing to do. Diagnosed from the code (leftover cwnf): the idle rule ignores open waits and plan rows, matches running coordinators and workers by the repo name in thread titles and by the project's own folder (so a project whose folder differs from the repo name looks idle), and has no back-off. Proposal: fix it now as a fast lane (one sprinter story, about a day or less): open waits keep a programme busy, coordinators and workers matched by braid number in the plan's repository, a repeat nudge only when the state changed. Alternative: leave it for 0170/D (Board leftovers) after tomorrow's reset; 0171 also touches the board, so the fix merges after or alongside it.",
+  "options": [
+    "A: fast lane now (PM recommends)",
+    "B: leave it for 0170 (Inbox sweep)"
+  ],
+  "words": "purple garden",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T17:28:52.083Z",
+      "by": "pm"
+    }
+  ]
+}
