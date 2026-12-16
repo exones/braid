@@ -877,3 +877,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: 0171 handover lucky-button-m0u5: #605 at 4b87090d (dc4c7332..4b87090d changes only braids/0171 brief and report). Forwarded for the user's merge, live check passed.
 - 2026-12-16: the user (board, lucky-button-m0u5): merge #605 at 4b87090d. Sent to 0171's coordinator. #604 (0172) still waits for the user's answer (fluffy-ribbon-iekp).
 - 2026-12-16: 0171 merged into main (#605, 31f5e32f) by its coordinator at the user's word. P73 · 0171 Done. Installed from 31f5e32 here (board restarted); solandsh install delegated. Skill news to running coordinators and PMs.
+- 2026-12-16: skill news for 0171 sent to the sfil-v5 and xva-mc-performance PMs (they relay to their running coordinators). 0170's coordinator rereads its skills at its start.
