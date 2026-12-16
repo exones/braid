@@ -1,0 +1,25 @@
+{
+  "code": "q-dbr2",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Sweep the 268 open leftovers next?",
+  "context": "Project braid, programme pm/autonomous-dev-machine. 0169 (Braid cards: the request count chip) is merged; 0168/B (decision-model spike) waits only on the user's Gemini key. The inbox holds 268 open leftovers (small review and live-check gaps from earlier braids), so a sweep is due. The PM proposes a sweep braid: its coordinator groups the leftovers by area, routes those owned by planned rows to them, closes stale ones (fixed since), and runs the small unowned rest as a few strands. Claude weekly usage is at about 12% left (holds at 10%, resets 2026-12-17 07:00), so planning and running would start after the reset. The answer decides whether the next free slot goes to a sweep.",
+  "options": [
+    "Plan a sweep now, run it after the weekly reset",
+    "Later",
+    "No sweep"
+  ],
+  "words": "lazy spoon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T11:04:07.160Z",
+      "by": "pm"
+    }
+  ]
+}
