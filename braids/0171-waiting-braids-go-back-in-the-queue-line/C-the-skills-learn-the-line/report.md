@@ -13,7 +13,7 @@
   - Auto-advance sends the go that `--take` names on standard error (`Go: start …` or `Go: continue …`) instead of the fixed Start text.
   - Mid-way waits is now two sentences about the line and the old records.
 - **braid, `references/autonomy.md`, Hold:** on release a braid goes back where it was, under a PM into its line.
-- **braid-pm, planning buffer:** about `limit` Planned braids or line items beyond those running; started braids and rows without a braid in the line count, as the CLI's queued count does.
+- **braid-pm, planning buffer:** about `limit` Planned braids or line items beyond those running; started braids and rows without a braid in the line count.
 - **braid-pm, Hold:** a held braid takes no slot. On Go a started braid goes back into the line (its old place, or the front) and waits for the PM's continue.
 - **braid-pm, `references/plan-format.md`:** `queue` may list started braids and `P<row>` items, and is written only by the `braid` CLI and the board. A CLI older than 0171 refuses a row item.
 
@@ -25,7 +25,7 @@ The brief of 0171 records the user's decisions (2026-12-16): Working means busy,
 
 - Every command and message text the skills now name exists in `src/` (Verified).
 - `rg` for the old phrases over `.agents/skills/` finds nothing (Verified).
-- Word counts before and after for each changed section (Verified). The changed sections total 1630 words before and 1609 after; every file but autonomy.md (+2) is shorter or equal.
+- Word counts before and after for each changed section (Verified). The changed sections total 1630 words before and 1599 after; every file but autonomy.md (+3) is shorter or equal.
 - The gate: the picker found only docs changes. It runs the docs gate and no tests, typecheck or build. No test reads the changed skill files (`rg` over `test/` and `scripts/`: only `scripts/Install-Skills.ps1` and the docs gate reach `.agents/skills/`, and neither reads these texts). I added no tests.
 
 ## Docs
@@ -55,7 +55,7 @@ Needs the user: none. Changes to `.agents/skills/` are tier L, so the user merge
   - plan-format `limit` and `queue`: 103 → 99.
   - workflow.md lanes table: 172 → 171.
   - resuming.md (whole file): 372 → 372.
-  - Per file: braid SKILL.md 743 → 718, braid-pm SKILL.md 612 → 611 (whole file 4869 → 4868), autonomy.md (whole file) 862 → 864, plan-format 103 → 99, workflow 172 → 171, resuming 372 → 372.
+  - Per file: braid SKILL.md 743 → 718, braid-pm SKILL.md 612 → 611 (whole file 4869 → 4868), autonomy.md (whole file) 862 → 865, plan-format 103 → 99, workflow 172 → 171, resuming 372 → 372.
 - The texts the skills name exist in `src/` (`rg -l` per name):
   - `Go: start` and `Go: continue`: `src/commands/queue.ts`, the take's stderr.
   - `put back in the queue`: `src/board/queuewake.ts:87`, the coordinator's message.
