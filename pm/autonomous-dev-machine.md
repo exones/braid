@@ -875,3 +875,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: 0171 final PR #605 at dc4c7332 (strands A-E merged, re-check clean, CI green); lucky-river-wpfi asks the PM's live check. Clean checker launched (throwaway repo, built CLI and board, no install).
 - 2026-12-16: PM live check of 0171 #605 at dc4c7332 passed (all three boxes + hold/Go, sprinter fix, check --plan, --take texts; 88/88 tests re-run; installed pre-0171 braid refuses the new plan shapes as expected). Not checked: live agent reactions, drag. lucky-river-wpfi answered A (PM). Small display issues: leftover 81po.
 - 2026-12-16: 0171 handover lucky-button-m0u5: #605 at 4b87090d (dc4c7332..4b87090d changes only braids/0171 brief and report). Forwarded for the user's merge, live check passed.
+- 2026-12-16: the user (board, lucky-button-m0u5): merge #605 at 4b87090d. Sent to 0171's coordinator. #604 (0172) still waits for the user's answer (fluffy-ribbon-iekp).
