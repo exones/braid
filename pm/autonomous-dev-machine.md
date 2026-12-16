@@ -83,7 +83,7 @@ rows:
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
-  - P73 | - | A braid waiting for a slot goes back in the queue line | backlog
+  - P73 | 0171 | Waiting braids go back in the queue line | backlog
 queue:
   - 0170 2026-12-16T12:08:33.149Z
 ---
@@ -856,3 +856,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user (friendly-cloud-i1l3 A): "I agree with what you wrote above, and I need for it to work like this because now it's confusing." Row P73 added: Working = busy (running, or waiting on a run, a time or another braid); Queued = the line, new and started-paused braids, no slot; Held = the user's stop, no slot, Go returns it to the line; a new 'back to the queue' move; a wait for the PM's go becomes a place in the line. Open: friendly-castle-muo9 (where Go puts a braid), humble-chair-k5fn (clean point of 'back to the queue'). Origin: another project's board showed five braids Working for days, waiting only for a slot (0162 turned 0145's Queued lane into a badge).
 - 2026-12-16: the user: "Friendly Castle A" (Go returns a held braid to its old place; held from Working goes to the front), "Humble chair A" ('back to the queue' finishes the running step, then the line). The user: weekly limit to 3% ("now we have much bigger subscription"); BRAID.md limits.weekly set to 3% left in the main checkout (uncommitted, as the user's 4% was). The user: P73 starts next, at the top of the line. P73 coordinator launched to plan (thread mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52); its plan goes to the user (their design).
 - 2026-12-16: the user: "Mudgy feather A" (the PM merges PR #598, weekly limit 3%, once CI is green). #598 also trims 0168's redactions.txt trailing whitespace (main's docs gate; leftover 2026-12-16-tzfe for the braids-only CI gap). The user, A: P73 also lets an unplanned plan row be queued ("P73 · not planned yet"; its place means plan it, then run it there); sent to P73's coordinator.
+- 2026-12-16: P73 is 0171 (Waiting braids go back in the queue line).
