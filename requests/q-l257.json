@@ -1,0 +1,26 @@
+{
+  "code": "q-l257",
+  "item": "0170",
+  "kind": "plan",
+  "text": "Approve the plan of 0170 (Inbox sweep)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P72. Braid 0170 (Inbox sweep: close, route and fix the open leftovers) sweeps the 273 open leftovers in braid's inbox (ideas untouched). Plan: 0170/A triages every leftover into one table (closed fixed with a commit or file:line, closed obsolete with a reason, routed to 0094/0098/0097/0099/0036/0092, fixed in a named strand, or proposed to the PM); the coordinator then applies the table to the inbox (drop / take, reversible with reopen) and sends the PM the routing list. Fix strands by area: 0170/B braid clean, 0170/C CLI and records, 0170/D board, 0170/E tests and flaky tests, then 0170/F docs and stale comments plus the docs pass. Preset free with the PM-run exception line; runs after the weekly reset, only when the user queues it and the PM sends the start. Approving unblocks the planning PR's merge into the braid branch; the braid then stays Planned.",
+  "options": [
+    "A: Approve",
+    "B: Change something",
+    "C: Show me the briefs"
+  ],
+  "words": "silver guitar",
+  "by": "coordinator",
+  "thread": "mcp:acfaf253-5d6c-4315-b870-347e43a61f3b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T12:03:40.035Z",
+      "by": "coordinator"
+    }
+  ]
+}
