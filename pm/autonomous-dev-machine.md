@@ -861,3 +861,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: 0171's plan (early-pickle-9z22) forwarded to the user (their design), PM recommends A. Strands A line holds started braids (L), B board, mockups first (M), C skills, D docs. 0135 note: at its release, align with 0171 (slot count, D5/D14).
 - 2026-12-16: the user: "Early pickle A": 0171's plan approved. 0171 queued at place 1 (the user: start it next); taken when its coordinator reports its planning PR merged.
 - 2026-12-16: 0171's planning PR #599 merged (6ed5b563). PM took 0171 from the line and sent the start. Note: --take from a worktree off origin/main read the 10% default and skipped it as paused; taken from the main checkout (3% local) until #598 merges.
+- 2026-12-16: PM merged PR #598 at de9b1e5d after green CI (a09abba7 on main): BRAID.md limits.weekly 3% left; 0168 redactions.txt whitespace trimmed. Main checkout's identical local edit discarded and pulled.
