@@ -5,3 +5,7 @@ Plan: Three passes per provider (TypeSafe Jev jev-1.14.0, Gemini Decisions gemin
 ## 2026-12-16 02:48Z
 
 Found: The scrubber's over-redaction in the frozen contexts (run/redactions.txt): 1,322 long-token, 41 win-path and 20 assignment redactions. The assignment rule touches 5 cases; in the decision text itself only q-ufck (option class), whose request reads "id-token: <secret>" instead of "id-token: write" at every level, so the model cannot see which permission is asked. The long-token rule replaces thread ids and long braid slugs ("braids/<token>/brief.md", "branch braid/<token>"), which mostly hides identifiers, not the decision. Kept the scrubber unchanged (loosening a secret rule is the riskier side); q-ufck is named in the report.
+
+## 2026-12-16 03:58Z checkpoint
+
+Done: plan and verdict rules in the brief (ccd743b6, before any external call); harness additions (contexts, pass with fee ledger, aa) with 20/20 harness tests passing; the frozen contexts rebuild in about 3 minutes (temp/, Git-ignored, sha256 c90a9ade); a fake pass over them runs end to end; redaction counts in run/redactions.txt. Next: the keys, then a smoke call per provider, then three passes per provider, A/A, scoring, verdicts (the label answer is in: labels as listed). Open: three secret cards (02:35, 03:48, 03:48-03:58 UTC) got no keys; two returned timed_out at once despite a one-hour timeout (sent as T3 feedback). No external call was made; fee 0 USD.
