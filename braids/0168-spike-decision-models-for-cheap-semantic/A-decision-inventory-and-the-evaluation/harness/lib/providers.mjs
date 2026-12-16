@@ -53,6 +53,12 @@ export function naiveBayesProvider(requests) {
 // ---- external adapters (written from the providers' documented request shapes; not called in this strand; 0168/B verifies each with its first call)
 
 const guard = (p) => { if (process.env.BRAID_ALLOW_EXTERNAL !== "1") throw new Error(`${p}: external providers are off; 0168/B sets BRAID_ALLOW_EXTERNAL=1 after the user's answer`); };
+/** reads a provider's JSON answer; an HTTP error names the status and the start of the body (never the request, which holds the key in a header) */
+export async function readAnswer(name, res) {
+  const body = await res.text();
+  if (!res.ok) { const e = new Error(`${name}: HTTP ${res.status}: ${body.slice(0, 300)}`); e.retryable = res.status === 429 || res.status >= 500; e.status = res.status; throw e; }
+  try { return JSON.parse(body); } catch { throw new Error(`${name}: the answer is not JSON: ${body.slice(0, 200)}`); }
+}
 const question = (spec) => ({ decision: { type: "choice", prompt: spec.question + "\n" + spec.criteria, options: spec.labels } });
 
 /** TypeSafe Jev: POST /v1/systemone, typed questions over a state; returns per-option probabilities */
@@ -63,7 +69,7 @@ export function jevProvider({ model = "jev-1.14.0", key = process.env.TYPESAFE_A
       guard("typesafe-jev");
       const t0 = performance.now();
       const res = await fetchImpl("https://api.typesafe.ai/v1/systemone", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ model, state: context.text, questions: question(spec) }) });
-      const j = await res.json();
+      const j = await readAnswer("typesafe-jev", res);
       const probs = normalize(pickProbs(j, spec.labels));
       return { label: argmax(probs), probs, modelVersion: j.model ?? model, tokensIn: j.usage?.input_tokens ?? context.tokens, tokensOut: 0, latencyMs: performance.now() - t0, costUSD: (j.usage?.input_tokens ?? context.tokens) * 0.042 / 1e6 };
     },
@@ -78,7 +84,7 @@ export function geminiDecisionProvider({ model = "gemini-decision-2", key = proc
       guard("gemini-decisions");
       const t0 = performance.now();
       const res = await fetchImpl("https://generativelanguage.googleapis.com/v1beta/decisions", { method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" }, body: JSON.stringify({ model, input: context.text, questions: question(spec) }) });
-      const j = await res.json();
+      const j = await readAnswer("gemini-decisions", res);
       const probs = normalize(pickProbs(j, spec.labels));
       return { label: argmax(probs), probs, modelVersion: j.model ?? model, tokensIn: j.usage?.promptTokenCount ?? context.tokens, tokensOut: 0, latencyMs: performance.now() - t0, costUSD: (j.usage?.promptTokenCount ?? context.tokens) * 0.10 / 1e6 };
     },
