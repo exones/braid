@@ -1,7 +1,7 @@
 ---
 id: '0168'
 title: "Spike: decision models for cheap semantic judgements"
-status: To Do
+status: In Progress
 labels: ["kind:spike", "tier:M", "experiment"]
 dependencies: []
 related: ['0162', '0094']
