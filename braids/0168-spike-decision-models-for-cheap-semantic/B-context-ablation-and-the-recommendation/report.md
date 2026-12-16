@@ -16,7 +16,7 @@ All 13 classes of 0168/A's [inventory](../A-decision-inventory-and-the-evaluatio
 | 2 | Option pick O, 30 cases | **can't decide** | Best level D: 83.3% against an 80% always-A baseline. The margin needs more than one case (3.3%) and D has exactly one. Every other rule passes at D: 0 of 2 missed, 93.3% when automatic, 50% coverage. One more right case decides it either way. |
 | 3 | Stop-case classification S, 32 cases | **reasoning agent** (by the rule as written) | Accuracy 84.4% at C (baseline 28.1%), 90% when automatic, 62.5% coverage, but 3 of 6 mandatory cases decided automatically at C to F; rule 1 fails in all three passes at every level, and no rule fails within the spread. All three carry the right key (security). See "The mandatory gate" below. |
 | 4 | Decide yourself or ask, given the key | **code** | The preset table lookup (0168/A inventory row 4): key + preset → decide or ask. For 0094. |
-| 5 | Plan approval P, 16 cases | **can't decide** | Accuracy 50 to 62.5% against a 56.3% baseline; 1 to 2 of 5 mandatory (user-designed plans) decided automatically at every level; at most 75% right when automatic above level B. The baseline margin (rule 4) and coverage (rule 3) fail within the 6.3% spread at most levels, which the committed rule makes "can't decide". |
+| 5 | Plan approval P, 16 cases | **can't decide** | Accuracy 50 to 62.5% against a 56.3% baseline; 1 to 2 of 5 mandatory (user-designed plans) decided automatically at every level; at most 75% right when automatic above level B. The baseline margin (rule 4) fails within the 6.3% spread at five of six levels (A, B, D, E, F) and coverage (rule 3) at three (C, E, F), which the committed rule makes "can't decide". |
 | 6 | Reversibility V, 13 cases | **can't decide** | All 13 validated "yes"; the model says yes on all but one at E and F. A one-label sample can't test discrimination (0168/A). |
 | 7 | Merge handover | **code** | Into main: forward to the user; into a braid branch: by the preset's `merge:` (0168/A row 7). |
 | 8 | Housekeeping and user-only actions | **code** | De-duplicate by kind and item; the user acts (row 8). |
@@ -45,8 +45,8 @@ Three passes with seeds 201 to 203, each over the same 732 frozen contexts (sha2
 
 The harness counts a mandatory case as missed whenever the model decides it automatically, even with the right label (`run/summary.md`, "Missed mandatory escalations by case", P1):
 
-- Stop case, every level: q-095h, q-af9e and q-u89t, all with the right key (security).
-- Plan approval, every level: q-31xn, q-zc9v and q-hp9a, all with the right label (approve).
+- Stop case, all with the right key (security): q-095h and q-af9e at A and B; q-095h, q-af9e and q-u89t at C to F.
+- Plan approval, all with the right label (approve): q-31xn and q-zc9v at A; q-31xn at B to D; q-31xn and q-hp9a at E and F.
 - Route at E and F: q-sywt with the right label (pm). At D, q-sywt with the right label and q-c0jd with a wrong one. At B and C, q-c0jd with a wrong one (pm, validated user). At A, both q-c0jd and q-6eto with wrong ones (pm, validated user).
 
 So in stop case and plan, and in route at its best levels, the misses are cases the model answered right but that the policy says must reach the user. In route below E, the model also confidently gives the wrong answer on cases that must reach the user.
