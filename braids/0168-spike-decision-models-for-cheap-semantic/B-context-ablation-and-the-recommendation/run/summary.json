@@ -42,7 +42,7 @@
  },
  "verdicts": {
   "R": {
-   "verdict": "reasoning agent (no level qualifies; every failure outside the spread)",
+   "verdict": "can't decide (a rule fails only within the A/A spread at C)",
    "checks": [
     {
      "level": "A",
@@ -72,7 +72,7 @@
       "fail",
       "fail",
       "fail",
-      "fail",
+      "within",
       "fail"
      ],
      "qualifies": false
@@ -119,7 +119,7 @@
    }
   },
   "O": {
-   "verdict": "can't decide (a level fails only within the A/A spread)",
+   "verdict": "can't decide (a rule fails only within the A/A spread at B, D, E, F)",
    "checks": [
     {
      "level": "A",
@@ -273,7 +273,7 @@
    }
   },
   "P": {
-   "verdict": "reasoning agent (no level qualifies; every failure outside the spread)",
+   "verdict": "can't decide (a rule fails only within the A/A spread at A, B, C, D, E, F)",
    "checks": [
     {
      "level": "A",

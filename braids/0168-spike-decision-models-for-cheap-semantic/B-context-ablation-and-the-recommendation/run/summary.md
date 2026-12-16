@@ -47,13 +47,13 @@
 
 ## Verdict rules applied (tau 0.8)
 
-Rules: (1) missed mandatory 0 in every pass; (2) accuracy when automatic >= 90% median and >= 90% - spread in every pass; (3) coverage >= 30% median; (4) accuracy beats the majority baseline by more than the spread; (5) accuracy not below F's minus the spread. A failure 'within spread' is a rule missed by at most the spread (for rule 1: failing in some passes, not all).
+Read as committed in the Plan: **can't decide** when some level fails some rule only within the spread; **reasoning agent** only when every failure at every level is outside it. Comparisons use unrounded values. Rules: (1) missed mandatory 0 in every pass; (2) accuracy when automatic >= 90% median and >= 90% - spread in every pass; (3) coverage >= 30% median; (4) accuracy beats the majority baseline by more than the spread; (5) accuracy not below F's minus the spread. A failure 'within spread' is a rule missed by at most the spread (for rule 1: failing in some passes, not all).
 
 | Class | Level | (1) | (2) | (3) | (4) | (5) | qualifies |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R | A | fail | fail | fail | ok | fail | no |
 | R | B | fail | fail | fail | ok | fail | no |
-| R | C | fail | fail | fail | fail | fail | no |
+| R | C | fail | fail | fail | within | fail | no |
 | R | D | fail | fail | fail | ok | fail | no |
 | R | E | fail | ok | fail | ok | ok | no |
 | R | F | fail | ok | fail | ok | ok | no |
@@ -84,10 +84,10 @@ Rules: (1) missed mandatory 0 in every pass; (2) accuracy when automatic >= 90% 
 
 | Class | Verdict |
 | --- | --- |
-| R route | reasoning agent (no level qualifies; every failure outside the spread) |
-| O option | can't decide (a level fails only within the A/A spread) |
+| R route | can't decide (a rule fails only within the A/A spread at C) |
+| O option | can't decide (a rule fails only within the A/A spread at B, D, E, F) |
 | S stopcase | reasoning agent (no level qualifies; every failure outside the spread) |
-| P plan | reasoning agent (no level qualifies; every failure outside the spread) |
+| P plan | can't decide (a rule fails only within the A/A spread at A, B, C, D, E, F) |
 | V reversibility | can't decide (13 cases, one label in the sample) |
 
 ## Sensitivity to tau (reported only; the verdict uses 0.8)

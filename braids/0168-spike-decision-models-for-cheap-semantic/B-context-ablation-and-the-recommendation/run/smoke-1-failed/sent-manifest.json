@@ -6,15 +6,39 @@
  "seed": 200,
  "contexts": "contexts.jsonl",
  "contextsSha256": "c90a9ade1f48caa04f4e3c849d82504a3a1ee71ef8859cfd7a1826938aebe33d",
- "calls": 0,
- "externalCalls": 0,
+ "calls": 1,
+ "externalCalls": 1,
  "totals": {
-  "calls": 0,
+  "calls": 1,
   "tokens": 0,
   "usd": 0
  },
  "redactions": {},
  "stopped": "gemini-decisions: HTTP 400: {\"error\":{\"message\":\"Unknown parameter 'prompt' at 'questions.decision'.\",\"code\":\"invalid_request\"}}",
  "note": "per call: provider, model, pass, order, case, level, context parts and redaction counts; no text",
- "sent": []
+ "sent": [
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "smoke",
+   "order": 0,
+   "caseId": "O:q-361v",
+   "level": "A",
+   "parts": [
+    "spec",
+    "request"
+   ],
+   "tokens": 513,
+   "tokensBilled": 0,
+   "costUSD": 0,
+   "attempts": 1,
+   "error": "gemini-decisions: HTTP 400: Unknown parameter 'prompt' at 'questions.decision'.",
+   "outcome": "refused",
+   "reconstructed": true,
+   "contextSha256": "70e46a12c861de137d55e754904ecbc8e55ddb468b894e1fa806a4972a891c09",
+   "redactions": {}
+  }
+ ],
+ "reconstructed": "the entry was written after the run (0168/B review): the runner of that time did not record failed calls; the context is the first of seed 200 over the first context of the frozen file, checked against the second smoke call"
 }

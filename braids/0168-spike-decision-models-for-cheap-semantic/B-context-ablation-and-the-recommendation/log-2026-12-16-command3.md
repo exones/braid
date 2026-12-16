@@ -33,3 +33,15 @@ Measured: Verdicts by the Plan's rules (run/summary.md): route R, stop case S an
 ## 2026-12-16 11:08Z
 
 Tried: Whether the over-redaction of "id-token: write" to "id-token: <secret>" caused the option-class miss on q-ufck, the case that decides O's verdict by one. Sent its six contexts with the two words put back: the same labels at every level (A, A, B, B, B, B) and top probabilities within 0.03. The redaction did not change the result.
+
+## 2026-12-16 11:18Z
+
+Found: The start condition held: `braid limits` at the start of this run (2026-12-16 02:33 UTC) showed Claude_Everix weekly at 17% left, reset 2026-12-17 07:00, over the brief's 12%.
+
+## 2026-12-16 11:18Z
+
+Measured: The savings figures, and the commands behind them: `node braids/0168-*/B-*/run/weekly.mjs` from the repository root → run/weekly.txt (requests to the PM per week: 123, 86, 45, 39 for the weeks of 11-23 to 12-14); the PM wake cost is 0168/A's `braid stats sql` query in its run/trace-cost.txt, row pm/ask (19.1 calls, about 4,443,000 tokens per wake, mostly cache reads), against 2,728 billed tokens per Gemini decision on average: about 1,600 times fewer tokens, inferred.
+
+## 2026-12-16 11:18Z
+
+Fixed: Review of c688378f (blocking). (1) The report said every R, S and P miss carries the right label; in route q-c0jd (A to D) and q-6eto (A) were wrong labels: claim and gate finding corrected, and the S gate now sits behind the model (the key is its output). (2) Savings said 10,000x; the trace row gives about 1,600x. (3) run/analyze.mjs read "can't decide" as "a level whose failures are all within the spread", a reading not in the committed rule, and compared a rounded accuracy with an unrounded baseline, so R's exact tie at C read as a failure; it now applies the committed text with unrounded values: R and P become can't decide, S stays reasoning agent, still no decision model. (4) The refused first call is now in its manifest, reconstructed by run/reconstruct-smoke1.mjs. (5) B4 is cited.

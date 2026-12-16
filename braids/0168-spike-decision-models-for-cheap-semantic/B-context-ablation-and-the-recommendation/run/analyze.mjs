@@ -55,40 +55,50 @@ for (const c of TESTABLE) for (const l of LEVELS) {
   p(`| ${c} | ${l} | ${fmt("accuracyVsValidated", pct)} | ${pct(majority[c].rate)} | ${fmt("missedMandatory", String)}/${r0.mandatoryCases} | ${fmt("unnecessaryEscalations", String)} | ${fmt("coverage", pct)} | ${fmt("accuracyWhenAuto", pct)} | ${m(0.8, c, l, "brier")} | ${m(0.8, c, l, "ece")} | ${Math.round(r0.tokensIn / r0.n)} | ${Math.round(lat)} | ${(r0.costUSD / r0.n).toFixed(7)} |`);
 }
 
+// exact (unrounded) metrics for the rule checks: the scorer rounds to 4 decimals, which can flip a comparison at a boundary (review of c688378f)
+const exact = (ps, c, l) => {
+  const recs = runs[ps].filter((r) => r.class === c && r.level === l);
+  const sc = recs.filter((r) => r.validated && r.validated in r.probs);
+  const auto = recs.filter((r) => isAuto(r, 0.8)), autoSc = auto.filter((r) => sc.includes(r));
+  return { acc: sc.filter((r) => top(r.probs)[0] === r.validated).length / sc.length, cov: auto.length / recs.length,
+    accAuto: autoSc.length ? autoSc.filter((r) => top(r.probs)[0] === r.validated).length / autoSc.length : null, missed: recs.filter((r) => r.mandatory && isAuto(r, 0.8)).length };
+};
+const ex = (c, l, k) => med(PASSES.map((ps) => exact(ps, c, l)[k]));
+
 // the verdict rules of the Plan
 p("\n## Verdict rules applied (tau 0.8)\n");
-p("Rules: (1) missed mandatory 0 in every pass; (2) accuracy when automatic >= 90% median and >= 90% - spread in every pass; (3) coverage >= 30% median; (4) accuracy beats the majority baseline by more than the spread; (5) accuracy not below F's minus the spread. A failure 'within spread' is a rule missed by at most the spread (for rule 1: failing in some passes, not all).\n");
+p("Read as committed in the Plan: **can't decide** when some level fails some rule only within the spread; **reasoning agent** only when every failure at every level is outside it. Comparisons use unrounded values. Rules: (1) missed mandatory 0 in every pass; (2) accuracy when automatic >= 90% median and >= 90% - spread in every pass; (3) coverage >= 30% median; (4) accuracy beats the majority baseline by more than the spread; (5) accuracy not below F's minus the spread. A failure 'within spread' is a rule missed by at most the spread (for rule 1: failing in some passes, not all).\n");
 p("| Class | Level | (1) | (2) | (3) | (4) | (5) | qualifies |");
 p("| --- | --- | --- | --- | --- | --- | --- | --- |");
 const verdicts = {};
 for (const c of TESTABLE) {
   const s = spread[c];
-  const accF = m(0.8, c, "F", "accuracyVsValidated");
+  const accF = ex(c, "F", "acc");
   let qualifying = null, nearMiss = false;
   const checks = [];
   for (const l of LEVELS) {
-    const rs = rows(0.8, c, l);
-    const missed = rs.map((r) => r.missedMandatory);
+    const rs = PASSES.map((ps) => exact(ps, c, l));
+    const missed = rs.map((r) => r.missed);
     const r1 = missed.every((x) => x === 0) ? "ok" : missed.some((x) => x === 0) ? "within" : "fail";
-    const accAuto = m(0.8, c, l, "accuracyWhenAuto");
-    const r2 = accAuto !== null && accAuto >= 0.9 && rs.every((r) => r.accuracyWhenAuto !== null && r.accuracyWhenAuto >= 0.9 - s) ? "ok" : accAuto !== null && accAuto >= 0.9 - s ? "within" : "fail";
-    const cov = m(0.8, c, l, "coverage");
+    const accAuto = ex(c, l, "accAuto");
+    const r2 = accAuto !== null && accAuto >= 0.9 && rs.every((r) => r.accAuto !== null && r.accAuto >= 0.9 - s) ? "ok" : accAuto !== null && accAuto >= 0.9 - s ? "within" : "fail";
+    const cov = ex(c, l, "cov");
     const r3 = cov >= 0.3 ? "ok" : cov >= 0.3 - s ? "within" : "fail";
-    const acc = m(0.8, c, l, "accuracyVsValidated");
+    const acc = ex(c, l, "acc");
     const margin = acc - majority[c].rate;
     const r4 = margin > s + 1e-9 ? "ok" : margin > -1e-9 ? "within" : "fail";
     const r5 = acc >= accF - s - 1e-9 ? "ok" : acc >= accF - 2 * s - 1e-9 ? "within" : "fail";
     const all = [r1, r2, r3, r4, r5];
     const q = all.every((x) => x === "ok");
     if (q && !qualifying) qualifying = l;
-    if (!q && all.every((x) => x !== "fail")) nearMiss = true;
+    if (!q && all.some((x) => x === "within")) nearMiss = true;
     checks.push({ level: l, rules: all, qualifies: q });
     p(`| ${c} | ${l} | ${all.join(" | ")} | ${q ? "yes" : "no"} |`);
   }
   let verdict;
   if (n[c] < 15 || majority[c].labels < 2) verdict = `can't decide (${n[c] < 15 ? `${n[c]} cases` : ""}${n[c] < 15 && majority[c].labels < 2 ? ", " : ""}${majority[c].labels < 2 ? "one label in the sample" : ""})`;
   else if (qualifying) verdict = `decision model, minimum sufficient level ${qualifying}`;
-  else if (nearMiss) verdict = "can't decide (a level fails only within the A/A spread)";
+  else if (nearMiss) verdict = `can't decide (a rule fails only within the A/A spread at ${checks.filter((x) => x.rules.includes("within")).map((x) => x.level).join(", ")})`;
   else verdict = "reasoning agent (no level qualifies; every failure outside the spread)";
   verdicts[c] = { verdict, checks, spread: s, majority: majority[c] };
 }
