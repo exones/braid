@@ -868,3 +868,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user: "Mighty parrot A": 0171/B mockups approved as shown.
 - 2026-12-16: false idle nudges in another project (~9 in 4 h): diagnosed from the code (Explore subagent), leftover cwnf; asked the user: fast lane now or 0170.
 - 2026-12-16: 0171/B merged into the braid branch (PR #601 at edc301e, CI green). Leftovers 5k2a, lb9o. 0171's coordinator wrote a hand-off (2026-12-16T1813Z-after-B.md at 132a04dd); PM sent its fresh-session message (freshContext); 0171/C next.
+- 2026-12-16: the user: purple-garden-yirj A (fast lane now). Fast lane 0172 (The board's idle nudge sees running braids and backs off): brief by the PM from leftover cwnf; sprinter launched (child thread:delegated-task:...pm-adm-0172-sprinter-1). Merge into main stays the user's.
