@@ -39,7 +39,9 @@ export function RequestChip({ owner, emptyText }: { owner: ChipOwner; emptyText?
   }
   const target = ownerChipSearch(search, owner);
   const on = viewHasOwner(search, owner);
-  const open = () => {
+  const open = (e: { stopPropagation(): void }) => {
+    // The chip sits on a braid card, which opens its details on a click.
+    e.stopPropagation();
     history.replaceState(null, "", `${location.pathname}${target}${location.hash}`);
     dispatchEvent(new Event(SEARCH_EVENT));
     dispatchEvent(new Event(SHOW_REQUESTS_EVENT));
@@ -48,10 +50,11 @@ export function RequestChip({ owner, emptyText }: { owner: ChipOwner; emptyText?
     <button
       type="button"
       data-request-chip
+      data-target={target}
       aria-pressed={on}
       title="Open these requests in the Questions panel"
       onClick={open}
-      className={`mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-px text-xs font-semibold whitespace-nowrap max-md:min-h-11 max-md:px-3.5 max-md:text-[13px] ${on ? "border-blue-300 bg-blue-50 text-blue-800" : "border-amber-300 bg-amber-50 text-amber-900"}`}
+      className={`mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-px max-w-full text-left text-xs font-semibold max-md:min-h-11 max-md:px-3.5 max-md:text-[13px] ${on ? "border-blue-300 bg-blue-50 text-blue-800" : "border-amber-300 bg-amber-50 text-amber-900"}`}
     >
       {text}
     </button>

@@ -205,6 +205,21 @@ test("braid check --plan notes a hand-kept state that disagrees, and still passe
   assert.match(out.stderr, /^note: plan\.md: row P1 says planned but braid 0001 is Done: the board reads it done\n$/);
 });
 
+test("braid check --plan warns when next is over 120 characters, and still passes", () => {
+  const root = mkdtempSync(join(scratch, "next-"));
+  git(root, "init", "-q", "-b", "main");
+  const run = (length: number) => {
+    writeFileSync(join(root, "plan.md"), planText(["  - P1 | - | One | planned"]).replace("---\n", `---\nnext: ${"a".repeat(length)}\n`));
+    return spawnSync(process.execPath, [cli, "check", "--plan", "plan.md"], { cwd: root, encoding: "utf8" });
+  };
+  const long = run(121);
+  assert.equal(long.status, 0, long.stderr);
+  assert.match(long.stderr, /^warning: plan\.md: next is 121 characters/);
+  const fits = run(120);
+  assert.equal(fits.status, 0, fits.stderr);
+  assert.equal(fits.stderr, "");
+});
+
 test("a programme closed by the request record isn't live: the unnamed PM checker and a forward through the PM follow the other one", async () => {
   const pm: any = await load("../dist/board/pm.js");
   const other = planOf("other", "pm/other", planText(["  - P1 | 0003 | Three | running"]).replace("programme: working-product", "programme: other"));

@@ -48,23 +48,30 @@ Expected size: about 200 lines in 5 files (the chip about 120 in 3).
 - How the Questions panel lists, groups or counts requests; the programme card's chip.
 - Anything else on the cards 0162/E built: lanes, buttons, layout.
 
+## Plan
+
+- `App.tsx`: braid card and Done row render `RequestChip` (owner from the card's project and number); only needs without a request code (stall, failing checks, broken wait) stay as lines; request boxes and the card's Merge button go (`ItemNeeds` removed).
+- `RequestChip`: stop the click from opening the card; carry its filter target in `data-target`.
+- `NextLine` on the programme card; `braid check --plan` warning; Done filter wraps.
+- Test renders `Card` (SSR bundle) with a panel list on two strands; docs; screenshots from the demo board.
+
 ## Completion
 
-- [ ] A braid card shows one count chip for its and its strands' open requests and no request text, in every lane, Details on or off; a click opens the Questions panel filtered to that braid
+- [x] A braid card shows one count chip for its and its strands' open requests and no request text, in every lane, Details on or off; a click opens the Questions panel filtered to that braid
   Proof: a test with requests on two strands of one braid checks the chip's text and its `?qbraid=` target; desktop and phone screenshots of the demo board (`braid board --demo`) in the PR, next to `d-cards-braid` and `p-cards`; fails if the count leaves out a strand's request or the click opens an unfiltered panel.
-- [ ] A test renders the chip on a card and checks its count equals the panel filter's selection for that braid
+- [x] A test renders the chip on a card and checks its count equals the panel filter's selection for that braid
   Proof: the test fails when the card's count is taken from the card's own data instead of the panel's list (shown once by breaking it, in the log).
-- [ ] A programme card shows `Next` on one clamped line, the full text on a click
+- [x] A programme card shows `Next` on one clamped line, the full text on a click
   Proof: a test or demo screenshot with a `next` of about 15 lines: one line with an ellipsis, then the whole text after a click, desktop and phone.
-- [ ] `braid check --plan` warns on standard error when `next` is over 120 characters, and still passes
+- [x] `braid check --plan` warns on standard error when `next` is over 120 characters, and still passes
   Proof: a test with a 121-character and a 120-character `next`: the first warns with exit 0, the second is silent.
-- [ ] The Done lane's All / Merged / Dropped filter stays inside the lane on a wide screen
+- [x] The Done lane's All / Merged / Dropped filter stays inside the lane on a wide screen
   Proof: a desktop screenshot at 1920 px or wider of the demo board's Done lane, the Dropped chip whole and inside the lane edge.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged (at least docs/board.md, docs/cli.md and the roadmap line on the braid-card chip).
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy
