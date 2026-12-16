@@ -24,6 +24,25 @@
       "at": "2026-12-16T10:29:59.414Z",
       "by": "pm",
       "text": "live check passed · merge PR #594 at bce37689 (chip, Next clamp, check --plan warning, Done filter all checked live at 1920/2560/390 px; not checked: a real phone, Working/Done lanes with requests only in tests)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T11:00:26.601Z",
+      "by": "user",
+      "text": "Merge #594 at bce37689 (the user, from the board)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T11:00:26.603Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T11:00:26.603Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
