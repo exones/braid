@@ -1,7 +1,7 @@
 ---
 id: '0171'
 title: "Waiting braids go back in the queue line"
-status: Planned
+status: Working
 labels: ["kind:goal"]
 dependencies: []
 related: ['0162', '0145', '0135', '0170']
