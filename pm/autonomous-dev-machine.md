@@ -80,7 +80,7 @@ rows:
   - P67 | 0159 | braid clean never removes what it shouldn't, and is fast in a big project | done
   - P68 | 0162 | Item states the user can read at a glance | done
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
-  - P70 | 0169 | Braid cards: the request count chip | planned
+  - P70 | 0169 | Braid cards: the request count chip | running
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | running
 queue:
 ---
@@ -835,3 +835,4 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
 - 2026-12-16: PM resumed in its own thread (9b3a8157) from hand-off 2026-12-16T1030Z-after-0162 after a context reset; board matches it: 0168/B waits on muddy-robot-o1i4 (keys), 0169 plan lucky-candle-1rck with the user, queue empty. Row P71 set to running (0168 Working on the board).
 - 2026-12-16: the user: lucky-candle-1rck C (brief shown in chat), then friendly-lantern-xakl A: 0169's plan approved; it waits for the user's queue. On muddy-robot-o1i4 the user asked what to do (has a consumer Google AI subscription); PM explained the keys in chat.
+- 2026-12-16: the user: "Queue one sixty nine": 0169 queued, taken (slot free, limits ok: Claude weekly 12% left, holds at 10%) and started; its coordinator launches the Sonnet worker.
