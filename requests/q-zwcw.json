@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-16T09:46:58.896Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T09:47:27.033Z",
+      "by": "pm",
+      "text": "PM: the user said Gemini only and has no key yet; A when the user is at the screen with a paid-tier Gemini key, then watch for the secret card at once"
     }
   ]
 }
