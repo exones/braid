@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-16T10:21:16.195Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T10:29:59.414Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #594 at bce37689 (chip, Next clamp, check --plan warning, Done filter all checked live at 1920/2560/390 px; not checked: a real phone, Working/Done lanes with requests only in tests)"
     }
   ]
 }
