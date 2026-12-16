@@ -65,7 +65,7 @@ rows:
   - P52 | 0132 | Metrics: what the work costs and how it flows | done
   - P53 | 0133 | Live checks in a clean subagent (sprinter) | done
   - P54 | 0134 | Sprinters belong to their programme | done
-  - P55 | 0135 | Work at the pace of the usage | running
+  - P55 | 0135 | Work at the pace of the usage (at release: align D5/D14 and pace room slots with 0171 decision 3; merge main after 0171) | running
   - P56 | 0136 | Background work counts only while it lives (sprinter) | done
   - P59 | 0139 | Skills diet 2: the CLI enforces, the skill names it | planned
   - P58 | 0138 | Every braid worktree in one folder (sprinter) | done
@@ -858,3 +858,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user: "Mudgy feather A" (the PM merges PR #598, weekly limit 3%, once CI is green). #598 also trims 0168's redactions.txt trailing whitespace (main's docs gate; leftover 2026-12-16-tzfe for the braids-only CI gap). The user, A: P73 also lets an unplanned plan row be queued ("P73 · not planned yet"; its place means plan it, then run it there); sent to P73's coordinator.
 - 2026-12-16: P73 is 0171 (Waiting braids go back in the queue line).
 - 2026-12-16: the user: 0170 waits for the weekly reset ("After weekly reset"). The user: "Yes, please": the PM asked the SFIL v5 PM to reconcile its braids' states with its plan rows (0012, 0037 Done; 0048 dropped; 0027, 0038, 0044, 0052 Planned if not started; every braid check --plan note).
+- 2026-12-16: 0171's plan (early-pickle-9z22) forwarded to the user (their design), PM recommends A. Strands A line holds started braids (L), B board, mockups first (M), C skills, D docs. 0135 note: at its release, align with 0171 (slot count, D5/D14).
