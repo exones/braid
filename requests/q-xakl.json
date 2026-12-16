@@ -1,0 +1,26 @@
+{
+  "code": "q-xakl",
+  "item": "0169",
+  "kind": "plan",
+  "text": "Approve the plan",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P70. Braid 0169 (Braid cards: the request count chip) is a tier S story (kind:story, ui), split from 0166 (its dropped strand 0166/C): a braid card in the lanes shows its and its strands' open requests as the count chip programme cards already have, and a click opens the Questions panel filtered to the braid, built from the mockups the user approved in 0166 (d-cards-braid, p-cards), with no second mockup round.\n\nAlso in the story, as the PM decided on 2026-12-16: a programme card's Next stays one clamped line with the full text on click, and `braid check --plan` warns when next is over 120 characters. Folded in from the inbox: leftover 2026-12-16-cruc (the Done lane's filter overflows on a wide screen); 2026-12-16-bq82 (Plan it in one click) stays in the inbox, since it is another action.\n\nDecided at planning: the chip replaces every request line on a card (question, review, merge; Details on and off, every lane); a merge counts as \"merge\" in the chip and its Merge button lives on the request in the Questions panel; non-request lines (failing checks, stall, holds, waits) stay.\n\nCompletion boxes, each with its proof: chip count and filtered click (test with requests on two strands, desktop and phone screenshots); a test that the card counts from the panel's list (shown failing once when broken); Next clamped with full text on click (screenshot or test with a 15-line next); check --plan warning at 121 characters, silent at 120, exit 0; Done lane filter inside the lane at 1920 px; docs, gate, report.\n\nAutonomy: free with the PM-run line. Expected size about 200 lines in 5 files. Worker: Sonnet (story). The plan's approval goes on as a story: no planning PR; the branch is pushed and 0169 stays Planned until the PM's start.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "friendly lantern",
+  "by": "coordinator",
+  "thread": "mcp:launch:b0e6ab7d4fc9ac42bd6d67242f2de5aacdc6eaca8f92956e399bb3dec2b1d872",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T09:40:20.406Z",
+      "by": "coordinator"
+    }
+  ]
+}
