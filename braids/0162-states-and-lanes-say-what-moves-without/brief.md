@@ -72,23 +72,23 @@ Proposed by the plan and accepted by the user (answer round-pebble-f9l5, 2 to 5)
 
 ## Completion
 
-- [ ] Stored statuses read and write `Backlog`, `Planned`, `Working`, `Done`, `Dropped`; every older brief still reads
+- [x] Stored statuses read and write `Backlog`, `Planned`, `Working`, `Done`, `Dropped`; every older brief still reads
   Proof: 0162/A's tests on fixture briefs in today's words, and `braid check` on this repository's `braids/` passing unchanged.
-- [ ] The board shows six lanes in this order: Needs You, Working, Queued (numbered), Held, Not started (Planned, then Backlog), Done; a PR to merge and a question both sit in Needs You, the card saying which
+- [x] The board shows six lanes in this order: Needs You, Working, Queued (numbered), Held, Not started (Planned, then Backlog), Done; a PR to merge and a question both sit in Needs You, the card saying which
   Proof: the demo board's screenshots in docs/board.md and the model tests of 0162/D.
-- [ ] Each state moves only on the events of "Already decided" 1, through the commands of 7 and the board buttons, and a held item returns where it was
+- [x] Each state moves only on the events of "Already decided" 1, through the commands of 7 and the board buttons, and a held item returns where it was
   Proof: one test per transition, from the command or action to the state the board shows (0162/A to 0162/E).
-- [ ] The queue is the plan file's `queue:` list: `braid queue`, `unqueue`, `--order`, `--take` and the board's drag and drop each write it as one commit to `pm/<slug>`; a braid outside a programme has none
+- [x] The queue is the plan file's `queue:` list: `braid queue`, `unqueue`, `--order`, `--take` and the board's drag and drop each write it as one commit to `pm/<slug>`; a braid outside a programme has none
   Proof: 0162/B's tests on a temporary repository with a `pm/<slug>` branch; 0162/E's drag-and-drop action tests.
-- [ ] Dropped items: `braid drop --undo` returns one to Backlog, `braid list --dropped` lists them, and the Done lane's filter shows All, Merged or Dropped with the why on the card
+- [x] Dropped items: `braid drop --undo` returns one to Backlog, `braid list --dropped` lists them, and the Done lane's filter shows All, Merged or Dropped with the why on the card
   Proof: 0162/A's command tests; 0162/E's screenshots of each filter.
-- [ ] The mid-way wait is `braid wait <n> --for pm|<braid>|--until <time>` and the CI wait `braid ci <n>`; every old form still works and names the new one
+- [x] The mid-way wait is `braid wait <n> --for pm|<braid>|--until <time>` and the CI wait `braid ci <n>`; every old form still works and names the new one
   Proof: 0162/B's tests, one per old form.
-- [ ] Holds live on `braid-requests` and work for a braid with no programme; an old `.braid/pauses.json` hold still reads
+- [x] Holds live on `braid-requests` and work for a braid with no programme; an old `.braid/pauses.json` hold still reads
   Proof: 0162/C's tests, including the upgrade fixture.
-- [ ] A started braid that waits on purpose stays in Working with the waits badge; an open 0145 queued record reads as that badge
+- [x] A started braid that waits on purpose stays in Working with the waits badge; an open 0145 queued record reads as that badge
   Proof: 0162/D's upgrade test on a record written by today's `braid queue`.
-- [ ] Plan rows read the new states, older row states still read, and the PM's auto-advance starts only Queued braids, in order, at once when a slot is free
+- [x] Plan rows read the new states, older row states still read, and the PM's auto-advance starts only Queued braids, in order, at once when a slot is free
   Proof: 0162/D's plan tests; 0162/F's skill text.
-- [ ] Docs from BRAID.md `docs` are true for the new states, lanes and words
+- [x] Docs from BRAID.md `docs` are true for the new states, lanes and words
   Proof: 0162/G's report lists each doc checked as updated or unchanged.
