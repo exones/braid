@@ -11,7 +11,7 @@ Read `BRAID.md`, then:
 - A closed, unmerged PR of a story whose braid now has strands: it grew; continue as phases.
 - A strand whose folder is gone was dropped.
 - Otherwise read the item's log on its branch, then relaunch or `braid ask`.
-- The braid's open waits (`braid wait` lists them, `braid requests` every request) wake the old thread: set each again with your `--thread` (`braid wait <id> … --for pm|<braid>|--until <time>`).
+- The braid's open waits (`braid wait` lists them, `braid requests` every request) wake the old thread: set each again with your `--thread` (`braid wait <id> … --for <braid>|--until <time>`).
 - The preset: `braid autonomy <number>` (the skill, "Autonomy").
 - A paused braid (a `Paused:` line in `braid status`): the board resumes a limit pause itself, a PM-run braid through its PM ([provider limits](limits.md)). Otherwise it is a hold (Held, `braid release` on the user's go) or a hand pause: the user says go.
 
