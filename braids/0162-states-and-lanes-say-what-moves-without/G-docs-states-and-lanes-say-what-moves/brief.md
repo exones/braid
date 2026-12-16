@@ -18,6 +18,10 @@ Bring braid's docs up to date as a whole for braid 0162 (States and lanes say wh
 
 ## Change
 
+- **First, merge `origin/main` into this strand's branch** (0166, Compact requests and a questions panel, merged into main; the braid's final PR needs it). Two conflicts, both small (seen in a trial merge on 2026-12-16):
+  - `web/src/App.tsx`, the imports: keep 0162's `./Lanes.tsx` import line and take main's `question-list.ts` import, which adds `shownCount` to 0162's list.
+  - `src/board/inputs.ts`, the done test inside the plans step: keep 0162's `finished(...)` (Done or Dropped) on main's `gh2.prs` (the accepted PRs): `return b !== undefined && finished(withStatuses(b, read.lifecycle ?? new Map(), gh2.prs).brief.status);`.
+  Then `npm run build` and the gate's suggested tests plus the board tests both braids touch. The docs below then cover 0166's board changes too where they meet 0162's (the questions panel beside the six lanes).
 - Read everything the braid changed, from its first strand, and bring the docs from `docs` up to date as a whole: README, getting started, `docs/board.md`, `docs/cli.md`, `docs/autonomy.md`, the help text, `docs/braids-format.md` (status words, lifecycle events, hold records, the plan file's `queue:` and rows), `docs/roadmap.md` status, and `docs/decisions.md` (the states and lanes, the command names, the queue in the plan file, holds in git, limit pauses kept local, `braid wait` and `braid ci`, dropped items, with their reasons).
 - Also, found by the strands (decided 2026-12-16, after 0162/H):
   - `docs/design/board-screenshots/122-queued-lane.png` and `123-queued-phone.png` show the old Queued meaning (0145) and are referenced nowhere: remove them, or replace them if a doc needs them (from 0162/E).
