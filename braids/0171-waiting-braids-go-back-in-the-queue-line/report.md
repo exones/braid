@@ -21,7 +21,7 @@
 ## Impact
 
 - components: the `braid` CLI (`queue`, `unqueue`, `wait --for pm`, `launch`, `check --plan`, `release`, `resume`, `hold` help), the board (lanes, programme counts, cards, Back to the queue, Go), the braid and braid-pm skills. Handled in A, B, C.
-- data: the plan file's `queue:` may list started braids and `P<n>` rows; nothing new on `braid-requests`; old wait records read, never rewritten. Handled in A; see Needs the user below.
+- data: the plan file's `queue:` may list started braids and `P<n>` rows; nothing new on `braid-requests`; old wait records read, never rewritten. Handled in A; decided at the plan (decision 10), named in the final PR.
 - upgrade: a `braid` older than 0171 reads a started braid in the line as Working, refuses it in `check --plan`, and reads a plan with a row item as unreadable (measured, 0171/A `run/older-reader.mjs`). Boards and commands on one machine upgrade together. Owner: the user, at install.
 - docs: handled in D.
 - client communication: after the merge into `main`, running coordinators and active PMs hear of the skill change (the PM's skill news). Until they reread it, a PM sends the old Start text and a coordinator treats it as a start, as before. Owner: the PM.
