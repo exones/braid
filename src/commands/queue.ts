@@ -337,29 +337,48 @@ export function queueCommand(root: string, args: readonly string[], opts: QueueO
   return { stdout: `Queued ${shown} (${title}) in pm/${p.slug} at place ${placeOf(w.plan.queue, shown)} of ${w.plan.queue.length} (${sha(w)}).${then}\n`, stderr: behindNote(w, p.slug) };
 }
 
-/** `braid queue --order a,b,c`: the same items in a new order, each named by its braid number or its row id. */
-function reorder(root: string, raw: string, slug: string | undefined, opts: RequestOptions): Said {
+/**
+ * `braid queue --order a,b,c`: the same items in a new order, each named as the line writes it (a braid number, or a row id for a row
+ * item; a row item that names a braid may be named by either). A braid that waits for the PM's go outside the line (a record from before
+ * 0171) has no place to order: named, it is left out. The board's order move (`board: true`) names only its cards, so the row items
+ * with no braid it can't show keep their places, and the named items fill the rest in the order given.
+ */
+export function reorder(root: string, raw: string, slug: string | undefined, opts: RequestOptions, board = false): Said {
   const wanted = raw.split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) => lineId(s, "braid queue --order"));
   if (wanted.length === 0 || new Set(wanted).size !== wanted.length) {
     throw new UsageError(`--order names each item of the line once, first in line first; got: ${raw}`);
   }
-  const first = wanted[0] ?? "";
-  const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => isEntry(e, first)));
+  const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => wanted.some((id) => isEntry(e, id))));
   if (plans.length !== 1) {
-    throw new UsageError(`${first} is in no${slug === undefined ? "" : ` pm/${slug}`} line; braid queue shows the lines; nothing changed`);
+    throw new UsageError(plans.length === 0 ? `${wanted[0] ?? ""} is in no${slug === undefined ? "" : ` pm/${slug}`} line; braid queue shows the lines; nothing changed` : `the items name lines of ${plans.map((p) => `pm/${p.slug}`).join(" and ")}: give --programme <slug>; nothing changed`);
   }
   const p = plans[0] as PlanRead & { readonly plan: Plan };
+  const requests = loadRequests(root);
   const w = edit(root, p.slug, (plan) => {
-    const picked = wanted.map((id) => plan.queue.find((e) => isEntry(e, id)));
+    const rows = new Set(plan.rows.flatMap((r) => (r.braid === null ? [] : [r.braid])));
+    const inLine = (id: string): boolean => plan.queue.some((e) => isEntry(e, id));
+    const outside = new Set(outsideRecords(requests, (n) => rows.has(n) && !plan.queue.some((e) => e.braid === n)).map((r) => braidOfId(r.id)));
+    const named = wanted.filter((id) => inLine(id) || !outside.has(id));
+    const stray = named.find((id) => !inLine(id));
+    if (stray !== undefined) {
+      throw new QueueRefusal(`${stray} is in no line of pm/${p.slug}: its line is ${plan.queue.map(entryId).join(", ") || "empty"}; nothing changed`);
+    }
+    const picked = named.map((id) => plan.queue.find((e) => isEntry(e, id)));
     const ids = picked.map((e) => (e === undefined ? "" : entryId(e)));
-    if (picked.length !== plan.queue.length || picked.some((e) => e === undefined) || new Set(ids).size !== ids.length) {
+    const unnamed = plan.queue.filter((e) => !picked.includes(e));
+    const fill = board && unnamed.every((e) => e.braid === null);
+    if (picked.some((e) => e === undefined) || new Set(ids).size !== ids.length || (!fill && unnamed.length > 0)) {
       throw new QueueRefusal(`the line of pm/${p.slug} is ${plan.queue.map(entryId).join(", ") || "empty"}: --order names each of them once; nothing changed`);
     }
-    return { queue: picked as QueueEntry[], message: `queue order ${ids.join(",")}` };
+    const queue: QueueEntry[] = [];
+    const rest = [...(picked as QueueEntry[])];
+    for (const e of plan.queue) {
+      queue.push(unnamed.includes(e) ? e : (rest.shift() as QueueEntry));
+    }
+    return { queue, message: `queue order ${queue.map(entryId).join(",")}` };
   }, opts);
   return { stdout: `The line of pm/${p.slug}: ${w.plan.queue.map((e, i) => `${i + 1}. ${entryId(e)}`).join(", ")} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
 }
-
 /** Whether the coordinator's provider is paused for a limit; a BRAID.md or a cache that can't be read says no (the PM checks `braid limits` as well). */
 function coordinatorLimited(root: string): boolean {
   try {

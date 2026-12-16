@@ -5,7 +5,7 @@
 // changed then, so the page puts the card back.
 import type { Action } from "../commands/board.js";
 import { backlogCommand, dropCommand } from "../commands/moves.js";
-import { queueCommand, unqueueCommand } from "../commands/queue.js";
+import { queueCommand, reorder, unqueueCommand } from "../commands/queue.js";
 import type { Sources } from "../commands/coordinate.js";
 import { UsageError } from "../commands/usage-error.js";
 
@@ -55,10 +55,11 @@ export function laneMoveActions(root: string, src: Sources = {}): Readonly<Recor
     unqueue: (body) => guarded("Unqueue", () => said(unqueueCommand(root, [idOf(bodyOf(body), "Unqueue")]))),
     order: async (body) => {
       const order = bodyOf(body)["order"];
-      if (!Array.isArray(order) || order.length === 0 || !order.every((n) => typeof n === "string" && /^\d{4}$/.test(n))) {
-        throw new UsageError("Order needs { order }: the braid numbers of the line, first in line first");
+      if (!Array.isArray(order) || order.length === 0 || !order.every((n) => typeof n === "string" && /^(\d{4}|P\d+)$/.test(n))) {
+        throw new UsageError("Order needs { order }: the braid numbers (or row ids) of the line, first in line first");
       }
-      return guarded("Order", () => said(queueCommand(root, ["--order", order.join(",")])));
+      // The page names its cards: a row with no braid keeps its place, a braid waiting outside the line is left out (0171).
+      return guarded("Order", () => said(reorder(root, order.join(","), undefined, {}, true)));
     },
     backlog: (body) => guarded("To backlog", () => said(backlogCommand(root, [idOf(bodyOf(body), "To backlog")], src))),
     drop: (body) => {

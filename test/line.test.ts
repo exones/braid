@@ -18,6 +18,7 @@ const Rec: any = await load("../../dist/braids/requests.js");
 const Q: any = await load("../../dist/commands/queue.js");
 const W: any = await load("../../dist/commands/waitfor.js");
 const Plan: any = await load("../../dist/braids/plan.js");
+const Moves: any = await load("../../dist/board/lane-moves.js");
 
 const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const NOW = new Date("2026-12-16T12:00:00Z");
@@ -107,6 +108,30 @@ test("a row with no braid holds a place: the plan reads it, keeps its id when it
   assert.deepEqual(board.programmes[0].rows.map((r: any) => r.queue && [r.queue.place, r.queue.of, r.queue.row ?? null]), [[1, 2, null], [2, 2, "P2"]]);
 });
 
+test("a braid in the line, started or not, is never stalled or nudged however long nothing of it ran; out of the line the same braid stalls", () => {
+  const braids = [goal("0401", ["Done", "Working"]), story("0402")];
+  const seen = Object.fromEntries(["0402 stalled", "0401 coordinator stalled", "0401/B stalled"].map((k) => [k, ago(70)]));
+  const clocked = (plans: any[]): any => ({ ...sig(plans), alarm: signals.brokeClock(seen, NOW).alarm });
+  const inLine = [planOf(["0401", "0402"], [{ braid: "0401", since: ago(80) }, { braid: "0402", since: ago(80) }])];
+  const board = model.toBoard("r", braids, gh(), t3(), clocked(inLine));
+  for (const id of ["0401", "0402"]) {
+    const c = cardOf(board, id);
+    assert.deepEqual([c.lane, c.reason, c.need], ["Queued", null, null], id);
+  }
+  const alarms = braids.flatMap((b) => model.toCard(b, gh(), t3(), clocked(inLine)).alarms);
+  assert.ok(alarms.every((a: any) => a.reason !== "stalled" || a.holds !== true), "no stall clock holds, so no nudge starts");
+  assert.equal(board.programmes[0].running, 0, "and it takes no slot");
+  const out = model.toBoard("r", braids, gh(), t3(), clocked([planOf(["0401", "0402"], [])]));
+  assert.deepEqual([cardOf(out, "0402").lane, cardOf(out, "0402").reason], ["Waiting", "stalled"], "out of the line the stall rules decide, as before");
+});
+
+test("Start is not offered on a started braid in the line (the PM's continue resumes it); a Planned one in the line keeps Start", () => {
+  const line = [planOf(["0401", "0402"], [{ braid: "0401", since: ago(10) }, { braid: "0402", since: ago(10) }])];
+  const t = t3({ idleCoordinators: new Map([["0401", { id: "co1", link: null }]]) });
+  const board = model.toBoard("r", [story("0401"), story("0402", "Planned")], gh(), t, sig(line));
+  assert.deepEqual([cardOf(board, "0401").lane, cardOf(board, "0401").start.reason], ["Queued", "it has started and waits in the line for the PM's continue"]);
+  assert.deepEqual([cardOf(board, "0402").lane, cardOf(board, "0402").start.reason], ["Queued", null]);
+});
 // ---- The CLI, on a temporary repository with a plan branch ----
 
 const put = (dir: string, path: string, text: string): void => {
@@ -265,4 +290,21 @@ test("braid check --plan accepts a started braid and a row item, refuses a Done 
   assert.equal(check("  - P6\n").status, 0, "a row item whose braid is still Backlog: being planned");
   const missing = check("  - P9\n");
   assert.deepEqual([missing.status, /row P9 is in the queue but not in rows/.test(missing.out)], [2, true]);
+});
+
+test("reordering accepts the line's items as written: a row item by its id, a braid waiting outside the line left out; the board's order keeps a row with no braid in its place", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Q.queueCommand(p.w.root, ["P5"], p.opts);
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  // 0001 waits for the PM's go in a record from before 0171: Queued on the board, not in the line.
+  Rec.openRequest(p.w.root, { id: "0001", kind: "question", text: "the PM's go", at: NOW.toISOString(), thread: "co-0001", to: "self", doneWhen: Rec.QUEUE_OPEN, queue: { for: "pm", until: null } });
+  assert.match(Q.queueCommand(p.w.root, ["--order", "4,P5,3"], p.opts).stdout, /^The line of pm\/demo: 1\. 0004, 2\. P5, 3\. 0003 /);
+  assert.match(Q.queueCommand(p.w.root, ["--order", "3,P5,4,1"], p.opts).stdout, /^The line of pm\/demo: 1\. 0003, 2\. P5, 3\. 0004 /, "the braid outside the line is left out");
+  assert.throws(() => Q.queueCommand(p.w.root, ["--order", "3,4"], p.opts), /the line of pm\/demo is 0003, P5, 0004: --order names each of them once/, "the CLI names every item");
+  assert.throws(() => Q.queueCommand(p.w.root, ["--order", "3,P5,4,5"], p.opts), /0005 is in no line of pm\/demo/);
+  // The page sends the Queued cards it shows, in their new order: the row with no braid has no card, the outside braid has one.
+  const out = await Moves.laneMoveActions(p.w.root).order({ project: "demo", order: ["0004", "0003", "0001"] });
+  assert.match(JSON.stringify(out), /The line of pm\/demo: 1\. 0004, 2\. P5, 3\. 0003/);
+  assert.deepEqual(p.queueOf(), ["0004", "P5:-", "0003"]);
 });
