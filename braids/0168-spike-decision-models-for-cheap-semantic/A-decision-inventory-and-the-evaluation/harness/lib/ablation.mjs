@@ -29,8 +29,15 @@ export class FeeLedger {
 }
 export class CapError extends Error {}
 
+/** the external providers the user's answers allow (warm-kitten-ohq1 narrowed by muddy-robot-o1i4, 2026-12-16: Gemini only) */
+export const ALLOWED_EXTERNAL = ["gemini-decisions"];
+export function assertAllowed(provider) {
+  if (provider.external && !ALLOWED_EXTERNAL.includes(provider.name)) throw new Error(`${provider.name} is not an allowed external provider (allowed: ${ALLOWED_EXTERNAL.join(", ")})`);
+}
+
 /** runs one pass over frozen contexts; returns { records, sent, stopped } */
 export async function runPass({ provider, contexts, specOf, pass, seed, ledger, pricePerMTok, concurrency = 4, retries = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
+  assertAllowed(provider);
   const order = shuffle(contexts, seed);
   const records = [], sent = [];
   let next = 0, stopped = null;

@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { aaCompare, FeeLedger, readJsonl, runPass, sha256 } from "./lib/ablation.mjs";
+import { aaCompare, assertAllowed, FeeLedger, readJsonl, runPass, sha256 } from "./lib/ablation.mjs";
 import { CLASSES } from "./lib/classes.mjs";
 import { buildContext, LEVELS } from "./lib/context.mjs";
 import { makeGit } from "./lib/gitctx.mjs";
@@ -125,11 +125,12 @@ async function main() {
     fs.writeFileSync(o.out, body);
     console.log(`${out.length} contexts, sha256 ${sha256(body)} -> ${o.out}`);
   } else if (cmd === "pass") {
-    const contexts = readJsonl(o.contexts).slice(0, o.limit ? Number(o.limit) : undefined);
     const provider = PROVIDERS[o.provider]?.([]);
     if (!provider) throw new Error(`unknown provider ${o.provider}`);
     if (provider.external && !(o["allow-external"] && process.env.BRAID_ALLOW_EXTERNAL === "1")) throw new Error(`${provider.name} is external: it needs --allow-external and BRAID_ALLOW_EXTERNAL=1`);
     if (provider.name === "local-nb") throw new Error("local-nb needs the records: use run");
+    assertAllowed(provider);
+    const contexts = readJsonl(o.contexts).slice(0, o.limit ? Number(o.limit) : undefined);
     const ledger = new FeeLedger(o.ledger, Number(o["cap-usd"] ?? 5));
     fs.mkdirSync(o.out, { recursive: true });
     const r = await runPass({ provider, contexts, specOf, pass: String(o.pass), seed: Number(o.seed ?? 1), ledger, pricePerMTok: PRICES[provider.name] ?? 0, concurrency: Number(o.concurrency ?? 4), log: (m) => console.error(m) });

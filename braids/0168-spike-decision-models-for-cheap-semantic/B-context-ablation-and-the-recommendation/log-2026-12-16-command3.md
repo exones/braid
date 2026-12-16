@@ -9,3 +9,7 @@ Found: The scrubber's over-redaction in the frozen contexts (run/redactions.txt)
 ## 2026-12-16 03:58Z checkpoint
 
 Done: plan and verdict rules in the brief (ccd743b6, before any external call); harness additions (contexts, pass with fee ledger, aa) with 20/20 harness tests passing; the frozen contexts rebuild in about 3 minutes (temp/, Git-ignored, sha256 c90a9ade); a fake pass over them runs end to end; redaction counts in run/redactions.txt. Next: the keys, then a smoke call per provider, then three passes per provider, A/A, scoring, verdicts (the label answer is in: labels as listed). Open: three secret cards (02:35, 03:48, 03:48-03:58 UTC) got no keys; two returned timed_out at once despite a one-hour timeout (sent as T3 feedback). No external call was made; fee 0 USD.
+
+## 2026-12-16 09:48Z
+
+Decided: One provider, Gemini Decisions gemini-decision-2 on a paid-tier key; no TypeSafe Jev run and no provider comparison (the user on muddy-robot-o1i4: "For now, Gemini only. ... I don't compare them, I just want to test the idea"). Plan and verdict rules narrowed to the one provider before any external call or data; the rules themselves are unchanged. The harness now refuses any external provider but gemini-decisions before a call (checked: with external calls switched on, `pass --provider typesafe-jev` exits "not an allowed external provider"); the TypeSafe adapter stays in the code, unused. Expected fee about 0.5 USD for three passes; ledger stops before 5 USD.
