@@ -36,19 +36,27 @@ Expected size: about 40 lines changed in 3 to 5 files, net shorter.
 - Any other skill rewrite (0092, 0139).
 - CLI or board changes: report a gap as a leftover.
 
+## Plan
+
+1. Word counts before, per changed section, with one script (`wc -w`), run again after.
+2. braid `SKILL.md`: "Launched by a PM" gets one go bullet (`Go: start` / `Go: continue`, the texts `braid queue --take` names) and one line bullet (`braid wait --for pm`; the board's `Queue: … put back` message or a refused worker launch: finish the step to its PR, start nothing, end the turn; after a Go, wait for the continue). The timed-wait line in "Talking to the user" says `--for pm` is a wait for a slot. `references/resuming.md` no longer sets `--for pm` waits again.
+3. braid-pm `SKILL.md` Running item 1: the limit counts Working (waits included), never Queued or Held; the user's moves include back to the queue and `P<n>`; a queued row with no braid gets its coordinator at once and is taken from its place once Planned; Auto-advance sends the go `--take` names; Mid-way waits shrinks to the line. Hold: no slot, Go puts a started braid back in the line.
+4. `plan-format.md` (`limit`, `queue`) and `workflow.md`'s lanes table: Working, Queued and Held as 0171 decided.
+5. A grep of each named command and text in `src/`, the `rg` for the old phrases, the gate's picked set, report.md.
+
 ## Completion
 
-- [ ] braid and braid-pm describe the line, the continue go, the coordinator's answer to "Back to the queue" and the hold that frees its slot, with the commands 0171/A and 0171/B built
+- [x] braid and braid-pm describe the line, the continue go, the coordinator's answer to "Back to the queue" and the hold that frees its slot, with the commands 0171/A and 0171/B built
   Proof: the skills' diff; each command and message text named in the skills exists in `src/` (a grep per name, in report.md's Verified).
-- [ ] braid-pm says how a queued row with no braid gets planned and started from its place
+- [x] braid-pm says how a queued row with no braid gets planned and started from its place
   Proof: the diff of braid-pm's Running section.
-- [ ] The changed sections are no longer than before
+- [x] The changed sections are no longer than before
   Proof: report.md's word counts before and after per changed section.
-- [ ] No skill names `Held from Working` as taking a slot, or a Working "waits on the PM's go" badge
+- [x] No skill names `Held from Working` as taking a slot, or a Working "waits on the PM's go" badge
   Proof: `rg` over `.agents/skills/` for those phrases, its output in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
