@@ -110,6 +110,13 @@ The wake is sent once with no state of its own: the send comes first and the `me
 - **One push** per request, as for any request to you ([Notifications](#notifications)): its Thread button opens the waiting thread; no Board button, no address, no token.
 - **An older braid** reads such a request like any other (its reader keeps any `doneWhen` string) and shows it, but never closes it by itself: its condition check knows no `t3:` form, so the request stays open until a board of this version runs.
 
+### The queue wake
+
+The PM hears the line (`src/board/queuewake.ts`, a step after the nudge). At each refresh the running board compares the line of every running programme (`queue:` of its plan on `pm/<slug>`) with the one it saw last. A braid that joined the line, or a reordered line, while the programme has a free slot (fewer running than its `limit`, not held, its PM thread not archived) sends the PM thread one message and wakes it once per change: `Queue: 0310 queued at place 1 of pm/<slug>; a slot is free.` (more than one braid queued: `Queue: 0310, 0311 queued in pm/<slug>; a slot is free. First in line: 0305.`; a reorder: `Queue: the line of pm/<slug> was reordered; first in line: 0310; a slot is free.`), so a braid the user queues starts at once. The PM then takes with `braid queue --take`, which skips held and blocked braids ([the CLI](cli.md#commands)).
+
+- **Nothing is sent** for a take, a start or an unqueue (they only remove braids), for a change the PM made itself (its commit subject ends with `(by the PM)`), with no free slot, or at the board's first look at a programme (the baseline). With no board running nothing is sent, and the PM sees the line at its next wake.
+- As the wake: the send comes first, the memory (the line seen) after it; a failed send is tried again at the next refresh.
+
 ### Reminders
 
 A wait never goes quiet for ever. At each refresh, after the wake, the running board (`src/board/remind.ts`, the same steerer step, so on only with the limits pause) looks at every open wait (a request to another braid's coordinator) and every open request to the PM it hasn't forwarded; a request to you gets nothing new (it is on the board and pushed already).

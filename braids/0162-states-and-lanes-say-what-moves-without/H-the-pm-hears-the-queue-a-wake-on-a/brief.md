@@ -27,6 +27,13 @@ Expected size: about 400 lines in 8 files, much of it tests.
 - **`braid answer` on a wait for the PM's go (leftover 2026-12-15-wa99).** Another project's PM reported that `braid answer` sends the caller in a circle on such a wait: with `--from pm --reason` it says "is a wait, drop --from"; without `--from`, "--reason is the PM's: add --from pm"; without `--reason`, the wait's condition does not hold. Only lifting the wait worked (`braid queue <n> --lift --by pm` on their older CLI). `braid answer` on such a wait names the command that lifts it in this braid's CLI (after 0162/B and D: check whether it is `braid wait <n> --lift` or `braid queue <n> --lift`), and the `--from`/`--reason` checks agree, so no combination points to another that is refused.
 - `docs/board.md` and `docs/cli.md` say all three.
 
+## Plan
+
+- Wake: a new board step `queueWaker` (src/board/queuewake.ts), after the nudger. Per running programme with a PM thread it keeps the last line it saw (in memory; the first sight is the baseline, so a board start sends nothing). A change that adds a braid or reorders wakes the PM once, when `running < limit`, the programme isn't held and the thread isn't archived; removals (take, start, unqueue) wake nobody. The PM's own change is told by a ` (by the PM)` suffix on the commit subject, which the CLI adds when `T3CODE_THREAD_ID` is the plan's `thread`; the board reads the tip's subject. Send first, record after; a failed send is tried at the next refresh.
+- Take: `takeFirst` reads the braids as every reader sees them, the holds (`holdsAt`) and the coordinator limit (`braid limits --role coordinator`), skips held, limit-held and dependency-blocked braids naming each, takes the first startable, leaves the rest in order, and tells how to put it back (`braid queue <n> --at 1`).
+- Answer: `braid answer` on a wait checks the wait first; a wait for the PM's go names `braid wait <n> --lift --by pm`, any other wait refuses `--from` and `--reason` in one message, so no combination points at another refused one.
+- Docs: docs/board.md, docs/cli.md.
+
 ## Already decided
 
 - The queue is the user's (braid 0162, "Already decided" 1, 9): the PM never reorders the line to skip a held braid; the take skips it instead.
@@ -38,15 +45,15 @@ Expected size: about 400 lines in 8 files, much of it tests.
 
 ## Completion
 
-- [ ] A queue change on the CLI or the board, with a free slot and a board running, sends the programme's PM one message, once per change; the PM's own take or reorder sends none; with no free slot none
+- [x] A queue change on the CLI or the board, with a free slot and a board running, sends the programme's PM one message, once per change; the PM's own take or reorder sends none; with no free slot none
   Proof: board tests on a temporary repository with a fake T3 runner counting sends per case.
-- [ ] `braid queue --take` skips a held braid (own hold, programme hold, limit hold) and a blocked one, names each skipped with why, takes the first startable, and leaves the line's order otherwise unchanged; with nothing startable it takes nothing and says why
+- [x] `braid queue --take` skips a held braid (own hold, programme hold, limit hold) and a blocked one, names each skipped with why, takes the first startable, and leaves the line's order otherwise unchanged; with nothing startable it takes nothing and says why
   Proof: command tests per case, with the line read back from `pm/<slug>` after each.
-- [ ] `braid answer` on a wait for the PM's go names the command that lifts it, and no combination of `--from pm` and `--reason` gives an error that points to another refused combination
+- [x] `braid answer` on a wait for the PM's go names the command that lifts it, and no combination of `--from pm` and `--reason` gives an error that points to another refused combination
   Proof: command tests for each combination on such a wait, each error checked for the lift command and against the others.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

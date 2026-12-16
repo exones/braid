@@ -7,6 +7,9 @@ import { GitError } from "./numbers.js";
 import { writeBranch, type BranchSpec, type WriteResult } from "./gitbranch.js";
 import { parsePlan, planPath, setQueue, type Plan, type QueueEntry } from "./plan.js";
 
+/** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
+export const BY_PM = " (by the PM)";
+
 /** The record-branch spec of a programme's plan branch: the plan file and its hand-offs live under `pm/`. */
 export function planBranch(slug: string): BranchSpec {
   return { branch: `pm/${slug}`, folders: ["pm"], lock: `pm-${slug}.lock`, what: `the queue of pm/${slug}`, noun: "queue change" };
