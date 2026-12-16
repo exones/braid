@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "P73 (back in the line) planning; queue it at place 1 once the user approves its plan; 0170 after it"
+next: "0171 queued at 1: the PM takes it once its planning PR is merged; 0170 after the weekly reset"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -83,7 +83,7 @@ rows:
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
-  - P73 | 0171 | Waiting braids go back in the queue line | backlog
+  - P73 | 0171 | Waiting braids go back in the queue line | queued
 queue:
   - 0171 2026-12-16T14:55:04.792Z
   - 0170 2026-12-16T12:08:33.149Z
@@ -860,3 +860,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: P73 is 0171 (Waiting braids go back in the queue line).
 - 2026-12-16: the user: 0170 waits for the weekly reset ("After weekly reset"). The user: "Yes, please": the PM asked the SFIL v5 PM to reconcile its braids' states with its plan rows (0012, 0037 Done; 0048 dropped; 0027, 0038, 0044, 0052 Planned if not started; every braid check --plan note).
 - 2026-12-16: 0171's plan (early-pickle-9z22) forwarded to the user (their design), PM recommends A. Strands A line holds started braids (L), B board, mockups first (M), C skills, D docs. 0135 note: at its release, align with 0171 (slot count, D5/D14).
+- 2026-12-16: the user: "Early pickle A": 0171's plan approved. 0171 queued at place 1 (the user: start it next); taken when its coordinator reports its planning PR merged.
