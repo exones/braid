@@ -1,0 +1,24 @@
+{
+  "code": "q-kw4d",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "Merge PR #598 (weekly limit 3%) once CI is green",
+  "context": "Project braid, programme autonomous-dev-machine. PR #598 (chore: hold launches at 3% of the weekly usage left) adds limits.weekly: 3% left to BRAID.md, as the user asked after moving to a bigger subscription. One line, no code. main is the user's to merge; CI must be green first.",
+  "options": [
+    "A: merge it (the PM merges)",
+    "B: I merge it myself"
+  ],
+  "words": "muddy feather",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T14:45:18.827Z",
+      "by": "pm"
+    }
+  ]
+}
