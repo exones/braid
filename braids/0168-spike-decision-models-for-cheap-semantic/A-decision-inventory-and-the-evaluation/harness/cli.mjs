@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { aaCompare, assertAllowed, FeeLedger, readJsonl, runPass, sha256 } from "./lib/ablation.mjs";
 import { CLASSES } from "./lib/classes.mjs";
 import { buildContext, LEVELS } from "./lib/context.mjs";
 import { makeGit } from "./lib/gitctx.mjs";
@@ -19,6 +20,9 @@ const USAGE = `usage:
   node harness/cli.mjs context <caseId> <level A-F> [--requests-ref ..]                               print one scrubbed context and its parts
   node harness/cli.mjs run --provider fake|local-nb|typesafe-jev|gemini-decisions --levels A,B,C,D,E,F --out <dir> [--class R,O] [--limit n]
   node harness/cli.mjs score <run.jsonl> [--tau 0.8] [--out <file.json>]
+  node harness/cli.mjs contexts --out <contexts.jsonl> [--levels A,..,F]                             build and scrub every context once (0168/B: one frozen input for all passes)
+  node harness/cli.mjs pass --provider <p> --contexts <file> --pass <tag> --seed <n> --out <dir> --ledger <fees.json> --cap-usd 5 [--concurrency 4] [--limit n] [--allow-external]
+  node harness/cli.mjs aa <passA/records.jsonl> <passB/records.jsonl> [--out <file.json>]             the A/A spread between two passes of one configuration
 external providers refuse to run unless BRAID_ALLOW_EXTERNAL=1 and --allow-external are both set (0168/B, after the user's answer).`;
 
 function args(argv) {
@@ -48,6 +52,7 @@ const loadSample = (env, o) => {
   return sample.cases.map((c) => ({ ...c, request: byCode.get(c.request) ?? (() => { throw new Error(`request ${c.request} not found in the records`); })() }));
 };
 
+const PRICES = { "typesafe-jev": 0.042, "gemini-decisions": 0.10 }; // USD per 1M input tokens [0168/A S3, S9]; output is free
 const specOf = (cls) => ({ id: cls, question: CLASSES[cls].question, criteria: CLASSES[cls].criteria, labels: CLASSES[cls].labels });
 
 async function main() {
@@ -104,6 +109,41 @@ async function main() {
     if (o.out) fs.writeFileSync(o.out, JSON.stringify(out, null, 1) + "\n");
     console.table(out.rows.map(({ provider, level, class: cl, n, accuracyVsValidated, missedMandatory, mandatoryCases, unnecessaryEscalationRate, ece, coverage, accuracyWhenAuto, tokensIn, costUSD }) => ({ provider, level, class: cl, n, accuracyVsValidated, missedMandatory: `${missedMandatory}/${mandatoryCases}`, unnecessaryEscalationRate, ece, coverage, accuracyWhenAuto, tokensIn, costUSD })));
     console.table(out.stability);
+  } else if (cmd === "contexts") {
+    const env = environment(o);
+    const levels = String(o.levels ?? "A,B,C,D,E,F").split(",").map((x) => x.trim().toUpperCase());
+    const names = localNames();
+    const out = [];
+    for (const c of loadSample(env, o)) for (const level of levels) {
+      const ctx = buildContext(c, level, env);
+      const clean = scrub(ctx.text, { names });
+      out.push(JSON.stringify({ caseId: c.id, class: c.class, request: c.request.code, level, decisionAt: ctx.decisionAt, text: clean.text, sha256: sha256(clean.text), tokens: Math.ceil(clean.text.length / 4),
+        parts: ctx.parts.map(({ id, provenance, date, tokens }) => ({ id, provenance, date, tokens })), missing: ctx.missing, complete: ctx.complete, policyVersion: ctx.policyVersion,
+        redactions: clean.redactions, validated: c.validated.label, recorded: c.recorded.label, mandatory: c.mandatoryEscalation }));
+    }
+    const body = out.join("\n") + "\n";
+    fs.writeFileSync(o.out, body);
+    console.log(`${out.length} contexts, sha256 ${sha256(body)} -> ${o.out}`);
+  } else if (cmd === "pass") {
+    const provider = PROVIDERS[o.provider]?.([]);
+    if (!provider) throw new Error(`unknown provider ${o.provider}`);
+    if (provider.external && !(o["allow-external"] && process.env.BRAID_ALLOW_EXTERNAL === "1")) throw new Error(`${provider.name} is external: it needs --allow-external and BRAID_ALLOW_EXTERNAL=1`);
+    if (provider.name === "local-nb") throw new Error("local-nb needs the records: use run");
+    assertAllowed(provider);
+    const contexts = readJsonl(o.contexts).slice(0, o.limit ? Number(o.limit) : undefined);
+    const ledger = new FeeLedger(o.ledger, Number(o["cap-usd"] ?? 5));
+    fs.mkdirSync(o.out, { recursive: true });
+    const r = await runPass({ provider, contexts, specOf, pass: String(o.pass), seed: Number(o.seed ?? 1), ledger, pricePerMTok: PRICES[provider.name] ?? 0, concurrency: Number(o.concurrency ?? 4), log: (m) => console.error(m) });
+    fs.writeFileSync(path.join(o.out, "records.jsonl"), r.records.map((x) => JSON.stringify(x)).join("\n") + "\n");
+    const totals = r.sent.reduce((s, x) => ({ calls: s.calls + 1, tokens: s.tokens + x.tokensBilled, usd: s.usd + x.costUSD }), { calls: 0, tokens: 0, usd: 0 });
+    const redactions = r.sent.reduce((s, x) => { for (const [k, v] of Object.entries(x.redactions ?? {})) s[k] = (s[k] ?? 0) + v; return s; }, {});
+    fs.writeFileSync(path.join(o.out, "sent-manifest.json"), JSON.stringify({ provider: provider.name, model: provider.model, external: provider.external, pass: String(o.pass), seed: Number(o.seed ?? 1), contexts: o.contexts ? path.basename(o.contexts) : null, contextsSha256: sha256(fs.readFileSync(o.contexts, "utf8")), calls: r.sent.length, externalCalls: provider.external ? r.sent.length : 0, totals, redactions, stopped: r.stopped ? r.stopped.message : null, note: "per call: provider, model, pass, order, case, level, context parts and redaction counts; no text", sent: r.sent }, null, 1) + "\n");
+    console.log(`${r.records.length}/${contexts.length} records, ${provider.external ? r.sent.length : 0} external calls, ${totals.usd.toFixed(4)} USD -> ${o.out}${r.stopped ? `; stopped: ${r.stopped.message}` : ""}`);
+    if (r.stopped) process.exit(2);
+  } else if (cmd === "aa") {
+    const rows = aaCompare(readJsonl(o._[0]), readJsonl(o._[1]));
+    if (o.out) fs.writeFileSync(o.out, JSON.stringify(rows, null, 1) + "\n");
+    console.table(rows);
   } else console.log(USAGE);
 }
 main().catch((e) => { console.error(e.message); process.exit(1); });
