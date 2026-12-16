@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-16T09:40:20.406Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T09:40:38.030Z",
+      "by": "pm",
+      "text": "PM recommends A: built from the user's approved 0166 mockups; the brief was shown in chat; the chip moves the Merge button off the card, so the user approves"
     }
   ]
 }
