@@ -27,6 +27,25 @@
       "at": "2026-12-16T10:20:03.712Z",
       "by": "pm",
       "text": "PM: the secret card shows only in the 0168/B worker's child thread; open that thread (link in chat), then answer A there-ready"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T11:13:21.841Z",
+      "by": "user",
+      "text": "A. Ready, I'm in the worker thread (done in practice: the user filled the card in the 0168/B worker thread; the worker got the key and finished)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T11:13:21.842Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T11:13:21.842Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
