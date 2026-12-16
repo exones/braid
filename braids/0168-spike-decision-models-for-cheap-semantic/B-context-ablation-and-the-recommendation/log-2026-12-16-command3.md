@@ -13,3 +13,7 @@ Done: plan and verdict rules in the brief (ccd743b6, before any external call); 
 ## 2026-12-16 09:48Z
 
 Decided: One provider, Gemini Decisions gemini-decision-2 on a paid-tier key; no TypeSafe Jev run and no provider comparison (the user on muddy-robot-o1i4: "For now, Gemini only. ... I don't compare them, I just want to test the idea"). Plan and verdict rules narrowed to the one provider before any external call or data; the rules themselves are unchanged. The harness now refuses any external provider but gemini-decisions before a call (checked: with external calls switched on, `pass --provider typesafe-jev` exits "not an allowed external provider"); the TypeSafe adapter stays in the code, unused. Expected fee about 0.5 USD for three passes; ledger stops before 5 USD.
+
+## 2026-12-16 10:19Z checkpoint
+
+Done: plan narrowed to Gemini only (5a993753); harness ready, 21/21 tests. Next: the key, then the smoke call, three passes, A/A, verdicts, report, PR. Open: two Gemini key cards after the user's "Ready now" (tiny-robot-zwcw) timed out unanswered (the second waited its full 15 minutes, 10:03 to 10:18 UTC); the card opens in this delegated child thread, which may not be where the user is looking. No external call; fee 0 USD.
