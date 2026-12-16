@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-16T12:03:40.035Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T12:04:11.049Z",
+      "by": "pm",
+      "text": "A. Approve. One note: keep each fix strand to what triage assigns it; anything that grows past a day or needs a format, skill or noticeable UI change goes back to the PM as a proposal, not into the strand.",
+      "reason": "approved the triage-first plan (A triage, B-E fix by area, F docs), because routing and closing are reversible on the inbox branch and every fix strand is bounded, instead of asking the user for a sweep whose shape they left to the PM"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T12:04:11.050Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
