@@ -11,7 +11,7 @@
 ## Completion
 
 - Ticked: hold frees the slot and Go returns to the line (0171/B's Go tests); `--take` start/continue and old records (0171/A's take and upgrade tests); the skills in fewer words (0171/C's report); the docs and decisions record (0171/D's report).
-- **Left open until the live check on the user's machine** (their proofs name a check "at Finish, on the user's machine", which needs this branch installed there; the PM's live check covers it): a started braid reads Queued started n/m and takes no slot (the tests hold, see 0171/A); Back to the queue from the board and the CLI (the tests hold, see 0171/A and 0171/B); a plan row queued by its id (the tests and the board's test data hold, see 0171/A and 0171/B).
+- Ticked after the live check (request lucky-river-wpfi, the PM's answer A): the PM's checker ran #605 at dc4c733 on a throwaway repo with a local origin and a fake T3 (nothing installed). Box 1: a started braid reads Queued, "Started 1/3", running 1 queued 1. Box 2: Back to the queue from the board and the CLI showed "after this step" while the worker ran, sent one coordinator message, refused a worker launch while in the line, and read Queued once the step ended. Box 5: `braid queue P4` shows "P4 · not planned yet", keeps place 3 once the row names 0005, and `--take` skips it. Also checked: hold and Go back to place 1, no line moves on a sprinter braid, `check --plan`, `--take` start/continue, 88/88 of 0171's tests. Not checked live: real PM and coordinator reactions (fake threads), drag and drop.
 
 ## Decisions
 

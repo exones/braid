@@ -76,15 +76,15 @@ A is apart from B because B starts with mockups the user reviews (a converge loo
 
 ## Completion
 
-- [ ] A started braid waiting for its turn reads Queued in the line, numbered, marked started n/m, and takes no slot; Working holds only busy braids and braids with a real wait, each taking a slot
+- [x] A started braid waiting for its turn reads Queued in the line, numbered, marked started n/m, and takes no slot; Working holds only busy braids and braids with a real wait, each taking a slot
   Proof: 0171/A's lane and programme-count tests (a started braid in the line idle, then with a running worker, then with a review running; a timed wait and a wait on a braid counting as slots; Held and Queued not counting); at Finish, the board on the user's machine with one started braid put back in the line.
-- [ ] Back to the queue works from the board and the CLI: the running step finishes, nothing new starts, and the braid then sits in the line
+- [x] Back to the queue works from the board and the CLI: the running step finishes, nothing new starts, and the braid then sits in the line
   Proof: 0171/A's refusal test (`braid launch --role worker` on a started braid in the line) and 0171/B's tests of the move and the coordinator's message; at Finish, one live move on the user's machine.
 - [x] A hold frees the slot; Go returns a held braid to its old place in the line, or to the front if it had none
   Proof: 0171/B's Go tests (held from Queued, held from Working, a braid in no programme).
 - [x] `braid queue --take` names start or continue, and an old `--for pm` record on a started braid reads Queued and is taken after the line
   Proof: 0171/A's take and upgrade tests, with a record written in the pre-0171 shape.
-- [ ] A plan row with no braid can be queued by its row id, shows in the line as "P<n> · not planned yet", keeps its place when its braid is created, and is taken only once its plan is approved
+- [x] A plan row with no braid can be queued by its row id, shows in the line as "P<n> · not planned yet", keeps its place when its braid is created, and is taken only once its plan is approved
   Proof: 0171/A's tests (`braid queue P<n>`, the row resolved to its braid after `rows` names it, `--take` skipping it until Planned, `braid check --plan`), 0171/B's card on the board's test data, and at Finish one row queued on the user's machine.
 - [x] The braid and braid-pm skills describe the line, the continue go and the hold in no more words than today
   Proof: 0171/C's diff and its word counts before and after in report.md.
