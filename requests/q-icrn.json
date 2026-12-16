@@ -1,0 +1,25 @@
+{
+  "code": "q-icrn",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Decision models (System 1) idea: plan it as a spike after P70?",
+  "context": "Project braid, programme autonomous-dev-machine. The user proposed an idea: let small discriminative decision models (System 1) take cheap semantic judgements that today wake a full reasoning agent (System 2): stop-case classification, who must answer a request (PM, coordinator, user), reversibility and scope, overlap between running braids, picking among a request's options. A provider-independent context builder assembles the decision, the event, the state, the policy and the evidence; missing mandatory context blocks autonomous approval; models score predicates and braid's deterministic code decides. Start offline on historical requests and answers (PM answers carry a recorded reason), with context ablation A to F, then shadow mode; no change to orchestration until results justify it.\nThe PM proposes it as a spike row (P71) after P70: a report only, no product change. It inventories the decisions agents make today and which have labelled history, checks the named providers (their APIs, prices, data terms; the PM could not confirm them yet), builds a small offline evaluation CLI, runs the ablation on a hand-validated sample, and recommends which decision classes, if any, are worth a build braid. Related: P36 (0094, repeated agent steps done by code) and idea p0lt (ceremonies as commands, a cheap model only where judgement is needed): code first, a model only where code can't decide.\nThe answer unblocks creating the outline braid and its row.",
+  "options": [
+    "Spike row after P70",
+    "Spike now, beside 0162",
+    "Inbox for later"
+  ],
+  "words": "thirsty castle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T00:38:54.417Z",
+      "by": "pm"
+    }
+  ]
+}
