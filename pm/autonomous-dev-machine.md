@@ -867,3 +867,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: 0171/A (The line holds started braids) merged into the braid branch (PR #600 at c05e8c6, CI green). Measured: a braid older than 0171 reads a plan with a P<n> row in queue: as unreadable (decided at approval; recap at the final PR). 0171/B started, mockups first for the user.
 - 2026-12-16: the user: "Mighty parrot A": 0171/B mockups approved as shown.
 - 2026-12-16: false idle nudges in another project (~9 in 4 h): diagnosed from the code (Explore subagent), leftover cwnf; asked the user: fast lane now or 0170.
+- 2026-12-16: 0171/B merged into the braid branch (PR #601 at edc301e, CI green). Leftovers 5k2a, lb9o. 0171's coordinator wrote a hand-off (2026-12-16T1813Z-after-B.md at 132a04dd); PM sent its fresh-session message (freshContext); 0171/C next.
