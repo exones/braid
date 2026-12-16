@@ -1,0 +1,26 @@
+{
+  "code": "q-9z22",
+  "item": "0171",
+  "kind": "plan",
+  "text": "0171 (Waiting braids go back in the queue line): approve the plan",
+  "context": "Project braid, programme pm/autonomous-dev-machine, plan row P73. Braid 0171 (Waiting braids go back in the queue line) is the user's own design (requests friendly-cloud-i1l3, friendly-castle-muo9, humble-chair-k5fn, and the PM's addition of queueing a plan row with no braid). Today a started braid waiting only for a slot stays in Working with a \"waits on PM's go\" badge; after 0171, Working holds only busy braids and real waits (each takes a slot), Queued is the one line for new, started-and-paused (started n/m) and not-yet-planned work (no slot), Held takes no slot and Go returns to the line (old place, else the front). Plan: four strands. 0171/A (story, L, ask:data): the engine - braid queue takes started braids and plan rows, the lane and slot rules, braid wait --for pm joins the line, --take says start or continue, a worker launch on a braid in the line is refused, old wait records read as Queued. 0171/B (story, M, ui, mockups first): Back to the queue on the board, the started and not-planned cards, the coordinator's message, Go to the line. 0171/C (task, L, ask:process): the braid and braid-pm skills, no longer than today. 0171/D: docs and the decisions record (D0162.4 and D0145.2 changed). Preset free with the PM-run exceptions. Approval lets the coordinator merge the planning PR into the braid branch; the braid then stays Planned until the PM starts it.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "early pickle",
+  "by": "coordinator",
+  "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T14:52:51.518Z",
+      "by": "coordinator"
+    }
+  ]
+}
