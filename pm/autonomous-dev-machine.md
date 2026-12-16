@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0171 running (0171/A first); 0170 queued, after the weekly reset; merge #598 when green"
+next: "0172 (idle nudge, #604) waits for the user's merge; 0170 (sweep) starts after the weekly reset"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -83,7 +83,7 @@ rows:
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
-  - P73 | 0171 | Waiting braids go back in the queue line | running
+  - P73 | 0171 | Waiting braids go back in the queue line | done
 queue:
   - 0170 2026-12-16T12:08:33.149Z
 ---
@@ -876,3 +876,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: PM live check of 0171 #605 at dc4c7332 passed (all three boxes + hold/Go, sprinter fix, check --plan, --take texts; 88/88 tests re-run; installed pre-0171 braid refuses the new plan shapes as expected). Not checked: live agent reactions, drag. lucky-river-wpfi answered A (PM). Small display issues: leftover 81po.
 - 2026-12-16: 0171 handover lucky-button-m0u5: #605 at 4b87090d (dc4c7332..4b87090d changes only braids/0171 brief and report). Forwarded for the user's merge, live check passed.
 - 2026-12-16: the user (board, lucky-button-m0u5): merge #605 at 4b87090d. Sent to 0171's coordinator. #604 (0172) still waits for the user's answer (fluffy-ribbon-iekp).
+- 2026-12-16: 0171 merged into main (#605, 31f5e32f) by its coordinator at the user's word. P73 · 0171 Done. Installed from 31f5e32 here (board restarted); solandsh install delegated. Skill news to running coordinators and PMs.
