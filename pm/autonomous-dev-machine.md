@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0172 (idle nudge, #604) waits for the user's merge; 0170 (sweep) starts after the weekly reset"
+next: "0170 (sweep) starts after the weekly reset (2026-12-17 07:00)"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -881,3 +881,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user (board, fluffy-ribbon-iekp): merge #604 at 9f63a6eb. #604 now conflicts with main after #605; sent back to 0172's sprinter: merge main in, resolve, review the delta, CI, report the new head; the PM takes the new head to the user.
 - 2026-12-16: solandsh installed from 31f5e32 (0171): script exit 0, braid 0.2.0; no board task installed there (none stopped or started).
 - 2026-12-16: 0172 #604 new head e5d8af41 after merging main (docs conflicts only; merge review clean on round 2; CI green; leftover aoub). polite-window-a6gm forwarded for the user's merge again.
+- 2026-12-16: the user (board, polite-window-a6gm): merge #604 at e5d8af41; PM merged it (07ea5339 on main). Fast lane 0172 Done. Installed here from 07ea533 (board restarted); solandsh install delegated. braid clean 0172: two reviewer checkouts still in use, kept (retry later). No skill change (no skill news); xva-mc-performance PM told the fix is live. Leftovers nozl, zbia, cpgv, aoub.
