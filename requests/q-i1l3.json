@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-16T14:34:28.538Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T14:40:30.529Z",
+      "by": "user",
+      "text": "A. The user, 2026-12-16: \"Otherwise, I agree with what you wrote above, and I need for it to work like this because now it's confusing.\" Working = busy (running, or waiting on a run, a time or another braid); Queued = the line, for new and started-paused braids, takes no slot, the PM takes in order; Held = stopped by the user's word, takes no slot, Go returns it to the line; a new 'back to the queue' move; a wait for the PM's go becomes a place in the line. New story P73. Open: where Go puts a braid in the line, and the clean point of 'back to the queue'."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T14:40:30.531Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
