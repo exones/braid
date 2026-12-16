@@ -1,0 +1,23 @@
+{
+  "code": "q-m0u5",
+  "item": "0171",
+  "kind": "review",
+  "text": "review PR #605 at 4b87090",
+  "context": "Project braid, programme Autonomous dev machine, plan row P73. Braid 0171 (Waiting braids go back in the queue line): a braid waiting only for a free slot leaves Working and goes back in the programme's queue line; Working holds busy braids and real waits; a hold frees the slot and Go returns the braid to its place; plan rows can hold a place in the line.\n\nThe final PR #605 into main is ready: five strands merged into the braid branch (A engine #600, B board #601, C skills #602, D docs #603, E final review fixes #606), every Completion box ticked, the last three after the PM's live check (lucky-river-wpfi, A). The final review's one blocking finding (board moves on a sprinter braid without a plan row) is fixed; the re-check at 4b87090d is not blocking; CI is green on Ubuntu and Windows.\n\nNeeds the user: process: it changes the braid and braid-pm skills, so the user merges it into main; data: the plan's queue: line may hold P<n> rows and started braids, and a braid older than 0171 reads a plan with a row as unreadable (decided at the plan). Not checked live: a real T3 coordinator message, drag and drop.",
+  "words": "lucky button",
+  "by": "coordinator",
+  "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:605",
+  "pr": 605,
+  "head": "4b87090d74211e8b8653e795a67151e4fbe014c3",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T21:17:18.934Z",
+      "by": "coordinator"
+    }
+  ]
+}
