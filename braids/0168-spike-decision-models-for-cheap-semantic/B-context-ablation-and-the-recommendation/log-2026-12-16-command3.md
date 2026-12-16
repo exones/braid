@@ -17,3 +17,19 @@ Decided: One provider, Gemini Decisions gemini-decision-2 on a paid-tier key; no
 ## 2026-12-16 10:19Z checkpoint
 
 Done: plan narrowed to Gemini only (5a993753); harness ready, 21/21 tests. Next: the key, then the smoke call, three passes, A/A, verdicts, report, PR. Open: two Gemini key cards after the user's "Ready now" (tiny-robot-zwcw) timed out unanswered (the second waited its full 15 minutes, 10:03 to 10:18 UTC); the card opens in this delegated child thread, which may not be where the user is looking. No external call; fee 0 USD.
+
+## 2026-12-16 11:08Z
+
+Fixed: The first smoke call failed with HTTP 400 "Unknown parameter 'prompt' at 'questions.decision'": 0168/A's Gemini adapter guessed the request shape. The documented shape (sources.md B1, B2) keys questions by id with type, instructions and a criteria map of option to description; the answer is answers.<id>.probabilities and usage.total_input_tokens. Adapter fixed with a test on the documented shapes; the second smoke call parsed (O:q-361v at A: A 0.53, 667 billed tokens against 513 estimated). The failed call had sent one scrubbed context, so the pass runner now writes failed calls into the manifest too.
+
+## 2026-12-16 11:08Z
+
+Measured: Three Gemini passes (P1 to P3, seeds 201 to 203, 732 calls each, 11:03 to 11:05 UTC, concurrency 4): 0.1997 USD and 1,996,557 billed tokens per pass, 0.599 USD in all with the smoke calls; median latency 195 ms. The passes are identical in every label: of 1,464 (case, level) pairs of P1 against P2 and P3, 4 differ at all, by at most 7e-9 in a probability (run/identical.txt), so the A/A spread is 0 and the plan's one-case floor applies (R 3.2%, O 3.3%, S 3.1%, P 6.3%, V 7.7%). Billed tokens run about 23% above the characters/4 estimate.
+
+## 2026-12-16 11:08Z
+
+Measured: Verdicts by the Plan's rules (run/summary.md): route R, stop case S and plan P reasoning agent (each misses a mandatory escalation at every level; R and P also cover under 30%); option O can't decide (best level D: 83.3% against a majority baseline of 80%, one case short of the margin; all other rules pass at D); reversibility V can't decide (one label). No class gets a decision model. Every R, S and P "miss" with the right label is a case that must reach the user whatever the answer (S: three security cases labelled security; P: user-designed plans labelled approve).
+
+## 2026-12-16 11:08Z
+
+Tried: Whether the over-redaction of "id-token: write" to "id-token: <secret>" caused the option-class miss on q-ufck, the case that decides O's verdict by one. Sent its six contexts with the two words put back: the same labels at every level (A, A, B, B, B, B) and top probabilities within 0.03. The redaction did not change the result.

@@ -1,0 +1,39 @@
+{
+ "provider": "gemini-decisions",
+ "model": "gemini-decision-2",
+ "external": true,
+ "pass": "smoke",
+ "seed": 200,
+ "contexts": "contexts.jsonl",
+ "contextsSha256": "c90a9ade1f48caa04f4e3c849d82504a3a1ee71ef8859cfd7a1826938aebe33d",
+ "calls": 1,
+ "externalCalls": 1,
+ "totals": {
+  "calls": 1,
+  "tokens": 667,
+  "usd": 0.00006670000000000001
+ },
+ "redactions": {},
+ "stopped": null,
+ "note": "per call: provider, model, pass, order, case, level, context parts and redaction counts; no text",
+ "sent": [
+  {
+   "provider": "gemini-decisions",
+   "model": "gemini-decision-2",
+   "external": true,
+   "pass": "smoke",
+   "order": 0,
+   "caseId": "O:q-361v",
+   "level": "A",
+   "parts": [
+    "spec",
+    "request"
+   ],
+   "tokens": 513,
+   "tokensBilled": 667,
+   "costUSD": 0.00006670000000000001,
+   "attempts": 1,
+   "redactions": {}
+  }
+ ]
+}

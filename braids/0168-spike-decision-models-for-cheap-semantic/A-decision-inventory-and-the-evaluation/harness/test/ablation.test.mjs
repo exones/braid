@@ -72,3 +72,21 @@ test("only Gemini Decisions may be called: a pass refuses TypeSafe Jev before an
   await assert.rejects(runPass({ provider: jev, contexts: [ctx(1)], specOf: spec, pass: "p", seed: 1, ledger: new FeeLedger(path.join(tmp(), "j.json"), 5), pricePerMTok: 0.042 }), /not an allowed/);
   assert.equal(called, 0);
 });
+test("Gemini: the documented request shape, the documented answer parsed, and a failed call kept in the manifest", async () => {
+  process.env.BRAID_ALLOW_EXTERNAL = "1";
+  try {
+    let body;
+    const answer = { answers: { R: { type: "choice", choice: "user", probabilities: { pm: 0.2, user: 0.8 }, confidence: 0.8 } }, usage: { total_input_tokens: 324, total_output_tokens: 0, total_tokens: 324 } };
+    const p = geminiDecisionProvider({ key: "PLANTED-KEY-123456", fetchImpl: async (_u, init) => { body = JSON.parse(init.body); return new Response(JSON.stringify(answer)); } });
+    const t = await p.decide(spec(), { text: "the input", tokens: 3 });
+    assert.deepEqual(body.questions.R, { type: "choice", instructions: "q\nc", criteria: { pm: "", user: "" } });
+    assert.equal(body.input, "the input");
+    assert.ok(!JSON.stringify(body).includes("PLANTED-KEY"));
+    assert.equal(t.label, "user"); assert.equal(t.tokensIn, 324); assert.equal(t.costUSD, 324 * 0.1 / 1e6);
+    const blocked = geminiDecisionProvider({ key: "k", fetchImpl: async () => new Response(JSON.stringify({ answers: {}, prompt_feedback: { block_reason: "OTHER" } })) });
+    await assert.rejects(blocked.decide(spec(), { text: "x", tokens: 1 }), /blocked: OTHER/);
+    const bad = geminiDecisionProvider({ key: "k", fetchImpl: async () => new Response("{\"error\":1}", { status: 400 }) });
+    const r = await runPass({ provider: bad, contexts: [ctx(1)], specOf: spec, pass: "p", seed: 1, ledger: new FeeLedger(path.join(tmp(), "b.json"), 5), pricePerMTok: 0.1 });
+    assert.equal(r.records.length, 0); assert.equal(r.sent.length, 1); assert.match(r.sent[0].error, /HTTP 400/);
+  } finally { delete process.env.BRAID_ALLOW_EXTERNAL; }
+});

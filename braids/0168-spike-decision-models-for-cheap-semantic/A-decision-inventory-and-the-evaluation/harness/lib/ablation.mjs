@@ -44,17 +44,19 @@ export async function runPass({ provider, contexts, specOf, pass, seed, ledger, 
   const one = async (ctx, idx) => {
     const estimate = (ctx.tokens * pricePerMTok) / 1e6;
     if (provider.external) ledger.check(provider.name, estimate);
-    let t, err;
+    let t, err, attempts = 0;
     for (let a = 0; a <= retries; a++) {
+      attempts++;
       try { t = await provider.decide(specOf(ctx.class), ctx, { id: ctx.caseId }); err = null; break; } catch (e) {
         err = e;
         if (!e.retryable || a === retries) break;
         await sleep(1000 * 2 ** a);
       }
     }
-    if (err) throw err;
+    // a failed call still sent its context: it goes into the manifest with its error (no fee is recorded for it)
+    if (err) { sent.push({ provider: provider.name, model: provider.model, external: provider.external, pass, order: idx, caseId: ctx.caseId, level: ctx.level, parts: ctx.parts.map((p) => p.id), tokens: ctx.tokens, tokensBilled: 0, costUSD: 0, attempts, error: err.message.slice(0, 200), redactions: ctx.redactions }); throw err; }
     if (provider.external) ledger.add(provider.name, t.costUSD, t.tokensIn);
-    sent.push({ provider: provider.name, model: provider.model, external: provider.external, pass, order: idx, caseId: ctx.caseId, level: ctx.level, parts: ctx.parts.map((p) => p.id), tokens: ctx.tokens, tokensBilled: t.tokensIn, costUSD: t.costUSD, redactions: ctx.redactions });
+    sent.push({ provider: provider.name, model: provider.model, external: provider.external, pass, order: idx, caseId: ctx.caseId, level: ctx.level, parts: ctx.parts.map((p) => p.id), tokens: ctx.tokens, tokensBilled: t.tokensIn, costUSD: t.costUSD, attempts, redactions: ctx.redactions });
     records.push({
       caseId: ctx.caseId, class: ctx.class, request: ctx.request, level: ctx.level, pass, order: idx, provider: provider.name, model: provider.model, modelVersion: t.modelVersion,
       context: { tokens: ctx.tokens, parts: ctx.parts, missing: ctx.missing, sha256: ctx.sha256 }, contextComplete: ctx.complete, policyVersion: ctx.policyVersion,

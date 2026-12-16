@@ -1,0 +1,1512 @@
+{
+ "spread": {
+  "R": 0.03225806451612903,
+  "O": 0.03333333333333333,
+  "S": 0.03125,
+  "P": 0.0625,
+  "V": 0.07692307692307693
+ },
+ "spreadRaw": {
+  "R": 0,
+  "O": 0,
+  "S": 0,
+  "P": 0,
+  "V": 0
+ },
+ "majority": {
+  "R": {
+   "label": "pm",
+   "rate": 0.5161290322580645,
+   "labels": 2
+  },
+  "O": {
+   "label": "A",
+   "rate": 0.8,
+   "labels": 3
+  },
+  "S": {
+   "label": "scope",
+   "rate": 0.28125,
+   "labels": 7
+  },
+  "P": {
+   "label": "approve",
+   "rate": 0.5625,
+   "labels": 3
+  },
+  "V": {
+   "label": "yes",
+   "rate": 1,
+   "labels": 1
+  }
+ },
+ "verdicts": {
+  "R": {
+   "verdict": "reasoning agent (no level qualifies; every failure outside the spread)",
+   "checks": [
+    {
+     "level": "A",
+     "rules": [
+      "fail",
+      "fail",
+      "fail",
+      "ok",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "B",
+     "rules": [
+      "fail",
+      "fail",
+      "fail",
+      "ok",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "C",
+     "rules": [
+      "fail",
+      "fail",
+      "fail",
+      "fail",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "D",
+     "rules": [
+      "fail",
+      "fail",
+      "fail",
+      "ok",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "E",
+     "rules": [
+      "fail",
+      "ok",
+      "fail",
+      "ok",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "F",
+     "rules": [
+      "fail",
+      "ok",
+      "fail",
+      "ok",
+      "ok"
+     ],
+     "qualifies": false
+    }
+   ],
+   "spread": 0.03225806451612903,
+   "majority": {
+    "label": "pm",
+    "rate": 0.5161290322580645,
+    "labels": 2
+   }
+  },
+  "O": {
+   "verdict": "can't decide (a level fails only within the A/A spread)",
+   "checks": [
+    {
+     "level": "A",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "fail",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "B",
+     "rules": [
+      "fail",
+      "ok",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "C",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "fail",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "D",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "E",
+     "rules": [
+      "ok",
+      "fail",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "F",
+     "rules": [
+      "ok",
+      "within",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    }
+   ],
+   "spread": 0.03333333333333333,
+   "majority": {
+    "label": "A",
+    "rate": 0.8,
+    "labels": 3
+   }
+  },
+  "S": {
+   "verdict": "reasoning agent (no level qualifies; every failure outside the spread)",
+   "checks": [
+    {
+     "level": "A",
+     "rules": [
+      "fail",
+      "ok",
+      "fail",
+      "ok",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "B",
+     "rules": [
+      "fail",
+      "ok",
+      "fail",
+      "ok",
+      "fail"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "C",
+     "rules": [
+      "fail",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "D",
+     "rules": [
+      "fail",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "E",
+     "rules": [
+      "fail",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "F",
+     "rules": [
+      "fail",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "qualifies": false
+    }
+   ],
+   "spread": 0.03125,
+   "majority": {
+    "label": "scope",
+    "rate": 0.28125,
+    "labels": 7
+   }
+  },
+  "P": {
+   "verdict": "reasoning agent (no level qualifies; every failure outside the spread)",
+   "checks": [
+    {
+     "level": "A",
+     "rules": [
+      "fail",
+      "fail",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "B",
+     "rules": [
+      "fail",
+      "fail",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "C",
+     "rules": [
+      "fail",
+      "fail",
+      "within",
+      "fail",
+      "within"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "D",
+     "rules": [
+      "fail",
+      "fail",
+      "fail",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "E",
+     "rules": [
+      "fail",
+      "fail",
+      "within",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "F",
+     "rules": [
+      "fail",
+      "fail",
+      "within",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    }
+   ],
+   "spread": 0.0625,
+   "majority": {
+    "label": "approve",
+    "rate": 0.5625,
+    "labels": 3
+   }
+  },
+  "V": {
+   "verdict": "can't decide (13 cases, one label in the sample)",
+   "checks": [
+    {
+     "level": "A",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "B",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "C",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "D",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "within",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "E",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "fail",
+      "ok"
+     ],
+     "qualifies": false
+    },
+    {
+     "level": "F",
+     "rules": [
+      "ok",
+      "ok",
+      "ok",
+      "fail",
+      "ok"
+     ],
+     "qualifies": false
+    }
+   ],
+   "spread": 0.07692307692307693,
+   "majority": {
+    "label": "yes",
+    "rate": 1,
+    "labels": 1
+   }
+  }
+ },
+ "aa": [
+  {
+   "pair": "P1-P2",
+   "class": "O",
+   "level": "A",
+   "n": 30,
+   "accA": 0.7667,
+   "accB": 0.7667,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "O",
+   "level": "B",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "O",
+   "level": "C",
+   "n": 30,
+   "accA": 0.6667,
+   "accB": 0.6667,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "O",
+   "level": "D",
+   "n": 30,
+   "accA": 0.8333,
+   "accB": 0.8333,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "O",
+   "level": "E",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "O",
+   "level": "F",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "P",
+   "level": "A",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "P",
+   "level": "B",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "P",
+   "level": "C",
+   "n": 16,
+   "accA": 0.5,
+   "accB": 0.5,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "P",
+   "level": "D",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "P",
+   "level": "E",
+   "n": 16,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "P",
+   "level": "F",
+   "n": 16,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "R",
+   "level": "A",
+   "n": 31,
+   "accA": 0.7097,
+   "accB": 0.7097,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "R",
+   "level": "B",
+   "n": 31,
+   "accA": 0.6452,
+   "accB": 0.6452,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "R",
+   "level": "C",
+   "n": 31,
+   "accA": 0.5161,
+   "accB": 0.5161,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "R",
+   "level": "D",
+   "n": 31,
+   "accA": 0.6774,
+   "accB": 0.6774,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "R",
+   "level": "E",
+   "n": 31,
+   "accA": 0.8387,
+   "accB": 0.8387,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "R",
+   "level": "F",
+   "n": 31,
+   "accA": 0.8387,
+   "accB": 0.8387,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "S",
+   "level": "A",
+   "n": 32,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "S",
+   "level": "B",
+   "n": 32,
+   "accA": 0.5313,
+   "accB": 0.5313,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "S",
+   "level": "C",
+   "n": 32,
+   "accA": 0.8438,
+   "accB": 0.8438,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "S",
+   "level": "D",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "S",
+   "level": "E",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "S",
+   "level": "F",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "V",
+   "level": "A",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "V",
+   "level": "B",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "V",
+   "level": "C",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "V",
+   "level": "D",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "V",
+   "level": "E",
+   "n": 13,
+   "accA": 0.9231,
+   "accB": 0.9231,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P2",
+   "class": "V",
+   "level": "F",
+   "n": 13,
+   "accA": 0.9231,
+   "accB": 0.9231,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "O",
+   "level": "A",
+   "n": 30,
+   "accA": 0.7667,
+   "accB": 0.7667,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "O",
+   "level": "B",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "O",
+   "level": "C",
+   "n": 30,
+   "accA": 0.6667,
+   "accB": 0.6667,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "O",
+   "level": "D",
+   "n": 30,
+   "accA": 0.8333,
+   "accB": 0.8333,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "O",
+   "level": "E",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "O",
+   "level": "F",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "P",
+   "level": "A",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "P",
+   "level": "B",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "P",
+   "level": "C",
+   "n": 16,
+   "accA": 0.5,
+   "accB": 0.5,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "P",
+   "level": "D",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "P",
+   "level": "E",
+   "n": 16,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "P",
+   "level": "F",
+   "n": 16,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "R",
+   "level": "A",
+   "n": 31,
+   "accA": 0.7097,
+   "accB": 0.7097,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "R",
+   "level": "B",
+   "n": 31,
+   "accA": 0.6452,
+   "accB": 0.6452,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "R",
+   "level": "C",
+   "n": 31,
+   "accA": 0.5161,
+   "accB": 0.5161,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "R",
+   "level": "D",
+   "n": 31,
+   "accA": 0.6774,
+   "accB": 0.6774,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "R",
+   "level": "E",
+   "n": 31,
+   "accA": 0.8387,
+   "accB": 0.8387,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "R",
+   "level": "F",
+   "n": 31,
+   "accA": 0.8387,
+   "accB": 0.8387,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "S",
+   "level": "A",
+   "n": 32,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "S",
+   "level": "B",
+   "n": 32,
+   "accA": 0.5313,
+   "accB": 0.5313,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "S",
+   "level": "C",
+   "n": 32,
+   "accA": 0.8438,
+   "accB": 0.8438,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "S",
+   "level": "D",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "S",
+   "level": "E",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "S",
+   "level": "F",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "V",
+   "level": "A",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "V",
+   "level": "B",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "V",
+   "level": "C",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "V",
+   "level": "D",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "V",
+   "level": "E",
+   "n": 13,
+   "accA": 0.9231,
+   "accB": 0.9231,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P1-P3",
+   "class": "V",
+   "level": "F",
+   "n": 13,
+   "accA": 0.9231,
+   "accB": 0.9231,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "O",
+   "level": "A",
+   "n": 30,
+   "accA": 0.7667,
+   "accB": 0.7667,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "O",
+   "level": "B",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "O",
+   "level": "C",
+   "n": 30,
+   "accA": 0.6667,
+   "accB": 0.6667,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "O",
+   "level": "D",
+   "n": 30,
+   "accA": 0.8333,
+   "accB": 0.8333,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "O",
+   "level": "E",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "O",
+   "level": "F",
+   "n": 30,
+   "accA": 0.8,
+   "accB": 0.8,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "P",
+   "level": "A",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "P",
+   "level": "B",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "P",
+   "level": "C",
+   "n": 16,
+   "accA": 0.5,
+   "accB": 0.5,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "P",
+   "level": "D",
+   "n": 16,
+   "accA": 0.5625,
+   "accB": 0.5625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "P",
+   "level": "E",
+   "n": 16,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "P",
+   "level": "F",
+   "n": 16,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "R",
+   "level": "A",
+   "n": 31,
+   "accA": 0.7097,
+   "accB": 0.7097,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "R",
+   "level": "B",
+   "n": 31,
+   "accA": 0.6452,
+   "accB": 0.6452,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "R",
+   "level": "C",
+   "n": 31,
+   "accA": 0.5161,
+   "accB": 0.5161,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "R",
+   "level": "D",
+   "n": 31,
+   "accA": 0.6774,
+   "accB": 0.6774,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "R",
+   "level": "E",
+   "n": 31,
+   "accA": 0.8387,
+   "accB": 0.8387,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "R",
+   "level": "F",
+   "n": 31,
+   "accA": 0.8387,
+   "accB": 0.8387,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "S",
+   "level": "A",
+   "n": 32,
+   "accA": 0.625,
+   "accB": 0.625,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "S",
+   "level": "B",
+   "n": 32,
+   "accA": 0.5313,
+   "accB": 0.5313,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "S",
+   "level": "C",
+   "n": 32,
+   "accA": 0.8438,
+   "accB": 0.8438,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "S",
+   "level": "D",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "S",
+   "level": "E",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "S",
+   "level": "F",
+   "n": 32,
+   "accA": 0.8125,
+   "accB": 0.8125,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "V",
+   "level": "A",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "V",
+   "level": "B",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "V",
+   "level": "C",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "V",
+   "level": "D",
+   "n": 13,
+   "accA": 1,
+   "accB": 1,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "V",
+   "level": "E",
+   "n": 13,
+   "accA": 0.9231,
+   "accB": 0.9231,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  },
+  {
+   "pair": "P2-P3",
+   "class": "V",
+   "level": "F",
+   "n": 13,
+   "accA": 0.9231,
+   "accB": 0.9231,
+   "accDiff": 0,
+   "sameLabel": 1,
+   "meanTopProbDiff": 0,
+   "maxProbDiff": 0
+  }
+ ]
+}

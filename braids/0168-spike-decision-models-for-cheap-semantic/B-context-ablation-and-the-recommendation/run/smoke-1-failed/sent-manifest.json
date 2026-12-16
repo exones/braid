@@ -1,0 +1,20 @@
+{
+ "provider": "gemini-decisions",
+ "model": "gemini-decision-2",
+ "external": true,
+ "pass": "smoke",
+ "seed": 200,
+ "contexts": "contexts.jsonl",
+ "contextsSha256": "c90a9ade1f48caa04f4e3c849d82504a3a1ee71ef8859cfd7a1826938aebe33d",
+ "calls": 0,
+ "externalCalls": 0,
+ "totals": {
+  "calls": 0,
+  "tokens": 0,
+  "usd": 0
+ },
+ "redactions": {},
+ "stopped": "gemini-decisions: HTTP 400: {\"error\":{\"message\":\"Unknown parameter 'prompt' at 'questions.decision'.\",\"code\":\"invalid_request\"}}",
+ "note": "per call: provider, model, pass, order, case, level, context parts and redaction counts; no text",
+ "sent": []
+}

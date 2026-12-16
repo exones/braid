@@ -41,23 +41,23 @@ Expected size: the report, run files under `run/`, and small harness changes (ad
 
 ## Completion
 
-- [ ] The ablation ran: every chosen provider and model, levels A to F, on the validated sample, with the noise measured first
+- [x] The ablation ran: every chosen provider and model, levels A to F, on the validated sample, with the noise measured first
   Proof: a readiness table in report.md (expected next to live: sample size and hash, prompt templates' hash, model versions, settings such as temperature, the scrubber's test passing, the fee so far) before the first scored run. Held equal across configurations: the same sample, the same template per class, the same model version and settings, the same scrubber. The noise: an A/A run (one configuration twice, per provider) gives the spread of accuracy and of labels. Measured per class, provider and level: accuracy against the validated labels, missed mandatory escalations, unnecessary escalations, calibration (for example the Brier score and a reliability table), label changes between adjacent levels, coverage at a confidence threshold, latency and fee per decision. The run files under `run/`.
-- [ ] Per decision class a verdict: code, decision model (with its minimum sufficient level), reasoning agent, or "can't decide", by rules written in the plan before the first scored run
+- [x] Per decision class a verdict: code, decision model (with its minimum sufficient level), reasoning agent, or "can't decide", by rules written in the plan before the first scored run
   Proof: the rules in the item's plan, dated before the run files. The planned defaults, which the plan may sharpen but not loosen after seeing data: a class qualifies for a decision model only with zero missed mandatory escalations on the sample, at least 90% accuracy on the cases taken at the chosen threshold, at least 30% coverage, and a margin over the A/A spread; its minimum sufficient level is the lowest level not worse than F by more than the A/A spread; too few cases or overlapping spreads give "can't decide". A class whose answer follows from structured state is "code", with the rule, for 0094. The deciding finding: the table of verdicts, each cell pointing to its run files.
-- [ ] The estimate of what it would save: reasoning-agent invocations and tokens per week now taken by each class recommended for a model, against the model's cost
+- [x] The estimate of what it would save: reasoning-agent invocations and tokens per week now taken by each class recommended for a model, against the model's cost
   Proof: the counts from the inventory and agent-call costs from braid's trace (`src/trace`), with the commands in the log; marked `inferred:` where it extrapolates.
-- [ ] The recommendation: which classes deserve a build braid, the context each needs (mandatory and optional parts), what a first build braid would hold, and what stays open
+- [x] The recommendation: which classes deserve a build braid, the context each needs (mandatory and optional parts), what a first build braid would hold, and what stays open
   Proof: report.md; each claim points to the verdict table or a source.
-- [ ] Every external call is in the sent manifest, and only to providers named in the PM's answer
+- [x] Every external call is in the sent manifest, and only to providers named in the PM's answer
   Proof: the sent manifest under `run/`, with the totals of calls, tokens and fees per provider.
-- [ ] Research items only: `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] Research items only: `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as unchanged (a report-only spike).
-- [ ] The PR changes only `braids/`, so its check is `braid check --changed <base>` and the link check, not the gate; the harness tests ran
+- [x] The PR changes only `braids/`, so its check is `braid check --changed <base>` and the link check, not the gate; the harness tests ran
   Proof: the check's output and the `node --test` output with counts in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
