@@ -57,3 +57,8 @@ Expected size: about 400 lines in 8 files, plus the mockups.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Mockups first (`run/mockups.html`, rendered to `run/mockup-*.png`) on demo-style test data; stop until the user approves.
+2. Then: `requeue` in `laneMoveActions` through `queueCommand`; the board's coordinator message beside the queue wake; the row card and the started Queued card; Go to the line in one code path for `release`, the board and programme Go; the "not in the line" card move fix (review of #600); docs; tests.

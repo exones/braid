@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>braid board mockups (0171/B)</title>
+<style>
+/* Styled after the live board (Tailwind slate). Pictures only: nothing here is built. */
+*{box-sizing:border-box}body{margin:0;padding:18px;width:1500px;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:#cbd5e1;color:#0f172a}
+h1{font-size:18px;margin:0 0 2px}.intro{color:#334155;margin:0 0 14px;max-width:1380px}
+.scene{display:none}.scene.on{display:block}
+.frames{display:flex;gap:16px;align-items:flex-start}
+.frame{background:#f1f5f9;border:1px solid #94a3b8;border-radius:10px;padding:10px;position:relative}
+.cap{font-size:12.5px;color:#334155;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;margin-bottom:10px;min-height:62px}.cap b{color:#0f172a}
+.lane{background:#e2e8f0;border-radius:10px;padding:8px;width:310px}
+.lane h3{margin:2px 4px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#64748b;display:flex;gap:6px;align-items:center}.lane h3 .n{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px;box-shadow:0 1px 2px #0f172a10}
+.card.q{background:#f8fafc;border-color:#cbd5e1}
+.card.row{border-style:dashed;border-color:#94a3b8;background:#f8fafc}
+.r{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.id{font-size:12px;color:#64748b}.mut{font-size:11px;color:#64748b}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:#e2e8f0;color:#475569}
+.new{background:#fef9c3;color:#854d0e}
+.t{font-weight:600;margin:4px 0}
+.ptag{font-size:11px;padding:0 6px;border-radius:99px;border:1px solid #0d9488;color:#115e59;background:#fff}
+.bar{display:flex;gap:6px;align-items:center;font-size:12px;color:#64748b}.bar i{flex:1;height:6px;border-radius:4px;background:#e2e8f0;overflow:hidden}.bar i s{display:block;height:100%;background:#16a34a}
+.started{font-size:12px;color:#475569;margin-top:3px}
+.act{font-size:12px;color:#2563eb;margin-top:5px;display:flex;gap:6px;align-items:center}.act u{width:7px;height:7px;border-radius:50%;background:#2563eb;box-shadow:0 0 0 3px #bfdbfe;text-decoration:none}
+.back{margin-top:6px;font-size:12px;border-radius:6px;padding:4px 7px;background:#eff6ff;color:#1e3a8a;border-left:3px solid #2563eb}
+.hold{margin-top:6px;font-size:12.5px;border-radius:6px;padding:5px 7px;background:#f0f9ff;color:#075985;border-left:3px solid #0284c7}
+.hold small{display:block;color:#0369a1}
+.sent{margin-top:6px;font-size:12px;color:#15803d}
+.btns{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
+.btn{font-size:12px;padding:2px 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#334155;white-space:nowrap}
+.btn.pri{background:#0f172a;color:#fff;border-color:#0f172a}.btn.dng{color:#b91c1c;border-color:#fecaca}.btn.hi{outline:2px solid #2563eb;outline-offset:2px}
+.place{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0f172a;color:#fff;font-size:11px;font-weight:700}
+.place.next{background:#2563eb}.place.none{background:#fff;color:#64748b;border:1px dashed #94a3b8}
+.toast{margin-top:10px;background:#0f172a;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}
+.msg{margin-top:12px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-size:13px;max-width:1420px}
+.msg b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:2px}
+.msg code{font:12.5px/1.5 Consolas,monospace;display:block}
+</style></head><body><div id="out"></div>
+<script>
+const tag='<div class="r" style="margin-bottom:2px"><span class="ptag">🧭 working-product</span></div>';
+const bar=(d,t)=>`<div class="bar"><i><s style="width:${d/t*100}%"></s></i>${d}/${t}</div>`;
+const B=(l,c='')=>`<span class="btn ${c}">${l}</span>`;
+const card=(o)=>`<div class="card ${o.cls||''}"><div class="r">${o.place?`<span class="place ${o.place===1?'next':o.place==='–'?'none':''}">${o.place}</span>`:''}<span class="id">${o.id}</span>${o.tier?`<span class="badge">tier:${o.tier}</span>`:''}${o.note?`<span class="mut">${o.note}</span>`:''}</div><div class="t">${o.t}</div>${o.notag?'':tag}${o.bar?bar(...o.bar):''}${o.body||''}<div class="btns">${o.btns||''}</div></div>`;
+const lane=(name,col,n,cards)=>`<div class="lane"><h3><span class="dot" style="background:${col}"></span>${name}<span class="n">${n}</span></h3>${cards}</div>`;
+const W='#2563eb',Q='#64748b',H='#0284c7';
+const frame=(cap,body,toast)=>`<div class="frame"><div class="cap">${cap}</div>${body}${toast?`<div class="toast" style="width:310px">${toast}</div>`:''}</div>`;
+const msg=(title,text)=>`<div class="msg"><b>${title}</b><code>${text}</code></div>`;
+const work=(extra,btns)=>card({id:'0033',tier:'M',t:'Sample onboarding tour',bar:[1,3],body:'<div class="act"><u></u>worker 0033/B running · 14 min</div>'+extra,btns});
+
+const scene1=`<h1>1 · “Back to the queue” on a Working card</h1>
+<p class="intro">0033 is working: its second strand's worker runs. You want its slot for something else, without losing the work. The button sits next to Hold on every Working braid of a running programme (not on a braid in no programme, and not on one already on its way back). Demo-style test data.</p>
+<div class="frames">
+${frame('<b>A · Before.</b> A Working card with the new button.',lane('Working',W,3,work('',B('Back to the queue','hi')+B('Hold')+B('Drop','dng'))))}
+${frame('<b>B · Pressed, step still running.</b> Stays in Working, keeps its slot; a blue line says what happens next and its place. The button is gone; Hold still stops it now.',lane('Working',W,3,work('<div class="back"><b>↩ Going back to the queue</b> after this step · place 3</div>',B('Hold')+B('Drop','dng'))),'0033 goes back to the queue after this step, at place 3 · its coordinator is told')}
+${frame('<b>C · Step finished</b> (PR opened, checks and review done). It leaves Working by itself and frees the slot.',lane('Queued',Q,3,card({place:1,id:'0035',tier:'M',t:'Sample saved searches',cls:'q',note:'next in line',btns:B('Start','pri')+B('Unqueue')+B('Hold')})+card({place:2,id:'0036',tier:'M',t:'Sample bulk edit',cls:'q',btns:B('Start','pri')+B('Unqueue')+B('Hold')})+card({place:3,id:'0033',tier:'M',t:'Sample onboarding tour',cls:'q',bar:[2,3],body:'<div class="started">Started 2/3 · waits for the PM\'s “continue”</div>',btns:B('Unqueue')+B('Hold')})))}
+</div>
+${msg('The one message the board sends to 0033\'s coordinator (only when you move it, never for its own or the PM\'s move)','Queue: braid 0033 was put back in the queue of pm/working-product (place 3). Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM\'s continue resumes you.')}
+<p class="intro" style="margin-top:12px">Today's waits badge would read “⏳ waits on the line · since 1 min / back to the line after this step”; the blue line above replaces it.</p>`;
+
+const q=[
+card({place:1,id:'0035',tier:'M',t:'Sample saved searches',cls:'q',note:'next in line',btns:B('Start','pri')+B('Unqueue')+B('Hold')}),
+card({place:2,id:'0033',tier:'M',t:'Sample onboarding tour',cls:'q',bar:[1,3],body:'<div class="started">Started 1/3 · waits for the PM\'s “continue”</div>',btns:B('Unqueue')+B('Hold')}),
+card({place:3,id:'P73',note:'not planned yet',t:'Sample webhook retries',cls:'row',btns:B('Unqueue')}),
+card({place:4,id:'P74',note:'planning · 0041',t:'Sample audit export',cls:'row',body:'<div class="act"><u></u>coordinator running · 6 min</div>',btns:B('Unqueue')}),
+card({place:'–',id:'0031',tier:'L',t:'Sample report exports',cls:'q',bar:[0,4],body:'<div class="started">Started 0/4 · <b>not in the line</b> · waiting since 12-13 (old record)</div>',btns:B('Unqueue')+B('Hold')})];
+const scene2=`<h1>2 · The Queued lane: every braid waiting for its turn, in one order</h1>
+<p class="intro">The number is the place the PM takes it at. Drag (▲▼ on a phone) reorders all numbered cards, rows included.</p>
+<div class="frames">
+${frame('<b>A · The lane.</b> New braid (Start, as today), a started one (progress, no Start), a plan row with no braid (dashed: reorder and Unqueue only), a row being planned, and an old record that has no place yet.',lane('Queued',Q,5,q.join('')))}
+${frame('<b>B · The old record moved to place 2</b> (drag or ▲). Fix from the review of #600: it now takes that place in the line, so the card stays where you put it.',lane('Queued',Q,5,q[0]+card({place:2,id:'0031',tier:'L',t:'Sample report exports',cls:'q',bar:[0,4],body:'<div class="started">Started 0/4 · waits for the PM\'s “continue”</div>',btns:B('Unqueue')+B('Hold')})+card({place:3,id:'0033',tier:'M',t:'Sample onboarding tour',cls:'q',bar:[1,3],body:'<div class="started">Started 1/3 · waits for the PM\'s “continue”</div>',btns:B('Unqueue')+B('Hold')})+q[2].replace('>3<','>4<')+q[3].replace('>4<','>5<')),'Order: the line of pm/working-product was changed')}
+${frame('<b>C · Planned.</b> Once P74\'s plan is approved it is an ordinary braid card in the same place. While it is being planned it shows once, here, and not in Not started as well.',lane('Queued',Q,1,card({place:4,id:'0041',tier:'M',t:'Sample audit export',cls:'q',btns:B('Start','pri')+B('Unqueue')+B('Hold')})))}
+</div>`;
+
+const held=(o,was,go,extra='')=>card({id:o[0],tier:o[1],t:o[2],bar:o[3],body:`<div class="hold"><b>⏸ Held by you</b> · 14:20 · ${was}<small>Why: “after the release”</small><small>Go: ${go}</small></div>${extra}`,btns:B('Go','pri')+B('Drop','dng')});
+const A=['0036','M','Sample bulk edit'],C=['0033','M','Sample onboarding tour',[1,3]];
+const scene3=`<h1>3 · Hold frees the slot; Go puts the braid back in the queue</h1>
+<p class="intro">A held braid takes no slot. Go never sends it straight back to Working: it returns to the line and the PM takes it from there. The held card now says where Go will put it.</p>
+<div class="frames">
+${frame('<b>A · Before Go.</b> 0036 was held while in the line (place 2); 0033 was held while Working, so it has no place.',lane('Held',H,2,held(A,'was Queued (place 2)','back to its place, 2')+held(C,'was Working','to the front of the line')))}
+${frame('<b>B · After Go on 0036.</b> Back in its old place.',lane('Queued',Q,2,card({place:1,id:'0035',tier:'M',t:'Sample saved searches',cls:'q',note:'next in line',btns:B('Start','pri')+B('Unqueue')+B('Hold')})+card({place:2,id:'0036',tier:'M',t:'Sample bulk edit',cls:'q',body:'<div class="sent">✓ Go sent</div>',btns:B('Start','pri')+B('Unqueue')+B('Hold')})),'0036 is back in the queue at place 2')}
+${frame('<b>C · After Go on 0033.</b> It had no place: it goes to the front, started 1/3, and waits for the PM\'s continue.',lane('Queued',Q,3,card({place:1,id:'0033',tier:'M',t:'Sample onboarding tour',cls:'q',note:'next in line',bar:[1,3],body:'<div class="started">Started 1/3 · waits for the PM\'s “continue”</div><div class="sent">✓ Go sent</div>',btns:B('Unqueue')+B('Hold')})+card({place:2,id:'0035',tier:'M',t:'Sample saved searches',cls:'q',btns:B('Start','pri')+B('Unqueue')+B('Hold')})+card({place:3,id:'0036',tier:'M',t:'Sample bulk edit',cls:'q',btns:B('Start','pri')+B('Unqueue')+B('Hold')})),'0033 is back in the queue at place 1')}
+</div>
+${msg('Go message to 0033\'s coordinator','Go from the user: braid 0033\'s hold is released. It is back in the queue of pm/working-product at place 1. Start nothing; the PM\'s continue resumes you.')}
+${msg('Go message to the PM','Go from the user: braid 0033 is released from the hold; the board has told their threads. The queue of pm/working-product changed: 0033 is at place 1. Go on with them in your order. No reply is needed.')}
+<p class="intro" style="margin-top:12px">A braid in no programme gets today's Go (“Go on where you left off”) and returns where it was.</p>`;
+
+const S=[scene1,scene2,scene3];
+document.getElementById('out').innerHTML=S[Number(location.hash.slice(1)||1)-1];
+</script></body></html>
