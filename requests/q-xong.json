@@ -27,6 +27,25 @@
       "at": "2026-12-16T16:43:01.922Z",
       "by": "pm",
       "text": "PM recommends A: matches the user's decisions; one open point: 'Back to the queue' puts the braid at the end of the line"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T16:44:00.855Z",
+      "by": "user",
+      "text": "A. The user, 2026-12-16: \"Mighty parrot A\": 0171/B mockups approved as shown (Back to the queue puts the braid at the end of the line)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T16:44:00.856Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T16:44:00.856Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
