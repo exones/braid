@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-16T00:39:08.330Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T00:52:40.260Z",
+      "by": "user",
+      "text": "B. Also threads and diffs"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T00:52:40.260Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
