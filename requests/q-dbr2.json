@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-16T11:04:07.160Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T12:00:01.423Z",
+      "by": "user",
+      "text": "A. Plan a sweep now, run it after the weekly reset (the user: 'Lazy spoon A')."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T12:00:01.424Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
