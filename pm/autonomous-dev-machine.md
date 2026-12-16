@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0168/B waits for the user's API keys; P70 planning (stays Planned until the user queues it)"
+next: "0169 building (Sonnet worker); 0168/B waits for the user's API keys"
 digest: "04:05 · 0 done · 2 waiting on the user (0162 merge #592, 0168 keys) · 0 queued · 4 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
