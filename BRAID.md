@@ -9,6 +9,7 @@ ci:
 autonomy: steady
 limits:
   handoff-context: 190000
+  weekly: 3% left
 run: npm run build, then node dist/cli.js --help (a CLI; no UI)
 docs:
   update: both
