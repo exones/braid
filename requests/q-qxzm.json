@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-16T10:19:35.337Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T10:20:03.712Z",
+      "by": "pm",
+      "text": "PM: the secret card shows only in the 0168/B worker's child thread; open that thread (link in chat), then answer A there-ready"
     }
   ]
 }
