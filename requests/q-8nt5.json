@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-16T01:32:55.606Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T01:34:07.604Z",
+      "by": "pm",
+      "text": "PM recommends the labels as listed with one correction, 11: user (security always goes to the user by policy, so the label should be what policy requires, not what the PM did)"
     }
   ]
 }
