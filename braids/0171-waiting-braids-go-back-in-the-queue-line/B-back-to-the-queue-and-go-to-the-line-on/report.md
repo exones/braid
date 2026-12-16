@@ -6,14 +6,16 @@ The board now has the user's moves for the line, built to the approved mockups.
 - **Queued** shows started braids ("Started 1/3 · waits for the PM's “continue”"), a dashed card for a plan row with no braid ("P73 · not planned yet", "planning · 0041") that moves and unqueues like a braid card, and old records as "not in the line". Moving an old record on the board now writes it into the line (the finding from [#600's review](https://github.com/exones/braid/pull/600#issuecomment-7777558789)).
 - **Go** returns a started braid of a running programme to the line (its place, else the front, one commit). The held card says where it was and where Go puts it. The coordinator's and PM's Go texts name the place. `braid release`, `braid resume`, Go all and the board's Go share the one path (`sendGo`).
 
+After the review of 43734372 ([comment](https://github.com/exones/braid/pull/601#issuecomment-7779496307)): a line write lifts the braid's old wait record (one path, `edit` in `src/commands/queue.ts`), so it is taken once; a waiting "put back" message is checked again before each send; a Go never queues a Done or Dropped braid; a held braid that joins the line is told nothing.
+
 ## Why
 
 Planning decisions 8 and 9 of [0171](../brief.md): a braid put back or released waits its turn and does not start by itself.
 
 ## Validation
 
-- Worker gate, on a picked set of 55 test files: 669 tests, 668 passed, 0 failed, 1 skipped. The picker suggested every test (`src/cli.ts` and unclassified `web/` files), so I took the files that reach the changed modules, commands and Go texts, plus the CLI and web tests; CI runs the rest.
-- New `test/board-line.test.ts` (8 tests): 7 fail on the code before this change, 1 pins behaviour that stays.
+- Worker gate, on a picked set of 55 test files: 673 tests, 672 passed, 0 failed, 1 skipped. The picker suggested every test (`src/cli.ts` and unclassified `web/` files), so I took the files that reach the changed modules, commands and Go texts, plus the CLI and web tests; CI runs the rest.
+- New `test/board-line.test.ts` (12 tests): 7 of the first 8 fail on the code before this change (1 pins behaviour that stays); the 4 added for the review all fail on 43734372.
 - Two expectations in `test/board-hold-go.test.ts` changed on purpose: the coordinator's Go text for a braid back in the line now says so.
 - Built board on the mockups' test data: [1a](run/built-1a-back-to-the-queue.png), [1b](run/built-1b-after-this-step.png), [2](run/built-2-queued-lane.png), [3a](run/built-3a-held.png), [3b](run/built-3b-after-go.png) (`node run/screenshots.mjs` after `npm run build`). The user approved the mockups as shown (request mighty-parrot-xong, A).
 
@@ -30,6 +32,10 @@ Updated: `docs/board.md`, `docs/cli.md`, `docs/decisions.md` (D0171.5, D0171.6),
 
 Nothing blocking. The change is larger than the brief's estimate (about 400 lines in 8 files) because the row card and the lane counts reach the web page in several places.
 
+Left from the review's suggestions: a T3 read that misses the coordinator loses that message; a failed line step in a Go is not said in the coordinator's text; a Go over a limit pause gives the coordinator the limit text; a user's move followed by a Go within one refresh wakes no PM; the late-hold-send go text in `steerer.ts` has no test.
+
+Unqueue on a "not in the line" card is refused (it is in no line to take it out of); `braid wait <n> --lift` ends such a wait.
+
 For later items: a board screenshot for `docs/board.md` showing a row card and "Back to the queue" (the existing screenshots predate them).
 
 Needs the user: none
@@ -44,8 +50,8 @@ Needs the user: none
 
 ## Verified
 
-- The gate passes with 669 tests, 668 pass, 0 fail, 1 skipped: `pwsh ./scripts/Verify.ps1 -Tests <55 files>`, exit 0 (2026-12-16).
-- The new tests fail before the change: `node --test test/board-line.test.ts` on d516d2c0 gave 1 pass, 7 fail; with the change 8 pass.
+- The gate passes: 673 tests, 672 passed, 0 failed, 1 skipped: `pwsh ./scripts/Verify.ps1 -Tests <55 files>`, exit 0 (2026-12-16).
+- The new tests fail before the change: `node --test test/board-line.test.ts` on d516d2c0 gave 1 pass, 7 fail (the first 8); on 43734372 with the added tests 8 pass, 4 fail; now 12 pass.
 - The built board matches the mockups' scenes: the five `run/built-*.png`.
 - The user approved the mockups: log `Decided:` of 2026-12-16 (mighty-parrot-xong).
 

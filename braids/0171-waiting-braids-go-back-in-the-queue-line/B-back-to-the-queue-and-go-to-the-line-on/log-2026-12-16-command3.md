@@ -17,3 +17,7 @@ Decided: the built cards keep today's buttons (Queued: Unqueue, Drop, Hold; no S
 ## 2026-12-16 17:16Z
 
 Fixed: records from before 0171 with the same time came back in an order that changed between runs (random request names), so a board reorder could write a different braid into the line. outsideRecords now breaks the tie by braid id.
+
+## 2026-12-16 17:44Z
+
+Fixed: review of 43734372 found four cases (a braid taken twice through its old wait record, a stale or held coordinator message, a finished braid queued by a Go). The line writer now lifts the old record of every braid it touches, the waker checks again before each send, and a Go leaves finished braids out. The review's suggestions are listed as open in the report.

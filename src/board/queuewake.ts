@@ -10,6 +10,7 @@ import { BY_COORDINATOR, BY_GO, BY_PM } from "../braids/planqueue.js";
 import { entryId, type QueueEntry } from "../braids/plan.js";
 import { statusWord } from "../braids/brief.js";
 import { isQueued } from "../braids/requests.js";
+import { pausedOrHeld } from "../braids/holds.js";
 import type { T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
 
@@ -109,9 +110,9 @@ function ownMove(subjects: readonly string[], entry: QueueEntry, braid: string):
  * wake: the first sight of a programme is the baseline, a failed send is tried again, and with no board running the launch refusal holds.
  */
 export function lineCoordinatorWaker(t3: T3Runner): Waker {
-  const seen = new Map<string, { readonly line: readonly string[]; readonly sha: string | null }>();
+  const seen = new Map<string, { readonly line: readonly string[]; readonly sha: string | null; readonly waited: ReadonlySet<string> }>();
   /** Messages not sent yet, by programme and braid. */
-  const due = new Map<string, { readonly thread: string; readonly text: string; readonly slug: string }>();
+  const due = new Map<string, { readonly thread: string; readonly text: string; readonly slug: string; readonly braid: string }>();
   return async ({ root, good }, _at, warn) => {
     const cards = new Map(good.board.braids.map((c) => [c.id, c]));
     for (const read of good.sig.plans ?? []) {
@@ -123,7 +124,9 @@ export function lineCoordinatorWaker(t3: T3Runner): Waker {
       const after = plan.queue.map(entryId);
       const sha = (await gitAsync(root, ["rev-parse", read.branch])).stdout.trim() || null;
       const before = seen.get(read.slug);
-      seen.set(read.slug, { line: after, sha });
+      // A braid waiting outside the line since before 0171 was already waiting when it is written into it: its place is no news.
+      const waited = new Set((good.sig.waits ?? []).filter((r) => isQueued(r) && r.state === "open").map((r) => r.id.slice(0, 4)));
+      seen.set(read.slug, { line: after, sha, waited });
       if (before === undefined) {
         continue;
       }
@@ -140,15 +143,24 @@ export function lineCoordinatorWaker(t3: T3Runner): Waker {
         const card = cards.get(braid);
         const started = card !== undefined && ((statusWord(card.status) ?? card.status) === "Working" || card.done > 0);
         const thread = (good.t3.coordinators?.get(braid) ?? good.t3.idleCoordinators?.get(braid))?.id;
-        // A braid waiting outside the line since before 0171 was already waiting: its place is no news to it.
-        const waited = (good.sig.waits ?? []).some((r) => isQueued(r) && r.state === "open" && r.id.slice(0, 4) === braid);
-        if (!started || thread === undefined || waited || good.t3.states?.get(thread) === "archived" || ownMove(subjects, entry, braid)) {
+        if (!started || thread === undefined || waited.has(braid) || before.waited.has(braid) || good.t3.states?.get(thread) === "archived" || ownMove(subjects, entry, braid)) {
           continue;
         }
-        due.set(`${read.slug} ${braid}`, { thread, text: backToQueueMessage(braid, read.slug, i + 1), slug: read.slug });
+        due.set(`${read.slug} ${braid}`, { thread, text: backToQueueMessage(braid, read.slug, i + 1), slug: read.slug, braid });
       }
     }
     for (const [key, m] of due) {
+      // A send can wait some refreshes (the notice window, a failure): it goes only while it is still true. The text stays as first
+      // asked, so the notice window knows it again.
+      const plan = (good.sig.plans ?? []).find((r) => r.slug === m.slug)?.plan;
+      const card = cards.get(m.braid);
+      const status = card === undefined ? "" : (statusWord(card.status) ?? card.status);
+      const gone = plan !== undefined && (plan === null || plan.state === "done" || plan.state === "stopped" || !plan.queue.some((e) => e.braid === m.braid));
+      // A held or paused braid is told nothing: its Go says where it is.
+      if (gone || status === "Done" || status === "Dropped" || pausedOrHeld(root, m.braid, good.sig.plans ?? [])) {
+        due.delete(key);
+        continue;
+      }
       const out = await t3(root, ["thread", "send", m.thread, m.text]);
       if (out.queued === true) {
         continue;

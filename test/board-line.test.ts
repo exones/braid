@@ -236,3 +236,80 @@ test("the CLI's --order still leaves a braid outside the line out", () => {
   Q.queueCommand(p.w.root, ["--order", "1,3"], p.opts);
   assert.deepEqual(p.queueOf(), ["0003"]);
 });
+
+/** Braid 0004 finished, with a merged strand: a Done strand alone must not read as "started". */
+const finish = (p: ReturnType<typeof programme>, status: string): void => {
+  put(p.w.root, "braids/0004-b0004/brief.md", brief("0004", status));
+  put(p.w.root, "braids/0004-b0004/A-a/brief.md", brief("0004/A", "Done"));
+  git(p.w.root, "add", "-A");
+  git(p.w.root, "commit", "-q", "-m", `0004 ${status}`);
+};
+const oldWait = (root: string, n: string) => Rec.openRequest(root, { id: n, kind: "question", text: "the PM's go", at: NOW.toISOString(), thread: `co-${n}`, to: "self", doneWhen: Rec.QUEUE_OPEN, queue: { for: "pm", until: null } });
+const waiting = (root: string): string[] => Rec.loadRequests(root).filter((r: any) => r.state === "open" && Rec.isQueued(r)).map((r: any) => r.id);
+
+test("a Go and a board drag that write an old record's braid into the line lift the record: one take, and a later Back to the queue is told", async () => {
+  const p = programme();
+  oldWait(p.w.root, "0001");
+  oldWait(p.w.root, "0004");
+  const waker = Wake.lineCoordinatorWaker(p.run);
+  const tick = async () => waker(await seen(p), NOW, () => {});
+  await tick();
+  hold(p.w.root, "0001");
+  await goAct(p, { braid: "0001" });
+  assert.deepEqual([p.queueOf(), waiting(p.w.root)], [["0001"], ["0004"]]);
+  await Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh })["order"]({ project: "demo", order: ["0004", "0001"] });
+  assert.deepEqual([p.queueOf(), waiting(p.w.root)], [["0004", "0001"], []]);
+  p.sends.length = 0;
+  await tick();
+  assert.equal(p.sends.length, 0, "0004 was waiting already");
+
+  const pm = { ...p.opts, env: { T3CODE_THREAD_ID: PM }, limited: () => false };
+  assert.equal(Q.queueCommand(p.w.root, ["--take"], pm).stdout, "0004\n");
+  assert.equal(Q.queueCommand(p.w.root, ["--take"], pm).stdout, "0001\n");
+  assert.equal(Q.queueCommand(p.w.root, ["--take"], pm).stdout, "", "neither is taken twice");
+  await tick();
+  Q.queueCommand(p.w.root, ["1"], p.opts);
+  await tick();
+  assert.deepEqual(p.sends.map((s) => s.thread), ["co-0001"]);
+});
+
+test("a message still waiting to be sent is dropped when the braid is taken, unqueued or held meanwhile", async () => {
+  for (const after of [(p: ReturnType<typeof programme>) => Q.queueCommand(p.w.root, ["--take"], { ...p.opts, env: { T3CODE_THREAD_ID: PM }, limited: () => false }), (p: ReturnType<typeof programme>) => Q.unqueueCommand(p.w.root, ["1"], p.opts), (p: ReturnType<typeof programme>) => hold(p.w.root, "0001")]) {
+    const p = programme();
+    const asked: string[] = [];
+    const waker = Wake.lineCoordinatorWaker(async (_root: string, args: string[]) => {
+      asked.push(args[2] ?? "");
+      return { status: 1, stdout: "", stderr: "queued", queued: true };
+    });
+    const tick = async () => waker(await seen(p), NOW, () => {});
+    await tick();
+    Q.queueCommand(p.w.root, ["1"], p.opts);
+    await tick();
+    assert.equal(asked.length, 1);
+    after(p);
+    await tick();
+    assert.equal(asked.length, 1, "not asked again");
+  }
+});
+
+test("a held braid that joins the line is told nothing", async () => {
+  const p = programme();
+  const waker = Wake.lineCoordinatorWaker(p.run);
+  const tick = async () => waker(await seen(p), NOW, () => {});
+  await tick();
+  hold(p.w.root, "0001");
+  Q.queueCommand(p.w.root, ["1"], p.opts);
+  await tick();
+  assert.equal(p.sends.length, 0);
+});
+
+test("a Go never queues a finished braid: a held Done or Dropped one gets today's Go", async () => {
+  for (const status of ["Done", "Dropped"]) {
+    const p = programme();
+    finish(p, status);
+    hold(p.w.root, "0004");
+    const out = await goAct(p, { braid: "0004" });
+    assert.deepEqual([p.queueOf(), out.line], [[], undefined], status);
+    assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. Go on where you left off.");
+  }
+});

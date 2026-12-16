@@ -219,17 +219,39 @@ function programmeOf(root: string, id: string, slug: string | undefined): PlanRe
 function edit(root: string, slug: string, op: QueueOp, opts: RequestOptions = {}): QueueWrite {
   // The PM's own change says so in its commit subject, so the board wakes nobody for it (0162/H).
   const me = hostThread(opts);
+  // Every braid that was in the line before the write or is in it after.
+  let touched: string[] = [];
+  let pm = false;
+  const braidsOf = (queue: readonly QueueEntry[]): string[] => queue.flatMap((e) => (e.braid === null ? [] : [e.braid]));
   const marked: QueueOp = (plan) => {
     const r = op(plan);
-    return me !== null && plan.thread === me ? { ...r, message: `${r.message}${BY_PM}` } : r;
+    pm = me !== null && plan.thread === me;
+    touched = [...braidsOf(plan.queue), ...braidsOf(r.queue)];
+    return pm ? { ...r, message: `${r.message}${BY_PM}` } : r;
   };
   try {
-    return editQueue(root, slug, marked);
+    const written = editQueue(root, slug, marked);
+    liftInLine(root, slug, touched, pm ? "pm" : "user");
+    return written;
   } catch (error) {
     if (error instanceof QueueRefusal) {
       throw new UsageError(error.message);
     }
     throw error;
+  }
+}
+
+/**
+ * A braid the line holds, or held until this write, has no wait record from before 0171 left open (decision 7): else the take after it
+ * would find the braid again outside the line. Every line write goes through `edit`, so this is the one place.
+ */
+function liftInLine(root: string, slug: string, braids: readonly string[], who: Who): void {
+  for (const n of new Set(braids)) {
+    try {
+      liftQueue(root, n, who, `in the line of pm/${slug}`);
+    } catch (error) {
+      process.stderr.write(`warning: the wait of ${n} for the PM's go couldn't be lifted (${error instanceof Error ? error.message : String(error)}); run braid wait ${n} --lift\n`);
+    }
   }
 }
 
@@ -418,12 +440,13 @@ export function placeForGo(root: string, braids: readonly string[], opts: QueueO
     if (mine.length === 0) {
       continue;
     }
-    const inLine = mine.filter((n) => p.plan.queue.some((e) => e.braid === n));
-    const outside = mine.filter((n) => !inLine.includes(n));
-    const started = live(root, outside.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh)
-      .filter((b) => (statusWord(b.brief.status) ?? b.brief.status) === "Working" || b.strands.some((s) => (statusWord(s.brief.status) ?? s.brief.status) === "Done"))
-      .map((b) => b.number);
-    const front = outside.filter((n) => started.includes(n));
+    const known = live(root, mine.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh);
+    const word = (status: Status): string => statusWord(status) ?? status;
+    // A finished braid never goes (back) to the line: it gets today's Go (0171, decision 1).
+    const over = new Set(known.filter((b) => word(b.brief.status) === "Done" || word(b.brief.status) === "Dropped").map((b) => b.number));
+    const started = new Set(known.filter((b) => word(b.brief.status) === "Working" || (word(b.brief.status) !== "Backlog" && b.strands.some((s) => word(s.brief.status) === "Done"))).map((b) => b.number));
+    const inLine = mine.filter((n) => !over.has(n) && p.plan.queue.some((e) => e.braid === n));
+    const front = mine.filter((n) => !over.has(n) && !inLine.includes(n) && started.has(n));
     let line = p.plan.queue;
     let failed: string | undefined;
     if (front.length > 0) {
