@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (sweep) waits for the user's queue; starts after the weekly reset"
+next: "0170 (sweep) queued; the PM takes it after the weekly reset (2026-12-17 07:00)"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -82,7 +82,7 @@ rows:
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
-  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | planned
+  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
 queue:
   - 0170 2026-12-16T12:08:33.149Z
 ---
@@ -850,3 +850,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: P72 is 0170 (Inbox sweep: close, route and fix the open leftovers), coordinator mcp:acfaf253-5d6c-4315-b870-347e43a61f3b. PM approved its plan (silver-guitar-l257 A): 0170/A triage (every leftover: closed-fixed with evidence, closed-obsolete, routed to 0094/0098/0097/0099/0036/0092, fix, or propose), B clean, C CLI and records, D board, E tests, F docs; because closing/routing is reversible and strands are bounded. Stays Planned until the user queues it.
 - 2026-12-16: hand-off 2026-12-16T1145Z-after-0168 written before the wait for the queue and the weekly reset; PM restarts with a fresh context.
 - 2026-12-16: PM resumed in thread 9b3a8157 from hand-off 2026-12-16T1145Z-after-0168 (own restart; coordinators not re-addressed). Board matches: 0170 Planned, line empty, no waits; Claude weekly 11% left, resets 2026-12-17 07:00.
+- 2026-12-16: the user: "Queue 170". 0170 queued (place 1). Per the user's lazy-spoon-dbr2 A it starts after the weekly reset (2026-12-17 07:00): the PM takes it at the first wake after that, not before.
