@@ -104,7 +104,7 @@ test("Go of a braid held in the line keeps its place: no line commit, the coordi
   const before = p.commits();
   const out = await goAct(p, { braid: "0004" });
   assert.deepEqual([p.queueOf(), p.commits()], [["0003", "0004"], before]);
-  assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. It is back in the queue of pm/demo at place 2. Start nothing; the PM's continue resumes you.");
+  assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. It is back in the queue of pm/demo at place 2. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.match(textTo(p, PM), /braid 0004 is released from the hold; the board has told their threads\. The queue of pm\/demo: 0004 keeps place 2\. Go on with them in your order\./);
   assert.equal(out.text, "0004 is back in the queue at place 2");
 });
@@ -116,7 +116,7 @@ test("Go of a braid held from Working puts it at the front, one commit; a braid 
   const before = p.commits();
   await goAct(p, { braid: "0001" });
   assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0003"], 1]);
-  assert.equal(textTo(p, "co-0001"), "Go from the user: braid 0001's hold is released. It is back in the queue of pm/demo at place 1. Start nothing; the PM's continue resumes you.");
+  assert.equal(textTo(p, "co-0001"), "Go from the user: braid 0001's hold is released. It is back in the queue of pm/demo at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
   assert.match(textTo(p, PM), /The queue of pm\/demo changed: 0001 is at place 1\./);
   await goAct(p, { braid: "0005" });
   assert.equal(textTo(p, "co-0005"), "Go from the user: braid 0005's hold is released. Go on where you left off.");
@@ -312,4 +312,23 @@ test("a Go never queues a finished braid: a held Done or Dropped one gets today'
     assert.deepEqual([p.queueOf(), out.line], [[], undefined], status);
     assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. Go on where you left off.");
   }
+});
+
+test("a sprinter's braid with no row in the running plan gets no Back to the queue and no front-of-the-line note; a braid with a row keeps both", () => {
+  const story = (number: string): any => ({ number, folder: `braids/${number}-x`, brief: { id: number, title: `T ${number}`, status: "In Progress", labels: [], dependencies: [] }, strands: [] });
+  const plans = [{ slug: "demo", branch: "pm/demo", error: null, plan: { title: "Demo", goal: "g", state: "running", thread: PM, hold: null, next: null, digest: null, limit: 3, queue: [], rows: [{ row: "P1", braid: "0404", title: "T 0404", state: "running" }] }, sprinters: [{ braid: "0403", thread: "co-0403", pm: PM, at: NOW.toISOString() }] }];
+  const t3 = { ...snapshot(), coordinators: new Map(["0403", "0404"].map((n) => [n, co(n)])), idleCoordinators: new Map() };
+  const gh = { status: { state: "ok" }, prs: new Map() };
+  const sig = (pauses: Map<string, unknown>): any => ({ now: NOW, requests: new Map(), open: [], waits: [], pauses, alarm: signals.brokeClock({}, NOW).alarm, plans });
+  const card = (board: any, id: string) => board.braids.find((b: any) => b.id === id);
+
+  const working = model.toBoard("r", [story("0403"), story("0404")], gh, t3, sig(new Map()));
+  assert.equal(card(working, "0403").programme, "demo", "the sprinter's braid is the programme's");
+  assert.deepEqual([card(working, "0403").lane, card(working, "0403").requeue], ["In Progress", undefined], "no row: no Back to the queue");
+  assert.deepEqual([card(working, "0404").lane, card(working, "0404").requeue], ["In Progress", true], "a row: Back to the queue");
+
+  const holdOf = (braid: string) => ({ braid, reason: "hold", words: "w", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "t", by: "user", who: "user", waitsFor: null, at: NOW.toISOString() });
+  const held = model.toBoard("r", [story("0403"), story("0404")], gh, t3, sig(new Map(["0403", "0404"].map((n) => [n, holdOf(n)]))));
+  assert.deepEqual([card(held, "0403").lane, card(held, "0403").heldNote], ["Held", undefined], "no row: no Go note");
+  assert.deepEqual([card(held, "0404").lane, card(held, "0404").heldNote], ["Held", { was: "was Working", go: "to the front of the line" }]);
 });

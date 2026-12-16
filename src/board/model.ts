@@ -1427,11 +1427,12 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const note = sig.pausesNote ?? null;
   const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now, sig.planHeld) : { braids: [], threads: 0, held: [], under: [], on: null };
   const off = startOff(holdAll, note);
-  const running = new Set((sig.plans ?? []).flatMap((r) => (r.plan !== null && planRuns(r.plan) ? [r.slug] : [])));
+  // The braids with a row in a running plan: the line's moves are theirs, as the CLI decides (`braid queue`, Go's place); a sprinter's braid with no row has none.
+  const rowed = new Set((sig.plans ?? []).flatMap((r) => (r.plan !== null && planRuns(r.plan) ? r.plan.rows.flatMap((x) => (x.braid === null ? [] : [x.braid])) : [])));
   const shown = cards.map((c) => ({
     ...c,
-    ...heldNoteOf(c, running.has(tags.get(c.id) ?? "")),
-    ...(c.lane === "In Progress" && (c.queue === null || c.queue.outside === true) && running.has(tags.get(c.id) ?? "") && ((statusWord(c.status) ?? c.status) === "Working" || c.done > 0) && c.pause === null ? { requeue: true as const } : {}),
+    ...heldNoteOf(c, rowed.has(c.id)),
+    ...(c.lane === "In Progress" && (c.queue === null || c.queue.outside === true) && rowed.has(c.id) && ((statusWord(c.status) ?? c.status) === "Working" || c.done > 0) && c.pause === null ? { requeue: true as const } : {}),
     programme: tags.get(c.id) ?? null,
     ...(note === null || c.lane === "Done" ? {} : { holdFile: note }),
     ...(off === null || (c.lane !== "To Do" && c.lane !== "Queued") ? {} : { start: { ...c.start, reason: off } }),
@@ -1441,9 +1442,9 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   return { board, alarms };
 }
 
-/** What a held card of a running programme says of where Go will put it (0171, decision 8): its place kept, else the front for a started braid. */
-function heldNoteOf(c: BraidCard, running: boolean): { readonly heldNote?: { readonly was: string; readonly go: string } } {
-  if (c.lane !== "Held" || c.heldByLimit !== null || c.pause?.hold === undefined || !running) {
+/** What a held card with a row in a running plan says of where Go will put it (0171, decision 8): its place kept, else the front for a started braid. */
+function heldNoteOf(c: BraidCard, rowed: boolean): { readonly heldNote?: { readonly was: string; readonly go: string } } {
+  if (c.lane !== "Held" || c.heldByLimit !== null || c.pause?.hold === undefined || !rowed) {
     return {};
   }
   if (c.queue !== null && c.queue.outside !== true) {

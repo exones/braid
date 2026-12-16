@@ -38,11 +38,18 @@ Expected size: about 60 lines in 5 files.
 
 - Anything else in the review comment; suggestion 3 (the braid report) is the coordinator's.
 
+## Plan
+
+1. `deriveBoard` (`src/board/model.ts`): offer `requeue` and the held card's Go note only for a braid with a row in a running plan (a set built from `plan.rows`, as `programmeOf` and `placeForGo` read it), not for every braid `programmeOfBraid` tags; test it with a row-less sprinter card next to a row card, Working then held (`test/board-line.test.ts`).
+2. `goLineText`: the Back to the queue message's sentence (finish the current step to its PR, CI and review run, start nothing new, end the turn; the PM's continue resumes you); update the tests that pin the text.
+3. braid-pm Running item 1: unqueue of a started braid needs the PM's `Go: continue`; trim elsewhere so the word count doesn't grow.
+4. `docs/board.md` (Back to the queue, Go goes back to the line) and `docs/cli.md` (unqueue): true after the change.
+
 ## Completion
 
-- [ ] A sprinter's braid with no row in the running plan gets no "Back to the queue" and no "to the front of the line" note; a braid with a row keeps both
+- [x] A sprinter's braid with no row in the running plan gets no "Back to the queue" and no "to the front of the line" note; a braid with a row keeps both
   Proof: a new board test with a row-less sprinter card (Working, then held) that fails before the change and passes after; the existing `test/board-line.test.ts` passes.
-- [ ] The Go-to-the-line text and braid-pm's unqueue line say who resumes the braid and that the current step finishes first
+- [x] The Go-to-the-line text and braid-pm's unqueue line say who resumes the braid and that the current step finishes first
   Proof: the test of `goLineText`'s text, and the braid-pm diff with word counts before and after in report.md.
-- [ ] Docs true for both
+- [x] Docs true for both
   Proof: report.md lists `docs/board.md` and `docs/cli.md` as updated or unchanged.
