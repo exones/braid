@@ -35,6 +35,10 @@ The script copies `.agents/skills/braid` and `.agents/skills/braid-*` from that 
 
 **Updating from a braid before the request record** (braid 0070). Requests opened with such an older `braid` sit in `.braid/requests.json` of the main checkout. `braid` no longer reads that file (0078/F): open what still matters again with `braid ask` or `braid handover`, then delete the file.
 
+### Updating to the states and lanes release (braid 0162)
+
+Briefs now carry the board's words as their status (`Backlog`, `Planned`, `Working`, `Done`, `Dropped`), a programme's plan file may carry a `queue:` line, and holds are records on `braid-requests`. An older `braid` refuses a brief in the new words (`status must be one of Outline, To Do, In Progress, Done`), reads a plan with `queue:` as unreadable and doesn't see a hold or a drop. So every machine that runs agents, a board or a PM needs the new CLI (`scripts/Install-Skills.ps1` installs it with the skills) before such a brief merges, a queue is written, a hold is placed or an item is dropped. Briefs in the older words, older plans and holds in `.braid/pauses.json` still read.
+
 ## BRAID.md
 
 A target repository needs a `BRAID.md` at its root with the facts the skills read:

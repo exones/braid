@@ -35,9 +35,9 @@ Bring braid's docs up to date as a whole for braid 0162 (States and lanes say wh
 
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are up to date as a whole for the braid's change
+- [x] Docs from BRAID.md `docs` are up to date as a whole for the braid's change
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
