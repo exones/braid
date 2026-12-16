@@ -84,6 +84,7 @@ rows:
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | planned
 queue:
+  - 0170 2026-12-16T12:08:33.149Z
 ---
 # PM plan: Autonomous dev machine
 
