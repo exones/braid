@@ -85,6 +85,7 @@ rows:
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
   - P73 | 0171 | Waiting braids go back in the queue line | backlog
 queue:
+  - 0171 2026-12-16T14:55:04.792Z
   - 0170 2026-12-16T12:08:33.149Z
 ---
 # PM plan: Autonomous dev machine
