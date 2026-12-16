@@ -7,8 +7,8 @@ limit: 2
 state: running
 hold: ""
 
-next: "0168 final PR #596 waits for the user's merge; P72 sweep planning (runs after the weekly reset, when queued)"
-digest: "04:05 · 0 done · 2 waiting on the user (0162 merge #592, 0168 keys) · 0 queued · 4 PM decisions"
+next: "P72 sweep planning; runs after the weekly reset when the user queues it"
+digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -81,7 +81,7 @@ rows:
   - P68 | 0162 | Item states the user can read at a glance | done
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | done
-  - P71 | 0168 | Spike: decision models for cheap semantic judgements | running
+  - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | - | Sweep: the open leftovers | backlog
 queue:
 ---
@@ -845,3 +845,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user filled the Gemini key card in the 0168/B worker thread; busy-violin-qxzm closed. 0168/B PR #595 into the braid branch at c688378f: 2,204 Gemini calls, 0.60 USD; no decision class qualifies for a decision model (route/stop/plan to reasoning agent, option/reversibility undecided, six rule-bound classes to code for 0094); post-hoc: proposes a pre-registered follow-up spike.
 - 2026-12-16: PM live check of 0168 final PR #596 at 4a1b39cf passed (braids/ only; harness 22/22; analyze.mjs re-run byte-identical; S and P verdicts recomputed independently; 2,204 calls / 0.6003 USD; rules committed before results; no secrets). Caveat: analyze.mjs written after the data. curly-button-7wa5 forwarded for the user's merge. main CI on a8366f7 green.
 - 2026-12-16: the user: "Lazy spoon A" (lazy-spoon-dbr2): plan a sweep now, run it after the weekly reset. Row P72 (Sweep: the open leftovers) added; its coordinator launched to plan (thread mcp:acfaf253-5d6c-4315-b870-347e43a61f3b); it stays Planned until the user queues it.
+- 2026-12-16: the user merged via the board (curly-button-7wa5): #596 merged at 4a1b39cf (669059a9 on main). P71 · 0168 Done; answer 'not now', follow-up spike stays leftover o43n. No install needed (braids/ only).
