@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-16T09:30:56.619Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T09:31:37.427Z",
+      "by": "pm",
+      "text": "PM recommends A (approve), built from your 0166 mockups; one thing for your eye: the chip replaces every request line on the braid card, so the Merge button leaves the card and stays only on the request in the Questions panel (one more click for a merge). It starts only once you queue it."
     }
   ]
 }
