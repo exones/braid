@@ -23,6 +23,12 @@
       "event": "opened",
       "at": "2026-12-16T01:32:36.273Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T01:34:01.385Z",
+      "by": "pm",
+      "text": "PM recommends A: both providers, 10 USD cap; under 1 USD expected; Gemini on a paid tier only (its free tier trains on data); keys via the host's secret card"
     }
   ]
 }
