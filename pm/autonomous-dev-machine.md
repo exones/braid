@@ -879,3 +879,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: 0171 merged into main (#605, 31f5e32f) by its coordinator at the user's word. P73 · 0171 Done. Installed from 31f5e32 here (board restarted); solandsh install delegated. Skill news to running coordinators and PMs.
 - 2026-12-16: skill news for 0171 sent to the sfil-v5 and xva-mc-performance PMs (they relay to their running coordinators). 0170's coordinator rereads its skills at its start.
 - 2026-12-16: the user (board, fluffy-ribbon-iekp): merge #604 at 9f63a6eb. #604 now conflicts with main after #605; sent back to 0172's sprinter: merge main in, resolve, review the delta, CI, report the new head; the PM takes the new head to the user.
+- 2026-12-16: solandsh installed from 31f5e32 (0171): script exit 0, braid 0.2.0; no board task installed there (none stopped or started).
