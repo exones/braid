@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-16T21:17:18.934Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T21:18:02.717Z",
+      "by": "pm",
+      "text": "live check passed at dc4c7332 (head 4b87090d adds only ticked boxes and the report line) · merge PR #605 at 4b87090d · skills changed; older braid can't read the new plan shapes: reinstall on both machines right after"
     }
   ]
 }
