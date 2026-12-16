@@ -22,6 +22,8 @@ export interface InputSources {
   /** `prs` tells a PR watch whether its PR's checks are pending (0136); it asks GitHub's read, which runs beside T3's. */
   t3(prs?: PrChecks): Promise<T3>;
   signals(github: Github): ReadSignals | Promise<ReadSignals>;
+  /** Adds the PRs of accepted items that `github` lacks (older than the PR list's window, 0167); absent: none are added. */
+  accepted?(github: Github, lifecycle: ReadSignals["lifecycle"]): Github | Promise<Github>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
   /** Fetches `braid-requests` from origin; called only on a fresh read (the Refresh button), alongside GitHub and T3. Absent: never. */
@@ -73,17 +75,18 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     });
     await requests;
     const read = await timed("signals", () => src.signals(gh));
+    const gh2 = src.accepted === undefined ? gh : await timed("accepted PRs", async () => src.accepted?.(gh, read.lifecycle) ?? gh);
     // A sprinter braid is Done as its card reads it (its merged PR, 0075), so a merged one is no longer open for its programme's hold.
     const done = (n: string): boolean => {
       const b = braids.find((x) => x.number === n);
-      return b !== undefined && finished(withStatuses(b, read.lifecycle ?? new Map(), gh.prs).brief.status);
+      return b !== undefined && finished(withStatuses(b, read.lifecycle ?? new Map(), gh2.prs).brief.status);
     };
     const plans = markDone(tied, done);
     // Every hold through the one reader (0086/C): the records' holds, and an older held plan's braids without one, held by the PM.
     const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, read.released), planHeld: planHeldOf([...(read.pauses ?? new Map()).values()], plans, read.now, read.released) };
     const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };
     await timed("done dates", () => sig.prepare?.(braids));
-    return { braids, github: gh, t3: threads, sig, start: src.start() };
+    return { braids, github: gh2, t3: threads, sig, start: src.start() };
   } finally {
     await Promise.allSettled([github, t3, requests]);
   }

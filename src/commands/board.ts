@@ -26,6 +26,7 @@ import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSourc
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
 import { inboxOfAsync, type InboxData } from "../board/inbox.js";
+import { withAcceptedPrsAsync } from "../board/accepted-prs.js";
 import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "../board/github.js";
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
@@ -103,6 +104,8 @@ export interface Sources {
   github(): Github | Promise<Github>;
   t3(prs?: PrChecks): Promise<T3>;
   signals(github: Github): ReadSignals | Promise<ReadSignals>;
+  /** Adds the PRs of accepted items that `github` lacks (0167); absent: none are added. */
+  accepted?(github: Github, lifecycle: ReadSignals["lifecycle"]): Github | Promise<Github>;
   /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
   failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
   /** Fetches `braid-requests` from origin; the board calls it only on a fresh read (the Refresh button), alongside GitHub and T3, and reads the local refs otherwise. Absent: never fetched. */
@@ -628,6 +631,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     github: () => readGithubAsync(root, gh),
     t3: (prs) => (signed?.read(() => cli(prs), prs) ?? cli(prs)).then((read) => (read.status.state === "ok" ? (lastT3 = read) : read)),
     signals: (github) => readSignalsAsync(root, github),
+    accepted: (github, lifecycle) => withAcceptedPrsAsync(root, github, lifecycle ?? new Map(), gh),
     fetchRequests: () => fetchBranchAsync(root, REQUESTS),
     plans: () => readPlans(root),
     failures: failureReader(t3, root, signed?.errorOf),

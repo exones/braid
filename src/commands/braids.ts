@@ -11,6 +11,7 @@ import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
+import { withAcceptedPrs } from "../board/accepted-prs.js";
 import { readPrStates, runGh, type GhRunner } from "../board/github.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -30,9 +31,9 @@ function strandLine(strand: Strand, withDeps = false): string {
  * when GitHub can be read, and the stored status. Without GitHub, a merged item shows its stored status.
  */
 export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number): Braid[] {
-  const github = readPrStates(root, gh, cacheMs);
-  const prs = github.status.state === "ok" ? github.prs : new Map();
   const life = loadLifecycle(root);
+  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), life, gh);
+  const prs = github.status.state === "ok" ? github.prs : new Map();
   return braids.map((b) => withStatuses(b, life, prs));
 }
 

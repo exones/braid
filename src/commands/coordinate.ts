@@ -9,6 +9,7 @@ import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branche
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
 import { readCacheMs } from "../board/ghcache.js";
+import { withAcceptedPrs } from "../board/accepted-prs.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
@@ -154,6 +155,7 @@ export async function read(root: string, number: string, command: string, src: S
         const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
         return without;
       },
+      accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
@@ -231,6 +233,7 @@ export async function readItem(root: string, number: string, command: string, sr
       const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
       return src.noDoneDates === true ? without : sig;
     },
+    accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
     start: () => readStartContext(root),
   });
   const braid = braids.find((b) => b.number === number);

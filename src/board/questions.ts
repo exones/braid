@@ -7,7 +7,7 @@ import { linkOfThread, mergeOf, type BraidCard, type MergeInfo, type Signals } f
 import { heldMark, heldNote } from "./pause.js";
 import { routeOf, viaNote } from "./pm.js";
 import { programmeOfBraid, type Programme } from "./programme.js";
-import { rankQuestions, type Rank } from "./question-list.js";
+import { rankQuestions, type Owner, type Rank } from "./question-list.js";
 import { CLOSED_KEPT, openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
 
@@ -18,6 +18,8 @@ export interface Question {
   readonly id: string;
   /** The programme's slug of a programme's own request; null for a braid's. */
   readonly programme: string | null;
+  /** Whom it belongs to, for the panel's owner grouping and filters (0166/A): its programme (the braid's, when it is in one), its braid, and the title of the one it names. */
+  readonly owner: Owner;
   readonly kind: Kind;
   readonly act: Act;
   /** The question itself, without the lead words a card puts before it; a review reads `Merge PR #43: <title>`. */
@@ -155,6 +157,7 @@ export function questionsOf(cards: readonly BraidCard[], programmes: readonly Pr
       handle: handleOf(r),
       id: r.id,
       programme: slug,
+      owner: { programme: slug ?? tags.get(r.id.slice(0, 4)) ?? null, braid: slug === null ? r.id.slice(0, 4) : null, title: slug === null ? (cardOf(byId, r.id)?.title ?? title) : title },
       kind: r.kind,
       act: actOf(r.kind),
       text: questionText(r, title),
