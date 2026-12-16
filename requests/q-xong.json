@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-16T16:42:29.843Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T16:43:01.922Z",
+      "by": "pm",
+      "text": "PM recommends A: matches the user's decisions; one open point: 'Back to the queue' puts the braid at the end of the line"
     }
   ]
 }
