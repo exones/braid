@@ -3,6 +3,7 @@
 // people and is never read. Every error names its line, so `braid check --plan` and the board's "plan unreadable"
 // point at what to fix.
 import { FormatError, parseFrontMatter, type FrontValue } from "./frontmatter.js";
+import { statusWord } from "./brief.js";
 
 export const PLAN_STATES = ["running", "held", "done", "stopped"] as const;
 export type PlanState = (typeof PLAN_STATES)[number];
@@ -33,8 +34,10 @@ export interface Hold {
 }
 
 export interface QueueEntry {
-  /** The braid number (`0006`). */
-  readonly braid: string;
+  /** The braid number (`0006`): for a row item (`P73`), the braid its row names; null while the row names none yet (0171, decision 10). */
+  readonly braid: string | null;
+  /** The row id the item is written as (`P73`), which it keeps once its row names a braid; absent for an item written as a braid number. */
+  readonly row?: string;
   /** When it was queued (ISO); null when the item gives no time (written by hand). */
   readonly since: string | null;
 }
@@ -149,12 +152,15 @@ export function parsePlan(text: string, file: string): Plan {
       seen.add(r.braid);
     }
   }
-  const queue = parseQueue(fm.fields.get("queue"), fm.lines.get("queue") ?? 1, text, file, seen);
+  const queue = parseQueue(fm.fields.get("queue"), fm.lines.get("queue") ?? 1, text, file, rows);
   return { programme, title: required("title"), goal: required("goal"), thread: scalar("thread"), limit: limitText === null ? null : Number(limitText), state: state as PlanState, hold, next: scalar("next"), digest: scalar("digest"), rows, queue };
 }
 
-/** The `queue:` list (0162/B): each item `<braid number> [<ISO time>]`, a braid of the rows, once. */
-function parseQueue(raw: FrontValue | undefined, keyLine: number, text: string, file: string, rows: ReadonlySet<string>): QueueEntry[] {
+/**
+ * The `queue:` list (0162/B): each item `<braid number> [<ISO time>]` of a braid of the rows, or `P<n> [<ISO time>]` of a row (0171,
+ * decision 10), read as its row's braid once the row names one. A braid is in it once, whether by its number or its row.
+ */
+function parseQueue(raw: FrontValue | undefined, keyLine: number, text: string, file: string, rows: readonly PlanRow[]): QueueEntry[] {
   if (raw === undefined) {
     return [];
   }
@@ -162,35 +168,68 @@ function parseQueue(raw: FrontValue | undefined, keyLine: number, text: string, 
     if (raw.trim() === "" || raw.trim() === "-") {
       return [];
     }
-    throw new FormatError(file, `line ${keyLine}: queue is a list of braid numbers, first in line first`);
+    throw new FormatError(file, `line ${keyLine}: queue is a list of braid numbers or row ids, first in line first`);
   }
   const itemLines = rowLines(text, keyLine);
   const seen = new Set<string>();
   return raw.map((item, i) => {
     const where = `line ${itemLines[i] ?? keyLine}`;
-    const m = /^(\d{1,4})(?:\s+(\S+))?$/.exec(item.trim());
+    const m = /^(\d{1,4}|P\d+)(?:\s+(\S+))?$/.exec(item.trim());
     if (m === null) {
-      throw new FormatError(file, `${where}: a queue item is "<braid number> [<ISO time it was queued>]"; got: ${item}`);
+      throw new FormatError(file, `${where}: a queue item is "<braid number or row id> [<ISO time it was queued>]"; got: ${item}`);
     }
-    const braid = (m[1] ?? "").padStart(4, "0");
+    const id = m[1] ?? "";
     const time = m[2];
     if (time !== undefined && (!/^\d{4}-\d{2}-\d{2}/.test(time) || Number.isNaN(Date.parse(time)))) {
       throw new FormatError(file, `${where}: a queue item's time is an ISO time; got: ${time}`);
     }
+    const since = time === undefined ? null : new Date(time).toISOString();
+    if (id.startsWith("P")) {
+      const row = rows.find((r) => r.row === id);
+      if (row === undefined) {
+        throw new FormatError(file, `${where}: row ${id} is in the queue but not in rows; queue only rows of this plan`);
+      }
+      for (const key of [id, ...(row.braid === null ? [] : [row.braid])]) {
+        if (seen.has(key)) {
+          throw new FormatError(file, `${where}: ${key === id ? `row ${id}` : `braid ${key} (row ${id})`} is in the queue twice`);
+        }
+        seen.add(key);
+      }
+      return { braid: row.braid, row: id, since };
+    }
+    const braid = id.padStart(4, "0");
     if (seen.has(braid)) {
       throw new FormatError(file, `${where}: braid ${braid} is in the queue twice`);
     }
     seen.add(braid);
-    if (!rows.has(braid)) {
+    if (!rows.some((r) => r.braid === braid)) {
       throw new FormatError(file, `${where}: braid ${braid} is in the queue but in no row; queue only braids of this plan`);
     }
-    return { braid, since: time === undefined ? null : new Date(time).toISOString() };
+    return { braid, since };
   });
 }
 
-/** A queue item as `setQueue` writes it. */
-const queueItem = (e: QueueEntry): string => (e.since === null ? e.braid : `${e.braid} ${e.since}`);
+/** What an item of the line is named by: its row id when written so (`P73`), else its braid number. */
+export const entryId = (e: QueueEntry): string => e.row ?? e.braid ?? "";
 
+/** Whether `id` (a braid number or a row id) names this item: its braid, or the row it is written as. */
+export const isEntry = (e: QueueEntry, id: string): boolean => e.braid === id || (e.row !== undefined && e.row === id);
+
+/**
+ * Why a braid of status `status` can't stand in the line, or null when it can (0171, decision 1): Planned and Working can; a row item's
+ * braid may also be Backlog (its row is being planned, decision 10); Done and Dropped never. An unknown status (a braid not in the
+ * working tree) is not refused.
+ */
+export function queueRefusal(stored: string | undefined, rowItem: boolean): string | null {
+  const status = stored === undefined ? undefined : (statusWord(stored) ?? stored);
+  if (status === undefined || status === "Planned" || status === "Working" || (rowItem && status === "Backlog")) {
+    return null;
+  }
+  return status === "Backlog" ? "Backlog, not planned yet (queue its row, P<n>, to hold a place while it is planned)" : `${status}`;
+}
+
+/** A queue item as `setQueue` writes it: the row id it was written as, else the braid. */
+const queueItem = (e: QueueEntry): string => (e.since === null ? entryId(e) : `${entryId(e)} ${e.since}`);
 /**
  * The plan file's text with its `queue:` list replaced by `queue` (0162/B): only the `queue:` key and its items change, or the key is
  * added as the last line of the front matter. Every other line, and the file's line endings, stay as they were.

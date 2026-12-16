@@ -101,7 +101,7 @@ test("refusals change nothing and say why: a braid outside a programme, one alre
   await a["queue"](body({ id: "0003" }));
   const tip = p.tip();
   await assert.rejects(() => Promise.resolve(a["queue"](body({ id: "0003" }))), /already in the line of pm\/demo, at place 1/);
-  await assert.rejects(() => Promise.resolve(a["order"](body({ order: ["0003", "0004"] }))), /names each of them once/);
+  await assert.rejects(() => Promise.resolve(a["order"](body({ order: ["0003", "0004"] }))), /0004 is in no line of pm\/demo: its line is 0003; nothing changed/);
   await assert.rejects(() => Promise.resolve(a["unqueue"](body({ id: "0004" }))), /is in no line/);
   await assert.rejects(() => Promise.resolve(a["queue"](body({ id: "0003", at: 0 }))), /place in the line/);
   await assert.rejects(() => Promise.resolve(a["order"](body({ order: "0003" }))), /Order needs/);

@@ -67,10 +67,12 @@ test("queue: a Planned braid in its programme's line is Queued, numbered from th
   assert.deepEqual(questionList.laneCards([{ lane: "Queued", queue: { place: 3 } }, { lane: "Queued", queue: { place: 1 } }, { lane: "Queued", queue: null }], "Queued").map((c: any) => c.queue?.place ?? null), [1, 3, null], "the lane lists the line in order");
 });
 
-test("start: a started braid is Working; a started braid leaves the line, and a question or a handover is Needs You, the card saying which", () => {
+test("start: a started braid is Working; a started braid still in the line is Queued while nothing of it runs (0171), and a question or a handover is Needs You, the card saying which", () => {
   const started = sig({ lifecycle: new Map([life("0001", { kind: "started", at: ago(20), thread: null, branch: "braid/0001-x" })]), plans: [plan(["0001"])] });
-  const working = card(braid("0001", "Planned"), gh(), t3(), started);
-  assert.equal(working.lane, "In Progress", "started: Working, though the plan file still lists it");
+  const listed = card(braid("0001", "Planned"), gh(), t3(), started);
+  assert.deepEqual([listed.lane, listed.status, listed.queue.place], ["Queued", "Working", 1], "started and still listed, nothing of it runs: it waits in the line (0171, decision 2)");
+  const working = card(braid("0001", "Planned"), gh(), t3(), sig({ lifecycle: started.lifecycle }));
+  assert.equal(working.lane, "In Progress", "started and out of the line: Working");
   assert.equal(working.status, "Working");
   const asking = card(braid("0001", "Working"), gh(), t3(), sig({ requests: new Map([["0001", request("0001", "question")]]), open: [request("0001", "question")] }));
   assert.deepEqual([asking.lane, asking.need.kind, asking.reason], ["Waiting", "question", "question"]);

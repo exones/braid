@@ -83,11 +83,11 @@ test("a worker launch starts the branch with no worktree and prints the delegate
   assert.equal(events(root).length, 1);
 });
 
-test("a launch on a queued braid lifts its queue (0145): the go has come", async () => {
+test("a launch on a braid with a wait for the PM's go recorded before 0171 lifts it (0145): the go has come", async () => {
   const { root, opts } = project();
-  const Queue = (await load("../../dist/commands/queue.js")) as { queueCommand: (root: string, args: string[], opts?: object) => string };
-  const Rec = (await load("../../dist/braids/requests.js")) as { loadRequests: (root: string) => { state: string; queue?: object }[]; loadRecord: (root: string) => { requests: { queue?: object; state: string; events: { by: string; text?: string }[] }[] } };
-  Queue.queueCommand(root, ["1", "the PM's go for 0001/B", "--for", "pm", "--thread", "mcp:launch:coord1234"], { now: () => NOW, env: {} });
+  const Rec = (await load("../../dist/braids/requests.js")) as { openRequest: (root: string, r: object) => unknown; loadRequests: (root: string) => { state: string; queue?: object }[]; loadRecord: (root: string) => { requests: { queue?: object; state: string; events: { by: string; text?: string }[] }[] } };
+  // The record as `braid wait --for pm` wrote it before 0171.
+  Rec.openRequest(root, { id: "0001", kind: "question", text: "the PM's go for 0001/B", at: NOW.toISOString(), thread: "mcp:launch:coord1234", to: "self", doneWhen: "queued", queue: { for: "pm", until: null } });
   assert.equal(Rec.loadRequests(root).filter((r) => r.queue !== undefined).length, 1);
   const { code, stderr } = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
   assert.equal(code, 0);
@@ -98,6 +98,28 @@ test("a launch on a queued braid lifts its queue (0145): the go has come", async
   assert.equal(again.stderr, "", "nothing left to lift");
 });
 
+test("a worker launch on a started braid in its programme's line is refused; a reviewer launch is not and leaves the line as it was (0171)", async () => {
+  const { root, opts } = project();
+  // pm/demo on origin, with 0001 (started) in its rows and its line.
+  const plan = ["---", "programme: demo", "title: Demo", "goal: g", "state: running", "rows:", "  - P1 | 0001 | Alpha | running", "queue:", "  - 0001", "---", ""].join("\n");
+  git(root, "switch", "-q", "-c", "pm/demo");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm", "demo.md"), plan);
+  git(root, "add", "pm/demo.md");
+  git(root, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(root, "push", "-q", "origin", "pm/demo");
+  git(root, "switch", "-q", "main");
+  const commits = () => git(root, "rev-list", "--count", "origin/pm/demo").trim();
+  const before = commits();
+  await assert.rejects(run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], { ...opts, gh: () => ok([]) }), /0001 has started and stands in the line of pm\/demo, at place 1 of 1: wait for the PM's continue \(braid queue --take takes it out\); a reviewer or researcher may still launch; nothing was started/);
+  assert.equal(git(root, "ls-remote", "--heads", "origin", "braid/0001/B-second-one"), "", "no branch was made");
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "braid/0001/B-second-one", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  const review = await run(root, ["0001/B", "--role", "review", "--thread", "mcp:launch:coord1234", "--pr", "7"], { ...opts, gh: () => ok(pr) });
+  assert.equal(review.code, 0);
+  git(root, "fetch", "-q", "origin");
+  assert.equal(commits(), before, "the line is as it was");
+  assert.ok(git(root, "show", "origin/pm/demo:pm/demo.md").includes("queue:\n  - 0001"));
+});
 test("a second worker launch is a no-op start and prints the same input", async () => {
   const { root, opts } = project();
   const args = ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"];
