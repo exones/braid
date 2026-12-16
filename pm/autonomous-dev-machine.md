@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0169 building (Sonnet worker); 0168/B waits for the user's API keys"
+next: "0168/B waits for the user's Gemini key (busy-violin-qxzm); sweep proposal due (268 leftovers)"
 digest: "04:05 · 0 done · 2 waiting on the user (0162 merge #592, 0168 keys) · 0 queued · 4 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -80,7 +80,7 @@ rows:
   - P67 | 0159 | braid clean never removes what it shouldn't, and is fast in a big project | done
   - P68 | 0162 | Item states the user can read at a glance | done
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
-  - P70 | 0169 | Braid cards: the request count chip | running
+  - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | running
 queue:
 ---
@@ -839,3 +839,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user on muddy-robot-o1i4: Gemini only, no TypeSafe ("I just want to test the idea"); narrows warm-kitten-ohq1 A. 0168/B waits for a Gemini paid-tier key; the coordinator opens an action request for the card.
 - 2026-12-16: 0169 PR #594 at 3ea69632, CI and Sonnet review running. PM decision: the card's PM line drops its forwarded/FYI lines (the chip counts them; 'PM is handling' stays), because the brief makes requests one chip and it is cheap to reverse, instead of keeping duplicate lines.
 - 2026-12-16: PM live check of 0169 #594 at bce37689 passed (27/27 touched tests; chip count = panel filter on 5 cards in 2 lanes; Next clamp desktop+phone; check --plan 121 warns/120 silent; Done filter inside lane at 1920/2560 px). Not checked: real phone; chip in Working/Done lanes (tests only). calm-chair-f47p forwarded for the user's merge. Small: stale comment src/board/demo.ts:326.
+- 2026-12-16: the user merged via the board (calm-chair-f47p): 0169's coordinator merged #594 at bce37689 (a8366f7f on main). P70 · 0169 Done. braid and skills installed here from a8366f7, board restarted; solandsh install delegated. Leftovers gre4, 4nfa.
