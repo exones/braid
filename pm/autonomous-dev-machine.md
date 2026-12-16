@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "P72 sweep planning; runs after the weekly reset when the user queues it"
+next: "0170 (sweep) waits for the user's queue; starts after the weekly reset"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -93,7 +93,7 @@ Branch: `pm/autonomous-dev-machine`. The planning notes, with the user's words i
 
 ## Resuming
 
-Read `pm/autonomous-dev-machine/handoffs/2026-12-16T1030Z-after-0162.md` (only that hand-off) and continue from its Next.
+Read `pm/autonomous-dev-machine/handoffs/2026-12-16T1145Z-after-0168.md` (only that hand-off) and continue from its Next.
 
 ## Goal
 
@@ -847,3 +847,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user: "Lazy spoon A" (lazy-spoon-dbr2): plan a sweep now, run it after the weekly reset. Row P72 (Sweep: the open leftovers) added; its coordinator launched to plan (thread mcp:acfaf253-5d6c-4315-b870-347e43a61f3b); it stays Planned until the user queues it.
 - 2026-12-16: the user merged via the board (curly-button-7wa5): #596 merged at 4a1b39cf (669059a9 on main). P71 · 0168 Done; answer 'not now', follow-up spike stays leftover o43n. No install needed (braids/ only).
 - 2026-12-16: P72 is 0170 (Inbox sweep: close, route and fix the open leftovers), coordinator mcp:acfaf253-5d6c-4315-b870-347e43a61f3b. PM approved its plan (silver-guitar-l257 A): 0170/A triage (every leftover: closed-fixed with evidence, closed-obsolete, routed to 0094/0098/0097/0099/0036/0092, fix, or propose), B clean, C CLI and records, D board, E tests, F docs; because closing/routing is reversible and strands are bounded. Stays Planned until the user queues it.
+- 2026-12-16: hand-off 2026-12-16T1145Z-after-0168 written before the wait for the queue and the weekly reset; PM restarts with a fresh context.
