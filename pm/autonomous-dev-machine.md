@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0162 final PR #592: live check, then the user merges; 0168/B after the user answers and the reset; then P70"
+next: "0162 final PR #592: live check, then the user merges; 0168/B running (ablation); then P70"
 digest: "0163-0167 and 0166 merged · 1 running (0162: E, then H, G) · P70 next · rest held"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -417,6 +417,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-16 — 0168/A merged into the braid branch: #593 at 5a43b85a, re-check not blocking, CI green. 0168/B waits for warm-kitten-ohq1, tall-helmet-8nt5 (the user's) and the weekly reset.
 - 2026-12-16 — The user answered warm-kitten-ohq1: 'A. Both providers, 10 USD cap' (TypeSafe Jev and Gemini Decisions on a paid tier; keys via the host's secret card at 0168/B's start). tall-helmet-8nt5 still open.
 - 2026-12-16 — The user answered tall-helmet-8nt5: 'A. Labels as listed' (case 11 stays 'PM', not the PM's suggested 'user'). 0168/B now waits only for the weekly reset (2026-12-17 07:00) or over 12% left.
+- 2026-12-16 — 0168/B launched by its coordinator at 17% weekly left (over the PM's 12% bar), Opus; the user gets a T3 secret card for the two API keys.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
 - 2026-12-15 — 0162/B merged into the braid branch (#580, b21ca7e): the plan's queue: list; its writer commits to origin/pm/<slug> only (D0162.3), so the PM pulls before each plan edit (as it does). Older CLIs refuse a plan with queue:, so install the new CLI everywhere before a queue is written. 0162 coordinator reset (hand-off 2140Z-after-B), fresh session sent; next 0162/D. Leftovers ivi8, p67w.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
@@ -824,6 +825,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
 Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
+
 
 
 
