@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-16T20:06:22.791Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T20:06:59.992Z",
+      "by": "pm",
+      "text": "not checked live · merge PR #604 at 9f63a6eb · review clean (2 rounds), CI green on both · the reporting project's origin is everix-io/everix, so its coordinators match"
     }
   ]
 }
