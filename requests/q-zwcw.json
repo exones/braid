@@ -1,0 +1,26 @@
+{
+  "code": "q-zwcw",
+  "item": "0168/B",
+  "kind": "action",
+  "text": "0168/B: Gemini paid-tier key in a secret card: say ready when at the screen",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P71. Braid 0168 (Spike: decision models for cheap semantic judgements), strand 0168/B (Context ablation and the recommendation).\n\nThe user narrowed the providers to one (muddy-robot-o1i4): Gemini Decisions on a paid-tier key, same caps (10 USD in all; the fee ledger stops before 5 USD), no TypeSafe and no provider comparison. The user has no Gemini API key yet, so no secret card is open now.\n\nNeeded: when the user has a Gemini API key from a paid-tier project (paid tier so the data is not used for training) and is at the screen, answer \"Ready now\". The worker then opens one T3 secret card with one field (the Gemini key); earlier cards timed out or closed by themselves, so watch for it right after answering. Then one test call, three passes (about 0.35 USD), the noise check, the verdicts and the PR. Nothing has been sent and nothing spent so far.\n\nAnswers: A opens the card at once; B waits for a time you name; C finishes the report without external runs (verdicts \"can't decide\", with the reason). Unblocks 0168/B.",
+  "options": [
+    "Ready now, open the card",
+    "Later, at a set time",
+    "Run without external calls"
+  ],
+  "words": "tiny robot",
+  "by": "coordinator",
+  "thread": "mcp:launch:9aac57399a25ab34967b9a51b7b01ca7f532b87d67ab001d47995753299db42e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T09:46:58.896Z",
+      "by": "coordinator"
+    }
+  ]
+}
