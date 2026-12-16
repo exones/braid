@@ -27,6 +27,25 @@
       "at": "2026-12-16T09:47:27.033Z",
       "by": "pm",
       "text": "PM: the user said Gemini only and has no key yet; A when the user is at the screen with a paid-tier Gemini key, then watch for the secret card at once"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T09:47:53.097Z",
+      "by": "user",
+      "text": "A. Ready now, open the card (the user: 'Okay, I get the key. Where do I put it and how to make it secure'). The user is at the screen; open the secret card at once."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:47:53.099Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:47:53.099Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
