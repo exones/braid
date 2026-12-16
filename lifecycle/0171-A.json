@@ -1,0 +1,11 @@
+{
+  "id": "0171/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-16T14:59:05.212Z",
+      "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+      "branch": "braid/0171/A-the-line-holds-started-braids"
+    }
+  ]
+}
