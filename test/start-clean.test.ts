@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanCommand, git, gone, listed, repo, resetGithubMemory, src, startCommand } from "./support/start-fixtures.ts";
+import { cleanCommand, git, gone, listed, load, repo, resetGithubMemory, src, startCommand } from "./support/start-fixtures.ts";
 
 // `braid clean`: removing merged items' worktrees and branches. The `braid start` tests are in start.test.ts.
 
@@ -200,9 +200,19 @@ test("clean keeps a braid branch whose braid is not Done, even after a merged PR
   git(root, "worktree", "prune");
   const early = [...prs, merged(279, "braid/0001-alpha")];
   const out = await cleanCommand(root, ["--yes"], src(early), env);
-  assert.match(out, /skip 0001: .*branch braid\/0001-alpha \(PR #279 merged\): its braid is not Done \(In Progress\); the braid goes on/);
+  assert.match(out, /skip 0001: .*branch braid\/0001-alpha \(PR #279 merged\): its braid is not Done \(Working\); the braid goes on/);
   assert.equal(gone(root, "braid/0001-alpha"), false);
   assert.match(out, /removed 0001\/A:/);
+});
+
+test("a dropped braid is finished for clean: its merged branch goes, with no 'its braid is not Done' (0162/A)", async () => {
+  const { root, env, prs } = await started();
+  git(root, "worktree", "prune");
+  const life = (await load("../../dist/braids/lifecycle.js")) as { recordEvent: (root: string, id: string, e: object) => unknown };
+  life.recordEvent(root, "0001", { kind: "dropped", at: new Date().toISOString(), why: "replaced", thread: null });
+  const out = await cleanCommand(root, ["--yes"], src([...prs, merged(279, "braid/0001-alpha")]), env);
+  assert.doesNotMatch(out, /its braid is not Done/);
+  assert.equal(gone(root, "braid/0001-alpha"), true, out);
 });
 
 /** Stamps Done on the brief at `folder` in the checkout at `cwd` and commits it. */

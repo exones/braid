@@ -7,8 +7,8 @@ How work is organized in a project that uses braid: what an item is, who writes 
 - An item is a braid of any size, kept in `braids/<number>-<slug>/`. A **story** is a braid with no strands: one set of work, one worker, one PR into `main` (a plan with exactly one strand is a story). A **goal** is a braid with two or more strands (`0012/A`, `0012/B`), one PR each, each sized like a normal developer's PR (a coherent change, up to about a day, split only at a real boundary); a story that grows gets strands, its phases. The braid carries the goal, scope and decisions; strands carry the work.
 - The braid's log has one entry per merged strand ([format](../assets/brief.md#work-on-it)); workers and a resuming coordinator read it.
 - Kinds: **story** (a usable outcome, one PR), **task** (technical support work), **spike** (a time-boxed question; the answer, evidence and proposed follow-ups are its report, and the coordinator turns the follow-ups into briefs).
-- Statuses are `Outline`, `To Do`, `In Progress`, `Done`. There is no `In Review`: an open PR is in review. Blocked means a dependency isn't Done, or the log says what it waits for.
-- An `Outline` holds only the goal, what works at the end, strand titles and open questions. It is never started as it is: the coordinator details it into a full brief when its turn comes.
+- Stored statuses are `Backlog` (an idea or an outline), `Planned` (plan approved, not started), `Working` (started), `Done` (its PR merged) and `Dropped` (dropped with a why). Older briefs' `Outline`, `To Do` and `In Progress` read as `Backlog`, `Planned` and `Working`. Queued, Held and Needs You are lanes, not stored statuses. A status changes only through `braid edit <id> --status`, `braid backlog <id>` or `braid drop <id> --why "<reason>"` (`--undo`: back to Backlog), which keep the record on `braid-requests` in step; a move made away from the brief's branch is recorded at once and the brief catches up at its branch's next commit (`braid check` names one behind). There is no `In Review`: an open PR is in review. Blocked means a dependency isn't Done (a dropped dependency blocks too: drop the dependant or change its dependencies), or the log says what it waits for.
+- A `Backlog` item holds only the goal, what works at the end, strand titles and open questions. It is never started as it is: the coordinator details it into a full brief and sets it `Planned` when its turn comes.
 - Run order is `order`, then dependencies.
 - Docs: `docs.update` in `BRAID.md` decides who keeps the project's docs true, with the docs Completion box and a last **docs strand** in every goal that updates them as a whole (it doesn't count toward the two strands: one work strand is a story whose brief carries the docs box): `strand` (every item's PR), `braid` (the default: a story's PR and the docs strand), `both`, or `on-demand` (neither). Details: the skill, "Plan" step 5.
 - A dropped strand gets a log entry on its braid saying why, and its folder is removed; its letter is never reused. Strand letters run `A` to `Z`, then `AA` to `ZZ` (shorter first, then alphabetical); each strand takes the letter after the highest one taken, and `braid strand new` refuses after `ZZ`.
@@ -21,7 +21,7 @@ Each branch has one writer, and its copy of a brief is the truth on that branch.
 - The **worker** holds its item's branch and owns that item's folder on it: the plan before coding, log entries, its Completion boxes and `report.md`. It never accepts and makes no commit after CI is green.
 - The coordinator never commits to a branch a worker holds.
 - A change to a running item's brief goes to the worker as a message; the worker applies it, and merges the braid branch first if the change needs something the coordinator added there.
-- A goal's braid item is the coordinator's from the start: `In Progress` in the first commit after the planning merge.
+- A goal's braid item is the coordinator's from the start: `Planned` after the planning merge, `Working` in the commit that starts its first strand.
 - **Acceptance** is the coordinator's, once, after a non-blocking review and green CI on the same head, fixes included: `braid accept <id>` checks the PR (base, reviewed head, `ci` checks, mergeable, Completion boxes ticked, `report.md`, no running worker; a refusal names the condition and changes nothing) and records head, review link and thread on the record branch, never on the PR's branch. A strand's acceptance, after its merge, also commits the braid's log entry on the braid branch.
 - **Done** is read from the merged PR: a strand's into the braid branch, a story's or the final PR into `main`. So a brief changes on `main` only by merging a PR.
 - The exceptions are `braid-inbox` and the record `braid-requests` (requests, `braid start` and `braid accept`): only braid commands write them, each as one commit pushed at once, from any thread or worktree. Nobody commits to them by hand.
@@ -54,11 +54,20 @@ Ideas are written as the `braid-idea` skill describes. They never expire and are
 | --- | --- | --- | --- |
 | Story | `braid/<number>-<slug>` from `main` | one into `main` | created on the new branch before launch |
 | Planned goal | `plan/<slug>` and the braid branch `braid/<number>-<slug>`, both from `main`; each strand `braid/<number>/<letter>-<slug>` from the braid tip | planning PR into the braid branch (the coordinator merges it under the plan's approval); each strand into it; one final PR into `main` | braid and strands created on `plan/`; `main` gets them with the final PR |
-| Grown story | the story's branch becomes the braid branch | the story PR is closed; strand PRs into the braid branch; one final PR into `main` | strands added on the braid branch; the braid stays In Progress and from here follows the planned goal |
+| Grown story | the story's branch becomes the braid branch | the story PR is closed; strand PRs into the braid branch; one final PR into `main` | strands added on the braid branch; the braid stays Working and from here follows the planned goal |
 
 Merge `main` into a braid branch before the next strand and before the final PR. Never rebase or force-push shared branches. Every commit uses Conventional Commits.
 
-The user looks at the work with `braid board` (read-only) from their own checkout of `main`. It reads each item from its own branch. An item shows To Review after `braid handover` and Needs You after `braid ask` (or on failing checks). Once its PR merged it shows Done.
+The user looks at the work with `braid board` from their own checkout of `main`. It reads each item from its own branch. Its six lanes each answer "will it move without you?":
+
+| Lane | What is in it | Moves on |
+| --- | --- | --- |
+| Needs You | a question (`braid ask`), a PR to merge (`braid handover`), failing checks, a stall; the card says which | the user's answer or merge |
+| Working | started items; one waiting on purpose (`braid wait` `--for pm`, `--for <braid>` or `--until`; `braid ci` for the braid branch's CI) stays here with a "waits on …" badge | its agents |
+| Queued | a programme's line (`braid queue`), numbered | the PM's auto-advance, in order, when a slot is free |
+| Held | a hold (`braid hold`) or a usage limit, with who, why and what releases it | `braid release` or the limit's reset; it goes back where it was |
+| Not started | Planned on top, Backlog below | the user (Queue, To backlog, Drop) or, outside a programme, the coordinator's start |
+| Done | merged, and dropped items (a filter) | nothing |
 
 ## Starting the next item
 

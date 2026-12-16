@@ -20,6 +20,7 @@
 // ("answer not delivered") and tried again by later refreshes while it can still go: a held or paused braid's once it
 // resumes, a failed send for a day, an archived thread's once T3 shows it back. The rule above for answers recorded
 // elsewhere stays for those an older braid recorded without that mark; one first seen too late is recorded so.
+import type { Status } from "../braids/brief.js";
 import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
@@ -33,28 +34,31 @@ import { prOf } from "./signals.js";
 import type { T3, T3Result, T3Runner } from "./t3.js";
 import { timedOut } from "./timeout.js";
 
+/** Done is true, Dropped is `"dropped"` (a wait on it ends, saying so), anything else false. */
+const doneOrDropped = (s: Status): boolean | "dropped" => (s === "Dropped" ? "dropped" : s === "Done");
+
 /**
- * Whether braid `number`, as `origin/<main>` has it, is Done: its PR merged after its strands, or an older stored Done
+ * Whether braid `number`, as `origin/<main>` has it, is Done (or `"dropped"`): its PR merged after its strands, or an older stored Done
  * (`withStatuses`); `prs` gives the PRs when GitHub can be read, else null. Each braid read once per call of this. Null: not there.
  */
-export function braidDoneOn(root: string, main: string, prs: () => ReadonlyMap<string, PullRequest> | null): (number: string) => boolean | null {
-  const memo = new Map<string, boolean | null>();
+export function braidDoneOn(root: string, main: string, prs: () => ReadonlyMap<string, PullRequest> | null): (number: string) => boolean | "dropped" | null {
+  const memo = new Map<string, boolean | "dropped" | null>();
   return (number) => {
     if (!memo.has(number)) {
       const b = braidAt(root, `origin/${main}`, number);
-      memo.set(number, b === null ? null : withStatuses(b, loadLifecycle(root), prs() ?? new Map()).brief.status === "Done");
+      memo.set(number, b === null ? null : doneOrDropped(withStatuses(b, loadLifecycle(root), prs() ?? new Map()).brief.status));
     }
     return memo.get(number) ?? null;
   };
 }
 
 /** `braidDoneOn` for the board: the braids are read first, without blocking, and the answer is then a plain lookup. */
-export async function braidsDoneOn(root: string, main: string, numbers: readonly string[], prs: () => ReadonlyMap<string, PullRequest> | null): Promise<(number: string) => boolean | null> {
-  const done = new Map<string, boolean | null>();
+export async function braidsDoneOn(root: string, main: string, numbers: readonly string[], prs: () => ReadonlyMap<string, PullRequest> | null): Promise<(number: string) => boolean | "dropped" | null> {
+  const done = new Map<string, boolean | "dropped" | null>();
   const lifecycle = numbers.length === 0 ? new Map() : await loadLifecycleAsync(root);
   for (const number of new Set(numbers)) {
     const b = await braidAtAsync(root, `origin/${main}`, number);
-    done.set(number, b === null ? null : withStatuses(b, lifecycle, prs() ?? new Map()).brief.status === "Done");
+    done.set(number, b === null ? null : doneOrDropped(withStatuses(b, lifecycle, prs() ?? new Map()).brief.status));
   }
   return (number) => done.get(number) ?? null;
 }

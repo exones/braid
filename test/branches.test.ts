@@ -128,7 +128,7 @@ test("a strand set In Progress on its branch shows In Progress on a board run fr
     assert.equal(card?.lane, "In Progress");
     assert.equal(card?.branch, null);
     assert.deepEqual(card?.strands, [
-      { id: "0001/A", title: "T 0001/A", status: "In Progress", lane: "In Progress", branch: "braid/0001/A-x", pr: null, reason: null, need: null, ask: null, running: false, activity: null, thread: null, threadRole: null, merge: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, long: [] },
+      { id: "0001/A", title: "T 0001/A", status: "Working", lane: "In Progress", branch: "braid/0001/A-x", pr: null, reason: null, need: null, ask: null, running: false, activity: null, thread: null, threadRole: null, merge: null, doneAt: null, pause: null, pm: null, pmAsk: null, asks: [], waitingOn: null, long: [], section: null, dropped: null },
     ]);
     const item = (await (await fetch(`${url}api/item?id=0001/A`)).json()) as {
       status: string;
@@ -136,7 +136,7 @@ test("a strand set In Progress on its branch shows In Progress on a board run fr
       report: string;
       logs: { name: string; text: string }[];
     };
-    assert.equal(item.status, "In Progress");
+    assert.equal(item.status, "Working");
     assert.equal(item.branch, "braid/0001/A-x");
     assert.match(item.report, /From the branch\./);
     assert.deepEqual(item.logs, [{ name: "log-2026-11-14-5d80964a.md", text: "## 2026-11-14 10:00Z\n\nStarted.\n" }]);
@@ -151,7 +151,7 @@ test("a strand branch that exists only on the remote is read from origin/", () =
   onBranch(root, "braid/0001/A-x", { "braids/0001-a/A-x/brief.md": brief("0001/A", "In Progress") });
   git(root, "push", "-q", "origin", "braid/0001/A-x");
   git(root, "branch", "-q", "-D", "braid/0001/A-x");
-  assert.deepEqual(summary(root), ["0001: To Do [A: In Progress@origin/braid/0001/A-x]"]);
+  assert.deepEqual(summary(root), ["0001: Planned [A: Working@origin/braid/0001/A-x]"]);
 
   // A newer local copy wins over the remote one.
   git(root, "checkout", "-q", "-b", "braid/0001/A-x", "origin/braid/0001/A-x");
@@ -162,7 +162,7 @@ test("a strand branch that exists only on the remote is read from origin/", () =
     delete process.env["GIT_COMMITTER_DATE"];
   }
   git(root, "checkout", "-q", "main");
-  assert.deepEqual(summary(root), ["0001: To Do [A: Done@braid/0001/A-x]"]);
+  assert.deepEqual(summary(root), ["0001: Planned [A: Done@braid/0001/A-x]"]);
 });
 
 test("a strand branch wins over its braid branch, which wins over the working tree", () => {
@@ -173,12 +173,12 @@ test("a strand branch wins over its braid branch, which wins over the working tr
     "braids/0001-a/A-x/brief.md": brief("0001/A", "Done"),
     "braids/0001-a/B-y/brief.md": brief("0001/B", "To Do"),
   });
-  assert.deepEqual(summary(root), ["0001: In Progress@braid/0001-a [A: Done@braid/0001-a, B: To Do@braid/0001-a]"]);
+  assert.deepEqual(summary(root), ["0001: Working@braid/0001-a [A: Done@braid/0001-a, B: Planned@braid/0001-a]"]);
   git(root, "checkout", "-q", "-b", "braid/0001/B-y", "braid/0001-a");
   commit(root, { "braids/0001-a/B-y/brief.md": brief("0001/B", "In Progress") });
   git(root, "checkout", "-q", "main");
   assert.deepEqual(summary(root), [
-    "0001: In Progress@braid/0001-a [A: Done@braid/0001-a, B: In Progress@braid/0001/B-y]",
+    "0001: Working@braid/0001-a [A: Done@braid/0001-a, B: Working@braid/0001/B-y]",
   ]);
 });
 
@@ -190,9 +190,9 @@ test("a braid that exists only on its branch is added", () => {
     "braids/0003-other/A-z/brief.md": brief("0003/A", "In Progress"),
   });
   assert.deepEqual(summary(root), [
-    "0001: To Do [A: To Do]",
-    "0002: In Progress@braid/0002-new []",
-    "0003: To Do@braid/0003/A-z [A: In Progress@braid/0003/A-z]",
+    "0001: Planned [A: Planned]",
+    "0002: Working@braid/0002-new []",
+    "0003: Planned@braid/0003/A-z [A: Working@braid/0003/A-z]",
   ]);
 });
 
@@ -204,19 +204,19 @@ test("branches already in HEAD, the checked-out branch, bad names and broken bri
   git(root, "merge", "-q", "--no-edit", "braid/0001/A-x");
   // After the merge, main moves on; the merged branch is older than the working tree.
   commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "Done") });
-  assert.deepEqual(summary(root), ["0001: To Do [A: Done]"]);
+  assert.deepEqual(summary(root), ["0001: Planned [A: Done]"]);
 
   // On the strand branch itself, uncommitted edits in the working tree win.
   onBranch(root, "braid/0001/B-y", { "braids/0001-a/B-y/brief.md": brief("0001/B", "To Do") });
   git(root, "checkout", "-q", "braid/0001/B-y");
   write(root, { "braids/0001-a/B-y/brief.md": brief("0001/B", "In Progress") });
-  assert.deepEqual(summary(root), ["0001: To Do [A: Done, B: In Progress]"]);
+  assert.deepEqual(summary(root), ["0001: Planned [A: Done, B: Working]"]);
 });
 
 test("without Git the board reads the working tree only", () => {
   const root = join(scratch, "plain");
   write(root, { "braids/0001-a/brief.md": brief("0001", "To Do") });
-  assert.deepEqual(summary(root), ["0001: To Do []"]);
+  assert.deepEqual(summary(root), ["0001: Planned []"]);
 });
 
 test("after a squash merge a leftover strand branch still overlays the working tree until it is deleted", () => {
@@ -225,9 +225,9 @@ test("after a squash merge a leftover strand branch still overlays the working t
   git(root, "merge", "-q", "--squash", "braid/0001/A-x");
   git(root, "commit", "-q", "-m", "squash");
   commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "Done") });
-  assert.deepEqual(summary(root), ["0001: To Do [A: In Progress@braid/0001/A-x]"]);
+  assert.deepEqual(summary(root), ["0001: Planned [A: Working@braid/0001/A-x]"]);
   git(root, "branch", "-q", "-D", "braid/0001/A-x");
-  assert.deepEqual(summary(root), ["0001: To Do [A: Done]"]);
+  assert.deepEqual(summary(root), ["0001: Planned [A: Done]"]);
 });
 
 test("a merged strand branch no longer overrides its braid branch's newer copy", () => {
@@ -235,12 +235,12 @@ test("a merged strand branch no longer overrides its braid branch's newer copy",
   onBranch(root, "braid/0001-a", { "braids/0001-a/A-x/brief.md": brief("0001/A", "In Progress") });
   // The strand branch forks from the braid branch, is worked on, and merges back; the strand branch stays.
   git(root, "checkout", "-q", "-b", "braid/0001/A-x", "braid/0001-a");
-  commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "In Review") });
+  commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "Waiting") });
   git(root, "checkout", "-q", "braid/0001-a");
   git(root, "merge", "-q", "--no-ff", "-m", "merge A", "braid/0001/A-x");
   commit(root, { "braids/0001-a/A-x/brief.md": brief("0001/A", "Done") });
   git(root, "checkout", "-q", "main");
-  assert.deepEqual(summary(root), ["0001: To Do@braid/0001-a [A: Done@braid/0001-a]"]);
+  assert.deepEqual(summary(root), ["0001: Planned@braid/0001-a [A: Done@braid/0001-a]"]);
   // An unmerged strand branch still wins.
   git(root, "checkout", "-q", "-b", "braid/0001/A-y", "braid/0001-a");
   git(root, "branch", "-q", "-m", "braid/0001/A-x-old");

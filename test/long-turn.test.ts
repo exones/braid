@@ -142,6 +142,11 @@ test("a question left on a Done strand keeps the headline over a long turn", () 
   assert.deepEqual([card.need.who, card.need.kind, card.need.also?.kind], ["0001/A", "question", "long turn"]);
 });
 
+test("another strand's long turn under a question names its strand", () => {
+  const card = goal(two, t3({ worker: "0001/B", turns: [turn("worker", 72)] }), sig([question("0001/A")]))();
+  assert.deepEqual([card.need.who, card.need.also?.kind, card.need.also?.who], ["0001/A", "long turn", "0001/B"]);
+});
+
 test("the mark names the thread, how long and its link; it goes when the turn ends", () => {
   const card = story(longWorker())();
   assert.equal(card.need.text, "Long turn: the 0001 worker, 1 h 12 min on one turn");

@@ -1,4 +1,4 @@
-import type { Brief } from "../braids/brief.js";
+import { finished, STATUSES, type Brief } from "../braids/brief.js";
 import type { Said } from "./inbox.js";
 import { INBOX_SPEC, openCounts } from "../inbox/branch.js";
 import { prefetchTips } from "../braids/gitbranch.js";
@@ -7,7 +7,7 @@ import { ROLES, threadTitle, titleRepoName, type TitleRole } from "../braids/tit
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole } from "../trace/threads.js";
 import { loadKnownBraids, loadOpenBraids } from "../braids/branches.js";
-import { loadLifecycle, withStatuses } from "../braids/lifecycle.js";
+import { lastMove, loadLifecycle, withStatuses } from "../braids/lifecycle.js";
 import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
@@ -18,7 +18,7 @@ import { normaliseId, UsageError } from "./usage-error.js";
 
 export { normaliseId, UsageError };
 
-const STATUS_WIDTH = "In Progress".length;
+const STATUS_WIDTH = Math.max(...STATUSES.map((s) => s.length));
 
 function strandLine(strand: Strand, withDeps = false): string {
   const order = strand.brief.order === null ? "-" : String(strand.brief.order);
@@ -48,15 +48,37 @@ export function listBraids(root: string, gh: GhRunner = runGh): string {
   if (braids.length === 0) {
     lines.push("No braids.");
   }
-  for (const braid of braids) {
+  // A dropped item is left out (0162/A): `braid list --dropped` lists those.
+  for (const braid of braids.filter((b) => b.brief.status !== "Dropped")) {
     lines.push(`${braid.brief.id}  ${braid.brief.status.padEnd(STATUS_WIDTH)}  ${braid.brief.title}`);
-    for (const strand of braid.strands) {
+    for (const strand of braid.strands.filter((s) => s.brief.status !== "Dropped")) {
       lines.push(strandLine(strand));
     }
+  }
+  const dropped = braids.flatMap((b) => [b, ...b.strands]).filter((i) => i.brief.status === "Dropped").length;
+  if (dropped > 0) {
+    lines.push("", `Dropped: ${dropped} (braid list --dropped)`);
   }
   const inbox = openCounts(root);
   lines.push("", `Inbox: ${inbox.leftovers} leftovers, ${inbox.ideas} ideas`);
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * `braid list --dropped`: every dropped braid and strand, wherever it lives, with the why its drop recorded
+ * (`braid drop --why`); an item dropped in its brief alone shows "no reason recorded".
+ */
+export function listDropped(root: string, gh: GhRunner = runGh): string {
+  const life = loadLifecycle(root);
+  const why = (id: string): string => {
+    const move = lastMove(life.get(id));
+    return move?.kind === "dropped" && move.why !== "" ? move.why : "no reason recorded";
+  };
+  const lines = live(root, loadKnownBraids(root), gh, readAge(gh)).flatMap((b) => [
+    ...(b.brief.status === "Dropped" ? [`${b.brief.id}  ${b.brief.title}`, `  why: ${why(b.number)}`] : []),
+    ...b.strands.filter((s) => s.brief.status === "Dropped").map((s) => [`${s.brief.id}  ${s.brief.title}`, `  why: ${why(s.brief.id)}`]).flat(),
+  ]);
+  return lines.length === 0 ? "No dropped items.\n" : `${lines.join("\n")}\n`;
 }
 
 const GOAL_LIMIT = 300;
@@ -82,7 +104,7 @@ export function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh): Sa
       stderr = `warning: ${error instanceof Error ? error.message : String(error)}; going on with what is local\n`;
     }
   }
-  const braids = live(root, loadKnownBraids(root), gh, readAge(gh)).filter((b) => b.brief.status !== "Done");
+  const braids = live(root, loadKnownBraids(root), gh, readAge(gh)).filter((b) => !finished(b.brief.status));
   if (braids.length === 0) {
     return { stdout: "No open braids.\n", stderr };
   }
@@ -181,7 +203,7 @@ export function titleCommand(root: string, args: readonly string[], home?: strin
  */
 function linkedFrom(root: string, braid: Braid, gh: GhRunner): string[] {
   const from = live(root, loadKnownBraids(root), gh, readAge(gh)).filter(
-    (b) => b.brief.status !== "Done" && b.number !== braid.number && b.brief.related.includes(braid.number),
+    (b) => !finished(b.brief.status) && b.number !== braid.number && b.brief.related.includes(braid.number),
   );
   return from.length === 0 ? ["Linked from: none"] : ["Linked from:", ...from.map((b) => `  ${b.number}  ${b.brief.title}`)];
 }

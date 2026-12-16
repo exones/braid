@@ -11,6 +11,7 @@ const R = (await load("../../dist/commands/requests.js")) as {
   askCommand: Cmd;
   answerCommand: (root: string, cwd: string, args: string[], opts?: object) => string;
 };
+const W = (await load("../../dist/commands/queue.js")) as { pmWaitCommand: (root: string, args: string[], opts?: object) => string };
 const { decisionsCommand } = (await load("../../dist/commands/decisions.js")) as { decisionsCommand: (root: string, args: string[]) => string };
 const Rec = (await load("../../dist/braids/requests.js")) as {
   loadRecord: (root: string) => { requests: { code: string; state: string; events: { event: string; by: string; text?: string }[] }[] };
@@ -52,7 +53,7 @@ test("an answer on an unmet wait, or with --from, is refused and nothing is writ
   w.prs[0]!.state = "CLOSED";
   assert.throws(() => R.answerCommand(w.root, w.root, [pr], { gh: w.opts.gh }), /doesn't hold now/);
   for (const from of [["--from", "user"], ["--from", "pm", "--reason", "x"]]) {
-    assert.throws(() => R.answerCommand(w.root, w.root, [code, ...from]), /is a wait, which asks neither the user nor the PM: drop --from; nothing changed/);
+    assert.throws(() => R.answerCommand(w.root, w.root, [code, ...from]), /is a wait, which asks neither the user nor the PM: drop --from and --reason; nothing changed/);
   }
   assert.equal(tip(w.root), before, "no write");
 });
@@ -73,4 +74,20 @@ test("a wait with no condition is answered by the coordinator; a wait answered b
   const decisions = decisionsCommand(w.root, ["0001"]);
   assert.match(decisions, new RegExp(`-${question.slice(2)} answered by the user`));
   assert.ok(!decisions.includes(old.slice(2)) && !decisions.includes(open.slice(2)), decisions);
+});
+
+test("an answer on a wait for the PM's go names the lift command, and no --from/--reason combination points to another refused one (0162/H)", () => {
+  const w = world();
+  const code = codeOf(/\(([a-z]+-[a-z]+-[a-z0-9]+)\)/.exec(W.pmWaitCommand(w.root, ["0001", "Go on after the review", "--for", "pm", "--thread", "c0001111-aaaa-4bbb-8ccc-333333333333"], { now: () => new Date("2026-11-23T10:00:00Z") }))?.[1] ?? "");
+  const before = tip(w.root);
+  const lift = /is a wait for the PM's go, which no answer ends: `braid wait 0001 --lift --by pm` lifts it/;
+  for (const args of [[], ["--from", "pm", "--reason", "x"], ["--reason", "x"], ["--from", "pm"], ["--from", "user"], ["--file", file(w.root, "go")]]) {
+    assert.throws(() => R.answerCommand(w.root, w.root, [code, ...args]), lift, args.join(" "));
+  }
+  assert.equal(tip(w.root), before, "no write");
+  // An ordinary wait: every combination with --from or --reason gives the same refusal, none points to another.
+  const wait = codeOf(R.askCommand(w.root, ["0001", "Go on after 0002", "--to", "0002", "--done-when", "braid:2"]));
+  for (const args of [["--from", "pm", "--reason", "x"], ["--reason", "x"], ["--from", "pm"], ["--from", "user"]]) {
+    assert.throws(() => R.answerCommand(w.root, w.root, [wait, ...args]), /is a wait, which asks neither the user nor the PM: drop --from and --reason; nothing changed/, args.join(" "));
+  }
 });

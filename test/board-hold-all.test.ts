@@ -5,7 +5,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer }: any = await load("../dist/board/steerer.js");
-const { loadPauses, setPause, pausesFile, knownPauses }: any = await load("../dist/braids/pauses.js");
+const { loadPauses, setPause, pausesFile, deliveryFile, knownPauses }: any = await load("../dist/braids/pauses.js");
 const { holdBraid, holdProgramme, goProgramme, holdAll, goAll, goBraid, holdsOf, pausedOrHeld }: any = await load("../dist/braids/holds.js");
 const { holdAction, goAction }: any = await load("../dist/board/holding.js");
 const { holdAllView, startOff }: any = await load("../dist/board/holdall.js");
@@ -398,13 +398,17 @@ test("a hold's `sending` left by a board that stopped mid-send, or by a holder t
   let root = project();
   let t3 = snapshot("a", ["co-a", "work-a"]);
   await press(root, t3, { all: true, words: "stop" });
-  const stuck = { ...record(root, "0061"), targets: [{ thread: "co-a", kind: "coordinator", item: "0061" }, { thread: "work-a", kind: "worker", item: "0061/A" }], replies: { sent: NOW.toISOString(), outcome: "pausing", answered: 0, total: 2, got: [], failed: [], noAnswer: [], reason: null, sending: true } };
-  writeFileSync(pausesFile(root), JSON.stringify([stuck]));
+  // What the board did for a hold is kept on the machine, beside the hold record on braid-requests (0162/C).
+  const stuck = { targets: [{ thread: "co-a", kind: "coordinator", item: "0061" }, { thread: "work-a", kind: "worker", item: "0061/A" }], replies: { sent: NOW.toISOString(), outcome: "pausing", answered: 0, total: 2, got: [], failed: [], noAnswer: [], reason: null, sending: true } };
+  // It belongs to the hold's run: the time of its first event on the record branch.
+  const run = JSON.parse(spawnSync("git", ["show", "braid-requests:holds/0061.json"], { cwd: root, encoding: "utf8" }).stdout).events[0].at;
+  writeFileSync(deliveryFile(root), JSON.stringify({ "0061": { ...stuck, run } }));
   t3 = snapshot("a", []);
   assert.notEqual((await boardOf(root, t3, later(1))).holdAll.on.state, "held");
   const next = board([{ name: "a", root, t3: () => t3 }]);
   await next.tick(later(2));
-  assert.deepEqual(next.t3.sends.map((s) => s.thread).sort(), ["co-a", "work-a"]);
+  // 0062's Hold all hold has no delivery state on this machine (only 0061's was left stuck), so its coordinator is told as well.
+  assert.deepEqual(next.t3.sends.map((s) => s.thread).sort(), ["co-a", "co2-a", "work-a"]);
   assert.equal(record(root, "0061").replies.sending, undefined);
   assert.equal((await boardOf(root, t3, later(3))).holdAll.on.state, "held");
   // A programme Hold arrives while the sends go out, then its Go: every thread is told and the mark goes.
@@ -483,7 +487,7 @@ test("a card's Go or a Go during a send tells a plan-held braid nothing either",
 test("a hold-file write that fails during the first send leaves nobody untold: the next refresh sends again", async () => {
   const root = withPlan(project());
   const t3 = snapshot("a", ["co-a"]);
-  const blocker = () => `${pausesFile(root)}.${process.pid}.tmp`;
+  const blocker = () => `${deliveryFile(root)}.${process.pid}.tmp`;
   const fail = new Set(["co-a"]);
   const b = board([{ name: "a", root, t3: () => t3 }], {
     fail,
@@ -618,7 +622,8 @@ test("an unreadable hold file: Go, Go all, the resumes and Hold all refuse and c
   for (const bad of ["[{ not json", '{"a":1}', '[{"braid":"0061","provider":"x"}]']) {
     const root = project();
     holdAll(root, ["0061"], { words: "stop", who: "user", waitsFor: null, thread: "", at: NOW });
-    const good = readFileSync(pausesFile(root), "utf8");
+    // The hold is on braid-requests (0162/C); an unreadable .braid/pauses.json still makes every hold unknown.
+    const good = existsSync(pausesFile(root)) ? readFileSync(pausesFile(root), "utf8") : "[]";
     writeFileSync(pausesFile(root), bad);
     assert.equal(knownPauses(root).pauses, null);
     const t3 = fakeT3();

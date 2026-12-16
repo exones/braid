@@ -1,5 +1,6 @@
 // `braid status <number>` and `braid next <number>`: what a coordinator needs to run a braid,
 // read from the same sources as the board (branch copies, GitHub, T3). They change nothing.
+import { dependencyBlock, type Status } from "../braids/brief.js";
 import { gitSync } from "../braids/gitio.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -128,7 +129,7 @@ export interface World {
   readonly card: BraidCard;
   /** Every braid's card by its number, from the same read (`braid clean` goes over all of them with one read). */
   readonly cardsByNumber: ReadonlyMap<string, BraidCard>;
-  readonly cards: ReadonlyMap<string, { readonly lane: Lane; readonly strand: StrandCard | null }>;
+  readonly cards: ReadonlyMap<string, { readonly lane: Lane; readonly status: Status; readonly strand: StrandCard | null }>;
   readonly refs: readonly BranchRef[];
   readonly github: Github;
   readonly t3: T3;
@@ -164,17 +165,17 @@ export async function read(root: string, number: string, command: string, src: S
     throw new UsageError(`no braid ${number} (braid ${command} takes a braid number)`);
   }
   assertReadable(braid);
-  const cards = new Map<string, { lane: Lane; strand: StrandCard | null }>();
+  const cards = new Map<string, { lane: Lane; status: Status; strand: StrandCard | null }>();
   const cardsByNumber = new Map<string, BraidCard>();
   let card: BraidCard | undefined;
   const alarms: Alarm[] = [];
   for (const b of braids) {
     const c = toCard(b, github, t3, sig, start);
     alarms.push(...c.alarms);
-    cards.set(c.id, { lane: c.lane, strand: null });
+    cards.set(c.id, { lane: c.lane, status: c.status, strand: null });
     cardsByNumber.set(b.number, c);
     for (const s of c.strands) {
-      cards.set(s.id, { lane: s.lane, strand: s });
+      cards.set(s.id, { lane: s.lane, status: s.status, strand: s });
     }
     if (b === braid) {
       card = c;
@@ -241,7 +242,7 @@ export async function readItem(root: string, number: string, command: string, sr
   }
   assertReadable(braid);
   const card = toCard(braid, github, t3, sig, start);
-  const cards = new Map<string, { lane: Lane; strand: StrandCard | null }>([[card.id, { lane: card.lane, strand: null }], ...card.strands.map((s) => [s.id, { lane: s.lane, strand: s }] as const)]);
+  const cards = new Map<string, { lane: Lane; status: Status; strand: StrandCard | null }>([[card.id, { lane: card.lane, status: card.status, strand: null }], ...card.strands.map((s) => [s.id, { lane: s.lane, status: s.status, strand: s }] as const)]);
   return { braid, card, cardsByNumber: new Map([[number, card]]), cards, refs: braidBranches(root, number), github, t3, requests: [], pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
@@ -274,6 +275,26 @@ function checksText(names: readonly string[], card: StrandCard | BraidCard): str
   return names.map((n) => `${n}: ${runs.find((r) => r.name === n)?.result ?? "pending"}`).join(", ");
 }
 
+/** A card's lane in words, with what the lane alone doesn't say: its reason, the line it is in, where a hold gives it back, its section, that it was dropped. */
+export function laneWords(card: StrandCard | BraidCard): string {
+  const label = LANE_LABEL[card.lane];
+  const note =
+    card.reason !== null
+      ? kindWord(card.reason)
+      : card.lane === "Waiting" && card.need?.kind === "review"
+        ? "review"
+        : card.pause !== null && laneNote(card.pause) !== "held"
+          ? laneNote(card.pause)
+          : "queue" in card && card.lane === "Queued" && card.queue !== null
+            ? `#${card.queue.place} of ${card.queue.of}`
+            : "heldFrom" in card && card.lane === "Held" && card.heldFrom !== null
+              ? `from ${LANE_LABEL[card.heldFrom]}`
+              : card.lane === "Done" && card.dropped !== null
+                ? "dropped"
+                : null;
+  return note === null ? label : `${label} (${note})`;
+}
+
 function line(names: readonly string[], w: World, card: StrandCard | BraidCard, letter: string | null): string[] {
   const b = branchState(w.refs, w.braid.number, letter);
   const key = letter === null ? w.braid.number : `${w.braid.number}/${letter}`;
@@ -281,13 +302,13 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const thread = w.t3.status.state !== "ok" ? "?" : threads.some((t) => t.role === "worker") ? "running" : threads.some((t) => t.role === "reviewer") ? "review running" : threads.length > 0 ? "research running" : "-";
   const where = b.local ? (b.pushed ? "local+pushed" : "local") : b.pushed ? "+pushed" : "-";
   const pr = card.pr === null ? "-" : `#${card.pr.number} ${card.pr.state}`;
-  const lane = card.reason !== null ? `${LANE_LABEL[card.lane]} (${kindWord(card.reason)})` : card.pause !== null && laneNote(card.pause) !== "held" ? `${LANE_LABEL[card.lane]} (${laneNote(card.pause)})` : LANE_LABEL[card.lane];
+  const lane = laneWords(card);
   const ask = card.ask === null ? "" : `  ask:${card.ask}`;
   const head = `${card.id}  ${card.status}  ${lane}${ask}  branch ${where}  PR ${pr}  ci ${checksText(names, card)}  thread ${thread}  ${card.title}`;
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
-  // A queued braid (0145): what it waits for, since and until, in one line under the braid.
-  const q = letter === null && "queued" in card ? card.queued : null;
-  const queue = q === null ? [] : [`    ⏳ queued · ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
+  // A Working braid that waits on purpose (0145, the waits badge of 0162/D): what it waits for, since and until, in one line under the braid.
+  const q = letter === null && "waitsOn" in card ? card.waitsOn : null;
+  const queue = q === null ? [] : [`    ⏳ waits on ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
   return [head, ...pause, ...queue, ...requestLines(w, card)];
 }
 
@@ -386,20 +407,22 @@ export function notReady(w: World, s: StrandCard): string | null {
   const letter = s.id.slice(5);
   const strand = w.braid.strands.find((x) => x.letter === letter);
   const deps = strand?.brief.dependencies ?? [];
-  const blocked = deps.filter((d) => w.cards.get(d)?.lane !== "Done");
+  const blocked = dependencyBlock(deps, (d) => w.cards.get(d)?.status);
   const b = branchState(w.refs, w.braid.number, letter);
-  if (s.lane === "Done") {
+  if (s.status === "Dropped") {
+    return "dropped";
+  } else if (s.lane === "Done") {
     return "done";
-  } else if (s.status === "Outline") {
-    return "Outline, not ready to run";
+  } else if (s.status === "Backlog") {
+    return "Backlog, not ready to run";
   } else if (s.running) {
     return "running";
   } else if (s.pr?.state === "open") {
     return `PR #${s.pr.number} is open (${LANE_LABEL[s.lane]})`;
-  } else if (s.status !== "To Do") {
+  } else if (s.status !== "Planned") {
     return `status ${s.status}, no running agent or PR`;
-  } else if (blocked.length > 0) {
-    return `blocked by ${blocked.join(", ")}`;
+  } else if (blocked !== null) {
+    return blocked;
   } else if (b.pushed) {
     return "branch already pushed";
   }

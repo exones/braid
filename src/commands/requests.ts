@@ -683,10 +683,19 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
     throw new UsageError(`--from is user, pm or coordinator; got: ${from}`);
   }
   const reason = str(values, "reason")?.replace(/\s+/g, " ").trim();
-  if (from === "pm" && (reason === undefined || reason === "")) {
+  // A wait is looked at first (0162/H): its refusals name what ends it, and no combination of --from and --reason points to another refused one.
+  const found = target(root, positionals[0] ?? "", values, "braid answer");
+  const wait = "none" in found ? undefined : loadRecord(root).requests.find((r) => r.code === found.code && r.state === "open" && isWait(r));
+  if (wait !== undefined && isQueued(wait)) {
+    throw new UsageError(`braid answer: ${handleOf(wait)} (${wait.id}) is a wait for the PM's go, which no answer ends: \`braid wait ${wait.id.slice(0, 4)} --lift --by pm\` lifts it (the PM's go); nothing changed`);
+  }
+  if (wait !== undefined && (str(values, "from") !== undefined || reason !== undefined)) {
+    throw new UsageError(`braid answer: ${handleOf(wait)} (${wait.id}) is a wait, which asks neither the user nor the PM: drop --from and --reason; nothing changed`);
+  }
+  if (wait === undefined && from === "pm" && (reason === undefined || reason === "")) {
     throw new UsageError("--from pm needs --reason <text>: why the PM answered so");
   }
-  if (from !== "pm" && reason !== undefined) {
+  if (wait === undefined && from !== "pm" && reason !== undefined) {
     throw new UsageError("--reason is the PM's: add --from pm");
   }
   const given = positionals[1]?.trim();
@@ -694,17 +703,12 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
     throw new UsageError("braid answer: give the answer as text or with --file, not both");
   }
   const text = given === undefined ? answerText(values) : given === "" ? undefined : given;
-  const found = target(root, positionals[0] ?? "", values, "braid answer");
   if ("none" in found) {
     return found.none;
   }
   // A closed wait goes on to `end`, which names who closed it.
-  const wait = loadRecord(root).requests.find((r) => r.code === found.code && r.state === "open" && isWait(r));
   if (wait !== undefined && close !== null) {
     throw new UsageError(`braid answer: ${handleOf(wait)} (${wait.id}) is a wait, which asks no one: \`braid withdraw ${handleOf(wait)} --why <reason>\` ends it; nothing changed`);
-  }
-  if (wait !== undefined && str(values, "from") !== undefined) {
-    throw new UsageError(`braid answer: ${handleOf(wait)} (${wait.id}) is a wait, which asks neither the user nor the PM: drop --from; nothing changed`);
   }
   const ending: Ending | ((r: Request) => Ending) = close !== null ? closeEnding(close, "braid answer") : wait === undefined ? answerEnding(given0 === undefined ? undefined : (from as "user" | "pm" | "coordinator"), text, reason) : waitEnding(root, wait, text, opts);
   // The thread this answer is recorded in needs no wake; every other that waits for it is owed one (src/board/wake.ts).

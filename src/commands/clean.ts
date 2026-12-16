@@ -8,6 +8,7 @@
 // finished planning (`plan-*`) and PM plan (`pm-*`, only a done or stopped programme's; the `pm/` branch stays) worktrees by the same rules (0159/D),
 // then names every other worktree it keeps, one line each, and ends with a count. What a finished item's worktree keeps for a reason only the user can
 // settle becomes the project's one `cleanup` request (src/braids/cleanup-request.ts, 0085/C).
+import { finished } from "../braids/brief.js";
 import { GIT_MAX_BUFFER, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { existsSync, renameSync } from "node:fs";
@@ -761,7 +762,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
         let skip: string | null = null;
         let fromGit = false;
         // A braid branch is live until its braid is Done (its PR merged after its strands), whatever earlier PR from it merged (an early PR into main).
-        const live = item.letter === null && w.card.status !== "Done" ? `its braid is not Done (${w.card.status})` : null;
+        const live = item.letter === null && !finished(w.card.status) ? `its braid is not Done (${w.card.status})` : null;
         if (live !== null) {
           skip = `${live}; the braid goes on`;
         } else if (before === "kept") {
@@ -847,11 +848,11 @@ function ask(root: string, out: Out, braids: readonly Braid[], yes: boolean, at:
   const needs = [...out.needs.values()];
   // The newest braid among the kept folders' items; with none, the project's newest Done braid, never a running one (it would show Needs You).
   const id = needs.flatMap((n) => (n.item === null ? [] : [n.item.slice(0, 4)])).sort().reverse()[0]
-    ?? braids.filter((b) => b.brief.status === "Done").map((b) => b.number).sort().reverse()[0];
+    ?? braids.filter((b) => finished(b.brief.status)).map((b) => b.number).sort().reverse()[0];
   // Sizes only on request (`--sizes`), each folder measured once: the walk is slow in a large project, and the finished item's folders are rarely the question.
   const measured = needs.map((n) => ({ path: n.path, why: n.why, item: n.item, ...(sizes ? { size: folderSize(n.path) } : {}) }));
   // With a request open already, it is refreshed or withdrawn whatever the project's braids are: it has its own item.
-  const running = new Set(braids.filter((b) => b.brief.status !== "Done").map((b) => b.number));
+  const running = new Set(braids.filter((b) => !finished(b.brief.status)).map((b) => b.number));
   const done = syncCleanupRequest(root, measured, id ?? "", !yes, at, fetchAge, running);
   if (done.did === "none") {
     return "";
@@ -1010,7 +1011,9 @@ function finishedWhy(root: string, t: Worktree, c: RestContext, programmes: read
     return `its programme's plan can't be read${read?.error == null ? "" : ` (${read.error})`}`;
   }
   if (read.plan.state !== "done" && read.plan.state !== "stopped") {
-    return read.plan.state === "running" ? "programme running" : `programme ${read.plan.state}`;
+    // The readers take origin/pm/<slug> when it is ahead of the local branch (0162/B): the reason names where the state came from.
+    const source = read.branch.startsWith("origin/") ? `${read.branch} says ` : "";
+    return `${source}programme ${read.plan.state}`;
   }
   const pushed = git(root, ["merge-base", "--is-ancestor", head, `refs/remotes/origin/${t.branch}`]);
   if (pushed.status !== 0) {

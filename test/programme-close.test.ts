@@ -163,15 +163,20 @@ test("section: held (every open braid paused or held, or a plan hold with no ope
   assert.equal(one({ cards: heldCards, pauses: new Map([["0001", pause]]), closed: [closeRequest("user")] }).section, "finished");
 });
 
-test("a row takes its state from its braid's lane; only dropped and stopped are kept by hand", () => {
+test("a row takes its state from its braid's lane; only dropped is kept by hand (0162/D)", () => {
   const row = (state: string, braid: string | null = "0001"): any => ({ row: "P1", braid, title: "T", state });
-  const table: [string | null, string][] = [["Done", "done"], ["Held", "held"], ["Waiting", "waiting on user"], ["In Review", "waiting on user"], ["In Progress", "running"], ["To Do", "planned"]];
+  const table: [string | null, string][] = [["Done", "done"], ["Held", "held"], ["Queued", "queued"], ["Waiting", "running"], ["In Progress", "running"], ["To Do", "planned"]];
   for (const [lane, state] of table) {
     assert.equal(shownState(row("planned"), lane), state, `lane ${lane}`);
     assert.equal(shownState(row("done"), lane), state, `a hand-kept done doesn't beat lane ${lane}`);
   }
   assert.equal(shownState(row("dropped"), "In Progress"), "dropped");
-  assert.equal(shownState(row("stopped"), "Done"), "stopped");
+  // The older words read as their new ones ("Already decided" 18); the section and the dropped mark come from the braid's card.
+  assert.deepEqual(parsePlan(planText(["  - P1 | 0001 | One | stopped", "  - P2 | 0002 | Two | waiting on user", "  - P3 | 0003 | Three | ready to merge"]), "pm/x.md").rows.map((r: any) => [r.state, r.old]), [["dropped", "stopped"], ["running", "waiting on user"], ["running", "ready to merge"]], "the older words parse and read as the new ones");
+  assert.equal(shownState(row("planned"), "To Do", "Backlog"), "backlog");
+  assert.equal(shownState(row("done"), "To Do", "Planned"), "planned");
+  assert.equal(shownState(row("done"), "Done", null, true), "dropped", "a dropped braid reads dropped, not done");
+  assert.equal(shownState(row("backlog", null), null), "backlog", "a row with no braid reads backlog or planned as written");
   assert.equal(shownState(row("running", null), null), "planned", "no braid reads planned");
   assert.equal(shownState(row("done", null), null), "planned");
   assert.equal(shownState(row("done"), null), "done", "a braid not on the board keeps the plan's state (an older plan still reads)");
@@ -182,10 +187,10 @@ test("a row takes its state from its braid's lane; only dropped and stopped are 
 });
 
 test("braid check --plan notes a hand-kept state that disagrees, and still passes", () => {
-  const plan = parsePlan(planText(["  - P1 | 0001 | One | done", "  - P2 | 0002 | Two | planned", "  - P3 | - | Three | done", "  - P4 | 0003 | Four | stopped"]), "pm/x.md");
+  const plan = parsePlan(planText(["  - P1 | 0001 | One | done", "  - P2 | 0002 | Two | planned", "  - P3 | - | Three | done", "  - P4 | 0003 | Four | stopped", "  - P5 | 0004 | Five | waiting on user", "  - P6 | 0005 | Six | ready to merge"]), "pm/x.md");
   const notes = planNotes(plan, new Map([["0001", false], ["0002", true]]));
-  assert.deepEqual(notes, ["row P1 says done but braid 0001 is not Done: the board reads it from the braid's lane", "row P2 says planned but braid 0002 is Done: the board reads it done", "row P3 says done but names no braid: the board reads it planned"]);
-  assert.deepEqual(planNotes(plan, null), ["row P3 says done but names no braid: the board reads it planned"], "braids unknown: only rows without a braid");
+  assert.deepEqual(notes, ["row P1 says done but braid 0001 is not Done: the board reads it from the braid's lane", "row P2 says planned but braid 0002 is Done: the board reads it done", "row P3 says done but names no braid: the board reads it planned", "row P4 says stopped, an older state: the board reads it dropped; write dropped", "row P5 says waiting on user, an older state: the board reads it running (Needs You shows in the braid's lane); write running", "row P6 says ready to merge, an older state: the board reads it running (Needs You shows in the braid's lane); write running"]);
+  assert.deepEqual(planNotes(plan, null), ["row P3 says done but names no braid: the board reads it planned", "row P4 says stopped, an older state: the board reads it dropped; write dropped", "row P5 says waiting on user, an older state: the board reads it running (Needs You shows in the braid's lane); write running", "row P6 says ready to merge, an older state: the board reads it running (Needs You shows in the braid's lane); write running"], "braids unknown: only rows without a braid and the older words");
   const root = mkdtempSync(join(scratch, "check-"));
   git(root, "init", "-q", "-b", "main");
   const put = (path: string, text: string) => {
@@ -198,6 +203,21 @@ test("braid check --plan notes a hand-kept state that disagrees, and still passe
   assert.equal(out.status, 0, out.stderr);
   assert.match(out.stdout, /^plan OK: pm\/working-product/);
   assert.match(out.stderr, /^note: plan\.md: row P1 says planned but braid 0001 is Done: the board reads it done\n$/);
+});
+
+test("braid check --plan warns when next is over 120 characters, and still passes", () => {
+  const root = mkdtempSync(join(scratch, "next-"));
+  git(root, "init", "-q", "-b", "main");
+  const run = (length: number) => {
+    writeFileSync(join(root, "plan.md"), planText(["  - P1 | - | One | planned"]).replace("---\n", `---\nnext: ${"a".repeat(length)}\n`));
+    return spawnSync(process.execPath, [cli, "check", "--plan", "plan.md"], { cwd: root, encoding: "utf8" });
+  };
+  const long = run(121);
+  assert.equal(long.status, 0, long.stderr);
+  assert.match(long.stderr, /^warning: plan\.md: next is 121 characters/);
+  const fits = run(120);
+  assert.equal(fits.status, 0, fits.stderr);
+  assert.equal(fits.stderr, "");
 });
 
 test("a programme closed by the request record isn't live: the unnamed PM checker and a forward through the PM follow the other one", async () => {

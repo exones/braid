@@ -109,7 +109,7 @@ test("braid pause takes the window, usage and resume time from braid limits, and
   const root = project();
   const out = pauseCommand(root, ["61", "--provider", "claude_session_over", "--thread", THREAD, "--task", "9c1e42"], opts);
   assert.match(out, /^0061 paused: Paused: claude_session_over Session 2% left, resumes /);
-  assert.match(out, /by coordinator 3194eef8 at .*, task 9c1e42/);
+  assert.match(out, /by coordinator 3194eef8-be42-44a2-a629-d671c5689e4d at .*, task 9c1e42/, "the whole thread id (0162/B)");
   const [p] = loadPauses(root).pauses;
   assert.deepEqual({ ...p }, record());
   assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--task", "9c1e42"], opts), /^0061 already paused, unchanged/);
@@ -167,7 +167,7 @@ test("the phase: paused until 15 min past resumeAt, then due, then over at 25 mi
   assert.equal(due.text, `Paused: claude_session_over Session 2% left; resume was due at ${hhmm(p.resumeAt)}`);
   assert.equal(due.note, `reads Stalled at ${hhmm(pause.stalledSince(p))} unless it resumes`);
   assert.equal(pause.laneNote(due), "paused, resume was due");
-  assert.match(pause.statusLine(due, at(20)), /\(by coordinator 3194eef8, task 9c1e42\); reads Stalled at /);
+  assert.match(pause.statusLine(due, at(20)), /\(by coordinator 3194eef8-be42-44a2-a629-d671c5689e4d, task 9c1e42\); reads Stalled at /);
   const box = pause.pauseBox(paused, now);
   assert.match(box.head, /^Paused · since /);
   assert.match(box.text, /Resumes .*, with the 5 min buffer\.$/);
