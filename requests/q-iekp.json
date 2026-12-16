@@ -24,6 +24,25 @@
       "at": "2026-12-16T20:06:59.992Z",
       "by": "pm",
       "text": "not checked live · merge PR #604 at 9f63a6eb · review clean (2 rounds), CI green on both · the reporting project's origin is everix-io/everix, so its coordinators match"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T21:25:04.666Z",
+      "by": "user",
+      "text": "Merge #604 at 9f63a6eb1cd4d4bc6f86d861a9b8d591a0e9a4ef, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T21:25:04.667Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T21:25:04.667Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
