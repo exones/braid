@@ -449,15 +449,20 @@ export interface Alarm {
   readonly holds: boolean | null;
   readonly nudge?: NudgeTarget;
   readonly run?: string;
+  /**
+   * A stall whose nudge outlives an end of the stall (a programme's): what the programme looks like now. The nudge is re-armed
+   * only when this changes; absent, the end of the stall re-arms it.
+   */
+  readonly state?: string;
 }
 
 /** Asks the clock what an alarm shows and notes its condition in `out`, for the step after the derivation. */
-export type Raise = (id: string, reason: BrokeReason, holds: boolean | null, nudge?: NudgeTarget) => string | null;
+export type Raise = (id: string, reason: BrokeReason, holds: boolean | null, nudge?: NudgeTarget, state?: string) => string | null;
 
 export const raiseTo =
   (sig: Signals, out: Alarm[]): Raise =>
-  (id, reason, holds, nudge) => {
-    out.push({ id, reason, holds, ...(nudge === undefined ? {} : { nudge }) });
+  (id, reason, holds, nudge, state) => {
+    out.push({ id, reason, holds, ...(nudge === undefined ? {} : { nudge }), ...(state === undefined ? {} : { state }) });
     return sig.alarm(id, reason, holds, nudge);
   };
 

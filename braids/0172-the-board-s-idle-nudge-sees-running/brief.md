@@ -40,15 +40,22 @@ Diagnosis from reading the code (inferred, not run; leftovers 2026-12-16-cwnf, 7
 
 ## Completion
 
-- [ ] A programme with an open wait on one of its braids is not idle and gets no idle nudge
+- [x] A programme with an open wait on one of its braids is not idle and gets no idle nudge
   Proof: a new board test with an open timed wait and no running thread: no nudge; it fails before the change and passes after.
-- [ ] Running coordinators and workers are recognised when the checkout's folder name differs from the repository name in their titles
+- [x] Running coordinators and workers are recognised when the checkout's folder name differs from the repository name in their titles
   Proof: a new test with a root folder `everix4`, repo name `everix` and a coordinator titled `🧠 everix 0071 coordinator`: the braid is busy; fails before, passes after.
-- [ ] After a nudge, a PM turn alone doesn't re-arm it; a real state change does
+- [x] After a nudge, a PM turn alone doesn't re-arm it; a real state change does
   Proof: a new test: nudge, PM thread runs then goes quiet for longer than BROKE_MS with no state change: no second nudge; after a braid starts and stops: a nudge again.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/board.md on the idle nudge), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (docs/board.md on the idle nudge), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. programme.ts: an open wait of one of the programme's braids (or of pm/<slug>) keeps it not idle, until it ends or its until time passes.
+2. t3.ts: a running worker outside this checkout's agents folder is placed by its title (repo identity + braid number); the folder match stays first.
+3. signals.ts/model.ts/programme.ts: the PM alarm carries a state signature (running braids, lanes, open requests, waits, held, plan next); the nudged record outlives a PM turn and is dropped only when the signature changes.
+4. Tests for each in test/board-nudge.test.ts; docs/board.md and docs/decisions.md.

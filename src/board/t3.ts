@@ -528,7 +528,9 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
       }
       turnOf(id, where, str(t["link"]));
       // A steering thread (0064) belongs to no item, wherever it runs.
-      key = parseSteeringTitle(str(t["title"]) ?? "") !== null ? null : (ownerOf(where?.worktreePath ?? null)?.key ?? null);
+      // Outside this checkout's agents folder (another clone, or a folder named unlike the repository) a worker is known by its title (0172).
+      const p = titled(t);
+      key = parseSteeringTitle(str(t["title"]) ?? "") !== null ? null : (ownerOf(where?.worktreePath ?? null)?.key ?? (p?.role === "worker" ? p.id : null));
     } else {
       const p = titled(t);
       key = p !== null && p.role === "worker" ? p.id : null;
