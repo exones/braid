@@ -6,7 +6,7 @@ Fixes the blocking finding and suggestions 1 and 2 of the final review of #605.
 - **`goLineText`** (`src/board/steer.ts`), the coordinator's text when a Go puts its held braid back in the line, now says what the Back to the queue message and the skill say: `… at place 1. Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`
 - **braid-pm, Running item 1:** unqueue was "back to Planned, its plan kept"; now "out of the line; a started braid then needs your `Go: continue …`", so the PM knows it resumes the braid (an unqueue wakes neither the PM nor the coordinator). Word count of `.agents/skills/braid-pm/SKILL.md` (`wc -w`): 4868 before, 4864 after; the room came from "on your own, except", "by their word: then", "a replacement (item 3)" and dropping "and leaves it in place" after "skips … naming why".
 
-Docs: `docs/board.md` (Back to the queue and "Go goes back to the line": a row in a running plan; a sprinter's braid with no row gets neither; the go text quoted anew) and `docs/cli.md` (`braid unqueue`: a started braid resumes when the PM sends the continue) updated. No decision of the user's to record.
+Docs: `docs/board.md` (the Held lane row, Back to the queue and "Go goes back to the line": a row in a running plan; a sprinter's braid with no row gets neither; the go text quoted anew), `docs/getting-started.md` (the same for a release) and `docs/cli.md` (`braid hold` and `braid release`: a row in a running plan; `braid unqueue`: a started braid resumes when the PM sends the continue) updated. No decision of the user's to record.
 
 For later items: none.
 Needs the user: none (the skill change rides in #605, which is the user's merge already).
@@ -14,7 +14,7 @@ Needs the user: none (the skill change rides in #605, which is the user's merge 
 ## Impact
 
 - components: the board's Back to the queue button and held-card Go note no longer show on a sprinter's braid with no plan row (`rg "programmeOfBraid|requeue|heldNote" src web`: `deriveBoard` alone sets both; `web/src/Lanes.tsx` only reads them; the 🧭 tag and programme counts still use `programmeOfBraid`, unchanged); the coordinator's go text after a Go into the line (`goLineText`, called from `src/board/holding.ts` and `src/board/steerer.ts`); the braid-pm skill's unqueue line.
-- docs: `docs/board.md`, `docs/cli.md` as above.
+- docs: `docs/board.md`, `docs/cli.md`, `docs/getting-started.md` as above.
 - client communication: the braid-pm change reaches running PMs with 0171's skill news after #605 merges.
 
 ## Verified
