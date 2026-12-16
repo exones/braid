@@ -30,7 +30,7 @@ O:q-361v@D (7 cases) | kill news sent to 0141. P48 · 0124 started (coordinator 
 O:q-39z3@D (6 cases) | coordinators to every working subagent. | 0087 | mcp:launch:<token> | P24 | running |
 O:q-5hml@D (22 cases) | qh and q-h3fq were hidden that way). Coordinator mcp:launch:<token> (2026-11-28). Added
 O:q-6ahe@B (2 cases) | Programme pm/autonomous-dev-machine (PM thread <token>). A one-page websit
-O:q-6ahe@F (1 cases) |  braids/<token>/brief.md 
+O:q-6ahe@F (1 cases) |  braids/<token>/brief.md
 O:q-6udm@F (2 cases) |  braids/<token>/brief.md | 2 +-
 O:q-7ij6@D (1 cases) | next: "P54 · 0134 planning (coordinator mcp:<token>; its plan goes to t
 O:q-a8bu@B (4 cases) | Programme pm/autonomous-dev-machine (PM thread <token>).
@@ -47,12 +47,12 @@ O:q-m8j5@D (4 cases) | next: "P48 · 0124 planning (coordinator mcp:<token>; its
 O:q-ufck@A (1 cases) | Title: Pages workflow: allow pages: write and id-token: <secret>
 O:q-ufck@A (1 cases) | issions are exactly contents: read, pages: write, id-token: <secret>, the three the appr
 O:q-yaof@D (6 cases) | gents keep their result). Builds on P0. | 0060 | mcp:launch:<token> | P0 | running |
-O:q-yaof@D (5 cases) | leftovers kw5d, 5y6e). Run by 0060's coordinator mcp:launch:<token>, story, tier S, PR 
+O:q-yaof@D (5 cases) | leftovers kw5d, 5y6e). Run by 0060's coordinator mcp:launch:<token>, story, tier S, PR
 O:q-yaof@D (2 cases) | 04). PM context reset on the user's word: hand-off handoffs/<token>.md; ## Resuming nam
 O:q-yaof@F (3 cases) |  braids/<token>/report.md | 9 +++++
 P:q-e7ti@D (2 cases) | constant moving of head)". Outline braid 0075 (branch braid/<token>); idea 0a0a taken i
 P:q-e7ti@D (2 cases) | until X" that doesn't land on the user. | 0075 | mcp:launch:<token> | P20 | running |
-P:q-en2r@D (7 cases) | now", reads the new cache. Outline braid 0074 (branch braid/<token>); apcr, oa4d, tr1o 
+P:q-en2r@D (7 cases) | now", reads the new cache. Outline braid 0074 (branch braid/<token>); apcr, oa4d, tr1o
 P:q-en2r@D (5 cases) | imits.ts:231) as an early PR into main. | 0074 | mcp:launch:<token> | P1 | running |
 P:q-jcjx@D (4 cases) | d decision next to 0064's. Outline braid 0071 (branch braid/<token>); coordinator threa
 P:q-jcjx@D (4 cases) | d mcp:launch:<token>. Leftover 2026-11-2
@@ -68,10 +68,10 @@ R:q-l7z6@D (1 cases) |  "steady (already done)"). Outline braid 0073 (branch bra
 R:q-l7z6@D (1 cases) | ), taken into 0073 on the user's "yes". | 0073 | mcp:launch:<token> | - | running |
 R:q-pwcu@D (3 cases) | e user: "low level push"). Outline braid 0072 (branch braid/<token>). Idea 2026-11-25-8
 R:q-pwcu@D (3 cases) | epted loosely; q-codes stay as aliases. | 0072 | mcp:launch:<token> | P3 | running |
-R:q-v9ju@D (2 cases) | 528 (9d9d8723); P65 · 0146 fast lane: brief pushed on braid/<token>, sprinter launched 
+R:q-v9ju@D (2 cases) | 528 (9d9d8723); P65 · 0146 fast lane: brief pushed on braid/<token>, sprinter launched
 S:q-0ghv@D (2 cases) |  Outline by the PM; the user reviews the plan. | 0152 | mcp:<token> | after 0151 on src
 S:q-12en@A (2 cases) | d (fatal: cannot remove a locked working tree, lock reason: <token>)
 S:q-c1pz@B (1 cases) | Programme pm/autonomous-dev-machine (PM thread <token>), fast lane, a foll
 S:q-ex55@D (2 cases) |  pending: T3 unreachable since <time>". | 0074 | mcp:launch:<token> | P1 | running |
 S:q-p70q@D (1 cases) | `braid board --url` always finds it. Coordinator mcp:launch:<token> (2026-11-25). Added
-S:q-q2o7@D (1 cases) | reen). P64 · 0145 planning coordinator launched: thread mcp:<token> (limits ok, weekly 
+S:q-q2o7@D (1 cases) | reen). P64 · 0145 planning coordinator launched: thread mcp:<token> (limits ok, weekly
