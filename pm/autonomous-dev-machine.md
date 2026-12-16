@@ -83,6 +83,7 @@ rows:
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
+  - P73 | - | A braid waiting for a slot goes back in the queue line | backlog
 queue:
   - 0170 2026-12-16T12:08:33.149Z
 ---
@@ -852,3 +853,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: PM resumed in thread 9b3a8157 from hand-off 2026-12-16T1145Z-after-0168 (own restart; coordinators not re-addressed). Board matches: 0170 Planned, line empty, no waits; Claude weekly 11% left, resets 2026-12-17 07:00.
 - 2026-12-16: the user: "Queue 170". 0170 queued (place 1). Per the user's lazy-spoon-dbr2 A it starts after the weekly reset (2026-12-17 07:00): the PM takes it at the first wake after that, not before.
 - 2026-12-16: FYI from another project's PM: the board's idle nudge fired while two of its braids were Working. Noted as leftover 2026-12-16-7a8v (board idle check misses running braids); for 0170/A's triage (candidate 0170/D Board leftovers, or 0099).
+- 2026-12-16: the user (friendly-cloud-i1l3 A): "I agree with what you wrote above, and I need for it to work like this because now it's confusing." Row P73 added: Working = busy (running, or waiting on a run, a time or another braid); Queued = the line, new and started-paused braids, no slot; Held = the user's stop, no slot, Go returns it to the line; a new 'back to the queue' move; a wait for the PM's go becomes a place in the line. Open: friendly-castle-muo9 (where Go puts a braid), humble-chair-k5fn (clean point of 'back to the queue'). Origin: another project's board showed five braids Working for days, waiting only for a slot (0162 turned 0145's Queued lane into a badge).
