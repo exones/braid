@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-16T11:30:12.443Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T11:33:33.609Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #596 at 4a1b39cf (braids/ only; analysis re-run byte-identical; S and P verdicts recomputed independently; 2,204 calls, 0.60 USD confirmed; rules committed before results; no secrets in records)"
     }
   ]
 }
