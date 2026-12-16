@@ -13,6 +13,9 @@ export const BY_PM = " (by the PM)";
 /** What the commit subject of a braid's own coordinator joining the line ends with (`braid wait <n> --for pm`, 0171): its coordinator is not told (D0162.6). */
 export const BY_COORDINATOR = " (by the coordinator)";
 
+/** What the commit subject of a Go putting braids back in the line ends with (0171): the Go texts already tell the PM and the coordinator, so the board sends nothing for it. */
+export const BY_GO = " (by a Go)";
+
 /** The record-branch spec of a programme's plan branch: the plan file and its hand-offs live under `pm/`. */
 export function planBranch(slug: string): BranchSpec {
   return { branch: `pm/${slug}`, folders: ["pm"], lock: `pm-${slug}.lock`, what: `the queue of pm/${slug}`, noun: "queue change" };

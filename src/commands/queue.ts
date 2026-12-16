@@ -17,7 +17,7 @@ import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { live } from "./braids.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { BY_COORDINATOR, BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
+import { BY_COORDINATOR, BY_GO, BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
 import { dependencyBlock, statusWord, type Status } from "../braids/brief.js";
 import { entryId, isEntry, queueRefusal } from "../braids/plan.js";
 import { outsideRecords, progressOf } from "../board/model.js";
@@ -357,13 +357,29 @@ export function reorder(root: string, raw: string, slug: string | undefined, opt
   const w = edit(root, p.slug, (plan) => {
     const rows = new Set(plan.rows.flatMap((r) => (r.braid === null ? [] : [r.braid])));
     const inLine = (id: string): boolean => plan.queue.some((e) => isEntry(e, id));
-    const outside = new Set(outsideRecords(requests, (n) => rows.has(n) && !plan.queue.some((e) => e.braid === n)).map((r) => braidOfId(r.id)));
-    const named = wanted.filter((id) => inLine(id) || !outside.has(id));
-    const stray = named.find((id) => !inLine(id));
+    const records = outsideRecords(requests, (n) => rows.has(n) && !plan.queue.some((e) => e.braid === n));
+    const outside = new Set(records.map((r) => braidOfId(r.id)));
+    // The board's move: an outside braid put anywhere but where it already shows (after the line, oldest first) takes that place in the
+    // line, so the card stays where it was dropped; those still in their old order at the end stay outside.
+    const added = new Map<string, QueueEntry>();
+    if (board) {
+      // The cards the move was made on, in the order they showed: a row the page didn't send counts for nothing.
+      const now = [...plan.queue.flatMap((e) => wanted.find((id) => isEntry(e, id)) ?? []), ...records.map((r) => braidOfId(r.id) as string).filter((n) => wanted.includes(n))];
+      const moved = wanted.reduce((last, id, i) => (id === now[i] ? last : i), -1);
+      for (const r of records) {
+        const n = braidOfId(r.id) as string;
+        const at = wanted.indexOf(n);
+        if (at >= 0 && at <= moved) {
+          added.set(n, { braid: n, since: r.at });
+        }
+      }
+    }
+    const named = wanted.filter((id) => inLine(id) || added.has(id) || !outside.has(id));
+    const stray = named.find((id) => !inLine(id) && !added.has(id));
     if (stray !== undefined) {
       throw new QueueRefusal(`${stray} is in no line of pm/${p.slug}: its line is ${plan.queue.map(entryId).join(", ") || "empty"}; nothing changed`);
     }
-    const picked = named.map((id) => plan.queue.find((e) => isEntry(e, id)));
+    const picked = named.map((id) => plan.queue.find((e) => isEntry(e, id)) ?? added.get(id));
     const ids = picked.map((e) => (e === undefined ? "" : entryId(e)));
     const unnamed = plan.queue.filter((e) => !picked.includes(e));
     const fill = board && unnamed.every((e) => e.braid === null);
@@ -372,13 +388,66 @@ export function reorder(root: string, raw: string, slug: string | undefined, opt
     }
     const queue: QueueEntry[] = [];
     const rest = [...(picked as QueueEntry[])];
-    for (const e of plan.queue) {
-      queue.push(unnamed.includes(e) ? e : (rest.shift() as QueueEntry));
+    for (let i = 0; i < plan.queue.length + added.size; i += 1) {
+      const e = plan.queue[i];
+      queue.push(e !== undefined && unnamed.includes(e) ? e : (rest.shift() as QueueEntry));
     }
     return { queue, message: `queue order ${queue.map(entryId).join(",")}` };
   }, opts);
   return { stdout: `The line of pm/${p.slug}: ${w.plan.queue.map((e, i) => `${i + 1}. ${entryId(e)}`).join(", ")} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
 }
+/** Where a Go left a released braid in its programme's line: `moved` when the Go put it at the front, `error` when that write failed. */
+export interface GoPlace {
+  readonly braid: string;
+  readonly slug: string;
+  readonly place: number | null;
+  readonly moved: boolean;
+  readonly error?: string;
+}
+
+/**
+ * A Go puts its braids back in the line (0171, decision 8), every Go by this one path (`sendGo`, src/board/holding.ts). In a running
+ * programme: a braid already in the line keeps its place; a started one that is not goes to the front, one commit per programme,
+ * several in number order; a braid not started stays where it was. A braid in no programme is not returned: today's Go.
+ */
+export function placeForGo(root: string, braids: readonly string[], opts: QueueOptions = {}): GoPlace[] {
+  const now = (opts.now ?? (() => new Date()))();
+  const out: GoPlace[] = [];
+  for (const p of programmes(root, undefined)) {
+    const mine = [...new Set(braids)].filter((n) => p.plan.rows.some((r) => r.braid === n)).sort();
+    if (mine.length === 0) {
+      continue;
+    }
+    const inLine = mine.filter((n) => p.plan.queue.some((e) => e.braid === n));
+    const outside = mine.filter((n) => !inLine.includes(n));
+    const started = live(root, outside.flatMap((n) => loadKnownBraids(root, n)), opts.gh ?? runGh)
+      .filter((b) => (statusWord(b.brief.status) ?? b.brief.status) === "Working" || b.strands.some((s) => (statusWord(s.brief.status) ?? s.brief.status) === "Done"))
+      .map((b) => b.number);
+    const front = outside.filter((n) => started.includes(n));
+    let line = p.plan.queue;
+    let failed: string | undefined;
+    if (front.length > 0) {
+      try {
+        line = edit(root, p.slug, (plan) => {
+          const missing = front.filter((n) => !plan.queue.some((e) => e.braid === n));
+          let queue = [...plan.queue];
+          for (const [i, n] of missing.entries()) {
+            queue = insertAt(queue, { braid: n, since: now.toISOString() }, i + 1);
+          }
+          return { queue, message: `queue ${missing.join(",")} at the front${BY_GO}` };
+        }, { env: {} }).plan.queue;
+      } catch (error) {
+        failed = error instanceof Error ? (error.message.split("\n")[0] ?? "") : String(error);
+      }
+    }
+    for (const n of [...inLine, ...front]) {
+      const k = placeOf(line, n);
+      out.push({ braid: n, slug: p.slug, place: k > 0 ? k : null, moved: front.includes(n), ...(k > 0 || failed === undefined ? {} : { error: failed }) });
+    }
+  }
+  return out;
+}
+
 /** Whether the coordinator's provider is paused for a limit; a BRAID.md or a cache that can't be read says no (the PM checks `braid limits` as well). */
 function coordinatorLimited(root: string): boolean {
   try {

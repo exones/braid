@@ -1,0 +1,238 @@
+// 0171/B: the board's moves for the queue line. "Back to the queue" puts a Working braid in the line (`braid queue`) and the board
+// tells its coordinator once, never for the coordinator's, the PM's or a Go's own move; a Go of a held braid keeps its place in the
+// line or puts a started one at the front (one commit), with Go texts that say so; a braid in no programme gets today's Go; a row
+// with no braid yet is a card of its own; the board's order writes a braid waiting outside the line into the line.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { git, load, world } from "./support/done-fixtures.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const Plan: any = await load("../../dist/braids/plan.js");
+const Rec: any = await load("../../dist/braids/requests.js");
+const Holds: any = await load("../../dist/braids/holds.js");
+const Holding: any = await load("../../dist/board/holding.js");
+const Plans: any = await load("../../dist/board/plans.js");
+const Moves: any = await load("../../dist/board/lane-moves.js");
+const Wake: any = await load("../../dist/board/queuewake.js");
+const Pauses: any = await load("../../dist/commands/pauses.js");
+const Q: any = await load("../../dist/commands/queue.js");
+const W: any = await load("../../dist/commands/waitfor.js");
+const model: any = await load("../../dist/board/model.js");
+const signals: any = await load("../../dist/board/signals.js");
+
+const NOW = new Date("2026-12-16T12:00:00Z");
+const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
+
+const put = (dir: string, path: string, text: string): void => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+};
+const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
+const PLAN = [
+  "---",
+  "programme: demo",
+  "title: Demo",
+  "goal: A demo programme",
+  `thread: ${PM}`,
+  "limit: 2",
+  "state: running",
+  "rows:",
+  "  - P1 | 0001 | Alpha | running",
+  "  - P2 | 0003 | Gamma | planned",
+  "  - P3 | 0004 | Delta | running",
+  "  - P5 | - | Epsilon | planned",
+  "---",
+  "",
+  "# Demo",
+  "",
+].join("\n");
+
+/** 0001 and 0004 started, 0003 Planned (all rows of pm/demo), 0005 started in no programme. */
+function programme() {
+  const w = world();
+  for (const [n, s] of [["0003", "Planned"], ["0004", "In Progress"], ["0005", "In Progress"]] as const) {
+    put(w.root, `braids/${n}-b${n}/brief.md`, brief(n, s));
+  }
+  git(w.root, "add", "-A");
+  git(w.root, "commit", "-q", "-m", "more braids");
+  const pm = join(dirname(w.root), "pm-demo");
+  git(w.root, "worktree", "add", "-q", "-b", "pm/demo", pm, "origin/main");
+  put(pm, "pm/demo.md", PLAN);
+  git(pm, "add", "-A");
+  git(pm, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(pm, "push", "-q", "-u", "origin", "pm/demo");
+  const opts = { gh: w.opts.gh, now: () => NOW, env: {} };
+  const queueOf = (): string[] => Plan.parsePlan(w.show("pm/demo", "pm/demo.md"), "pm/demo.md").queue.map((e: any) => (e.row === undefined ? e.braid : `${e.row}:${e.braid ?? "-"}`));
+  const commits = (): number => Number(git(w.root, "--git-dir", w.remote, "rev-list", "--count", "pm/demo").trim());
+  const sends: { thread: string; input: string }[] = [];
+  const run = async (_root: string, args: string[], input?: string) => {
+    if (args[1] === "send") {
+      sends.push({ thread: args[2] ?? "", input: input ?? args[3] ?? "" });
+      return { status: 0, stdout: "{}", stderr: "" };
+    }
+    return { status: 1, stdout: "", stderr: "unexpected" };
+  };
+  return { w, opts, queueOf, commits, sends, run };
+}
+
+const co = (n: string) => ({ id: `co-${n}`, link: null, provider: "claude", model: null });
+const snapshot = () => ({
+  status: { state: "ok" },
+  coordinators: new Map(),
+  idleCoordinators: new Map(["0001", "0003", "0004", "0005"].map((n) => [n, co(n)])),
+  threads: new Map(),
+  idle: new Map(),
+  states: new Map(),
+  links: new Map(),
+});
+const boardData = async () => ({ braids: [], programmes: [{ slug: "demo", thread: PM, link: null, section: "working", braids: ["0001", "0003", "0004"] }] });
+const hold = (root: string, ...braids: string[]) => {
+  for (const b of braids) {
+    Holds.holdBraid(root, b, { words: "w", who: "user", waitsFor: null, thread: "", at: NOW });
+  }
+};
+const goAct = (p: ReturnType<typeof programme>, body: object) => Holding.goAction(p.w.root, p.run, () => snapshot(), () => NOW, p.w.opts.gh)(body, boardData);
+const textTo = (p: ReturnType<typeof programme>, thread: string): string => p.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
+
+test("Go of a braid held in the line keeps its place: no line commit, the coordinator and the PM told where it is", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  hold(p.w.root, "0004");
+  const before = p.commits();
+  const out = await goAct(p, { braid: "0004" });
+  assert.deepEqual([p.queueOf(), p.commits()], [["0003", "0004"], before]);
+  assert.equal(textTo(p, "co-0004"), "Go from the user: braid 0004's hold is released. It is back in the queue of pm/demo at place 2. Start nothing; the PM's continue resumes you.");
+  assert.match(textTo(p, PM), /braid 0004 is released from the hold; the board has told their threads\. The queue of pm\/demo: 0004 keeps place 2\. Go on with them in your order\./);
+  assert.equal(out.text, "0004 is back in the queue at place 2");
+});
+
+test("Go of a braid held from Working puts it at the front, one commit; a braid in no programme gets today's Go", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  hold(p.w.root, "0001", "0005");
+  const before = p.commits();
+  await goAct(p, { braid: "0001" });
+  assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0003"], 1]);
+  assert.equal(textTo(p, "co-0001"), "Go from the user: braid 0001's hold is released. It is back in the queue of pm/demo at place 1. Start nothing; the PM's continue resumes you.");
+  assert.match(textTo(p, PM), /The queue of pm\/demo changed: 0001 is at place 1\./);
+  await goAct(p, { braid: "0005" });
+  assert.equal(textTo(p, "co-0005"), "Go from the user: braid 0005's hold is released. Go on where you left off.");
+});
+
+test("a programme's Go and Hold all's Go: started braids not in the line go to the front in one commit, a Planned one not in the line stays out", async () => {
+  const p = programme();
+  Holds.holdProgramme(p.w.root, "demo", ["0001", "0003", "0004"], { words: "w", who: "user", waitsFor: null, thread: "", at: NOW });
+  const before = p.commits();
+  await goAct(p, { programme: "demo" });
+  assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0004"], 1], "0003 is not started: it stays out");
+  assert.match(textTo(p, PM), /The queue of pm\/demo changed: 0001 is at place 1, 0004 is at place 2\./);
+
+  Q.unqueueCommand(p.w.root, ["4"], p.opts);
+  Holds.holdAll(p.w.root, ["0001", "0004"], { words: "w", who: "user", waitsFor: null, thread: "", at: NOW });
+  p.sends.length = 0;
+  const said = await goAct(p, { all: true });
+  assert.deepEqual(p.queueOf(), ["0004", "0001"], "0001 keeps its place, 0004 goes to the front");
+  assert.equal(said.text, "0001 is back in the queue at place 2 · 0004 is back in the queue at place 1");
+});
+
+test("braid release says where the braid is, by the same path as the board's Go", async () => {
+  const p = programme();
+  hold(p.w.root, "0001");
+  const out = await Pauses.releaseCommand(p.w.root, ["1"], { t3: p.run, gh: p.w.opts.gh, now: NOW });
+  assert.match(out, /\n0001 is back in the queue at place 1\n/);
+  assert.deepEqual(p.queueOf(), ["0001"]);
+});
+
+test("Back to the queue puts a Working braid at the end of the line through braid queue; a row id can be unqueued", async () => {
+  const p = programme();
+  const a = Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh });
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  const out = await a["requeue"]({ project: "x", id: "0001" });
+  assert.equal(out.text, "0001 goes back to the queue after this step, at place 2 · its coordinator is told");
+  assert.deepEqual(p.queueOf(), ["0003", "0001"]);
+  await assert.rejects(() => a["requeue"]({ project: "x", id: "0005" }), /no programme runs 0005/);
+  Q.queueCommand(p.w.root, ["P5"], p.opts);
+  await a["unqueue"]({ project: "x", id: "P5" });
+  assert.deepEqual(p.queueOf(), ["0003", "0001"]);
+});
+
+/** The board's read as the waker sees it, `status` the card's stored one. */
+const seen = async (p: ReturnType<typeof programme>) => ({
+  root: p.w.root,
+  good: {
+    board: { braids: ["0001", "0003", "0004"].map((n) => ({ id: n, status: n === "0003" ? "Planned" : "Working", done: 0 })), programmes: [] },
+    sig: { plans: await Plans.readPlans(p.w.root), waits: Rec.loadRequests(p.w.root) },
+    t3: snapshot(),
+  },
+});
+
+test("the coordinator of a started braid put back by the user gets one message; its own move, the PM's, a Go's, a Planned braid and a refresh send none", async () => {
+  const p = programme();
+  const waker = Wake.lineCoordinatorWaker(p.run);
+  const tick = async () => waker(await seen(p), NOW, () => {});
+  await tick();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Q.queueCommand(p.w.root, ["1"], p.opts);
+  await tick();
+  assert.deepEqual(p.sends.map((s) => s.thread), ["co-0001"], "0003 is not started");
+  assert.equal(p.sends[0]?.input, "Queue: braid 0001 was put back in the queue of pm/demo (place 2). Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.");
+  await tick();
+  assert.equal(p.sends.length, 1, "once per joining");
+
+  // Its own coordinator's wait.
+  W.waitForCommand(p.w.root, ["4", "--for", "pm"], p.opts);
+  await tick();
+  Q.unqueueCommand(p.w.root, ["4"], p.opts);
+  await tick();
+  // The PM's own move.
+  Q.queueCommand(p.w.root, ["4"], { ...p.opts, env: { T3CODE_THREAD_ID: PM } });
+  await tick();
+  Q.unqueueCommand(p.w.root, ["4"], p.opts);
+  await tick();
+  // A Go.
+  hold(p.w.root, "0004");
+  await goAct(p, { braid: "0004" });
+  p.sends.length = 0;
+  await tick();
+  assert.equal(p.sends.length, 0);
+  // And a user's own again, between two other changes.
+  Q.unqueueCommand(p.w.root, ["4"], p.opts);
+  await tick();
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  Q.queueCommand(p.w.root, ["--order", "4,3,1"], p.opts);
+  await tick();
+  assert.deepEqual(p.sends.map((s) => s.thread), ["co-0004"]);
+});
+
+test("a row with no braid is a card of its own at its place; the board's order moves it, and writes a braid waiting outside the line into the line", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Q.queueCommand(p.w.root, ["P5"], p.opts);
+  const clock = signals.brokeClock({}, NOW);
+  const sig = { now: NOW, requests: new Map(), open: [], waits: [], pauses: new Map(), alarm: clock.alarm, plans: await Plans.readPlans(p.w.root) };
+  const board = model.toBoard("r", [], { status: { state: "ok" }, prs: new Map() }, snapshot(), sig);
+  assert.deepEqual(board.queueRows, [{ row: "P5", title: "Epsilon", braid: null, programme: "demo", place: 2, of: 2 }]);
+
+  // 0001 and 0004 wait for the PM's go in records from before 0171.
+  for (const n of ["0001", "0004"]) {
+    Rec.openRequest(p.w.root, { id: n, kind: "question", text: "the PM's go", at: NOW.toISOString(), thread: `co-${n}`, to: "self", doneWhen: Rec.QUEUE_OPEN, queue: { for: "pm", until: null } });
+  }
+  const a = Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh });
+  // The cards as the board shows them: 0003, P5, then 0001 and 0004 outside the line; 0001 dragged to place 2.
+  await a["order"]({ project: "demo", order: ["0003", "0001", "P5", "0004"] });
+  assert.deepEqual(p.queueOf(), ["0003", "0001", "P5:-"], "0004 stays outside, where it shows");
+  // The other one moved up among the outside braids is written too: it must not jump back.
+  await a["order"]({ project: "demo", order: ["0004", "0003", "0001", "P5"] });
+  assert.deepEqual(p.queueOf(), ["0004", "0003", "0001", "P5:-"]);
+});
+
+test("the CLI's --order still leaves a braid outside the line out", () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Rec.openRequest(p.w.root, { id: "0001", kind: "question", text: "the PM's go", at: NOW.toISOString(), thread: "co-0001", to: "self", doneWhen: Rec.QUEUE_OPEN, queue: { for: "pm", until: null } });
+  Q.queueCommand(p.w.root, ["--order", "1,3"], p.opts);
+  assert.deepEqual(p.queueOf(), ["0003"]);
+});

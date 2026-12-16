@@ -43,19 +43,19 @@ Expected size: about 400 lines in 8 files, plus the mockups.
 
 ## Completion
 
-- [ ] The user approved the mockups, and the board built matches them
+- [x] The user approved the mockups, and the board built matches them
   Proof: the approval recorded in the log (request handle and the user's words); screenshots of the built board on the same test data in `run/`.
-- [ ] A queued row with no braid shows as "P<n> · not planned yet" in its place, and moves and unqueues like a braid card
+- [x] A queued row with no braid shows as "P<n> · not planned yet" in its place, and moves and unqueues like a braid card
   Proof: a board test on test data with a row item; the built board's screenshot in `run/`.
-- [ ] "Back to the queue" on a Working card puts the braid in the line through `queueCommand`, and its coordinator gets one message; a coordinator's or PM's own move sends none
+- [x] "Back to the queue" on a Working card puts the braid in the line through `queueCommand`, and its coordinator gets one message; a coordinator's or PM's own move sends none
   Proof: tests on `laneMoveActions` and the board's line-change handler with a fake T3: one send for the user's move, none for the marked commits, none on the next refresh.
-- [ ] Go returns a held braid to its old place in the line, or to the front if it had none, with Go texts that say so; a braid in no programme gets today's Go
+- [x] Go returns a held braid to its old place in the line, or to the front if it had none, with Go texts that say so; a braid in no programme gets today's Go
   Proof: tests for held from Queued (place kept), held from Working (front, one commit), a programme Go of both, Hold all's Go, and a braid with no programme; each fails before the change.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan

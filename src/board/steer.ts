@@ -126,11 +126,38 @@ export function goText(t: Pick<PauseTarget, "kind" | "item">, braid: string, who
   return t.kind === "coordinator" ? `${head} Go on where you left off.` : `${head} Continue ${t.item} from your checkpoint.`;
 }
 
+/** A braid's place in its programme's line after a Go (0171, `placeForGo`): `place` null when the Go could not put it back. */
+export interface GoLine {
+  readonly braid: string;
+  readonly slug: string;
+  readonly place: number | null;
+  readonly moved: boolean;
+}
+
+/** The coordinator's go text for a braid that is back in its programme's line: it starts nothing until the PM's continue (0171). */
+export function goLineText(braid: string, line: GoLine, who: string | undefined): string {
+  const at = line.place === null ? `It could not be put back in the queue of pm/${line.slug}; the PM will place it.` : `It is back in the queue of pm/${line.slug} at place ${line.place}.`;
+  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. ${at} Start nothing; the PM's continue resumes you.`;
+}
+
+/** What the PM's go text says of the line: the braids the Go moved (the line changed), those that keep their place, those it could not place. */
+function lineNote(lines: readonly GoLine[]): string {
+  return [...new Set(lines.map((l) => l.slug))]
+    .map((slug) => {
+      const mine = lines.filter((l) => l.slug === slug);
+      const moved = mine.filter((l) => l.moved && l.place !== null).map((l) => `${l.braid} is at place ${l.place}`);
+      const kept = mine.filter((l) => !l.moved && l.place !== null).map((l) => `${l.braid} keeps place ${l.place}`);
+      const lost = mine.filter((l) => l.place === null).map((l) => `${l.braid} could not be put in it`);
+      return ` The queue of pm/${slug}${moved.length > 0 ? " changed" : ""}: ${[...moved, ...kept, ...lost].join(", ")}.`;
+    })
+    .join("");
+}
+
 /** The PM's one Go text for its braids released at once (and the programme). It needs no reply. */
-export function pmGoText(braids: readonly string[], programme: string | null, who: string | undefined, limited: readonly { readonly braid: string; readonly provider: string }[] = []): string {
+export function pmGoText(braids: readonly string[], programme: string | null, who: string | undefined, limited: readonly { readonly braid: string; readonly provider: string }[] = [], lines: readonly GoLine[] = []): string {
   const what = `${programme === null ? "" : `programme ${programme} and `}braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")}`;
   const stays = limited.map((l) => ` ${l.braid} stays paused for ${l.provider} until its resume.`).join("");
-  return `${GO_HEAD}${fromWho(who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} released from the hold; the board has told their threads.${stays} Go on with them in your order. No reply is needed.`;
+  return `${GO_HEAD}${fromWho(who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} released from the hold; the board has told their threads.${stays}${lineNote(lines)} Go on with them in your order. No reply is needed.`;
 }
 
 /**

@@ -299,7 +299,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
     return "no hold made by Hold all; nothing changed\n";
   }
   const byPlan = planHeldOf(readablePauses(root), readPlansSync(root), options.now ?? new Date(), releasedIn(root));
-  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, stays, byPlan);
+  const out = await sendGo(run, root, gone, null, t3.status.state === "ok" ? t3 : undefined, null, null, stays, byPlan, options.gh);
   const free = out.braids.filter((b) => !out.stillHeld.includes(b));
   const planned = out.braids.filter((b) => byPlan.has(b));
   const lines = [
@@ -307,6 +307,7 @@ export async function resumeAllHoldsCommand(root: string, args: readonly string[
     ...(planned.length === 0 ? [] : [`stays held by its plan, nothing sent: ${planned.join(", ")}`]),
     ...(stays.length === 0 ? [] : [`stays held by another hold: ${stays.join(", ")}`]),
     `sent the go text to ${out.told.length} thread${out.told.length === 1 ? "" : "s"}`,
+    ...(out.text === undefined ? [] : [out.text]),
     ...unreachedLines(out),
     ...gone.flatMap((p) => (p.limit?.provider == null ? [] : [`${p.braid} stays paused for ${p.limit.provider} until its resume`])),
   ];
@@ -401,8 +402,9 @@ export async function resumeHoldCommand(root: string, args: readonly string[], o
   const run = options.t3 ?? runT3;
   const t3 = await readT3(root, { run });
   const byPlan = planHeldOf(readablePauses(root), readPlansSync(root), options.now ?? new Date(), releasedIn(root));
-  const sent = await sendGo(run, root, out.released, out.programme, t3.status.state === "ok" ? t3 : undefined, null, out.pm, [], byPlan);
+  const sent = await sendGo(run, root, out.released, out.programme, t3.status.state === "ok" ? t3 : undefined, null, out.pm, [], byPlan, options.gh);
   const lines = [
+    ...(sent.text === undefined ? [] : [sent.text]),
     `sent the go text to ${sent.told.length} thread${sent.told.length === 1 ? "" : "s"}`,
     ...(sent.stillHeld.length === 0 ? [] : [`still held, nothing sent for: ${sent.stillHeld.join(", ")}`]),
     ...unreachedLines(sent),
