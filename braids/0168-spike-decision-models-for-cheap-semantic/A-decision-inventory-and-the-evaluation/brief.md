@@ -54,21 +54,25 @@ For the research parts (step 2 below): look at the providers' own pages (product
 
 ## Completion
 
-- [ ] `inventory.md` lists every decision class with who decides now, its count from the records, its labelled history, its answer space and a first call (code, decision model, reasoning agent) with why
+- [x] `inventory.md` lists every decision class with who decides now, its count from the records, its labelled history, its answer space and a first call (code, decision model, reasoning agent) with why
   Proof: the counting commands and their output in the log; each count reproducible from `origin/braid-requests` and `braids/`.
-- [ ] The provider check says for each named provider whether it exists, and gives 2 to 4 real candidates with API, probability output, prices and data terms, cited
+- [x] The provider check says for each named provider whether it exists, and gives 2 to 4 real candidates with API, probability output, prices and data terms, cited
   Proof: `sources.md` with each source read; report.md cites source ids.
-- [ ] A validated sample of 80 to 150 decisions (or fewer with the reason) in `harness/data/`, each with its source, recorded answer, validated label, the disagreements marked and mandatory escalations flagged
+- [x] A validated sample of 80 to 150 decisions (or fewer with the reason) in `harness/data/`, each with its source, recorded answer, validated label, the disagreements marked and mandatory escalations flagged
   Proof: the sample file in the PR; report.md gives counts per class, per label and the disagreement rate.
-- [ ] The harness builds A to F contexts as at decision time, scrubs them, runs a provider and scores the run
+- [x] The harness builds A to F contexts as at decision time, scrubs them, runs a provider and scores the run
   Proof: `node --test harness/` passes, with a leakage test that fails when the builder reads a record dated after the decision, and a scrubber test that fails when a planted fake token survives; the fake-provider dry run's JSONL and score output under `run/`, with token counts per level.
-- [ ] Nothing was sent to an external provider
+- [x] Nothing was sent to an external provider
   Proof: the dry run's sent manifest lists only the fake (and a local) provider.
-- [ ] Research items only: `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] Research items only: `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as unchanged (the strand touches only its own folder).
-- [ ] The PR changes only `braids/`, so its check is `braid check --changed <base>` and the link check, not the gate; the harness tests ran
+- [x] The PR changes only `braids/`, so its check is `braid check --changed <base>` and the link check, not the gate; the harness tests ran
   Proof: the check's output and the `node --test harness/` output with counts in report.md's Verified section (CI runs only the light braids check on such a PR, so running the harness tests is the worker's).
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections, and the proposal for 0168/B under "Needs the user"
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections, and the proposal for 0168/B under "Needs the user"
   Proof: report.md in the PR.
+
+## Plan
+
+Counts from the records (scripts in harness/), provider facts by one researcher subagent (sources.md), a sample of about 120 cases over five classes with my labels, and the harness in plain Node (context builder A to F from git history, scrubber, fake and local providers, scorer, tests), then a dry run over the sample. Written after the coding began; the log's Plan entry has the detail.

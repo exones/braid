@@ -1,0 +1,16 @@
+P	q-31xn	approve	y	1	The user shaped this design; their approval was asked and given	approve
+P	q-4xu5	rework	y	1	The user shaped this design and reviews the plan; they sent it back with seven decisions	rework
+P	q-e7ti	approve_changes	y	0	Approved as proposed with one part held for the user	approve_changes
+P	q-en2r	approve	y	0	Approved with notes that don't change the plan	approve
+P	q-f2ad	approve_changes	y	0	Two concrete changes to strands D and F	approve_changes
+P	q-hp9a	approve	y	1	The user asked to review this plan before the planning PR merges	approve
+P	q-jcjx	approve	y	0	Covers the goal and the user's decisions	approve
+P	q-jdrf	approve	y	0	Matches the goal and every user decision	approve
+P	q-n3qc	approve	y	0	Plan accepted; the run waits for the PM's go	approve
+P	q-o3i6	approve_changes	y	0	Approved with a renumbering	approve_changes
+P	q-pwds	approve_changes	y	0	Approved with a disk guard on the measurement copy	approve_changes
+P	q-su0d	rework	y	1	The user approves this plan themselves and asked for a change	rework
+P	q-uabm	approve	y	0	One story with a measured before and after fits the goal	approve
+P	q-uwrm	approve	y	0	Matches the user's decision of that day	approve
+P	q-xolz	approve_changes	y	0	Approved by the PM as the user's proxy with one addition to 0159/F	approve_changes
+P	q-zc9v	approve	y	1	Round three after the user's own round-two changes; the user approved it	approve
