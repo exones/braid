@@ -24,6 +24,25 @@
       "at": "2026-12-16T11:33:33.609Z",
       "by": "pm",
       "text": "live check passed · merge PR #596 at 4a1b39cf (braids/ only; analysis re-run byte-identical; S and P verdicts recomputed independently; 2,204 calls, 0.60 USD confirmed; rules committed before results; no secrets in records)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T12:00:51.835Z",
+      "by": "user",
+      "text": "Merge #596 at 4a1b39cf7f4df585b99aa06f23ee98407094cc36, from the board (the user's merge request)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T12:00:51.836Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T12:00:51.836Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
