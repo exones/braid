@@ -15,12 +15,12 @@ The full table, with evidence and run files per class: [0168/B's report](B-conte
 - **Calls:** 2,204, all to Gemini, 0.60 USD of the user's 10 USD cap. Each call is in a sent manifest under `B-context-ablation-and-the-recommendation/run/`, the one refused call included.
 - **What was sent:** scrubbed records only. No secret left the machine.
 
-The labels are 0168/A's worker's, not a human's. The user confirmed 15 representative cases and the 2 disagreements (tall-helmet-8nt5).
+The labels are 0168/A's worker's, not a human's. The user confirmed 15 representative cases, the 2 disagreements among them (tall-helmet-8nt5).
 
 No box is left open.
 
 Decisions: the user's answers: plan approved by the PM with binding notes (happy-forest-r5nk); providers and cap, A. both providers, 10 USD (warm-kitten-ohq1); labels as listed (tall-helmet-8nt5); Gemini only, no comparison (muddy-robot-o1i4); key given in the worker's secret card (tiny-robot-zwcw, busy-violin-qxzm). Own: 0168/A labels by rule from the record with the worker's validated label beside it, and a local naive-Bayes baseline instead of installing a local LLM; 0168/B narrows the plan to one provider before any data (`braid decisions 0168`).
-For later items: leftovers 2026-12-16-6xr4 (pre-registered "code gate, then model" spike, with this spike's limits), 2026-12-16-lutd (the mandatory "must reach the user" gate and the six code classes, for 0094), 2026-12-16-i3pr (per-option descriptions and a "cheap to reverse" field in request records).
+For later items: leftovers 2026-12-16-o43n (pre-registered follow-up spike: stop case "model, then a key-based gate", option pick "code gate, then model", with this spike's limits; it replaces 2026-12-16-6xr4), 2026-12-16-lutd (the mandatory "must reach the user" gate and the six code classes, for 0094), 2026-12-16-i3pr (per-option descriptions and a "cheap to reverse" field in request records), 2026-12-16-4p9m (record whether two braids actually conflicted, for class 10).
 Needs the user: none.
 
 ## Impact
@@ -28,14 +28,14 @@ Needs the user: none.
 - components: none in the product; the experimental harness lives only in 0168/A's folder (not in `package.json` or `dist/`).
 - data: 2,204 calls of scrubbed braid records (requests, briefs, logs, reports) to Gemini Decisions, paid tier, under the user's answer yellow-lemon-jdfg; listed per call in 0168/B's sent manifests. Nothing else left the machine.
 - docs: none; what the user decides from this report goes to `docs/decisions.md` and `docs/roadmap.md` in a later braid.
-- follow-ups: code candidates to 0094's owner (leftover 2026-12-16-lutd); the follow-up spike stays a proposal (leftover 2026-12-16-6xr4).
+- follow-ups: code candidates to 0094's owner (leftover 2026-12-16-lutd); the follow-up spike stays a proposal (leftover 2026-12-16-o43n); class 10 data (leftover 2026-12-16-4p9m).
 
 ## Verified
 
 - Every inventoried class has a verdict: 0168/B report "Verdict per decision class" lists all 13 classes of 0168/A's `inventory.md`, each citing `run/summary.md`; re-run of `run/analyze.mjs` reproduces it (review https://github.com/exones/braid/pull/595#issuecomment-7768879097).
 - Every external call in a sent manifest, Gemini only: `B-context-ablation-and-the-recommendation/run/sent-totals.txt` (2,204 entries), `run/smoke-1-failed/sent-manifest.json` for the refused call; the reviewers checked every entry names only gemini-decisions.
 - No secret left: the scrubber's planted-secrets test passes and fails on a known bad case (0168/A report, Verified); harness tests 22/22 (`node --test` in 0168/A's `harness/`, 2026-12-16, at the braid branch tip).
-- No product behaviour changed: `git diff --name-only origin/main...HEAD` on the braid branch lists only `braids/` paths (77 files).
+- No product behaviour changed: `git diff --name-only origin/main...HEAD` on the braid branch lists only `braids/` paths (78 files).
 - Noise: A/A spread 0 over three passes (`run/identical.txt`: 4 of 1,464 pairs differ, by at most 6.7e-9).
 
 ## Assumed or not checked
