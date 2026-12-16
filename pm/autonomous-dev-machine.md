@@ -82,7 +82,7 @@ rows:
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
-  - P72 | - | Sweep: the open leftovers | backlog
+  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | planned
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -846,3 +846,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: PM live check of 0168 final PR #596 at 4a1b39cf passed (braids/ only; harness 22/22; analyze.mjs re-run byte-identical; S and P verdicts recomputed independently; 2,204 calls / 0.6003 USD; rules committed before results; no secrets). Caveat: analyze.mjs written after the data. curly-button-7wa5 forwarded for the user's merge. main CI on a8366f7 green.
 - 2026-12-16: the user: "Lazy spoon A" (lazy-spoon-dbr2): plan a sweep now, run it after the weekly reset. Row P72 (Sweep: the open leftovers) added; its coordinator launched to plan (thread mcp:acfaf253-5d6c-4315-b870-347e43a61f3b); it stays Planned until the user queues it.
 - 2026-12-16: the user merged via the board (curly-button-7wa5): #596 merged at 4a1b39cf (669059a9 on main). P71 · 0168 Done; answer 'not now', follow-up spike stays leftover o43n. No install needed (braids/ only).
+- 2026-12-16: P72 is 0170 (Inbox sweep: close, route and fix the open leftovers), coordinator mcp:acfaf253-5d6c-4315-b870-347e43a61f3b. PM approved its plan (silver-guitar-l257 A): 0170/A triage (every leftover: closed-fixed with evidence, closed-obsolete, routed to 0094/0098/0097/0099/0036/0092, fix, or propose), B clean, C CLI and records, D board, E tests, F docs; because closing/routing is reversible and strands are bounded. Stays Planned until the user queues it.
