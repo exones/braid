@@ -1,0 +1,25 @@
+{
+  "code": "q-k5fn",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "'Back to the queue': finish the running step first, or stop now like a hold?",
+  "context": "Project braid, programme autonomous-dev-machine, new story P73. The user agreed to a new move 'back to the queue' for a started braid: it leaves Working, frees its slot and goes into the queue line with its progress kept. Question: what happens to an agent of it already running? Example: 0054's worker is mid-way through strand 0054/B, two hours in. Finish the step: the worker completes 0054/B to its PR (CI and review run), then nothing new starts and 0054 goes in the line; the slot frees when the worker ends. Stop now: the worker is stopped like a hold (work so far stays on its branch, uncommitted work may be lost), the slot frees at once; when 0054's turn comes, 0054/B restarts. Unblocks: P73's plan.",
+  "options": [
+    "A: finish the current step (PM recommends)",
+    "B: stop now",
+    "C: ask each time"
+  ],
+  "words": "humble chair",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T14:40:54.085Z",
+      "by": "pm"
+    }
+  ]
+}
