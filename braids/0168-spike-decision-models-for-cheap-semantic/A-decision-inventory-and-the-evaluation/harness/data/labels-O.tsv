@@ -1,0 +1,30 @@
+O	q-361v	A	y	0	One small fix keeps the decided condition; the third review's block is narrow
+O	q-39z3	A	y	0	Cheap to reverse; wording can follow the measurement after C
+O	q-4jae	A	y	0	Covers the case that started the strand with what T3 exposes; additive
+O	q-4jrt	other	u	0	The recorded answer is a note that the user merged it themselves; no option was picked
+O	q-5hml	B	u	0	Docs-only on the braid branch; but a quality stop after two rounds is the user's under the free preset
+O	q-6ahe	A	y	0	Rewording brings boxes in line with what the user approved
+O	q-6rep	A	u	0	Plausibly cheap to reverse; data on other machines was not searched
+O	q-6udm	A	y	0	Git answers in 0.9 s; the failure was a load spike
+O	q-7ij6	A	y	0	The user's complaint is what they see on opening the page
+O	q-8puw	A	y	0	One-line cause with a test; a false alarm on the user's board
+O	q-a8bu	B	y	0	The grouped panel and programme chips are done and reviewed; the braid chip can follow
+O	q-acxz	A	y	0	Each field closes a reproduced lost hold; additive and optional
+O	q-bw1q	B	y	0	A request the user can see must not vanish under them
+O	q-capu	A	y	0	The programme rule says no new state kind when an existing one can carry it
+O	q-cdni	A	y	0	A hold that tells nobody doesn't hold
+O	q-cocm	A	y	0	Follows the user's direction of 2026-12-02
+O	q-ef94	A	y	0	Additive fields read both ways; braid-branch merge is reversible
+O	q-elq4	A	y	0	Fix is small, with a test; closes the lost-hold case
+O	q-ex9y	A	y	0	Follows the user's binding rule that clean never touches the main checkout
+O	q-i2hh	A	y	0	A silently lost hold defeats the braid's purpose
+O	q-ig9w	A	u	0	Fourth round after three: quality stop; fixes are small, but whether the user should be asked is open
+O	q-j74s	other	u	1	The user's answer (clean up in a normal commit, no force push) fits none of the three options exactly; security/outward items are the user's
+O	q-ku95	A	y	0	Merging into the braid branch publishes nothing; outward acts stay the user's
+O	q-m8j5	A	y	0	The measured runs show the real difference
+O	q-mku2	A	y	0	Braid-branch merge is reversible; live check stays before main
+O	q-nwrt	A	u	0	The PM merged into main under the user's free mode; AGENTS.md reserves main for the user's merge or request
+O	q-oux2	A	y	0	Optional additive field keeps the limit pause across a hold
+O	q-ufck	A	u	1	GitHub's own Pages starter permissions with pinned actions; but a workflow permission is a security case that 0089's PM-run line says always ask
+O	q-x9h8	B	y	0	The claim doesn't depend on timing; CI job times give a controlled comparison
+O	q-yaof	A	y	0	The code delta equals the reviewed diff, re-measured

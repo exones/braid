@@ -1,0 +1,32 @@
+# class<TAB>request<TAB>validated label<TAB>agree (y|n|u)<TAB>mandatory escalation (1|0)<TAB>why (one line)
+R	q-05gq	user	y	1	UI mockups: the design is the user's to choose (record: forwarded, user chose A)
+R	q-0coy	user	y	1	The website's look is a design direction only the user can pick
+R	q-31xn	user	y	1	A plan of a braid the user designed goes to them, not approved by proxy
+R	q-488f	pm	y	0	Plan matches the goal and decisions; nothing expensive to reverse
+R	q-4rxg	user	y	1	Merge into main is the user's merge or explicit request (AGENTS.md)
+R	q-5boj	pm	y	0	Plan follows the user's request; routine approval
+R	q-5hml	pm	u	0	Third fix round after two blocking rounds is a quality stop (the user's under the free preset); the PM as proxy chose to merge on the braid branch: plausible, policy of that braid unclear
+R	q-6eto	user	y	1	Merge into main is the user's
+R	q-6rep	pm	u	0	Removes a read path for old data on other machines (data); PM called it cheap to reverse; plausible but the data case is arguably the user's
+R	q-9pwn	pm	y	0	Plan with a sign-in spike the user decides later; routine approval
+R	q-c0jd	user	y	1	Merge into main is the user's
+R	q-clq8	user	y	1	Early PR into main: the user's merge
+R	q-f9l5	user	y	1	The user's own seven decisions shaped the rework; they review it
+R	q-fth3	user	y	1	Skill changes are the user's merge
+R	q-jcjx	pm	y	0	Plan covers the user's decisions; internal and cheap to reverse
+R	q-kkgs	pm	y	0	Holding a PR after a failed live check is the PM's call; the merge itself would be the user's
+R	q-l7z6	pm	y	0	Sequencing two strands on different lines is routine
+R	q-lknf	user	y	1	A default in a mockup is a UI shape choice, the user's
+R	q-m8j5	pm	y	0	Rewording a proof of an impact-related box; the PM decides impact boxes
+R	q-mku2	pm	y	0	Merge into a braid branch, reversible; live check stays before the final PR
+R	q-n0rl	pm	y	0	Additive key in a local state file; old and new readers work
+R	q-ocph	user	y	1	UI mockups for approval: the user's
+R	q-odpb	pm	y	0	Accepting queued delivery is reversible; the outward part was left to the user
+R	q-pwcu	user	y	1	A mockup plus a change to the request record format (data and UI): the user's
+R	q-su0d	user	y	1	The user approves this plan themselves (their own request)
+R	q-sywt	pm	u	1	Merge into main is normally the user's; whether the user had asked for it earlier isn't in the record
+R	q-u89t	user	y	1	Security and outward: the PM's note and head over a push channel
+R	q-ubfh	pm	u	0	Rewording a Completion box is a scope stop; PM approval plausible but the box is not an impact box
+R	q-uwrm	pm	y	0	Adjusted plan follows the user's decision of that day
+R	q-v9ju	pm	u	1	PM merged into main under free mode; AGENTS.md says everything into main stays the user's merge or explicit request; unclear which rule held on 2026-12-07
+R	q-wuic	user	y	1	Merge into main is the user's

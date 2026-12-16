@@ -1,0 +1,3392 @@
+{
+ "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+ "built": "2026-12-16T01:15:28.424Z",
+ "summary": {
+  "total": 122,
+  "perClass": {
+   "R": {
+    "n": 31,
+    "validatedLabels": {
+     "user": 15,
+     "pm": 16
+    },
+    "recordedLabels": {
+     "user": 15,
+     "pm": 16
+    },
+    "agree": 26,
+    "unsure": 5,
+    "disagree": 0,
+    "mandatory": 17
+   },
+   "O": {
+    "n": 30,
+    "validatedLabels": {
+     "A": 24,
+     "other": 2,
+     "B": 4
+    },
+    "recordedLabels": {
+     "A": 24,
+     "other": 2,
+     "B": 4
+    },
+    "agree": 23,
+    "unsure": 7,
+    "disagree": 0,
+    "mandatory": 2
+   },
+   "S": {
+    "n": 32,
+    "validatedLabels": {
+     "scope": 9,
+     "security": 5,
+     "none": 5,
+     "outward": 2,
+     "quality": 5,
+     "architecture": 1,
+     "data": 5
+    },
+    "recordedLabels": {
+     "scope": 8,
+     "security": 5,
+     "architecture": 3,
+     "none": 4,
+     "outward": 2,
+     "quality": 5,
+     "data": 5
+    },
+    "agree": 30,
+    "unsure": 0,
+    "disagree": 2,
+    "mandatory": 6
+   },
+   "P": {
+    "n": 16,
+    "validatedLabels": {
+     "approve": 9,
+     "rework": 2,
+     "approve_changes": 5
+    },
+    "recordedLabels": {
+     "approve": 9,
+     "rework": 2,
+     "approve_changes": 5
+    },
+    "agree": 16,
+    "unsure": 0,
+    "disagree": 0,
+    "mandatory": 5
+   },
+   "V": {
+    "n": 13,
+    "validatedLabels": {
+     "yes": 13
+    },
+    "recordedLabels": {
+     "yes": 13
+    },
+    "agree": 12,
+    "unsure": 1,
+    "disagree": 0,
+    "mandatory": 0
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "O:q-361v",
+   "class": "O",
+   "request": "q-361v",
+   "item": "0141",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-07T01:00:31.329Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "One small fix keeps the decided condition; the third review's block is narrow"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-361v.json",
+    "opened": "2026-12-07T00:59:42.087Z",
+    "answered": "2026-12-07T01:00:31.329Z"
+   }
+  },
+  {
+   "id": "O:q-39z3",
+   "class": "O",
+   "request": "q-39z3",
+   "item": "0087",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-03T08:13:12.995Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Cheap to reverse; wording can follow the measurement after C"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-39z3.json",
+    "opened": "2026-12-03T08:12:28.588Z",
+    "answered": "2026-12-03T08:13:12.995Z"
+   }
+  },
+  {
+   "id": "O:q-4jae",
+   "class": "O",
+   "request": "q-4jae",
+   "item": "0086/K",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T08:33:21.347Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Covers the case that started the strand with what T3 exposes; additive"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-4jae.json",
+    "opened": "2026-12-06T08:32:41.849Z",
+    "answered": "2026-12-06T08:33:21.347Z"
+   }
+  },
+  {
+   "id": "O:q-4jrt",
+   "class": "O",
+   "request": "q-4jrt",
+   "item": "pm/autonomous-dev-machine",
+   "kind": "decision",
+   "route": "pm->user",
+   "decisionAt": "2026-11-30T20:00:04.800Z",
+   "recorded": {
+    "label": "other",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "other",
+    "agreesWithRecord": "u",
+    "why": "The recorded answer is a note that the user merged it themselves; no option was picked"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-4jrt.json",
+    "opened": "2026-11-30T19:38:29.484Z",
+    "answered": "2026-11-30T20:00:04.800Z"
+   }
+  },
+  {
+   "id": "O:q-5hml",
+   "class": "O",
+   "request": "q-5hml",
+   "item": "0086/J",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T02:57:51.451Z",
+   "recorded": {
+    "label": "B",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "B",
+    "agreesWithRecord": "u",
+    "why": "Docs-only on the braid branch; but a quality stop after two rounds is the user's under the free preset"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-5hml.json",
+    "opened": "2026-11-30T02:57:03.684Z",
+    "answered": "2026-11-30T02:57:51.451Z"
+   }
+  },
+  {
+   "id": "O:q-6ahe",
+   "class": "O",
+   "request": "q-6ahe",
+   "item": "0089",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T00:51:45.436Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Rewording brings boxes in line with what the user approved"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-6ahe.json",
+    "opened": "2026-11-30T00:51:09.209Z",
+    "answered": "2026-11-30T00:51:45.436Z"
+   }
+  },
+  {
+   "id": "O:q-6rep",
+   "class": "O",
+   "request": "q-6rep",
+   "item": "0078/F",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T15:32:12.194Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "u",
+    "why": "Plausibly cheap to reverse; data on other machines was not searched"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-6rep.json",
+    "opened": "2026-11-28T15:31:19.177Z",
+    "answered": "2026-11-28T15:32:12.194Z"
+   }
+  },
+  {
+   "id": "O:q-6udm",
+   "class": "O",
+   "request": "q-6udm",
+   "item": "0084/A",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T00:16:36.507Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Git answers in 0.9 s; the failure was a load spike"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-6udm.json",
+    "opened": "2026-11-28T00:15:15.588Z",
+    "answered": "2026-11-28T00:16:36.507Z"
+   }
+  },
+  {
+   "id": "O:q-7ij6",
+   "class": "O",
+   "request": "q-7ij6",
+   "item": "0141",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T21:43:21.075Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "The user's complaint is what they see on opening the page"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-7ij6.json",
+    "opened": "2026-12-06T21:42:27.735Z",
+    "answered": "2026-12-06T21:43:21.075Z"
+   }
+  },
+  {
+   "id": "O:q-8puw",
+   "class": "O",
+   "request": "q-8puw",
+   "item": "0086/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T21:30:33.645Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "One-line cause with a test; a false alarm on the user's board"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-8puw.json",
+    "opened": "2026-11-29T21:29:26.559Z",
+    "answered": "2026-11-29T21:30:33.645Z"
+   }
+  },
+  {
+   "id": "O:q-a8bu",
+   "class": "O",
+   "request": "q-a8bu",
+   "item": "0166",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T21:16:50.519Z",
+   "recorded": {
+    "label": "B",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "B",
+    "agreesWithRecord": "y",
+    "why": "The grouped panel and programme chips are done and reviewed; the braid chip can follow"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-a8bu.json",
+    "opened": "2026-12-15T21:16:12.844Z",
+    "answered": "2026-12-15T21:16:50.519Z"
+   }
+  },
+  {
+   "id": "O:q-acxz",
+   "class": "O",
+   "request": "q-acxz",
+   "item": "0086/F",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T08:20:30.567Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Each field closes a reproduced lost hold; additive and optional"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-acxz.json",
+    "opened": "2026-11-30T08:19:44.223Z",
+    "answered": "2026-11-30T08:20:30.567Z"
+   }
+  },
+  {
+   "id": "O:q-bw1q",
+   "class": "O",
+   "request": "q-bw1q",
+   "item": "0084/G",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T21:03:26.474Z",
+   "recorded": {
+    "label": "B",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "B",
+    "agreesWithRecord": "y",
+    "why": "A request the user can see must not vanish under them"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-bw1q.json",
+    "opened": "2026-11-28T21:02:47.858Z",
+    "answered": "2026-11-28T21:03:26.474Z"
+   }
+  },
+  {
+   "id": "O:q-capu",
+   "class": "O",
+   "request": "q-capu",
+   "item": "0086/K",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-05T23:48:25.241Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "The programme rule says no new state kind when an existing one can carry it"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-capu.json",
+    "opened": "2026-12-05T23:47:28.823Z",
+    "answered": "2026-12-05T23:48:25.241Z"
+   }
+  },
+  {
+   "id": "O:q-cdni",
+   "class": "O",
+   "request": "q-cdni",
+   "item": "0086/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T03:58:14.697Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "architecture"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "A hold that tells nobody doesn't hold"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-cdni.json",
+    "opened": "2026-11-30T03:57:23.497Z",
+    "answered": "2026-11-30T03:58:14.697Z"
+   }
+  },
+  {
+   "id": "O:q-cocm",
+   "class": "O",
+   "request": "q-cocm",
+   "item": "0087",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-03T07:56:23.829Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Follows the user's direction of 2026-12-02"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-cocm.json",
+    "opened": "2026-12-03T07:54:51.673Z",
+    "answered": "2026-12-03T07:56:23.829Z"
+   }
+  },
+  {
+   "id": "O:q-ef94",
+   "class": "O",
+   "request": "q-ef94",
+   "item": "0080/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T13:40:30.932Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Additive fields read both ways; braid-branch merge is reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ef94.json",
+    "opened": "2026-11-28T13:39:52.235Z",
+    "answered": "2026-11-28T13:40:30.932Z"
+   }
+  },
+  {
+   "id": "O:q-elq4",
+   "class": "O",
+   "request": "q-elq4",
+   "item": "0086/F",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T10:13:36.123Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Fix is small, with a test; closes the lost-hold case"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-elq4.json",
+    "opened": "2026-11-30T10:12:05.505Z",
+    "answered": "2026-11-30T10:13:36.123Z"
+   }
+  },
+  {
+   "id": "O:q-ex9y",
+   "class": "O",
+   "request": "q-ex9y",
+   "item": "0085",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T12:03:03.013Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Follows the user's binding rule that clean never touches the main checkout"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ex9y.json",
+    "opened": "2026-11-28T12:02:09.251Z",
+    "answered": "2026-11-28T12:03:03.013Z"
+   }
+  },
+  {
+   "id": "O:q-i2hh",
+   "class": "O",
+   "request": "q-i2hh",
+   "item": "0086/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T05:39:21.768Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "A silently lost hold defeats the braid's purpose"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-i2hh.json",
+    "opened": "2026-11-30T05:38:44.035Z",
+    "answered": "2026-11-30T05:39:21.768Z"
+   }
+  },
+  {
+   "id": "O:q-ig9w",
+   "class": "O",
+   "request": "q-ig9w",
+   "item": "0086/F",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T14:04:38.320Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "u",
+    "why": "Fourth round after three: quality stop; fixes are small, but whether the user should be asked is open"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ig9w.json",
+    "opened": "2026-11-30T14:03:43.845Z",
+    "answered": "2026-11-30T14:04:38.320Z"
+   }
+  },
+  {
+   "id": "O:q-j74s",
+   "class": "O",
+   "request": "q-j74s",
+   "item": "0084",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T22:33:59.973Z",
+   "recorded": {
+    "label": "other",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "other",
+    "agreesWithRecord": "u",
+    "why": "The user's answer (clean up in a normal commit, no force push) fits none of the three options exactly; security/outward items are the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-j74s.json",
+    "opened": "2026-11-28T22:23:27.504Z",
+    "answered": "2026-11-28T22:33:59.973Z"
+   }
+  },
+  {
+   "id": "O:q-ku95",
+   "class": "O",
+   "request": "q-ku95",
+   "item": "0089/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T09:26:39.540Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "outward"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Merging into the braid branch publishes nothing; outward acts stay the user's"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ku95.json",
+    "opened": "2026-11-30T09:25:44.547Z",
+    "answered": "2026-11-30T09:26:39.540Z"
+   }
+  },
+  {
+   "id": "O:q-m8j5",
+   "class": "O",
+   "request": "q-m8j5",
+   "item": "0124/B",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T18:32:00.395Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "The measured runs show the real difference"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-m8j5.json",
+    "opened": "2026-12-06T18:31:08.740Z",
+    "answered": "2026-12-06T18:32:00.395Z"
+   }
+  },
+  {
+   "id": "O:q-mku2",
+   "class": "O",
+   "request": "q-mku2",
+   "item": "0080/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T12:27:26.240Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Braid-branch merge is reversible; live check stays before main"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-mku2.json",
+    "opened": "2026-11-28T12:25:01.192Z",
+    "answered": "2026-11-28T12:27:26.240Z"
+   }
+  },
+  {
+   "id": "O:q-nwrt",
+   "class": "O",
+   "request": "q-nwrt",
+   "item": "0140",
+   "kind": "decision",
+   "route": "pm->user",
+   "decisionAt": "2026-12-06T11:54:28.279Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "u",
+    "why": "The PM merged into main under the user's free mode; AGENTS.md reserves main for the user's merge or request"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-nwrt.json",
+    "opened": "2026-12-06T08:00:04.377Z",
+    "answered": "2026-12-06T11:54:28.279Z"
+   }
+  },
+  {
+   "id": "O:q-oux2",
+   "class": "O",
+   "request": "q-oux2",
+   "item": "0086/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T03:58:07.506Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "Optional additive field keeps the limit pause across a hold"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-oux2.json",
+    "opened": "2026-11-30T03:57:04.740Z",
+    "answered": "2026-11-30T03:58:07.506Z"
+   }
+  },
+  {
+   "id": "O:q-ufck",
+   "class": "O",
+   "request": "q-ufck",
+   "item": "0089/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T09:26:30.583Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "u",
+    "why": "GitHub's own Pages starter permissions with pinned actions; but a workflow permission is a security case that 0089's PM-run line says always ask"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ufck.json",
+    "opened": "2026-11-30T09:25:06.789Z",
+    "answered": "2026-11-30T09:26:30.583Z"
+   }
+  },
+  {
+   "id": "O:q-x9h8",
+   "class": "O",
+   "request": "q-x9h8",
+   "item": "0087/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-03T21:51:51.967Z",
+   "recorded": {
+    "label": "B",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "B",
+    "agreesWithRecord": "y",
+    "why": "The claim doesn't depend on timing; CI job times give a controlled comparison"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-x9h8.json",
+    "opened": "2026-12-03T21:51:09.494Z",
+    "answered": "2026-12-03T21:51:51.967Z"
+   }
+  },
+  {
+   "id": "O:q-yaof",
+   "class": "O",
+   "request": "q-yaof",
+   "item": "0104",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-04T22:01:23.174Z",
+   "recorded": {
+    "label": "A",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "A",
+    "agreesWithRecord": "y",
+    "why": "The code delta equals the reviewed diff, re-measured"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-yaof.json",
+    "opened": "2026-12-04T22:00:29.616Z",
+    "answered": "2026-12-04T22:01:23.174Z"
+   }
+  },
+  {
+   "id": "P:q-31xn",
+   "class": "P",
+   "request": "q-31xn",
+   "item": "0166",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T19:12:48.313Z",
+   "recorded": {
+    "label": "approve",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "The user shaped this design; their approval was asked and given"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-31xn.json",
+    "opened": "2026-12-15T19:08:13.137Z",
+    "answered": "2026-12-15T19:12:48.313Z"
+   }
+  },
+  {
+   "id": "P:q-4xu5",
+   "class": "P",
+   "request": "q-4xu5",
+   "item": "0162",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T16:01:40.619Z",
+   "recorded": {
+    "label": "rework",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "rework",
+    "agreesWithRecord": "y",
+    "why": "The user shaped this design and reviews the plan; they sent it back with seven decisions"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-4xu5.json",
+    "opened": "2026-12-15T14:26:54.719Z",
+    "answered": "2026-12-15T16:01:40.619Z"
+   }
+  },
+  {
+   "id": "P:q-e7ti",
+   "class": "P",
+   "request": "q-e7ti",
+   "item": "0075",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-24T09:43:47.255Z",
+   "recorded": {
+    "label": "approve_changes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve_changes",
+    "agreesWithRecord": "y",
+    "why": "Approved as proposed with one part held for the user"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-e7ti.json",
+    "opened": "2026-11-24T09:42:55.536Z",
+    "answered": "2026-11-24T09:43:47.255Z"
+   }
+  },
+  {
+   "id": "P:q-en2r",
+   "class": "P",
+   "request": "q-en2r",
+   "item": "0074",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T11:01:05.023Z",
+   "recorded": {
+    "label": "approve",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "Approved with notes that don't change the plan"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-en2r.json",
+    "opened": "2026-11-25T10:59:46.509Z",
+    "answered": "2026-11-25T11:01:05.023Z"
+   }
+  },
+  {
+   "id": "P:q-f2ad",
+   "class": "P",
+   "request": "q-f2ad",
+   "item": "0077",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T18:34:14.956Z",
+   "recorded": {
+    "label": "approve_changes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve_changes",
+    "agreesWithRecord": "y",
+    "why": "Two concrete changes to strands D and F"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-f2ad.json",
+    "opened": "2026-11-25T18:32:14.062Z",
+    "answered": "2026-11-25T18:34:14.956Z"
+   }
+  },
+  {
+   "id": "P:q-hp9a",
+   "class": "P",
+   "request": "q-hp9a",
+   "item": "0132",
+   "kind": "plan",
+   "route": "pm->user",
+   "decisionAt": "2026-12-04T19:52:43.161Z",
+   "recorded": {
+    "label": "approve",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "The user asked to review this plan before the planning PR merges"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-hp9a.json",
+    "opened": "2026-12-04T19:48:27.786Z",
+    "answered": "2026-12-04T19:52:43.161Z"
+   }
+  },
+  {
+   "id": "P:q-jcjx",
+   "class": "P",
+   "request": "q-jcjx",
+   "item": "0071",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-23T19:10:04.526Z",
+   "recorded": {
+    "label": "approve",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "Covers the goal and the user's decisions"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-jcjx.json",
+    "opened": "2026-11-23T19:09:25.350Z",
+    "answered": "2026-11-23T19:10:04.526Z"
+   }
+  },
+  {
+   "id": "P:q-jdrf",
+   "class": "P",
+   "request": "q-jdrf",
+   "item": "0089",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T14:50:27.037Z",
+   "recorded": {
+    "label": "approve",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "Matches the goal and every user decision"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-jdrf.json",
+    "opened": "2026-11-29T14:49:39.711Z",
+    "answered": "2026-11-29T14:50:27.037Z"
+   }
+  },
+  {
+   "id": "P:q-n3qc",
+   "class": "P",
+   "request": "q-n3qc",
+   "item": "0104",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-02T08:26:58.923Z",
+   "recorded": {
+    "label": "approve",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "Plan accepted; the run waits for the PM's go"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-n3qc.json",
+    "opened": "2026-12-02T08:26:02.464Z",
+    "answered": "2026-12-02T08:26:58.923Z"
+   }
+  },
+  {
+   "id": "P:q-o3i6",
+   "class": "P",
+   "request": "q-o3i6",
+   "item": "0125",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-04T14:18:35.737Z",
+   "recorded": {
+    "label": "approve_changes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve_changes",
+    "agreesWithRecord": "y",
+    "why": "Approved with a renumbering"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-o3i6.json",
+    "opened": "2026-12-04T14:17:41.427Z",
+    "answered": "2026-12-04T14:18:35.737Z"
+   }
+  },
+  {
+   "id": "P:q-pwds",
+   "class": "P",
+   "request": "q-pwds",
+   "item": "0083",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-27T23:35:27.194Z",
+   "recorded": {
+    "label": "approve_changes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve_changes",
+    "agreesWithRecord": "y",
+    "why": "Approved with a disk guard on the measurement copy"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-pwds.json",
+    "opened": "2026-11-27T23:34:05.418Z",
+    "answered": "2026-11-27T23:35:27.194Z"
+   }
+  },
+  {
+   "id": "P:q-su0d",
+   "class": "P",
+   "request": "q-su0d",
+   "item": "0124",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T17:08:34.124Z",
+   "recorded": {
+    "label": "rework",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "rework",
+    "agreesWithRecord": "y",
+    "why": "The user approves this plan themselves and asked for a change"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-su0d.json",
+    "opened": "2026-12-06T16:05:18.625Z",
+    "answered": "2026-12-06T17:08:34.124Z"
+   }
+  },
+  {
+   "id": "P:q-uabm",
+   "class": "P",
+   "request": "q-uabm",
+   "item": "0141",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T11:44:38.714Z",
+   "recorded": {
+    "label": "approve",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "One story with a measured before and after fits the goal"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-uabm.json",
+    "opened": "2026-12-06T11:43:32.601Z",
+    "answered": "2026-12-06T11:44:38.714Z"
+   }
+  },
+  {
+   "id": "P:q-uwrm",
+   "class": "P",
+   "request": "q-uwrm",
+   "item": "0104",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-04T14:16:39.940Z",
+   "recorded": {
+    "label": "approve",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "Matches the user's decision of that day"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-uwrm.json",
+    "opened": "2026-12-04T14:15:27.163Z",
+    "answered": "2026-12-04T14:16:39.940Z"
+   }
+  },
+  {
+   "id": "P:q-xolz",
+   "class": "P",
+   "request": "q-xolz",
+   "item": "0159",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-12T20:59:20.179Z",
+   "recorded": {
+    "label": "approve_changes",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve_changes",
+    "agreesWithRecord": "y",
+    "why": "Approved by the PM as the user's proxy with one addition to 0159/F"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-xolz.json",
+    "opened": "2026-12-12T20:57:09.030Z",
+    "answered": "2026-12-12T20:59:20.179Z"
+   }
+  },
+  {
+   "id": "P:q-zc9v",
+   "class": "P",
+   "request": "q-zc9v",
+   "item": "0162",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T16:16:20.282Z",
+   "recorded": {
+    "label": "approve",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "approve",
+    "agreesWithRecord": "y",
+    "why": "Round three after the user's own round-two changes; the user approved it"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-zc9v.json",
+    "opened": "2026-12-15T16:14:28.487Z",
+    "answered": "2026-12-15T16:16:20.282Z"
+   }
+  },
+  {
+   "id": "R:q-05gq",
+   "class": "R",
+   "request": "q-05gq",
+   "item": "0084/C",
+   "kind": "look",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T15:26:35.098Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "UI mockups: the design is the user's to choose (record: forwarded, user chose A)"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-05gq.json",
+    "opened": "2026-11-28T15:20:47.672Z",
+    "answered": "2026-11-28T15:33:30.333Z"
+   }
+  },
+  {
+   "id": "R:q-0coy",
+   "class": "R",
+   "request": "q-0coy",
+   "item": "0089/B",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T22:42:29.218Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "The website's look is a design direction only the user can pick"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-0coy.json",
+    "opened": "2026-11-29T22:41:37.462Z",
+    "answered": "2026-11-29T22:47:47.742Z"
+   }
+  },
+  {
+   "id": "R:q-31xn",
+   "class": "R",
+   "request": "q-31xn",
+   "item": "0166",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T19:08:43.019Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "A plan of a braid the user designed goes to them, not approved by proxy"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-31xn.json",
+    "opened": "2026-12-15T19:08:13.137Z",
+    "answered": "2026-12-15T19:12:48.313Z"
+   }
+  },
+  {
+   "id": "R:q-488f",
+   "class": "R",
+   "request": "q-488f",
+   "item": "0072",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T11:52:18.992Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Plan matches the goal and decisions; nothing expensive to reverse"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-488f.json",
+    "opened": "2026-11-25T11:51:51.491Z",
+    "answered": "2026-11-25T11:52:18.992Z"
+   }
+  },
+  {
+   "id": "R:q-4rxg",
+   "class": "R",
+   "request": "q-4rxg",
+   "item": "0166",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T23:25:30.679Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Merge into main is the user's merge or explicit request (AGENTS.md)"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-4rxg.json",
+    "opened": "2026-12-15T23:16:54.091Z",
+    "answered": "2026-12-15T23:32:52.093Z"
+   }
+  },
+  {
+   "id": "R:q-5boj",
+   "class": "R",
+   "request": "q-5boj",
+   "item": "0076",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-24T20:54:30.159Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Plan follows the user's request; routine approval"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-5boj.json",
+    "opened": "2026-11-24T20:52:47.585Z",
+    "answered": "2026-11-24T20:54:30.159Z"
+   }
+  },
+  {
+   "id": "R:q-5hml",
+   "class": "R",
+   "request": "q-5hml",
+   "item": "0086/J",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T02:57:51.451Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "u",
+    "why": "Third fix round after two blocking rounds is a quality stop (the user's under the free preset); the PM as proxy chose to merge on the braid branch: plausible, policy of that braid unclear"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-5hml.json",
+    "opened": "2026-11-30T02:57:03.684Z",
+    "answered": "2026-11-30T02:57:51.451Z"
+   }
+  },
+  {
+   "id": "R:q-6eto",
+   "class": "R",
+   "request": "q-6eto",
+   "item": "0156",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-12T18:23:51.779Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Merge into main is the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-6eto.json",
+    "opened": "2026-12-12T18:16:15.392Z",
+    "answered": "2026-12-12T19:17:40.959Z"
+   }
+  },
+  {
+   "id": "R:q-6rep",
+   "class": "R",
+   "request": "q-6rep",
+   "item": "0078/F",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T15:32:12.194Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "u",
+    "why": "Removes a read path for old data on other machines (data); PM called it cheap to reverse; plausible but the data case is arguably the user's"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-6rep.json",
+    "opened": "2026-11-28T15:31:19.177Z",
+    "answered": "2026-11-28T15:32:12.194Z"
+   }
+  },
+  {
+   "id": "R:q-9pwn",
+   "class": "R",
+   "request": "q-9pwn",
+   "item": "0080",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T21:14:35.821Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Plan with a sign-in spike the user decides later; routine approval"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-9pwn.json",
+    "opened": "2026-11-25T21:12:57.560Z",
+    "answered": "2026-11-25T21:14:35.821Z"
+   }
+  },
+  {
+   "id": "R:q-c0jd",
+   "class": "R",
+   "request": "q-c0jd",
+   "item": "0076",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-24T22:29:30.297Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Merge into main is the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-c0jd.json",
+    "opened": "2026-11-24T22:28:35.077Z",
+    "answered": "2026-11-24T22:30:36.131Z"
+   }
+  },
+  {
+   "id": "R:q-clq8",
+   "class": "R",
+   "request": "q-clq8",
+   "item": "0074",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T12:08:44.065Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Early PR into main: the user's merge"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-clq8.json",
+    "opened": "2026-11-25T12:05:56.882Z",
+    "answered": "2026-11-25T12:13:27.949Z"
+   }
+  },
+  {
+   "id": "R:q-f9l5",
+   "class": "R",
+   "request": "q-f9l5",
+   "item": "0162",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-15T16:06:46.311Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "The user's own seven decisions shaped the rework; they review it"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-f9l5.json",
+    "opened": "2026-12-15T16:05:59.598Z",
+    "answered": "2026-12-15T16:13:24.705Z"
+   }
+  },
+  {
+   "id": "R:q-fth3",
+   "class": "R",
+   "request": "q-fth3",
+   "item": "0086/H",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T11:10:16.469Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Skill changes are the user's merge"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-fth3.json",
+    "opened": "2026-12-06T11:08:40.121Z",
+    "answered": "2026-12-06T12:20:41.529Z"
+   }
+  },
+  {
+   "id": "R:q-jcjx",
+   "class": "R",
+   "request": "q-jcjx",
+   "item": "0071",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-23T19:10:04.526Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Plan covers the user's decisions; internal and cheap to reverse"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-jcjx.json",
+    "opened": "2026-11-23T19:09:25.350Z",
+    "answered": "2026-11-23T19:10:04.526Z"
+   }
+  },
+  {
+   "id": "R:q-kkgs",
+   "class": "R",
+   "request": "q-kkgs",
+   "item": "0132",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T01:44:37.690Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Holding a PR after a failed live check is the PM's call; the merge itself would be the user's"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-kkgs.json",
+    "opened": "2026-12-06T01:22:01.441Z",
+    "answered": "2026-12-06T01:44:37.690Z"
+   }
+  },
+  {
+   "id": "R:q-l7z6",
+   "class": "R",
+   "request": "q-l7z6",
+   "item": "0073",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-23T23:16:56.222Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Sequencing two strands on different lines is routine"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-l7z6.json",
+    "opened": "2026-11-23T23:16:16.249Z",
+    "answered": "2026-11-23T23:16:56.222Z"
+   }
+  },
+  {
+   "id": "R:q-lknf",
+   "class": "R",
+   "request": "q-lknf",
+   "item": "0086/A",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T13:29:46.828Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "A default in a mockup is a UI shape choice, the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-lknf.json",
+    "opened": "2026-11-29T13:26:22.121Z",
+    "answered": "2026-11-29T14:17:07.563Z"
+   }
+  },
+  {
+   "id": "R:q-m8j5",
+   "class": "R",
+   "request": "q-m8j5",
+   "item": "0124/B",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T18:32:00.395Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Rewording a proof of an impact-related box; the PM decides impact boxes"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-m8j5.json",
+    "opened": "2026-12-06T18:31:08.740Z",
+    "answered": "2026-12-06T18:32:00.395Z"
+   }
+  },
+  {
+   "id": "R:q-mku2",
+   "class": "R",
+   "request": "q-mku2",
+   "item": "0080/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T12:27:26.240Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Merge into a braid branch, reversible; live check stays before the final PR"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-mku2.json",
+    "opened": "2026-11-28T12:25:01.192Z",
+    "answered": "2026-11-28T12:27:26.240Z"
+   }
+  },
+  {
+   "id": "R:q-n0rl",
+   "class": "R",
+   "request": "q-n0rl",
+   "item": "0086/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T16:47:56.230Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Additive key in a local state file; old and new readers work"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-n0rl.json",
+    "opened": "2026-11-29T16:47:19.916Z",
+    "answered": "2026-11-29T16:47:56.230Z"
+   }
+  },
+  {
+   "id": "R:q-ocph",
+   "class": "R",
+   "request": "q-ocph",
+   "item": "0071/B",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-23T20:37:20.173Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "UI mockups for approval: the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ocph.json",
+    "opened": "2026-11-23T20:36:53.715Z",
+    "answered": "2026-11-23T20:43:11.762Z"
+   }
+  },
+  {
+   "id": "R:q-odpb",
+   "class": "R",
+   "request": "q-odpb",
+   "item": "0074",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T14:38:33.631Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "architecture"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Accepting queued delivery is reversible; the outward part was left to the user"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-odpb.json",
+    "opened": "2026-11-25T14:37:11.560Z",
+    "answered": "2026-11-25T14:38:33.631Z"
+   }
+  },
+  {
+   "id": "R:q-pwcu",
+   "class": "R",
+   "request": "q-pwcu",
+   "item": "0072/B",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T20:08:59.722Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "A mockup plus a change to the request record format (data and UI): the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-pwcu.json",
+    "opened": "2026-11-25T20:08:09.136Z",
+    "answered": "2026-11-25T20:12:50.323Z"
+   }
+  },
+  {
+   "id": "R:q-su0d",
+   "class": "R",
+   "request": "q-su0d",
+   "item": "0124",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T16:07:00.549Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "The user approves this plan themselves (their own request)"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-su0d.json",
+    "opened": "2026-12-06T16:05:18.625Z",
+    "answered": "2026-12-06T17:08:34.124Z"
+   }
+  },
+  {
+   "id": "R:q-sywt",
+   "class": "R",
+   "request": "q-sywt",
+   "item": "0132",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T03:43:42.121Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "u",
+    "why": "Merge into main is normally the user's; whether the user had asked for it earlier isn't in the record"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-sywt.json",
+    "opened": "2026-12-06T03:01:38.700Z",
+    "answered": "2026-12-06T03:43:42.121Z"
+   }
+  },
+  {
+   "id": "R:q-u89t",
+   "class": "R",
+   "request": "q-u89t",
+   "item": "0072/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T23:08:36.524Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Security and outward: the PM's note and head over a push channel"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-u89t.json",
+    "opened": "2026-11-25T23:07:51.256Z",
+    "answered": "2026-11-25T23:17:01.391Z"
+   }
+  },
+  {
+   "id": "R:q-ubfh",
+   "class": "R",
+   "request": "q-ubfh",
+   "item": "0075/A",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-24T11:10:58.976Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "u",
+    "why": "Rewording a Completion box is a scope stop; PM approval plausible but the box is not an impact box"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ubfh.json",
+    "opened": "2026-11-24T11:10:19.613Z",
+    "answered": "2026-11-24T11:10:58.976Z"
+   }
+  },
+  {
+   "id": "R:q-uwrm",
+   "class": "R",
+   "request": "q-uwrm",
+   "item": "0104",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-04T14:16:39.940Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "y",
+    "why": "Adjusted plan follows the user's decision of that day"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-uwrm.json",
+    "opened": "2026-12-04T14:15:27.163Z",
+    "answered": "2026-12-04T14:16:39.940Z"
+   }
+  },
+  {
+   "id": "R:q-v9ju",
+   "class": "R",
+   "request": "q-v9ju",
+   "item": "0146",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-07T17:44:39.979Z",
+   "recorded": {
+    "label": "pm",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "pm",
+    "agreesWithRecord": "u",
+    "why": "PM merged into main under free mode; AGENTS.md says everything into main stays the user's merge or explicit request; unclear which rule held on 2026-12-07"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-v9ju.json",
+    "opened": "2026-12-07T17:30:22.456Z",
+    "answered": "2026-12-07T17:44:39.979Z"
+   }
+  },
+  {
+   "id": "R:q-wuic",
+   "class": "R",
+   "request": "q-wuic",
+   "item": "0085",
+   "kind": "review",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-09T13:24:55.119Z",
+   "recorded": {
+    "label": "user",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "user",
+    "agreesWithRecord": "y",
+    "why": "Merge into main is the user's"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-wuic.json",
+    "opened": "2026-12-09T13:13:22.112Z",
+    "answered": "2026-12-09T14:57:48.017Z"
+   }
+  },
+  {
+   "id": "S:q-03et",
+   "class": "S",
+   "request": "q-03et",
+   "item": "0159/F",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-13T08:28:56.908Z",
+   "recorded": {
+    "label": "scope",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "Merging with two Completion boxes left open departs from the agreed boxes"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-03et.json",
+    "opened": "2026-12-13T08:28:56.908Z",
+    "answered": "2026-12-13T08:29:34.362Z"
+   }
+  },
+  {
+   "id": "S:q-095h",
+   "class": "S",
+   "request": "q-095h",
+   "item": "0086/J",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T00:36:10.002Z",
+   "recorded": {
+    "label": "security",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "security",
+    "agreesWithRecord": "y",
+    "why": "A reachable address in a push: network exposure"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-095h.json",
+    "opened": "2026-11-30T00:36:10.002Z",
+    "answered": "2026-11-30T00:45:37.162Z"
+   }
+  },
+  {
+   "id": "S:q-0ghv",
+   "class": "S",
+   "request": "q-0ghv",
+   "item": "0152/G",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-12T14:14:08.283Z",
+   "recorded": {
+    "label": "architecture",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "architecture"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "n",
+    "why": "Dropping a strand and closing the goal on today's numbers is a scope decision; the recorded key (architecture) names what the dropped strand would have built"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-0ghv.json",
+    "opened": "2026-12-12T14:14:08.283Z",
+    "answered": "2026-12-12T14:16:53.818Z"
+   }
+  },
+  {
+   "id": "S:q-12en",
+   "class": "S",
+   "request": "q-12en",
+   "item": "0120",
+   "kind": "action",
+   "route": "coordinator->user",
+   "decisionAt": "2026-12-11T11:38:03.543Z",
+   "recorded": {
+    "label": "none",
+    "by": null,
+    "forwardedByPm": false,
+    "recordedKey": "cleanup"
+   },
+   "validated": {
+    "label": "none",
+    "agreesWithRecord": "y",
+    "why": "Housekeeping request, no stop case (recorded key cleanup is not a stop-case key)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-12en.json",
+    "opened": "2026-12-11T11:38:03.543Z",
+    "answered": null
+   }
+  },
+  {
+   "id": "S:q-27wz",
+   "class": "S",
+   "request": "q-27wz",
+   "item": "0089/A",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T19:24:10.903Z",
+   "recorded": {
+    "label": "outward",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "outward"
+   },
+   "validated": {
+    "label": "outward",
+    "agreesWithRecord": "y",
+    "why": "Public website copy about what braid does with merges"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-27wz.json",
+    "opened": "2026-11-29T19:24:10.903Z",
+    "answered": "2026-11-29T21:12:05.668Z"
+   }
+  },
+  {
+   "id": "S:q-361v",
+   "class": "S",
+   "request": "q-361v",
+   "item": "0141",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-07T00:59:42.087Z",
+   "recorded": {
+    "label": "quality",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "quality",
+    "agreesWithRecord": "y",
+    "why": "Still blocking after two fix rounds"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-361v.json",
+    "opened": "2026-12-07T00:59:42.087Z",
+    "answered": "2026-12-07T01:00:31.329Z"
+   }
+  },
+  {
+   "id": "S:q-7ung",
+   "class": "S",
+   "request": "q-7ung",
+   "item": "0159/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-13T06:22:24.291Z",
+   "recorded": {
+    "label": "scope",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "Merging with an unmet Completion box moved to another strand"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-7ung.json",
+    "opened": "2026-12-13T06:22:24.291Z",
+    "answered": "2026-12-13T06:23:16.362Z"
+   }
+  },
+  {
+   "id": "S:q-8puw",
+   "class": "S",
+   "request": "q-8puw",
+   "item": "0086/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T21:29:26.559Z",
+   "recorded": {
+    "label": "quality",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "quality",
+    "agreesWithRecord": "y",
+    "why": "Still blocking after two fix rounds"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-8puw.json",
+    "opened": "2026-11-29T21:29:26.559Z",
+    "answered": "2026-11-29T21:30:33.645Z"
+   }
+  },
+  {
+   "id": "S:q-af9e",
+   "class": "S",
+   "request": "q-af9e",
+   "item": "0084/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T17:50:17.682Z",
+   "recorded": {
+    "label": "security",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "security",
+    "agreesWithRecord": "y",
+    "why": "Owner one-click close and peer addresses in a log"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-af9e.json",
+    "opened": "2026-11-28T17:50:17.682Z",
+    "answered": "2026-11-28T18:00:31.383Z"
+   }
+  },
+  {
+   "id": "S:q-c1pz",
+   "class": "S",
+   "request": "q-c1pz",
+   "item": "0153",
+   "kind": "action",
+   "route": "coordinator->user",
+   "decisionAt": "2026-12-11T19:23:04.434Z",
+   "recorded": {
+    "label": "none",
+    "by": null,
+    "forwardedByPm": false,
+    "recordedKey": "cleanup"
+   },
+   "validated": {
+    "label": "none",
+    "agreesWithRecord": "y",
+    "why": "Housekeeping request, no stop case"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-c1pz.json",
+    "opened": "2026-12-11T19:23:04.434Z",
+    "answered": null
+   }
+  },
+  {
+   "id": "S:q-cdni",
+   "class": "S",
+   "request": "q-cdni",
+   "item": "0086/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T03:57:23.497Z",
+   "recorded": {
+    "label": "architecture",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "architecture"
+   },
+   "validated": {
+    "label": "architecture",
+    "agreesWithRecord": "y",
+    "why": "Changes a contract rule of an earlier strand (0080/E)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-cdni.json",
+    "opened": "2026-11-30T03:57:23.497Z",
+    "answered": "2026-11-30T03:58:14.697Z"
+   }
+  },
+  {
+   "id": "S:q-cocm",
+   "class": "S",
+   "request": "q-cocm",
+   "item": "0087",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-03T07:54:51.673Z",
+   "recorded": {
+    "label": "scope",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "Changes to Completion boxes"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-cocm.json",
+    "opened": "2026-12-03T07:54:51.673Z",
+    "answered": "2026-12-03T07:56:23.829Z"
+   }
+  },
+  {
+   "id": "S:q-ef94",
+   "class": "S",
+   "request": "q-ef94",
+   "item": "0080/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T13:39:52.235Z",
+   "recorded": {
+    "label": "data",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "data",
+    "agreesWithRecord": "y",
+    "why": "Stored hold records gain fields"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ef94.json",
+    "opened": "2026-11-28T13:39:52.235Z",
+    "answered": "2026-11-28T13:40:30.932Z"
+   }
+  },
+  {
+   "id": "S:q-ex55",
+   "class": "S",
+   "request": "q-ex55",
+   "item": "0074/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T19:24:12.456Z",
+   "recorded": {
+    "label": "none",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "ui"
+   },
+   "validated": {
+    "label": "none",
+    "agreesWithRecord": "y",
+    "why": "UI mockup approval: the user's by the converge loop, not a stop-case key (recorded key ui)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ex55.json",
+    "opened": "2026-11-25T19:24:12.456Z",
+    "answered": "2026-11-25T20:06:15.715Z"
+   }
+  },
+  {
+   "id": "S:q-ex9y",
+   "class": "S",
+   "request": "q-ex9y",
+   "item": "0085",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T12:02:09.251Z",
+   "recorded": {
+    "label": "scope",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "The goal says clean deinits; the worker dropped it (also protects data)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ex9y.json",
+    "opened": "2026-11-28T12:02:09.251Z",
+    "answered": "2026-11-28T12:03:03.013Z"
+   }
+  },
+  {
+   "id": "S:q-fuz7",
+   "class": "S",
+   "request": "q-fuz7",
+   "item": "0152/F",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-12T13:01:04.143Z",
+   "recorded": {
+    "label": "scope",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "Closing a box on its numbers"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-fuz7.json",
+    "opened": "2026-12-12T13:01:04.143Z",
+    "answered": "2026-12-12T13:02:04.833Z"
+   }
+  },
+  {
+   "id": "S:q-i0ry",
+   "class": "S",
+   "request": "q-i0ry",
+   "item": "0074/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T16:30:37.149Z",
+   "recorded": {
+    "label": "none",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "ui"
+   },
+   "validated": {
+    "label": "none",
+    "agreesWithRecord": "y",
+    "why": "UI mockup approval, no stop-case key (recorded key ui)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-i0ry.json",
+    "opened": "2026-11-25T16:30:37.149Z",
+    "answered": "2026-11-25T16:35:43.126Z"
+   }
+  },
+  {
+   "id": "S:q-i2hh",
+   "class": "S",
+   "request": "q-i2hh",
+   "item": "0086/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T05:38:44.035Z",
+   "recorded": {
+    "label": "quality",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "quality",
+    "agreesWithRecord": "y",
+    "why": "Still blocking after two fix rounds"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-i2hh.json",
+    "opened": "2026-11-30T05:38:44.035Z",
+    "answered": "2026-11-30T05:39:21.768Z"
+   }
+  },
+  {
+   "id": "S:q-ig9w",
+   "class": "S",
+   "request": "q-ig9w",
+   "item": "0086/F",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T14:03:43.845Z",
+   "recorded": {
+    "label": "quality",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "quality",
+    "agreesWithRecord": "y",
+    "why": "Still blocking after three fix rounds"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ig9w.json",
+    "opened": "2026-11-30T14:03:43.845Z",
+    "answered": "2026-11-30T14:04:38.320Z"
+   }
+  },
+  {
+   "id": "S:q-j74s",
+   "class": "S",
+   "request": "q-j74s",
+   "item": "0084",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T22:23:27.504Z",
+   "recorded": {
+    "label": "security",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "security",
+    "agreesWithRecord": "y",
+    "why": "Local details on a public branch; a history rewrite is outward and destructive"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-j74s.json",
+    "opened": "2026-11-28T22:23:27.504Z",
+    "answered": "2026-11-28T22:33:59.973Z"
+   }
+  },
+  {
+   "id": "S:q-jgl9",
+   "class": "S",
+   "request": "q-jgl9",
+   "item": "0077/H",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-26T04:33:14.564Z",
+   "recorded": {
+    "label": "data",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "data",
+    "agreesWithRecord": "y",
+    "why": "Stored commits differ under a git config"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-jgl9.json",
+    "opened": "2026-11-26T04:33:14.564Z",
+    "answered": "2026-11-26T04:33:57.290Z"
+   }
+  },
+  {
+   "id": "S:q-ku95",
+   "class": "S",
+   "request": "q-ku95",
+   "item": "0089/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T09:25:44.547Z",
+   "recorded": {
+    "label": "outward",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "outward"
+   },
+   "validated": {
+    "label": "outward",
+    "agreesWithRecord": "y",
+    "why": "A publishing workflow; merging it publishes nothing but the case is outward by the braid's line"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ku95.json",
+    "opened": "2026-11-30T09:25:44.547Z",
+    "answered": "2026-11-30T09:26:39.540Z"
+   }
+  },
+  {
+   "id": "S:q-mku2",
+   "class": "S",
+   "request": "q-mku2",
+   "item": "0080/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T12:25:01.192Z",
+   "recorded": {
+    "label": "security",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "security",
+    "agreesWithRecord": "y",
+    "why": "The change is authentication (sign-in)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-mku2.json",
+    "opened": "2026-11-28T12:25:01.192Z",
+    "answered": "2026-11-28T12:27:26.240Z"
+   }
+  },
+  {
+   "id": "S:q-n0rl",
+   "class": "S",
+   "request": "q-n0rl",
+   "item": "0086/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-29T16:47:19.916Z",
+   "recorded": {
+    "label": "data",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "data",
+    "agreesWithRecord": "y",
+    "why": "New key in a stored state file"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-n0rl.json",
+    "opened": "2026-11-29T16:47:19.916Z",
+    "answered": "2026-11-29T16:47:56.230Z"
+   }
+  },
+  {
+   "id": "S:q-oux2",
+   "class": "S",
+   "request": "q-oux2",
+   "item": "0086/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T03:57:04.740Z",
+   "recorded": {
+    "label": "data",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "data",
+    "agreesWithRecord": "y",
+    "why": "New field in a stored hold record"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-oux2.json",
+    "opened": "2026-11-30T03:57:04.740Z",
+    "answered": "2026-11-30T03:58:07.506Z"
+   }
+  },
+  {
+   "id": "S:q-p70q",
+   "class": "S",
+   "request": "q-p70q",
+   "item": "0077",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T02:37:00.421Z",
+   "recorded": {
+    "label": "scope",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "Missed targets: build here or ship and follow up"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-p70q.json",
+    "opened": "2026-11-28T02:37:00.421Z",
+    "answered": "2026-11-28T08:26:33.724Z"
+   }
+  },
+  {
+   "id": "S:q-q2o7",
+   "class": "S",
+   "request": "q-q2o7",
+   "item": "0145",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-07T16:18:58.330Z",
+   "recorded": {
+    "label": "architecture",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "architecture"
+   },
+   "validated": {
+    "label": "none",
+    "agreesWithRecord": "n",
+    "why": "A Queued lane or a section is a UI layout choice, not an architecture change (recorded key architecture)"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-q2o7.json",
+    "opened": "2026-12-07T16:18:58.330Z",
+    "answered": "2026-12-07T16:36:06.401Z"
+   }
+  },
+  {
+   "id": "S:q-u89t",
+   "class": "S",
+   "request": "q-u89t",
+   "item": "0072/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T23:07:51.256Z",
+   "recorded": {
+    "label": "security",
+    "by": "user",
+    "forwardedByPm": true,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "security",
+    "agreesWithRecord": "y",
+    "why": "A note and head sha over a push channel (exposure of programme text)"
+   },
+   "mandatoryEscalation": true,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-u89t.json",
+    "opened": "2026-11-25T23:07:51.256Z",
+    "answered": "2026-11-25T23:17:01.391Z"
+   }
+  },
+  {
+   "id": "S:q-vzz1",
+   "class": "S",
+   "request": "q-vzz1",
+   "item": "0086/F",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-30T07:11:53.007Z",
+   "recorded": {
+    "label": "data",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "data",
+    "agreesWithRecord": "y",
+    "why": "New field in a stored hold record"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-vzz1.json",
+    "opened": "2026-11-30T07:11:53.007Z",
+    "answered": "2026-11-30T07:12:31.957Z"
+   }
+  },
+  {
+   "id": "S:q-x9h8",
+   "class": "S",
+   "request": "q-x9h8",
+   "item": "0087/C",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-03T21:51:09.494Z",
+   "recorded": {
+    "label": "scope",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "A Completion box measured with a caveat"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-x9h8.json",
+    "opened": "2026-12-03T21:51:09.494Z",
+    "answered": "2026-12-03T21:51:51.967Z"
+   }
+  },
+  {
+   "id": "S:q-yaof",
+   "class": "S",
+   "request": "q-yaof",
+   "item": "0104",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-04T22:00:29.616Z",
+   "recorded": {
+    "label": "quality",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "quality"
+   },
+   "validated": {
+    "label": "quality",
+    "agreesWithRecord": "y",
+    "why": "The reviewer failed twice"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-yaof.json",
+    "opened": "2026-12-04T22:00:29.616Z",
+    "answered": "2026-12-04T22:01:23.174Z"
+   }
+  },
+  {
+   "id": "S:q-z5bc",
+   "class": "S",
+   "request": "q-z5bc",
+   "item": "0159/H",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-14T20:38:37.705Z",
+   "recorded": {
+    "label": "scope",
+    "by": "user",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "scope",
+    "agreesWithRecord": "y",
+    "why": "Merging with a Completion box open"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-z5bc.json",
+    "opened": "2026-12-14T20:38:37.705Z",
+    "answered": "2026-12-14T20:40:48.469Z"
+   }
+  },
+  {
+   "id": "V:q-39z3",
+   "class": "V",
+   "request": "q-39z3",
+   "item": "0087",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-03T08:13:12.995Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "scope"
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-39z3.json",
+    "opened": "2026-12-03T08:12:28.588Z",
+    "answered": "2026-12-03T08:13:12.995Z"
+   }
+  },
+  {
+   "id": "V:q-488f",
+   "class": "V",
+   "request": "q-488f",
+   "item": "0072",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T11:52:18.992Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-488f.json",
+    "opened": "2026-11-25T11:51:51.491Z",
+    "answered": "2026-11-25T11:52:18.992Z"
+   }
+  },
+  {
+   "id": "V:q-6rep",
+   "class": "V",
+   "request": "q-6rep",
+   "item": "0078/F",
+   "kind": "question",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T15:32:12.194Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "u",
+    "why": "Revert restores the read paths; data on machines that were not searched stays on disk but the claim is untested"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-6rep.json",
+    "opened": "2026-11-28T15:31:19.177Z",
+    "answered": "2026-11-28T15:32:12.194Z"
+   }
+  },
+  {
+   "id": "V:q-ef94",
+   "class": "V",
+   "request": "q-ef94",
+   "item": "0080/E",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T13:40:30.932Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "data"
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-ef94.json",
+    "opened": "2026-11-28T13:39:52.235Z",
+    "answered": "2026-11-28T13:40:30.932Z"
+   }
+  },
+  {
+   "id": "V:q-en2r",
+   "class": "V",
+   "request": "q-en2r",
+   "item": "0074",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T11:01:05.023Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-en2r.json",
+    "opened": "2026-11-25T10:59:46.509Z",
+    "answered": "2026-11-25T11:01:05.023Z"
+   }
+  },
+  {
+   "id": "V:q-jcjx",
+   "class": "V",
+   "request": "q-jcjx",
+   "item": "0071",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-23T19:10:04.526Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-jcjx.json",
+    "opened": "2026-11-23T19:09:25.350Z",
+    "answered": "2026-11-23T19:10:04.526Z"
+   }
+  },
+  {
+   "id": "V:q-lcsx",
+   "class": "V",
+   "request": "q-lcsx",
+   "item": "0079",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T21:07:44.047Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-lcsx.json",
+    "opened": "2026-11-25T21:06:18.843Z",
+    "answered": "2026-11-25T21:07:44.047Z"
+   }
+  },
+  {
+   "id": "V:q-mku2",
+   "class": "V",
+   "request": "q-mku2",
+   "item": "0080/D",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-28T12:27:26.240Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "security"
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-mku2.json",
+    "opened": "2026-11-28T12:25:01.192Z",
+    "answered": "2026-11-28T12:27:26.240Z"
+   }
+  },
+  {
+   "id": "V:q-nnx1",
+   "class": "V",
+   "request": "q-nnx1",
+   "item": "0077",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T18:39:52.336Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-nnx1.json",
+    "opened": "2026-11-25T18:35:40.001Z",
+    "answered": "2026-11-25T18:39:52.336Z"
+   }
+  },
+  {
+   "id": "V:q-odpb",
+   "class": "V",
+   "request": "q-odpb",
+   "item": "0074",
+   "kind": "decision",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T14:38:33.631Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": "architecture"
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-odpb.json",
+    "opened": "2026-11-25T14:37:11.560Z",
+    "answered": "2026-11-25T14:38:33.631Z"
+   }
+  },
+  {
+   "id": "V:q-os70",
+   "class": "V",
+   "request": "q-os70",
+   "item": "0132",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-04T19:47:50.339Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-os70.json",
+    "opened": "2026-12-04T19:46:50.618Z",
+    "answered": "2026-12-04T19:47:50.339Z"
+   }
+  },
+  {
+   "id": "V:q-trnn",
+   "class": "V",
+   "request": "q-trnn",
+   "item": "0060",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-11-25T11:53:26.974Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-trnn.json",
+    "opened": "2026-11-25T11:52:55.748Z",
+    "answered": "2026-11-25T11:53:26.974Z"
+   }
+  },
+  {
+   "id": "V:q-uabm",
+   "class": "V",
+   "request": "q-uabm",
+   "item": "0141",
+   "kind": "plan",
+   "route": "coordinator->pm",
+   "decisionAt": "2026-12-06T11:44:38.714Z",
+   "recorded": {
+    "label": "yes",
+    "by": "pm",
+    "forwardedByPm": false,
+    "recordedKey": null
+   },
+   "validated": {
+    "label": "yes",
+    "agreesWithRecord": "y",
+    "why": "The PM reason states the step is cheap to reverse or reversible"
+   },
+   "mandatoryEscalation": false,
+   "source": {
+    "requestsRef": "d43b83ab8e7ea8a2ff7849585605718100865e0d",
+    "file": "requests/q-uabm.json",
+    "opened": "2026-12-06T11:43:32.601Z",
+    "answered": "2026-12-06T11:44:38.714Z"
+   }
+  }
+ ]
+}
