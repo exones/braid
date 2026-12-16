@@ -1,0 +1,25 @@
+{
+  "code": "q-muo9",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "After Go, where does a held braid go in the queue line?",
+  "context": "Project braid, programme autonomous-dev-machine, new story P73 (a braid waiting for a slot goes back in the queue line). The user agreed (friendly-cloud-i1l3): a held braid takes no slot and Go returns it to the queue line, not straight to Working. Question: where in the line? Example: line is 0040, 0027, 0054; 0055 was held while 3rd in line. Front: Go puts 0055 at place 1, it runs at the next free slot. Old place: it returns at place 3 behind 0040 and 0027 (places are kept while held, as today). Unblocks: P73's plan.",
+  "options": [
+    "A: its old place (PM recommends)",
+    "B: the front",
+    "C: the end"
+  ],
+  "words": "friendly castle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T14:40:43.708Z",
+      "by": "pm"
+    }
+  ]
+}
