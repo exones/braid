@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-16T22:13:38.069Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T22:14:10.970Z",
+      "by": "pm",
+      "text": "not checked live · merge PR #604 at e5d8af41 · conflicts with 0171 only in docs, resolved; merge review clean; CI green. Changed since your approval at 9f63a6eb: main merged in"
     }
   ]
 }
