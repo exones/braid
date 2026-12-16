@@ -146,7 +146,8 @@ Needs the user: none.
 - Fee: `run/fees.json` 0.5990 USD for 2,197 answered calls before the probe; 0.6003 USD with the probe (`run/sent-totals.txt`).
 - Weekly counts: `node <item>/run/weekly.mjs` → `run/weekly.txt`.
 - Harness tests: `node --test harness/test/` → tests 22, pass 22, fail 0. The ledger test fails if the cap check is removed (it then records all 10 calls).
-- Check: `braid check --changed` and the link check: in the PR's Verified run below.
+- Check: `braid check --changed origin/braid/0168-spike-decision-models-for-cheap-semantic` → "braids OK: 161 braids, 294 strands" (the standing free-preset warning); `scripts/Test-PlanDocs.ps1 -Base origin/braid/0168-…` → "braid check: ok; links: 6 files, 0 problems; plan-docs: passed".
+- No key in the repository: none of the committed files contains the key's value or an `AIza…` string, and the run records hold no context text.
 
 ## Assumed or not checked
 
