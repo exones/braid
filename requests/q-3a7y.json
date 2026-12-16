@@ -24,6 +24,24 @@
       "at": "2026-12-16T01:50:21.292Z",
       "by": "pm",
       "text": "live check passed · merge PR #592 at a3e5bd8077c62afe3421ad573cb0b237ea462ff7; install braid from main right after (older CLIs refuse the new status words and queue:)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T09:23:51.869Z",
+      "by": "user",
+      "text": "Merge, install both here and on solandsh"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:23:51.869Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:23:51.869Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
