@@ -14,12 +14,12 @@ Docs checked, each as updated or unchanged:
 - `README.md`: updated (lane bullet, the "can't tell what needs you" row, the upgrade pointer; the alt texts were already right from 0162/E).
 - `docs/getting-started.md`: updated (the upgrade section; the hold paragraph, `braid ci` and To Review were already done by B, C, F).
 - `docs/cli.md`: updated (one To Review mention; the command rows came from A, B, C, H).
-- `docs/board.md`: updated (the To Review, To Do, Outline and In Progress leftovers; the queue wake with no free slot; the rest from A, D, E, H).
+- `docs/board.md`: updated (the To Review, To Do, Outline and In Progress leftovers (also after review: a handover is Needs You, Start lifts a Planned or Backlog braid); the queue wake with no free slot; the rest from A, D, E, H).
 - `docs/autonomy.md`: updated (hold wording; `braid ci` came from B).
-- the CLI help (`src/cli.ts`, usage lines): unchanged (A, B, C already wrote it; read against the docs, no gap found).
+- the CLI help (`src/cli.ts`): updated (the forward line said a handover is To Review); the rest came from A, B, C.
 - `docs/development.md`: unchanged (`braid ci` from B; nothing else).
-- `docs/decisions.md`: updated (D0162.6; D0162.1 to D0162.5 came from the strands).
-- `docs/braids-format.md`: unchanged (status words, lifecycle events, holds, `queue:` already there from A, B, C, D).
+- `docs/decisions.md`: updated (D0162.6; older dated rows keep their words, they are history; D0162.1 to D0162.5 came from the strands).
+- `docs/braids-format.md`: updated (two To Review mentions, in the status rule and the forward command; the status words, lifecycle events, holds and `queue:` came from A, B, C, D).
 - `docs/roadmap.md`: updated (the 0162 entry; the older lane lists pointed to the new lanes).
 - `docs/npm-distribution.md`: unchanged (it covers publishing, not upgrades; the upgrade note is in getting started).
 
@@ -48,3 +48,5 @@ Needs the user: none
 ## Assumed or not checked
 
 - not checked: the removed pictures are referenced nowhere else (`rg` over the repository found only briefs, reports and logs naming them).
+
+- Review fix round: stale lane words fixed; `rg "To Review|To Do|In Progress|Outline"` over the BRAID.md `docs` files now finds only quoted old values explained as old and dated history rows in decisions.md; docs gate, typecheck, build, `test/cli`, `lanes`, `states`: 34 tests, 0 fail (`~/.braid/artifacts/agento/0162/gate-g2.txt`).
