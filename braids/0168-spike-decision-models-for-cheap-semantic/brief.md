@@ -48,9 +48,9 @@ No docs strand: the spike changes no product behaviour and no doc from `docs` in
 
 ## Completion
 
-- [ ] The report says, per inventoried decision class, one of: code, a decision model, or a reasoning agent, with the evidence; for each class recommended for a decision model, the minimum sufficient context level (A to F) measured, and whether it deserves a build braid
+- [x] The report says, per inventoried decision class, one of: code, a decision model, or a reasoning agent, with the evidence; for each class recommended for a decision model, the minimum sufficient context level (A to F) measured, and whether it deserves a build braid
   Proof: 0168/B's report.md with the table, each row citing its run files; the coordinator checks every class from 0168/A's inventory appears.
-- [ ] Every external call is in a sent manifest, and no secret left the machine
+- [x] Every external call is in a sent manifest, and no secret left the machine
   Proof: the sent manifest in 0168/B's `run/`; the scrubber's test on planted fake secrets (0168/A) passes; the manifest names only providers the user's answer allows.
-- [ ] No product behaviour changed
+- [x] No product behaviour changed
   Proof: the final PR's diff touches only `braids/`.
