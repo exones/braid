@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0168/B waits for the user's Gemini key (busy-violin-qxzm); sweep proposal due (268 leftovers)"
+next: "0168 final PR #596 waits for the user's merge; P72 sweep planning (runs after the weekly reset, when queued)"
 digest: "04:05 · 0 done · 2 waiting on the user (0162 merge #592, 0168 keys) · 0 queued · 4 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -82,6 +82,7 @@ rows:
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | running
+  - P72 | - | Sweep: the open leftovers | backlog
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -843,3 +844,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: solandsh: braid 0.2.0 and skills installed from a8366f7 (clean main, fast-forward from 4d53fd8), script exit 0.
 - 2026-12-16: the user filled the Gemini key card in the 0168/B worker thread; busy-violin-qxzm closed. 0168/B PR #595 into the braid branch at c688378f: 2,204 Gemini calls, 0.60 USD; no decision class qualifies for a decision model (route/stop/plan to reasoning agent, option/reversibility undecided, six rule-bound classes to code for 0094); post-hoc: proposes a pre-registered follow-up spike.
 - 2026-12-16: PM live check of 0168 final PR #596 at 4a1b39cf passed (braids/ only; harness 22/22; analyze.mjs re-run byte-identical; S and P verdicts recomputed independently; 2,204 calls / 0.6003 USD; rules committed before results; no secrets). Caveat: analyze.mjs written after the data. curly-button-7wa5 forwarded for the user's merge. main CI on a8366f7 green.
+- 2026-12-16: the user: "Lazy spoon A" (lazy-spoon-dbr2): plan a sweep now, run it after the weekly reset. Row P72 (Sweep: the open leftovers) added; its coordinator launched to plan (thread mcp:acfaf253-5d6c-4315-b870-347e43a61f3b); it stays Planned until the user queues it.
