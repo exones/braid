@@ -81,7 +81,7 @@ rows:
   - P68 | 0162 | Item states the user can read at a glance | done
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | planned
-  - P71 | 0168 | Spike: decision models for cheap semantic judgements | planned
+  - P71 | 0168 | Spike: decision models for cheap semantic judgements | running
 ---
 # PM plan: Autonomous dev machine
 
@@ -832,14 +832,4 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
 Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
-
-
-
-
-
-
-
-
-
-
-
+- 2026-12-16: PM resumed in its own thread (9b3a8157) from hand-off 2026-12-16T1030Z-after-0162 after a context reset; board matches it: 0168/B waits on muddy-robot-o1i4 (keys), 0169 plan lucky-candle-1rck with the user, queue empty. Row P71 set to running (0168 Working on the board).
