@@ -7,6 +7,7 @@
 // record after; a failed send is tried again at the next refresh. No board running: nothing is sent, and the PM reads the line at its next wake.
 import { gitAsync } from "../braids/gitio.js";
 import { BY_PM } from "../braids/planqueue.js";
+import { entryId } from "../braids/plan.js";
 import type { T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
 
@@ -44,7 +45,7 @@ export function queueWaker(t3: T3Runner): Waker {
         seen.delete(read.slug);
         continue;
       }
-      const after = plan.queue.map((e) => e.braid);
+      const after = plan.queue.map(entryId);
       const before = seen.get(read.slug);
       if (before === undefined) {
         seen.set(read.slug, after);

@@ -11,7 +11,6 @@ const R = (await load("../../dist/commands/requests.js")) as {
   askCommand: Cmd;
   answerCommand: (root: string, cwd: string, args: string[], opts?: object) => string;
 };
-const W = (await load("../../dist/commands/queue.js")) as { pmWaitCommand: (root: string, args: string[], opts?: object) => string };
 const { decisionsCommand } = (await load("../../dist/commands/decisions.js")) as { decisionsCommand: (root: string, args: string[]) => string };
 const Rec = (await load("../../dist/braids/requests.js")) as {
   loadRecord: (root: string) => { requests: { code: string; state: string; events: { event: string; by: string; text?: string }[] }[] };
@@ -78,7 +77,9 @@ test("a wait with no condition is answered by the coordinator; a wait answered b
 
 test("an answer on a wait for the PM's go names the lift command, and no --from/--reason combination points to another refused one (0162/H)", () => {
   const w = world();
-  const code = codeOf(/\(([a-z]+-[a-z]+-[a-z0-9]+)\)/.exec(W.pmWaitCommand(w.root, ["0001", "Go on after the review", "--for", "pm", "--thread", "c0001111-aaaa-4bbb-8ccc-333333333333"], { now: () => new Date("2026-11-23T10:00:00Z") }))?.[1] ?? "");
+  // A wait for the PM's go in the shape `braid wait --for pm` wrote before 0171 (it writes the line since).
+  const opened = (Rec as any).openRequest(w.root, { id: "0001", kind: "question", text: "Go on after the review", at: "2026-11-23T10:00:00.000Z", thread: "c0001111-aaaa-4bbb-8ccc-333333333333", to: "self", doneWhen: "queued", queue: { for: "pm", until: null } });
+  const code = codeOf(opened.handle);
   const before = tip(w.root);
   const lift = /is a wait for the PM's go, which no answer ends: `braid wait 0001 --lift --by pm` lifts it/;
   for (const args of [[], ["--from", "pm", "--reason", "x"], ["--reason", "x"], ["--from", "pm"], ["--from", "user"], ["--file", file(w.root, "go")]]) {

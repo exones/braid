@@ -16,7 +16,7 @@ import { readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
 import { kindWord } from "../board/question-list.js";
 import { age, askerOf, handleOf, isQueued, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
-import { askWords, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
+import { askWords, progressOf, toCard, type Alarm, type BraidCard, type Lane, type StrandCard } from "../board/model.js";
 import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
@@ -286,7 +286,7 @@ export function laneWords(card: StrandCard | BraidCard): string {
         : card.pause !== null && laneNote(card.pause) !== "held"
           ? laneNote(card.pause)
           : "queue" in card && card.lane === "Queued" && card.queue !== null
-            ? `#${card.queue.place} of ${card.queue.of}`
+            ? `${card.queue.outside === true ? "not in the line" : `#${card.queue.place} of ${card.queue.of}`}${progressOf(card) === null ? "" : ` · ${progressOf(card) ?? ""}`}`
             : "heldFrom" in card && card.lane === "Held" && card.heldFrom !== null
               ? `from ${LANE_LABEL[card.heldFrom]}`
               : card.lane === "Done" && card.dropped !== null
@@ -308,7 +308,7 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
   // A Working braid that waits on purpose (0145, the waits badge of 0162/D): what it waits for, since and until, in one line under the braid.
   const q = letter === null && "waitsOn" in card ? card.waitsOn : null;
-  const queue = q === null ? [] : [`    ⏳ waits on ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
+  const queue = q === null ? [] : q.reason === "line" ? [`    ↩ ${q.words ?? ""}${"queue" in card && card.queue !== null ? ` (place ${card.queue.place} of ${card.queue.of} in pm/${card.queue.programme})` : ""}`] : [`    ⏳ waits on ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
   return [head, ...pause, ...queue, ...requestLines(w, card)];
 }
 

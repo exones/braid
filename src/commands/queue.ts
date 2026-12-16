@@ -1,33 +1,38 @@
-// `braid queue` (0162/B): the queue is one ordered list, `queue:` in a programme's plan file on `pm/<slug>`
-// (src/braids/planqueue.ts). `braid queue <n> [--at k]` puts a Planned braid of a programme in its line, `braid unqueue <n>` takes it
-// out (back to Planned), `braid queue` shows the lines, `--order a,b,c` reorders one and `--take` gives the runner the first and
-// removes it; each change is one commit to `pm/<slug>`. A braid outside any programme has no queue.
+// `braid queue` (0162/B, 0171): the queue is one ordered list, `queue:` in a programme's plan file on `pm/<slug>`
+// (src/braids/planqueue.ts). `braid queue <n> [--at k]` puts a Planned or started braid of a programme in its line (`P<n>`: a row with
+// no braid yet holds a place), `braid unqueue <n>` takes it out, `braid queue` shows the lines, `--order a,b,c` reorders one and
+// `--take` gives the runner the first startable one, saying start or continue, and removes it; each change is one commit to
+// `pm/<slug>`. A braid outside any programme has no queue.
 //
-// The mid-way wait for the PM's go (0145) that `braid queue <n> "<what>" --for pm` used to record is now `braid wait <n> --for pm`
-// (src/commands/waitfor.ts); its record is unchanged (a queued request on `braid-requests`, `isQueued`), and the old forms still
-// work, with a note naming the new one. `pmWaitCommand` below is that record's writer, `waitList` its listing.
-import { age, isQueued, isWait, liftQueue, loadRequests, openRequest, QUEUE_OPEN, type Request, type Who } from "../braids/requests.js";
+// The coordinator's wait for the PM's go (a slot) is a place in the line since 0171: `braid wait <n> --for pm` (and the old
+// `braid queue <n> "<what>" --for pm`) writes the line, `pmWaitCommand` below. The records it wrote before (a queued request on
+// `braid-requests`, `isQueued`) are still read: Queued after the line, taken after it by `--take`, lifted by `--lift` and a launch.
+import { age, isQueued, isWait, liftQueue, loadRequests, type Request, type Who } from "../braids/requests.js";
 import { UsageError } from "./usage-error.js";
 import { parse, readText, str } from "./edit.js";
-import { etaAt, hostThread, itemId, pmOfBraid, threadOf, type RequestOptions } from "./requests.js";
+import { hostThread, itemId, type RequestOptions } from "./requests.js";
 import { localPrefixes, scrub } from "../braids/cleanup-request.js";
 import { readPlansSync, type PlanRead } from "../board/plans.js";
 import { planRuns } from "../braids/sprinters.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { live } from "./braids.js";
 import { runGh, type GhRunner } from "../board/github.js";
-import { BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
-import { dependencyBlock, type Status } from "../braids/brief.js";
+import { BY_COORDINATOR, BY_PM, behindNote, editQueue, insertAt, QueueRefusal, type QueueOp, type QueueWrite } from "../braids/planqueue.js";
+import { dependencyBlock, statusWord, type Status } from "../braids/brief.js";
+import { entryId, isEntry, queueRefusal } from "../braids/plan.js";
+import { outsideRecords, progressOf } from "../board/model.js";
+import { braidOfId } from "../board/waits.js";
+import type { Braid } from "../braids/store.js";
 import { holdsAt } from "../braids/holds.js";
 import { reasonOf } from "../braids/pauses.js";
 import { limitsCommand } from "./limits.js";
-import type { Plan, QueueEntry } from "../braids/plan.js";
+import type { Plan, PlanRow, QueueEntry } from "../braids/plan.js";
 import type { Said } from "./inbox.js";
 
 const USAGE =
-  "usage: braid queue [--programme <slug>] | braid queue <number> [--at <place>] | braid queue --order <n>,<n>,... [--programme <slug>] | braid queue --take [--programme <slug>]  (braid unqueue <number> takes one out; the mid-way wait for the PM's go is braid wait <number> --for pm)";
+  "usage: braid queue [--programme <slug>] | braid queue <number>|P<row> [--at <place>] [--programme <slug>] | braid queue --order <n>|P<row>,... [--programme <slug>] | braid queue --take [--programme <slug>]  (a Planned or started braid, or a row with no braid yet; braid unqueue <number>|P<row> takes one out; a coordinator's own wait for a slot is braid wait <number> --for pm)";
 
-const PM_WAIT_USAGE = 'usage: braid wait <number> ["<what it waits for>"] --for pm [--until <iso|16:30|2h>] --thread <id> | braid wait <number> --lift [--by pm|coordinator]';
+const PM_WAIT_USAGE = 'usage: braid wait <number> ["<what it waits for>"] --for pm [--at <place>] [--thread <id>] | braid wait <number> --lift [--by pm|coordinator]';
 
 /** `2026-12-08 18:00Z`. */
 const stamp = (iso: string): string => `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z`;
@@ -81,11 +86,12 @@ function liftedBy(values: Parameters<typeof str>[0]): Who {
 }
 
 /**
- * The wait for the PM's go (0145): `<number> "<what>" --for pm [--until] --thread <id>` opens the queued record, `<number> --lift
- * [--by]` closes it. `braid wait <n> --for pm` and the old `braid queue <n> … --for pm` both come here.
+ * The coordinator's wait for the PM's go (0171, decision 6): `<number> ["<what>"] --for pm [--at <place>]` puts the braid in its programme's
+ * line (the end by default), as one commit whose subject says it was the coordinator's, and writes no wait record. `<number> --lift
+ * [--by]` closes a record written before 0171. `braid wait <n> --for pm` and the old `braid queue <n> … --for pm` both come here.
  */
 export function pmWaitCommand(root: string, args: readonly string[], opts: RequestOptions = {}): string {
-  const { positionals, values } = parse("braid wait", args, { for: { type: "string" }, until: { type: "string" }, thread: { type: "string" }, lift: { type: "boolean" }, by: { type: "string" }, file: { type: "string" } });
+  const { positionals, values } = parse("braid wait", args, { for: { type: "string" }, until: { type: "string" }, thread: { type: "string" }, lift: { type: "boolean" }, by: { type: "string" }, file: { type: "string" }, at: { type: "string" } });
   const now = (opts.now ?? (() => new Date()))();
   if (positionals.length === 0) {
     throw new UsageError(PM_WAIT_USAGE);
@@ -95,7 +101,7 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
     throw new UsageError(`a wait for the PM's go takes a braid number, not a strand (${number}): the braid waits, its strands with it; nothing changed`);
   }
   if (values["lift"] === true) {
-    if (positionals.length !== 1 || str(values, "for") !== undefined || str(values, "until") !== undefined) {
+    if (positionals.length !== 1 || str(values, "for") !== undefined || str(values, "until") !== undefined || str(values, "at") !== undefined) {
       throw new UsageError(PM_WAIT_USAGE);
     }
     const by = liftedBy(values);
@@ -109,27 +115,39 @@ export function pmWaitCommand(root: string, args: readonly string[], opts: Reque
   if (positionals.length > (file === undefined ? 2 : 1)) {
     throw new UsageError(PM_WAIT_USAGE);
   }
-  const text = (file === undefined ? (positionals[1] ?? "the PM's go") : readText({ file })).replace(/\s+/g, " ").trim();
-  if (text === "") {
-    throw new UsageError("braid wait: say what the braid waits for; nothing opened");
-  }
+  const text = (file === undefined ? (positionals[1] ?? "") : readText({ file })).replace(/\s+/g, " ").trim();
   if (str(values, "for") !== "pm") {
-    throw new UsageError(`braid wait: --for pm (the PM's go) is the one reason here; got: ${str(values, "for") ?? "nothing"}; nothing opened`);
+    throw new UsageError(`braid wait: --for pm (the PM's go) is the one reason here; got: ${str(values, "for") ?? "nothing"}; nothing changed`);
   }
-  const raw = str(values, "until");
-  const until = raw === undefined ? null : etaAt(raw, now);
-  if (raw !== undefined && until === null) {
-    throw new UsageError(`--until is a time still to come: an ISO time (2026-12-12T09:00), a time today or tomorrow (16:30) or a duration (2h, 1d); got: ${raw}; nothing opened`);
+  // 0171, decision 6: the line's items have no room for a reminder time, so --until with --for pm is refused.
+  if (str(values, "until") !== undefined) {
+    throw new UsageError(`braid wait --for pm puts ${number} in its programme's line, which keeps no until time: the PM takes it in line order. For a time, wait on it alone: braid wait ${number} --until <time> --thread <id>; nothing changed`);
   }
-  const thread = threadOf(values) ?? hostThread(opts);
-  if (thread === null) {
-    throw new UsageError("braid wait needs --thread <your thread id> (the coordinator's): the PM's go and the board's reminder name it; nothing opened");
+  const atRaw = placeArg(values);
+  const p = programmes(root, undefined).filter((x) => x.plan.rows.some((r) => r.braid === number));
+  if (p.length !== 1) {
+    throw new UsageError(
+      p.length === 0
+        ? `${number} is in no running programme, so it has no line to wait in for the PM's go: wait on a time (braid wait ${number} --until <time> --thread <id>) or ask the PM (braid ask ${number} "<what>" --to pm --thread <id>); nothing changed`
+        : `${number} is in the rows of ${p.map((x) => `pm/${x.slug}`).join(" and ")} (braid check --plan refuses a braid in two plans); nothing changed`,
+    );
   }
-  const pm = pmOfBraid(root, number);
-  const opened = openRequest(root, { id: number, kind: "question", text: scrub(text, localPrefixes(root, [])), at: now.toISOString(), thread, to: "self", doneWhen: until === null ? QUEUE_OPEN : `time:${until}`, queue: { for: "pm", until }, ...(pm === null ? {} : { pm }) });
-  const replaced = opened.replaced.length === 0 ? "" : `Replaced ${opened.replaced.join(", ")}.\n`;
-  const noPm = pm === null ? "warning: the brief names no PM (PM-run (thread <id>)), so a passed until time reminds the programme's PM, if any\n" : "";
-  return `${number} waits for the PM's go${until === null ? "" : ` until ${stamp(until)}`} (${opened.handle}).\n${replaced}${noPm}${warned(opened.warning)}`;
+  const prog = p[0] as PlanRead & { readonly plan: Plan };
+  const { title } = queueableCheck(root, number, opts.gh ?? runGh);
+  const said = text === "" ? "" : `: ${scrub(text, localPrefixes(root, [])).slice(0, 80)}`;
+  let was = 0;
+  const w = edit(root, prog.slug, (plan) => {
+    was = placeOf(plan.queue, number);
+    if (was > 0) {
+      return { queue: plan.queue, message: "" };
+    }
+    const queue = insertAt(plan.queue, { braid: number, since: now.toISOString() }, atRaw);
+    return { queue, message: `queue ${number} at ${placeOf(queue, number)}${said}${BY_COORDINATOR}` };
+  }, { env: {} });
+  if (was > 0) {
+    return `${number} (${title}) is already in the line of pm/${prog.slug}, at place ${was} of ${w.plan.queue.length}: it waits there for the PM's continue; nothing changed.\n`;
+  }
+  return `${number} (${title}) waits in the line of pm/${prog.slug} for the PM's go, at place ${placeOf(w.plan.queue, number)} of ${w.plan.queue.length} (${sha(w)}): finish the current step to its PR and start nothing new; the PM's continue resumes it.\n${behindNote(w, prog.slug)}`;
 }
 
 /** The old `braid queue` forms that recorded the wait for the PM's go: a second word, `--for`, `--until`, `--lift`, `--by`, `--thread` or `--file`. */
@@ -140,18 +158,32 @@ export function oldQueueForm(args: readonly string[]): string | null {
     return null;
   }
   const n = /^\d{1,4}$/.test(words[0] ?? "") ? (words[0] ?? "").padStart(4, "0") : (words[0] ?? "<number>");
-  return args.includes("--lift") ? `note: braid queue ${n} --lift is now braid wait ${n} --lift` : `note: braid queue ${n} "<what>" --for pm is now braid wait ${n} "<what>" --for pm (braid queue ${n} puts a Planned braid in its programme's line)`;
+  return args.includes("--lift") ? `note: braid queue ${n} --lift is now braid wait ${n} --lift` : `note: braid queue ${n} "<what>" --for pm is now braid wait ${n} "<what>" --for pm (both put it in its programme's line)`;
 }
 
-/** A braid number, `0006` from `6` or `0006`; a strand id or anything else is refused. */
-function braidNumber(raw: string | undefined, command: string): string {
+/** What names an item of the line: a braid number (`0006` from `6`) or a row id (`P73`); a strand id or anything else is refused. */
+function lineId(raw: string | undefined, command: string): string {
   if (raw !== undefined && /^\d{1,4}\/[A-Za-z]{1,2}$/.test(raw)) {
     throw new UsageError(`${command} takes a braid number, not a strand (${raw}): a braid is queued, its strands with it; nothing changed`);
+  }
+  if (raw !== undefined && /^[Pp]\d+$/.test(raw)) {
+    return raw.toUpperCase();
   }
   if (raw === undefined || !/^\d{1,4}$/.test(raw)) {
     throw new UsageError(USAGE);
   }
   return raw.padStart(4, "0");
+}
+
+const isRow = (id: string): boolean => id.startsWith("P");
+
+/** `--at <place>`: a place in the line, 1 for first; undefined when not given. */
+function placeArg(values: Parameters<typeof str>[0]): number | undefined {
+  const raw = str(values, "at");
+  if (raw !== undefined && !/^[1-9]\d*$/.test(raw)) {
+    throw new UsageError(`--at is a place in the line, 1 for first; got: ${raw}`);
+  }
+  return raw === undefined ? undefined : Number(raw);
 }
 
 /** The running programmes, or the one `--programme` names. */
@@ -167,14 +199,18 @@ function programmes(root: string, slug: string | undefined): (PlanRead & { reado
   return one;
 }
 
-/** The programme whose rows name the braid. */
-function programmeOf(root: string, number: string, slug: string | undefined): PlanRead & { readonly plan: Plan } {
-  const runs = programmes(root, slug).filter((p) => p.plan.rows.some((r) => r.braid === number));
+/** The programme whose rows name the braid, or the row (`P73`). */
+function programmeOf(root: string, id: string, slug: string | undefined): PlanRead & { readonly plan: Plan } {
+  const runs = programmes(root, slug).filter((p) => p.plan.rows.some((r) => (isRow(id) ? r.row === id : r.braid === id)));
   if (runs.length === 0) {
-    throw new UsageError(`no programme runs ${number}${slug === undefined ? "" : ` in pm/${slug}`}: start it with braid launch or the board's Start; a braid outside a programme has no queue; nothing changed`);
+    throw new UsageError(
+      isRow(id)
+        ? `no running programme${slug === undefined ? "" : ` pm/${slug}`} has a row ${id}; nothing changed`
+        : `no programme runs ${id}${slug === undefined ? "" : ` in pm/${slug}`}: start it with braid launch or the board's Start; a braid outside a programme has no queue; nothing changed`,
+    );
   }
   if (runs.length > 1) {
-    throw new UsageError(`${number} is in the rows of ${runs.map((p) => `pm/${p.slug}`).join(" and ")}; give --programme <slug> (braid check --plan refuses a braid in two plans); nothing changed`);
+    throw new UsageError(`${id} is in the rows of ${runs.map((p) => `pm/${p.slug}`).join(" and ")}; give --programme <slug> (braid check --plan refuses a braid in two plans); nothing changed`);
   }
   return runs[0] as PlanRead & { readonly plan: Plan };
 }
@@ -199,7 +235,11 @@ function edit(root: string, slug: string, op: QueueOp, opts: RequestOptions = {}
 
 const sha = (w: QueueWrite): string => (w.commit === null ? "no change" : w.commit.slice(0, 7));
 
-const place = (queue: readonly QueueEntry[], braid: string): number => queue.findIndex((e) => e.braid === braid) + 1;
+/** The 1-based place of the item a braid number or row id names; 0 when it isn't in the line. */
+const placeOf = (queue: readonly QueueEntry[], ...ids: readonly (string | null)[]): number => queue.findIndex((e) => ids.some((id) => id !== null && isEntry(e, id))) + 1;
+
+/** An item of the line in words: `0042`, `P73 → 0042`, `P73 · not planned yet`. */
+const named = (e: QueueEntry): string => (e.row === undefined ? (e.braid ?? "") : e.braid === null ? `${e.row} · not planned yet` : `${e.row} → ${e.braid}`);
 
 /** `braid queue` with no number: each running programme's line, first in line first. */
 function lines(root: string, slug: string | undefined, now: Date): string {
@@ -214,31 +254,38 @@ function lines(root: string, slug: string | undefined, now: Date): string {
       out.push(`pm/${p.slug} (${p.plan.title}): the line is empty.`);
       continue;
     }
-    const title = (n: string) => p.plan.rows.find((r) => r.braid === n)?.title ?? "";
-    const rows = q.map((e, i) => [String(i + 1), e.braid, title(e.braid), e.since === null ? "-" : `${stamp(e.since)} (${age(e.since, now)})`]);
+    const title = (e: QueueEntry) => p.plan.rows.find((r) => (e.row !== undefined ? r.row === e.row : r.braid === e.braid))?.title ?? "";
+    const rows = q.map((e, i) => [String(i + 1), named(e), title(e), e.since === null ? "-" : `${stamp(e.since)} (${age(e.since, now)})`]);
     const head = ["Place", "Braid", "Title", "Since"];
     const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? "").length)));
     const line = (cells: readonly string[]): string => cells.map((c, i) => (i === cells.length - 1 ? c : c.padEnd(widths[i] ?? 0))).join("  ").trimEnd();
     out.push(`pm/${p.slug} (${p.plan.title}): ${q.length} in the line`, ...[head, ...rows].map((r) => `  ${line(r)}`));
   }
   const waiting = loadRequests(root).filter((r) => r.state === "open" && isQueued(r)).length;
-  const pmWaits = waiting === 0 ? "" : `${waiting} started braid${waiting === 1 ? "" : "s"} wait${waiting === 1 ? "s" : ""} mid-way for the PM's go: braid wait lists them.\n`;
+  const pmWaits = waiting === 0 ? "" : `${waiting} started braid${waiting === 1 ? "" : "s"} wait${waiting === 1 ? "s" : ""} for the PM's go outside the line (recorded before 0171): braid wait lists them; braid queue --take takes them after the line.\n`;
   return `${out.join("\n")}\n${pmWaits}`;
 }
 
-/** Whether the braid may join a line: Planned, as every reader sees it (the record, the PRs, the stored status). */
-function plannedCheck(root: string, number: string, gh: GhRunner): string {
+/** Whether the braid may join a line (0171, decision 1): Planned or started (Working), as every reader sees it (the record, the PRs, the stored status). */
+function queueableCheck(root: string, number: string, gh: GhRunner): { readonly title: string; readonly started: boolean } {
   const braid = live(root, loadKnownBraids(root, number), gh).find((b) => b.number === number);
   if (braid === undefined) {
     throw new UsageError(`no braid ${number}`);
   }
-  const s = braid.brief.status;
-  if (s !== "Planned") {
-    const why = s === "Backlog" ? "plan it first (its plan approved, it reads Planned)" : s === "Working" ? "it has started" : `it is ${s}`;
-    throw new UsageError(`${number} is ${s}, not Planned: only a Planned braid joins the line; ${why}; nothing changed`);
+  const s = statusWord(braid.brief.status) ?? braid.brief.status;
+  if (queueRefusal(s, false) !== null || (s !== "Planned" && s !== "Working")) {
+    const why = s === "Backlog" ? "plan it first (its plan approved, it reads Planned), or queue its plan row (P<n>) to hold a place meanwhile" : `it is ${s}`;
+    throw new UsageError(`${number} is ${s}: only a Planned or started braid joins the line; ${why}; nothing changed`);
   }
-  return braid.brief.title;
+  return { title: braid.brief.title, started: s === "Working" };
 }
+
+/** A braid's progress in words (`started 1/3`, `started`), or null when it isn't started. */
+const progress = (b: Braid): string | null => {
+  const kept = b.strands.filter((s) => (statusWord(s.brief.status) ?? s.brief.status) !== "Dropped");
+  return progressOf({ status: b.brief.status, done: kept.filter((s) => (statusWord(s.brief.status) ?? s.brief.status) === "Done").length, total: kept.length });
+};
+
 
 export function queueCommand(root: string, args: readonly string[], opts: QueueOptions = {}): Said {
   if (oldQueueForm(args) !== null) {
@@ -268,42 +315,49 @@ export function queueCommand(root: string, args: readonly string[], opts: QueueO
   if (positionals.length !== 1) {
     throw new UsageError(USAGE);
   }
-  const number = braidNumber(positionals[0], "braid queue");
-  if (atRaw !== undefined && !/^[1-9]\d*$/.test(atRaw)) {
-    throw new UsageError(`--at is a place in the line, 1 for first; got: ${atRaw}`);
-  }
-  const p = programmeOf(root, number, slug);
-  const title = plannedCheck(root, number, opts.gh ?? runGh);
+  const id = lineId(positionals[0], "braid queue");
+  const at = placeArg(values);
+  const p = programmeOf(root, id, slug);
+  // A row that names a braid queues that braid; a row with none holds the place by its id (0171, decision 10).
+  const row: PlanRow | undefined = isRow(id) ? p.plan.rows.find((r) => r.row === id) : undefined;
+  const number = isRow(id) ? (row?.braid ?? null) : id;
+  const check = number === null ? null : queueableCheck(root, number, opts.gh ?? runGh);
+  const title = check?.title ?? row?.title ?? "";
+  const entry: QueueEntry = number === null ? { braid: null, row: id, since: now.toISOString() } : { braid: number, since: now.toISOString() };
+  const shown = number ?? id;
   const w = edit(root, p.slug, (plan) => {
-    const k = place(plan.queue, number);
+    const k = placeOf(plan.queue, number, id);
     if (k > 0) {
-      throw new QueueRefusal(`${number} is already in the line of pm/${p.slug}, at place ${k}: braid queue --order moves it; nothing changed`);
+      throw new QueueRefusal(`${shown} is already in the line of pm/${p.slug}, at place ${k}${plan.queue[k - 1]?.row === undefined || number === null ? "" : ` (as its row ${plan.queue[k - 1]?.row ?? ""})`}: braid queue --order moves it; nothing changed`);
     }
-    const queue = insertAt(plan.queue, { braid: number, since: now.toISOString() }, atRaw === undefined ? undefined : Number(atRaw));
-    return { queue, message: `queue ${number} at ${place(queue, number)}` };
+    const queue = insertAt(plan.queue, entry, at);
+    return { queue, message: `queue ${shown} at ${placeOf(queue, shown)}` };
   }, opts);
-  return { stdout: `Queued ${number} (${title}) in pm/${p.slug} at place ${place(w.plan.queue, number)} of ${w.plan.queue.length} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
+  const then = number === null ? ` ${id} is not planned yet: launch its coordinator to plan it; it starts from this place once Planned.` : check?.started === true ? " It has started: its running step finishes, then it waits here for the PM's continue." : "";
+  return { stdout: `Queued ${shown} (${title}) in pm/${p.slug} at place ${placeOf(w.plan.queue, shown)} of ${w.plan.queue.length} (${sha(w)}).${then}\n`, stderr: behindNote(w, p.slug) };
 }
 
-/** `braid queue --order a,b,c`: the same braids in a new order. */
+/** `braid queue --order a,b,c`: the same items in a new order, each named by its braid number or its row id. */
 function reorder(root: string, raw: string, slug: string | undefined, opts: RequestOptions): Said {
-  const wanted = raw.split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) => braidNumber(s, "braid queue --order"));
+  const wanted = raw.split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) => lineId(s, "braid queue --order"));
   if (wanted.length === 0 || new Set(wanted).size !== wanted.length) {
-    throw new UsageError(`--order names each braid of the line once, first in line first; got: ${raw}`);
+    throw new UsageError(`--order names each item of the line once, first in line first; got: ${raw}`);
   }
-  const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => e.braid === wanted[0]));
+  const first = wanted[0] ?? "";
+  const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => isEntry(e, first)));
   if (plans.length !== 1) {
-    throw new UsageError(`${wanted[0] ?? ""} is in no${slug === undefined ? "" : ` pm/${slug}`} line; braid queue shows the lines; nothing changed`);
+    throw new UsageError(`${first} is in no${slug === undefined ? "" : ` pm/${slug}`} line; braid queue shows the lines; nothing changed`);
   }
   const p = plans[0] as PlanRead & { readonly plan: Plan };
   const w = edit(root, p.slug, (plan) => {
-    const have = plan.queue.map((e) => e.braid);
-    if (have.length !== wanted.length || !have.every((n) => wanted.includes(n))) {
-      throw new QueueRefusal(`the line of pm/${p.slug} is ${have.join(", ") || "empty"}: --order names each of them once; nothing changed`);
+    const picked = wanted.map((id) => plan.queue.find((e) => isEntry(e, id)));
+    const ids = picked.map((e) => (e === undefined ? "" : entryId(e)));
+    if (picked.length !== plan.queue.length || picked.some((e) => e === undefined) || new Set(ids).size !== ids.length) {
+      throw new QueueRefusal(`the line of pm/${p.slug} is ${plan.queue.map(entryId).join(", ") || "empty"}: --order names each of them once; nothing changed`);
     }
-    return { queue: wanted.map((n) => plan.queue.find((e) => e.braid === n) as QueueEntry), message: `queue order ${wanted.join(",")}` };
+    return { queue: picked as QueueEntry[], message: `queue order ${ids.join(",")}` };
   }, opts);
-  return { stdout: `The line of pm/${p.slug}: ${w.plan.queue.map((e, i) => `${i + 1}. ${e.braid}`).join(", ")} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
+  return { stdout: `The line of pm/${p.slug}: ${w.plan.queue.map((e, i) => `${i + 1}. ${entryId(e)}`).join(", ")} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
 }
 
 /** Whether the coordinator's provider is paused for a limit; a BRAID.md or a cache that can't be read says no (the PM checks `braid limits` as well). */
@@ -315,16 +369,28 @@ function coordinatorLimited(root: string): boolean {
   }
 }
 
-/** One braid of the line the take passes over, and why. */
+/** One item of the line the take passes over, and why. */
 interface Skipped {
-  readonly braid: string;
+  readonly item: string;
   readonly why: string;
 }
 
+/** The go the take names: `start` for a Planned braid, `continue` for a started one with its progress, and the message for its coordinator. */
+function goOf(n: string, b: Braid | undefined, slug: string): string {
+  const title = b === undefined ? "" : ` (${b.brief.title})`;
+  const started = b === undefined ? null : progress(b);
+  return started === null
+    ? `start ${n}: send its coordinator "Go: start ${n}${title}; it was first in the line of pm/${slug}."\n`
+    : `continue ${n} (${started}): send its coordinator "Go: continue ${n}${title} from where it stopped (${started}); it was first in the line of pm/${slug}."\n`;
+}
+
 /**
- * `braid queue --take`: the runner's take, the first startable braid of the line, printed and removed (0162/H). A braid that is
- * held (its own hold, its programme's, a limit pause), whose coordinator provider is paused for a limit, or that depends on a
- * braid not Done is skipped, named with why, and stays where it is: the line is the user's, so the take never reorders it.
+ * `braid queue --take`: the runner's take, the first startable item of the line, printed and removed (0162/H, 0171 decision 5). An item
+ * that is held (its own hold, its programme's, a limit pause), whose coordinator provider is paused for a limit, that depends on a braid
+ * not Done, or a row not planned yet (no braid, or its braid not Planned: "plan it first") is skipped, named with why, and stays where it
+ * is: the line is the user's, so the take never reorders it. After the numbered line come the started braids whose wait for the PM's go
+ * was recorded before 0171 (decision 7), oldest first; taking one lifts its record. Standard output is the braid number alone; standard
+ * error says start or continue and the message for its coordinator.
  */
 function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): Said {
   const plans = programmes(root, slug);
@@ -332,39 +398,65 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
     throw new UsageError(plans.length === 0 ? "no programme runs here: a queue belongs to a programme; nothing taken" : `several programmes run (${plans.map((p) => p.slug).join(", ")}): give --programme <slug>; nothing taken`);
   }
   const p = plans[0] as PlanRead & { readonly plan: Plan };
-  const startable = startableCheck(root, p, opts);
+  const now = (opts.now ?? (() => new Date()))();
+  const old = (plan: Plan): Request[] => {
+    const rows = new Set(plan.rows.flatMap((r) => (r.braid === null ? [] : [r.braid])));
+    const inLine = new Set(plan.queue.flatMap((e) => (e.braid === null ? [] : [e.braid])));
+    return outsideRecords(loadRequests(root), (n) => rows.has(n) && !inLine.has(n));
+  };
+  if (p.plan.queue.length === 0 && old(p.plan).length === 0) {
+    return { stdout: "", stderr: `the line of pm/${p.slug} is empty; nothing taken\n` };
+  }
+  const check = startableCheck(root, opts);
   let first: QueueEntry | undefined;
   let skipped: Skipped[] = [];
+  let rest: Request[] = [];
   const w = edit(root, p.slug, (plan) => {
     skipped = [];
     first = undefined;
     for (const e of plan.queue) {
-      const why = startable(e.braid);
+      const why = e.braid === null ? `not planned yet: plan it first (launch its coordinator to plan ${e.row ?? ""})` : check.why(e.braid, e.row !== undefined);
       if (why === null) {
         first = e;
         break;
       }
-      skipped.push({ braid: e.braid, why });
+      skipped.push({ item: named(e), why });
     }
-    return { queue: first === undefined ? plan.queue : plan.queue.filter((e) => e.braid !== first?.braid), message: `queue take ${first?.braid ?? "none"}` };
+    rest = old(plan);
+    return { queue: first === undefined ? plan.queue : plan.queue.filter((e) => e !== first), message: `queue take ${first === undefined ? "none" : entryId(first)}` };
   }, opts);
-  const passed = skipped.map((s) => `skipped ${s.braid}: ${s.why}; it stays in the line\n`).join("");
-  if (first === undefined) {
-    return { stdout: "", stderr: `${passed}${skipped.length === 0 ? `the line of pm/${p.slug} is empty; nothing taken\n` : `nothing startable in the line of pm/${p.slug} (${skipped.length} skipped); nothing taken\n`}` };
+  const passed = (): string => skipped.map((s) => `skipped ${s.item}: ${s.why}; it stays in the line\n`).join("");
+  const taken = first as QueueEntry | undefined;
+  if (taken?.braid != null) {
+    const n = taken.braid;
+    return { stdout: `${n}\n`, stderr: `${passed()}took ${n} from the line of pm/${p.slug} (${sha(w)}); ${w.plan.queue.length} left; if it isn't started, put it back: braid queue ${n} --at 1\n${goOf(n, check.braid(n), p.slug)}${behindNote(w, p.slug)}` };
   }
-  return { stdout: `${first.braid}\n`, stderr: `${passed}took ${first.braid} from the line of pm/${p.slug} (${sha(w)}); ${w.plan.queue.length} left; if it isn't started, put it back: braid queue ${first.braid} --at 1\n${behindNote(w, p.slug)}` };
+  for (const r of rest) {
+    const n = braidOfId(r.id) ?? "";
+    const why = check.why(n, false);
+    if (why !== null) {
+      skipped.push({ item: `${n} (outside the line)`, why });
+      continue;
+    }
+    const out = liftQueue(root, n, "pm", "taken from the line by the PM", now);
+    return { stdout: `${n}\n`, stderr: `${passed()}took ${n}, waiting outside the line since ${stamp(r.at)} (recorded before 0171); lifted its wait: ${out.lifted.join(", ")}\n${goOf(n, check.braid(n), p.slug)}${warned(out.warning)}` };
+  }
+  return { stdout: "", stderr: `${passed()}nothing startable in the line of pm/${p.slug} (${skipped.length} skipped); nothing taken\n` };
 }
 
-/** Why a braid of the line can't start now, or null when it can: read once, then a lookup per braid. */
-function startableCheck(root: string, p: PlanRead & { readonly plan: Plan }, opts: QueueOptions): (braid: string) => string | null {
-  if (p.plan.queue.length === 0) {
-    return () => null;
-  }
+/** Why a braid of the line can't start now, or null when it can, and the braid as every reader sees it: read once, then a lookup per braid. */
+function startableCheck(root: string, opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const limited = (opts.limited ?? (() => coordinatorLimited(root)))();
   const braids = live(root, loadKnownBraids(root), opts.gh ?? runGh);
   const status = new Map<string, Status>(braids.flatMap((b) => [[b.number, b.brief.status] as const, ...b.strands.map((s) => [s.brief.id, s.brief.status] as const)]));
   const holds = holdsAt(root, readPlansSync(root), (opts.now ?? (() => new Date()))());
-  return (braid) => {
+  const why = (braid: string, row: boolean): string | null => {
+    const s = status.get(braid);
+    const word = s === undefined ? undefined : (statusWord(s) ?? s);
+    if (word !== "Planned" && word !== "Working") {
+      // A row's braid before its plan is approved, or one that isn't there: plan it first (0171, decision 10).
+      return row || word === undefined || word === "Backlog" ? `${braid} is ${word ?? "not found"}, not planned yet: plan it first (launch its coordinator to plan it)` : `${braid} is ${word}`;
+    }
     const hold = holds.get(braid);
     if (hold !== undefined) {
       return reasonOf(hold) === "limit" ? "paused for a usage limit" : `held${hold.fromPlan === true ? " with its programme" : ""}${hold.words == null || hold.words === "" ? "" : ` (${hold.words})`}`;
@@ -375,28 +467,59 @@ function startableCheck(root: string, p: PlanRead & { readonly plan: Plan }, opt
     const deps = braids.find((b) => b.number === braid)?.brief.dependencies ?? [];
     return dependencyBlock(deps, (d) => status.get(d));
   };
+  return { why, braid: (n) => braids.find((b) => b.number === n) };
 }
 
-/** `braid unqueue <n>`: out of the line, back to Planned. */
+/** `braid unqueue <n>|P<row>`: out of the line; a Planned braid is back to Planned, a started one back to Working. */
 export function unqueueCommand(root: string, args: readonly string[]): Said {
   const { positionals, values } = parse("braid unqueue", args, { programme: { type: "string" } });
   if (positionals.length !== 1) {
-    throw new UsageError("usage: braid unqueue <number> [--programme <slug>]  (Queued → Planned: out of its programme's line, its plan kept)");
+    throw new UsageError("usage: braid unqueue <number>|P<row> [--programme <slug>]  (out of its programme's line: a Planned braid back to Planned, a started one back to Working)");
   }
-  const number = braidNumber(positionals[0], "braid unqueue");
+  const id = lineId(positionals[0], "braid unqueue");
   const slug = str(values, "programme");
-  const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => e.braid === number));
+  const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => isEntry(e, id)));
   if (plans.length === 0) {
-    throw new UsageError(`${number} is in no${slug === undefined ? "" : ` pm/${slug}`} line; nothing changed`);
+    throw new UsageError(`${id} is in no${slug === undefined ? "" : ` pm/${slug}`} line; nothing changed`);
   }
   const p = plans[0] as PlanRead & { readonly plan: Plan };
+  let out: QueueEntry | undefined;
   const w = edit(root, p.slug, (plan) => {
-    if (place(plan.queue, number) === 0) {
-      throw new QueueRefusal(`${number} has left the line of pm/${p.slug} meanwhile; nothing changed`);
+    out = plan.queue.find((e) => isEntry(e, id));
+    if (out === undefined) {
+      throw new QueueRefusal(`${id} has left the line of pm/${p.slug} meanwhile; nothing changed`);
     }
-    return { queue: plan.queue.filter((e) => e.braid !== number), message: `unqueue ${number}` };
+    return { queue: plan.queue.filter((e) => e !== out), message: `unqueue ${id}` };
   });
-  return { stdout: `Unqueued ${number} from pm/${p.slug}: back to Planned (${w.plan.queue.length} left in the line, ${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
+  const n = (out as QueueEntry | undefined)?.braid ?? null;
+  const s = n === null ? undefined : loadKnownBraids(root, n).find((b) => b.number === n)?.brief.status;
+  const back = n === null ? "out of the line, its row not planned yet" : (statusWord(s ?? "") ?? s) === "Working" ? "back to Working" : "back to Planned";
+  return { stdout: `Unqueued ${id} from pm/${p.slug}: ${back} (${w.plan.queue.length} left in the line, ${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
+}
+
+/** Where braid `number` stands in a running programme's line, or null when it is in none. */
+export function lineOf(root: string, number: string): { readonly slug: string; readonly place: number; readonly of: number } | null {
+  for (const p of programmes(root, undefined)) {
+    const k = placeOf(p.plan.queue, number);
+    if (k > 0) {
+      return { slug: p.slug, place: k, of: p.plan.queue.length };
+    }
+  }
+  return null;
+}
+
+/**
+ * A worker launch on a started braid that stands in its programme's line (0171, decision 4) is refused: nothing new starts from the
+ * line until the PM's continue takes it out. The refusal's words, or null when the launch may go on (not in a line, or Planned: a start).
+ */
+export function lineRefusal(root: string, number: string, gh: GhRunner): string | null {
+  const at = lineOf(root, number);
+  if (at === null) {
+    return null;
+  }
+  const b = live(root, loadKnownBraids(root, number), gh).find((x) => x.number === number);
+  const s = b === undefined ? undefined : (statusWord(b.brief.status) ?? b.brief.status);
+  return s !== "Working" ? null : `${number} has started and stands in the line of pm/${at.slug}, at place ${at.place} of ${at.of}: wait for the PM's continue (braid queue --take takes it out); a reviewer or researcher may still launch; nothing was started`;
 }
 
 /**

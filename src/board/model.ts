@@ -15,6 +15,7 @@ import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
 import { planOfBraid, planRuns } from "../braids/sprinters.js";
 import { ESCALATED_WORDS, FORWARDED_WORDS, forwardedLine, pmLine, routeOf, throughPm, viaNote, type PmLine, type Routed, type Via } from "./pm.js";
 import type { PlanRead } from "./plans.js";
+import type { QueueEntry } from "../braids/plan.js";
 import { programmeOfBraid, toProgrammes, type Programme } from "./programme.js";
 import { decidedOf, questionsOf, type Decided, type Question } from "./questions.js";
 import type { LimitsView } from "./limits.js";
@@ -46,6 +47,10 @@ export interface QueueSlot {
   readonly programme: string;
   /** When it was queued (ISO); null when the line gives no time. */
   readonly since: string | null;
+  /** An open wait for the PM's go recorded before 0171 (`braid wait --for pm`): read after the numbered places, "not in the line" (0171, decision 7). */
+  readonly outside?: true;
+  /** The row id the item is written as (`P73`, 0171 decision 10); absent for an item written as a braid number. */
+  readonly row?: string;
 }
 
 /** Why a dropped item was dropped, and when (its `dropped` event on the record branch). */
@@ -54,8 +59,12 @@ export interface DroppedMark {
   readonly at: string | null;
 }
 
-/** Why a started braid waits on purpose, first match winning: `pm-go` (its open `braid wait --for pm` record), `pm` (a request of it to the PM), `braid` (a wait on another braid), `time` (a timed wait still ahead). An open set: 0135 adds `pace`. */
-export type WaitsReason = "pm-go" | "pm" | "braid" | "time" | (string & {});
+/**
+ * Why a started braid waits on purpose, first match winning: `line` (it is in its programme's line while something of it still runs: it
+ * goes back to the line after this step, 0171), `pm-go` (an open `braid wait --for pm` record from before 0171 of a braid in no running
+ * programme), `pm` (a request of it to the PM), `braid` (a wait on another braid), `time` (a timed wait still ahead). An open set: 0135 adds `pace`.
+ */
+export type WaitsReason = "line" | "pm-go" | "pm" | "braid" | "time" | (string & {});
 
 /** What a Working card's waits badge says: "waits on the PM's go · since 3h · until 12-08 · <words>" (0145, 0162/D). */
 export interface WaitsView {
@@ -1082,9 +1091,9 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     // A held or paused braid with nothing to show is Held too (derive gave it that lane), so planning lifts only a To Do one.
     const lift = planned(braid.number, derived.lane, gh, t3);
     const lifted = lift === null ? derived : { ...derived, ...lift };
-    const waitsOn = waitsOnOf(braid.number, lifted.lane, gh, t3, sig);
     const slot = queueSlotOf(braid.number, sig);
-    const lane = queuedLane(lifted.lane, self.status, slot);
+    const lane = queuedLane(lifted.lane, self.status, slot, runsOrUnknown(braid.number, gh, t3));
+    const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
     const own = { ...lifted, lane };
     return { waitsOn, queue: slot, heldFrom: lane === "Held" ? heldFromOf(slot, self.status, own.agents.length > 0 || lift !== null || t3.coordinators?.has(braid.number) === true) : null, heldByLimit: null, section: lane === "To Do" ? sectionOf(self.status) : null, dropped: droppedOf(self.status, sig.lifecycle?.get(braid.number)), id: braid.brief.id, title: braid.brief.title, status: self.status, lane: own.lane, labels: braid.brief.labels, branch: braid.source?.branch ?? null, pr: own.pr, reason: own.reason, need: own.need, ask: own.ask, running: own.agents.length > 0, activity: own.activity, done: 0, total: 0, strands, thread: openThread(braid.number, own.agents, t3, own.lane), threadRole: openThreadRole(braid.number, own.agents, t3, own.lane), merge: mergeOf(braid.number, gh, sig, t3), start: startOf(braid, own.lane, t3, ctx), coordinator: coordinatorOf(braid.number, t3, ctx, own.lane), ...doneLinkOf(braid.number, t3, own.lane), doneAt: own.lane === "Done" ? doneAtOf(braid, own.pr, sig, self.status) : null, pause: own.lane === "Done" ? null : derived.pause, pm: derived.pm, pmAsk: derived.pmAsk, asks: derived.asks, programme: null, waits: waitsOf(braid.number, sig, t3), long: derived.long, alarms };
   }
@@ -1153,9 +1162,9 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const lift = planned(braid.number, base, gh, t3);
   // A held or paused braid that isn't Done is in Held, unless a pause alarm needs the user.
   const unqueued: Lane = paused !== null && base !== "Done" ? (candidates.some((c) => c.lane === "Waiting" && c.need.kind !== "review") ? "Waiting" : "Held") : (lift?.lane ?? base);
-  const waitsOn = waitsOnOf(braid.number, unqueued, gh, t3, sig);
   const slot = queueSlotOf(braid.number, sig);
-  const lane = queuedLane(unqueued, self.status, slot);
+  const lane = queuedLane(unqueued, self.status, slot, runsOrUnknown(braid.number, gh, t3));
+  const waitsOn = waitsOnOf(braid.number, lane, gh, t3, sig, slot);
   const running = strands.some((s) => s.running) || (own?.agents?.length ?? 0) > 0;
   return {
     waitsOn,
@@ -1221,15 +1230,34 @@ export function runsNow(number: string, gh: Github, t3: T3): boolean {
 }
 
 /**
- * Why braid `number` waits on purpose, first match winning (0145): its open queued record (the PM's go, `braid wait --for pm`), an open request of it to the
- * PM, an open wait on another braid, a timed wait still ahead. It is the badge of a Working card (0162/D). Null when it isn't started, is Done or Held, something of it runs, T3
- * can't be read (so what runs can't be told), or it waits for none of these.
+ * Whether something of braid `number` runs, for the line's lane rule (0171): T3 unread counts as running, so a blind read moves no
+ * Working braid to Queued.
  */
-export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals): WaitsView | null {
-  if (lane === "Done" || lane === "Held" || lane === "To Do" || lane === "Queued" || t3.status.state !== "ok" || runsNow(number, gh, t3)) {
+const runsOrUnknown = (number: string, gh: Github, t3: T3): boolean => t3.status.state !== "ok" || runsNow(number, gh, t3);
+
+/** The words of the `line` badge: a Working braid in its programme's line (0171, decision 2). */
+export const LINE_WORDS = "back to the line after this step";
+
+/**
+ * Why braid `number` waits on purpose, first match winning (0145, 0171): in its programme's line while something of it still runs (the
+ * `line` badge: it goes back to the line after this step), an open queued record of a braid in no running programme (the PM's go, from
+ * before 0171), an open request of it to the PM, an open wait on another braid, a timed wait still ahead. It is the badge of a Working card
+ * (0162/D). Null when it isn't started, is Done, Held or Queued, something of it runs (but for `line`), T3 can't be read (so what runs
+ * can't be told), or it waits for none of these. The one place a Working card's reason is decided.
+ */
+export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: Signals, slot: QueueSlot | null = null): WaitsView | null {
+  if (lane === "Done" || lane === "Held" || lane === "To Do" || lane === "Queued" || t3.status.state !== "ok") {
     return null;
   }
   const now = sig.now;
+  // A record from before 0171 (outside the line) says nothing while something runs: the go may have come (decision 7).
+  if (slot !== null && slot.outside !== true && lane === "In Progress") {
+    const since = slot.since ?? now.toISOString();
+    return { reason: "line", label: "the line", words: LINE_WORDS, since, age: age(since, now), until: null, passed: false };
+  }
+  if (runsNow(number, gh, t3)) {
+    return null;
+  }
   const mine = (r: Request): boolean => braidOfId(r.id) === number;
   const view = (reason: WaitsReason, label: string, r: Request, until: string | null = null): WaitsView => ({ reason, label, words: r.text.trim() === "" ? null : r.text, since: r.at, age: age(r.at, now), until, passed: until !== null && now.getTime() >= Date.parse(until) });
   const open = (sig.waits ?? []).filter(mine);
@@ -1254,23 +1282,58 @@ export function waitsOnOf(number: string, lane: Lane, gh: Github, t3: T3, sig: S
  * A braid's place in the line of a running programme: its plan file's `queue:` (0162/B), the position and the length. Null when no plan that
  * still runs lists it. A braid is in at most one line (`braid check --plan` refuses two rows).
  */
-export function queueSlotOf(number: string, sig: Pick<Signals, "plans">): QueueSlot | null {
+export function queueSlotOf(number: string, sig: Pick<Signals, "plans" | "waits">): QueueSlot | null {
   for (const read of sig.plans ?? []) {
     const plan = read.plan;
     const line = plan?.queue ?? [];
     const at = plan === null || !planRuns(plan) ? -1 : line.findIndex((e) => e.braid === number);
-    if (at >= 0) {
-      return { place: at + 1, of: line.length, programme: read.slug, since: line[at]?.since ?? null };
+    const e = line[at];
+    if (e !== undefined) {
+      return { place: at + 1, of: line.length, programme: read.slug, since: e.since, ...(e.row === undefined ? {} : { row: e.row }) };
     }
   }
-  return null;
+  // An open wait for the PM's go from before 0171 (decision 7): after the numbered places, in record time order, "not in the line".
+  const plan = planOfBraid(number, sig.plans, true);
+  if (plan?.plan == null || !planRuns(plan.plan)) {
+    return null;
+  }
+  // A plan read by hand (an older reader, a test) may have no `queue` at all: an empty line.
+  const line = (plan.plan.queue as readonly QueueEntry[] | undefined) ?? [];
+  const rows = new Set(plan.plan.rows.flatMap((r) => (r.braid === null ? [] : [r.braid])));
+  const inLine = new Set(line.flatMap((e) => (e.braid === null ? [] : [e.braid])));
+  const old = outsideRecords(sig.waits ?? [], (n) => rows.has(n) && !inLine.has(n));
+  const k = old.findIndex((r) => braidOfId(r.id) === number);
+  const r = old[k];
+  return r === undefined ? null : { place: line.length + k + 1, of: line.length, programme: plan.slug, since: r.at, outside: true };
 }
 
-/** The lane of a braid by the line: Planned and in the line is Queued; every other lane keeps itself (a started braid is Working, a hold Held, a Backlog item stays Backlog). */
-const queuedLane = (lane: Lane, status: Status, slot: QueueSlot | null): Lane => (lane === "To Do" && slot !== null && (statusWord(status) ?? status) === "Planned" ? "Queued" : lane);
+/** The open records from before 0171 of braids that wait for the PM's go outside the line (`keep` says which braids count), one per braid, oldest first. */
+export function outsideRecords(waits: readonly Request[], keep: (braid: string) => boolean): Request[] {
+  const firsts = new Map<string, Request>();
+  for (const r of [...waits].filter((x) => isQueued(x) && x.state === "open").sort((a, b) => a.at.localeCompare(b.at))) {
+    const n = braidOfId(r.id);
+    if (n !== null && keep(n) && !firsts.has(n)) {
+      firsts.set(n, r);
+    }
+  }
+  return [...firsts.values()];
+}
 
-/** Where a hold gives the braid back: the line, Working (started, or something of it runs), else Not started. */
-const heldFromOf = (slot: QueueSlot | null, status: Status, started: boolean): HeldFrom => ((statusWord(status) ?? status) === "Working" || started ? "In Progress" : slot !== null ? "Queued" : "To Do");
+/**
+ * The lane of a braid by the line (0162/B, 0171 decision 2): Planned and in the line is Queued; started and in the line is Queued while
+ * nothing of it runs (`runs`), and stays Working (with the `line` badge) while something does. Every other lane keeps itself: a hold is
+ * Held, a question to the user Needs You, a Backlog braid (a row being planned) stays Not started.
+ */
+const queuedLane = (lane: Lane, status: Status, slot: QueueSlot | null, runs: boolean): Lane =>
+  slot === null ? lane : lane === "To Do" && (statusWord(status) ?? status) === "Planned" ? "Queued" : lane === "In Progress" && !runs ? "Queued" : lane;
+
+/** Where a hold gives the braid back: its place in the line, else Working (started, or something of it runs), else Not started. */
+const heldFromOf = (slot: QueueSlot | null, status: Status, started: boolean): HeldFrom => (slot !== null && slot.outside !== true ? "Queued" : (statusWord(status) ?? status) === "Working" || started ? "In Progress" : slot !== null ? "Queued" : "To Do");
+
+/** A started braid's progress, as a Queued card and `braid queue --take` say it: `started 1/3` (Done strands of the strands not dropped), `started` for a story; null when not started. */
+export function progressOf(card: Pick<BraidCard, "status" | "done" | "total">): string | null {
+  return (statusWord(card.status) ?? card.status) !== "Working" ? null : card.total === 0 ? "started" : `started ${card.done}/${card.total}`;
+}
 
 /**
  * What a broken wait of braid `number` reads as: the stall, with its reason. Past its estimate at once; a gone addressee

@@ -48,25 +48,33 @@ Expected size: about 500 lines in 12 files, most of it tests.
 - Holds and Go (0171/B).
 - 0135's pace slots.
 
+## Plan
+
+1. Plan file (`src/braids/plan.ts`): a `queue:` item is `<braid> [<time>]` or `P<n> [<time>]`; `QueueEntry` gets `row` (the row id it was written as) and `braid` becomes the row's braid, null while the row names none. Duplicates are checked on the resolved braid and the row. `setQueue` writes the row id back, so the place holds with no rewrite.
+2. Lane (`src/board/model.ts`): `queueSlotOf` also gives old-shape `--for pm` records of a programme's braid a slot after the numbered places (`outside: true`), a row item its `row`; `queuedLane` reads Queued for To Do + Planned and for In Progress when nothing runs (`runsNow`; T3 unread counts as running, so nothing moves on a blind read). `waitsOnOf` gets one new reason, `line` ("back to the line after this step"), for a braid in the line while something of it runs; `pm-go` stays only for an old record outside any running programme. `progressOf` gives "started n/m" / "started". `heldFromOf`: in the line → Queued.
+3. Slots (`src/board/programme.ts`): `runs` counts a Working card with any waits badge; Queued and Held never. `waiting` leaves the `line` badge out. A row with no braid in the line gets its slot on the programme row.
+4. CLI (`src/commands/queue.ts`, `waitfor.ts`, `launch.ts`, `src/cli.ts`): `braid queue <n|P<n>>` takes Planned or Working (a row with no braid as its row id); `--order`, `unqueue` and the duplicate checks take either id; `--take` says start/continue on stderr with the go text, skips a row not yet Planned ("plan it first"), then takes old records after the line and lifts them; `braid wait <n> --for pm` writes the line with a `(by the coordinator)` subject and no record; a worker launch on a started braid in a line is refused, reviewer/researcher launches leave the line alone; `braid check --plan` takes Working braids and row items.
+5. Tests: new `test/line.test.ts` (lane, slots, CLI on the temp-repo fixture), and update the tests that pinned the old shape (`queue.test.ts` eight cases: the old records now read Queued "not in the line").
+6. Measure what `braid` at origin/main does with a plan listing a started braid and a row item; docs (cli.md, board.md, braids-format.md, decisions.md); gate.
 ## Completion
 
-- [ ] `braid queue <n>` puts a started braid in the line; it reads Queued with its progress while nothing of it runs, and Working with the "after this step" badge while its worker, its PR's review or its pending checks run
+- [x] `braid queue <n>` puts a started braid in the line; it reads Queued with its progress while nothing of it runs, and Working with the "after this step" badge while its worker, its PR's review or its pending checks run
   Proof: new tests in `test/states.test.ts` (or a new file): a started braid queued idle → Queued, place and started n/m; the same with a running worker agent → Working with the badge; with a PR whose checks are pending → Working; each fails before the change.
-- [ ] Slots in use count Working braids with a wait badge and never Queued or Held ones
+- [x] Slots in use count Working braids with a wait badge and never Queued or Held ones
   Proof: a programme-count test with one braid of each (running, timed wait, wait on a braid, request to the PM, Queued started, Held from Working): `running` (or its new name) equals the first four; fails before the change.
-- [ ] `braid wait <n> --for pm` puts the braid in the line and writes no wait record; it is refused for a braid in no programme
+- [x] `braid wait <n> --for pm` puts the braid in the line and writes no wait record; it is refused for a braid in no programme
   Proof: tests on a temporary repo with a plan branch: the commit on `pm/<slug>` and no new request on `braid-requests`; the refusal's text.
-- [ ] `braid queue --take` names start or continue, and takes an old-shape wait record's braid after the numbered line, lifting its record
+- [x] `braid queue --take` names start or continue, and takes an old-shape wait record's braid after the numbered line, lifting its record
   Proof: tests with a Planned and a started braid in the line, and a record written in the pre-0171 shape (`queue` field, `to: self`); stdout is the number alone, stderr carries the word.
-- [ ] `braid launch --role worker` on a started braid in the line is refused, a reviewer launch is not and leaves the line as it was
+- [x] `braid launch --role worker` on a started braid in the line is refused, a reviewer launch is not and leaves the line as it was
   Proof: two launch tests; the line's commit count unchanged after the reviewer launch.
-- [ ] `braid check --plan` accepts a started braid in `queue:`, and an older reader's behaviour on such a plan is stated
+- [x] `braid check --plan` accepts a started braid in `queue:`, and an older reader's behaviour on such a plan is stated
   Proof: a check test; report.md's Verified names how `braid` at `origin/main` before this strand reads such a plan (run, not inferred).
-- [ ] A row with no braid can be queued by its id, keeps its place when its row gets a braid, and is taken only once that braid is Planned
+- [x] A row with no braid can be queued by its id, keeps its place when its row gets a braid, and is taken only once that braid is Planned
   Proof: tests: `braid queue P<n>` writes `P<n>`; after `rows` names a braid the line resolves to it with the same place; `braid queue <that braid>` is refused as already in the line; `--take` skips it with "plan it first" while the braid is missing, then takes it once Planned; `braid check --plan` accepts it and refuses a row id that isn't in `rows`. report.md's Verified names what a `braid` older than 0171 does with such a plan (run, not inferred).
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
