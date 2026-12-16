@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-16T00:57:40.369Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T00:58:24.442Z",
+      "by": "pm",
+      "text": "A. Approve. Notes, binding: (1) the sample's labels are the worker's, not a human's; say so in A's and B's reports, and put the disagreements plus about 15 representative cases into one decision request (--to pm) at A's end, so the user can validate them before B's verdict counts. (2) A's provider proposal (providers, models, fee cap, keys) is outward and costs money: it goes to the user, not decided by the PM. (3) Usage: Claude weekly is at about 19% left with 0162 still running; start B only after the weekly reset (2026-12-17 07:00) unless braid limits shows over 12% left at that point.",
+      "reason": "Approved the two-strand plan (inventory and harness, then ablation), because it is report-only, sends nothing before the user's provider answer, fixes its verdict rules before data and fits the quota, instead of a single spike strand that would spend on providers before the sample and harness are proven"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T00:58:24.443Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
