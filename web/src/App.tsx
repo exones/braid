@@ -7,10 +7,10 @@ import { copyText, type CopyEnv } from "../../src/board/copy.ts";
 import { LimitChips, LimitsPanel, LimitsStrip } from "./Limits.tsx";
 import { T3Button } from "./T3.tsx";
 import { MetricsPage } from "./Metrics.tsx";
-import { LANE_LABEL, ageText, cardMarks, leadOf, questionsIn, splitId, strandMarks, t3codeUrl, threadEmoji, type Marks } from "../../src/board/marks.ts";
+import { LANE_LABEL, ageText, cardMarks, leadOf, splitId, strandMarks, t3codeUrl, threadEmoji, type Marks } from "../../src/board/marks.ts";
 import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
-import { DONE_PAGE, doneAsks, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
+import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
 import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
@@ -356,78 +356,25 @@ function NeedLine({ need, braid = false, className = "", footer }: { need: Need;
   );
 }
 
-/** Whether an item's open requests put the Merge button in the handover's box: a handover with questions beside it. */
-const mergeInBox = (asks: readonly Need[]): boolean => asks.some((n) => n.kind === "review") && questionsIn(asks).length > 0;
+/** A card's need that is no request (a stall, failing checks, a broken wait), also under a request; requests are the count chip. */
+const notRequest = (need: Need | null): Need | null => (need === null ? null : need.code === undefined ? need : notRequest(need.also ?? null));
 
-/**
- * What one item's open requests say on a card (0084/C): a handover's line with its Merge button above the questions, the
- * newest question, then "+N more" with the other names, which opens the Requests tab. `need` is what the card shows (on a braid
- * card with the strand it is of and how many more strands ask); `asks` are that item's requests.
- */
-function ItemNeeds({ id, need, asks, merge, braid = false, className = "" }: { id: string; need: Need; asks: readonly Need[]; merge: MergeInfo | null; braid?: boolean; className?: string }) {
-  const project = useContext(ProjectContext);
-  const questions = questionsIn(asks);
-  const first = questions[0];
-  // A stall or a limit is no request, and a handover alone is the card's line as ever.
-  if (need.code === undefined || first === undefined) {
-    return <NeedLine need={need} braid={braid} className={className} />;
-  }
-  const review = asks.find((n) => n.kind === "review");
-  const others = questions.slice(1);
-  const lead: Need = { ...first, who: need.who, more: need.more, ...(need.also === undefined ? {} : { also: need.also }) };
-  const where = braid ? [need.more > 0 ? `+${need.more} more in strands` : null, need.who === null ? "braid, no strand involved" : `strand ${need.who}`].filter((p) => p !== null).join(" · ") : "";
-  return (
-    <div className={className}>
-      {review !== undefined && <NeedLine need={review} footer={<MergeButton id={id} merge={merge} />} />}
-      <NeedLine need={lead} braid={braid && others.length === 0} />
-      {others.length > 0 && (
-        <>
-          <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-500">
-            <button
-              type="button"
-              data-opens-details
-              onClick={(e) => {
-                e.stopPropagation();
-                go(id, "requests", project);
-              }}
-              className="cursor-pointer font-bold text-blue-700 max-md:min-h-11"
-            >
-              +{others.length} more
-            </button>
-            {others.map((n) => <CodeChip key={n.code} code={n.handle ?? n.code ?? ""} />)}
-          </div>
-          {braid && <small className="ml-2 block text-[11px] text-slate-500">{where}</small>}
-        </>
-      )}
-    </div>
-  );
+/** The PM line a braid card keeps: the PM handling it. A forwarded request and an FYI ask the user, so the chip counts them. */
+const pmHandling = (pm: PmHandling | null): PmHandling | null => (pm === null || pm.forwarded === true || pm.fyi === true ? null : pm);
+
+/** A braid card's count chip for its and its strands' open requests (0169), from the Questions panel's own list. */
+const BraidChip = ({ braid }: { braid: TaggedCard }) => <RequestChip owner={{ braid: `${braid.project}/${braid.id}` }} />;
+
+/** The braid card's lines that are no requests, with Details on: the most urgent item's. */
+function BraidNeeds({ braid }: { braid: TaggedCard }) {
+  const need = notRequest(braid.need);
+  return need === null ? null : <NeedLine need={need} braid={braid.total > 0 || need.who !== null} />;
 }
 
-/** What a braid card says: the most urgent item's requests, and the PM's own request on another one. */
-function BraidNeeds({ braid, asksDone }: { braid: TaggedCard; asksDone: (who: string | null) => boolean }) {
-  const need = braid.need;
-  const item = need === null ? null : need.who === null ? braid : (braid.strands.find((s) => s.id === need.who) ?? braid);
-  const pm = braid.pmAsk;
-  return (
-    <>
-      {need !== null && item !== null && !asksDone(need.who) && <ItemNeeds id={need.who ?? braid.id} need={need} asks={item.asks} merge={item.merge} braid={braid.total > 0 || need.who !== null} />}
-      {pm !== null && (need === null || pm.who !== need.who) && !asksDone(pm.who) && <NeedLine need={pm} />}
-    </>
-  );
-}
-
-/**
- * What a Needs You card says with Details off (0162/E): which it is, a PR to merge or a question. The card's request display lives in
- * this file's BraidNeeds, ItemNeeds and NeedLine (Details on) and here (Details off), so a later change of how a card shows its requests
- * (the request-count chip) has these to swap.
- */
+/** The same with Details off (0162/E): which it is, and its text. */
 function NeedsBand({ braid }: { braid: TaggedCard }) {
-  const merge = braid.merge;
-  if (merge !== null) {
-    return <div className="mt-1.5 rounded-md border-l-[3px] border-violet-600 bg-violet-50 px-1.5 py-1 text-[12.5px] text-violet-900"><b>Merge PR #{merge.pr}</b>{merge.reason === null ? " · ready" : ` · ${merge.reason}`}</div>;
-  }
-  const need = braid.need;
-  return need === null ? null : <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] text-amber-950">{need.kind === "review" ? "Review" : "Question"}: {need.text}</div>;
+  const need = notRequest(braid.need);
+  return need === null ? null : <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] text-amber-950">{need.kind === "review" ? "Review: " : ""}{need.text}</div>;
 }
 
 /** What answering a request unblocks and what the user does, on one line: `blocks 0072/B, 0072/C · decide`; just `decide` when nothing waits on it. */
@@ -1113,14 +1060,11 @@ export function QueuedLine({ queue }: { queue: WaitsView }) {
   );
 }
 
-function Card({ braid, details, extra = null }: { braid: TaggedCard; details: boolean; extra?: ReactNode }) {
+export function Card({ braid, details, extra = null }: { braid: TaggedCard; details: boolean; extra?: ReactNode }) {
   const scope = useContext(ScopeContext);
   const [open, setOpen] = useState(false);
   const [launched, setLaunched] = useState<Launched | null>(null);
   const tier = braid.labels.filter((l) => l.startsWith("tier:"));
-  // The Done strands that still ask: their lines show with Details off too, and not twice.
-  const asking = doneAsks(braid);
-  const asksDone = (who: string | null) => asking.some((s) => s.id === who);
   const stale = scope.projects.get(braid.project)?.info.failure != null;
   const sent = goSentOf(`${braid.project}/${braid.id}`, braid.lane !== "Held" && cardMarks(braid, true).activities.some((a) => a.kind === "agent"));
   return (
@@ -1179,14 +1123,10 @@ function Card({ braid, details, extra = null }: { braid: TaggedCard; details: bo
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && <QueuedLine queue={braid.waitsOn} />}
+      <BraidChip braid={braid} />
       {!details && braid.lane === "Waiting" && !open && <NeedsBand braid={braid} />}
-      {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} asksDone={asksDone} />}
-      {!open && asking.map((s) => (
-        <div key={s.id}>
-          {s.need !== null && <ItemNeeds id={s.id} need={{ ...s.need, who: s.id }} asks={s.asks} merge={s.merge} braid />}
-        </div>
-      ))}
-      {details && !open && braid.pm !== null && <PmLine pm={braid.pm} />}
+      {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} />}
+      {details && !open && pmHandling(braid.pm) !== null && <PmLine pm={pmHandling(braid.pm) as PmHandling} />}
       {details && !open && braid.waits.map((w) => <WaitLine key={w.code} row={w} />)}
       {details && !open && braid.strands.filter((s) => s.waitingOn !== null).map((s) => <ParkedLine key={s.id} strand={s} name />)}
       {open && (
@@ -1209,9 +1149,9 @@ function Card({ braid, details, extra = null }: { braid: TaggedCard; details: bo
               </span>
               <PrLink pr={s.pr} />
               <Marks marks={strandMarks(s, details)} />
-              <span onClick={(e) => e.stopPropagation()}><Actions id={s.id} lane={s.lane} thread={s.thread} threadRole={s.threadRole} merge={details && mergeInBox(s.asks) ? null : s.merge} /></span>
+              <span onClick={(e) => e.stopPropagation()}><Actions id={s.id} lane={s.lane} thread={s.thread} threadRole={s.threadRole} merge={null} /></span>
               {details && s.waitingOn !== null && <ParkedLine strand={s} className="ml-[34px] basis-full" />}
-              {details && s.need !== null && <ItemNeeds id={s.id} need={s.need} asks={s.asks} merge={s.merge} className="ml-[34px] basis-full" />}
+              {details && notRequest(s.need) !== null && <NeedLine need={notRequest(s.need) as Need} className="ml-[34px] basis-full" />}
             </div>
           ))}
         </div>
@@ -1223,7 +1163,7 @@ function Card({ braid, details, extra = null }: { braid: TaggedCard; details: bo
         {extra}
         <span onClick={(e) => e.stopPropagation()} className="contents"><BraidHoldGo braid={braid} /></span>
         {resumeOnCard(braid.pause, braid.lane) && <span onClick={(e) => e.stopPropagation()}><BraidResume id={braid.id} pause={braid.pause} /></span>}
-        <Actions id={braid.id} lane={braid.total === 0 || braid.merge !== null ? braid.lane : "Done"} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={details && !open && braid.need?.who === null && mergeInBox(braid.asks) ? null : braid.merge} start={braid.lane === "To Do" && braid.section === "Backlog" ? braid.start : null} startLabel="Plan it" onLaunched={setLaunched} />
+        <Actions id={braid.id} lane={braid.lane} thread={braid.total === 0 ? braid.thread : null} threadRole={braid.threadRole} coordinator={braid.coordinator?.link ?? null} merge={null} start={braid.lane === "To Do" && braid.section === "Backlog" ? braid.start : null} startLabel="Plan it" onLaunched={setLaunched} />
       </div>
     </div>
     </ProjectContext>
@@ -1476,7 +1416,7 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
       </button>
       {open && (
         <div>
-          <div role="group" aria-label="Show in Done" className="mb-1.5 inline-flex overflow-hidden rounded-md border border-slate-300 bg-white text-[11.5px]">
+          <div role="group" aria-label="Show in Done" className="mb-1.5 inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-slate-300 bg-white text-[11.5px]">
             {([["all", `All ${cards.length}`], ["merged", `Merged ${cards.length - droppedCount}`], ["dropped", `Dropped ${droppedCount}`]] as const).map(([key, label]) => (
               <button key={key} type="button" aria-pressed={which === key} onClick={() => { setFilter(key); setShown(DONE_PAGE); }} className={`cursor-pointer px-2 py-0.5 max-md:min-h-11 max-md:px-3 ${which === key ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{label}</button>
             ))}
@@ -1500,15 +1440,14 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
                 </div>
               </ProjectContext>
             )}
-            {/* An open question stays with its Done braid, whatever the Details setting: it isn't lost. */}
-            {stillAsks(b) && (
-              <ProjectContext value={b.project}>
-                <div className="px-1 pb-1.5">
-                  <BraidNeeds braid={b} asksDone={() => false} />
-                </div>
-              </ProjectContext>
-            )}
-            {b.pm !== null && <div className="px-1 pb-1.5"><PmLine pm={b.pm} /></div>}
+            {/* An open request stays with its Done braid, whatever the Details setting: it isn't lost. */}
+            <ProjectContext value={b.project}>
+              <div className="px-1 pb-1.5 empty:hidden">
+                <BraidChip braid={b} />
+                <BraidNeeds braid={b} />
+              </div>
+            </ProjectContext>
+            {pmHandling(b.pm) !== null && <div className="px-1 pb-1.5"><PmLine pm={pmHandling(b.pm) as PmHandling} /></div>}
             </div>
           ))}
           {rows.length > shown && (
@@ -2493,6 +2432,22 @@ function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
   );
 }
 
+// The card-chip test renders Card with the panel's list.
+export { QuestionsContext };
+
+/** The programme card's `Next` (0169): one clamped line, the whole text on a click or tap. */
+export function NextLine({ text }: { text: string }) {
+  const [full, setFull] = useState(false);
+  return (
+    <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className="mt-1 block w-full cursor-pointer text-left text-[13px] leading-snug text-slate-700 max-md:py-2">
+      <span className={`break-words ${full ? "block whitespace-pre-line" : "line-clamp-1"}`}>{text}</span>
+    </button>
+  );
+}
+
+/** Whether the card's status line is the plan's `next`, not a stall or a count. */
+const showsNext = (p: TaggedProgramme): boolean => p.need?.kind !== "stalled" && p.next !== null && p.status === `Next: ${p.next}`;
+
 /** One programme in the panel. */
 function ProgrammeCard({ p }: { p: TaggedProgramme }) {
   const scope = useContext(ScopeContext);
@@ -2531,7 +2486,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
           {p.resume !== null && <small className="mt-px block text-[11px] text-slate-500">{p.resume.note}</small>}
         </div>
       )}
-      {p.error === null && p.hold === null && <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>}
+      {p.error === null && p.hold === null && (showsNext(p) ? <NextLine text={p.status} /> : <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>)}
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
       {p.error === null && <SprintersSection p={p} />}
@@ -2821,6 +2776,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   <span className="flex-1" />
                   <ProgrammeMark p={p} />
                 </div>
+                {p.error === null && p.hold === null && showsNext(p) && <NextLine text={p.status} />}
                 <ProgrammeCardNeed p={p} />
                 <SprintersSection p={p} />
                 <div className="mt-2 flex gap-2">

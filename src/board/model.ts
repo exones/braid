@@ -724,6 +724,9 @@ function stallsOf(o: { readonly id: string; readonly key: string; readonly holds
   };
 }
 
+/** A strand's need on its braid's card: its lines under it name the strand too, so the card can show one on its own (0169). */
+const ofStrand = (need: Need, who: string | null): Need => ({ ...need, who, ...(need.also === undefined ? {} : { also: ofStrand(need.also, who) }) });
+
 /** `need` with `alarm` as the last line under it, once. */
 function under(need: Need, alarm: Need): Need {
   if (need.kind === alarm.kind && need.text === alarm.text) {
@@ -1145,7 +1148,7 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
   const top = [...candidates].sort((a, b) => rank(a) - rank(b))[0];
   // The long turns of the rest are lines under another's headline, not among its "+N more".
   const folded = top === undefined || top.need.kind === "long turn" ? [] : candidates.filter((c) => c !== top && c.need.kind === "long turn");
-  const headed = top === undefined ? null : folded.reduce((need, c) => under(need, c.need), top.need);
+  const headed = top === undefined ? null : folded.reduce((need, c) => under(need, ofStrand(c.need, c.who)), ofStrand(top.need, top.who));
   const base = braidLane(self.status, strands, own);
   const lift = planned(braid.number, base, gh, t3);
   // A held or paused braid that isn't Done is in Held, unless a pause alarm needs the user.
