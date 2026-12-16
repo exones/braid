@@ -27,6 +27,25 @@
       "at": "2026-12-16T14:53:35.149Z",
       "by": "pm",
       "text": "PM recommends A: plan matches the user's four decisions; mockups first in 0171/B; one store (the plan's queue line), nothing new on braid-requests"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T14:55:01.093Z",
+      "by": "user",
+      "text": "A. The user, 2026-12-16: \"Early pickle A\": 0171's plan approved as proposed."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T14:55:01.094Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T14:55:01.094Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
