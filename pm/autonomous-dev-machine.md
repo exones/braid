@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (sweep) queued; the PM takes it after the weekly reset (2026-12-17 07:00)"
+next: "P73 (back in the line) planning; queue it at place 1 once the user approves its plan; 0170 after it"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -854,3 +854,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user: "Queue 170". 0170 queued (place 1). Per the user's lazy-spoon-dbr2 A it starts after the weekly reset (2026-12-17 07:00): the PM takes it at the first wake after that, not before.
 - 2026-12-16: FYI from another project's PM: the board's idle nudge fired while two of its braids were Working. Noted as leftover 2026-12-16-7a8v (board idle check misses running braids); for 0170/A's triage (candidate 0170/D Board leftovers, or 0099).
 - 2026-12-16: the user (friendly-cloud-i1l3 A): "I agree with what you wrote above, and I need for it to work like this because now it's confusing." Row P73 added: Working = busy (running, or waiting on a run, a time or another braid); Queued = the line, new and started-paused braids, no slot; Held = the user's stop, no slot, Go returns it to the line; a new 'back to the queue' move; a wait for the PM's go becomes a place in the line. Open: friendly-castle-muo9 (where Go puts a braid), humble-chair-k5fn (clean point of 'back to the queue'). Origin: another project's board showed five braids Working for days, waiting only for a slot (0162 turned 0145's Queued lane into a badge).
+- 2026-12-16: the user: "Friendly Castle A" (Go returns a held braid to its old place; held from Working goes to the front), "Humble chair A" ('back to the queue' finishes the running step, then the line). The user: weekly limit to 3% ("now we have much bigger subscription"); BRAID.md limits.weekly set to 3% left in the main checkout (uncommitted, as the user's 4% was). The user: P73 starts next, at the top of the line. P73 coordinator launched to plan (thread mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52); its plan goes to the user (their design).
