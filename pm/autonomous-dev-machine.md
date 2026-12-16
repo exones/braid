@@ -7,8 +7,8 @@ limit: 2
 state: running
 hold: ""
 
-next: "0162 #592 passed live check, waits for the user's merge, then install; 0168/B running (ablation); then P70"
-digest: "0163-0167 and 0166 merged · 1 running (0162: E, then H, G) · P70 next · rest held"
+next: "0162 #592 passed live check, waits for the user's merge, then install; 0168/B waits for the user's API keys; then P70"
+digest: "04:05 · 0 done · 2 waiting on the user (0162 merge #592, 0168 keys) · 0 queued · 4 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
   - P1 | 0064 | The board watches provider limits | done
@@ -419,6 +419,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-16 — The user answered tall-helmet-8nt5: 'A. Labels as listed' (case 11 stays 'PM', not the PM's suggested 'user'). 0168/B now waits only for the weekly reset (2026-12-17 07:00) or over 12% left.
 - 2026-12-16 — 0168/B launched by its coordinator at 17% weekly left (over the PM's 12% bar), Opus; the user gets a T3 secret card for the two API keys.
 - 2026-12-16 — PM live check of 0162 #592 at a3e5bd8: pass, all 7 boxes, incl. real drag into and inside Queued, Drop/Undo drop, queue wake (fixture board, fake t3). Handover orange-window-3a7y forwarded to the user (merge is theirs: skill files). Minor findings to the coordinator as leftovers: board hold recorded as by coordinator; wake names a held braid first in line; Done-lane filter chip overflows; 'Plan it' one-click start. Idea 0v4w: fixture boards still see the real T3 sign-in.
+- 2026-12-16 — 0168/B blocked on the two API keys: three T3 secret cards timed out or closed by themselves (the worker reported the closing to T3). Nothing sent, nothing spent; contexts built and scrubbed, verdict rules committed. muddy-robot-o1i4 forwarded to the user. Scrubber redacts q-ufck's 'id-token: write' (named in the report). Digest sent: nothing runs until the user acts.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
 - 2026-12-15 — 0162/B merged into the braid branch (#580, b21ca7e): the plan's queue: list; its writer commits to origin/pm/<slug> only (D0162.3), so the PM pulls before each plan edit (as it does). Older CLIs refuse a plan with queue:, so install the new CLI everywhere before a queue is written. 0162 coordinator reset (hand-off 2140Z-after-B), fresh session sent; next 0162/D. Leftovers ivi8, p67w.
 - 2026-12-15 — 0163 live re-check PASS at cf13e559; handover humble-cookie-ibpl forwarded to the user: merge #573 at cf13e559. Leftover: appendLog picks the first log file of the thread.
@@ -826,6 +827,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-11-22 23:35Z: programme formed from the notes: P2 to P15 added in the user's priority order; n46f into P2, mbb2 into P7 · 0067, aeli and t7b8 into P4, 0036's parts routed to P3 and P9.
 - 2026-11-22 23:20Z: P0 launched at the user's request ahead of the rest of the planning; plan running.
 Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (only that hand-off) and continue from its Next.
+
 
 
 
