@@ -23,7 +23,7 @@ Needs the user: none
 ## Verified
 
 - An open wait holds the nudge off, a PM turn doesn't re-arm it and a state change does, and a running worker outside the folder is seen: tests in `test/board-nudge.test.ts`. On the old `src/` the first three failed (`node --test test/board-nudge.test.ts`: 21 tests, 18 pass, 3 fail); on the new code they pass.
-- The worker gate (`braid gate`) exits 0: 1410 tests, 1410 pass, 0 fail, 0 skipped.
+- The full worker gate exited 0 before the merge of main (1410 tests, 1410 pass). After the merge, the quick gate on the board, programme, queue, sprinter and related test files (`Verify.ps1 -Tests`, the picker suggested every test because shared files changed) exits 0: 661 tests, 661 pass, 0 fail, 0 skipped.
 
 ## Assumed or not checked
 
