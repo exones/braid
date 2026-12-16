@@ -63,15 +63,15 @@ const cards = model.toBoard("demo", demo.demoBraids(), demo.demoGithub(), demo.d
 const card = (id: string): Card => cards.find((c) => c.id === id) as Card;
 const strand = (id: string): Strand => cards.flatMap((c) => c.strands).find((s) => s.id === id) as Strand;
 
-test("lanes show as Needs You, To Review, Working, Queued, Held, To Do, Done", () => {
-  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "To Review", "Working", "Queued", "Held", "To Do", "Done"]);
+test("lanes show as Needs You, Working, Queued, Held, Not started, Done", () => {
+  assert.deepEqual(Object.values(marks.LANE_LABEL), ["Needs You", "Working", "Queued", "Held", "Not started", "Done"]);
 });
 
 test("strand rows carry the live lane, not the stored status", () => {
-  assert.equal(marks.LANE_LABEL[strand("0001/B").lane], "To Review"); // stored In Progress, a review request is open
+  assert.equal(marks.LANE_LABEL[strand("0001/B").lane], "Needs You"); // stored In Progress, a review request is open
   assert.equal(marks.LANE_LABEL[strand("0002/B").lane], "Needs You"); // red checks, no agent, for 14 min
   assert.equal(marks.LANE_LABEL[strand("0002/A").lane], "Working");
-  assert.equal(marks.LANE_LABEL[strand("0001/C").lane], "To Do");
+  assert.equal(marks.LANE_LABEL[strand("0001/C").lane], "Not started");
   assert.equal(marks.LANE_LABEL[strand("0001/A").lane], "Done");
   assert.equal(marks.LANE_LABEL[strand("0005/A").lane], "Working"); // an open PR with checks pending, nobody asked
 });
@@ -145,7 +145,7 @@ test("the eye marks a strand to review, and a card on the user's side once", () 
 
 test("a braid shows the most urgent of its strands and its own request", () => {
   assert.deepEqual(cards.map((c) => [c.id, marks.LANE_LABEL[c.lane]]), [
-    ["0001", "To Review"],
+    ["0001", "Needs You"],
     ["0002", "Needs You"],
     ["0003", "Needs You"],
     ["0004", "Needs You"],
@@ -156,30 +156,36 @@ test("a braid shows the most urgent of its strands and its own request", () => {
     ["0009", "Working"],
     ["0010", "Working"],
     ["0011", "Needs You"], // To Do, its coordinator on one turn for 72 minutes
-    ["0012", "To Do"],
+    ["0012", "Not started"],
     ["0013", "Working"], // To Do, but its coordinator runs
     ...Array.from({ length: 11 }, (_, i) => [`00${14 + i}`, "Done"]), // older Done braids
     ["0025", "Held"], // paused: its pause holds back stalled
     ["0026", "Held"], // paused, resume overdue: still not stalled
     ["0027", "Needs You"], // the resume never came: stalled, naming the pause
     ["0028", "Working"], // working-product's sprinters (0134): its sprinter runs as its coordinator
-    ["0029", "To Review"], // handed over for your merge
+    ["0029", "Needs You"], // handed over for your merge
     ["0030", "Done"], // merged today
-    ["0031", "Queued"], // 0145: nothing runs, waits for the PM's go
-    ["0032", "Queued"], // the PM's go, until five days ahead
-    ["0033", "Queued"], // the PM's go, its until time passed
-    ["0034", "Queued"], // its PR handed to the PM for the live check
+    ["0031", "Working"], // 0145: nothing runs, waits for the PM's go (the waits badge)
+    ["0032", "Working"], // the PM's go, until five days ahead
+    ["0033", "Working"], // the PM's go, its until time passed
+    ["0034", "Working"], // its PR handed to the PM for the live check
+    ["0035", "Not started"], // Planned: without the plan file's line it isn't Queued
+    ["0036", "Not started"],
+    ["0037", "Not started"],
+    ["0038", "Not started"],
+    ["0039", "Not started"], // Backlog
+    ["0040", "Done"], // dropped
   ]);
 });
 
 test("the Done lane lists the newest first by the day it became Done: 10 shown, the rest behind Show more", () => {
   const done = cards.filter((c) => c.lane === "Done");
-  assert.equal(done.length, 13);
+  assert.equal(done.length, 14);
   const sorted = model.doneNewestFirst(done);
   assert.deepEqual(sorted.slice(0, 3).map((c) => c.id), ["0030", "0008", "0014"]); // merged today, 1 and 2 days ago
   assert.deepEqual(sorted.map((c) => c.doneAt), [...sorted.map((c) => c.doneAt)].sort().reverse());
   assert.equal(sorted.slice(0, model.DONE_PAGE).length, 10);
-  assert.deepEqual(sorted.slice(model.DONE_PAGE).map((c) => c.id), ["0022", "0023", "0024"]); // the 3 oldest
+  assert.deepEqual(sorted.slice(model.DONE_PAGE).map((c) => c.id), ["0021", "0022", "0023", "0024"]); // the 4 oldest (the dropped 0040 is dated by its drop)
 });
 
 test("Done without a date comes last, highest number first; only Done braids carry a date", () => {

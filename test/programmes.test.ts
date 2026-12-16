@@ -213,6 +213,16 @@ test("an FYI the PM is handling reads FYI in the programme's list and status lin
   assert.match(p.status, /the PM is handling 0001 FYI \(5m\)$/);
 });
 
+test("the stall says none of its braids is working now (n6ai), and doesn't fire beside a braid's question to the user (kmi7)", () => {
+  assert.equal(one({ t3: t3(null), seen: long }).p.need.text, "Stalled: the PM stopped and none of its braids is working now");
+  const question = { kind: "question", text: "Two tabs or three?", verb: "asked", age: "5m", since: ago(5), key: null, pr: null, who: null, more: 0 };
+  const asking = [card("0001", { lane: "Waiting", need: question, asks: [question] }), card("0002")];
+  const beside = one({ cards: asking, t3: t3("idle"), seen: afterNudge() });
+  assert.deepEqual([beside.p.section, beside.p.need, beside.p.seen, beside.p.requests.length], ["needs", null, null, 1], "the question is the user's to answer: no stall, no nudge for the PM");
+  assert.equal(beside.seen[KEY], undefined, "the clock clears while the question is open");
+  assert.equal(one({ cards: [card("0001"), card("0002")], t3: t3("idle"), seen: afterNudge() }).p.need.kind, "stalled", "without the question the same programme still stalls");
+});
+
 test("a programme with neither its PM nor a braid running reads stalled after ten minutes, once, and clears when one runs", () => {
   const first = one();
   assert.equal(first.p.section, "working", "not yet: the clock starts");
@@ -221,7 +231,7 @@ test("a programme with neither its PM nor a braid running reads stalled after te
     const late = one({ t3: t3(pm), seen: afterNudge() });
     assert.equal(late.p.section, "needs", `PM ${pm}`);
     assert.equal(late.p.need.kind, "stalled");
-    assert.equal(late.p.need.text, "Stalled after a nudge: the PM stopped and none of its braids is running");
+    assert.equal(late.p.need.text, "Stalled after a nudge: the PM stopped and none of its braids is working now");
     assert.equal(late.p.need.link, LINK);
     assert.equal(late.p.need.since, afterNudge()[KEY], "the push key keeps its first sighting: pushed once");
   }

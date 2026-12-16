@@ -132,10 +132,10 @@ test("an ask label with an open PR and no review request is Working", async () =
 test("a stored Done with an open PR waits for the merge, red checks or not", async () => {
   const { data } = await board(files(), () => ok([pr(7, "OPEN", "braid/0001/F-done", green)]));
   const f = data.braids[0].strands.find((s: any) => s.id === "0001/F");
-  assert.equal(f.lane, "In Review");
+  assert.equal(f.lane, "Waiting");
   const red7 = await board(files(), () => ok([pr(7, "OPEN", "braid/0001/F-done", red)]));
   const r = red7.data.braids[0].strands.find((s: any) => s.id === "0001/F");
-  assert.equal(r.lane, "In Review");
+  assert.equal(r.lane, "Waiting");
   assert.equal(r.need.text, "Merge PR #7");
 });
 

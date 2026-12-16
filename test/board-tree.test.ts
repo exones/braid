@@ -121,7 +121,7 @@ test("a read with no change to braids/ and no moved tip loads nothing; an edit o
   const file = join(w.root, "braids", "0003-new", "brief.md");
   writeFileSync(file, brief("0003", "In Progress"));
   const edited = await read();
-  assert.equal(find(edited, "0003").brief.status, "In Progress");
+  assert.equal(find(edited, "0003").brief.status, "Working");
   assert.notEqual(await worktree.readWorkingTree(w.root), tree);
 
   // A new strand branch is a moved tip.
@@ -131,7 +131,7 @@ test("a read with no change to braids/ and no moved tip loads nothing; an edit o
   git(w.root, "commit", "-q", "-am", "docs: start 0003/A");
   git(w.root, "checkout", "-q", home);
   const moved = await read();
-  assert.equal(find(moved, "0003").strands[0].brief.status, "In Progress");
+  assert.equal(find(moved, "0003").strands[0].brief.status, "Working");
 
   rmSync(join(w.root, "braids", "0003-new"), { recursive: true });
   assert.deepEqual((await worktree.readWorkingTree(w.root)).list("braids").map((e: any) => e.name).includes("0003-new"), false);

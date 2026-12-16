@@ -1,6 +1,7 @@
 // What the lanes need besides GitHub and T3: the open requests (read through src/braids/requests.ts from the local refs, never
 // written here; the wake step writes them), the paused braids (src/braids/pauses.ts, read only) and the broke alarms' clock: when each condition was first seen, kept in `.braid/broke.json`
 // of the main checkout, so `braid status`, the board and a restart agree.
+import { primeHolds } from "../braids/holdrecord.js";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Github } from "./github.js";
@@ -175,6 +176,8 @@ export async function readSignalsAsync(root: string, github: Github, now: Date =
   let loaded: Loaded | null = null;
   try {
     loaded = { record: await loadRecordAsync(root), lifecycle: await loadLifecycleAsync(root) };
+    // The holds on the same record (0162/C): read here without blocking, so the view below starts no process.
+    await primeHolds(root);
   } catch {
     // not a repository: no requests, and no place to keep the alarms' clock
   }

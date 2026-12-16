@@ -1,7 +1,8 @@
 import { loadKnownBraids } from "./branches.js";
 import { availablePresets, delegatedGuarded, parsePreset, projectDefault, projectPresetFiles, PRESET_NAME, type Preset } from "./autonomy.js";
 import { SHIPPED_PRESETS } from "./presets.js";
-import { parseBrief } from "./brief.js";
+import { parseBrief, type Status } from "./brief.js";
+import { lastMove, loadLifecycle, statusOf } from "./lifecycle.js";
 import { checkedFrom, evidenceFrom, impactCheckedFrom, impactProblem, isChecked, isImpactChecked, missingProofs } from "./evidence.js";
 import { FormatError } from "./frontmatter.js";
 import { BRAID_FOLDER, fsTree, STRAND_FOLDER, type WorkingFiles } from "./store.js";
@@ -17,6 +18,8 @@ export interface CheckResult {
 
 interface Checked {
   readonly name: string;
+  readonly id: string;
+  readonly status: Status;
   readonly related: readonly string[];
   readonly autonomy: string | null;
 }
@@ -39,7 +42,7 @@ function checkBrief(tree: WorkingFiles, dir: string, id: string, proofsFrom: str
   }
   try {
     const brief = parseBrief(text, name, id);
-    return { name, related: brief.related, autonomy: brief.autonomy };
+    return { name, id, status: brief.status, related: brief.related, autonomy: brief.autonomy };
   } catch (error) {
     if (error instanceof FormatError) {
       errors.push(`${error.file}: ${error.message}`);
@@ -78,9 +81,13 @@ function relatedWarnings(root: string, all: readonly Checked[]): string[] {
 /**
  * Validates every brief under `<root>/braids`, like `loadBraids` but without stopping
  * at the first problem. A missing `braids/` folder is a clean result. `tree` is where the
- * files are read from; `related: false` leaves out the `related` warnings, which read every branch.
+ * files are read from; `related: false` leaves out the `related` warnings, which read every branch; `record: true` adds
+ * the briefs behind their record (`behindRecord`), which reads `braid-requests` (`braid check` does; the board reads the record itself).
  */
-export function checkBraids(root: string, { tree = fsTree(root), related = true }: { readonly tree?: WorkingFiles; readonly related?: boolean } = {}): CheckResult {
+export function checkBraids(
+  root: string,
+  { tree = fsTree(root), related = true, record = false }: { readonly tree?: WorkingFiles; readonly related?: boolean; readonly record?: boolean } = {},
+): CheckResult {
   const errors: string[] = [];
   const links: Checked[] = [];
   let braids = 0;
@@ -92,6 +99,7 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
     return { errors: [...presets.errors, ...evidenceProblems], warnings: presets.warnings, braids, strands };
   }
   const numbers = new Map<string, string>();
+  const statuses: Checked[] = [];
   for (const { name: entry, isDir } of tree.list("braids")) {
     const dir = `braids/${entry}`;
     if (!isDir) {
@@ -114,6 +122,7 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
     const link = checkBrief(tree, dir, number, evidence.from, errors, !isGoal);
     if (link !== null) {
       links.push(link);
+      statuses.push(link);
     }
     const letters = new Map<string, string>();
     for (const sub of tree.list(dir)) {
@@ -130,12 +139,33 @@ export function checkBraids(root: string, { tree = fsTree(root), related = true 
       }
       letters.set(letter, sub.name);
       strands += 1;
-      checkBrief(tree, strandDir, `${number}/${letter}`, evidence.from, errors);
+      const checked = checkBrief(tree, strandDir, `${number}/${letter}`, evidence.from, errors);
+      if (checked !== null) {
+        statuses.push(checked);
+      }
     }
   }
   const presets = presetProblems(root, tree, links);
   const warnings = related ? relatedWarnings(root, links) : [];
-  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...presets.warnings], braids, strands };
+  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...presets.warnings], braids, strands };
+}
+
+/**
+ * A brief whose stored status is behind its record (0162/A): its last move on `braid-requests` (`braid backlog`,
+ * `braid drop` and its undo, `braid edit --status`) reads another status. A warning: the record wins wherever the item
+ * is read, and the brief catches up at the next commit on its branch. A `started` event isn't such a move.
+ */
+function behindRecord(root: string, briefs: readonly Checked[]): string[] {
+  const life = loadLifecycle(root);
+  return briefs.flatMap(({ name, id, status }) => {
+    const l = life.get(id);
+    const move = lastMove(l);
+    if (move === undefined || move.kind === "started") {
+      return [];
+    }
+    const reads = statusOf(status, l, null).status;
+    return reads === status ? [] : [`${name}: status ${status} is behind the record on braid-requests, where ${id} reads ${reads} (braid edit ${id} --status ${reads})`];
+  });
 }
 
 /**

@@ -32,6 +32,8 @@ interface Member {
 interface Card {
   id: string;
   lane: string;
+  heldFrom?: string | null;
+  heldByLimit?: string | null;
   project?: string;
 }
 interface Board {
@@ -117,7 +119,7 @@ test("with two projects, /api/all is one combined board in the usual lanes, tagg
   const { get } = await serve(() => members);
   const all = await get<All>("api/all");
   assert.equal(all.status, 200);
-  assert.deepEqual(all.body.lanes, ["Waiting", "In Review", "In Progress", "Queued", "Held", "To Do", "Done"]);
+  assert.deepEqual(all.body.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
   assert.deepEqual(all.body.projects.map((p) => p.name), ["demo", "api"]);
   const demo = await get<Board>("api/board?project=demo");
   const api = await get<Board>("api/board?project=api");
@@ -350,7 +352,7 @@ test("failure mode: with no list, run in a project folder, the board is that fol
   const { get, act } = await serve({ ...src, action: () => (body) => (acted.push(body), { ok: true }) });
   const served = await get<Board>("api/board");
   const github = await src.github(false);
-  const own = model.toBoard(src.repo, await src.braids(), github, await src.t3(false), (src as unknown as { signals(g: unknown): unknown }).signals(github), (src as unknown as { start(): unknown }).start());
+  const own = model.toBoard(src.repo, await src.braids(), github, await src.t3(false), { ...(src as unknown as { signals(g: unknown): object }).signals(github), plans: await (src as unknown as { plans(): Promise<unknown> }).plans() } as never, (src as unknown as { start(): unknown }).start());
   assert.deepEqual(served.body.braids.map((c) => [c.id, c.lane]), own.braids.map((c) => [c.id, c.lane]));
   assert.equal(served.body.repo, own.repo);
   assert.equal(served.body.project, "demo");

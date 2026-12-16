@@ -85,7 +85,7 @@ test("a question escalates after 20 min and a handover after 60, to Needs You an
   }
   assert.equal(derive("In Progress", gh(PR), t3(), sig([request("review", 59, { pr: 7 })])).lane, "In Progress");
   const h = derive("In Progress", gh(PR), t3(), sig([request("review", 61, { pr: 7 })]));
-  assert.equal(h.lane, "In Review");
+  assert.equal(h.lane, "Waiting");
   assert.equal(h.need.via, "timeout");
   assert.equal(h.need.text, "Escalated to you: Merge PR #7 (the PM hasn't answered for 1 h)");
 });
@@ -113,7 +113,7 @@ test("the PM's forward reads as the user's with 'Forwarded by the PM:' and the n
   assert.equal(d.need.since, ago(1));
   assert.equal(d.need.text, "Forwarded by the PM: a question text — needs your call");
   const h = derive("In Progress", gh(PR), t3("running"), sig([{ ...forwarded, kind: "review", pr: 7 }]));
-  assert.equal(h.lane, "In Review");
+  assert.equal(h.lane, "Waiting");
   assert.equal(h.need.text, "Forwarded by the PM: Merge PR #7 — needs your call");
 });
 
@@ -137,12 +137,12 @@ const braidOf = (strands: boolean): any => ({
 
 test("a braid card shows its strand's PM line; the braid's own request to the PM leaves the card's lane alone", () => {
   const card = model.toCard(braidOf(true), gh(PR), t3(), sig([request("question", 3)]));
-  assert.equal(card.lane, "Queued", "queued on the PM, nothing running (0145)");
+  assert.equal(card.lane, "In Progress", "waits on the PM, nothing running: the badge (0145)");
   assert.equal(card.strands[0].pm.text, "The PM is handling: a question text");
   assert.equal(card.pm.text, card.strands[0].pm.text);
   assert.equal(card.need, null);
   const own = model.toCard(braidOf(true), gh(PR), t3(), sig([{ ...request("plan", 3), id: "0001" }]));
-  assert.equal(own.lane, "Queued");
+  assert.equal(own.lane, "In Progress");
   assert.equal(own.pm.text, "The PM is handling: a plan text");
   const late = model.toCard(braidOf(true), gh(PR), t3(), sig([{ ...request("plan", 30), id: "0001" }]));
   assert.equal(late.lane, "Waiting");
@@ -338,7 +338,7 @@ test("braid requests shows the addressee; braid forward hands the request on onc
 test("a hold: no provider or resume time, shown paused with its words, never amber or stalled, resume clears it", () => {
   const root = project();
   const out = pauseCommand(root, ["0001", "--hold", "Please   freeze work", "--thread", PM, "--by", "pm"], { now: NOW });
-  assert.match(out, /^0001 held: Held: “Please freeze work” \(by PM 11111111 at \d\d:\d\d/);
+  assert.match(out, /^0001 held: Held: “Please freeze work” \(by PM 11111111-aaaa-4bbb-8ccc-222222222222 at \d\d:\d\d/);
   const [p] = loadPauses(root).pauses;
   assert.deepEqual([p.reason, p.words, p.provider, p.resumeAt, p.window, p.task, p.by], ["hold", "Please freeze work", null, null, null, null, "pm"]);
   assert.match(pauseCommand(root, ["0001", "--hold", "Please freeze work", "--thread", PM, "--by", "pm"], { now: new Date(NOW.getTime() + 1000) }), /already held, unchanged/);
@@ -393,7 +393,9 @@ test("braid status shows a request to the PM and a hold", async () => {
   const out = (await statusCommand(root, ["1"], { gh: () => ok([]), t3: () => Promise.resolve(ok([{ threadId: PM, status: "idle" }])) })) as string;
   assert.match(out, /🧭 The PM is handling: Which name\? \(to the PM 3m ago\)/);
   assert.match(out, /Held: “Freeze”/);
-  assert.equal(existsSync(join(root, ".braid", "pauses.json")), true);
+  // The hold is a record on braid-requests (0162/C), not in .braid/pauses.json.
+  assert.equal(existsSync(join(root, ".braid", "pauses.json")), false);
+  assert.equal(spawnSync("git", ["cat-file", "-e", "braid-requests:holds/0001.json"], { cwd: root }).status, 0);
 });
 
 test("T3's thread ids are kept exactly as given: a PM thread whose id matches byte for byte reads as running", async () => {
@@ -441,7 +443,7 @@ test("0069/A: a story accepted with its PR open and a review forwarded by the PM
   const forwarded = request("review", 5, { pr: 7, to: "user", forwarded: ago(1), note: "live check passed · merge PR #7" });
   // `braid accept` records the acceptance on the record branch; the brief keeps In Progress (statusOf gives `accepted`).
   const d = derive("In Progress", gh(PR), t3(), sig([forwarded]), "abc1234");
-  assert.equal(d.lane, "In Review");
+  assert.equal(d.lane, "Waiting");
   assert.equal(d.need.via, "forwarded");
   assert.match(d.need.text, /live check passed/);
   const pushes = message.pushesOf(board({ ...cardOf(d), pr: { number: 7 } }));
@@ -453,7 +455,7 @@ test("0069/A: a story accepted with its PR open and a review forwarded by the PM
   assert.equal(handled.lane, "In Progress");
   // When the PR lookup misses the story's PR, the item isn't Done (no merge seen), so the open request still decides.
   const missed = derive("In Progress", gh(), t3(), sig([forwarded]));
-  assert.equal(missed.lane, "In Review");
+  assert.equal(missed.lane, "Waiting");
   assert.equal(missed.need.via, "forwarded");
   assert.equal(message.pushesOf(board({ ...cardOf(missed), pr: null })).length, 1, "the missed PR is pushed once too");
   // Still with the PM: a missed PR and a review read Working with the PM line, never Done or To Review.
@@ -471,7 +473,7 @@ test("0075/B fix round: a strand stamped Done by an older CLI whose PR the looku
   const forwarded = request("review", 5, { pr: 7, to: "user", forwarded: ago(1), note: "live check passed · merge PR #7" });
   const braid = { number: "0001", folder: "braids/0001-x", source: null, brief: { id: "0001", title: "T", status: "In Progress", labels: [], dependencies: [], related: [], order: null, delivery: "epic", autonomy: null, sections: [] }, strands: [{ letter: "A", folder: "braids/0001-x/A-a", source: null, brief: { id: "0001/A", title: "A", status: "Done", labels: [], dependencies: [], related: [], order: 1, delivery: "epic", autonomy: null, sections: [] } }] };
   const card = model.toCard(braid, gh(), t3(), sig([forwarded]));
-  assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["To Do", "In Review"]);
+  assert.deepEqual([card.strands[0].status, card.strands[0].lane], ["Planned", "Waiting"]);
   // Without the request, the stored Done reads Done, as before.
   assert.equal(model.toCard(braid, gh(), t3(), sig([])).strands[0].lane, "Done");
 });
@@ -484,7 +486,7 @@ test("0078/G: a stored Done whose PR the lookup missed, its review with the PM o
   const forwarded = { ...withPm, to: "user", forwarded: ago(1) };
   const underProgramme = { ...sig([forwarded]), plans: [{ plan: { slug: "w", state: "active", rows: [{ braid: "0001" }] } }] };
   for (const s of [sig([withPm]), underProgramme]) {
-    for (const [braid, lane] of [[goal, s === underProgramme ? "In Progress" : "Queued"], [story, "To Do"]]) {
+    for (const [braid, lane] of [[goal, "In Progress"], [story, "To Do"]]) {
       const card = model.toCard(braid, gh(), t3(), s);
       assert.deepEqual([card.lane, card.need, card.pm !== null], [lane, null, true]);
     }

@@ -417,6 +417,8 @@ export interface WriteResult {
   readonly pushed: boolean;
   /** Why the commit stays local, when it does. */
   readonly warning: string | null;
+  /** With `checkedOut: "remote"`: the worktree that has the branch checked out, which the write left behind. */
+  readonly worktree?: string;
 }
 
 /** The view of the branch at a commit. Under the blocking driver a view reads on demand; under the async one every file is read first (one process), so `change` never runs `git`. */
@@ -606,12 +608,16 @@ const checkedOut = (b: BranchSpec, path: string): GitError =>
  * The two tips for a write, with one process, refusing the write while a worktree has the branch checked out:
  * moving it would leave that worktree showing newer files as staged deletions.
  */
-function* writeTipsG(b: BranchSpec): Gen<Tips> {
+function* writeTipsG(b: BranchSpec, remoteOnly = false): Gen<Tips & { readonly worktree?: string }> {
   const out = yield* mustG(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(worktreepath)", local(b), tracking(b)]);
   const rows = out.split("\n").map((l) => l.trim().split("\0"));
   const row = (ref: string) => rows.find((r) => r[0] === ref);
   const mine = row(local(b));
   if (mine !== undefined && (mine[2] ?? "") !== "") {
+    if (remoteOnly) {
+      // The local branch is someone's checkout: the write goes on the remote tip and leaves the branch where it is.
+      return { local: null, remote: row(tracking(b))?.[1] ?? null, worktree: mine[2] as string };
+    }
     throw checkedOut(b, mine[2] as string);
   }
   if (mine === undefined) {
@@ -654,11 +660,26 @@ export function lockedBranchAsync<T>(root: string, b: BranchSpec, fn: () => Prom
   return lockedAsync(join(mainCheckout(root), ".braid", b.lock), fn, b.what, undefined, BRANCH_LOCK_WAIT_MS);
 }
 
-function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: { push?: boolean }): Gen<WriteResult> {
+/** How a write treats its branch: `push: false` commits locally only; `checkedOut: "remote"` writes a branch a worktree has checked out on its remote tip only (0162/B). */
+export interface WriteOptions {
+  readonly push?: boolean;
+  /**
+   * `"remote"`: when a worktree has the local branch checked out, the commit is made on the remote tip and pushed, and only the
+   * remote-tracking ref moves; the local branch and that worktree stay as they are (their owner pulls). Offline it fails: such a
+   * write can't stay local. Without it such a write is refused.
+   */
+  readonly checkedOut?: "remote";
+}
+
+function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
   for (let attempt = 1; ; attempt++) {
     const fetched: FetchResult = push ? yield* fetchForWriteG(b) : { state: "offline", why: "not pushed" };
-    const { local: l, remote } = yield* writeTipsG(b);
+    const { local: l, remote, worktree } = yield* writeTipsG(b, options.checkedOut === "remote");
+    if (worktree !== undefined && (fetched.state !== "present" || remote === null)) {
+      const why = fetched.state === "offline" ? `can't reach ${REMOTE} (${fetched.why})` : `${REMOTE} has no ${b.branch}`;
+      throw new GitError(`${b.branch} is checked out in the worktree ${worktree}, so ${b.what} is written on ${REMOTE} only, and ${why}. Nothing was changed.`);
+    }
     // A branch deleted on the remote is pushed again from the local copy, or the last fetched one.
     const r = fetched.state === "absent" ? null : remote;
     const base = yield* rebaseG(b, l ?? (fetched.state === "absent" ? remote : null), r);
@@ -676,12 +697,19 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     // A record branch holds no LFS files, so LFS's pre-push has nothing to verify or upload: GIT_LFS_SKIP_PUSH skips its lock check (set per URL or not) and leaves the project's other hooks alone.
     const pushed = yield* gitG(["push", "--porcelain", REMOTE, `${commit}:${local(b)}`], { env: { GIT_LFS_SKIP_PUSH: "1", LC_ALL: "C" } });
     if (pushed.status === 0) {
+      if (worktree !== undefined) {
+        yield* gitG(["update-ref", tracking(b), commit]);
+        return { commit, pushed: true, warning: null, worktree };
+      }
       yield* movePushedG(b, commit, l);
       return { commit, pushed: true, warning: null };
     }
     // `[rejected]` (fetch first, non-fast-forward) is a moved tip: fetch and redo. A tip that moved during the push (`failed to update ref`, `incorrect old value provided`) is redone too; any other `[remote rejected]` (a declining hook, a protected branch) is final.
     const moved = pushed.stdout.split(/\r?\n/).some((line) => line.startsWith("!") && (line.includes("[rejected]") || /\((failed to update ref|incorrect old value provided)\)/.test(line)) && line.includes(local(b)));
     if (!moved || attempt >= TRIES) {
+      if (worktree !== undefined) {
+        throw new GitError(`${b.branch} is checked out in the worktree ${worktree}, so ${b.what} is written on ${REMOTE} only, and ${moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`}. Nothing was changed.`);
+      }
       yield* moveLocalG(b, commit, l);
       const why = moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`;
       return { commit, pushed: false, warning: localOnly(b, why) };
@@ -694,16 +722,16 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
  * to write; after a refused push it runs again on the fetched tip. With `push: false` nothing is fetched or
  * pushed: the commit goes on the local branch, and the next write pushes it. Call it holding `lockedBranch`.
  */
-export function writeBranchUnlocked(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: { push?: boolean } = {}): WriteResult {
+export function writeBranchUnlocked(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): WriteResult {
   return drive(root, writeBranchG(root, b, change, options));
 }
 
 /** `writeBranchUnlocked` without blocking the process. Call it holding `lockedBranchAsync`. */
-export function writeBranchUnlockedAsync(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: { push?: boolean } = {}): Promise<WriteResult> {
+export function writeBranchUnlockedAsync(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): Promise<WriteResult> {
   return driveAsync(root, writeBranchG(root, b, change, options));
 }
 
 /** `writeBranchUnlocked` holding the branch's lock. */
-export function writeBranch(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: { push?: boolean } = {}): WriteResult {
+export function writeBranch(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions = {}): WriteResult {
   return lockedBranch(root, b, () => writeBranchUnlocked(root, b, change, options));
 }

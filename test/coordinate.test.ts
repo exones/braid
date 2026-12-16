@@ -88,11 +88,11 @@ test("status shows stored status, lane, branches, PR, ci checks and thread per s
     t3: t3With([{ threadId: "x", status: "interrupted" }], { x: "0001-A" }, root),
   });
   const lines = out.split("\n");
-  assert.match(lines[0] ?? "", /^0001 {2}In Progress {2}Working /);
+  assert.match(lines[0] ?? "", /^0001 {2}Working {2}Working /);
   const a = lines.find((l) => l.includes("0001/A")) ?? "";
-  assert.match(a, /In Progress {2}Working {2}branch local\+pushed {2}PR #7 open {2}ci verify \(ubuntu-latest\): passing, verify \(windows-latest\): pending {2}thread -/);
+  assert.match(a, /Working {2}Working {2}branch local\+pushed {2}PR #7 open {2}ci verify \(ubuntu-latest\): passing, verify \(windows-latest\): pending {2}thread -/);
   const b = lines.find((l) => l.includes("0001/B")) ?? "";
-  assert.match(b, /To Do {2}To Do {2}branch - {2}PR - {2}ci - {2}thread -/);
+  assert.match(b, /Planned {2}Not started {2}branch - {2}PR - {2}ci - {2}thread -/);
   assert.match(out, /remote branches: as of this clone's last fetch \(it never fetched/);
   assert.doesNotMatch(out, /note:/);
 });
@@ -138,10 +138,10 @@ test("next skips a strand with an open PR, a pushed branch or an Outline, and sa
   git(root, "update-ref", "refs/remotes/origin/braid/0001/B-s", git(root, "rev-parse", "HEAD"));
   const out = await nextCommand(root, ["1"], src([pr(9, "braid/0001/A-s", [])]));
   assert.match(out, /^none ready in 0001:\n/);
-  assert.match(out, /0001\/A: PR #9 is open \(To Do\)/);
+  assert.match(out, /0001\/A: PR #9 is open \(Not started\)/);
   assert.match(out, /0001\/B: branch already pushed/);
   assert.match(out, /0001\/C: blocked by 0001\/B/);
-  assert.match(out, /0001\/D: Outline/);
+  assert.match(out, /0001\/D: Backlog/);
 });
 
 test("next names a running agent, and says when everything is done", async () => {
@@ -210,7 +210,7 @@ test("status prints an ask label after the lane without changing the lane", asyn
   const root = repo([{ letter: "A", status: "In Progress", order: 10, labels: "'ask:approve-layout'" }]);
   const out = await statusCommand(root, ["1"], src());
   const a = out.split("\n").find((l) => l.includes("0001/A")) ?? "";
-  assert.match(a, /In Progress {2}Working {2}ask:approve-layout {2}branch -/);
+  assert.match(a, /Working {2}Working {2}ask:approve-layout {2}branch -/);
 });
 
 const { openRequest } = (await load("../dist/braids/requests.js")) as { openRequest: (root: string, request: object) => void };
@@ -224,10 +224,10 @@ test("status prints the request's text and age under its item, as the board show
   openRequest(root, { id: "0001", kind: "plan", text: "Approve the plan: 2 strands", at: new Date(Date.now() - 20 * 60_000).toISOString(), thread: null });
   const out = await statusCommand(root, ["1"], src());
   const lines = out.split("\n");
-  assert.match(lines[0] ?? "", /^0001 {2}In Progress {2}Needs You \(plan\) /); // the braid's own request first on a tie
+  assert.match(lines[0] ?? "", /^0001 {2}Working {2}Needs You \(plan\) /); // the braid's own request first on a tie
   assert.match(lines[1] ?? "", /^ {4}[a-z]+-[a-z]+-[a-z0-9]{4} {2}Approve the plan: 2 strands \(asked 20 min ago\)$/); // its name first
   const b = lines.findIndex((l) => l.includes("0001/B"));
-  assert.match(lines[b] ?? "", /^ {2}0001\/B {2}To Do {2}Needs You \(question\) /);
+  assert.match(lines[b] ?? "", /^ {2}0001\/B {2}Planned {2}Needs You \(question\) /);
   assert.match(lines[b + 1] ?? "", /^ {6}[a-z]+-[a-z]+-[a-z0-9]{4} {2}Which date format, ISO or local\? \(asked 35 min ago\)$/);
 });
 
@@ -243,7 +243,7 @@ test("stalled and checks failed show only after the condition has held for ten m
   // Eleven minutes in: Needs You.
   writeFileSync(file, JSON.stringify({ "0001/A stalled": new Date(Date.now() - 11 * 60_000).toISOString() }));
   const out = await statusCommand(root, ["1"], src());
-  assert.match(out, /0001\/A {2}In Progress {2}Needs You \(stalled\) /);
+  assert.match(out, /0001\/A {2}Working {2}Needs You \(stalled\) /);
   assert.match(out, /Stalled: nobody is working and nothing was asked \(for 11 min\)/);
   // An agent shows up: the clock is forgotten, and a later gap starts from zero.
   const busy = await statusCommand(root, ["1"], { gh: ghWith([]), t3: t3With([{ threadId: "w", status: "running" }], { w: "0001-A" }, root) });
@@ -262,7 +262,7 @@ test("stalled and checks failed show only after the condition has held for ten m
 test("an item with an open request is still ready for next (start closing it is tested in requests.test.ts)", async () => {
   const root = repo([{ letter: "A", status: "To Do", order: 10 }]);
   openRequest(root, { id: "0001/A", kind: "decision", text: "Which layout?", at: new Date().toISOString(), thread: null });
-  assert.match(await statusCommand(root, ["1"], src()), /0001\/A {2}To Do {2}Needs You \(decision\)/);
+  assert.match(await statusCommand(root, ["1"], src()), /0001\/A {2}Planned {2}Needs You \(decision\)/);
   assert.match(await nextCommand(root, ["1"], src()), /^0001\/A {2}T 0001\/A\n/);
 });
 
@@ -299,7 +299,7 @@ test("braid status, the board and the Merge action read the same inputs, so they
     const line = out.split("\n").find((l) => l.trimStart().startsWith(`${id} `)) ?? "";
     assert.ok(line.includes(`  ${LANE_LABEL[lane]}`), `${id}: status reads ${lane} like the board: ${line}`);
   }
-  assert.deepEqual([lanes.get("0001/A"), lanes.get("0001/B")], ["In Review", "Waiting"]);
+  assert.deepEqual([lanes.get("0001/A"), lanes.get("0001/B")], ["Waiting", "Waiting"]);
   // The Merge action reads the same inputs (T3 too): the board's merge button and the action agree on the open review request.
   const sent: string[][] = [];
   const merged = await mergeAction(sources, root, (_r: string, args: readonly string[]) => {

@@ -1,10 +1,12 @@
 // `braid launch <id> --role worker|review|research`: what a coordinator does before `delegate_task`, in one call: the limits check
 // for the role's model, a worker's branch (no worktree), and the `delegate_task` input printed as JSON. With `--child <thread id>` it
 // records the child `delegate_task` returned. It prints; it never calls T3 to launch.
+import { finished } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
 import { gitSync } from "../braids/gitio.js";
 import { liftQueue } from "../braids/requests.js";
+import { unqueueOnStart } from "./queue.js";
 import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
 import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
@@ -171,7 +173,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     task,
   };
   // The go has come (0145): the braid's open queue is lifted where the launch happens, so nobody has a step to forget.
-  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}`, code: 0 };
+  // A start of a braid still in its programme's line takes it out (0162/B, decision 17).
+  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueueOnStart(root, number)}`, code: 0 };
 }
 
 /** Lifts braid `number`'s open queue for a launch; what it lifted, or why it couldn't, as a line for standard error. */
@@ -180,7 +183,7 @@ function liftOnLaunch(root: string, number: string, role: string, id: string, no
     const out = liftQueue(root, number, "coordinator", `launched ${role} ${id}`, (now ?? (() => new Date()))());
     return `${out.lifted.length === 0 ? "" : `lifted the queue of ${number}: ${out.lifted.join(", ")}\n`}${out.warning === null ? "" : `warning: ${out.warning}\n`}`;
   } catch (error) {
-    return `warning: the queue of ${number} couldn't be lifted (${error instanceof Error ? error.message : String(error)}); run braid queue ${number} --lift\n`;
+    return `warning: the wait of ${number} for the PM's go couldn't be lifted (${error instanceof Error ? error.message : String(error)}); run braid wait ${number} --lift\n`;
   }
 }
 
@@ -228,7 +231,11 @@ function fastLaneCheck(root: string, id: string, labels: readonly string[], titl
         .filter((r) => childRole(r) === "sprinter" && r.pm === thread && r.id !== id)
         .map((r) => r.id),
     ),
-  ].filter((fixId) => braids.find((b) => b.number === fixId)?.brief.status !== "Done");
+  ].filter((fixId) => {
+    // A dropped fix frees its slot like a merged one (0162/A): `finished`.
+    const b = braids.find((x) => x.number === fixId);
+    return b === undefined || !finished(b.brief.status);
+  });
   if (inFlight.length >= FAST_LANE_CAP) {
     throw new UsageError(`braid launch --role sprinter: ${FAST_LANE_CAP} fast-lane fixes are already in flight under this PM (${inFlight.join(", ")}); finish one (merged, or Done) before starting ${id}; nothing was started`);
   }

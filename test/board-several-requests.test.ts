@@ -152,7 +152,7 @@ test("a question beside an FYI is Needs You as before, and the FYI never is the 
 
 test("an FYI beside a handover leaves the item To Review", () => {
   const b = boardOf([req("0001", "look", 1), req("0001", "review", 5, { pr: 7, head: HEAD })]);
-  assert.equal(b.braids[0].lane, "In Review");
+  assert.equal(b.braids[0].lane, "Waiting");
   assert.equal(b.braids[0].need.kind, "review");
 });
 

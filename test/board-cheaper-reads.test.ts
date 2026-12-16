@@ -123,7 +123,7 @@ test("the braids from branches are read through one git cat-file --batch process
   assert.equal(live.length, 1);
   assert.deepEqual(
     live[0]?.strands.map((s) => [s.letter, s.brief.title, s.brief.status]),
-    [["A", "Live a", "In Progress"], ["B", "Live b", "In Progress"], ["C", "Live c", "In Progress"]],
+    [["A", "Live a", "Working"], ["B", "Live b", "Working"], ["C", "Live c", "Working"]],
   );
   assert.deepEqual(live, branches.loadLiveBraids(root));
 });

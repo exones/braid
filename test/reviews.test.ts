@@ -205,7 +205,7 @@ test("braid status shows a recorded running review thread as review running", as
   await reviewCommand(root, ["0001/B", "--thread", child(1)], { t3: t3({}) });
   const run = t3({ [child(1)]: { status: "running", relationshipToParent: "subagent", pendingRequestCount: 0 } });
   const out = await statusCommand(root, ["1"], { gh: () => ok([]), t3: run });
-  assert.match(out, /0001\/B {2}In Progress {2}Working .* thread review running /);
+  assert.match(out, /0001\/B {2}Working {2}Working .* thread review running /);
   assert.match(out, /0001\/C .* thread - /);
 });
 
@@ -538,7 +538,7 @@ test("a recorded running worker child is its item's worker with T3's link and pr
   const noPr = { status: { state: "ok" }, prs: new Map() };
   assert.equal(model.derive("In Progress", [], "0001/B", noPr, read, { now: new Date(), requests: new Map(), alarm: () => null }).activity, "agent");
   const out = await statusCommand(root, ["1"], { gh: () => ok([]), t3: run });
-  assert.match(out, /0001\/B {2}In Progress {2}Working .* thread running /);
+  assert.match(out, /0001\/B {2}Working {2}Working .* thread running /);
 });
 
 test("an item whose worker child finished while its PR's checks are pending doesn't read stalled", async () => {

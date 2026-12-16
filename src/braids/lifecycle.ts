@@ -2,18 +2,34 @@
 // (decided in 0075, q-5asx). One JSON file per item, `lifecycle/<item>.json` (`0075-A.json` for `0075/A`), whose
 // `events` list only grows; it is written through the record's one writer, lock and fetch (src/braids/gitbranch.ts),
 // so a code branch's head never moves for bookkeeping. Done is no event: it is read from the merged PR (`statusOf`).
+// 0162/A: the moves made from any checkout (`braid backlog`, `braid drop`, its undo) are events here too, which win
+// over an older stored status until the brief catches up at its branch's next commit.
 import type { PullRequest } from "../board/github.js";
-import type { Status } from "./brief.js";
+import { finished, statusWord, type Status } from "./brief.js";
 import { catBatch } from "./gitio.js";
 import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, writeBranch, type WriteResult } from "./gitbranch.js";
 import { LIFECYCLE_FOLDER, REQUESTS } from "./requests.js";
 
 export { LIFECYCLE_FOLDER };
 
-/** `started`: `braid start` made the item's branch; `accepted`: `braid accept` accepted it at a reviewed head. */
+/**
+ * `started`: `braid start` made the item's branch; `accepted`: `braid accept` accepted it at a reviewed head;
+ * `backlog`, `planned`, `dropped`: the item was moved to that state (`braid backlog`, `braid drop` and its `--undo`,
+ * `braid edit --status`), `why` the public reason of a drop.
+ */
 export type LifeEvent =
   | { readonly kind: "started"; readonly at: string; readonly thread: string | null; readonly branch: string }
-  | { readonly kind: "accepted"; readonly at: string; readonly head: string; readonly review: string; readonly thread: string | null };
+  | { readonly kind: "accepted"; readonly at: string; readonly head: string; readonly review: string; readonly thread: string | null }
+  | { readonly kind: "backlog" | "planned"; readonly at: string; readonly thread: string | null }
+  | { readonly kind: "dropped"; readonly at: string; readonly why: string; readonly thread: string | null };
+
+/** The events that set where an item stands: the moves, and `started`. */
+export type MoveEvent = Extract<LifeEvent, { readonly kind: "started" | "backlog" | "planned" | "dropped" }>;
+
+const MOVES: ReadonlySet<string> = new Set(["started", "backlog", "planned", "dropped"]);
+
+/** The item's last move (the events are in time order); undefined when it has none. */
+export const lastMove = (life: Lifecycle | undefined): MoveEvent | undefined => life?.events.findLast((e): e is MoveEvent => MOVES.has(e.kind));
 
 export interface Lifecycle {
   readonly id: string;
@@ -35,6 +51,12 @@ function eventOf(v: unknown): LifeEvent | null {
   }
   if (v["kind"] === "accepted" && typeof v["head"] === "string") {
     return { kind: "accepted", at: v["at"], head: v["head"], review: typeof v["review"] === "string" ? v["review"] : "", thread: strOrNull(v["thread"]) };
+  }
+  if (v["kind"] === "backlog" || v["kind"] === "planned") {
+    return { kind: v["kind"], at: v["at"], thread: strOrNull(v["thread"]) };
+  }
+  if (v["kind"] === "dropped") {
+    return { kind: "dropped", at: v["at"], why: typeof v["why"] === "string" ? v["why"] : "", thread: strOrNull(v["thread"]) };
   }
   // A kind a newer CLI added: skipped, the rest still read.
   return null;
@@ -150,33 +172,48 @@ export interface ItemStatus {
 }
 
 /**
- * An item's status, one rule for every reader (0075/B): `Outline` stays; a merged PR is Done; a stored Done is Done,
- * except next to a PR closed without merging (To Do) or an open PR (stamped by an older CLI before the merge: accepted
- * at that head); an `accepted` event at the open PR's head waits for the merge; a `started` event or a stored
- * In Progress is In Progress; else the stored status. `pr` is the item's PR as the board picks it (open, else newest
- * merged, else newest closed); for a braid with strands, pass it only when `goalMerged` says its merge counts.
- * `review`: the item has an open review request; a stored Done whose PR the lookup didn't find then reads To Do, so
- * the request decides the lane and the merge is never dropped (0068, 0069/A, as before 0075).
+ * An item's status, one rule for every reader (0075/B, 0162/A). The stored word is read through `statusWord` (an old
+ * word such as `To Do` reads as its new one). The item's last move on the record (`lastMove`) decides first: `dropped`
+ * reads Dropped and `backlog` Backlog, whatever the brief or PR says; `planned` lifts a stored Backlog or Dropped to
+ * Planned. A stored Backlog or Dropped stays while the record holds no move of its own (`backlog`, `planned`,
+ * `dropped`), as Outline did: a `started` event alone doesn't lift it. Then: a merged PR is Done; a stored Done is
+ * Done, except next to a PR closed without merging (Planned) or an open PR (stamped by an older CLI before the merge:
+ * accepted at that head); an `accepted` event at the open PR's head waits for the merge; a `started` event or a stored
+ * Working is Working; else the stored status. `pr` is the item's PR as the board picks it (open, else newest merged,
+ * else newest closed); for a braid with strands, pass it only when `goalMerged` says its merge counts. `review`: the
+ * item has an open review request; a stored Done whose PR the lookup didn't find then reads Planned, so the request
+ * decides the lane and the merge is never dropped (0068, 0069/A, as before 0075).
  */
-export function statusOf(stored: Status, life: Lifecycle | undefined, pr: PullRequest | null, review = false): ItemStatus {
-  if (stored === "Outline") {
-    return { status: stored, accepted: null };
+export function statusOf(storedWord: Status, life: Lifecycle | undefined, pr: PullRequest | null, review = false): ItemStatus {
+  // A caller that still holds an older word (an object built before 0162, a test's) reads the same.
+  const stored = statusWord(storedWord) ?? storedWord;
+  const events = life?.events ?? [];
+  const move = lastMove(life);
+  if (move?.kind === "dropped" || move?.kind === "backlog") {
+    return { status: move.kind === "dropped" ? "Dropped" : "Backlog", accepted: null };
+  }
+  if (stored === "Backlog" || stored === "Dropped") {
+    if (move?.kind === "planned") {
+      return { status: "Planned", accepted: null };
+    }
+    if (!events.some((e) => e.kind === "backlog" || e.kind === "planned" || e.kind === "dropped")) {
+      return { status: stored, accepted: null };
+    }
   }
   if (pr?.state === "merged") {
     return { status: "Done", accepted: null };
   }
-  const events = life?.events ?? [];
   const accepted = pr?.state === "open" ? events.findLast((e) => e.kind === "accepted" && pr.head !== undefined && pr.head.startsWith(e.head.toLowerCase())) : undefined;
   if (stored === "Done") {
     if (pr?.state === "open") {
-      return { status: "In Progress", accepted: pr.head ?? "" };
+      return { status: "Working", accepted: pr.head ?? "" };
     }
-    return pr?.state === "closed" || (pr === null && review) ? { status: "To Do", accepted: null } : { status: "Done", accepted: null };
+    return pr?.state === "closed" || (pr === null && review) ? { status: "Planned", accepted: null } : { status: "Done", accepted: null };
   }
   if (accepted !== undefined && accepted.kind === "accepted") {
-    return { status: "In Progress", accepted: accepted.head };
+    return { status: "Working", accepted: accepted.head };
   }
-  return { status: stored === "In Progress" || events.some((e) => e.kind === "started") ? "In Progress" : stored, accepted: null };
+  return { status: stored === "Working" || move?.kind === "started" ? "Working" : stored, accepted: null };
 }
 
 /**
@@ -197,7 +234,8 @@ export function goalMerged(pr: PullRequest | null, strands: readonly { readonly 
     if (s.pr?.state === "merged") {
       return (s.pr.mergedAt ?? "") <= at;
     }
-    return s.status === "Done";
+    // A dropped strand doesn't hold the braid's merge (0162/A: `finished`).
+    return finished(s.status);
   });
 }
 

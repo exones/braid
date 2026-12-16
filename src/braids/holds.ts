@@ -1,5 +1,5 @@
-// Holds (0086/C, docs/cli.md "Pauses"): a deliberate hold lives in one place, `.braid/pauses.json` (src/braids/pauses.ts), one
-// record per braid. Everything that must honour a hold (the board's lanes and cards, its limit pause and resume, the nudge, the
+// Holds (0086/C, docs/cli.md "Pauses"): a deliberate hold lives in one place, the record branch `braid-requests` (0162/C,
+// src/braids/holdrecord.ts, read and written through the pauses store's view in src/braids/pauses.ts), one record per braid. Everything that must honour a hold (the board's lanes and cards, its limit pause and resume, the nudge, the
 // reminders, the wake, the PM's routing, `braid start` and `braid done`) reads holds through `holdsOf` here. A programme's hold is
 // one record per open braid of it, tagged with the programme. An older plan file that still says `hold:` or `state: held` and has no
 // record tagged with its programme is read the same way, as a fallback, until the PM skill stops writing it (0086/H). A Go for the
@@ -8,6 +8,10 @@
 import type { Plan } from "./plan.js";
 import type { PlanSource, SprinterLink } from "./sprinters.js";
 import { editPauses, knownPauses, loadPauses, markResumed, readablePauses, reasonOf, resumedAt, type Holder, type Pause } from "./pauses.js";
+import { localPrefixes, scrub } from "./cleanup-request.js";
+import { REQUESTS_BRANCH } from "./requests.js";
+import { LockError } from "./state.js";
+import { hostname, userInfo } from "node:os";
 
 /** When a programme's hold was last let go (ms), or 0: the plan fallback reads only a plan hold newer than this. */
 export type Released = (slug: string) => number;
@@ -115,6 +119,63 @@ export interface HoldInput {
   readonly at: Date;
 }
 
+/** A hold's words or what it waits for name a local path, user or host: refused, as the hold record is public (0162/C). A `LockError`, so every command and action says it. */
+export class HoldTextError extends LockError {}
+
+/** This machine's user and host names, as a hold's text may not name them: each at least 3 characters (a host's first label too). */
+export function machineNames(): string[] {
+  const names: string[] = [];
+  try {
+    names.push(userInfo().username);
+  } catch {
+    // no user name to read
+  }
+  const host = hostname();
+  names.push(host, host.split(".")[0] ?? "");
+  return [...new Set(names.filter((n) => n.length >= 3))];
+}
+
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A Tailscale machine name (`box.tail1234.ts.net`). */
+const TAILSCALE = /(?<![\w-])[\w-]+(?:\.[\w-]+)*\.ts\.net(?![\w-])/i;
+/** An IPv4 address. */
+const IPV4 = /(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.]*\d)/;
+/** An IPv6 address: eight groups, or a shortened one with `::`. */
+const IPV6 = /(?<![\w:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+)(?![\w:])/i;
+
+/** What in a hold's text names this machine or the network: a local path (as `scrub` finds them), a user or host name, a Tailscale name, an IP address; null when none. */
+export function privateIn(text: string, root: string, names: readonly string[] = machineNames()): string | null {
+  if (scrub(text, localPrefixes(root, [])) !== text) {
+    return "a local path, user or host name";
+  }
+  for (const name of names) {
+    if (new RegExp(`(?<![\\w-])${escape(name)}(?![\\w-])`, "i").test(text)) {
+      return "this machine's user or host name";
+    }
+  }
+  if (TAILSCALE.test(text)) {
+    return "a Tailscale name";
+  }
+  if (IPV4.test(text) || IPV6.test(text)) {
+    return "an IP address";
+  }
+  return null;
+}
+
+/**
+ * Refuses a hold whose words or waits-for would publish on the record branch what `privateIn` finds: a local path, this machine's
+ * user or host name, a Tailscale name or an IP address, before anything is written. Anything else that is private (another
+ * person's name, a host this machine doesn't know) is the writer's care.
+ */
+export function checkHoldText(root: string, h: Pick<HoldInput, "words" | "waitsFor">, names: readonly string[] = machineNames()): void {
+  for (const [what, text] of [["the hold's words", h.words], ["what the hold waits for", h.waitsFor]] as const) {
+    const found = text === null ? null : privateIn(text, root, names);
+    if (found !== null) {
+      throw new HoldTextError(`${what} would be published on ${REQUESTS_BRANCH} and name ${found}: leave out local paths, user and host names, Tailscale names and IP addresses; nothing was held`);
+    }
+  }
+}
+
 /** The record of a hold. `by` stays in today's `PAUSERS` (the recording thread's kind), so an older `braid` still reads it as a hold. */
 export function holdRecord(braid: string, h: HoldInput, programme?: string): Pause {
   const by = h.who === "user" ? (programme === undefined ? "coordinator" : "pm") : h.who;
@@ -187,6 +248,7 @@ const sameHold = (a: Pause, b: Pause): boolean =>
  * a braid that already has a hold is left as it is and `held` returned, so two Holds at once can't overwrite each other.
  */
 export function holdBraid(root: string, braid: string, h: HoldInput, o: { readonly refuseHeld?: boolean } = {}): { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held" } {
+  checkHoldText(root, h);
   type Out = { readonly record: Pause; readonly done: "recorded" | "updated" | "unchanged" | "held"; readonly old: string | undefined };
   const out = editPauses<Out>(root, (list) => {
     const prior = list.find((p) => p.braid === braid);
@@ -256,6 +318,7 @@ export interface AllHeld {
  * with a hold of its own keeps it and gets Hold all as its second holder; a limit record goes under the new hold.
  */
 export function holdAll(root: string, braids: readonly string[], h: HoldInput): AllHeld {
+  checkHoldText(root, h);
   return editPauses<AllHeld>(root, (list) => {
     const held: string[] = [];
     const joined: string[] = [];
@@ -317,6 +380,7 @@ export interface ProgrammeHeld {
  * its Go). `refuseHeld` (the board's Hold): a programme that already has a tagged hold is left as it is (`already`).
  */
 export function holdProgramme(root: string, slug: string, braids: readonly string[], h: HoldInput, o: { readonly refuseHeld?: boolean } = {}): ProgrammeHeld {
+  checkHoldText(root, h);
   return editPauses<ProgrammeHeld>(root, (list) => {
     if (o.refuseHeld === true && list.some((p) => reasonOf(p) === "hold" && p.programme === slug)) {
       return { next: null, out: { held: [], unchanged: [], kept: [], already: true } };

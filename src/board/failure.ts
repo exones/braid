@@ -1,6 +1,7 @@
 // Why a braid's thread failed (docs/board.md, "Why a thread failed"): T3 gives the latest run's error text in `thread show --json`, and no
 // error class, so the kind is read from the text. `failureReader` is the board's one extra read: once per newly failed idle thread
 // of an open item, over MCP while signed in (0080/F) and by `thread show` else. Nothing here acts on a reason.
+import { finished } from "../braids/brief.js";
 import type { Braid } from "../braids/store.js";
 import type { HubProject } from "./t3-mcp.js";
 import { pool, showThread, type T3, type T3Runner } from "./t3.js";
@@ -96,10 +97,10 @@ function candidates(t3: T3, braids: readonly Braid[]): string[] {
     }
   };
   for (const braid of braids) {
-    if (braid.brief.status === "Done") {
+    if (finished(braid.brief.status)) {
       continue;
     }
-    const keys = [braid.number, ...braid.strands.filter((s) => s.brief.status !== "Done").map((s) => `${braid.number}/${s.letter}`)];
+    const keys = [braid.number, ...braid.strands.filter((s) => !finished(s.brief.status)).map((s) => `${braid.number}/${s.letter}`)];
     for (const key of keys) {
       add(t3.idle?.get(key)?.[0]?.id);
     }

@@ -1,6 +1,7 @@
 // `braid start <id>`: what a coordinator does before launching a worker, in one command: the
 // item's branch from its base, pushed, and a worktree for the worker. The first step that fails
 // stops it; nothing is rolled back beyond what was never created.
+import { dependencyBlock } from "../braids/brief.js";
 import { gitSync } from "../braids/gitio.js";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
@@ -91,9 +92,9 @@ export function target(w: World, letter: string | null): { branch: string; slug:
     if (w.braid.strands.length > 0) {
       throw new UsageError(`${w.braid.number} has strands: start one of them (braid start ${w.braid.number}/<letter>)`);
     }
-    const deps = w.braid.brief.dependencies.filter((d) => w.cards.get(d)?.lane !== "Done");
+    const deps = dependencyBlock(w.braid.brief.dependencies, (d) => w.cards.get(d)?.status);
     const c = w.card;
-    const why = c.lane === "Done" ? "done" : c.running ? "running" : c.pr?.state === "open" ? `PR #${c.pr.number} is open` : c.status !== "To Do" ? `status ${c.status}` : deps.length > 0 ? `blocked by ${deps.join(", ")}` : null;
+    const why = c.status === "Dropped" ? "dropped" : c.lane === "Done" ? "done" : c.running ? "running" : c.pr?.state === "open" ? `PR #${c.pr.number} is open` : c.status !== "Planned" ? `status ${c.status}` : deps;
     return { branch: `braid/${w.braid.number}-${braidSlug}`, slug: w.braid.number, folder: workFolder(w.braid.number, null), why };
   }
   const strand = w.braid.strands.find((s) => s.letter === letter);

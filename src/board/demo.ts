@@ -70,13 +70,21 @@ const BASE_FILES: Readonly<Record<string, string>> = {
   "braids/0028-sample-retry/brief.md": brief("0028", "Sample retry on a 502", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   "braids/0029-sample-date-format/brief.md": brief("0029", "Sample date format in exports", "In Progress", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
   "braids/0030-sample-footer/brief.md": brief("0030", "Sample typo in the invoice footer", "Done", "labels:\n  - kind:story\n  - tier:S\n  - sprinter\n"),
-  // Queued (0145): started, nothing of them running, waiting on purpose: 0031 to 0033 for the PM's go (0033 past its until time), 0034 on the PM's live check.
+  // Working with the waits badge (0145, 0162/D): started, nothing of them running, waiting on purpose: 0031 to 0033 for the PM's go (0033 past its until time), 0034 on the PM's live check.
   "braids/0031-sample-settings-tabs/brief.md": brief("0031", "Sample settings tabs", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0032-sample-nightly-build/brief.md": brief("0032", "Sample nightly build", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0032-sample-nightly-build/A-runner/brief.md": brief("0032/A", "Second runner", "Done", "order: 1\n"),
   "braids/0032-sample-nightly-build/B-schedule/brief.md": brief("0032/B", "Nightly schedule", "To Do", "order: 2\n"),
   "braids/0033-sample-onboarding/brief.md": brief("0033", "Sample onboarding tour", "In Progress", "labels:\n  - tier:M\n"),
   "braids/0034-sample-upload-retry/brief.md": brief("0034", "Sample upload retry", "In Progress", "labels:\n  - tier:S\n"),
+  // The Queued lane (0162/D): working-product's line, 0035, 0036, then 0038 (held, so it shows in Held and returns to the line on release), then 0037. Plans approved, not started.
+  "braids/0035-sample-saved-searches/brief.md": brief("0035", "Sample saved searches", "Planned", "labels:\n  - tier:M\n"),
+  "braids/0036-sample-bulk-edit/brief.md": brief("0036", "Sample bulk edit", "Planned", "labels:\n  - tier:M\n"),
+  "braids/0037-sample-keyboard-shortcuts/brief.md": brief("0037", "Sample keyboard shortcuts", "Planned", "labels:\n  - tier:S\n"),
+  "braids/0038-sample-staging-data/brief.md": brief("0038", "Sample staging data refresh", "Planned", "labels:\n  - tier:S\n"),
+  // Not started, Backlog section: an idea, no plan yet. Dropped (in Done, marked): replaced by another braid.
+  "braids/0039-sample-offline-mode/brief.md": brief("0039", "Sample offline mode", "Backlog", "labels:\n  - tier:L\n"),
+  "braids/0040-sample-legacy-export/brief.md": brief("0040", "Sample legacy export", "Dropped", "labels:\n  - tier:S\n"),
 };
 
 /** Older Done braids, so the Done lane has more than a page: number, title, days since it was merged. */
@@ -233,7 +241,7 @@ export function demoPauses(now: Date = new Date()): Pause[] {
 
 /**
  * The demo's provider readings, as of `now`: Claude_Everix's session is down to its threshold (the three demo pauses name it, so it reads
- * paused), codex is fine and cursor can't be measured. Built by the same code as a real read; no cache file is touched.
+ * paused), codex is fine and cursor can't be measured. The coordinator role sits on codex here, so the Queued line isn't held by Claude's limit (0162/D). Built by the same code as a real read; no cache file is touched.
  */
 export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date()): LimitsView {
   const window = (id: string, kind: WindowReading["kind"], label: string, used: number, resetMinutes: number): WindowReading => {
@@ -251,7 +259,7 @@ export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date
     return { instanceId, roles, models, verdict: latest === undefined ? "ok" : "pause", reason: latest === undefined ? null : `${latest.label} (${latest.id}) has ${latest.leftPercent}% left, holds at ${latest.thresholdLeft}% left`, checkedAt, windows, pauseWindow: latest?.id ?? null, resumeAt: latest === undefined ? null : new Date(Date.parse(latest.resetsAt ?? "") + DEFAULT_LIMITS.buffer * MIN).toISOString(), blindSince: null };
   };
   const cursor: ProviderReading = { instanceId: "cursor", roles: ["reviewer"], models: ["grok-4.6"], verdict: "unknown", reason: `${NOT_MEASURED} (unsupported)`, checkedAt: null, windows: [], pauseWindow: null, resumeAt: null, blindSince: null };
-  return buildView([reading("Claude_Everix", ["coordinator", "worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], claude), reading("codex", ["worker.task"], ["gpt-6-luna"], codex), cursor], DEFAULT_LIMITS, t3, pauses, now);
+  return buildView([reading("Claude_Everix", ["worker.story", "researcher"], ["claude-opus-5-5", "claude-sonnet-5-5"], claude), reading("codex", ["coordinator", "worker.task"], ["gpt-6-luna"], codex), cursor], DEFAULT_LIMITS, t3, pauses, now);
 }
 
 /**
@@ -283,7 +291,9 @@ export function demoShown(now: Date = new Date()): ReadSignals {
     { thread: "demo-pm-1", kind: "pm", item: "0001", link: null },
   ];
   const counting = { sent: at(2), outcome: "pausing" as const, answered: 0, total: 4, got: ["demo-reviewer-1a"], failed: ["demo-researcher-1b"], noAnswer: [], reason: null };
-  const pauses = new Map([...(sig.pauses ?? []), [mine.braid, { ...mine, targets, replies: counting }], [theirs.braid, { ...theirs, targets: [{ thread: "demo-coordinator-5", kind: "coordinator" as const, item: "0005", link: null }, { thread: "demo-worker-5a", kind: "worker" as const, item: "0005/A", link: null }], replies: { sent: at(234), outcome: "paused" as const, answered: 2, total: 2, got: ["demo-coordinator-5", "demo-worker-5a"], failed: [], noAnswer: [], reason: null } }]]);
+  // 0038 is in working-product's line and held by its PM: it shows in Held and goes back to the line on release.
+  const inLine = holdRecord("0038", { words: "Waits for the staging database to be rebuilt", who: "pm", waitsFor: "the staging rebuild", thread: "demo-pm-1", at: new Date(at(25)) }, "working-product");
+  const pauses = new Map([...(sig.pauses ?? []), [inLine.braid, inLine], [mine.braid, { ...mine, targets, replies: counting }], [theirs.braid, { ...theirs, targets: [{ thread: "demo-coordinator-5", kind: "coordinator" as const, item: "0005", link: null }, { thread: "demo-worker-5a", kind: "worker" as const, item: "0005/A", link: null }], replies: { sent: at(234), outcome: "paused" as const, answered: 2, total: 2, got: ["demo-coordinator-5", "demo-worker-5a"], failed: [], noAnswer: [], reason: null } }]]);
   // 0010's PR is handed over, so To Review keeps a card of its own now that 0001 is held.
   const handover = newRecord({ id: "0010/A", kind: "review", text: "review PR #19 at 0000019", pr: 19, head: demoHead(19), at: at(50), thread: "demo-coordinator", code: "q-f004" });
   // Threads waiting on the user in T3 (0086/K): 0009/B's worker on a permission prompt (0003/A's keeps the generic agent question), and inbox-sweep's 0006 coordinator on a
@@ -367,6 +377,8 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
     waits,
     closed: ended,
     pauses: new Map(demoPauses(now).map((p) => [p.braid, p])),
+    // 0040 was dropped (in Done, marked): its event on the record branch says why and when.
+    lifecycle: new Map([["0040", { id: "0040", events: [{ kind: "dropped" as const, at: new Date(now.getTime() - 3.5 * 86_400_000).toISOString(), why: "Replaced by the CSV export of 0003", thread: null }] }]]),
     alarm: (id, _reason, holds) => (holds === true && began[id] !== undefined ? at(began[id] ?? 0) : null),
     doneAt: (folder) => {
       const days = DONE_DAYS[/^braids\/(\d{4})-/.exec(folder)?.[1] ?? ""];
@@ -458,7 +470,7 @@ export function demoPlans(now: Date = new Date()): PlanRead[] {
 function demoPlanFiles(now: Date): PlanRead[] {
   const since = new Date(now.getTime() - 95 * MIN).toISOString();
   return [
-    planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | waiting on user", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
+    planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | running", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
     planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: iOS beta", "goal: An iOS beta on TestFlight", "thread: demo-pm-3", "limit: 1", "state: held", `hold: ${since} wait until the App Store account is approved`, "rows:", "  - P1 | 0005 | Sample themes | running", "  - P2 | - | TestFlight build | planned"])),
     planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: running", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
     planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done"])),
@@ -479,13 +491,24 @@ function demoPlanFiles(now: Date): PlanRead[] {
         "  - P1 | 0001 | Sample login flow | running",
         "  - P2 | 0002 | Sample search | running",
         "  - P3 | 0003 | Sample export | running",
-        "  - P5 | 0004 | Sample billing | waiting on user",
+        "  - P5 | 0004 | Sample billing | running",
         "  - P4 | - | Packaging for Windows | planned",
         "  - P6 | - | Settings and first run | planned",
         "  - P7 | 0031 | Sample settings tabs | running",
         "  - P8 | 0032 | Sample nightly build | running",
         "  - P9 | 0033 | Sample onboarding tour | running",
         "  - P10 | 0034 | Sample upload retry | running",
+        "  - P11 | 0035 | Sample saved searches | queued",
+        "  - P12 | 0036 | Sample bulk edit | queued",
+        "  - P13 | 0038 | Sample staging data refresh | queued",
+        "  - P14 | 0037 | Sample keyboard shortcuts | queued",
+        "  - P15 | 0039 | Sample offline mode | backlog",
+        "  - P16 | 0040 | Sample legacy export | dropped",
+        "queue:",
+        `  - 0035 ${new Date(now.getTime() - 50 * MIN).toISOString()}`,
+        `  - 0036 ${new Date(now.getTime() - 40 * MIN).toISOString()}`,
+        `  - 0038 ${new Date(now.getTime() - 30 * MIN).toISOString()}`,
+        `  - 0037 ${new Date(now.getTime() - 20 * MIN).toISOString()}`,
       ]),
     ),
   ];
@@ -495,7 +518,7 @@ function demoPlanFiles(now: Date): PlanRead[] {
 export function apiPlans(): PlanRead[] {
   return [
     planOf("broken-plan", "origin/pm/broken-plan", plan(["programme: broken-plan", "title: Broken plan", "goal: A plan the PM wrote wrong", "state: paused"])),
-    planOf("working-product", "pm/working-product", plan(["programme: working-product", "title: Working API", "goal: The public API, limited and documented", "thread: api-pm-1", "limit: 2", "state: running", "next: P3 OpenAPI docs, after 0002 merges", "rows:", "  - P0 | 0004 | Health check endpoint | done", "  - P1 | 0001 | Rate limits per key | running", "  - P2 | 0002 | Token rotation | ready to merge", "  - P3 | 0003 | OpenAPI docs | planned"])),
+    planOf("working-product", "pm/working-product", plan(["programme: working-product", "title: Working API", "goal: The public API, limited and documented", "thread: api-pm-1", "limit: 2", "state: running", "next: P3 OpenAPI docs, after 0002 merges", "rows:", "  - P0 | 0004 | Health check endpoint | done", "  - P1 | 0001 | Rate limits per key | running", "  - P2 | 0002 | Token rotation | running", "  - P3 | 0003 | OpenAPI docs | planned"])),
   ];
 }
 
