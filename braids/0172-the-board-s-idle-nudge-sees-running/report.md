@@ -2,7 +2,7 @@
 
 ## What changed
 
-- A PM is not idle while one of its programme's braids (or the programme itself) has an open wait, timed or for the PM's go. A PM's-go wait stops counting once its until time passes.
+- A PM is not idle while one of its programme's braids (or the programme itself) has an open wait, timed or on another braid. Since 0171 (merged into this branch) `braid wait --for pm` puts the braid in the programme's line instead, which does not count: the PM has it to start. A PM's-go record written before 0171 still counts until its until time passes.
 - A running worker outside this checkout's worktree folder is now recognised by its thread title (repository name and braid number). The folder match still comes first.
 - After a nudge, a PM turn alone no longer re-arms it. It is re-armed when the programme changes: a braid starts, stops or finishes, a request or wait opens or ends, a hold, or the plan's `next` line. A PM turn also brings back neither the stall nor its push; a PM turn that fails or is interrupted re-arms. While T3 or GitHub is unread the programme's clock neither starts nor stops.
 
@@ -10,7 +10,7 @@ Why: a PM got the nudge about 9 times in 4 hours while its braids were busy.
 
 Differs from the brief: coordinators were already recognised from a folder named unlike the repository, because titles are matched by the `origin` repository name. Only running workers were missed. So the coordinator part of the new test passes before and after, and the worker part fails before.
 
-One consequence to know: an open-ended `braid wait --for pm` now silences the PM nudge until it is lifted, as the brief asked, although the PM is the one expected to act.
+The brief asked that a wait for the PM count too; after 0171 only an old PM's-go record does.
 
 ## Validation
 

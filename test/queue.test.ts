@@ -1,7 +1,8 @@
-// 0145: a braid waiting for its PM's go is not Working. `braid wait <n> --for pm` (0162/B; `braid queue <n> … --for pm` before) opens, replaces, lists and lifts a queued record on
-// braid-requests; an older reader takes it for a timed wait (no user need, no reminder); the board puts a started braid with
-// nothing running that waits on purpose in the Queued lane (the PM's eight cases), never stalls or nudges it, reminds the PM
-// once past its until time, and its programme counts it apart from running and held.
+// 0145, 0171: a braid waiting for its PM's go is not Working. Since 0171 `braid wait <n> --for pm` puts it in its programme's line
+// (test/line.test.ts); the queued records it wrote before (on braid-requests) still read: listed, replaced and lifted as before, an older
+// reader takes one for a timed wait (no user need, no reminder), and the board puts its started braid with nothing running in the
+// Queued lane after the line, "not in the line" (the PM's eight cases), never stalls or nudges it, reminds the PM once past its until
+// time, and its programme counts it queued, apart from running and held.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
@@ -14,6 +15,7 @@ const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
 const waits: any = await load("../../dist/board/waits.js");
 const { reminder }: any = await load("../../dist/board/remind.js");
+const cmd: any = await load("../../dist/commands/coordinate.js");
 
 const CO = "c0001111-aaaa-4bbb-8ccc-333333333333";
 const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
@@ -22,42 +24,41 @@ const at = (minutes: number): Date => new Date(T0.getTime() + minutes * 60_000);
 const queue = (root: string, args: string[], now = T0): string => Wait.waitForCommand(root, args, { now: () => now, env: {} });
 const open = (root: string) => Rec.loadRequests(root).filter((r: any) => Rec.isQueued(r));
 
-test("braid wait --for pm opens a queued record for the PM's go, replacing the braid's open queue and its own timed wait; braid wait lists it", () => {
+/** A wait for the PM's go in the shape `braid wait --for pm` wrote before 0171: a queued record (`to: self`, a `queue` field) on braid-requests. */
+const oldWait = (root: string, id: string, text: string, until: string | null, now = T0): any =>
+  Rec.openRequest(root, { id, kind: "question", text, at: now.toISOString(), thread: CO, to: "self", doneWhen: until === null ? Rec.QUEUE_OPEN : `time:${until}`, queue: { for: "pm", until } });
+
+test("a wait for the PM's go recorded before 0171 still reads: one open per braid, replacing its own timed wait; braid wait lists it", () => {
   const w = world();
-  const timed = Cmd.askCommand(w.root, ["0001/A", "idle until the PM's go", "--to", "self", "--done-when", "time:2026-12-07T18:00:00Z", "--thread", CO], { now: () => T0 });
-  const first = queue(w.root, ["1", "the PM's go for strand 0001/A when a slot frees", "--for", "pm", "--until", "2026-12-08T18:00:00Z", "--thread", CO]);
-  assert.match(first, /^0001 waits for the PM's go until 2026-12-08 18:00Z \([a-z]+-[a-z]+-\w+\)\.\nReplaced [a-z]+-[a-z]+-\w+\.\n/, "the timed wait on its strand is replaced");
-  assert.match(timed, /timed wait opened/);
+  Cmd.askCommand(w.root, ["0001/A", "idle until the PM's go", "--to", "self", "--done-when", "time:2026-12-07T18:00:00Z", "--thread", CO], { now: () => T0 });
+  const first = oldWait(w.root, "0001", "the PM's go for strand 0001/A when a slot frees", "2026-12-08T18:00:00.000Z");
+  assert.equal(first.replaced.length, 1, "the timed wait on its strand is replaced");
   const [r] = open(w.root);
-  assert.deepEqual([r.id, r.to, r.doneWhen, r.queue, r.thread, r.text], ["0001", "self", "time:2026-12-08T18:00:00.000Z", { for: "pm", until: "2026-12-08T18:00:00.000Z" }, CO, "the PM's go for strand 0001/A when a slot frees"]);
-  assert.equal(Rec.loadRequests(w.root).length, 1, "the timed wait is withdrawn");
-  const second = queue(w.root, ["1", "the PM's go at the build slot", "--for", "pm", "--thread", CO], at(5));
-  assert.match(second, /^0001 waits for the PM's go \(\S+\)\.\nReplaced \S+\./);
+  assert.deepEqual([r.id, r.to, r.doneWhen, r.queue, r.thread], ["0001", "self", "time:2026-12-08T18:00:00.000Z", { for: "pm", until: "2026-12-08T18:00:00.000Z" }, CO]);
+  oldWait(w.root, "0001", "the PM's go at the build slot", null, at(5));
   assert.equal(open(w.root).length, 1, "one open queue per braid");
-  assert.deepEqual([open(w.root)[0].queue, open(w.root)[0].doneWhen], [{ for: "pm", until: null }, "queued"]);
   const list = queue(w.root, [], at(65));
   assert.match(list, new RegExp(`^Item +Waits on +Since +Until +Thread +What\n0001 +the PM's go +2026-12-07 10:05Z \\(1h\\) +- +${CO} +the PM's go at the build slot\n1 waiting, 1 for the PM's go\\.\n$`), "the whole thread id");
   assert.match(Cmd.requestsCommand(w.root, [], { gh: w.opts.gh, now: () => at(65) }), /queued for the PM's go {2}the PM's go at the build slot/);
 });
 
-test("braid wait --lift closes it (by the PM or the coordinator); a lift with nothing open changes nothing; refusals open nothing", () => {
+test("braid wait --lift closes an old record (by the PM or the coordinator); a lift with nothing open changes nothing; --for pm outside a programme is refused and opens nothing", () => {
   const w = world();
-  queue(w.root, ["1", "the PM's go", "--for", "pm", "--until", "2h", "--thread", CO]);
+  oldWait(w.root, "0001", "the PM's go", "2026-12-07T12:00:00.000Z");
   assert.match(queue(w.root, ["1", "--lift", "--by", "pm"], at(10)), /^Lifted the wait of 0001 for the PM's go \(by the PM\): \S+\.\n/);
   const r = Rec.loadRecord(w.root).requests.find((x: any) => Rec.isQueued(x));
   assert.deepEqual([r.state, r.events.at(-1).by, r.events.at(-1).text], ["met", "pm", "lifted by the PM"]);
   assert.equal(queue(w.root, ["1", "--lift"]), "0001 has no open wait for the PM's go; nothing changed\n");
   assert.throws(() => queue(w.root, ["1", "words", "--thread", CO]), /usage: braid wait/);
   assert.throws(() => queue(w.root, ["1/A", "words", "--for", "pm", "--thread", CO]), /a braid number, not a strand/);
-  assert.throws(() => queue(w.root, ["1", "words", "--for", "pm", "--until", "2026-12-01T09:00:00Z", "--thread", CO]), /--until is a time still to come/);
-  assert.throws(() => queue(w.root, ["1", "words", "--for", "pm"]), /needs --thread/);
+  assert.throws(() => queue(w.root, ["1", "words", "--for", "pm", "--until", "2h", "--thread", CO]), /keeps no until time: the PM takes it in line order\. For a time, wait on it alone: braid wait 0001 --until <time> --thread <id>; nothing changed/);
+  assert.throws(() => queue(w.root, ["1", "words", "--for", "pm"]), /0001 is in no running programme, so it has no line to wait in for the PM's go: wait on a time \(braid wait 0001 --until <time> --thread <id>\) or ask the PM \(braid ask 0001 "<what>" --to pm --thread <id>\); nothing changed/);
   assert.equal(open(w.root).length, 0);
 });
 
 test("an older braid reads a queued record as a timed wait: no request to the user, nothing to remind", () => {
   const w = world();
-  queue(w.root, ["1", "the PM's go", "--for", "pm", "--until", "2026-12-08T18:00:00Z", "--thread", CO]);
-  const [r] = open(w.root);
+  oldWait(w.root, "0001", "the PM's go", "2026-12-08T18:00:00.000Z");  const [r] = open(w.root);
   // The request reader as it was before 0145 (src/braids/requests.ts isWait, isTimedWait; src/board/waits.ts remindable;
   // src/board/signals.ts: an open request that isn't a wait is the user's), on the record as it is stored.
   const oldIsWait = (x: any) => x.to !== undefined && (/^\d{4}$/.test(x.to) || x.to === "self");
@@ -90,35 +91,35 @@ const T3 = (extra: object = {}): any => ({
 });
 const WAITS = [queued("0304", 180, "2026-12-08T18:00:00.000Z", "the PM's go for strand 0304/C when a slot frees"), queued("0305", 3 * 1440, "2026-12-12T09:00:00.000Z", "the PM's go for strand 0305/B"), queued("0306", 300, "2026-12-12T09:00:00.000Z", "the PM's go at the build slot"), queued("0307", 1440, "2026-12-12T09:00:00.000Z", "after the demo")];
 const HANDOVER = { ...Rec.newRecord({ id: "0303", kind: "review", text: "ready", at: ago(25), thread: "co-0303", to: "pm", pr: 91, code: "q-h303" }), pm: PM };
-const plans = [{ slug: "dev-machine", branch: "pm/dev-machine", error: null, plan: { title: "Dev machine", goal: "g", state: "running", thread: PM, hold: null, next: null, digest: null, limit: 3, rows: ["0301", "0302", "0304", "0305", "0306", "0307", "0308"].map((b, i) => ({ row: `P${i + 1}`, braid: b, title: `T ${b}`, state: "running" })) }, sprinters: [{ braid: "0303", thread: "co-0303", pm: PM, at: ago(60) }] }];
+const plans = [{ slug: "dev-machine", branch: "pm/dev-machine", error: null, plan: { title: "Dev machine", goal: "g", state: "running", thread: PM, hold: null, next: null, digest: null, limit: 3, queue: [], rows: ["0301", "0302", "0304", "0305", "0306", "0307", "0308"].map((b, i) => ({ row: `P${i + 1}`, braid: b, title: `T ${b}`, state: "running" })) }, sprinters: [{ braid: "0303", thread: "co-0303", pm: PM, at: ago(60) }] }];
 const sig = (extra: object = {}, seen: Record<string, number> = {}): any => {
   const c = signals.brokeClock(Object.fromEntries(Object.entries(seen).map(([k, m]) => [k, ago(m)])), NOW);
   return { now: NOW, requests: new Map(), open: [HANDOVER], waits: WAITS, pauses: new Map([["0308", hold]]), alarm: c.alarm, plans, ...extra };
 };
 
-test("the PM's eight cases: Working holds only what runs; the waiting braids are Working with the waits badge, its reason, since and until; the held one Held", () => {
+test("the PM's eight cases: Working holds only what runs; the braids waiting for the PM's go (records from before 0171) are Queued after the line, oldest first, not in the line; the held one Held", () => {
   const board = model.toBoard("atlas", BRAIDS, GH, T3(), sig());
   const row = (id: string) => {
     const c = board.braids.find((b: any) => b.id === id);
-    return [c.lane, c.waitsOn?.reason ?? null, c.waitsOn?.until ?? null];
+    return [c.lane, c.waitsOn?.reason ?? null, c.queue === null ? null : `${c.queue.place}${c.queue.outside === true ? " outside" : ""}`];
   };
   const table: [string, unknown[]][] = [
     ["0301", ["In Progress", null, null]], // a worker of 0301/B runs
     ["0302", ["In Progress", null, null]], // its coordinator watches a follow-up PR, checks pending
     ["0303", ["In Progress", "pm", null]], // a sprinter's PR handed to its PM
-    ["0304", ["In Progress", "pm-go", "2026-12-08T18:00:00.000Z"]],
-    ["0305", ["In Progress", "pm-go", "2026-12-12T09:00:00.000Z"]],
-    ["0306", ["In Progress", "pm-go", "2026-12-12T09:00:00.000Z"]],
-    ["0307", ["In Progress", "pm-go", "2026-12-12T09:00:00.000Z"]],
+    ["0304", ["Queued", null, "4 outside"]], // waiting 3h
+    ["0305", ["Queued", null, "1 outside"]], // 3 days
+    ["0306", ["Queued", null, "3 outside"]], // 5h
+    ["0307", ["Queued", null, "2 outside"]], // 1 day
     ["0308", ["Held", null, null]], // postponed by the user, recorded as a hold; its open PR alone doesn't make Working
   ];
   for (const [id, want] of table) {
     assert.deepEqual(row(id), want, id);
   }
-  const q = board.braids.find((b: any) => b.id === "0304").waitsOn;
-  assert.deepEqual([q.label, q.age, q.words, q.passed], ["PM's go", "3h", "the PM's go for strand 0304/C when a slot frees", false]);
   assert.equal(board.braids.find((b: any) => b.id === "0303").waitsOn.words, "PR #91 handed to the PM");
-  assert.deepEqual(board.braids.find((b: any) => b.id === "0304").waits, [], "the queued record is the card's waits badge, not a wait line");
+  assert.deepEqual(board.braids.find((b: any) => b.id === "0304").waits, [], "the queued record is the card's place, not a wait line");
+  assert.deepEqual(["0301", "0304"].map((id) => model.progressOf(board.braids.find((b: any) => b.id === id))), ["started 1/2", "started 1/3"]);
+  assert.equal(cmd.laneWords(board.braids.find((b: any) => b.id === "0304")), "Queued (not in the line · started 1/3)");
   assert.deepEqual(board.lanes, ["Waiting", "In Progress", "Queued", "Held", "To Do", "Done"]);
 });
 
@@ -129,7 +130,7 @@ test("a queued braid keeps its other state: a question to the user is Needs You 
   const heldToo = model.toBoard("atlas", BRAIDS, GH, T3(), sig({ pauses: new Map([["0304", { ...hold, braid: "0304" }]]) })).braids.find((b: any) => b.id === "0304");
   assert.deepEqual([heldToo.lane, heldToo.waitsOn], ["Held", null]);
   const running = model.toBoard("atlas", BRAIDS, GH, T3({ coordinators: new Map([["0304", { id: "co-0304", link: null }]]) }), sig()).braids.find((b: any) => b.id === "0304");
-  assert.deepEqual([running.lane, running.waitsOn], ["In Progress", null], "the go came: its coordinator runs");
+  assert.deepEqual([running.lane, running.waitsOn], ["In Progress", null], "the go came: its coordinator runs (an old record says nothing then)");
   const unread = model.toBoard("atlas", BRAIDS, GH, T3({ status: { state: "unavailable", reason: "x" } }), sig()).braids.find((b: any) => b.id === "0306");
   assert.equal(unread.lane, "In Progress", "T3 unread: what runs can't be told");
   // The other reasons, first match winning.
@@ -147,7 +148,7 @@ test("a queued braid is never stalled or nudged, however long its clock ran; wit
   const t3 = T3({ idleCoordinators: new Map() });
   for (const id of ["0304", "0306"]) {
     const card = model.toBoard("atlas", BRAIDS, GH, t3, sig({}, seen)).braids.find((b: any) => b.id === id);
-    assert.deepEqual([card.lane, card.reason, card.need], ["In Progress", null, null], id);
+    assert.deepEqual([card.lane, card.reason, card.need], ["Queued", null, null], id);
     const bare = model.toBoard("atlas", BRAIDS, GH, t3, sig({ waits: [] }, seen)).braids.find((b: any) => b.id === id);
     assert.equal(bare.reason, "stalled", `${id} without its queue`);
   }
@@ -161,13 +162,16 @@ test("a queued braid is never stalled or nudged, however long its clock ran; wit
   assert.ok(alarms.every((a) => a.reason !== "stalled" || a.holds !== true), JSON.stringify(alarms.filter((a) => a.holds === true)));
 });
 
-test("past its until time a queued card says passed; the board reminds the PM once, never the coordinator, never again", async () => {
+test("past its until time an old record's braid stays Queued; the board reminds the PM once, never the coordinator, never again", async () => {
   const late = queued("0304", 3 * 1440, ago(30), "the PM's go");
   const card = model.toBoard("atlas", BRAIDS, GH, T3(), sig({ waits: [late] })).braids.find((b: any) => b.id === "0304");
-  assert.deepEqual([card.lane, card.waitsOn.passed, card.reason], ["In Progress", true, null]);
+  assert.deepEqual([card.lane, card.queue.outside, card.reason], ["Queued", true, null]);
+  // In no running programme an old record keeps its badge, until time and all.
+  const alone = model.toBoard("atlas", BRAIDS, GH, T3(), sig({ waits: [late], plans: [] })).braids.find((b: any) => b.id === "0304");
+  assert.deepEqual([alone.lane, alone.waitsOn.reason, alone.waitsOn.passed], ["In Progress", "pm-go", true]);
 
   const w = world();
-  queue(w.root, ["1", "the PM's go for 0001/B", "--for", "pm", "--until", "2026-12-07T12:00:00Z", "--thread", CO]);
+  oldWait(w.root, "0001", "the PM's go for 0001/B", "2026-12-07T12:00:00.000Z");
   const [r] = open(w.root);
   assert.equal(waits.remindable(r), true);
   const sent: { thread: string; text: string }[] = [];
@@ -189,13 +193,13 @@ test("past its until time a queued card says passed; the board reminds the PM on
   assert.equal(open(w.root)[0].events.filter((e: any) => e.event === "reminded").length, 1);
 });
 
-test("the programme counts running, queued and held, a sprinter's item too, and a queued row reads queued; on two projects alike", () => {
+test("the programme counts running (waits included), queued and held, a sprinter's item too, and a queued row reads queued; on two projects alike", () => {
   for (const repo of ["atlas", "kiln"]) {
     const board = model.toBoard(repo, BRAIDS, GH, T3(), sig());
     const p = board.programmes[0];
-    assert.deepEqual([p.running, p.queued, p.waiting, p.onHold], [2, 0, 5, 1], repo);
-    assert.deepEqual(p.rows.map((r: any) => r.state), ["running", "running", "running", "running", "running", "running", "held"], repo);
-    assert.equal(p.rows[2].waitsOn.label, "PM's go");
+    assert.deepEqual([p.running, p.queued, p.waiting, p.onHold], [3, 4, 1, 1], repo);
+    assert.deepEqual(p.rows.map((r: any) => r.state), ["running", "running", "queued", "queued", "queued", "queued", "held"], repo);
+    assert.equal(p.rows[2].queue.outside, true);
     assert.deepEqual(p.sprinters.map((s: any) => [s.id, s.state, s.detail]), [["0303", "waiting", "waits on the PM · since 25m"]]);
   }
 });

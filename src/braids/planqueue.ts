@@ -5,10 +5,16 @@
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
 import { GitError } from "./numbers.js";
 import { writeBranch, type BranchSpec, type WriteResult } from "./gitbranch.js";
-import { parsePlan, planPath, setQueue, type Plan, type QueueEntry } from "./plan.js";
+import { entryId, parsePlan, planPath, setQueue, type Plan, type QueueEntry } from "./plan.js";
 
 /** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
 export const BY_PM = " (by the PM)";
+
+/** What the commit subject of a braid's own coordinator joining the line ends with (`braid wait <n> --for pm`, 0171): its coordinator is not told (D0162.6). */
+export const BY_COORDINATOR = " (by the coordinator)";
+
+/** What the commit subject of a Go putting braids back in the line ends with (0171): the Go texts already tell the PM and the coordinator, so the board sends nothing for it. */
+export const BY_GO = " (by a Go)";
 
 /** The record-branch spec of a programme's plan branch: the plan file and its hand-offs live under `pm/`. */
 export function planBranch(slug: string): BranchSpec {
@@ -49,7 +55,10 @@ export function editQueue(root: string, slug: string, op: QueueOp): QueueWrite {
       const next = op(now);
       before = now.queue;
       // A line the change leaves as it was writes nothing, also in a plan that has no `queue:` key yet (setQueue would add it).
-      const same = next.queue.length === now.queue.length && next.queue.every((e, i) => e.braid === now.queue[i]?.braid && e.since === now.queue[i]?.since);
+      const same = next.queue.length === now.queue.length && next.queue.every((e, i) => {
+        const was = now.queue[i];
+        return was !== undefined && entryId(e) === entryId(was) && e.since === was.since;
+      });
       if (same) {
         plan = now;
         return { files: new Map(), message: "" };
@@ -66,9 +75,9 @@ export function editQueue(root: string, slug: string, op: QueueOp): QueueWrite {
   return { ...result, plan, before };
 }
 
-/** The line moved to put `braid` at place `at` (1-based; past the end or undefined: last). */
+/** The line moved to put `entry` at place `at` (1-based; past the end or undefined: last). */
 export function insertAt(queue: readonly QueueEntry[], entry: QueueEntry, at: number | undefined): QueueEntry[] {
-  const rest = queue.filter((e) => e.braid !== entry.braid);
+  const rest = queue.filter((e) => entryId(e) !== entryId(entry));
   const i = at === undefined ? rest.length : Math.min(Math.max(at, 1), rest.length + 1) - 1;
   return [...rest.slice(0, i), entry, ...rest.slice(i)];
 }

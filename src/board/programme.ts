@@ -5,9 +5,9 @@ import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
 import { planHoldReads } from "../braids/holds.js";
-import { sprinterBraids } from "../braids/sprinters.js";
+import { planRuns, sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
-import { shownState, type Hold, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
+import { shownState, type Hold, type Plan, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type NudgeTarget, type WaitsView, type Raise, type Signals } from "./model.js";
 import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
@@ -160,15 +160,18 @@ const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card
 const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwarded !== true && card.pm.fyi !== true;
 
 /**
- * Whether a braid card counts in its programme's "N running" (0077/E): busy, or started and not Done with a coordinator
- * that is alive though waiting (idle, neither failed nor archived), or with the PM handling it.
+ * Whether a braid card takes one of its programme's slots, its "N running" (0077/E, 0171 decision 3): busy, or Working with a waits
+ * badge (a real wait takes a slot: a time, another braid, the PM, or the line after this step), or started and not Done with a
+ * coordinator that is alive though waiting (idle, neither failed nor archived), or with the PM handling it. Queued and Held never take one.
  */
 function runs(card: BraidCard, t3: T3): boolean {
   // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
-  // reach everyone counts, while something of the braid is in fact busy.
-  // A queued braid isn't started, and one that waits on purpose has nothing of it running (0145, the badge).
-  if (card.lane === "Held" || card.lane === "Queued" || card.waitsOn != null) {
+  // reach everyone counts, while something of the braid is in fact busy. A braid in the line waits for its turn: no slot.
+  if (card.lane === "Held" || card.lane === "Queued") {
     return false;
+  }
+  if (card.waitsOn != null && card.pause === null && card.lane !== "Done") {
+    return true;
   }
   if (card.pause !== null && card.lane !== "Done") {
     const outcome = card.pause.record.replies?.outcome;
@@ -237,6 +240,14 @@ const titleOf = (cards: ReadonlyMap<string, BraidCard>, id: string): string => {
   return (id.includes("/") ? card?.strands.find((s) => s.id === id)?.title : card?.title) ?? id;
 };
 
+/** The place of a row with no braid card in the line (`P73 · not planned yet`, 0171 decision 10), for the board to draw; null when not in it. */
+function rowSlot(read: PlanRead, row: string): QueueSlot | null {
+  const line = read.plan === null || !planRuns(read.plan) ? [] : ((read.plan.queue as Plan["queue"] | undefined) ?? []);
+  const at = line.findIndex((e) => e.row === row);
+  const e = line[at];
+  return e === undefined ? null : { place: at + 1, of: line.length, programme: read.slug, since: e.since, row };
+}
+
 function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, BraidCard>, requests: readonly Request[], t3: T3, sig: Signals, ghOk: boolean, only: boolean, alarms: Alarm[]): Programme {
   const raise: Raise = raiseTo(sig, alarms);
   const clock = `${repo}/${read.slug} pm`;
@@ -256,7 +267,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const rows = plan.rows.map((r): ProgrammeRow => {
     const card = r.braid === null ? undefined : cards.get(r.braid);
     const lane = card?.lane ?? null;
-    return { ...r, state: shownState(r, lane, card?.section ?? null, card?.dropped != null), lane, waitsOn: card?.waitsOn ?? null, queue: card?.queue ?? null };
+    return { ...r, state: shownState(r, lane, card?.section ?? null, card?.dropped != null), lane, waitsOn: card?.waitsOn ?? null, queue: card?.queue ?? rowSlot(read, r.row) };
   });
   // The braids it runs: its rows', then those of its PM's sprinters with no row in any plan (0134).
   const braids = [...rows.flatMap((r) => (r.braid === null ? [] : [r.braid])), ...sprinterBraids(read)];
@@ -269,7 +280,8 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const done = counted.filter((r) => r.state === "done").length;
   const running = mine.filter((c) => runs(c, t3)).length;
   const queued = mine.filter((c) => c.lane === "Queued").length;
-  const waiting = mine.filter((c) => c.waitsOn != null && c.lane !== "Held").length;
+  // The real waits (0145); the `line` badge is a braid finishing its step, so it runs.
+  const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;
   const t3ok = t3.status.state === "ok";
   const thread = plan.thread ?? request?.thread ?? null;
@@ -299,7 +311,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
       });
   // What the user is asked by its braids (`theirs`) is no stall of the PM's either: the PM may be idle for the user's answer (kmi7).
   const theirs = over ? [] : mine.flatMap(requestsOfCard).filter((f) => f.need.kind !== "look");
-  // An open wait (`braid wait`, timed or for the PM) is on purpose: not idle until it ends or its until time passes (0172).
+  // An open wait (`braid wait`, timed or on another braid, or a PM's-go record from before 0171) is on purpose: not idle until it ends or its until time passes (0172).
   const waits = (sig.waits ?? []).filter((w) => {
     const braid = w.id.slice(0, 4);
     return w.id === `pm/${read.slug}` || (braids.includes(braid) && cards.get(braid)?.lane !== "Done");
