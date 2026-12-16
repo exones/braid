@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-16T01:34:06.884Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-16T01:50:21.292Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #592 at a3e5bd8077c62afe3421ad573cb0b237ea462ff7; install braid from main right after (older CLIs refuse the new status words and queue:)"
     }
   ]
 }
