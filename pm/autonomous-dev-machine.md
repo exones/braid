@@ -82,6 +82,8 @@ rows:
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | planned
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | running
+queue:
+  - 0169 2026-12-16T09:44:53.209Z
 ---
 # PM plan: Autonomous dev machine
 
