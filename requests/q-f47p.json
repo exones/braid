@@ -1,0 +1,23 @@
+{
+  "code": "q-f47p",
+  "item": "0169",
+  "kind": "review",
+  "text": "review PR #594 at bce3768",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P70. Braid 0169 (Braid cards: the request count chip), a tier S story into main, PR #594.\n\nWhat it does: a braid card on the board shows one count chip for its and its strands' open requests (\"3 · 2 decide · 1 do\") instead of request text, in every lane, Details on or off; a click opens the Questions panel filtered to the braid, as in the user's approved mockups from 0166. Non-request lines (failing checks, stall, long turn, waits, holds, \"PM is handling\") stay as lines. The card's Merge buttons left the card: Merge is on the request in the Questions panel, as the brief decided. Also: a programme card's Next is one clamped line, the full text on a click; braid check --plan warns when next is over 120 characters (exit 0); the Done lane's filter stays inside its lane (leftover 2026-12-16-cruc).\n\nChecked: an independent review found one blocking issue (a long turn under a request showed as \"Question: …\" and lost its strand), fixed and re-checked, not blocking at this head; CI green on Ubuntu and Windows; tests render the card and prove its count comes from the panel's list; desktop and phone screenshots in the PR. The PM agreed the card drops the forwarded and FYI PM lines (the chip counts them).\n\nOpen: a once-seen test flake is captured as a leftover. Merging into main is the user's; the PM's live check comes first.",
+  "words": "calm chair",
+  "by": "coordinator",
+  "thread": "mcp:launch:b0e6ab7d4fc9ac42bd6d67242f2de5aacdc6eaca8f92956e399bb3dec2b1d872",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:594",
+  "pr": 594,
+  "head": "bce37689ac76f84feeca8f0a05ec51d9913576b2",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T10:21:16.195Z",
+      "by": "coordinator"
+    }
+  ]
+}
