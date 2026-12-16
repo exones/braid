@@ -83,6 +83,17 @@ test("a need that is no request stays a line beside the chip", () => {
   }
 });
 
+test("a line under a request is shown as what it is, with its strand", () => {
+  const long = { ...need, kind: "long turn", text: "Long turn: npm test, 40m", code: undefined, act: undefined, who: "0001/A", more: 0 };
+  const under = card({ total: 2, need: { ...need, also: long } });
+  for (const details of [true, false]) {
+    const html = render(under, details);
+    assert.ok(html.includes("npm test, 40m") && !html.includes("a request on the card"), html);
+    assert.ok(!html.includes("Question:") && !html.includes("no strand involved"), html);
+    assert.equal(html.includes("strand 0001/A"), details, html);
+  }
+});
+
 test("the PM line stays only while the PM handles it: a forwarded request and an FYI are in the chip", () => {
   const pm = (more: object) => ({ text: "Waiting on the PM's thing", age: "1h", since: "2026-12-16T10:00:00Z", kind: "decision", ...more });
   assert.ok(render(card({ pm: pm({}) }), true).includes("thing"));

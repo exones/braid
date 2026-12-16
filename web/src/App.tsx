@@ -374,7 +374,7 @@ function BraidNeeds({ braid }: { braid: TaggedCard }) {
 /** The same with Details off (0162/E): which it is, and its text. */
 function NeedsBand({ braid }: { braid: TaggedCard }) {
   const need = notRequest(braid.need);
-  return need === null ? null : <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] text-amber-950">{need.kind === "review" ? "Review" : "Question"}: {need.text}</div>;
+  return need === null ? null : <div className="mt-1.5 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-1.5 py-1 text-[12.5px] text-amber-950">{need.kind === "review" ? "Review: " : ""}{need.text}</div>;
 }
 
 /** What answering a request unblocks and what the user does, on one line: `blocks 0072/B, 0072/C · decide`; just `decide` when nothing waits on it. */
