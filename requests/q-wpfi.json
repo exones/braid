@@ -1,0 +1,25 @@
+{
+  "code": "q-wpfi",
+  "item": "0171",
+  "kind": "action",
+  "text": "Live check of the final PR #605 on the user's machine (3 open boxes)",
+  "context": "Project braid, programme Autonomous dev machine, plan row P73. Braid 0171 (Waiting braids go back in the queue line): a braid waiting only for a free slot leaves Working and goes back in the programme's queue line.\n\nAll five strands are merged into the braid branch (A engine #600, B board #601, C skills #602, D docs #603, E final review fixes #606). The final PR #605 into main is reviewed (re-check at dc4c733 not blocking) and CI is green at dc4c733.\n\nThree Completion boxes have their tests passing but their proof lines ask for a live check at Finish, on the user's machine, with this branch installed:\n1. A started braid put back in the line reads Queued, numbered, started n/m, and takes no slot; Working holds only busy braids and real waits.\n2. Back to the queue from the board and the CLI: the running step finishes, nothing new starts, then the braid sits in the line.\n3. A plan row with no braid queued by its id (braid queue P<n>) shows \"P<n> · not planned yet\" and keeps its place.\n\nThe answer unblocks ticking those boxes, accepting 0171 and the hand-over of #605, which the user merges into main (it changes the skills).",
+  "options": [
+    "Checked: all three hold",
+    "Found a problem"
+  ],
+  "words": "lucky river",
+  "by": "coordinator",
+  "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T20:45:46.095Z",
+      "by": "coordinator"
+    }
+  ]
+}
