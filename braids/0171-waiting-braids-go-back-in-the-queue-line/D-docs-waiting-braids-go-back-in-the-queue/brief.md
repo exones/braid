@@ -30,11 +30,15 @@ Expected size: about 120 lines in 6 files.
 
 - Skill text (0171/C); product code.
 
+## Plan
+
+Check every doc in BRAID.md `docs` against 0171/A to C; mark D0162.4 and D0145.2 changed (D0162.3 and D0162.6 extended) with the why; add the board screenshot; fill the gaps in getting started, README, roadmap, board.md and cli.md.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` are true for the line after 0171, and docs/decisions.md records the change to D0162.4 and D0145.2 with its why
+- [x] Docs from BRAID.md `docs` are true for the line after 0171, and docs/decisions.md records the change to D0162.4 and D0145.2 with its why
   Proof: report.md lists each doc in `docs` checked as updated or unchanged, and the new decision ids.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

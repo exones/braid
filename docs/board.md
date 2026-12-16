@@ -13,7 +13,7 @@ The lanes say what a braid asks of you, not the braid's own status. The lane is 
 | Needs You | `Waiting` | nothing moves until you act; the card says what is needed in one line: a question, or (the old To Review) a PR handed to you, reviewed, green, with a recap | answer, merge, or ask for changes | amber |
 | Working | `In Progress` | started and not finished: something of it runs (its coordinator's thread, a sprinter's too, an agent of an item, the PM's checker for it, or a PR of it with checks pending), or it waits on purpose with nothing running (the [waits badge](#the-waits-badge)) | none | blue |
 | Queued | `Queued` | in the plan file's `queue:` line with nothing of it running, Planned or started (started n/m), numbered in the order it will start or continue ([Queued](#queued)) | none | slate |
-| Held | `Held` | a deliberate hold or a limit pause on the braid ([Paused](#paused)); its strands not Done too | none (a held braid with a PR or a question still shows it, marked) | sky |
+| Held | `Held` | a deliberate hold or a limit pause on the braid ([Paused](#paused)); its strands not Done too. The card says who held it, why and what releases it; it takes no slot, and Go puts a started braid of a running programme back in the line ([Hold and Go](#hold-and-go)) | none (a held braid with a PR or a question still shows it, marked) | sky |
 | Not started | `To Do` | not started and not in the line: two sections, Planned (approved) and Backlog (a badge) | none | light grey |
 | Done | `Done` | merged, or dropped (`braid drop`; marked Dropped on the card) | none | green |
 
@@ -46,6 +46,8 @@ For each braid and strand, the first rule that matches wins (`derive` in `src/bo
 ### Moving cards
 
 **Back to the queue** (0171) is on a Working card of a started braid in a running programme that isn't held or paused and isn't in the line yet (`requeue`; `braid queue <n>`, last in line). The card then reads "Going back to the queue after this step · place 3" until nothing of the braid runs, and then stands in Queued, "Started 1/3 · waits for the PM's “continue”". Its coordinator is told once ([The queue wake](#the-queue-wake)).
+
+![Two Working cards with "Back to the queue", and a row with no braid, "P73 · not planned yet", in the Queued line](design/board-screenshots/173-line-row-card-and-back-to-the-queue.png)
 
 Since 0162/E the page moves cards between Not started and Queued and changes what a card is, each move a server action that runs the command of the same name, so a drop and the command make the same change by the same code (`src/board/lane-moves.ts`: `queue { id, at? }`, `unqueue`, `order { order }`, `backlog`, `drop { id, why, force? }`, `undrop`, `requeue { id }`; `hold` and `go` are Hold and Release as before). The buttons:
 
