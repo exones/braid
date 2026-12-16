@@ -28,6 +28,25 @@
       "at": "2026-12-16T03:59:47.103Z",
       "by": "pm",
       "text": "PM: answer A when you're at the screen; a T3 secret card then opens with two fields (TypeSafe key, Gemini paid-tier key); earlier cards timed out or closed by themselves, so watch for it right after answering"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T09:46:01.198Z",
+      "by": "user",
+      "text": "Gemini only (the user: 'For now, Gemini only. I don't have a TypeSafe account ... I don't compare them, I just want to test the idea'). This narrows warm-kitten-ohq1 A to one provider: Gemini Decisions on a paid-tier key, same caps; no TypeSafe, no provider comparison. The user has no Gemini API key yet: don't open a secret card now. Open one action request for the user ('Gemini paid-tier key in a secret card: say ready when at the screen'), and open the card only when that is answered."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:46:01.199Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:46:01.199Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
