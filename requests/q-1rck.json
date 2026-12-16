@@ -27,6 +27,25 @@
       "at": "2026-12-16T09:31:37.427Z",
       "by": "pm",
       "text": "PM recommends A (approve), built from your 0166 mockups; one thing for your eye: the chip replaces every request line on the braid card, so the Merge button leaves the card and stays only on the request in the Questions panel (one more click for a merge). It starts only once you queue it."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T09:40:00.165Z",
+      "by": "user",
+      "text": "C. Show me the briefs (the user: 'Like a candle C'). The PM shows the brief in the user's chat; the approval follows as a new answer, so keep the plan unapproved and ask again for approval if your flow closes this request."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:40:00.166Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T09:40:00.166Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
