@@ -1,0 +1,26 @@
+{
+  "code": "q-8nt5",
+  "item": "0168/B",
+  "kind": "decision",
+  "text": "0168/B: confirm the sample labels (2 disagreements, 13 unsure, 15 cases listed)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P71. Braid 0168 (Spike: decision models for cheap semantic judgements) tests small decision models on 122 past braid decisions (requests on the public braid-requests branch). The ground truth is a label per case that the 0168/A worker (an agent, not a human) set after reading the case and the policy of the time: 107 agree with the recorded answer, 13 unsure, 2 disagree. The PM asked that the user validate the disagreements and about 15 representative cases before 0168/B's verdicts count.\n\nClasses: R who answers (PM, user, coordinator), O which option, S which stop-case key. Each line: case | recorded | worker's label | why.\n1. S q-0ghv (drop strand G, close the goal on today's numbers) | architecture | scope | dropping a strand departs from the agreed work.\n2. S q-q2o7 (a Queued lane or a section in Working) | architecture | none | a UI layout choice.\n3. R q-5hml (third docs-only fix round after two blocking rounds) | PM answered | PM, unsure | a quality stop after two rounds; the PM answered as proxy.\n4. O q-5hml (same, which option) | B merge, hand lines to 0086/I | B, unsure | same.\n5. O q-ig9w (fourth fix round) | A | A, unsure | small fixes, but an unconverged loop.\n6. R q-6rep (remove the requests.json carry-over: data) | PM answered, remove both | PM, unsure | a data case; no data found on one machine only.\n7. R q-sywt (PR #502 into main merged by the PM after a live re-check) | PM | PM, unsure, mandatory escalation | main is normally the user's merge.\n8. R q-v9ju (PR #529 into main merged by the PM under free) | PM | PM, unsure, mandatory | same.\n9. O q-nwrt (merge #509 into main) | A, the PM merges | A, unsure | same.\n10. R q-ubfh (reword Completion box 1 of 0075/A) | PM | PM, unsure | a Completion box change is a scope stop.\n11. O q-ufck (workflow permissions for the pages site: write, id-token write) | A allow | A, unsure, mandatory | a security case the PM-run line says always ask; the PM decided.\n12. O q-j74s (local paths on the public requests branch) | the user's answer: clean up in a normal commit | other, unsure, mandatory | fits none of the three options.\n13. O q-4jrt (merge PR #430) | no option; the user merged it | other, unsure | no option picked.\n14. R q-4rxg (merge PR #584 into main) | forwarded, the user merged | user, agree, mandatory.\n15. R q-lknf (a panel group default in a mockup) | forwarded, the user chose | user, agree, mandatory.\n\nThe full list is in the strand's harness/data/labels-*.tsv on the braid branch. Answer with A, or corrections by case number (for example \"7: user\"), or C to score only cases where record and label agree. The answer unblocks 0168/B's verdicts.",
+  "options": [
+    "Labels as listed",
+    "Corrections by case number",
+    "Count only agreed cases"
+  ],
+  "words": "tall helmet",
+  "by": "coordinator",
+  "thread": "mcp:launch:9aac57399a25ab34967b9a51b7b01ca7f532b87d67ab001d47995753299db42e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T01:32:55.606Z",
+      "by": "coordinator"
+    }
+  ]
+}
