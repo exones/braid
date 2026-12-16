@@ -4,7 +4,7 @@ import type { Problem } from "../braids/readiness.js";
 import type { HoldAllView } from "./holdall.js";
 import type { Github } from "./github.js";
 import type { InboxData } from "./inbox.js";
-import { LANES, type BoardData, type BraidCard, type Lane } from "./model.js";
+import { LANES, type BoardData, type BraidCard, type Lane, type QueueRow } from "./model.js";
 import type { T3 } from "./t3.js";
 import type { Programme } from "./programme.js";
 import { mergeLimits, type LimitsView } from "./limits.js";
@@ -42,6 +42,7 @@ export interface ProjectInfo {
 
 /** A card of the combined board: the project's own card, tagged with the project's name. */
 export type TaggedCard = BraidCard & { readonly project: string };
+export type TaggedQueueRow = QueueRow & { readonly project: string };
 
 /** A programme of the combined board: keyed `<project>/<slug>`, so one slug in two projects stays two programmes. */
 export type TaggedProgramme = Programme & { readonly project: string; readonly key: string };
@@ -60,6 +61,8 @@ export interface AllBoard {
   readonly projects: readonly ProjectInfo[];
   /** Every card of the projects in `projects`, in list order, each project's cards in their own order. */
   readonly braids: readonly TaggedCard[];
+  /** The lines' rows with no braid card yet (0171), tagged with their project. */
+  readonly queueRows: readonly TaggedQueueRow[];
   /** Every programme of those projects (done and stopped ones too), in list order, each project's in slug order. */
   readonly programmes: readonly TaggedProgramme[];
   /** The open questions of every project as one ranked list, and the answered ones, newest first. */
@@ -113,6 +116,7 @@ export function combine(held: readonly Held[], remote: boolean, missing: readonl
     remote,
     projects: held.map((h) => projectInfo(h, now)),
     braids: held.flatMap((h) => (h.board?.braids ?? []).map((card) => ({ ...card, project: h.name }))),
+    queueRows: held.flatMap((h) => (h.board?.queueRows ?? []).map((r) => ({ ...r, project: h.name }))),
     programmes: held.flatMap((h) => tagProgrammes(h.name, h.board?.programmes ?? [])),
     questions: rankQuestions(held.flatMap((h) => (h.board?.questions ?? []).map((q) => ({ ...q, project: h.name })))),
     decided: held.flatMap((h) => (h.board?.decided ?? []).map((d) => ({ ...d, project: h.name }))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),

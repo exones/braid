@@ -11,7 +11,7 @@ export type { PullRequest } from "../../src/board/github.ts";
 export type { LimitsView, ProviderView } from "../../src/board/limits.ts";
 export type { WindowReading } from "../../src/braids/limits.ts";
 export type { SignInView } from "../../src/t3/words.ts";
-export type { AllBoard, ProjectInfo, TaggedCard, TaggedProgramme } from "../../src/board/combined.ts";
+export type { AllBoard, ProjectInfo, TaggedCard, TaggedProgramme, TaggedQueueRow } from "../../src/board/combined.ts";
 
 export type { Loaded } from "../../src/board/reply.ts";
 export type { DayByRole } from "../../src/trace/stats.ts";

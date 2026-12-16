@@ -22,6 +22,7 @@ import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
 import { holdsOf, planHeldOf, releasedIn } from "../braids/holds.js";
+import { planRuns } from "../braids/sprinters.js";
 import { primeHolds } from "../braids/holdrecord.js";
 import { readPlans } from "./plans.js";
 import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
@@ -34,7 +35,7 @@ import type { Good } from "./feed.js";
 import { blindReason } from "./limits-view.js";
 import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
-import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
+import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
 import { working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -613,7 +614,11 @@ ${c.pause.provider ?? ""}`;
       return;
     }
     const limit = list.find((q) => reasonOf(q) === "limit");
-    await send(root, t.thread, goText(t, braid, "user", limitReaches(limit).has(t.thread) ? (limit?.provider ?? null) : null));
+    const waiting = limitReaches(limit).has(t.thread) ? (limit?.provider ?? null) : null;
+    // A braid back in its programme's line is told to start nothing (0171).
+    const read = (await readPlans(root).catch(() => [])).find((r) => r.plan !== null && planRuns(r.plan) && r.plan.queue.some((e) => e.braid === braid));
+    const line = read?.plan == null ? null : { braid, slug: read.slug, place: read.plan.queue.findIndex((e) => e.braid === braid) + 1, moved: false };
+    await send(root, t.thread, line !== null && t.kind === "coordinator" && waiting === null ? goLineText(braid, line, "user") : goText(t, braid, "user", waiting));
   };
   /** A hold text to one thread through the seam, then the rule above; whether the hold text went through. */
   const holdSend = async (root: string, braid: string, t: PauseTarget, text: string): Promise<boolean> => {

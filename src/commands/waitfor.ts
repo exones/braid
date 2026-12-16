@@ -1,8 +1,8 @@
-// `braid wait` (0162/B): the mid-way wait, one verb for its three cases. A started braid that waits on purpose stays Working, and the
-// board's card says what on: `--for pm` (the PM's go: 0145's queued record), `--for <braid>` (another braid: what
-// `braid ask <n> --to <braid> --done-when braid:<braid>` writes) and `--until <time>` (a time: what `braid ask <n> --to self
-// --done-when time:<iso>` writes). Each is one record on `braid-requests`, written by the same code as before, so the board's wakes and
-// reminders work as they did. `braid wait <n> --lift` ends the wait for the PM's go; `braid wait` alone lists the open waits.
+// `braid wait` (0162/B, 0171): the mid-way wait, one verb for its three cases. `--for pm` (the PM's go, a slot) puts the braid in its
+// programme's line (0171, decision 6): it leaves Working and takes no slot. `--for <braid>` (another braid: what `braid ask <n> --to
+// <braid> --done-when braid:<braid>` writes) and `--until <time>` (a time: what `braid ask <n> --to self --done-when time:<iso>` writes)
+// are real waits: the braid stays Working, takes its slot, and the board's card says what on; each is one record on `braid-requests`.
+// `braid wait <n> --lift` ends a wait for the PM's go recorded before 0171; `braid wait` alone lists the open waits.
 // `braid wait <n>` with none of these flags is the braid-branch CI wait, now `braid ci <n>` (src/commands/wait.ts).
 import { loadRequests } from "../braids/requests.js";
 import { UsageError } from "./usage-error.js";
@@ -11,7 +11,7 @@ import { askCommand, etaAt, hostThread, threadOf, type RequestOptions } from "./
 import { pmWaitCommand, waitList } from "./queue.js";
 
 const USAGE =
-  'usage: braid wait <id> ["<what it waits for>"] --for pm|<braid number> | --until <iso|16:30|2h> --thread <id> | braid wait <number> --lift [--by pm|coordinator] | braid wait  (lists the open waits; the braid-branch CI wait is braid ci <number>)';
+  'usage: braid wait <number> ["<what>"] --for pm [--at <place>] (into its programme\'s line) | braid wait <id> ["<what it waits for>"] --for <braid number> | --until <iso|16:30|2h> --thread <id> | braid wait <number> --lift [--by pm|coordinator] | braid wait  (lists the open waits; the braid-branch CI wait is braid ci <number>)';
 
 /** Whether `braid wait`'s arguments are the mid-way wait (or its listing), not the CI wait. */
 export function isWaitVerb(args: readonly string[]): boolean {
@@ -22,10 +22,13 @@ export function waitForCommand(root: string, args: readonly string[], opts: Requ
   if (args.length === 0) {
     return waitList(loadRequests(root), (opts.now ?? (() => new Date()))());
   }
-  const { positionals, values } = parse("braid wait", args, { for: { type: "string" }, until: { type: "string" }, thread: { type: "string" }, lift: { type: "boolean" }, by: { type: "string" }, file: { type: "string" } });
+  const { positionals, values } = parse("braid wait", args, { for: { type: "string" }, until: { type: "string" }, thread: { type: "string" }, lift: { type: "boolean" }, by: { type: "string" }, file: { type: "string" }, at: { type: "string" } });
   const target = str(values, "for");
   if (values["lift"] === true || target === "pm") {
     return pmWaitCommand(root, args, opts);
+  }
+  if (str(values, "at") !== undefined) {
+    throw new UsageError("--at goes with --for pm: a place in the programme's line");
   }
   if (str(values, "by") !== undefined) {
     throw new UsageError("--by goes with --lift");

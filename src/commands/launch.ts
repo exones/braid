@@ -6,7 +6,7 @@ import { loadKnownBraids } from "../braids/branches.js";
 import { LimitsError, readModelLines, roleLines, type ModelLine } from "../braids/limits.js";
 import { gitSync } from "../braids/gitio.js";
 import { liftQueue } from "../braids/requests.js";
-import { unqueueOnStart } from "./queue.js";
+import { lineRefusal, unqueueOnStart } from "./queue.js";
 import { childRole, loadReviews, type ChildRole } from "../braids/reviews.js";
 import { planRuns } from "../braids/sprinters.js";
 import { readPlansSync } from "../board/plans.js";
@@ -95,6 +95,13 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     checkedOutCheck(root, id);
     warning = programmeWarning(root, str(values, "thread") ?? "");
   }
+  // A started braid standing in its programme's line starts no new worker until the PM's continue takes it out (0171, decision 4).
+  if (role === "worker") {
+    const refusal = lineRefusal(root, number, opts.gh ?? runGh);
+    if (refusal !== null) {
+      throw new UsageError(refusal);
+    }
+  }
   const modelsKey = role === "sprinter" && readModelLines(root).some((l) => l.role === "sprinter" || l.role.startsWith("sprinter.")) ? "sprinter" : r.models;
 
   // 1. The limits check for the role's model.
@@ -173,8 +180,10 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     task,
   };
   // The go has come (0145): the braid's open queue is lifted where the launch happens, so nobody has a step to forget.
-  // A start of a braid still in its programme's line takes it out (0162/B, decision 17).
-  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueueOnStart(root, number)}`, code: 0 };
+  // A start of a braid still in its programme's line takes it out (0162/B, decision 17): a worker's or sprinter's launch; a reviewer's or
+  // researcher's leaves the line alone, so the current step's review runs while the braid keeps its place (0171, decision 4).
+  const unqueued = role === "worker" || role === "sprinter" ? unqueueOnStart(root, number) : "";
+  return { stdout: `${JSON.stringify(input, null, 2)}\n`, stderr: `${warning}${liftOnLaunch(root, number, role, id, opts.now)}${unqueued}`, code: 0 };
 }
 
 /** Lifts braid `number`'s open queue for a launch; what it lifted, or why it couldn't, as a line for standard error. */

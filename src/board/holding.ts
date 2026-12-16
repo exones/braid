@@ -15,7 +15,9 @@ import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, type PlanRead } from "./plans.js";
-import { GO_HEAD, goText, pmGoText, pmsOf, type PmThread } from "./steer.js";
+import { GO_HEAD, goLineText, goText, pmGoText, pmsOf, type PmThread } from "./steer.js";
+import { placeForGo, type GoPlace } from "../commands/queue.js";
+import type { GhRunner } from "./github.js";
 import { openRequest } from "../braids/requests.js";
 import type { T3, T3Runner } from "./t3.js";
 
@@ -48,6 +50,10 @@ export interface GoReply {
   readonly limits: readonly string[];
   /** Braids another hold keeps held: no go text went for them (0086/F). */
   readonly stillHeld: readonly string[];
+  /** Where each released braid of a programme stands in its line (0171); absent when none is. */
+  readonly line?: readonly GoPlace[];
+  /** What the board's toast says of them. */
+  readonly text?: string;
 }
 
 /** The records a Hold or a Go decides on: refused, in words, while the hold file is unreadable (0086/F). */
@@ -187,7 +193,7 @@ const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? [
  * The go texts of these released holds (0086/E), sent through the seam: each counted thread that was told of the hold (not one whose
  * send failed) and the braid's coordinator get theirs; each PM, the programme's or the one whose plan lists the braid, one text.
  */
-export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], byPlan: ReadonlySet<string> = new Set()): Promise<GoReply> {
+export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], byPlan: ReadonlySet<string> = new Set(), gh?: GhRunner): Promise<GoReply> {
   // A hold given over a Hold all hold, or a braid its plan still holds: it stays held, so nobody is told they are free (0086/F).
   const holds = (p: Pause): boolean => p.heldAll !== undefined || byPlan.has(p.braid);
   const gone = released.filter((p) => !holds(p));
@@ -210,9 +216,18 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     }
     return out.ok;
   };
+  // Back in the line before anyone is told, so each text can say where (0171, decision 8). A line that can't be read or written
+  // never stops the go: the hold is already cleared.
+  let line: GoPlace[] = [];
+  try {
+    line = placeForGo(root, gone.map((p) => p.braid), gh === undefined ? {} : { gh });
+  } catch {
+    line = [];
+  }
   const pms = new Map<string, string[]>();
   const done = new Set<string>();
   for (const p of gone) {
+    const place = line.find((l) => l.braid === p.braid);
     const bad = new Set(p.replies?.failed ?? []);
     const coordinator = snapshot?.coordinators?.get(p.braid) ?? snapshot?.idleCoordinators?.get(p.braid);
     const threads: PauseTarget[] = [...(p.targets ?? []).filter((t) => t.kind !== "pm" && !bad.has(t.thread))];
@@ -226,7 +241,10 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
       if (!done.has(t.thread)) {
         done.add(t.thread);
         const at = { item: t.item, kind: t.kind, thread: t.thread };
-        if (!(await send(at, goText(t, p.braid, "user", waits.has(t.thread) ? (p.limit?.provider ?? null) : null))) && t.kind !== "coordinator") {
+        const limit = waits.has(t.thread) ? (p.limit?.provider ?? null) : null;
+        // A braid back in the line: its coordinator starts nothing until the PM's continue; a held agent finishes its step (0171).
+        const words = place !== undefined && t.kind === "coordinator" && limit === null ? goLineText(p.braid, place, "user") : goText(t, p.braid, "user", limit);
+        if (!(await send(at, words)) && t.kind !== "coordinator") {
           lost.push({ ...at, reason: failed[failed.length - 1]?.reason ?? "t3 failed" });
         }
       }
@@ -252,10 +270,11 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
   for (const [pm, braids] of pms) {
     const all = [...new Set(braids)].sort();
     const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
-    await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText(all, programme, "user", limited));
+    await send({ item: braids.join(","), kind: "pm", thread: pm }, pmGoText(all, programme, "user", limited, line.filter((l) => all.includes(l.braid))));
   }
   const fyi = reportUnreached(root, { failed, viaCoordinator: via });
-  return { ok: true, braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
+  const said = line.map((l) => (l.place === null ? `${l.braid} could not be put back in the queue: ${l.error ?? "unknown"}` : `${l.braid} is back in the queue at place ${l.place}`)).join(" · ");
+  return { ok: true, ...(line.length === 0 ? {} : { line, text: said }), braids: released.map((p) => p.braid), stillHeld, told, failed, viaCoordinator: via, fyi, limits: [...new Set(gone.flatMap((p) => (p.limit?.provider == null ? [] : [p.limit.provider])))] };
 }
 
 /**
@@ -263,7 +282,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
  * a braid held only by its programme's older plan is refused with the programme named. A programme's Go clears every hold tagged with
  * it and, worked out here, a hold that is only in its plan (`planHeld`). A limit pause kept under a hold goes back and stays.
  */
-export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefined, now: () => Date = () => new Date()): BoardAction {
+export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefined, now: () => Date = () => new Date(), gh?: GhRunner): BoardAction {
   return async (body, board) => {
     await primeHolds(root);
     const target = targetOf(bodyOf(body), "go");
@@ -279,7 +298,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       if (gone.released.length + gone.stays.length === 0) {
         throw new UsageError("Go all: no hold made by Hold all here");
       }
-      return sendGo(t3, root, gone.released, null, snapshot(), data, null, gone.stays, byPlan());
+      return sendGo(t3, root, gone.released, null, snapshot(), data, null, gone.stays, byPlan(), gh);
     }
     if ("braid" in target) {
       const h = holds.get(target.braid);
@@ -293,7 +312,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
       if (gone === null) {
         throw new UsageError(`Go: ${target.braid} is not held`);
       }
-      return sendGo(t3, root, [gone], null, snapshot(), data, null, [], byPlan());
+      return sendGo(t3, root, [gone], null, snapshot(), data, null, [], byPlan(), gh);
     }
     const slug = target.programme;
     const plan = planOf(plans, slug, "Go");
@@ -304,7 +323,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
     }
     const gone = goProgramme(root, slug, at, planHeld);
     const pm = data?.programmes.find((p) => p.slug === slug)?.thread ?? plan.thread ?? null;
-    return sendGo(t3, root, gone.length > 0 ? gone : before, slug, snapshot(), data, pm, [], byPlan());
+    return sendGo(t3, root, gone.length > 0 ? gone : before, slug, snapshot(), data, pm, [], byPlan(), gh);
   };
 }
 
