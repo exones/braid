@@ -6,6 +6,13 @@
       "at": "2026-12-16T00:37:23.480Z",
       "thread": "mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4",
       "branch": "braid/0162/G-docs-states-and-lanes-say-what-moves"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-16T01:15:58.319Z",
+      "head": "1ce91e5660433d7dbf026f1d8773fd03f617bba4",
+      "review": "https://github.com/exones/braid/pull/590#issuecomment-7755055683",
+      "thread": "mcp:6ac51f62-4f4f-4830-be1c-604a2e446aa4"
     }
   ]
 }
