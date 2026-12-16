@@ -1,0 +1,26 @@
+{
+  "code": "q-r5nk",
+  "item": "0168",
+  "kind": "plan",
+  "text": "Approve the plan of 0168 (Spike: decision models for cheap semantic judgements)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P71. Braid 0168 (Spike: decision models for cheap semantic judgements): a report-only spike on whether discriminative decision models can take braid's cheap semantic judgements (stop cases, who answers a request, reversibility and scope, overlap between braids, picking a request's option, whether more investigation is needed) without waking a reasoning agent. Runs on the free preset with the PM-run exception line.\n\nPlan: a goal with two strands. 0168/A (Decision inventory and the evaluation harness; task, tier M, experiment): inventory of decision classes with counts and labelled history, a check of the two named providers (unconfirmed names) with 2 to 4 real candidates, a hand-validated sample of 80 to 150 decisions, and a standalone Node.js CLI in the strand's own folder (context builder for levels A to F rebuilt as at decision time, a secret scrubber, a provider abstraction with a fake provider, run and score commands). It sends nothing to external providers and ends with a proposal for 0168/B: providers, models, fee cap, keys. 0168/B (Context ablation and the recommendation; spike, tier M, experiment, depends on 0168/A): after the answer to that proposal, runs the ablation with the noise measured first and verdict rules fixed before the data, and recommends which classes deserve a build braid, with the minimum sufficient context, and which are better done by code (for 0094).\n\nNo docs strand: report-only, no product docs change. The user's answer on yellow-lemon-jdfg (B, also threads and diffs) is recorded as a decision with its conditions (scrub secrets, no-training terms, a sent manifest). No change outside braids/: no src, package.json, skill, board, queue or request-state change, so 0162 is unaffected.\n\nThe answer unblocks the planning PR's merge into the braid branch and the launch of 0168/A.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "happy forest",
+  "by": "coordinator",
+  "thread": "mcp:launch:9aac57399a25ab34967b9a51b7b01ca7f532b87d67ab001d47995753299db42e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T00:57:40.369Z",
+      "by": "coordinator"
+    }
+  ]
+}
