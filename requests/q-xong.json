@@ -1,0 +1,26 @@
+{
+  "code": "q-xong",
+  "item": "0171/B",
+  "kind": "decision",
+  "text": "0171/B (Back to the queue, and Go to the line, on the board): approve the mockups",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0171 (Waiting braids go back in the queue line, the user's design). Strand 0171/B is a ui item: its worker drew three mockups on test data and stopped before building. 1: a Working card gets \"Back to the queue\" next to Hold; pressed, the card stays Working with a blue line \"Going back to the queue after this step, place 3\" while its step finishes, then leaves for Queued (started 2/3, waits for the PM's continue, no Start); the coordinator gets one message (finish the current step to its PR, start nothing new, end the turn). 2: the Queued lane in one order: a new braid (Start as today), a started braid (progress, no Start), a plan row with no braid (dashed, \"P73 not planned yet\", Unqueue only), a row being planned (shown once, here, not also in Not started), and an old wait record (\"not in the line\"); moving that old card puts it in the line at that place (fixes 0171/A's review finding). 3: a held card says where Go puts it (back to its place, or the front of the line); after Go the braid is Queued, not Working, and the Go texts to its coordinator and the PM say its place. \"Back to the queue\" puts a braid at the end of the line, like braid queue. The answer unblocks building 0171/B.",
+  "options": [
+    "Approve as shown",
+    "Change something",
+    "Show me the mockups"
+  ],
+  "words": "mighty parrot",
+  "by": "coordinator",
+  "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T16:42:29.843Z",
+      "by": "coordinator"
+    }
+  ]
+}
