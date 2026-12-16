@@ -1,0 +1,23 @@
+{
+  "code": "q-7wa5",
+  "item": "0168",
+  "kind": "review",
+  "text": "review PR #596 at 4a1b39c",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P71. Braid 0168 (Spike: decision models for cheap semantic judgements): a report-only spike on whether small discriminative decision models could take braid's cheap semantic judgements (who answers a request, stop cases, plan approval, option picks, reversibility) without waking a reasoning agent.\n\nThis is its final PR into main: only braids/ changes (the two strands' reports, the run records, the experimental harness in a strand folder, and the braid's report). Answer: not now. On Gemini Decisions (the one provider the user chose), with verdict rules fixed before any call, no class qualifies for a decision model, so no build braid is recommended; six rule-bound classes are better done by code (for 0094). A finding after the data: the misses are mostly cases the policy says must reach the user, a rule better done in code; a follow-up spike is proposed, not planned. 2,204 calls, 0.60 USD of the 10 USD cap, every call in a sent manifest, only scrubbed records sent.\n\nChecked: both strands reviewed and merged into the braid branch; the final PR reviewed (light, not blocking) at this head; CI verify passes on Ubuntu and Windows; the three Completion boxes hold. Merging it records the spike's report on main and finishes the braid.",
+  "words": "curly button",
+  "by": "coordinator",
+  "thread": "mcp:launch:9aac57399a25ab34967b9a51b7b01ca7f532b87d67ab001d47995753299db42e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:596",
+  "pr": 596,
+  "head": "4a1b39cf7f4df585b99aa06f23ee98407094cc36",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T11:30:12.443Z",
+      "by": "coordinator"
+    }
+  ]
+}
