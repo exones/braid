@@ -1,0 +1,25 @@
+{
+  "code": "q-i1l3",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "A started braid waiting only for the PM's go: put it back in the queue line instead of Working?",
+  "context": "Project braid, programme autonomous-dev-machine. On the board, a started braid whose coordinator recorded a wait for the PM's go (braid wait --for pm) stays in Working with a \"waits on PM's go\" badge. In another project, five such braids sat in Working for 1 to 8 days, most with 0 strands done, waiting only for a free slot, which is what the queue is for. History: 0145 (2026-12-07) gave such braids a Queued lane of their own; 0162 (2026-12-15) gave the Queued lane to the plan's queue line and turned these waits into a badge on a Working card, so they read as Working again and seem to count toward the programme's limit.\nProposal: a wait for the PM's go means \"back in the line\": the braid goes into the plan's queue line (keeping its progress, marked started n/m); braid queue --take gives it back to its coordinator with a \"continue\" go, so the line is the one order for both new and paused braids. Waits for a run, a time or another braid stay Working with their badge.\nThe answer unblocks: a new story row in the programme (P73) for the board, braid wait and braid queue, planned after 0170 or run as a fast lane.",
+  "options": [
+    "A: yes, back in the line (new story P73)",
+    "B: yes, inside 0170 (Inbox sweep)",
+    "C: no, keep the badge on Working"
+  ],
+  "words": "friendly cloud",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T14:34:28.538Z",
+      "by": "pm"
+    }
+  ]
+}
