@@ -283,6 +283,21 @@ export interface BraidCard {
   readonly section: NotStarted | null;
   /** In Done as dropped: why and when; null for a braid that wasn't dropped. */
   readonly dropped: DroppedMark | null;
+  /** A started Working card of a running programme not yet going back to the line: it offers "Back to the queue" (0171). */
+  readonly requeue?: true;
+  /** A held card of a running programme: the lane it was held from and where Go will put it (0171). */
+  readonly heldNote?: { readonly was: string; readonly go: string };
+}
+
+/** A plan row in a programme's line with no braid card to show for it yet (0171, decision 10): `P73 · not planned yet`, `planning` while its braid is. */
+export interface QueueRow {
+  readonly row: string;
+  readonly title: string;
+  /** The row's braid while it is being planned (Backlog); null when it has none. */
+  readonly braid: string | null;
+  readonly programme: string;
+  readonly place: number;
+  readonly of: number;
 }
 
 export interface BoardData {
@@ -294,6 +309,8 @@ export interface BoardData {
   /** Whether T3 could be read; when not, no agent states show. */
   readonly t3: T3["status"];
   readonly braids: readonly BraidCard[];
+  /** The rows of the lines that have no braid card yet, or one still being planned (0171): cards of the Queued lane. */
+  readonly queueRows?: readonly QueueRow[];
   /** The programmes of the project (its `pm/*` plans), done and stopped ones included; the panel shows the others. */
   readonly programmes: readonly Programme[];
   /** What the Questions panel lists: the open requests that are the user's, ranked (src/board/questions.ts). */
@@ -1312,7 +1329,7 @@ export function queueSlotOf(number: string, sig: Pick<Signals, "plans" | "waits"
 /** The open records from before 0171 of braids that wait for the PM's go outside the line (`keep` says which braids count), one per braid, oldest first. */
 export function outsideRecords(waits: readonly Request[], keep: (braid: string) => boolean): Request[] {
   const firsts = new Map<string, Request>();
-  for (const r of [...waits].filter((x) => isQueued(x) && x.state === "open").sort((a, b) => a.at.localeCompare(b.at))) {
+  for (const r of [...waits].filter((x) => isQueued(x) && x.state === "open").sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))) {
     const n = braidOfId(r.id);
     if (n !== null && keep(n) && !firsts.has(n)) {
       firsts.set(n, r);
@@ -1410,14 +1427,49 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const note = sig.pausesNote ?? null;
   const holdAll = note === null ? holdAllView(cards, full.pauses ?? new Map(), t3, sig.now, sig.planHeld) : { braids: [], threads: 0, held: [], under: [], on: null };
   const off = startOff(holdAll, note);
+  const running = new Set((sig.plans ?? []).flatMap((r) => (r.plan !== null && planRuns(r.plan) ? [r.slug] : [])));
   const shown = cards.map((c) => ({
     ...c,
+    ...heldNoteOf(c, running.has(tags.get(c.id) ?? "")),
+    ...(c.lane === "In Progress" && (c.queue === null || c.queue.outside === true) && running.has(tags.get(c.id) ?? "") && ((statusWord(c.status) ?? c.status) === "Working" || c.done > 0) && c.pause === null ? { requeue: true as const } : {}),
     programme: tags.get(c.id) ?? null,
     ...(note === null || c.lane === "Done" ? {} : { holdFile: note }),
     ...(off === null || (c.lane !== "To Do" && c.lane !== "Queued") ? {} : { start: { ...c.start, reason: off } }),
   }));
-  const board: BoardData = { repo, lanes: LANES, github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
+  const queueRows = queueRowsOf(sig.plans ?? [], shown);
+  const board: BoardData = { repo, lanes: LANES, queueRows, github: gh.status, t3: t3.status, holdAll, braids: shown, programmes, questions: questionsOf(cards, programmes, t3, full, gh), decided: decidedOf(cards, programmes, full), inbox: { ...inbox, ideas, base: `origin/${ctx.main}`, expected: ctx.expected === null ? null : `${ctx.expected.provider} / ${ctx.expected.model}` }, remote: false, problems, pausesNote: sig.pausesNote ?? null, warnings, limits };
   return { board, alarms };
+}
+
+/** What a held card of a running programme says of where Go will put it (0171, decision 8): its place kept, else the front for a started braid. */
+function heldNoteOf(c: BraidCard, running: boolean): { readonly heldNote?: { readonly was: string; readonly go: string } } {
+  if (c.lane !== "Held" || c.heldByLimit !== null || c.pause?.hold === undefined || !running) {
+    return {};
+  }
+  if (c.queue !== null && c.queue.outside !== true) {
+    return { heldNote: { was: `was Queued (place ${c.queue.place})`, go: `back to its place, ${c.queue.place}` } };
+  }
+  return (statusWord(c.status) ?? c.status) === "Working" || c.done > 0 ? { heldNote: { was: "was Working", go: "to the front of the line" } } : {};
+}
+
+/** The row items of the running lines that no braid card stands for: a row with no braid, or one whose braid is still being planned. */
+function queueRowsOf(plans: NonNullable<Signals["plans"]>, cards: readonly BraidCard[]): QueueRow[] {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  return plans.flatMap((read) => {
+    const plan = read.plan;
+    if (plan === null || !planRuns(plan)) {
+      return [];
+    }
+    const line = (plan.queue as readonly QueueEntry[] | undefined) ?? [];
+    return line.flatMap((e, i): QueueRow[] => {
+      if (e.row === undefined) {
+        return [];
+      }
+      const card = e.braid === null ? undefined : byId.get(e.braid);
+      const planning = card === undefined ? e.braid === null : (statusWord(card.status) ?? card.status) === "Backlog" && (card.lane === "To Do" || card.lane === "In Progress");
+      return planning ? [{ row: e.row, title: plan.rows.find((r) => r.row === e.row)?.title ?? e.row, braid: e.braid, programme: read.slug, place: i + 1, of: line.length }] : [];
+    });
+  });
 }
 
 /** The board of a read without the step after it: no clock time is started, kept or dropped. */

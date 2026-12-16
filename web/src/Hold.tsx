@@ -1,6 +1,7 @@
 // Hold and Go on a braid's card and a programme's card (0086/E, frames 4 and 5 of 0086/A's mockups): an icon-only Hold (⏸) with a
 // small form (a reason is required, what it waits for is optional), the Holding box while the threads answer, and Go (▶) with one
 // confirmation. The server records and sends (src/board/holding.ts); the page reads the board again after each.
+import { toast } from "./Lanes.tsx";
 import { useContext, useState, type ReactNode } from "react";
 import { Dialog, Tooltip } from "radix-ui";
 import type { Holding, HoldingThread } from "../../src/board/pause.ts";
@@ -112,6 +113,7 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
 
 /** What the server's Go answered: who was told and whose send failed. */
 interface GoReply {
+  readonly text?: string;
   readonly told?: readonly { item: string; kind: string }[];
   readonly failed?: readonly { item: string; kind: string; reason: string }[];
   readonly limits?: readonly string[];
@@ -163,6 +165,9 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt }:
     setError(null);
     try {
       const out = await postAction<GoReply>("go", { project, ...b });
+      if (out.text !== undefined && out.text !== "") {
+        toast(out.text);
+      }
       goSent.set(key, { at: Date.now(), told: out.told?.length ?? 0, failed: (out.failed ?? []).map(who), limits: out.limits ?? [], stillHeld: out.stillHeld ?? [] });
       refresh();
       if ((out.failed ?? []).length > 0) {

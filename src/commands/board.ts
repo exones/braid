@@ -21,7 +21,7 @@ import { ACTING_STALE_MS, actingBoard, providerKey, repoLease, type ActingBoard 
 import { retryWakes, steps, wakePageAnswer, waker, type Coordinators } from "../board/wake.js";
 import { t3Requests } from "../board/t3-requests.js";
 import { nudger } from "../board/nudge.js";
-import { queueWaker } from "../board/queuewake.js";
+import { lineCoordinatorWaker, queueWaker } from "../board/queuewake.js";
 import { readValve, t3dbUsage, valve, valveLimits, type UsageOf, type UsageSource, type ValveLimits, type ValveRecords } from "../board/valve.js";
 import { reminder } from "../board/remind.js";
 import { limitPusher } from "../notify/notifier.js";
@@ -1604,7 +1604,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), queueWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
+        wake: steps(t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {

@@ -13,10 +13,10 @@ type Json = Record<string, unknown>;
 
 const bodyOf = (v: unknown): Json => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : {});
 
-/** The braid or strand a body names (`id`): `0310` or `0162/E`. */
-function idOf(b: Json, verb: string): string {
+/** The braid or strand a body names (`id`): `0310` or `0162/E`; `row` also takes a plan row with no braid yet (`P73`, 0171). */
+function idOf(b: Json, verb: string, row = false): string {
   const id = typeof b["id"] === "string" ? b["id"].trim() : "";
-  if (!/^\d{4}(\/[A-Za-z]{1,2})?$/.test(id)) {
+  if (!/^\d{4}(\/[A-Za-z]{1,2})?$/.test(id) && !(row && /^P\d+$/.test(id))) {
     throw new UsageError(`${verb} needs { id }: a braid number like 0310 or a strand like 0162/E`);
   }
   return id;
@@ -41,7 +41,7 @@ async function guarded<T>(verb: string, run: () => T | Promise<T>): Promise<T> {
   }
 }
 
-/** The six actions: `queue { id, at? }`, `unqueue { id }`, `order { order: [ids] }`, `backlog { id }`, `drop { id, why, force? }`, `undrop { id }`. */
+/** The seven actions: `queue { id, at? }`, `requeue { id }`, `unqueue { id }`, `order { order: [ids] }`, `backlog { id }`, `drop { id, why, force? }`, `undrop { id }`. */
 export function laneMoveActions(root: string, src: Sources = {}): Readonly<Record<string, Action>> {
   return {
     queue: async (body) => {
@@ -52,7 +52,16 @@ export function laneMoveActions(root: string, src: Sources = {}): Readonly<Recor
       }
       return guarded("Queue", () => said(queueCommand(root, [idOf(b, "Queue"), ...(at === undefined ? [] : ["--at", String(at)])], src.gh === undefined ? {} : { gh: src.gh })));
     },
-    unqueue: (body) => guarded("Unqueue", () => said(unqueueCommand(root, [idOf(bodyOf(body), "Unqueue")]))),
+    unqueue: (body) => guarded("Unqueue", () => said(unqueueCommand(root, [idOf(bodyOf(body), "Unqueue", true)]))),
+    // Back to the queue (0171): `braid queue <n>`, so a Working braid joins at the end of the line; the board's line wake tells its coordinator.
+    requeue: (body) =>
+      guarded("Back to the queue", () => {
+        const id = idOf(bodyOf(body), "Back to the queue");
+        // The user's move, whoever's thread started the board: never marked as the PM's.
+        const out = queueCommand(root, [id], { env: {}, ...(src.gh === undefined ? {} : { gh: src.gh }) });
+        const place = /at place (\d+) of /.exec(out.stdout)?.[1] ?? "?";
+        return { ...said(out), text: `${id} goes back to the queue after this step, at place ${place} · its coordinator is told` };
+      }),
     order: async (body) => {
       const order = bodyOf(body)["order"];
       if (!Array.isArray(order) || order.length === 0 || !order.every((n) => typeof n === "string" && /^(\d{4}|P\d+)$/.test(n))) {
