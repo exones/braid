@@ -1,0 +1,11 @@
+{
+  "id": "0171/E",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-16T19:38:36.884Z",
+      "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+      "branch": "braid/0171/E-final-review-fixes-sprinter-cards-and"
+    }
+  ]
+}
