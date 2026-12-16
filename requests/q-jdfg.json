@@ -1,0 +1,25 @@
+{
+  "code": "q-jdfg",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Decision-models spike: what data may it send to an external model provider?",
+  "context": "Project braid, programme autonomous-dev-machine. For the proposed decision-models spike (see the request on placing it): the offline evaluation would send braid's own records to an external model provider. Sending data out is the user's decision. Three scopes: A, only what is already public in the braid repository (the request records with their answers and reasons, briefs, logs, reports); B, also agent thread messages and PR diffs, which are not all public; C, no external provider, only models that run locally. The spike follows the answer and records it in its brief.",
+  "options": [
+    "Public records only",
+    "Also threads and diffs",
+    "Local models only"
+  ],
+  "words": "yellow lemon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T00:39:08.330Z",
+      "by": "pm"
+    }
+  ]
+}
