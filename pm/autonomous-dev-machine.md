@@ -866,3 +866,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: more leftovers from other projects' coordinators, for 0170/A: 1gdq (status reads a stale local braid branch; Done braid nudged), xmuk (clean --yes >30 min, no progress, 74 worktrees), 4jje (launch hint names --force it rejects), 7nq9 (accept refusal could name the next step).
 - 2026-12-16: 0171/A (The line holds started braids) merged into the braid branch (PR #600 at c05e8c6, CI green). Measured: a braid older than 0171 reads a plan with a P<n> row in queue: as unreadable (decided at approval; recap at the final PR). 0171/B started, mockups first for the user.
 - 2026-12-16: the user: "Mighty parrot A": 0171/B mockups approved as shown.
+- 2026-12-16: false idle nudges in another project (~9 in 4 h): diagnosed from the code (Explore subagent), leftover cwnf; asked the user: fast lane now or 0170.
