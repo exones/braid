@@ -1,0 +1,11 @@
+{
+  "id": "0171/C",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-16T18:12:51.469Z",
+      "thread": "mcp:launch:a83799451282bca0a2f09a5be08bca1f79a251f1da5870b804062ffe42424f52",
+      "branch": "braid/0171/C-the-skills-learn-the-line"
+    }
+  ]
+}
