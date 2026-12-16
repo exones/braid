@@ -1,0 +1,28 @@
+{
+  "code": "q-ohq1",
+  "item": "0168/B",
+  "kind": "decision",
+  "text": "0168/B (Context ablation and the recommendation): which decision-model providers, fee cap and keys",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P71. Braid 0168 (Spike: decision models for cheap semantic judgements) asks whether small decision models can take braid's cheap judgements (who answers a request, which option, which stop case, plan approval, reversibility) without waking a reasoning agent. Strand 0168/A built the offline harness and a 122-case sample; strand 0168/B runs the context ablation (levels A to F) against external providers. This is outward and costs money, so it is the user's decision (the PM's note on the plan).\n\nProposal (reviewed; every provider fact checked against its source by the reviewer):\n- Providers and models: TypeSafe Jev jev-1.14.0 and Gemini Decisions gemini-decision-2 (both exist; both return per-option probabilities). Optional third: a local model through Ollama, which needs installing Ollama (a dependency choice).\n- Calls: 122 cases x 6 levels = 732 calls per provider per pass, about 1.64M input tokens; three passes to measure the spread.\n- Fees (inferred from published prices): about 0.07 USD (Jev) and 0.16 USD (Gemini) per pass, under 1 USD in all. Cap: 5 USD per provider, 10 USD total, enforced by the harness's cost counter.\n- Keys: a TypeSafe API key and a Gemini API key, given through the host's secret card when 0168/B starts, never in chat. Gemini needs a paid-tier project: its free tier trains on the data.\n- Data terms: Gemini paid tier does not train on the data, logs it for an unstated period for abuse checks. Jev's privacy policy says no training on input, retention unstated; zero retention is offered to enterprise customers. So scrubbed text sits with the vendors for a while.\n- What is sent: per the user's answer on yellow-lemon-jdfg (B, also threads and diffs), scrubbed requests, brief goals, policy text, plan lines, earlier decisions and commit file lists; each call recorded in a sent manifest.\n\n0168/B starts after the Claude weekly reset (2026-12-17 07:00) and after this answer and the validation answer. The answer unblocks 0168/B.",
+  "options": [
+    "Both providers, 10 USD cap",
+    "TypeSafe Jev only",
+    "Change providers or cap",
+    "No external calls"
+  ],
+  "words": "warm kitten",
+  "key": "outward",
+  "by": "coordinator",
+  "thread": "mcp:launch:9aac57399a25ab34967b9a51b7b01ca7f532b87d67ab001d47995753299db42e",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-16T01:32:36.273Z",
+      "by": "coordinator"
+    }
+  ]
+}
