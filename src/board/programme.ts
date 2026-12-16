@@ -305,12 +305,13 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     return w.id === `pm/${read.slug}` || (braids.includes(braid) && cards.get(braid)?.lane !== "Done");
   });
   const onWait = waits.some((w) => w.queue?.until == null || Date.parse(w.queue.until) > sig.now.getTime());
-  const holds = over || held || onWait || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : t3ok && ghOk ? !(pmRunning || mine.some((c) => busy(c, t3)) || checking) : null;
+  // An unread T3 or GitHub neither starts nor stops the clock, and tells nothing of what changed.
+  const holds = !(t3ok && ghOk) ? null : over || held || onWait || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line.
   const pending = [...requests, ...openItemRequests(sig).filter((r) => braids.includes(r.id.slice(0, 4))), ...waits];
-  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next]);
+  const state = holds === null ? undefined : JSON.stringify([mine.map((c) => `${c.id} ${c.lane}${busy(c, t3) ? " busy" : ""}`).sort(), pending.map((r) => `${r.id} ${r.at}`).sort(), held, plan.next, pmState === "failed" || pmState === "interrupted"]);
   const since = raise(clock, "stalled", holds, nudge, state);
   const handling = mine.filter(handled).map((c) => `${c.id} ${c.pm?.kind === "review" ? "live check" : kindWord(c.pm?.kind ?? "request")} (${c.pm?.age ?? ""})`);
   const stall: Need | null =

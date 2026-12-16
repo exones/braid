@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import "./support/git-pin.ts";
 import { load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -207,7 +208,7 @@ test("a programme stall nudges the PM once, then shows the stall after the nudge
   assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is working now"]);
   assert.equal(s.sent.length, 1, "once; and the PM is the one stalled, nobody else to tell");
   assert.equal((await run(21, "running")).section, "working");
-  assert.deepEqual(Object.keys(brokeOf(w.root)).filter((k) => !/ (nudged|state)$/.test(k)), [], "the stall ended; the nudge is remembered");
+  assert.deepEqual(Object.keys(brokeOf(w.root)).filter((k) => !/ (nudged|state|quiet)$/.test(k)), [], "the stall ended; the nudge is remembered");
   // A thread that is gone can't be nudged.
   const other = world();
   const lost = async (m: number) => {
@@ -470,13 +471,39 @@ test("after a nudge a PM turn alone doesn't re-arm it; a braid that starts and s
   await run(12, { pm: "running" });
   await run(13);
   await run(30);
-  assert.equal((await run(45)).need.kind, "stalled", "still shown");
+  assert.equal((await run(45)).need, null, "no stall again either: nothing changed");
   assert.equal(s.sent.length, 1);
   await run(46, { card: { running: true } });
   await run(50);
   await run(59);
   assert.equal(s.sent.length, 1, "ten minutes anew");
   await run(60);
+  assert.equal(s.sent.length, 2);
+});
+
+test("a PM turn after a nudge brings no new stall and no new push, before or after the stall showed", async () => {
+  for (const turns of [[12, 25], [22, 35]]) {
+    const { run } = pmRunner(world());
+    await run(0);
+    await run(10);
+    const shown: string[] = [];
+    for (let m = 11; m <= 60; m++) {
+      const p = await run(m, turns.includes(m) ? { pm: "running" } : {});
+      if (p.need?.kind === "stalled") {
+        shown.push(p.need.since as string);
+      }
+    }
+    assert.deepEqual([...new Set(shown)], turns[0] === 12 ? [] : [at(0).toISOString()], `turns at ${turns.join(", ")}`);
+  }
+});
+
+test("a PM whose nudged turn failed is nudged again", async () => {
+  const { s, run } = pmRunner(world());
+  await run(0);
+  await run(10);
+  await run(12, { pm: "running" });
+  await run(13, { pm: "failed" });
+  await run(23, { pm: "failed" });
   assert.equal(s.sent.length, 2);
 });
 

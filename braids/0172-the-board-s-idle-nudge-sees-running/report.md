@@ -4,7 +4,7 @@
 
 - A PM is not idle while one of its programme's braids (or the programme itself) has an open wait, timed or for the PM's go. A PM's-go wait stops counting once its until time passes.
 - A running worker outside this checkout's worktree folder is now recognised by its thread title (repository name and braid number). The folder match still comes first.
-- After a nudge, a PM turn alone no longer re-arms it. It is re-armed when the programme changes: a braid starts, stops or finishes, a request or wait opens or ends, a hold, or the plan's `next` line. The stall still shows on the board meanwhile.
+- After a nudge, a PM turn alone no longer re-arms it. It is re-armed when the programme changes: a braid starts, stops or finishes, a request or wait opens or ends, a hold, or the plan's `next` line. A PM turn also brings back neither the stall nor its push; a PM turn that fails or is interrupted re-arms. While T3 or GitHub is unread the programme's clock neither starts nor stops.
 
 Why: a PM got the nudge about 9 times in 4 hours while its braids were busy.
 
@@ -14,7 +14,7 @@ One consequence to know: an open-ended `braid wait --for pm` now silences the PM
 
 ## Validation
 
-See Verified. Docs: `docs/board.md` (nudges, working and stalled, agents of an item) and `docs/decisions.md` (D0172.1) updated. Unchanged: README.md, docs/getting-started.md, docs/cli.md, docs/autonomy.md, docs/development.md, docs/braids-format.md, docs/roadmap.md, docs/npm-distribution.md, the CLI help.
+See Verified. Docs: `docs/board.md` (nudges, the waits badge's "Still stalls", N running, working and stalled, agents of an item) and `docs/decisions.md` (D0172.1, and D0162.4 narrowed) updated. Unchanged: README.md, docs/getting-started.md, docs/cli.md, docs/autonomy.md, docs/development.md, docs/braids-format.md, docs/roadmap.md, docs/npm-distribution.md, the CLI help.
 
 For later items: none
 
@@ -22,8 +22,8 @@ Needs the user: none
 
 ## Verified
 
-- An open wait holds the nudge off, a PM turn doesn't re-arm it and a state change does, and a running worker outside the folder is seen: three new tests in `test/board-nudge.test.ts`. On the old `src/` all three failed (`node --test test/board-nudge.test.ts`: 21 tests, 18 pass, 3 fail); on the new code they pass.
-- The worker gate (`braid gate`) exits 0: 1408 tests, 1408 pass, 0 fail, 0 skipped.
+- An open wait holds the nudge off, a PM turn doesn't re-arm it and a state change does, and a running worker outside the folder is seen: tests in `test/board-nudge.test.ts`. On the old `src/` the first three failed (`node --test test/board-nudge.test.ts`: 21 tests, 18 pass, 3 fail); on the new code they pass.
+- The worker gate (`braid gate`) exits 0: 1410 tests, 1410 pass, 0 fail, 0 skipped.
 
 ## Assumed or not checked
 
@@ -33,6 +33,6 @@ Needs the user: none
 ## Impact
 
 - components: the board's idle nudge and stall for programmes; running workers outside the worktree folder now also show as their item's agents (and so get its hold and pause texts).
-- data: `.braid/broke.json` gains `<key> stalled state` for a nudged PM, which keeps its `nudged` key past the stall's end.
+- data: `.braid/broke.json` gains `<key> stalled state` for a nudged PM, which keeps its `nudged` key past the stall's end, and `<key> stalled quiet` once a PM turn ended it.
 - upgrade: an existing `broke.json` works as is; an older board ignores the new key.
-- docs: `docs/board.md`, `docs/decisions.md` D0172.1.
+- docs: `docs/board.md`, `docs/decisions.md` D0172.1 and D0162.4.
