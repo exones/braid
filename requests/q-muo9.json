@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-16T14:40:43.708Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-16T14:43:24.185Z",
+      "by": "user",
+      "text": "A. The user, 2026-12-16: \"Friendly Castle A\": after Go a held braid returns to its old place in the line (a braid held from Working, with no place, goes to the front)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-16T14:43:24.186Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
