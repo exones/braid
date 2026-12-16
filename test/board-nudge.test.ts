@@ -2,9 +2,12 @@
 // and the card shows the stall only if it still holds ten minutes after; a stall that ends and comes back is nudged again; a held
 // or paused braid or programme is never nudged; two boards on one record send each wake, reminder and nudge once.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import "./support/git-pin.ts";
 import { load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,6 +19,7 @@ const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
 const programme: any = await load("../../dist/board/programme.js");
 const demo: any = await load("../../dist/board/demo.js");
+const { snapshotOf }: any = await load("../../dist/board/t3.js");
 const { planOf }: any = await load("../../dist/board/plans.js");
 const { withHolds, holdProgramme }: any = await load("../../dist/braids/holds.js");
 const { loadPauses }: any = await load("../../dist/braids/pauses.js");
@@ -204,10 +208,16 @@ test("a programme stall nudges the PM once, then shows the stall after the nudge
   assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is working now"]);
   assert.equal(s.sent.length, 1, "once; and the PM is the one stalled, nobody else to tell");
   assert.equal((await run(21, "running")).section, "working");
-  assert.deepEqual(Object.keys(brokeOf(w.root)), [], "the stall ended");
+  assert.deepEqual(Object.keys(brokeOf(w.root)).filter((k) => !/ (nudged|state|quiet)$/.test(k)), [], "the stall ended; the nudge is remembered");
   // A thread that is gone can't be nudged.
-  await run(30, null);
-  const gone = await run(40, null);
+  const other = world();
+  const lost = async (m: number) => {
+    const r = pmRefresh(other.root, at(m), null);
+    await step({ root: other.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  await lost(30);
+  const gone = await lost(40);
   assert.equal(gone.need.text, "Stalled: the PM stopped and none of its braids is working now");
   assert.equal(s.sent.length, 1);
 });
@@ -408,4 +418,115 @@ test("through the gate: the nudge is sent at the flush and recorded at the next 
   assert.equal(brokeOf(w.root)["0007 stalled nudged"], at(13).toISOString(), "written after the message went");
   await run(14);
   assert.equal(sent.length, 1);
+});
+
+// ---- 0172: waits, clones and the back-off
+
+/** One refresh of a one-braid programme at `now`: the card of 0001, the PM's state, open waits and the plan's line. */
+function pmLook(root: string, now: Date, opts: { pm?: string; card?: object; waits?: unknown[] } = {}) {
+  const read = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"));
+  const sig = { ...signals.readSignals(root, GH, now), ...(opts.waits === undefined ? {} : { waits: opts.waits }) };
+  const t3 = { status: { state: "ok" }, threads: new Map(), states: new Map([[PM, opts.pm ?? "idle"]]), links: new Map() };
+  const alarms: unknown[] = [];
+  const [p] = programme.toProgrammes("agento", [read], [card("0001", opts.card)], t3, sig, GH, alarms);
+  sig.commit(alarms);
+  return { sig, p };
+}
+
+function pmRunner(w: { root: string }) {
+  const s = sender();
+  const step = nudger(s.t3);
+  const run = async (m: number, opts: Parameters<typeof pmLook>[2] = {}) => {
+    const r = pmLook(w.root, at(m), opts);
+    await step({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  return { s, run };
+}
+
+const wait = (until: string | null, to = "self"): unknown => ({ id: "0001", at: at(0).toISOString(), to, state: "open", thread: null, ...(until === null ? {} : { doneWhen: `time:${until}` }) });
+
+test("an open wait of one of its braids keeps a programme from being nudged, until a queued record's until passes", async () => {
+  const w = world();
+  const { s, run } = pmRunner(w);
+  const timed = [wait(at(120).toISOString())];
+  for (const m of [0, 10, 30]) {
+    assert.equal((await run(m, { waits: timed })).section, "working");
+  }
+  const queued = [{ ...(wait(null) as object), queue: { for: "pm", until: at(60).toISOString() } }];
+  await run(40, { waits: queued });
+  await run(55, { waits: queued });
+  assert.equal(s.sent.length, 0);
+  await run(61, { waits: queued });
+  await run(71, { waits: queued });
+  assert.equal(s.sent.length, 1, "past its until the wait is no reason any more");
+});
+
+test("after a nudge a PM turn alone doesn't re-arm it; a braid that starts and stops does", async () => {
+  const w = world();
+  const { s, run } = pmRunner(w);
+  await run(0);
+  await run(10);
+  assert.equal(s.sent.length, 1);
+  await run(12, { pm: "running" });
+  await run(13);
+  await run(30);
+  assert.equal((await run(45)).need, null, "no stall again either: nothing changed");
+  assert.equal(s.sent.length, 1);
+  await run(46, { card: { running: true } });
+  await run(50);
+  await run(59);
+  assert.equal(s.sent.length, 1, "ten minutes anew");
+  await run(60);
+  assert.equal(s.sent.length, 2);
+});
+
+test("a PM turn after a nudge brings no new stall and no new push, before or after the stall showed", async () => {
+  for (const turns of [[12, 25], [22, 35]]) {
+    const { run } = pmRunner(world());
+    await run(0);
+    await run(10);
+    const shown: string[] = [];
+    for (let m = 11; m <= 60; m++) {
+      const p = await run(m, turns.includes(m) ? { pm: "running" } : {});
+      if (p.need?.kind === "stalled") {
+        shown.push(p.need.since as string);
+      }
+    }
+    assert.deepEqual([...new Set(shown)], turns[0] === 12 ? [] : [at(0).toISOString()], `turns at ${turns.join(", ")}`);
+  }
+});
+
+test("a PM whose nudged turn failed is nudged again", async () => {
+  const { s, run } = pmRunner(world());
+  await run(0);
+  await run(10);
+  await run(12, { pm: "running" });
+  await run(13, { pm: "failed" });
+  await run(23, { pm: "failed" });
+  assert.equal(s.sent.length, 2);
+});
+
+test("a running worker and coordinator of a checkout whose folder is named unlike the repository are seen", async (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), "braid-clone-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const dir = join(tmp, "everix4");
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "https://github.com/acme/everix.git"]);
+  const named = [
+    { threadId: "co", title: "🧠 everix 0071 coordinator: One", status: "running" },
+    { threadId: "wo", title: "🔨 everix 0072 worker: Two", status: "running" },
+  ];
+  const t3 = await snapshotOf({
+    root: dir,
+    named,
+    agents: join(dir, "agents"),
+    reviews: [],
+    now: T0,
+    show: () => Promise.resolve({ status: "running", worktreePath: "/elsewhere/everix/0072", branch: null, link: null, pending: 0, provider: null }),
+    ask: () => [],
+    seen: () => {},
+  });
+  assert.equal(t3.coordinators.has("0071"), true);
+  assert.equal(t3.threads.get("0072")?.[0]?.id, "wo");
 });

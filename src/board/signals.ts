@@ -59,6 +59,10 @@ const TURN_KEEP_MS = 7 * 24 * 60 * 60_000;
 /** The clock's keys beside a stall's first-seen time: when it was nudged, and when the PM was told it went on. */
 export const nudgedKey = (id: string): string => `${id} stalled nudged`;
 export const escalatedKey = (id: string): string => `${id} stalled escalated`;
+/** What the programme looked like when it was nudged (`Alarm.state`). */
+const stateKey = (id: string): string => `${id} stalled state`;
+/** Set when a nudged programme's stall ended with nothing changed (a PM turn): it doesn't show again until the programme changes. */
+const quietKey = (id: string): string => `${id} stalled quiet`;
 
 /**
  * The first-seen times of the broke conditions, in memory. `alarm` only reads them (what an alarm shows now); `settle` is the step after a
@@ -74,7 +78,7 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
   /** How far an alarm has come: not held ten minutes (off), a nudgeable stall waiting for its nudge (due) or for ten minutes after it (wait), or shown. */
   const stage = (id: string, reason: BrokeReason, holds: boolean | null, nudge?: NudgeTarget): "off" | "due" | "wait" | "shown" => {
     const since = seen[`${id} ${reason}`];
-    if (holds !== true || since === undefined || ago(since) < BROKE_MS) {
+    if (holds !== true || since === undefined || ago(since) < BROKE_MS || (reason === "stalled" && quietKey(id) in seen)) {
       return "off";
     }
     const nudgedAt = reason === "stalled" ? seen[nudgedKey(id)] : undefined;
@@ -100,25 +104,49 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
     dirty = true;
   };
   const settle = (alarms: readonly Alarm[]): void => {
-    for (const { id, reason, holds, nudge, run } of alarms) {
+    for (const { id, reason, holds, nudge, run, state } of alarms) {
       if (reason === "turn") {
         sawTurn(id, run ?? "");
         continue;
       }
       const key = `${id} ${reason}`;
-      if (holds === false) {
-        for (const k of reason === "stalled" ? [key, nudgedKey(id), escalatedKey(id)] : [key]) {
+      const drop = (...keys: string[]): void => {
+        for (const k of keys) {
           if (k in seen) {
             delete seen[k];
             dirty = true;
           }
         }
+      };
+      const keep = (k: string, value: string): void => {
+        if (seen[k] !== value) {
+          seen[k] = value;
+          dirty = true;
+        }
+      };
+      // A nudged programme that changed since is nudged again, its ten minutes counted anew.
+      if (state !== undefined && nudgedKey(id) in seen) {
+        if (stateKey(id) in seen && seen[stateKey(id)] !== state) {
+          drop(key, nudgedKey(id), escalatedKey(id), stateKey(id), quietKey(id));
+        } else {
+          keep(stateKey(id), state);
+        }
+      }
+      if (holds === false) {
+        // With a state, the nudge's memory outlives the stall's end: a PM turn alone re-arms neither the nudge nor the stall.
+        if (state !== undefined && nudgedKey(id) in seen) {
+          keep(quietKey(id), "yes");
+        }
+        drop(...(reason === "stalled" && state === undefined ? [key, nudgedKey(id), escalatedKey(id)] : [key]));
       } else if (holds === true && !(key in seen)) {
         seen[key] = now.toISOString();
         dirty = true;
       }
       const at = stage(id, reason, holds, nudge);
       if (at === "due") {
+        if (state !== undefined) {
+          keep(stateKey(id), state);
+        }
         due.push({ ...nudge as NudgeTarget, id });
       } else if (at === "shown" && nudge?.pm != null && !(escalatedKey(id) in seen)) {
         escalate.push({ ...nudge, id });
