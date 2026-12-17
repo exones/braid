@@ -51,15 +51,15 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] A story's or final PR's merge into `main` reads Done in `braid status`, `braid list`, `braid check --plan` and the board at once, from the one source the PM chose
+- [x] A story's or final PR's merge into `main` reads Done in `braid status`, `braid list`, `braid check --plan` and the board at once, from the one source the PM chose
   Proof: 0174/B's scratch-repo run (`run/` in its folder): a story's PR merged, the four readers' output side by side, all Done; the same run on `main` before this braid shows at least one reader not Done (the known bad case).
-- [ ] A braid whose branch is gone on origin, with a stale local worktree still holding it, reads Done from `main` or the record, not Working from the stale copy
+- [x] A braid whose branch is gone on origin, with a stale local worktree still holding it, reads Done from `main` or the record, not Working from the stale copy
   Proof: the same scratch run, with the origin branch deleted and the local worktree kept; `braid status` prints Done.
-- [ ] No status command edits a working tree that isn't the brief's own branch; each records the move on the record or refuses and names the command
+- [x] No status command edits a working tree that isn't the brief's own branch; each records the move on the record or refuses and names the command
   Proof: 0174/A's tests: `braid edit --status Done` run in a main checkout leaves `git status` clean.
-- [ ] A Working braid with no running thread, no open PR and no recent log shows stale in `braid list --open`, `braid status` and the board, and the board nudges no Done braid
+- [x] A Working braid with no running thread, no open PR and no recent log shows stale in `braid list --open`, `braid status` and the board, and the board nudges no Done braid
   Proof: 0174/B's tests, and its scratch run's board read.
-- [ ] Older items still read as before: one merged before this braid, with no Done on the record, reads Done from its PR
+- [x] Older items still read as before: one merged before this braid, with no Done on the record, reads Done from its PR
   Proof: a test with a record that has no Done event and a merged PR.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: 0174/B's report.md lists each doc checked as updated or unchanged.
