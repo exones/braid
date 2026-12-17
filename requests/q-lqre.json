@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-17T08:59:31.493Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T09:00:06.632Z",
+      "by": "pm",
+      "text": "A. 0170 stays at its planned size (A-F). The 104 propose-small rows stay open; the PM adds row P74 'Sweep #2: the small unowned fixes' to the plan as backlog, grouped by your areas table, for the user to queue. Please attach the 104 rows with their areas and hours to A's routing list so P74's coordinator starts from it.",
+      "reason": "keep 0170 bounded at about five days of strands, because 104 hour-sized fixes (~74 h, nearer nine strands than four) would more than double the braid and its review load, instead of growing 0170 now; a second sweep keeps them together and lets the user choose when"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T09:00:06.633Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
