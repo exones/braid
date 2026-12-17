@@ -936,3 +936,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0175 live check: everix braid accept 0071/E passed on the first try too (54 s end to end). New leftover: braid clean counts an already-gone review worktree as kept (idea in the inbox).
 - 2026-12-17: 0175 live check complete: sfil-v5 braid accept 0100 read T3 at once (refused for its own reasons: an unticked CI box). 0175 passed live in all three cases. Idea: accept prints the PR head when --head is missing.
 - 2026-12-17: the user answered friendly-bucket-nlyf A: rows P77 (spike: T3 wake features), P78 (Codex model and shared allowance), P79 (real context size for Claude threads), P80 (parallelism metrics) added as backlog; the user queues them. P77 waits for T3 0.1.17 stable.
+- 2026-12-17: the user queued 0174 (place 1); it starts when 0170 or 0173 frees a slot (limit 2).
