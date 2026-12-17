@@ -40,6 +40,16 @@ export function live(root: string, braids: readonly Braid[], gh: GhRunner = runG
 /** The age of a GitHub answer a read command may use: the short cache for the real `gh`, never for a test's. */
 const readAge = (gh: GhRunner): number | undefined => (gh === runGh ? readCacheMs() : undefined);
 
+/**
+ * Each braid's status from the record and the stored status (`statusOf` with no PR), wherever the braid lives: what
+ * `braid check --plan` compares a row with (0174/A, eybz). Offline: `braid check` reads no GitHub (CI runs it on every
+ * braids-only PR), so a braid Done only by a merged PR the record lacks reads its stored status here.
+ */
+export function recordStatuses(root: string): Map<string, Brief["status"]> {
+  const life = loadLifecycle(root);
+  return new Map(loadKnownBraids(root).map((b) => withStatuses(b, life, new Map())).map((b) => [b.number, b.brief.status]));
+}
+
 export function listBraids(root: string, gh: GhRunner = runGh): string {
   // The requests record and the inbox are both read below: one process names the tips of both (0152/J).
   prefetchTips(root, [REQUESTS, INBOX_SPEC]);

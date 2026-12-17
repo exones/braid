@@ -45,21 +45,30 @@ As the PM's answer decides. With the recommended answer (a `done` event):
 
 - The stale-branch reading and the stale marker (0174/B). Skills.
 
+## Plan
+
+1. `lifecycle.ts`: a `done` event (`at`, `pr` number, `merge` sha or null, `thread`), parsed by `eventOf`; `statusOf` reads Done when the last of `done`/`backlog`/`planned`/`dropped` is `done`, before every other rule; `doneOn(life)` says whether the record carries Done. `countedMerge` (the merged PR that makes an item Done: a strand's or story's own, a braid's only under `goalMerged`) shared with `braidStatuses`. `recordDone(root, id, pr, merge, thread)` (sync and async) appends a `done` event only when the record doesn't carry Done yet.
+2. Writers: `braid accept` (a strand's merge, a story's or final PR's `--merge`, and an accept of an already merged item) records `done` after the merge, with the merge commit read from `gh pr view`; `braid clean --yes` records it for each item whose merged PR counts and whose record lacks it; the board gets a wake step (`doneRecorder`) that does the same after each read (async, under the branch lock), never in the derivation.
+3. `braid edit --status`: when the item has a braid or strand branch (local or on origin) and HEAD isn't on it, the status is only recorded (Backlog, Planned, Done; Dropped names `braid drop --why`; Working names the branch), the working tree untouched; other fields with it are refused. `--status Done` anywhere needs a counted merged PR, else refuses naming `braid drop <id> --why`; it records `done` too.
+4. `braid check --plan`: statuses from the record over `loadKnownBraids` (`recordStatuses`, offline: `braid check` reads no GitHub); a row that says done for a braid the record doesn't carry as Done isn't judged; a row that says dropped while its braid isn't Dropped is noted, naming `braid drop`.
+5. `braid check`: a brief stored Done of a started item with no `done` on the record is a warning naming `braid edit <id> --status Done` (if its PR merged) and `braid drop <id> --why`; offline.
+6. Tests: `statusOf` units; each writer on a scratch repo with a bare origin and a stubbed `gh`; edit in a main checkout with `git status --porcelain` empty; check --plan and check warnings. Docs: decisions.md (D105 narrowed), braids-format.md (the record's events), cli.md and help text for edit, check, clean, accept.
+
 ## Completion
 
-- [ ] A story's merge recorded by each writer (accept --merge, clean, the board's settle step, edit --status Done) reads Done in `statusOf` without any PR passed
+- [x] A story's merge recorded by each writer (accept --merge, clean, the board's settle step, edit --status Done) reads Done in `statusOf` without any PR passed
   Proof: a test per writer on a scratch repo with a bare origin: the record holds Done after the call; `statusOf(stored Working, life, null)` reads Done. The known bad case: the same test on the old code reads Working.
-- [ ] A later move after Done wins (drop, backlog), and an item merged before this change with no Done on the record still reads Done from its merged PR
+- [x] A later move after Done wins (drop, backlog), and an item merged before this change with no Done on the record still reads Done from its merged PR
   Proof: unit tests on `statusOf` for both.
-- [ ] `braid edit <id> --status <word>` in a checkout not on the brief's branch records the move and leaves `git status` clean; `--status Done` without a merged PR refuses and names `braid drop --why`
+- [x] `braid edit <id> --status <word>` in a checkout not on the brief's branch records the move and leaves `git status` clean; `--status Done` without a merged PR refuses and names `braid drop --why`
   Proof: tests in a main checkout with the braid on its braid branch; `git status --porcelain` empty after.
-- [ ] `braid check --plan` reads the same status as `braid status` (a braid Done from its merged PR or the record raises no "row says done" note), and notes a row that says dropped while the braid isn't Dropped
+- [x] `braid check --plan` reads the same status as `braid status` (a braid Done from its merged PR or the record raises no "row says done" note), and notes a row that says dropped while the braid isn't Dropped
   Proof: tests with a plan row `done` for a braid stored Working with Done on the record (no note), and the old code's note as the bad case.
-- [ ] `braid check` warns on a brief stored Done that the record and the PRs don't carry
+- [x] `braid check` warns on a brief stored Done that the record and the PRs don't carry
   Proof: a test.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
