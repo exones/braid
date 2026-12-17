@@ -62,7 +62,7 @@ export function helpText(version: string): string {
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
     "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
     "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
-    "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-requests, from any checkout; refused for a started, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
+    "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-requests, from any checkout; a held braid too (started or not): its hold is released, it leaves the line and its threads are told; refused for a started unheld, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
     "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-requests with the why (public: no local paths, user or host names); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
     "  limits [<instance>]         Whether an agent may be launched on each provider in BRAID.md models, from T3's usage caches: windows, usage, verdict ok|pause|unknown, for pause the resume time (--role <role> [--tier <T>] [--kind <k>] narrows, e.g. --role worker --kind story; --json; exit 3 on pause)",
@@ -307,7 +307,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
     case "edit":
       return (await import("./commands/edit.js")).editItem(root, args);
     case "backlog":
-      return (await import("./commands/moves.js")).backlogCommand(root, args);
+      return (await import("./board/held-moves.js")).backlogAny(root, args);
     case "drop":
       return (await import("./commands/moves.js")).dropCommand(root, args);
     case "log":

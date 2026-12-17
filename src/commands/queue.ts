@@ -418,6 +418,34 @@ export function reorder(root: string, raw: string, slug: string | undefined, opt
   }, opts);
   return { stdout: `The line of pm/${p.slug}: ${w.plan.queue.map((e, i) => `${i + 1}. ${entryId(e)}`).join(", ")} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
 }
+/**
+ * The board's Queue of a held braid (0170/D): into its programme's line, at `at` or the end, or left at the place it holds. One commit
+ * marked as a Go's, so the board's line wakes stay quiet: the go texts that follow the release say where it is.
+ */
+export function queueHeld(root: string, number: string, at: number | undefined, opts: QueueOptions = {}): void {
+  const p = programmeOf(root, number, undefined);
+  queueableCheck(root, number, opts.gh ?? runGh);
+  const now = (opts.now ?? (() => new Date()))();
+  edit(root, p.slug, (plan) => {
+    const k = placeOf(plan.queue, number);
+    if (k > 0 && at === undefined) {
+      return { queue: plan.queue, message: "" };
+    }
+    const queue = insertAt(plan.queue, plan.queue[k - 1] ?? { braid: number, since: now.toISOString() }, at);
+    const place = placeOf(queue, number);
+    return { queue: place === k ? plan.queue : queue, message: place === k ? "" : `queue ${number} at ${place}${BY_GO}` };
+  }, { env: {} });
+}
+
+/** The braid's place leaves its programme's line (a held braid sent to the backlog); nothing when it is in none. */
+export function dropFromLine(root: string, number: string): void {
+  for (const p of programmes(root, undefined)) {
+    if (p.plan.queue.some((e) => e.braid === number)) {
+      edit(root, p.slug, (plan) => ({ queue: plan.queue.filter((e) => e.braid !== number), message: `unqueue ${number}` }), { env: {} });
+    }
+  }
+}
+
 /** Where a Go left a released braid in its programme's line: `moved` when the Go put it at the front, `error` when that write failed. */
 export interface GoPlace {
   readonly braid: string;

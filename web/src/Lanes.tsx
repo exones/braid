@@ -8,6 +8,9 @@ import type { TaggedCard, TaggedQueueRow } from "./api.ts";
 import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
 import { Alert, Shell } from "./Hold.tsx";
+import { Hinted } from "./Hint.tsx";
+import { BackIcon, BacklogIcon, DropIcon, QueueIcon, UndoIcon, UnqueueIcon } from "./Icons.tsx";
+import { go } from "./App.tsx";
 
 /* ---- the toast: what moved, or why nothing did ---- */
 
@@ -59,26 +62,39 @@ export async function move(verb: string, name: string, body: { readonly project:
 /* ---- buttons ---- */
 
 const BTN = "cursor-pointer rounded-md border px-2 py-0.5 text-xs hover:border-blue-600 disabled:cursor-wait disabled:opacity-60 max-md:min-h-11 max-md:px-3 max-md:text-sm";
+/** A card's action button: words from `md` up, its icon alone on a phone. */
+const ACTION = "max-md:inline-flex max-md:min-w-11 max-md:items-center max-md:justify-center";
+
+/** What a card's action button shows: `label` from `md` up, `icon` on a phone. */
+export const Face = ({ label, icon }: { label: string; icon: ReactNode }) => (
+  <>
+    <span className="md:hidden">{icon}</span>
+    <span className="max-md:hidden">{label}</span>
+  </>
+);
 const PLAIN = `${BTN} border-slate-200 bg-white text-slate-700`;
 const PRIMARY = `${BTN} border-slate-900 bg-slate-900 text-white`;
 const DANGER = `${BTN} border-red-200 bg-white text-red-700 hover:border-red-600`;
 
-export function MoveButton({ label, verb, name, body, primary = false, extra }: { label: string; verb: string; name: string; body: Record<string, unknown> & { project: string }; primary?: boolean; extra?: Record<string, unknown> }) {
+export function MoveButton({ label, verb, name, body, primary = false, extra, icon, hint }: { label: string; verb: string; name: string; body: Record<string, unknown> & { project: string }; primary?: boolean; extra?: Record<string, unknown>; icon: ReactNode; hint: string }) {
   const refresh = useContext(RefreshContext);
   const [busy, setBusy] = useState(false);
   return (
-    <button
-      type="button"
-      disabled={busy}
-      className={primary ? PRIMARY : PLAIN}
-      onClick={(e) => {
-        e.stopPropagation();
-        setBusy(true);
-        void move(verb, name, { ...body, ...extra }, refresh).finally(() => setBusy(false));
-      }}
-    >
-      {label}
-    </button>
+    <Hinted tip={hint}>
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={hint}
+        className={`${primary ? PRIMARY : PLAIN} ${ACTION}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setBusy(true);
+          void move(verb, name, { ...body, ...extra }, refresh).finally(() => setBusy(false));
+        }}
+      >
+        <Face label={label} icon={icon} />
+      </button>
+    </Hinted>
   );
 }
 
@@ -117,9 +133,11 @@ function DropButton({ project, id, title }: { project: string; id: string; title
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); setForce(false); }}>
-      <Dialog.Trigger asChild>
-        <button type="button" className={DANGER} onClick={(e) => e.stopPropagation()}>Drop</button>
-      </Dialog.Trigger>
+      <Hinted tip="Drop: stop this braid, with a reason">
+        <Dialog.Trigger asChild>
+          <button type="button" aria-label="Drop: stop this braid, with a reason" className={`${DANGER} ${ACTION}`} onClick={(e) => e.stopPropagation()}><Face label="Drop" icon={<DropIcon />} /></button>
+        </Dialog.Trigger>
+      </Hinted>
       <Shell title={`Drop ${id}?`} sub={`${title}. It moves to Done as dropped; Undo drop brings it back to Backlog.`}>
         <label className="block text-xs font-semibold" htmlFor={`drop-why-${id}`}>Why (required, one line, shown on the card)</label>
         <input id={`drop-why-${id}`} autoFocus value={why} maxLength={300} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void run(); }} className="mt-1 w-full rounded-md border border-slate-200 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none max-md:min-h-11" placeholder="e.g. replaced by 0305" />
@@ -135,19 +153,35 @@ function DropButton({ project, id, title }: { project: string; id: string; title
   );
 }
 
-/** The buttons a card carries for its lane: Queue, To backlog and Drop on Planned; Drop on Backlog; Unqueue on Queued; Drop elsewhere; Undo drop on a dropped card. */
+/**
+ * The moves a Held card offers (0170/D): Queue and To backlog lift its own hold. Neither for a hold only in a programme's plan or one
+ * Hold all holds too; Queue only with a line to go into; To backlog not while a limit pause waits under the hold.
+ */
+export function heldMoves(braid: TaggedCard): { readonly queue: boolean; readonly backlog: boolean } {
+  const p = braid.pause;
+  if (braid.lane !== "Held" || p?.hold === undefined || p.hold.holding.fromPlan || p.record.heldAll !== undefined) {
+    return { queue: false, backlog: false };
+  }
+  return { queue: braid.programme !== null && braid.status !== "Backlog", backlog: p.record.limit === undefined };
+}
+
+/** The buttons a card carries for its lane: Queue, To backlog and Drop on Planned and Held; Drop on Backlog; Unqueue on Queued; Drop elsewhere; Undo drop on a dropped card. */
 export function MoveButtons({ braid }: { braid: TaggedCard }) {
   const p = braid.project;
   const id = braid.id;
   if (braid.lane === "Done") {
-    return braid.dropped === null ? null : <MoveButton label="Undo drop" verb="Undo drop" name="undrop" body={{ project: p, id }} />;
+    return braid.dropped === null ? null : <MoveButton label="Undo drop" verb="Undo drop" name="undrop" body={{ project: p, id }} icon={<UndoIcon />} hint="Undo drop: back to Backlog" />;
   }
+  const planned = braid.lane === "To Do" && braid.section !== "Backlog";
+  const held = heldMoves(braid);
   return (
     <span className="contents" onClick={(e) => e.stopPropagation()}>
-      {braid.lane === "To Do" && braid.section !== "Backlog" && <MoveButton label="Queue" verb="Queue" name="queue" body={{ project: p, id }} primary />}
-      {braid.lane === "To Do" && braid.section !== "Backlog" && <MoveButton label="To backlog" verb="To backlog" name="backlog" body={{ project: p, id }} />}
-      {braid.lane === "Queued" && <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: p, id }} />}
-      {braid.requeue === true && <MoveButton label="Back to the queue" verb="Back to the queue" name="requeue" body={{ project: p, id }} />}
+      {planned && <MoveButton label="Queue" verb="Queue" name="queue" body={{ project: p, id }} primary icon={<QueueIcon />} hint="Queue: put it in the line" />}
+      {planned && <MoveButton label="To backlog" verb="To backlog" name="backlog" body={{ project: p, id }} icon={<BacklogIcon />} hint="To backlog: move it to Not started" />}
+      {held.queue && <MoveButton label="Queue" verb="Queue" name="queue" body={{ project: p, id }} extra={{ release: true }} primary icon={<QueueIcon />} hint="Queue: release the hold and put it in the line" />}
+      {held.backlog && <MoveButton label="To backlog" verb="To backlog" name="backlog" body={{ project: p, id }} extra={{ release: true }} icon={<BacklogIcon />} hint="To backlog: release the hold and move it to Not started" />}
+      {braid.lane === "Queued" && <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: p, id }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />}
+      {braid.requeue === true && <MoveButton label="Back to the queue" verb="Back to the queue" name="requeue" body={{ project: p, id }} icon={<BackIcon />} hint="Back to the queue after this step" />}
       <DropButton project={p} id={id} title={braid.title} />
     </span>
   );
@@ -170,7 +204,7 @@ export const isRowItem = (c: LineCard): c is RowItem => "row" in c;
 
 interface Drag {
   readonly card: LineCard;
-  readonly from: "planned" | "queued";
+  readonly from: "planned" | "queued" | "held";
 }
 const DragContext = createContext<{ readonly drag: Drag | null; readonly set: (d: Drag | null) => void }>({ drag: null, set: () => {} });
 
@@ -180,7 +214,13 @@ export function DragScope({ children }: { children: ReactNode }) {
   return <DragContext value={{ drag, set }}>{children}</DragContext>;
 }
 
-/** A card that can be picked up: a Planned card (into Queued) and a Queued one (within Queued, or back to Not started). */
+/** A Held card picked up for Queued or Not started, where it can go; else the card as it is. */
+export function HeldDrag({ card, children }: { card: TaggedCard; children: ReactNode }) {
+  const held = heldMoves(card);
+  return held.queue || held.backlog ? <Draggable card={card} from="held">{children}</Draggable> : <>{children}</>;
+}
+
+/** A card that can be picked up: a Planned card (into Queued), a Queued one (within Queued, or back to Not started) and a Held one. */
 function Draggable({ card, from, children }: { card: LineCard; from: Drag["from"]; children: ReactNode }) {
   const { set } = useContext(DragContext);
   return (
@@ -224,6 +264,17 @@ function indexAt(lane: HTMLElement, y: number): number {
 /** What a drop in the Queued lane asks the server: `queue` at a place (from Not started) or `order` (inside the line); null when nothing would change. */
 export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: readonly LineCard[], index: number): { readonly verb: string; readonly name: string; readonly body: Record<string, unknown> } | null {
   const card = drag.card;
+  if (drag.from === "held") {
+    const held = card as TaggedCard;
+    if (!heldMoves(held).queue) {
+      throw new Error(`${held.id} can't be queued from Held`);
+    }
+    // In front of the visible card at the pointer, or at the end; a braid that holds a place is counted out of the line first.
+    const next = visible.slice(index).find((c) => c.queue?.programme === held.programme && c.project === held.project)?.queue;
+    const place = held.queue === null || held.queue.outside === true ? null : held.queue.place;
+    const at = next == null ? (place === null ? undefined : held.queue?.of) : place !== null && place < next.place ? next.place - 1 : next.place;
+    return { verb: "Queue", name: "queue", body: { project: held.project, id: held.id, release: true, ...(at === undefined ? {} : { at }) } };
+  }
   if (drag.from === "planned") {
     if (card.programme === null) {
       throw new Error(`${card.id} is in no programme: only a programme has a line`);
@@ -243,10 +294,44 @@ export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: read
   return { verb: "Order", name: "order", body: { project: card.project, order: newOrder(all, key, moved) } };
 }
 
+/** The line members another lane shows (0170/D), in line order; one a row's card stands for in Queued gets no stub. */
+export function lineStubs(braids: readonly TaggedCard[], rows: readonly RowItem[]): TaggedCard[] {
+  const taken = new Set(rows.map((r) => `${lineKey(r)}/${r.queue.place}`));
+  return braids
+    .filter((b) => b.lane !== "Queued" && b.lane !== "Done" && b.queue != null && b.queue.outside !== true && !taken.has(`${lineKey(b)}/${b.queue.place}`))
+    .sort((a, b) => (a.queue?.place ?? 0) - (b.queue?.place ?? 0));
+}
+
+/** The Queued lane in line order: each stub before the first card behind its place, the rest at the end. */
+export function withStubs<C extends LineCard>(cards: readonly C[], stubs: readonly TaggedCard[]): ({ readonly card: C; readonly index: number } | { readonly stub: TaggedCard })[] {
+  const left = [...stubs];
+  const out: ({ card: C; index: number } | { stub: TaggedCard })[] = [];
+  cards.forEach((card, index) => {
+    while (left.length > 0 && (left[0]?.queue?.place ?? 0) < (card.queue?.place ?? Number.MAX_SAFE_INTEGER)) {
+      out.push({ stub: left.shift() as TaggedCard });
+    }
+    out.push({ card, index });
+  });
+  return [...out, ...left.map((stub) => ({ stub }))];
+}
+
+/** A line member shown in another lane: one slim line at its place, not counted in the lane; a click opens its card. */
+export function LineStub({ braid }: { braid: TaggedCard }) {
+  const where = braid.lane === "In Progress" ? "in Working, joins here after this step" : `in ${braid.lane === "Held" ? "Held" : "Needs you"}, keeps this place`;
+  return (
+    <button type="button" data-line-stub data-opens-details onClick={() => go(braid.id, "brief", braid.project)} title={`${braid.id} ${braid.title} · ${where}`} className="mb-2 flex w-full cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-dashed border-slate-400 bg-transparent px-2 py-1 text-left text-[12px] text-slate-500 hover:border-blue-600 max-md:min-h-11">
+      <PlaceBadge place={braid.queue?.place ?? 0} of={braid.queue?.of ?? 0} />
+      <span className="flex-none">{braid.id}</span>
+      <span className="min-w-20 flex-1 truncate font-semibold text-slate-700">{braid.title}</span>
+      <span className="ml-auto text-[11px]">{where}</span>
+    </button>
+  );
+}
+
 const DROP_RING = "outline-2 -outline-offset-2 outline-dashed outline-blue-600 bg-blue-100/70";
 
 /** The Queued lane's body: numbered cards in the order of the line, each draggable; the lane takes a card from Not started and reorders. */
-export function QueuedLane({ cards, all, render }: { cards: readonly LineCard[]; all: readonly LineCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode }) {
+export function QueuedLane({ cards, all, render, stubs = [] }: { cards: readonly LineCard[]; all: readonly LineCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode; stubs?: readonly TaggedCard[] }) {
   const refresh = useContext(RefreshContext);
   const { drag, set } = useContext(DragContext);
   const [at, setAt] = useState<number | null>(null);
@@ -288,8 +373,13 @@ export function QueuedLane({ cards, all, render }: { cards: readonly LineCard[];
   };
   return (
     <div onDragOver={over} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAt(null); }} onDrop={drop} className={`-m-1 min-h-24 rounded-lg p-1 ${drag !== null && at !== null ? DROP_RING : drag !== null ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}>
-      {cards.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
-      {cards.map((b, i) => (
+      {cards.length === 0 && stubs.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
+      {withStubs(cards, stubs).map((item) => {
+        if ("stub" in item) {
+          return <LineStub key={`stub/${item.stub.project}/${item.stub.id}`} braid={item.stub} />;
+        }
+        const { card: b, index: i } = item;
+        return (
         <div key={`${b.project}/${b.id}`}>
           {drag !== null && at === i && <div aria-hidden className="-mt-0.5 mb-1.5 h-1 rounded bg-blue-600" />}
           <Draggable card={b} from="queued">
@@ -302,7 +392,8 @@ export function QueuedLane({ cards, all, render }: { cards: readonly LineCard[];
             )}
           </Draggable>
         </div>
-      ))}
+        );
+      })}
       {drag !== null && at !== null && at >= cards.length && cards.length > 0 && <div aria-hidden className="mb-1.5 h-1 rounded bg-blue-600" />}
     </div>
   );
@@ -321,7 +412,7 @@ export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]
   return (
     <div
       onDragOver={(e) => {
-        if (drag?.from === "queued") {
+        if (drag?.from === "queued" || (drag?.from === "held" && heldMoves(drag.card as TaggedCard).backlog)) {
           e.preventDefault();
           setOver(true);
         }
@@ -334,6 +425,8 @@ export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]
         set(null);
         if (d?.from === "queued") {
           void move("Unqueue", "unqueue", { project: d.card.project, id: d.card.id }, refresh);
+        } else if (d?.from === "held" && heldMoves(d.card as TaggedCard).backlog) {
+          void move("To backlog", "backlog", { project: d.card.project, id: d.card.id, release: true }, refresh);
         }
       }}
       className={`-m-1 rounded-lg p-1 ${over ? DROP_RING : ""}`}

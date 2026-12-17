@@ -64,7 +64,21 @@ const threadOf = (values: Parsed["values"]): string | null => {
   return t ?? null;
 };
 
-const BACKLOG_USAGE = "usage: braid backlog <id> [--thread <id>]  (Planned → Backlog; a braid like 0002 or a strand like 0002/A)";
+const BACKLOG_USAGE = "usage: braid backlog <id> [--thread <id>]  (Planned → Backlog, or any held braid: released, out of the line, in the backlog; a braid like 0002 or a strand like 0002/A)";
+
+/**
+ * The backlog event of a held braid (0170/D): a started one too, since a held braid starts nothing and its branch and strands stay.
+ * Refused for a Done or Dropped braid; nothing to record for one already in the backlog.
+ */
+export function recordHeldBacklog(root: string, number: string, thread: string | null, gh: GhRunner = runGh): void {
+  const f = findItem(root, number, BACKLOG_USAGE, gh);
+  if (f.status === "Done" || f.status === "Dropped") {
+    throw new UsageError(`${f.id} can't move to Backlog: it is ${f.status}; nothing changed`);
+  }
+  if (f.status !== "Backlog") {
+    recorded(root, f, { kind: "backlog", at: new Date().toISOString(), thread }, "Backlog");
+  }
+}
 
 /** `braid backlog <id>`: a Planned item goes back to the backlog. */
 export function backlogCommand(root: string, args: readonly string[], src: Sources = {}): Said {
@@ -77,7 +91,7 @@ export function backlogCommand(root: string, args: readonly string[], src: Sourc
   const f = findItem(root, positionals[0], BACKLOG_USAGE, gh);
   const why: Partial<Record<Status, string>> = {
     Backlog: "it is already in the backlog",
-    Working: "it has started: a started item doesn't go back to the backlog (drop it with braid drop <id> --why, or let it finish)",
+    Working: "it has started: a started item doesn't go back to the backlog (drop it with braid drop <id> --why, or let it finish); a held braid does go back",
     Done: "it is Done",
     Dropped: `it is Dropped: braid drop ${f.id} --undo moves it back to the backlog`,
   };

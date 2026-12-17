@@ -4,6 +4,8 @@
 // refusal, or a write that can't be made (no network, a tip that kept moving), comes back as a message the page shows; nothing
 // changed then, so the page puts the card back.
 import type { Action } from "../commands/board.js";
+import { backlogFromHeld, liftable, queueFromHeld } from "./held-moves.js";
+import type { T3, T3Runner } from "./t3.js";
 import { backlogCommand, dropCommand } from "../commands/moves.js";
 import { queueCommand, reorder, unqueueCommand } from "../commands/queue.js";
 import type { Sources } from "../commands/coordinate.js";
@@ -41,14 +43,31 @@ async function guarded<T>(verb: string, run: () => T | Promise<T>): Promise<T> {
   }
 }
 
-/** The seven actions: `queue { id, at? }`, `requeue { id }`, `unqueue { id }`, `order { order: [ids] }`, `backlog { id }`, `drop { id, why, force? }`, `undrop { id }`. */
-export function laneMoveActions(root: string, src: Sources = {}): Readonly<Record<string, Action>> {
+/** What a Held card's moves need to lift the hold and tell the threads (the board's Go). */
+export interface HeldSeam {
+  readonly t3: T3Runner;
+  readonly snapshot: () => T3 | undefined;
+}
+
+/** The seven actions: `queue { id, at?, release? }`, `requeue { id }`, `unqueue { id }`, `order { order: [ids] }`, `backlog { id, release? }` (`release`: a Held card's move, which lifts the hold), `drop { id, why, force? }`, `undrop { id }`. */
+export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam): Readonly<Record<string, Action>> {
   return {
-    queue: async (body) => {
+    queue: async (body, board) => {
       const b = bodyOf(body);
       const at = b["at"];
       if (at !== undefined && (typeof at !== "number" || !Number.isInteger(at) || at < 1)) {
         throw new UsageError("Queue: at is a place in the line, 1 for first");
+      }
+      if (b["release"] === true && held !== undefined) {
+        const id = idOf(b, "Queue");
+        const data = board === undefined ? null : await board();
+        return guarded("Queue", async () => {
+          if (liftable(root, id, "Queue", false) === null) {
+            return said(queueCommand(root, [id, ...(at === undefined ? [] : ["--at", String(at)])], src.gh === undefined ? {} : { gh: src.gh }));
+          }
+          const text = await queueFromHeld(root, id, at, { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh });
+          return { ok: true as const, text, note: "" };
+        });
       }
       return guarded("Queue", () => said(queueCommand(root, [idOf(b, "Queue"), ...(at === undefined ? [] : ["--at", String(at)])], src.gh === undefined ? {} : { gh: src.gh })));
     },
@@ -70,7 +89,18 @@ export function laneMoveActions(root: string, src: Sources = {}): Readonly<Recor
       // The page names its cards: a row with no braid keeps its place, a braid waiting outside the line is left out (0171).
       return guarded("Order", () => said(reorder(root, order.join(","), undefined, {}, true)));
     },
-    backlog: (body) => guarded("To backlog", () => said(backlogCommand(root, [idOf(bodyOf(body), "To backlog")], src))),
+    backlog: async (body, board) => {
+      const b = bodyOf(body);
+      const id = idOf(b, "To backlog");
+      const data = b["release"] === true && board !== undefined ? await board() : null;
+      return guarded("To backlog", async () => {
+        if (b["release"] !== true || held === undefined || liftable(root, id, "To backlog", true) === null) {
+          return said(backlogCommand(root, [id], src));
+        }
+        const text = await backlogFromHeld(root, id, null, { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh });
+        return { ok: true as const, text, note: "" };
+      });
+    },
     drop: (body) => {
       const b = bodyOf(body);
       const why = typeof b["why"] === "string" ? b["why"] : "";

@@ -1,61 +1,69 @@
-# 0170/D: Board leftovers (interim: waiting for the mockup verdict)
+# 0170/D: Board leftovers
 
-Four of the seven leftovers are dealt with. The three new board controls the PM decided (2026-12-17) are mocked up on the demo board and not built.
+All seven leftovers are dealt with. The board gets a stub in Queued for a braid of the line that is in another lane, Queue and To backlog on a Held card, and icon-only card buttons on a phone.
 
 ## Leftovers
 
-| id | state |
+| id | what happened |
 |---|---|
 | 2026-11-24-lce1 (copy badge covers the project tag on a phone) | fixed in ce26601c: below `md` the "copied" badge sits inside the chip |
 | 2026-12-16-9vdb (queue wake names a held braid first) | fixed in 5efa3f7d: the message names the first braid `braid queue --take` would take, or says none can start |
-| 2026-12-16-k4ho (board hold shows an empty thread) | fixed in part in 5efa3f7d: `braid status` says "set on the board" and the details box drops the empty thread. The record still says `by: coordinator`: `by` is limited to values older CLIs read, so changing it is a record-format change. Suggested verdict: drop that half (`who: user` is on the record and every reader names the holder from it) |
-| 2026-12-16-cruc (Done filter overflows) | already fixed by 3ea69632 (0169): the filter wraps inside the lane |
-| 2026-12-17-a6up (Queued stub) | mockup, not built |
-| 2026-12-17-cimn (Held card, Queue) | mockup, not built |
-| 2026-12-17-x4vc (Held card, To backlog) | mockup, not built |
+| 2026-12-16-k4ho (board hold shows an empty thread) | fixed in what is shown, in 5efa3f7d: `braid status` says "set on the board" and the details box drops the empty thread. The record still says `by: coordinator`: `by` takes only values older CLIs read, so changing it is a record-format change. Suggested verdict: close that half without a change (`who: user` is on the record and every reader names the holder from it) |
+| 2026-12-16-cruc (Done filter overflows) | already fixed by 3ea69632 (0169): the filter wraps inside the lane. Suggested verdict: close |
+| 2026-12-17-a6up (Queued stub) | built |
+| 2026-12-17-cimn (Held card, Queue) | built |
+| 2026-12-17-x4vc (Held card, To backlog) | built |
 
-## Mockups
+The commit of the last three is the one that adds this report: `git log --grep a6up`.
 
-Demo board on test data, real components with a throwaway patch that is not in the branch. For the picture, demo braid 0013 (running) was added to the working-product line at place 1.
+## What changed
 
-- ![The whole board on desktop](mockups/desktop-board.png)
-- ![Queued lane on desktop](mockups/desktop-queued-lane.png)
-- ![Held lane on desktop](mockups/desktop-held-lane.png)
-- ![Queued lane on a phone](mockups/phone-queued-lane.png)
-- ![Held lane on a phone](mockups/phone-held-lane.png)
-
-The cases:
-
-- **Stub, a braid being worked (a6up):** place 1, 0013, "in Working, joins here after this step". A click opens its card. It is not counted in the lane's count. A braid shown in Needs You would read the same with "Needs you".
-- **Stub, a held braid that kept its place (a6up):** place 4, 0038, "in Held, keeps this place".
-- **Held card, Queue (cimn):** on each held braid of a programme (0001 held by the user, 0005 and 0038 held by a PM). It releases the hold as Go does and puts the braid at the end of the line, or leaves it at the place it holds (0038 goes back to 4). A held braid in no programme gets no Queue (the demo has none). Cards paused for a usage limit get neither new button.
-- **Held card, To backlog (x4vc):** releases the hold, takes the braid out of the line and moves it to Not started (Backlog).
-
-Two points to judge:
-
-- The stub is one line on a phone. In a narrow desktop lane it wraps to two or three lines.
-- **Started held braid to backlog:** proposed: `braid backlog` accepts a held braid, started or not, and keeps refusing a started braid that is not held. Its branch, PRs and strand statuses stay; only the braid's status and lane change. To run it again it needs its plan approved (`braid edit <n> --status Planned`) before it can be queued.
+- **Stub (a6up).** A braid with a place in the line that is shown in Working, Needs you or Held has a one-line stub at that place in Queued. It opens the braid's card and isn't counted in the lane's count.
+- **Queue on a Held card (cimn).** Releases the braid's hold and puts it at the end of its programme's line, or leaves it at the place it holds. Dragging a Held card into Queued does the same at the drop place. A braid in no programme has no Queue.
+- **To backlog on a Held card (x4vc).** Releases the hold, takes the braid out of the line and sets it to Backlog, started or not. Its threads are told not to resume. Dragging a Held card to Not started does the same. `braid backlog <n>` accepts a held braid too; a started braid that isn't held is still refused.
+- **Refused without changing anything:** a braid that Hold all also holds, To backlog on a braid also paused for a usage limit, and a braid with only a plan hold. Cards paused for a limit get neither button.
+- **Phone.** Card action buttons show an icon only: Queue, To backlog, Drop, Go, Unqueue, Hold, and also Back to the queue, Undo drop and Plan it. Each has an `aria-label`, a tooltip and a long-press hint. From `md` up the words are as before. Go and Hold were already icons on desktop. The header's Hold all and Go all keep their words.
+- **One change from the approved mockups:** the icon-only phone buttons, asked for with the approval.
+- To try the board in the demo, braid 0013 is now in the demo's working-product line at place 1.
 
 ## Docs
 
-- `docs/board.md` (the queue wake): updated.
-- `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/autonomy.md`: unchanged by the small fixes. The three controls will need `docs/board.md` and `docs/cli.md`.
+- Updated: `docs/board.md` (queue wake, actions, buttons, Held cards, stubs, phones, drag and drop), `docs/cli.md` (`braid backlog`), `docs/braids-format.md` (backlog), `docs/decisions.md` (D0170 rows), the CLI help text in `src/cli.ts` and the `backlog` usage line.
+- Unchanged: `README.md`, `docs/getting-started.md`, `docs/autonomy.md`, `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md`.
 
-For later items: none
-Needs the user: scope: the look of the Queued stub and of the two Held card buttons, and what To backlog does with a started held braid (the PM decides under its brief).
+## Open
+
+- `test/braids.test.ts` "usage errors exit 1" fails on this machine, also on the untouched base 3702ae34. Its fixture folder is not a Git repository of its own, so `braid view 0009` run there finds this repository's braid 0009.
+
+For later items: give the `test/fixtures/braids-repo` tests a root of their own, so the enclosing repository's braids can't answer for them (leftover, small).
+Needs the user: none
 
 ## Impact
 
-- components: the board (copy chip on phones, queue wake text, the Held details box) and `braid status`'s line for a board hold.
+- components: the board (Held card buttons, Queued stubs, phone buttons, drag from Held, copy chip on phones, queue wake text, the Held details box), `braid backlog` on a held braid, and `braid status`'s line for a board hold.
+- data: Queue and To backlog on a Held card release a hold on `braid-requests` and write the programme's line; To backlog also writes a `backlog` event. No new record format.
+- upgrade: the board's `queue` and `backlog` action bodies take an optional `release`. Records are read by older CLIs as before.
+- docs: listed above.
+- client communication: the board and `braid backlog` changes are for users; no skill changed.
+- Shared code, searched with `rg` over `src` and `web/src`: `sendGo` gained an optional `backlog` argument after `gh`; its callers in `holding.ts` (3) and `commands/pauses.ts` (2) pass none and behave as before. `laneMoveActions` gained an optional third argument, passed by `commands/board.ts`. `IconButton`'s `label` became optional; `HoldAll.tsx` still passes it.
 
 ## Verified
 
-- Queue wake and hold line, new behaviour: `node --test test/queue-take-wake.test.ts` passes; with `src/board/queuewake.ts` and `src/board/pause.ts` as on 3702ae34, the two tests marked (0170/D) fail (8 pass, 2 fail).
-- Neighbouring tests: `node --test test/queue-take-wake.test.ts test/board-line.test.ts` 22 pass before the hold-line assertion's time zone fix; `board-hold-go`, `held-lane`, `hold-record`, `board-hold-all` 80 pass; `pauses`, `board-limits` 24 pass.
-- Copy badge on a 390 px screen: measured on the demo board, the badge's box equals the chip's box.
+- Gate: `npm run verify -- -Tests <86 files>`: docs gate, typecheck and build passed; 1033 tests, 1032 pass, 1 fail (the one under Open), 0 skipped, 516 s; exit 1 because of that test. The picker suggested every test because `src/cli.ts` and `web/src` files changed; the run takes the files that name a changed module or `backlog`, all board tests among them, and the CLI, edit, lifecycle, programmes and startup tests. The rest is left to CI.
+- The one failure is not from this branch: `node --test --test-name-pattern="usage errors exit 1" test/braids.test.ts` on a clean worktree of 3702ae34 gives 0 pass, 1 fail with the same output.
+- Held Queue, To backlog and `braid backlog` on a held braid, with the refusals: the five tests marked (0170/D) in `test/board-line.test.ts`, in the gate run.
+- Buttons per card, phone icon-only classes and accessible labels, stubs, drop places and long press: `test/board-held-ui.test.ts` (6 tests), in the gate run.
+- Queue wake and hold line: the tests marked (0170/D) in `test/queue-take-wake.test.ts` pass; with `src/board/queuewake.ts` and `src/board/pause.ts` as on 3702ae34 both fail (8 pass, 2 fail).
+- Desktop, demo board: `run/desktop-board.png`, `run/desktop-queued-lane.png`, `run/desktop-held-lane.png`.
+- Phone (390 px), demo board in headless Edge: `run/phone-queued-lane.png`, `run/phone-held-lane.png`, `run/phone-not-started-lane.png`. No card action button in Queued, Held or Not started has visible text, and each has a label.
+- Long press on a phone: `run/phone-long-press.png`; the hint shows, the button is not pressed, and the hint goes after about two seconds.
+- Copy badge at 390 px: measured on the demo board, the badge's box equals the chip's box.
 - Done filter: measured on the demo board at 1900 px, the widest button ends 17 px inside the lane.
 
 ## Assumed or not checked
 
-- The worker gate has not been run yet; it runs before the PR, after the three controls are built.
+- assumed: CI passes the test under Open, since its checkout has no other braid branches to read 0009 from.
+- assumed: the new buttons work against real T3 threads and a real `braid-requests` remote; they were tested with stand-ins only.
+- assumed: long press works on a real phone; it was run in headless Edge's touch emulation.
+- assumed: dragging a Held card works in a browser; the drop places are tested, the drag itself was not run.
 - assumed: the copy badge's old overlap was the one the leftover describes; it was not reproduced before the fix.

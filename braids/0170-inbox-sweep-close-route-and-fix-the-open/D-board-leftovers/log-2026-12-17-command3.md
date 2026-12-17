@@ -13,3 +13,11 @@ Decided: in the mockups and in the build, To backlog on a started held braid mov
 ## 2026-12-17 13:02Z checkpoint
 
 checkpoint: the small fixes are committed; mockups of the three controls are in mockups/; the throwaway patch is in the artifacts folder (mockup.patch), not in the branch. Next: the PM verdict, then build a6up, cimn, x4vc, run the gate and open the PR.
+
+## 2026-12-17 15:07Z
+
+Decided: On the three controls I chose what the mockups did not show: To backlog sends the threads a "Backlog from the user" text instead of a Go; Queue puts a braid at the end of the line (Go would put it at the front); a braid Hold all also holds, a plan-only hold and, for To backlog, a limit pause under the hold are refused with nothing changed; Back to the queue, Undo drop and Plan it are icon-only on a phone too, so no card mixes icons and words. All reversible in the page or the texts.
+
+## 2026-12-17 15:07Z
+
+Found: `braids.test.ts` "usage errors exit 1" fails in a local checkout, base 3702ae34 too (measured on a clean worktree): the fixture folder has no .git of its own, so `braid view 0009` there answers with this repository's braid 0009.

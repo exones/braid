@@ -49,7 +49,7 @@ For each braid and strand, the first rule that matches wins (`derive` in `src/bo
 
 ![Two Working cards with "Back to the queue", and a row with no braid, "P73 · not planned yet", in the Queued line](design/board-screenshots/173-line-row-card-and-back-to-the-queue.png)
 
-Since 0162/E the page moves cards between Not started and Queued and changes what a card is, each move a server action that runs the command of the same name, so a drop and the command make the same change by the same code (`src/board/lane-moves.ts`: `queue { id, at? }`, `unqueue`, `order { order }`, `backlog`, `drop { id, why, force? }`, `undrop`, `requeue { id }`; `hold` and `go` are Hold and Release as before). The buttons:
+Since 0162/E the page moves cards between Not started and Queued and changes what a card is, each move a server action that runs the command of the same name, so a drop and the command make the same change by the same code (`src/board/lane-moves.ts`: `queue { id, at?, release? }`, `unqueue`, `order { order }`, `backlog { id, release? }`, `drop { id, why, force? }`, `undrop`, `requeue { id }`; `hold` and `go` are Hold and Release as before). The buttons:
 
 | Button | On | Does |
 | --- | --- | --- |
@@ -57,11 +57,19 @@ Since 0162/E the page moves cards between Not started and Queued and changes wha
 | Back to the queue | a started Working card (above) | `braid queue <n>`: last in line, after its current step |
 | Unqueue | a Queued card | `braid unqueue <n\|P<row>>`: out of the line, its plan kept; on a card "not in the line" (a wait for the PM's go recorded before 0171) it lifts that record |
 | To backlog | a Planned card | `braid backlog <n>` |
+| Queue | a Held card of a programme's braid | releases the braid's hold as Go does (the threads are told) and puts it last in the line, or leaves it at the place it holds |
+| To backlog | a Held card | `braid backlog <n>` for a held braid: Backlog, out of the line, the hold released, and the threads told not to resume |
 | Drop | any card not Done | `braid drop <n> --why`: asks for the reason; over a running agent or an open PR it says so and offers Drop anyway (`--force`) |
 | Undo drop | a dropped row in Done | `braid drop <n> --undo`: back to Backlog |
 | Hold, Release | as before; Hold is also on a Queued card without a thread | `hold`, `go` |
 
-**Drag and drop** (from `md` up): a Planned card dragged into Queued takes the place under the pointer (the lane outlines blue and a blue bar shows the place); a Queued card dragged inside Queued reorders the line (`braid queue --order` by the same code, `reorder` in `src/commands/queue.ts`: the page sends the Queued cards it shows, row cards by their row ids; a braid "not in the line" that you move, or move another above, is written into the line at that place, and one you didn't move stays out); a Queued card dragged to Not started is unqueued. The drop is one commit to `pm/<slug>` (`src/braids/planqueue.ts`), the whole line written with held braids keeping their places. Nothing moves on the page until the board is read again, so a refused or failed move leaves the card where it was: a toast says what moved ("Queued 0310 at place 3 of 4"), or why not (a braid outside a programme, a Backlog braid that isn't approved yet, no network, a tip that kept moving: "…The card is back where it was."). On a phone, where dragging is awkward, ▲ ▼ on a Queued card move it one place and the buttons are 44 px high.
+**Held cards** (0170/D): Queue and To backlog lift the braid's own hold. Neither shows for a hold only in a programme's plan or one Hold all holds too; Queue needs a programme's line; To backlog doesn't show while a limit pause waits under the hold. Cards paused for a limit have neither. A braid's place in the line is written first, while it is still held, so a write that fails leaves it held.
+
+**Stubs in Queued** (0170/D): a member of the line that another lane shows (a braid still working before it joins, or a held one keeping its place) has a slim dashed line at its place, "1 · 0013 Sample audit trail · in Working, joins here after this step" or "in Held, keeps this place". A click opens its card; stubs are not counted in the lane.
+
+**Phones:** the card's action buttons (Queue, Unqueue, To backlog, Back to the queue, Drop, Undo drop, Plan it, Hold, Go) show their icons alone; each has its words as `aria-label` and as a hint, a tooltip or, on touch, a long press, which doesn't press the button (`web/src/Hint.tsx`).
+
+**Drag and drop** (from `md` up): a Planned card dragged into Queued takes the place under the pointer (the lane outlines blue and a blue bar shows the place); a Queued card dragged inside Queued reorders the line (`braid queue --order` by the same code, `reorder` in `src/commands/queue.ts`: the page sends the Queued cards it shows, row cards by their row ids; a braid "not in the line" that you move, or move another above, is written into the line at that place, and one you didn't move stays out); a Queued card dragged to Not started is unqueued; a Held card dragged into Queued is queued at that place with its hold released, and one dragged to Not started goes to the backlog. The drop is one commit to `pm/<slug>` (`src/braids/planqueue.ts`), the whole line written with held braids keeping their places. Nothing moves on the page until the board is read again, so a refused or failed move leaves the card where it was: a toast says what moved ("Queued 0310 at place 3 of 4"), or why not (a braid outside a programme, a Backlog braid that isn't approved yet, no network, a tip that kept moving: "…The card is back where it was."). On a phone, where dragging is awkward, ▲ ▼ on a Queued card move it one place and the buttons are 44 px high and wide.
 
 ![A Planned card dragged into the Queued lane](design/board-screenshots/124-drag-into-queued.png)
 

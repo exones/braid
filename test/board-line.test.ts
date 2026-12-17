@@ -21,6 +21,8 @@ const Q: any = await load("../../dist/commands/queue.js");
 const W: any = await load("../../dist/commands/waitfor.js");
 const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
+const HeldMoves: any = await load("../../dist/board/held-moves.js");
+const Life: any = await load("../../dist/braids/lifecycle.js");
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
@@ -332,3 +334,66 @@ test("a sprinter's braid with no row in the running plan gets no Back to the que
   assert.deepEqual([card(held, "0403").lane, card(held, "0403").heldNote], ["Held", undefined], "no row: no Go note");
   assert.deepEqual([card(held, "0404").lane, card(held, "0404").heldNote], ["Held", { was: "was Working", go: "to the front of the line" }]);
 });
+
+/** The board's Queue or To backlog of a Held card (0170/D): the same action the page calls, with `release`. */
+const heldAct = (p: ReturnType<typeof programme>, name: string, body: object) =>
+  Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh }, { t3: p.run, snapshot: () => snapshot() })[name]({ release: true, ...body }, boardData);
+const heldNow = (p: ReturnType<typeof programme>): string[] => [...Holds.holdsAt(p.w.root, []).keys()];
+const statusOfBraid = (p: ReturnType<typeof programme>, id: string): string => Life.statusOf("Working", Life.loadLifecycle(p.w.root).get(id), null).status;
+
+test("Queue on a Held card releases the hold and puts the braid at the end of the line, not the front (0170/D)", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  hold(p.w.root, "0001");
+  const out = await heldAct(p, "queue", { id: "0001" });
+  assert.deepEqual([p.queueOf(), heldNow(p)], [["0003", "0001"], []]);
+  assert.match(textTo(p, "co-0001"), /hold is released\. It is back in the queue of pm\/demo at place 2\./);
+  assert.match(textTo(p, PM), /braid 0001 is released from the hold/);
+  assert.match(out.text, /^0001 released\./);
+});
+
+test("Queue on a Held card keeps a place it holds, and moves to the place a drop names (0170/D)", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  hold(p.w.root, "0003");
+  const before = p.commits();
+  await heldAct(p, "queue", { id: "0003" });
+  assert.deepEqual([p.queueOf(), p.commits(), heldNow(p)], [["0003", "0004"], before, []]);
+  hold(p.w.root, "0004");
+  await heldAct(p, "queue", { id: "0004", at: 1 });
+  assert.deepEqual([p.queueOf(), heldNow(p)], [["0004", "0003"], []]);
+});
+
+test("To backlog on a started held braid: Backlog, no hold, out of the line, its threads told not to resume (0170/D)", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  hold(p.w.root, "0004");
+  const out = await heldAct(p, "backlog", { id: "0004" });
+  assert.deepEqual([p.queueOf(), heldNow(p), statusOfBraid(p, "0004")], [[], [], "Backlog"]);
+  assert.equal(out.text, "0004 is in the backlog: its hold is released");
+  assert.equal(textTo(p, "co-0004"), "Backlog from the user: braid 0004's hold is released and the braid went to the backlog. Don't resume its work: start, launch and merge nothing for it, and end your turn.");
+  assert.match(textTo(p, PM), /^Backlog from the user: braid 0004 went from the hold to the backlog and is out of the line\./);
+  assert.doesNotMatch(textTo(p, "co-0004") + textTo(p, PM), /Go from/);
+});
+
+test("`braid backlog` takes a held started braid in one call, and still refuses a started one that isn't held (0170/D)", async () => {
+  const p = programme();
+  const call = (id: string) => HeldMoves.backlogAny(p.w.root, [id], { t3: p.run, gh: p.w.opts.gh });
+  await assert.rejects(call("0001"), /it has started: a started item doesn.t go back to the backlog .*a held braid does go back/);
+  hold(p.w.root, "0001");
+  const out = await call("0001");
+  assert.match(out.stdout, /^0001 is in the backlog: its hold is released/);
+  assert.deepEqual([heldNow(p), statusOfBraid(p, "0001")], [[], "Backlog"]);
+});
+
+test("a braid Hold all also holds, or paused for a limit under the hold, is not moved off the hold: nothing changes (0170/D)", async () => {
+  const p = programme();
+  hold(p.w.root, "0001");
+  Holds.holdAll(p.w.root, ["0001"], { words: "w", who: "user", waitsFor: null, thread: "", at: NOW });
+  const before = p.commits();
+  await assert.rejects(heldAct(p, "queue", { id: "0001" }), /Hold all also holds 0001; Go all first; nothing changed/);
+  await assert.rejects(heldAct(p, "backlog", { id: "0001" }), /Hold all also holds 0001/);
+  assert.deepEqual([p.commits(), heldNow(p), statusOfBraid(p, "0001"), p.sends.length], [before, ["0001"], "Working", 0]);
+});
+
