@@ -11,7 +11,7 @@ Checked against main at 07ea5339 (2026-12-17). 296 leftovers were open at the st
 | 2026-11-24-lce1 | board | At phone width the copy chip's copied badge overlaps the project tag | fix 0170/D | copy chip's "copied" badge placement at phone width (web/src/App.tsx:412) [0.3h] |
 | 2026-11-24-lqkl | docs and comments | mergegate.ts names its decision D-merge-gate instead of D102 | fix 0170/F | src/commands/mergegate.ts:1 still says D-merge-gate, not D102 [0.1h] |
 | 2026-11-24-mtht | clean | A stale comment in braid clean says Done is read only on the local branch | fix 0170/F | src/commands/clean.ts comment on the Done read is stale [0.2h] |
-| 2026-11-24-ob08 | board | braid answer on a timed self wait says "waiting on braid self", and board.md's braid... | closed-fixed | src/commands/requests.ts:546 words a self wait as "timed wait"; docs/board.md:168 lists a timed wait among the stall conditions |
+| 2026-11-24-ob08 | docs and comments | braid answer on a timed self wait says "waiting on braid self", and board.md's braid... | fix 0170/F | the answer wording is fixed (src/commands/requests.ts:546); the docs half holds: docs/board.md:167 (braid with strands) still doesn't list a timed wait, only implies it by "no open request" (the code holds the stall off, src/board/model.ts:1144,1240) [0.1h] |
 | 2026-11-24-sojn | CLI and records | A stored To Do does not override a started event | closed-fixed | src/braids/lifecycle.ts:196: an edit to Planned records a `planned` move that overrides a started event (src/commands/edit.ts:84) |
 | 2026-11-24-vw65 | CLI and records | braid wait with ci: all and no check yet ends its exit-3 line in an empty "; " | propose-small | cosmetic: src/commands/wait.ts:213 can end in an empty "; " before any check appears [0.3h] |
 | 2026-11-25-01yh | tests | The requests multi-process lock test fails under machine load | closed-fixed | 7ca517f7 (0078/J, PR #332): lock tests hold under load |
@@ -22,7 +22,7 @@ Checked against main at 07ea5339 (2026-12-17). 296 leftovers were open at the st
 | 2026-11-25-7uiu | clean | braid clean leaves a subagent worker's item branch until the strand is named | fix 0170/B | clean skips a subagent worker's item branch until the strand is named (src/commands/clean.ts:778) [1h] |
 | 2026-11-25-8rjy | skills | Two wording gaps in the 0060/C skills | route 0092 | merged-first bullet and researcher skill description: skill text |
 | 2026-11-25-afbv | CLI and records | braid resume --limit: two small gaps after 0074/D | propose-small | resume --limit clear-only path and second half of its test [1h] |
-| 2026-11-25-as5q | docs and comments | Stale docs: docs/board.md (around line 192) still says requests live in .braid/. Since... | closed-fixed | docs/board.md:88 places the request record on the branch braid-requests, not under .braid/ |
+| 2026-11-25-as5q | docs and comments | Stale docs: docs/board.md (around line 192) still says requests live in .braid/. Since... | fix 0170/F | docs/board.md:371 still says requests are under .braid/ of the main checkout; they are on braid-requests (D96) [0.1h] |
 | 2026-11-25-b4ie | board | Need pushes still go out from every board on a repository | route 0094 | need pushes from every board on a repository: push delivery by code |
 | 2026-11-25-ewz4 | skills | Top-level workers started before 0060 can re-read the new worker skill | closed-obsolete | top-level workers from before 0060 are long gone |
 | 2026-11-25-fvs5 | CLI and records | Repo cache key is case-sensitive on Windows | propose-small | repo cache key case on Windows (src/braids/repo.ts:179); harmless, one extra git call [0.3h] |
@@ -129,7 +129,7 @@ Checked against main at 07ea5339 (2026-12-17). 296 leftovers were open at the st
 | 2026-12-04-rkre | metrics and trace | Trace collector misses a transcript rewritten to the same size | propose-small | trace collector misses a same-size rewrite [0.7h] |
 | 2026-12-04-t0dh | CLI and records | An older braid fails hard on a newer BRAID.md limits key | propose-small | older CLI fails hard on a newer BRAID.md limits key (src/braids/limits.ts:146) [0.7h] |
 | 2026-12-04-va3r | board | Size valve: does the signed-out thread list carry itemCount? | propose-small | signed-out thread list itemCount unchecked (docs/board.md "Long threads") [0.5h] |
-| 2026-12-04-x7st | CLI and records | Add braid usage --thread &lt;id> to read one thread's context | propose-small | add braid usage --thread &lt;id> [1h] |
+| 2026-12-04-x7st | CLI and records | Add braid usage --thread &lt;id> to read one thread's context | propose | adds a new CLI option (braid usage --thread), and the hand-off reference would have to use it: a new feature |
 | 2026-12-05-c562 | clean | braid clean could sweep finished plan-* and pm-* worktrees | route 0099 | sweep finished plan-*/pm-* worktrees: cleanup |
 | 2026-12-05-tk5q | metrics and trace | Unique key on trace limits snapshots | propose | no unique key on limits snapshots (needs a migration) |
 | 2026-12-05-yohh | metrics and trace | Tests for the board hooks that write trace events | propose-small | board trace-event hooks have no row tests; same as c5wd [1h] |
@@ -178,7 +178,7 @@ Checked against main at 07ea5339 (2026-12-17). 296 leftovers were open at the st
 | 2026-12-11-ol1a | board | Board unreadable stand-ins: two untested guards | propose-small | two untested guards on unreadable stand-ins [0.7h] |
 | 2026-12-11-pvku | CLI and records | 0153 live check: braid next &lt;n> returns a strand whose brief can't be read (start then... | propose-small | braid next returns a strand whose brief can't be read (reproduced) [0.7h] |
 | 2026-12-11-rdkt | CLI and records | Autonomy reader: a path in a subdirectory of autonomy/ reads one at a time | propose-small | autonomy reader reads a preset subfolder one at a time; unreachable [0.3h] |
-| 2026-12-11-s4j3 | tests | Tests for the batched tree reader's fallback paths | propose | fallback paths of the batched tree reader are untested |
+| 2026-12-11-s4j3 | tests | Tests for the batched tree reader's fallback paths | propose | fallback paths of the batched tree reader are untested; over an hour: each needs a test hook or a fake git, the function being internal |
 | 2026-12-11-vui4 | clean | 0154 live check: clean's dry run says 'would remove' a t3-create-locked folder that... | fix 0170/B | clean's dry run previews removal of a t3-create-locked folder --yes keeps [1h] |
 | 2026-12-11-vwss | clean | braid clean: cleanup-request race and unlock-path test gaps | fix 0170/B | cleanup request lost if it closes mid-run; unlock paths tested only on the item path [1h] |
 | 2026-12-11-w3no | CLI and records | 0153 live check: braid launch on an unreadable strand exits 5 with only 'unexpected... | fix 0170/C | same as qt6g: unreadable strand gives "unexpected failure" (reproduced) [counted with qt6g] |
@@ -308,15 +308,15 @@ Checked against main at 07ea5339 (2026-12-17). 296 leftovers were open at the st
 
 | verdict | rows |
 | --- | --- |
-| closed-fixed | 29 |
+| closed-fixed | 27 |
 | closed-obsolete | 7 |
 | fix 0170/B | 10 |
 | fix 0170/C | 16 |
 | fix 0170/D | 7 |
 | fix 0170/E | 13 |
-| fix 0170/F | 14 |
-| propose | 37 |
-| propose-small | 104 |
+| fix 0170/F | 16 |
+| propose | 38 |
+| propose-small | 103 |
 | route 0036 | 5 |
 | route 0092 | 14 |
 | route 0094 | 14 |
@@ -325,7 +325,7 @@ Checked against main at 07ea5339 (2026-12-17). 296 leftovers were open at the st
 | route 0099 | 5 |
 | total | 299 |
 
-By group: fix 60, propose-small 104, route 62, closed-fixed 29, closed-obsolete 7, propose 37.
+By group: fix 62, propose-small 103, route 62, closed-fixed 27, closed-obsolete 7, propose 38.
 
 ## Fix strands: rows and estimate
 
@@ -336,7 +336,7 @@ By group: fix 60, propose-small 104, route 62, closed-fixed 29, closed-obsolete 
 | D | 4 | 2.3 |
 | D PM-assigned | 3 | 5.5 |
 | E | 13 | 7.7 |
-| F | 14 | 3.4 |
+| F | 16 | 3.6 |
 
 D in all: 7 rows, 7.8 h (2.3 h of its own rows, 5.5 h for the three PM-assigned board items). No strand goes past about a day (8 h); B, C and D are close to it, so smaller real gaps with no owner that did not fit are marked `propose-small`. Nothing needs a split.
 
@@ -344,7 +344,7 @@ D in all: 7 rows, 7.8 h (2.3 h of its own rows, 5.5 h for the three PM-assigned 
 
 | area | rows | hours |
 | --- | --- | --- |
-| CLI and records | 36 | 24.0 |
+| CLI and records | 35 | 23.0 |
 | board | 23 | 17.6 |
 | tests | 19 | 13.9 |
 | metrics and trace | 13 | 9.7 |
@@ -353,4 +353,4 @@ D in all: 7 rows, 7.8 h (2.3 h of its own rows, 5.5 h for the three PM-assigned 
 | docs and comments | 1 | 1.0 |
 | other | 1 | 0.7 |
 | skills | 1 | 0.5 |
-| total | 104 | 73.9 |
+| total | 103 | 72.9 |

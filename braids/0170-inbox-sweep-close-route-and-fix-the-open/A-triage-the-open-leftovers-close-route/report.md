@@ -4,16 +4,16 @@
 
 | verdict | rows |
 | --- | --- |
-| closed-fixed | 29 |
+| closed-fixed | 27 |
 | closed-obsolete | 7 |
 | route 0098 / 0092 / 0094 / 0036 / 0099 / 0097 | 20 / 14 / 14 / 5 / 5 / 4 |
-| fix 0170/B / C / D / E / F | 10 / 16 / 7 / 13 / 14 |
-| propose-small | 104 |
-| propose | 37 |
+| fix 0170/B / C / D / E / F | 10 / 16 / 7 / 13 / 16 |
+| propose-small | 103 |
+| propose | 38 |
 
-Estimates: B 8.0 h, C 8.1 h, D 7.8 h (2.3 h own rows, 5.5 h for the three PM-assigned items), E 7.7 h, F 3.4 h. Each is about a day or less, so no split and no fast lane is needed.
+Estimates: B 8.0 h, C 8.1 h, D 7.8 h (2.3 h own rows, 5.5 h for the three PM-assigned items), E 7.7 h, F 3.6 h. Each is about a day or less, so no split and no fast lane is needed.
 
-`propose-small` is a real gap with no owner, about an hour or less, that is not in B to F: 104 rows, about 74 h (CLI and records 24 h, board 17.6 h, tests 13.9 h, metrics and trace 9.7 h, install 3.5 h, clean 3 h, the rest 2.2 h; table at the end of `triage.md`). Whether they become an extra strand or a second sweep is the PM's call. `propose` is what is too big, needs a format, skill or noticeable UI change or a user decision, a new feature, or nothing to fix yet.
+`propose-small` is a real gap with no owner, about an hour or less, that is not in B to F: 103 rows, about 73 h (CLI and records 23 h, board 17.6 h, tests 13.9 h, metrics and trace 9.7 h, install 3.5 h, clean 3 h, the rest 2.2 h; table at the end of `triage.md`). The PM's decision (tall-window-lqre, A): they stay open for a later sweep, plan row P74; x7st moved to `propose` afterwards as a new CLI option. `propose` is what is too big, needs a format, skill or noticeable UI change or a user decision, a new feature, or nothing to fix yet.
 
 Things the coordinator and PM should know:
 
@@ -32,9 +32,10 @@ no impact outside its own code
 ## Verified
 
 - One row per leftover: `braid inbox --leftovers --no-fetch | wc -l` gave 296 at the start; the check script gives `rows 299, ids unique 299` (296 plus the three added ids).
-- Every closed-fixed row names a commit or a file and line: the same script over `triage.md` prints `closed-fixed 29, without sha or path:line 0`.
+- Every closed-fixed row names a commit or a file and line: the same script over `triage.md` prints `closed-fixed 27, without sha or path:line 0`.
 - Each fix strand fits about a day: the per-strand table at the end of `triage.md`.
 - Cited lines: every `path:line` in the table was printed from a detached checkout of `origin/main` (07ea5339) and read; files changed by 0171 and 0172 were searched again there.
+- Closed-fixed rows whose entry names a docs file: only ob08 and as5q, both now `fix 0170/F` after reading the named text on `origin/main` (docs/board.md:167 and :371).
 - Reproduced in a throwaway repository with the CLI built from the braid branch: an unreadable strand makes `braid launch` print `error: unexpected failure` (w3no, qt6g); `braid next` still returns that strand (pvku); `braid list --open` shows it as Planned (im93); `braid launch --help` is rejected (k3fv, iyeu); `braid log --file -` keeps both paragraphs (ykjg); a delegated-task thread's log is named `log-<date>-command3.md` (hb6t).
 - `braid check --changed braid/0170-inbox-sweep-close-route-and-fix-the-open`: `braids OK: 164 braids, 308 strands` (one warning about the free preset, not from this change). No product code changed, so no gate.
 
