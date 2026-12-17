@@ -1,0 +1,23 @@
+{
+  "code": "q-wt5s",
+  "item": "0175",
+  "kind": "review",
+  "text": "review PR #615 at b3ba4b6",
+  "context": "Project braid (the braid CLI and skills). Item 0175, a fast-lane story: braid accept refused in projects with many T3 threads because its T3 read (thread list plus a thread show for every running thread and record of the project) passed its 60 s limit. The PR makes accept read only the threads and records of its own item, retries the read once, and names the read time and the part that didn't finish when it still refuses. braid status, braid clean and the board read T3 as before. Checked: an independent review found nothing blocking (deep, shared read); 5 new tests pass and fail without the change; the worker gate passed 1440 of 1440; CI is green on Ubuntu and Windows at the head. Not checked live in the larger project that reported the problem. The merge into main is the user's; it unblocks accept in that project.",
+  "words": "curly piano",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ac75344a3-dd42-4a61-98ff-c6282bd1e671%3Adelegate-task%3A1d41e134-af03-475f-a3db-a796bc0ac558",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:615",
+  "pr": 615,
+  "head": "b3ba4b644163e996157d0140f28f3de15f96aa8d",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T14:43:17.935Z",
+      "by": "coordinator"
+    }
+  ]
+}
