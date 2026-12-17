@@ -1,0 +1,11 @@
+{
+  "id": "0170/C",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-17T10:41:55.493Z",
+      "thread": "mcp:acfaf253-5d6c-4315-b870-347e43a61f3b",
+      "branch": "braid/0170/C-cli-and-records-leftovers"
+    }
+  ]
+}
