@@ -170,7 +170,9 @@ export function reasonLine(text: string): string {
 
 /** The warning for an entry that stays on the local branch: why, then where it is and how it gets pushed. */
 function localOnly(b: BranchSpec, why: string): string {
-  return `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (or push it by hand: git push ${REMOTE} ${b.branch})`;
+  // With no remote at all a push by hand fails too: the remote comes first.
+  const push = why.includes(`no remote ${REMOTE}`) ? `add the remote first: git remote add ${REMOTE} <url>` : `or push it by hand: git push ${REMOTE} ${b.branch}`;
+  return `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (${push})`;
 }
 
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
