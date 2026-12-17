@@ -990,7 +990,7 @@ function ProgrammeResumeButton({ slug, resume }: { slug: string; resume: Program
   );
 }
 
-/** Open thread where the item has a thread, Coordinator on a braid with a coordinator thread; Start on a To Do braid; Merge on In Review items. */
+/** Open thread where the item has a thread, Coordinator on a braid with a coordinator thread; Start on a To Do braid; Merge where a handed-over PR waits for one. */
 function Actions({ id, lane, thread, threadRole = null, coordinator = null, merge, start = null, startLabel, onLaunched }: { id: string; lane: Lane; thread: string | null; threadRole?: ThreadRole | null; coordinator?: string | null; merge: MergeInfo | null; start?: StartInfo | null; startLabel?: string; onLaunched?: (l: Launched) => void }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 max-md:gap-2">

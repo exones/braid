@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { git, repo } from "./support/start-fixtures.ts";
 
-// `braid log`: a lone `-` reads stdin; `--commit` commits the log file alone and pushes.
+// `braid log`: a lone `-` reads stdin; `--commit` commits the new entry's log file with the thread's other staged log files, and pushes.
 
 const logs = fileURLToPath(new URL("../dist/commands/logs.js", import.meta.url));
 const THREAD = "5d80964a-aaaa-bbbb";

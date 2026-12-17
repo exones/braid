@@ -324,7 +324,7 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
       context: "Sample import needs three pieces, in order:\n\n- **A** the parser\n- **B** the mapper\n- **C** the report page\n\nAbout 900 lines in 14 files. Nothing runs until you answer.",
       options: ["Approve the plan as it is", "Approve, but drop strand C (the report page)", "Don't start yet: I want to read the plan"],
     }),
-    // A question the PM answers first: the card keeps its lane and shows the teal "The PM is handling" line, with 🧭.
+    // A strand's question the PM answers first: its strand row keeps its lane and shows the teal "The PM is handling" line, with 🧭; the braid card only counts it in its chip.
     request("0009/A", "question", "Should the report totals include refunds?", 3, { to: "pm", pm: "demo-pm-1" }),
   ];
   // 0004/B has three open requests: the question above, this one and the PM's.

@@ -1,4 +1,4 @@
-// The merge gate (decision D-merge-gate, 0073/B): one command named by BRAID.md `merge-gate:` that
+// The merge gate (decision D102, 0073/B): one command named by BRAID.md `merge-gate:` that
 // `braid accept --merge` runs before the merges it makes. Its exit code is the whole contract.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
