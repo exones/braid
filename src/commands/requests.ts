@@ -17,10 +17,11 @@ import { mainCheckout, runT3, showThread, type T3Runner } from "../board/t3.js";
 import { normPath } from "../braids/worktrees.js";
 import { clock } from "../board/pause.js";
 import { actWord } from "../board/record.js";
+import { readPlansSync } from "../board/plans.js";
 import { braidDoneOn, followerOf } from "../board/wake.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
-import { checksProblem, view } from "./done.js";
+import { checksProblem, checksRefusal, view } from "./done.js";
 import { find, parse, readText, str } from "./edit.js";
 import { mainBranch } from "./start.js";
 import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js";
@@ -275,7 +276,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   const notes: string[] = [];
   const checks = checksProblem(ciChecks(root), pr, { root, run, notes }, ciAll(root));
   if (checks !== null) {
-    fail(checks.why);
+    fail(checksRefusal(checks.why));
   }
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, context, ...route });
@@ -354,6 +355,9 @@ function optionsFlag(values: Parameters<typeof str>[0]): string[] | undefined {
   return given;
 }
 
+/** The PM thread `thread:` of programme `slug`'s plan; null without a slug, a plan or the line. */
+const planThread = (root: string, slug: string | null): string | null => (slug === null ? null : (readPlansSync(root).find((p) => p.slug === slug)?.plan?.thread ?? null));
+
 export function askCommand(root: string, args: readonly string[], opts: RequestOptions = {}): string {
   const { positionals, values } = parse("braid ask", args, { kind: { type: "string" }, key: { type: "string" }, thread: { type: "string" }, file: { type: "string" }, to: { type: "string" }, by: { type: "string" }, "done-when": { type: "string" }, context: { type: "string" }, "context-file": { type: "string" }, option: { type: "string", multiple: true } });
   const given = str(values, "kind") ?? "question";
@@ -391,7 +395,8 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   }
   const route = by === "pm" ? {} : self ? { to: "self" } : addressee(root, values, id);
   // The asking thread: --thread, else the host's; a PM request about a braid takes its brief's PM-run line before the host's.
-  const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts)) : (thread ?? hostThread(opts));
+  // A programme request from a plain terminal takes the PM its plan names, or nobody would ever be woken.
+  const asking = by === "pm" ? (thread ?? (slug === null ? pmOfBraid(root, id) : null) ?? hostThread(opts) ?? planThread(root, slug)) : (thread ?? hostThread(opts));
   // Only a real wait (`--to <number>`, `--to self`) needs none: a `--done-when braid:` request without `--to` still asks someone.
   if (context === undefined && !isWait(route)) {
     throw new UsageError(needsContext("braid ask"));
@@ -730,7 +735,16 @@ export function answerCommand(root: string, _cwd: string, args: readonly string[
 /** The ending `braid answer` records: a lone letter of a stored option (`A`, any case) records that option's text, read from the record inside the write. */
 const answerEnding =
   (who: "user" | "pm" | "coordinator" | undefined, text: string | undefined, reason: string | undefined) =>
-  (r: Request): Ending => ({ state: "answered", who: who ?? (r.to === "pm" && r.forwarded === undefined ? "pm" : "user"), ...(text === undefined ? {} : { text: optionAnswer(r, text) }), ...(reason === undefined ? {} : { reason }) });
+  (r: Request): Ending => {
+    // A lone letter that names none of the stored options is a slip, not an answer: refused inside the write.
+    const letter = /^\s*([a-z])\s*[.)]?\s*$/i.exec(text ?? "")?.[1];
+    const options = r.options ?? [];
+    if (letter !== undefined && options.length > 0 && optionAnswer(r, text ?? "") === text) {
+      const has = OPTION_LETTERS.slice(0, options.length).join(", ");
+      throw new UsageError(`${handleOf(r)} (${r.id}) has no option ${letter.toUpperCase()} (it has ${has}): give one of them, or the answer in words; nothing changed`);
+    }
+    return { state: "answered", who: who ?? (r.to === "pm" && r.forwarded === undefined ? "pm" : "user"), ...(text === undefined ? {} : { text: optionAnswer(r, text) }), ...(reason === undefined ? {} : { reason }) };
+  };
 
 /** An ending that also records who is still to hear it. */
 const telling =

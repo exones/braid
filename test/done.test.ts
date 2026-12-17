@@ -144,7 +144,7 @@ test("a story accepted without --review says the coordinator reviewed it, and th
   writeFileSync(logFile, "0002 ok.\n");
   await assert.rejects(acceptCommand(w.root, ["0002", "--head", head, "--log", logFile, "--thread", "mcp:launch:abcdef0123"], w.opts), /--log is for a strand/);
   await acceptCommand(w.root, ["0002", "--head", head, "--thread", "mcp:launch:abcdef0123"], w.opts);
-  assert.deepEqual(w.comments, [`6: Accepted: 0002 at ${head.slice(0, 7)}; review: reviewed by the coordinator; coordinator thread mcp:launch:abcdef0123.`]);
+  assert.deepEqual(w.comments, [`6: Accepted: 0002 at ${head.slice(0, 7)}; review: reviewed by the coordinator on u/6; coordinator thread mcp:launch:abcdef0123.`]);
   assert.equal(w.headOf("braid/0002-story"), head);
 });
 

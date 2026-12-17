@@ -94,33 +94,37 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   assert.deepEqual(watch.calls, [], `synchronous processes ran: ${JSON.stringify(watch.calls)}`);
 });
 
-test("/api/session answers within a second while a read's git calls take seconds", async () => {
+test("/api/session answers while a read's git call has not returned", async () => {
   const w = world();
   const web = join(scratch, "web-slow");
   mkdirSync(web, { recursive: true });
   writeFileSync(join(web, "index.html"), "<p>board</p>");
   const src = board.repoSources(w.root, w.opts.gh, w.opts.t3);
-  // The first read is quick; the later ones run with a git that takes 700 ms per call.
   const started = await board.startBoardWith(src, web, 300);
   after(() => started.close());
-  const get = () => fetch(`${started.url}api/session`, { headers: { "x-braid-token": started.token } });
+  // A generous limit that only stops a hung request: no timing decides the result, so load can't.
+  const get = () => fetch(`${started.url}api/session`, { headers: { "x-braid-token": started.token }, signal: AbortSignal.timeout(120_000) });
   assert.equal((await get()).status, 204);
-  let reads = 0;
+  // From here every git call of a later read waits until the test lets go: a session request that waited on git would never answer.
+  let release = (): void => undefined;
+  const held = new Promise<void>((done) => (release = done));
+  let waiting = 0;
   gitio.delayGit(async () => {
-    reads++;
-    await new Promise((done) => setTimeout(done, 700));
+    waiting++;
+    await held;
   });
   after(() => gitio.delayGit(undefined));
-  const times: number[] = [];
-  const until = Date.now() + 4000;
-  while (Date.now() < until) {
-    const began = performance.now();
-    assert.equal((await get()).status, 204);
-    times.push(performance.now() - began);
-    await new Promise((done) => setTimeout(done, 100));
+  try {
+    for (const until = Date.now() + 120_000; waiting === 0 && Date.now() < until; ) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    assert.ok(waiting > 0, "a read is waiting on git");
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await get()).status, 204);
+    }
+  } finally {
+    release();
   }
-  assert.ok(reads >= 3, `a read ran slow git meanwhile (${reads} calls)`);
-  assert.ok(Math.max(...times) < 1000, `slowest /api/session ${Math.round(Math.max(...times))} ms during the read`);
 });
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));

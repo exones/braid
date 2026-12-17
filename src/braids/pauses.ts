@@ -69,7 +69,7 @@ export interface Replies {
  * kept while a send fails, so the acting board retries it at each refresh until it is delivered.
  */
 export interface Resuming {
-  /** Why: `timer` (the resume time came), `early` (a fresh reading is under the threshold), `gone` (the window no longer applies), `now` (the user's button), `cli`. */
+  /** Why: `timer` (the resume time came), `early` (a fresh reading shows the window's share left back above the threshold), `gone` (the window no longer applies), `now` (the user's button), `cli`. */
   readonly why: string;
   /** When the resume began (ISO). */
   readonly at: string;

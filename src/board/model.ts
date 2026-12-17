@@ -10,6 +10,7 @@ import { actOf, age, askerOf, BRAID_TO, handleOf, isQueued, isT3Request, isTimed
 import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView } from "./record.js";
 import type { Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
+import { planStillHolds } from "../braids/holds.js";
 import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, type HeldMark, type PauseView } from "./pause.js";
 import { isStale } from "../braids/stale.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
@@ -1226,7 +1227,10 @@ export function toCard(braid: Braid, gh: Github, t3: T3 = NO_T3, signals: Signal
     coordinator: coordinatorOf(braid.number, t3, ctx, lane),
     ...doneLinkOf(braid.number, t3, lane),
     doneAt: lane === "Done" ? (doneAtOf(braid, pr, sig, self.status) ?? strands.map((s) => s.doneAt).filter((d) => d !== null).sort().pop() ?? null) : null,
-    pause: paused === null || lane === "Done" ? null : pauseView(paused, sig.now),
+    pause: paused === null || lane === "Done" ? null : {
+      ...pauseView(paused, sig.now),
+      ...(planStillHolds(braid.number, [...(sig.pauses?.values() ?? [])], sig.plans ?? [], sig.now, sig.released) ? { planStays: true as const } : {}),
+    },
     pm,
     pmAsk: pmNeed ?? ((s) => (s?.pmAsk == null ? null : { ...s.pmAsk, who: s.id }))(strands.find((x) => x.pmAsk !== null)),
     asks,

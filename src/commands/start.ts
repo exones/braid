@@ -213,7 +213,8 @@ export function startBranch(root: string, w: World, t: { branch: string; why: st
     return { branch: name, commit, base: baseName, note: has ? " (already started)" : " (existing)", warnings };
   }
   if (t.why !== null && !force) {
-    throw new UsageError(`${id} is not ready: ${t.why} (--force starts it anyway)`);
+    // `braid launch` reaches this too and has no --force, so the hint names the command that does.
+    throw new UsageError(`${id} is not ready: ${t.why} (braid start ${id} --no-worktree --force starts it anyway)`);
   }
   const commit = must(root, ["rev-parse", "--verify", `${base}^{commit}`], `can't read ${base}`);
   must(root, ["push", REMOTE, `${commit}:refs/heads/${t.branch}`], `can't push ${t.branch} to ${REMOTE}; nothing was created`);

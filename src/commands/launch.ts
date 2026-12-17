@@ -149,7 +149,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
       throw new UsageError(`--pr needs a PR number or a PR URL (https://github.com/<owner>/<repo>/pull/<n>); got: ${raw}`);
     }
     const pr = view(opts.gh ?? runGh, root, ref.number, ref.repo);
-    requireItemPr(ref, pr, id, await itemBranch(root, id, opts.src));
+    requireItemPr(ref, pr, id, await itemBranch(root, id, "launch", opts.src));
     task = [
       `You are the braid reviewer for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
       `PR: ${pr.url}, head ${pr.headRefOid.slice(0, 8)}.${str(values, "focus") === undefined ? "" : ` Focus: ${str(values, "focus")}.`}`,
@@ -166,8 +166,9 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     ].join("\n");
   }
 
-  // An item that measures or compares (its own `experiment` label) has its worker and reviewer load braid-experimenter too.
-  if (role !== "research" && item.brief.labels.includes("experiment")) {
+  // An item that measures or compares (its own `experiment` label, or a strand's braid's) has its worker and reviewer load braid-experimenter too.
+  const braidLabels = loadKnownBraids(root, number).find((b) => b.number === number)?.brief.labels ?? [];
+  if (role !== "research" && [...item.brief.labels, ...braidLabels].includes("experiment")) {
     task += "\nAlso use the braid-experimenter skill (sibling folder): this item measures or compares.";
   }
 
