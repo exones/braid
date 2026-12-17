@@ -88,7 +88,7 @@ rows:
   - P75 | 0173 | Programme autonomy, switched from the board | done
   - P76 | 0174 | A braid's lane reads right: Done is Done | running
   - P77 | - | Spike: T3's new wake features against braid's own | backlog
-  - P78 | - | Codex's new default model and shared allowance | backlog
+  - P78 | 0176 | Codex's new default model and shared allowance | planned
   - P79 | - | The real context size for Claude threads | backlog
   - P80 | - | Metrics: how many braids to run at once | backlog
 queue:
@@ -944,3 +944,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0170/F (docs, 16 rows ~3.6 h) folded into 0170/E and dropped (0f5a3ba0); cruc/k4ho closings logged (f18ab09f). Clean T3 timeout in a sprinter sub-thread -> idea 470r (P74).
 - 2026-12-17: the user chose plan ahead (when the line is empty, plan backlog rows; nothing starts until the user queues). Planning coordinators launched for P78 (mcp:efcbb7ff-f913-41c4-870b-0e69cdb39ee4) and P79 (mcp:c158e51a-50f9-45ff-88e1-e70445660e10), with the project-default autonomy and the short PM-run line (0173). P74 is planned after 0170 finishes (its triage overlaps); P77 after T3 0.1.17 is stable.
 - 2026-12-17: the user changed to full stop: once 0170, 0174 and the two planning coordinators already launched (P78, P79) finish, the PM plans and starts nothing more until the user queues or says so; the board's idle nudges get no new planning.
+- 2026-12-17: P78 · 0176 plan approved by the PM (fresh-acorn-ml4s): one story, tier M; checks Codex limits against Codex's own report, reads every window kind as its own (fixes Cursor monthly windows read as session), proposes the Codex pin in the report; BRAID.md unchanged. Stays Planned (full stop).
