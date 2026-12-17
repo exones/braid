@@ -34,6 +34,8 @@ export class CheckPool {
     private readonly root: string,
     private readonly size: number = POOL_SIZE,
     private readonly done: (path: string, why: string | null) => void = () => undefined,
+    /** The worker's module; a test hands in one that fails. */
+    private readonly script: URL = new URL("./worktree-checks-worker.js", import.meta.url),
   ) {}
 
   /** Has the worktree at `path` checked (once; a path asked again is ignored). */
@@ -56,7 +58,7 @@ export class CheckPool {
     while (this.queue.length > 0 && this.workers.filter((w) => !w.dead).length < this.size) {
       let worker: Worker;
       try {
-        worker = new Worker(new URL("./worktree-checks-worker.js", import.meta.url));
+        worker = new Worker(this.script);
       } catch {
         break;
       }

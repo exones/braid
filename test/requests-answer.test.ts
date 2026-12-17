@@ -140,7 +140,7 @@ test("ask --to a braid number and --done-when: stored, shown; a pr: condition is
   assert.throws(() => R.askCommand(w.root, ["--context", "Why.", "0001", "x", "--done-when", "soon"]), /--done-when is answered, pr:<n>, braid:<number> or time:<iso>/);
   const listed = R.requestsCommand(w.root, [], { gh: w.opts.gh });
   assert.match(listed, /0001  question  \d+[mhd]  blocks 0001\/A · decide  done when pr:5  Wait for strand A's PR/);
-  assert.match(listed, /0001\/A  question  \d+[mhd]  (blocks [^·]+ · )?waits for 0002  to braid 0002  done when braid:0002  Does 0002/);
+  assert.match(listed, /0001\/A  question  \d+[mhd]  blocks 0001\/A · waits for 0002  to braid 0002  done when braid:0002  Does 0002/);
   // Not the user's: the board neither shows it as theirs nor pushes it.
   const sig = readSignals(w.root, { status: { state: "unavailable", reason: "test" }, prs: new Map() });
   assert.deepEqual([sig.requests.has("0001/A"), sig.requests.has("0001")], [false, true]);
