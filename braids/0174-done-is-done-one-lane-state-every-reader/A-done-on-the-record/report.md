@@ -4,15 +4,20 @@
 
 - **A `done` event** in `lifecycle/<item>.json` on `braid-requests` (`pr`, `merge` (the merge commit when it was read, else null), `thread`). `statusOf` reads Done from it first, unless a later `backlog`, `planned` or `dropped` follows (`doneOn`). An item merged before this change has no `done` and still reads Done from its merged PR. An older CLI skips the new kind (`eventOf`) and reads the PR, as before.
 - **`countedMerge`**: the merged PR that makes an item Done (a strand's or story's own; a braid's only under `goalMerged`, so an early PR from the braid branch doesn't count). Every writer checks it.
-- **`recordDone` / `recordDoneAsync`**: one call that checks and writes under the record's lock. It writes nothing when the record already carries Done.
+- **`recordDone` / `recordDoneAsync`**: one call that checks and writes under the record's lock. It writes nothing when the record already carries Done, or when a move stands against it (`doneBlocked`: the last move is `dropped` or `backlog`, or `planned` after a `done`). A drop wins even over a merged PR (D0162.1), so a writer never undoes it. The board and clean check it before writing, and `recordDone` again under the lock.
 - **Writers:**
   - `braid accept` records `done` after a merge it makes (a strand, `--merge` of a story or final PR), and when it finds the PR already merged.
   - `braid clean <id> --yes` records it for its merged items. The dry run writes nothing.
   - `braid clean --yes` over every braid, and the acting board's new step after each read (`src/board/record-done.ts`, the first of the wake steps), record it only for merges of the last 14 days, the board at most 5 a refresh. The derivation still writes nothing (D106).
-  - `braid edit <id> --status Done` needs the counted merge, else it refuses and names `braid drop <id> --why`.
-- **`braid edit --status` away from the item's own branch.** This applies when the item has a braid or strand branch, local or on origin, and HEAD isn't on it. The move is only recorded (Backlog, Planned, Done) and the working tree is left alone. Dropped names `braid drop --why`, Working names the branch, and other fields given with it are refused. On its own branch, and for an item with no branch yet, it writes the brief as before.
-- **`braid check --plan`** reads each braid as `braid status` does (`live()` over `loadKnownBraids`, new `liveStatuses`). It notes a row that says `dropped` while its braid isn't Dropped (or is Done).
-- **`braid check`** warns about a brief stored Done that has no `done` on the record when its PR is open, was closed without merging, or wasn't found for an item the record saw start. GitHub is read only when such a brief exists (`livePrs`, the read commands' short cache).
+  - `braid edit <id> --status Done` needs the counted merge, else it refuses and names `braid drop <id> --why`. Over a drop or backlog move it refuses and names the undo, as before (D0162.1). It may lift a Done item moved back to Planned.
+- A `done` reads Done over everything that comes later except a move: an open follow-up PR, a later `started`, or a strand added to a Done braid don't lift it. Only `braid edit <id> --status Planned` (or a drop or backlog) does. This is said in D0174.1 and the format doc.
+- **`braid edit --status` away from the branch the brief lives on.** That branch is:
+  - the item's own branch: its braid or strand branch, local or on origin, or the one its `started` event names, also once the branch was deleted after the merge;
+  - else, for a strand not started, its braid's branch.
+
+  When HEAD isn't on it, the move is only recorded (Backlog, Planned, Done) and the working tree is left alone. Dropped names `braid drop --why`, Working names the branch, and other fields given with it are refused. A `plan/` checkout still writes an unstarted strand, as planning does. On the brief's branch, and for a braid with no branch yet, it writes the brief as before.
+- **`braid check --plan`** reads each braid from the record and its stored status, wherever it lives (`recordStatuses` over `loadKnownBraids`). It reads no GitHub: `braid check` stays offline, as CI runs it on every braids-only PR, and the process budget and cache guard pin that. A row that says done for a braid the record doesn't carry as Done isn't judged (it may be Done by a merged PR). It notes a row that says `dropped` while its braid isn't Dropped (or is Done).
+- **`braid check`** warns about a brief stored Done of an item the record saw start that has no `done` on the record. It names `braid edit <id> --status Done` (if its PR merged) and `braid drop <id> --why`. It is offline too.
 
 ## Why
 
@@ -20,25 +25,31 @@ Braids stayed Working after their merge. Done existed only where a reader also f
 
 ## Validation
 
-- New `test/done-record.test.ts` (12 tests, scratch repositories with a bare origin, GitHub faked). It covers:
+- New `test/done-record.test.ts` (16 tests, scratch repositories with a bare origin, GitHub faked). It covers:
   - `statusOf` for a `done` event, a later move after it, and an old merged PR;
   - `countedMerge` for an early braid PR;
   - `recordDone` writing once;
-  - `braid clean --yes` against its dry run;
-  - the board's step (an early PR, a 30-day-old merge, GitHub not read, a second read);
-  - `braid edit --status Done` in a main checkout (clean `git status --porcelain`) and its refusals;
-  - off-branch Backlog, Planned, Working, Dropped and other fields, then the same on the item's own branch;
+  - `braid clean --yes` against its dry run, and no Done over a later drop or backlog;
+  - the board's step (an early PR, a 30-day-old merge, GitHub not read, a second read, a drop after the merge, a backlog before it);
+  - `doneBlocked`;
+  - `braid edit --status Done` in a main checkout (clean `git status --porcelain`), also for a merged story whose branch is deleted, and its refusals (no merged PR, over a drop or backlog);
+  - off-branch Backlog, Planned, Working, Dropped and other fields; an unstarted strand from main (recorded) and from a `plan/` checkout (written); the same on the item's own branch;
   - `braid check --plan` against the stored-status bad case;
   - the `braid check` warning.
 - Changed tests:
   - `done.test.ts` and `done-merge.test.ts` now pin the `done` event after an accept merge.
   - `accepted-prs.test.ts`: two tests build the older shape (an `accepted` event alone). A new test pins a merged strand reading Done with GitHub down.
   - `clean-request.test.ts` leaves out the new "recorded … Done" line from its count.
-- Known bad case: with the `done` rule taken out of `statusOf`, 5 of the 12 new tests fail (log, `Measured:`).
+- Known bad cases, each re-run against a broken build:
+  - with the `done` rule taken out of `statusOf`, 5 of the first 12 new tests fail;
+  - with `doneBlocked` always false, 3 fail;
+  - with the old branch rule in `braid edit`, 2 fail (log, `Measured:` and `Fixed:`).
 - Gate: `npm run verify -- -Tests <31 files>`, exit 0, 366 tests passed, 0 failed, 19 min. After the last change (the 14-day window for the bulk writers), it ran again on the 15 files that change reaches (done-record, lifecycle, the clean tests, the board tests, accepted-prs, done, done-merge): exit 0, 202 passed, 0 failed, 11 min.
   - Picker: the suggestion was every test (`src/cli.ts`, a shared file, changed), so I picked the set myself.
   - Picked: the lifecycle and status tests (lifecycle, stored-statuses, coordinate, unreadable-other-items, accepted-prs), accept (done, done-merge), edit, trace-events, the clean tests reaching the merged loop (clean-item, clean-sweep, clean-request, clean-guards, start-clean), the plan check (plan-queue, programmes, programme-close, line, check-changed), cli and evidence (help and `braid check`), holds, and the board tests whose acting board runs the new step (board, board-steer, board-wake, board-wake-delivery, board-merge, board-async, board-snapshot, queue-take-wake).
   - Left out: the rest, which reach none of the changed functions; CI runs the full suite.
+- Round 2 (CI red, review blocking at 6d59b0a7): the gate on the touched tests plus the two guards CI failed. That set was github-cache, process-budget, done-record, done, done-merge, accepted-prs, clean-item, clean-request, edit, plan-queue, programmes, programme-close, line, check-changed, cli, evidence, board, board-steer, board-wake, lifecycle and stored-statuses: exit 0, 296 passed, 0 failed, 6 min.
+  - An earlier run of a smaller set failed once on process-budget's "a second `braid requests` within 30 s asks origin for nothing". That test took 83 s under the parallel gate, so its 30 s window ran out; it passed in the run above. I count it as a timing flake, not this change.
 
 ## Docs
 
@@ -54,6 +65,14 @@ Braids stayed Working after their merge. Done existed only where a reader also f
 ## Open
 
 - CI on the braid branch runs the full suite on this PR.
+- Review at 6d59b0a7 (https://github.com/exones/braid/pull/619#issuecomment-7816518905):
+  - blocking 1 (done over a drop or backlog): fixed, see What changed;
+  - blocking 2 (edit still writing main for a deleted branch or an unstarted strand): fixed;
+  - blocking 3 (CI's process-budget and github-cache guards): fixed. `braid check` and `check --plan` read the record only, and check's warning judges only started items stored Done with no `done`.
+- The review's suggestions:
+  - "done wins over everything": said in D0174.1 and the format doc; only a move lifts it.
+  - "an older CLI's rewrite drops `done`": noted under Impact (upgrade).
+  - "`countedMerge` in `doneNotCarried`": moot now that check is offline.
 - For later items:
   - Skill sentences stay true: they already say "Done (its PR merged)" and "a status changes only through a command".
   - The braid skill's planning step says `braid edit <number> --status Working` "in the commit that starts it" on the braid branch, which still works (its own branch).
@@ -68,7 +87,7 @@ Braids stayed Working after their merge. Done existed only where a reader also f
   - the record branch `braid-requests`: a new event kind. Search: `rg "statusOf\(|withStatuses\(|braidStatuses\(|recordEvent"` in `src/`; the hits are the board model, inputs and wake, the list/requests/edit/check/moves commands, accept and start.
 - data:
   - `lifecycle/<item>.json` on `braid-requests` gains `done` events, written by accept, clean --yes, the board and edit;
-  - `events` still only grows and merges as before (`mergeLifecycle`).
+  - `events` grows and merges as before (`mergeLifecycle`). An older CLI that appends an event to an item rewrites its file without the `done` it can't parse. Readers then fall back to the merged PR, so the item still reads Done while its PR is in the listing.
 - upgrade:
   - Older CLIs in other projects skip `done` (`eventOf`) and read Done from the merged PR as before.
   - Items merged before this change have no `done` and still read Done from their PR.
@@ -81,11 +100,12 @@ Braids stayed Working after their merge. Done existed only where a reader also f
 - Each writer records Done:
   - accept: `done.test.ts` "a story accepted before but not merged…" (events `accepted`, `done`), and `done-merge.test.ts` (record log `done` then `accepted`);
   - clean `--yes`, the board step, and `edit --status Done`: `test/done-record.test.ts`.
-- `braid edit --status` in a main checkout leaves `git status --porcelain` empty: `test/done-record.test.ts`.
-- `check --plan` reads the live status and notes a dropped row: `test/done-record.test.ts`, with the stored-status bad case.
-- The `braid check` warning: `test/done-record.test.ts`. No false warning on this repository: log `Decided:` (2026-12-17), `node dist/cli.js check`.
-- The tests fail on the old rule: log `Measured:` (2026-12-17), 5 of 12 fail with the rule removed.
-- Gate: `npm run verify -- -Tests <31 files>`, exit 0, `ℹ tests 366`, `ℹ pass 366`, `ℹ fail 0`, duration 1071 s. After the last change, on its 15 files: exit 0, `ℹ tests 202`, `ℹ pass 202`, `ℹ fail 0`, duration 656 s.
+- `braid edit --status` in a main checkout leaves `git status --porcelain` empty: `test/done-record.test.ts`, also for a merged story whose branch is deleted and an unstarted strand of a braid on its braid branch.
+- No writer records `done` over a later drop or backlog move: `test/done-record.test.ts` (clean, the board step, `recordDone` itself, edit's refusal).
+- `check --plan` reads the record offline and notes a dropped row: `test/done-record.test.ts`, with the stored-status bad case. No gh process or cache read in `braid check`: `test/process-budget.test.ts` and `test/github-cache.test.ts` in the gate.
+- The `braid check` warning: `test/done-record.test.ts`. On this repository it names one item, 0084/F, whose PR #388 merged and whose brief says Done with no `done` on the record: log `Measured:` (2026-12-17).
+- The tests fail on the old rules: log `Measured:` and `Fixed:` (2026-12-17): 5 fail without the `done` rule, 3 without `doneBlocked`, 2 with the old branch rule in edit.
+- Gate: `npm run verify -- -Tests <31 files>`, exit 0, `ℹ tests 366`, `ℹ pass 366`, `ℹ fail 0`, duration 1071 s. After the last change, on its 15 files: exit 0, `ℹ tests 202`, `ℹ pass 202`, `ℹ fail 0`, duration 656 s. Round 2, 21 files with both guards: exit 0, `ℹ tests 296`, `ℹ pass 296`, `ℹ fail 0`, duration 330 s.
 
 ## Assumed or not checked
 

@@ -25,3 +25,19 @@ Found: two tests in test/accepted-prs.test.ts built their world with `braid acce
 ## 2026-12-17 18:00Z
 
 Decided: the bulk writers (the board's step, `braid clean --yes` over every braid) record `done` only for merges of the last 14 days, the board at most 5 a refresh; `braid clean <id> --yes`, accept and edit record whatever the age. Found while writing the Impact: without it an upgraded board would write one commit and push per item ever merged in its PR listing (hundreds here) on its first refresh, while those items read Done from their PR anyway. Reversible: `DONE_RECENT_MS` and `DONE_WRITES_PER_REFRESH`.
+
+## 2026-12-17 18:27Z
+
+Fixed: CI (ubuntu) failed two guards at 6d59b0a7. `braid check` started a gh process (process budget 0) and src/cli.ts asked for a GitHub cache age (only the four read commands may). Cause: `check --plan` went through `live()` and the stored-Done warning read the PR listing. `braid check` must stay offline: CI runs it on every braids-only PR. Fix: `check --plan` reads `recordStatuses` (the record and the stored status, no PRs) and doesn't judge a row that says done for a braid the record doesn't carry as Done. The warning now judges only a started item stored Done with no `done` event, and names `braid edit <id> --status Done` and `braid drop --why`.
+
+## 2026-12-17 18:28Z
+
+Measured: the offline `braid check` on this repository names one item, 0084/F: its PR #388 merged (gh pr list), its brief says Done, and its record has a `started` event but no `done`. A true case: `braid edit 0084/F --status Done` would record it. The warning doesn't fail the check.
+
+## 2026-12-17 18:52Z
+
+Fixed: review at 6d59b0a7, blocking 1. The `done` writers wrote over a later drop or backlog move, and that newer `done` then won, so the next board refresh undid the user's drop. `doneBlocked` (last move `dropped` or `backlog`, or `planned` after a `done`) now stops the board step and `braid clean --yes` before they write, and `recordDone` again under the lock. `braid edit --status Done` is refused over a drop or backlog move, naming the undo (D0162.1 holds again); it may still lift a Done item moved back to Planned. Checked: with `doneBlocked` always false, 3 of the new tests fail.
+
+## 2026-12-17 18:52Z
+
+Fixed: review at 6d59b0a7, blocking 2. `braid edit --status` still wrote the main checkout for a merged story whose branch was deleted, and for an unstarted strand of a braid that lives on its braid branch. The brief's home is now the item's own branch, also the one its `started` event names after a deletion, else for a strand its braid's branch. A `plan/` checkout still writes an unstarted strand, as planning does. Decided: that `plan/` exception keeps the planning flow (the reviewer agreed it covers braid-branch and plan checkouts, not main). Checked: with the old rule, 2 of the new tests fail.
