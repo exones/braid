@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-17T17:04:09.683Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T17:06:06.149Z",
+      "by": "pm",
+      "text": "A. Approve. One story, as planned. Reading Codex's own report stays read-only. After the squash and push, 0176 stays Planned: the programme is at a full stop by the user's word, and nothing starts until the user queues it.",
+      "reason": "approve 0176 as one story, because it fits one PR, keeps BRAID.md unchanged and only proposes the model pin, and fixes the monthly-window misread on the same path, instead of splitting or widening it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T17:06:06.151Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
