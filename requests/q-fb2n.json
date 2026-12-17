@@ -27,6 +27,25 @@
       "at": "2026-12-17T09:18:43.337Z",
       "by": "pm",
       "text": "PM recommends A, with the three questions as recommended: one-line value (free until <time> then steady); ci: [] means the PR's reported checks; new PM-run braids run on the project default (steady) with a short PM-run line"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T09:21:20.135Z",
+      "by": "user",
+      "text": "A. Approve, with the three questions as the coordinator recommended: (1) one-line value 'free until <time> then steady'; (2) ci: [] means the PR's reported checks; (3) new PM-run braids run on the project default (steady) with the short PM-run line. The user also agrees with the PM's placement of 1m84 (stays open) and ncxm (to P14 · 0098)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T09:21:20.137Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T09:21:20.137Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
