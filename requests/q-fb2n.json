@@ -1,0 +1,26 @@
+{
+  "code": "q-fb2n",
+  "item": "0173",
+  "kind": "plan",
+  "text": "Approve the plan of 0173 (Programme autonomy, switched from the board)",
+  "context": "Project braid, programme autonomous-dev-machine, plan row P75. The plan for 0173 (Programme autonomy, switched from the board): a programme's autonomy preset becomes a setting the user changes from the programme card on the board (phone too) or one CLI call, with an optional until-time and a then-preset, kept as one autonomy line in the plan file's front matter on pm/<slug>. A braid's own preset stays separate (default steady); the programme's preset decides what the PM decides versus brings to the user, and under free the PM has stories and final PRs merged into main after its live check and green CI, checked by one call: braid accept --merge --programme.\n\nFour strands, one after the other: A (Programme autonomy in the plan and the CLI, L), B (The programme card switches autonomy, M, ui: mockups first, the user reviews them), C (The PM and coordinators act on the programme autonomy, L: braid-pm and braid skills and AGENTS.md, no longer than today), D (docs). 0170 (Inbox sweep) merges first; 0173 merges main before B and before its final PR. Inbox inputs: two leftovers about ci: [] are taken into A (open contract question: recommended meaning, the PR's reported checks); two others are left out (a braid's preset recorded outside its PR; accepting a waived red check) for the PM to place.\n\nOpen questions for the user: the one-line form of the autonomy value; ci: [] meaning; the PM stops setting free on new braids and the PM-run exception line shrinks. The approval unblocks the planning PR into the braid branch; the braid then stays Planned until the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "curly helmet",
+  "by": "coordinator",
+  "thread": "mcp:launch:f51281cd6c6863d0526d8aaaee47025a771659a122a7e40f5237082a2927174f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T09:17:54.807Z",
+      "by": "coordinator"
+    }
+  ]
+}
