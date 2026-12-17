@@ -27,6 +27,7 @@ Expected size: about 150 changed lines in 5 files, no net growth of the skills.
 - braid "Launched by a PM": the PM's go for a merge into `main` is a merge on the user's recorded request only through `braid accept … --merge --programme`, which checks it.
 - `AGENTS.md`: the one-line change to the hard limit on merges into `main` (decision 3).
 - `docs/autonomy.md`: the two layers.
+- `.agents/skills/braid/assets/braid-md.md`: the BRAID.md template still shows `checks: []`, which since 0173/A reads as `all` and makes `braid check` warn; show the form 0173/A documents (review of #611, non-blocking).
 
 ## Already decided
 
