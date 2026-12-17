@@ -82,7 +82,7 @@ rows:
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
-  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | queued
+  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | running
   - P73 | 0171 | Waiting braids go back in the queue line | done
 queue:
 ---
