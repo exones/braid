@@ -1,0 +1,27 @@
+{
+  "code": "q-s5ne",
+  "item": "0177",
+  "kind": "plan",
+  "text": "Approve the plan of 0177 (Context size on the board), narrowed from P79 after research",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P79 (The real context size for Claude threads). The row asked the board's size valve and the coordinator's context-reset border to read Claude threads' real context size from Claude Code hooks (new in Claude Code 2.1.345) instead of an estimate.\nResearch before planning (live runs of Claude Code 2.1.346 with a scratch hook, the hooks docs and changelog, T3's local database read-only) found the premise doesn't hold: the hooks give only the model and the window size (context_window_size), no used tokens; the window is 1,000,000 for Opus, Sonnet and Haiku 5.5, exactly the maxTokens T3 already records (984 of 2,998 recent Claude turns used over 200k); and T3's usedTokens is the real used size, the same sum the hooks' context_tokens would give. So the valve and the border reset already read real numbers, and a hook would add an install step for nothing.\nThe plan is therefore narrowed to one story, 0177 Context size on the board (kind story, tier M, ui, mockups first): each open card's coordinator and each live programme's PM shows its context now and window (e.g. context 248k / 1M) for every provider, from the numbers the valve already reads, marked at or over limits.handoff-context; valve behaviour unchanged. Runs on steady with the PM-run line. Alternatives: drop P79, or build the hook path anyway (not recommended).",
+  "options": [
+    "Approve the narrowed story",
+    "Drop P79",
+    "Build the hook path anyway",
+    "Change something"
+  ],
+  "words": "clever zebra",
+  "by": "coordinator",
+  "thread": "mcp:c158e51a-50f9-45ff-88e1-e70445660e10",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T17:12:43.791Z",
+      "by": "coordinator"
+    }
+  ]
+}
