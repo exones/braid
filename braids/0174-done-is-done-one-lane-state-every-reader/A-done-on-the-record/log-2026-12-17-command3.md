@@ -41,3 +41,11 @@ Fixed: review at 6d59b0a7, blocking 1. The `done` writers wrote over a later dro
 ## 2026-12-17 18:52Z
 
 Fixed: review at 6d59b0a7, blocking 2. `braid edit --status` still wrote the main checkout for a merged story whose branch was deleted, and for an unstarted strand of a braid that lives on its braid branch. The brief's home is now the item's own branch, also the one its `started` event names after a deletion, else for a strand its braid's branch. A `plan/` checkout still writes an unstarted strand, as planning does. Decided: that `plan/` exception keeps the planning flow (the reviewer agreed it covers braid-branch and plan checkouts, not main). Checked: with the old rule, 2 of the new tests fail.
+
+## 2026-12-17 19:19Z
+
+Fixed: Re-check at c534f006: round 2's doneBlocked read the last of done/backlog/planned/dropped and ignored started, so an item backlogged, then started and merged, never got its done (while statusOf read it Working). It now reads the last move as lastMove does: a drop or backlog blocks only while it is last; for an item Done before and moved back (planned, maybe started), only a merge after that move counts, each writer passing the PR's mergedAt (accept reads it with mergeCommit), an unknown time counting as before. Round 2's guard put back into the build fails 4 of 19 done-record tests and the new accept test.
+
+## 2026-12-17 19:19Z
+
+Decided: The earlier Decided entry that check --plan reads live() (GitHub) is superseded: since round 2 check and check --plan are offline (recordStatuses over the record), as CI's process budget requires.
