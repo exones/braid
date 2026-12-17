@@ -5,7 +5,9 @@ import type { BoardData } from "../board/model.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { REQUESTS } from "../braids/requests.js";
 import { readPlansSync } from "../board/plans.js";
-import { availablePresets, DEFAULT_PRESET, projectDefault } from "../braids/autonomy.js";
+import { availablePresets, baseTree, DEFAULT_PRESET, parsePreset, projectDefault } from "../braids/autonomy.js";
+import { SHIPPED_PRESETS } from "../braids/presets.js";
+import { mainBranch } from "./start.js";
 import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy } from "../braids/plan.js";
 import { behindNote, editAutonomy, planBranch } from "../braids/planqueue.js";
 import { markNoChange } from "../trace/nochange.js";
@@ -63,6 +65,25 @@ export function autonomyLines(slug: string, a: PlanAutonomy | null, now: Date, f
   return `pm/${slug} autonomy: ${a === null ? `none (the project default, ${fallback})` : autonomyText(a)}\nNow: ${effectiveText(e)}\n`;
 }
 
+/**
+ * `braid programme autonomy <slug>` without a preset: the two lines, then the text of the preset in force now (0173/C), so the PM
+ * reads its table. The preset files and the project default come from `origin/<main>` as last fetched, as `accept --programme`
+ * reads them (the checkout's without that ref); a project file replaces a shipped preset of its name, as in `braid autonomy`.
+ */
+function printed(root: string, slug: string, a: PlanAutonomy | null, now: Date): string {
+  const { ref, tree } = baseTree(root, mainBranch(root));
+  const fallback = projectDefault(root, tree) ?? DEFAULT_PRESET;
+  const name = effectiveAutonomy(a, now, fallback).name;
+  const source = availablePresets(root, tree).get(name);
+  const head = autonomyLines(slug, a, now, fallback);
+  if (source === undefined) {
+    throw new UsageError(`${head}autonomy preset ${name} does not exist${ref === null ? "" : ` on ${ref}`}; available: ${[...availablePresets(root, tree).keys()].join(", ")}`);
+  }
+  // A broken project file fails here as it fails braid check and braid autonomy: with its file and line.
+  parsePreset(source.text, source.from === "shipped" ? `shipped preset ${source.name}` : source.from, source.name);
+  const from = source.from === "shipped" ? "shipped with braid" : SHIPPED_PRESETS.has(source.name) ? `${source.from} (replaces the shipped one)` : source.from;
+  return `${head}Text from: ${from}\n${ref === null ? "" : `Base: ${ref}\n`}\n${source.text.replace(/\r\n?/g, "\n").trimEnd()}\n`;
+}
 function autonomyCommand(root: string, positionals: readonly string[], values: ReturnType<typeof parse>["values"], now: Date): string {
   const [given, preset, ...extra] = positionals;
   if (given === undefined || extra.length > 0) {
@@ -86,7 +107,7 @@ function autonomyCommand(root: string, positionals: readonly string[], values: R
     if (until !== undefined || then !== undefined || values["by"] !== undefined) {
       throw new UsageError(`--until, --then and --by go with a preset: braid programme autonomy ${slug} <preset> [--until <time> [--then <preset>]]`);
     }
-    return autonomyLines(slug, read.plan.autonomy, now, fallback);
+    return printed(root, slug, read.plan.autonomy, now);
   }
   if (then !== undefined && until === undefined) {
     throw new UsageError("--then goes with --until: the then-preset starts at the until-time; nothing changed");

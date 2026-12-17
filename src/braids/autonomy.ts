@@ -297,3 +297,9 @@ export function judgedPreset(root: string, base: string, number: string, live: B
   const tree = ref === null ? fsTree(root) : refTree(root, ref);
   return { ref, brief, onBase: there !== null, resolved: resolvePreset(root, brief.autonomy, tree), tree };
 }
+
+/** The preset files and BRAID.md as `origin/<base>` has them, as last fetched; the checkout's when there is no such ref (`ref` null). */
+export function baseTree(root: string, base: string): { readonly ref: string | null; readonly tree: Tree } {
+  const ref = verifiedCommit(root, `refs/remotes/origin/${base}`) === null ? null : `origin/${base}`;
+  return { ref, tree: ref === null ? fsTree(root) : refTree(root, ref) };
+}
