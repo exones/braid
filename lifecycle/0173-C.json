@@ -1,0 +1,11 @@
+{
+  "id": "0173/C",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-17T10:53:13.895Z",
+      "thread": "mcp:launch:f51281cd6c6863d0526d8aaaee47025a771659a122a7e40f5237082a2927174f",
+      "branch": "braid/0173/C-the-pm-and-coordinators-act-on-the"
+    }
+  ]
+}
