@@ -45,8 +45,8 @@ A programme's plan may now carry an `autonomy:` line (`braid programme autonomy`
 
 Also changed:
 
-- `ci: []` (or `checks: []`) in `BRAID.md` now reads as `all`: braid waits for and requires the PR's reported checks. Before, it waited on nothing and refused every preset merge.
-- A PM no longer sets `free` on the braids it launches. They run on the project default (`careful` when `BRAID.md` names none), and so does a programme with no `autonomy:` line, so the PM brings you nearly every decision and every merge into `main` until you set the programme's autonomy (`braid programme autonomy <slug> free --until <time>`) or a project default. Braids already running keep the preset in their brief.
+- `ci: []` (or `checks: []`) in `BRAID.md` now reads as `all`: braid waits for and requires the PR's reported checks. Before, `braid accept` and `braid ci` waited on nothing with it, and every preset merge was refused.
+- A PM no longer sets `free` on the braids it launches. They run on the project default (`careful` when `BRAID.md` names none), and so does a programme with no `autonomy:` line. With no default named, the PM brings you nearly every decision and every merge into `main`, until you set the programme's autonomy (`braid programme autonomy <slug> free --until <time>`) or a project default; with a default whose preset has `merge: all` (`free`), it has stories and final PRs merged into `main` with no plan line; with `steady`, those merges stay yours. Braids already running keep the preset in their brief.
 - While a braid is a row of a programme that isn't stopped or done, `braid accept --merge --preset` refuses to merge it into `main`, also on its own `free`: that merge is `--merge --programme`.
 
 ## BRAID.md

@@ -60,4 +60,4 @@ Needs the user: none
 ## Assumed or not checked
 
 - inferred: how an older CLI reacts to `autonomy:` (refuses the key, plan unreadable) comes from 0173/A's report and `plan-format.md`; no older CLI was run.
-- inferred: "before, `ci: []` waited on nothing and refused every preset merge" comes from 0173/A's report.
+- inferred: what `ci: []` did before (`braid accept` and `braid ci` waited on nothing; preset merges refused) comes from 0173/A's report and the reviewer's note on D0173.2.
