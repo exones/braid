@@ -1,10 +1,11 @@
 // `braid status <number>` and `braid next <number>`: what a coordinator needs to run a braid,
 // read from the same sources as the board (branch copies, GitHub, T3). They change nothing.
 import { dependencyBlock, type Status } from "../braids/brief.js";
-import { gitSync } from "../braids/gitio.js";
+import { GIT_MAX_BUFFER, gitSync } from "../braids/gitio.js";
+import { normPath } from "../braids/worktrees.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, isAbsolute } from "node:path";
+import { basename, join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
@@ -21,7 +22,7 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { readT3, runT3, working, type T3, type T3Runner } from "../board/t3.js";
+import { readT3, runT3, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
 import type { ListThreads } from "../t3/live.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./usage-error.js";
@@ -37,6 +38,11 @@ export interface Sources {
   readonly t3CacheMs?: number;
   /** The read leaves out when each Done item was done (a history walk): `braid clean` never shows it (0152/F). */
   readonly noDoneDates?: boolean;
+  /**
+   * `braid accept`: T3 is read only for whether an agent of this item (`0006`, `0006/A`) runs, and once more when that read didn't finish.
+   * The rest of the world's T3 is partial, so no alarms are committed from it.
+   */
+  readonly agentsOf?: string;
   /** `readItem`: every thread T3 knows, as list rows (0159/H); absent or null: it asks about each record with `thread show`. */
   readonly threads?: ListThreads;
 }
@@ -53,6 +59,27 @@ function withinLimit(read: Promise<T3>, ms: number): Promise<T3> {
   });
   read.catch(() => {});
   return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The read for one item's running agents (`Sources.agentsOf`), tried twice, each try within the limit. A `thread show` that didn't answer leaves
+ * the question open, so it counts as unread too; the reason names the time both tries took and the part the last one didn't finish.
+ */
+async function readAgents(root: string, key: string, src: Sources, prs: Parameters<typeof readT3>[1]): Promise<T3> {
+  const since = Date.now();
+  for (let attempt = 1; ; attempt += 1) {
+    const tally: T3Tally = { listed: false, shows: null, answered: 0 };
+    const t3 = await withinLimit(readT3(root, { ...prs, run: src.t3 ?? runT3, only: key, tally }), src.t3Limit ?? T3_LIMIT_MS);
+    const missing = (tally.shows ?? 0) - tally.answered;
+    if (t3.status.state === "ok" && missing === 0) {
+      return t3;
+    }
+    if (attempt === 2) {
+      const why = t3.status.state === "ok" ? "T3 didn't answer a thread show" : t3.status.reason.replace(/; retrying$/, "");
+      const part = tally.shows === null ? "the thread list" : `${missing} of ${tally.shows} thread shows`;
+      return { status: { state: "unavailable", reason: `${why}; 2 tries took ${Math.round((Date.now() - since) / 1000)} s, ${part} didn't finish` }, threads: new Map() };
+    }
+  }
 }
 
 /**
@@ -110,9 +137,12 @@ export function ciChecks(root: string): string[] {
   return list === undefined ? [] : list.split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter((s) => s !== "");
 }
 
-/** Whether `ci: all` (or `checks: all` in the section form) is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then). */
+/**
+ * Whether `ci: all` (or `checks: all` in the section form) is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then).
+ * `ci: []` means the same (0173/A, the user's decision): the PR's reported checks, as `braid pr wait` reads a BRAID.md that names none.
+ */
 export function ciAll(root: string): boolean {
-  return /^["']?all["']?$/.test(ciValue(braidMdFront(root)) ?? "");
+  return /^(?:["']?all["']?|\[\s*\])$/.test(ciValue(braidMdFront(root)) ?? "");
 }
 
 function braidNumber(args: readonly string[], command: string): string {
@@ -146,7 +176,10 @@ export async function read(root: string, number: string, command: string, src: S
     {
       braids: () => loadLiveBraids(root, undefined, undefined, skipped),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
-      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
+      t3: (prs) =>
+        src.agentsOf !== undefined && reuse === undefined
+          ? readAgents(root, src.agentsOf, src, prs === undefined ? {} : { prs })
+          : (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {
@@ -181,24 +214,42 @@ export async function read(root: string, number: string, command: string, src: S
       card = c;
     }
   }
-  sig.commit(alarms);
+  if (src.agentsOf === undefined) {
+    sig.commit(alarms);
+  }
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
+}
+
+/** The worktrees of braid `number`: on its braid or item branch, or in a folder named for it (a review checkout). */
+function braidTrees(root: string, number: string): Set<string> {
+  const out = new Set<string>();
+  for (const block of gitSync(root, ["worktree", "list", "--porcelain"], { maxBuffer: GIT_MAX_BUFFER }).stdout.split(/\r?\n\r?\n/)) {
+    const path = /^worktree (.+)$/m.exec(block)?.[1];
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? "";
+    if (path !== undefined && (branch.startsWith(`braid/${number}-`) || branch.startsWith(`braid/${number}/`) || basename(path).startsWith(`${number}-`))) {
+      out.add(normPath(path));
+    }
+  }
+  return out;
 }
 
 /**
  * The read of one braid for `braid clean <number>` (0159/F): its own card from its own braid files, its own branches, GitHub's PR states (one list
  * without the check rollup, which clean never looks at), and T3's thread list with a `thread show` for the running threads and the braid's own recorded
- * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). Another braid's record with no folder gets a `show`
- * only when `threads` (one signed-in list of every thread) says it works or doesn't list it (0159/H). It starts no pause or plan reads and writes nothing
+ * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). Another braid's record with no folder, or whose
+ * folder is a worktree of this braid (0170/B), gets a `show` only when `threads` (one signed-in list of every thread) says it works or doesn't list it (0159/H). It starts no pause or plan reads and writes nothing
  * (no alarms are committed). The world has one card; `read` stays the project-wide read of the board and every other command.
  */
 export async function readItem(root: string, number: string, command: string, src: Sources, skipped?: FormatError[], progress: (line: string) => void = () => undefined): Promise<World> {
   const own = (id: string): boolean => id === number || id.startsWith(`${number}/`);
   // The braid's own records, and any other braid's record that names no folder (an old one): its folder is only known from T3's answer, and a running thread of another
-  // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. Records with a folder need none: `othersOf` holds them.
+  // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. A record with a folder
+  // elsewhere needs none; one whose folder is a worktree of this braid does, as the item's worktree and branch are judged by `holder` alone (0170/B, irv3).
   const all = loadReviews(root);
   const mine = all.filter((r) => own(r.id));
-  const others = all.filter((r) => !own(r.id) && !r.id.startsWith("pm/") && r.folder === undefined && r.kept === undefined);
+  const trees = braidTrees(root, number);
+  const here = (folder: string | undefined): boolean => folder !== undefined && trees.has(normPath(folder));
+  const others = all.filter((r) => !own(r.id) && !r.id.startsWith("pm/") && ((r.folder === undefined && r.kept === undefined) || here(r.folder) || here(r.kept?.folder)));
   // T3 is asked first and answers in its own processes while this one reads the braid's files and GitHub's list (both block it for a second or more).
   progress(`reading T3's threads (the list, the running ones and ${mine.length} recorded for braid ${number})`);
   // Only a working thread holds a folder, and its answer is the list row's own (`working`): so one list spares a `show` for every other old record.

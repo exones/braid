@@ -3,7 +3,8 @@
 // confirmation. The server records and sends (src/board/holding.ts); the page reads the board again after each.
 import { toast } from "./Lanes.tsx";
 import { useContext, useState, type ReactNode } from "react";
-import { Dialog, Tooltip } from "radix-ui";
+import { Dialog } from "radix-ui";
+import { Hinted } from "./Hint.tsx";
 import type { Holding, HoldingThread } from "../../src/board/pause.ts";
 import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
@@ -24,22 +25,17 @@ export const PlayIcon = () => (
   </svg>
 );
 
-/** The small 24 px icon button with its words in the tooltip (and its label on a phone). */
-export function IconButton({ tip, tone, children, label }: { tip: string; tone: string; children: ReactNode; label: string }) {
+/** The small icon button, its words in the hint (a tooltip, or a long press on touch); `label` shows beside the icon on a phone (the header's Hold all). */
+export function IconButton({ tip, tone, children, label }: { tip: string; tone: string; children: ReactNode; label?: string }) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
-        <Dialog.Trigger asChild>
-          <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${tone}`}>
-            {children}
-            <span className="md:hidden">{label}</span>
-          </button>
-        </Dialog.Trigger>
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{tip}</Tooltip.Content>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+    <Hinted tip={tip}>
+      <Dialog.Trigger asChild>
+        <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${tone} ${label === undefined ? "max-md:[&>svg]:size-5" : ""}`}>
+          {children}
+          {label !== undefined && <span className="md:hidden">{label}</span>}
+        </button>
+      </Dialog.Trigger>
+    </Hinted>
   );
 }
 
@@ -93,7 +89,7 @@ export function HoldButton({ project, tip, title, sub, body }: { project: string
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
-      <IconButton tip={tip} tone={PLAIN} label="Hold"><PauseIcon /></IconButton>
+      <IconButton tip={tip} tone={PLAIN}><PauseIcon /></IconButton>
       <Shell title={title} sub={sub}>
         <label className="mt-1 block text-xs font-semibold" htmlFor="hold-words">Reason (required)</label>
         <input id="hold-words" autoFocus value={words} maxLength={500} onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void hold(); }} className="mt-1 w-full rounded-md border border-slate-200 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none max-md:min-h-11" placeholder="e.g. Freeze for the T3 restart: nothing may write" />
@@ -183,7 +179,7 @@ export function GoButton({ project, sentKey, tip, title, sub, rows, body, alt }:
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); setFailed(null); }}>
-      <IconButton tip={tip} tone={SKY} label="Go"><PlayIcon /></IconButton>
+      <IconButton tip={tip} tone={SKY}><PlayIcon /></IconButton>
       <Shell title={title} sub={sub}>
         <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
           {rows.map(([k, v]) => (

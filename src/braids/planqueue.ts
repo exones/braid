@@ -3,9 +3,10 @@
 // lines, pushed at once through `writeBranch` (fetch, commit on the tip, push, redo on a moved tip). The PM keeps `pm/<slug>`
 // checked out in its own worktree, so the write goes on `origin/pm/<slug>` and leaves that branch and worktree alone; the plan
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
+import { gitAsync } from "./gitio.js";
 import { GitError } from "./numbers.js";
-import { writeBranch, type BranchSpec, type WriteResult } from "./gitbranch.js";
-import { entryId, parsePlan, planPath, setQueue, type Plan, type QueueEntry } from "./plan.js";
+import { lockedBranchAsync, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setQueue, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
 
 /** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
 export const BY_PM = " (by the PM)";
@@ -73,6 +74,79 @@ export function editQueue(root: string, slug: string, op: QueueOp): QueueWrite {
     throw new GitError(`pm/${slug}: the queue change was not made`);
   }
   return { ...result, plan, before };
+}
+
+export interface AutonomyWrite extends WriteResult {
+  /** The value before the change and after it; null: no `autonomy:` key. */
+  readonly before: PlanAutonomy | null;
+  readonly after: PlanAutonomy | null;
+}
+
+/**
+ * The commit of an autonomy change (0173/A), as `editQueue` writes the queue: on the plan as it is on the tip of `pm/<slug>` (made
+ * again on a moved tip, so a concurrent queue write is kept), changing the `autonomy:` line and adding one change-log line
+ * (`<day> autonomy: <old> → <new>, by <who>`). A value equal to the stored one writes nothing. `by` is `user` or `pm`; the PM's commit
+ * subject ends with `BY_PM`, as its queue changes do. Exported apart from the write so the board can use the same change.
+ */
+export function autonomyChange(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): (text: string) => { readonly text: string | null; readonly message: string; readonly before: PlanAutonomy | null } {
+  const path = planPath(slug);
+  return (text) => {
+    const before = parsePlan(text, path).autonomy;
+    const shown = (a: PlanAutonomy | null): string => (a === null ? "none" : autonomyText(a));
+    if (shown(before) === shown(next)) {
+      return { text: null, message: "", before };
+    }
+    const entry = `autonomy: ${shown(before)} → ${shown(next)}, by ${by === "pm" ? "the PM" : "the user"}`;
+    const written = addChangeLog(setAutonomy(text, next), now.toISOString().slice(0, 10), entry);
+    parsePlan(written, path);
+    return { text: written, message: `docs(pm): ${slug} autonomy ${shown(next)}${by === "pm" ? BY_PM : ""}`, before };
+  };
+}
+
+/** The one commit of an autonomy change as `writeBranch` takes it, and the value it replaced. */
+function autonomyWrite(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date) {
+  const path = planPath(slug);
+  const change = autonomyChange(slug, next, by, now);
+  let before: PlanAutonomy | null = null;
+  return {
+    spec: { ...planBranch(slug), what: `the autonomy of pm/${slug}`, noun: "autonomy change" },
+    apply(view: BranchView): BranchChange {
+      const text = view.readMany([path])[0] ?? null;
+      if (text === null) {
+        throw new GitError(`pm/${slug} has no ${path}; nothing was changed`);
+      }
+      const out = change(text);
+      before = out.before;
+      return out.text === null ? { files: new Map(), message: "" } : { files: new Map([[path, out.text]]), message: out.message };
+    },
+    result: (w: WriteResult): AutonomyWrite => ({ ...w, before, after: next }),
+  };
+}
+
+/** Sets the programme's autonomy on `pm/<slug>` as one pushed commit (`autonomyChange`), leaving a worktree that has the branch checked out alone. */
+export function editAutonomy(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): AutonomyWrite {
+  const w = autonomyWrite(slug, next, by, now);
+  return w.result(writeBranch(root, w.spec, w.apply, { checkedOut: "remote" }));
+}
+
+/** The stored autonomy of `pm/<slug>` as origin has it (its text, `none` without the line), as last fetched or pushed; null when that can't be read. */
+export async function autonomyOnOrigin(root: string, slug: string): Promise<string | null> {
+  const out = await gitAsync(root, ["show", `refs/remotes/origin/pm/${slug}:${planPath(slug)}`]);
+  if (out.status !== 0) {
+    return null;
+  }
+  try {
+    const a = parsePlan(out.stdout, planPath(slug)).autonomy;
+    return a === null ? "none" : autonomyText(a);
+  } catch {
+    return null;
+  }
+}
+
+/** `editAutonomy` without blocking the process, for the board's action: the change reaches origin or nothing is written. */
+export function editAutonomyAsync(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): Promise<AutonomyWrite> {
+  const w = autonomyWrite(slug, next, by, now);
+  return lockedBranchAsync(root, w.spec, async () => w.result(await writeBranchUnlockedAsync(root, w.spec, w.apply, { checkedOut: "remote", mustPush: true })));
 }
 
 /** The line moved to put `entry` at place `at` (1-based; past the end or undefined: last). */

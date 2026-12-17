@@ -238,7 +238,9 @@ test("ci in BRAID.md reads in the old single-line forms and in the section form 
   assert.deepEqual(read("ci: [a (x), \"b\"]"), { names: ["a (x)", "b"], all: false });
   assert.deepEqual(read("ci: all"), { names: [], all: true });
   assert.deepEqual(read("ci: none"), { names: [], all: false });
-  assert.deepEqual(read("ci: []"), { names: [], all: false });
+  // 0173/A (the user's decision): an empty list means the PR's reported checks, as ci: all.
+  assert.deepEqual(read("ci: []"), { names: [], all: true });
+  assert.deepEqual(read("ci:\n  checks: []"), { names: [], all: true });
   assert.deepEqual(read("ci: [\"Test (node #1)\", b]"), { names: ["Test (node #1)", "b"], all: false });
   assert.deepEqual(read("ci: [\"Test (node #1)\", b] # required"), { names: ["Test (node #1)", "b"], all: false });
   assert.deepEqual(read("ci:\n  checks: [\"Test (node #1)\"] # required"), { names: ["Test (node #1)"], all: false });

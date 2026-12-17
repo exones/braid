@@ -14,6 +14,7 @@ import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading 
 import { leftOf } from "../braids/percent.js";
 import { holdRecord } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
+import type { AutonomyContext } from "./autonomy.js";
 import { tieSprinters } from "../braids/sprinters.js";
 
 const brief = (id: string, title: string, status: string, extra = ""): string =>
@@ -323,7 +324,7 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
       context: "Sample import needs three pieces, in order:\n\n- **A** the parser\n- **B** the mapper\n- **C** the report page\n\nAbout 900 lines in 14 files. Nothing runs until you answer.",
       options: ["Approve the plan as it is", "Approve, but drop strand C (the report page)", "Don't start yet: I want to read the plan"],
     }),
-    // A question the PM answers first: the card keeps its lane and shows the teal "The PM is handling" line, with 🧭.
+    // A strand's question the PM answers first: its strand row keeps its lane and shows the teal "The PM is handling" line, with 🧭; the braid card only counts it in its chip.
     request("0009/A", "question", "Should the report totals include refunds?", 3, { to: "pm", pm: "demo-pm-1" }),
   ];
   // 0004/B has three open requests: the question above, this one and the PM's.
@@ -452,7 +453,18 @@ export function apiT3(): T3 {
   return { status: { state: "ok" }, threads: new Map(), states: new Map([["api-pm-1", "running"]]), links: new Map([["api-pm-1", "https://t3.example/thread/api-pm-1"]]) };
 }
 
-const plan = (fields: readonly string[]): string => `---\n${fields.join("\n")}\n---\n\n# PM plan\n\nThe decisions and the change log, for people.\n`;
+const plan = (fields: readonly string[], log: readonly string[] = []): string =>
+  `---\n${fields.join("\n")}\n---\n\n# PM plan\n\nThe decisions and the change log, for people.\n${log.length === 0 ? "" : `\n## Change log\n\n${log.map((l) => `- ${l}\n`).join("")}`}`;
+
+/** The presets the demo's autonomy controls offer (0173/B); the demo reads no repository. */
+const DEMO_AUTONOMY: AutonomyContext = {
+  fallback: "steady",
+  presets: [
+    { name: "careful", summary: "Asks you before each merge and each next item", mergesMain: false },
+    { name: "steady", summary: "Merges strands itself; merges into main are yours", mergesMain: false },
+    { name: "free", summary: "Decides and merges everything, into main too, and logs it", mergesMain: true },
+  ],
+};
 
 /**
  * The demo's programmes: `working-product` asks you (its request is in `demoSignals`), `inbox-sweep` is stalled (its PM is
@@ -464,7 +476,7 @@ const SPRINTERS = ["0028", "0029", "0030"].map((braid) => ({ braid, thread: `dem
 
 export function demoPlans(now: Date = new Date()): PlanRead[] {
   const records = SPRINTERS.map((s) => ({ id: s.braid, thread: s.thread, at: new Date(now.getTime() - 60 * MIN).toISOString(), role: "sprinter" as const, pm: "demo-pm-1" }));
-  return tieSprinters(demoPlanFiles(now), records, (b) => b === "0030");
+  return tieSprinters(demoPlanFiles(now), records, (b) => b === "0030").map((p) => ({ ...p, context: DEMO_AUTONOMY }));
 }
 
 function demoPlanFiles(now: Date): PlanRead[] {
@@ -473,7 +485,7 @@ function demoPlanFiles(now: Date): PlanRead[] {
     planOf("inbox-sweep", "pm/inbox-sweep", plan(["programme: inbox-sweep", "title: Inbox sweep", "goal: Turn the inbox ideas into braids or close them", "thread: demo-pm-2", "limit: 2", "state: running", "next: P3 audit trail, after 0012", "rows:", "  - P1 | 0006 | Sample audit log | running", "  - P2 | 0012 | Sample CSV import | planned", "  - P3 | - | Audit trail | planned"])),
     planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: iOS beta", "goal: An iOS beta on TestFlight", "thread: demo-pm-3", "limit: 1", "state: held", `hold: ${since} wait until the App Store account is approved`, "rows:", "  - P1 | 0005 | Sample themes | running", "  - P2 | - | TestFlight build | planned"])),
     planOf("launch-v1", "pm/launch-v1", plan(["programme: launch-v1", "title: Launch v1", "goal: The first public release", "thread: demo-pm-4", "state: running", "rows:", "  - P1 | 0014 | Sample reports v2 | done", "  - P2 | 0015 | Sample billing v2 | done"])),
-    planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done"])),
+    planOf("docs-site", "pm/docs-site", plan(["programme: docs-site", "title: Docs site", "goal: A searchable documentation site", "thread: demo-pm-5", "state: running", "rows:", "  - P1 | 0016 | Sample search v2 | done", "  - P2 | 0017 | Sample login v2 | done", `autonomy: free until ${new Date(now.getTime() - 30 * MIN).toISOString()} then steady`], [`${now.toISOString().slice(0, 10)}: autonomy: none → free until ${new Date(now.getTime() - 30 * MIN).toISOString()} then steady, by the user`])),
     planOf(
       "working-product",
       "pm/working-product",
@@ -504,12 +516,15 @@ function demoPlanFiles(now: Date): PlanRead[] {
         "  - P14 | 0037 | Sample keyboard shortcuts | queued",
         "  - P15 | 0039 | Sample offline mode | backlog",
         "  - P16 | 0040 | Sample legacy export | dropped",
+        "  - P17 | 0013 | Sample audit trail | running",
         "queue:",
+        `  - 0013 ${new Date(now.getTime() - 60 * MIN).toISOString()}`,
         `  - 0035 ${new Date(now.getTime() - 50 * MIN).toISOString()}`,
         `  - 0036 ${new Date(now.getTime() - 40 * MIN).toISOString()}`,
         `  - 0038 ${new Date(now.getTime() - 30 * MIN).toISOString()}`,
         `  - 0037 ${new Date(now.getTime() - 20 * MIN).toISOString()}`,
-      ]),
+        `autonomy: free until ${new Date(now.getTime() + 3 * 60 * MIN).toISOString()} then steady`,
+      ], [`2026-12-15: autonomy: free until 2026-12-15T12:00:00+01:00 → none, by the PM`, `${now.toISOString().slice(0, 10)}: autonomy: none → free until ${new Date(now.getTime() + 3 * 60 * MIN).toISOString()} then steady, by the user`]),
     ),
   ];
 }

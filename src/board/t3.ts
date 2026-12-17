@@ -321,6 +321,17 @@ export interface T3Options {
   readonly now?: Date;
   /** The checks of the PRs the board reads (true: pending), for a thread's PR watch (0136). */
   readonly prs?: PrChecks;
+  /** Read only what says whether an agent of this item (`0006`, `0006/A`) runs (`SnapshotReads.only`). */
+  readonly only?: string;
+  /** Filled as the read goes, so a caller can name the part that didn't finish. */
+  readonly tally?: T3Tally;
+}
+
+/** How far a read got: the thread list answered, and of the `thread show`s it needs how many answered (null until the list is read). */
+export interface T3Tally {
+  listed: boolean;
+  shows: number | null;
+  answered: number;
 }
 
 /**
@@ -328,7 +339,7 @@ export interface T3Options {
  * `unavailable` with the reason, never an error.
  */
 export function readT3(root: string, options: T3Options = {}): Promise<T3> {
-  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date(), options.prs);
+  return readFresh(root, options.run ?? runT3, options.agents ?? agentsDir(root), options.project ?? mainCheckout(root), options.reviews ?? loadReviews(root), options.now ?? new Date(), options);
 }
 
 /** T3's statuses of a thread whose turn is under way: `running`, or `waiting` (its turn waits on a background task it awaits). */
@@ -395,7 +406,7 @@ function archived(t: Json): boolean {
   return t["archived"] === true || (t["archivedAt"] !== undefined && t["archivedAt"] !== null) || t["status"] === "archived";
 }
 
-async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, prs?: PrChecks): Promise<T3> {
+async function readFresh(root: string, run: T3Runner, agents: string, project: string, records: readonly ReviewRecord[] | Promise<readonly ReviewRecord[]>, now: Date, { prs, only, tally }: T3Options = {}): Promise<T3> {
   const down = (reason: string): T3 => ({ status: { state: "unavailable", reason }, threads: new Map() });
   const [listed, reviews] = await Promise.all([run(root, ["thread", "list", "--project", project, "--json"]), records]);
   if (listed.error !== undefined) {
@@ -416,7 +427,28 @@ async function readFresh(root: string, run: T3Runner, agents: string, project: s
   return snapshotOf({
     root,
     named,
-    show: (id) => showThread(run, root, id),
+    show: (id) =>
+      showThread(
+        async (...call) => {
+          const r = await run(...call);
+          // A call that was stopped or never started is no answer; a refusal (an unknown thread) is one.
+          if (tally !== undefined && r.error === undefined) {
+            tally.answered += 1;
+          }
+          return r;
+        },
+        root,
+        id,
+      ),
+    ...(only === undefined ? {} : { only }),
+    ...(tally === undefined
+      ? {}
+      : {
+          planned: (shows: number) => {
+            tally.listed = true;
+            tally.shows = shows;
+          },
+        }),
     ask: (records, states) => toShow(records, states, now.getTime()),
     seen: (r, where) => remember(r, where, now.getTime()),
     agents,
@@ -442,6 +474,13 @@ export interface SnapshotReads {
   readonly now: Date;
   /** The checks of the PRs the board reads (true: pending), asked only when a thread has a PR watch pending; absent or null: none known. */
   readonly prs?: PrChecks;
+  /**
+   * Only what says whether an agent of this item runs: `thread show` for the running threads not titled for another item or as a steering thread
+   * (a list row has no checkout, so any other may work in the item's) and for the item's own records. The rest of the snapshot is partial.
+   */
+  readonly only?: string;
+  /** Told how many `thread show`s the read needs, once the list is read. */
+  planned?(shows: number): void;
   /** Other threads T3 shows live (a subagent's child isn't in `named`), by id, for a subagent task's child. */
   readonly known?: ReadonlyMap<string, Json>;
 }
@@ -516,8 +555,19 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
     }
   };
   const occupied: { id: string; folder: string | null; branch: string | null }[] = [];
+  const { only } = reads;
+  const elsewhere = (t: Json): boolean => {
+    const p = titled(t);
+    return only !== undefined && (parseSteeringTitle(str(t["title"]) ?? "") !== null || (p !== null && p.id !== only));
+  };
+  const listedRows = wanted.filter(({ t }) => !elsewhere(t));
+  const records = only === undefined ? reviews : reviews.filter((r) => r.id === only && childRole(r) !== "sprinter");
+  const recorded = records.filter((r) => !r.id.startsWith("pm/"));
+  const asked = [...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")];
+  const checkers = records.filter((r) => r.id.startsWith("pm/"));
+  reads.planned?.(listedRows.filter((x) => x.running).length + asked.length + checkers.length);
   // Running threads are shown (`t3 thread show`: worktree and pending questions). An idle thread is placed by its worker title alone.
-  const found = await pool(wanted, async ({ t, id, running }) => {
+  const found = await pool(listedRows, async ({ t, id, running }) => {
     let where: Where | null = null;
     let key: string | null = null;
     if (running) {
@@ -548,8 +598,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   // One seen finished is skipped (`toShow`): a read's calls don't grow with the records a project has gathered.
   // A sprinter (a fast-lane item's, a subagent of the PM) is read each refresh and is the item's coordinator, running or idle, not an agent of it.
   const fixCoordinators: { number: string; running: boolean; coordinator: T3Coordinator }[] = [];
-  const recorded = reviews.filter((r) => !r.id.startsWith("pm/"));
-  const reviewing = await pool([...reads.ask(recorded.filter((r) => childRole(r) !== "sprinter"), states), ...recorded.filter((r) => childRole(r) === "sprinter")], async (r) => {
+  const reviewing = await pool(asked, async (r) => {
     const where = await reads.show(r.thread);
     note(r.thread, where);
     if (where !== null) {
@@ -602,7 +651,7 @@ export async function snapshotOf(reads: SnapshotReads): Promise<T3> {
   // A PM's checker is a subagent, which `thread list` leaves out: the PM records it (`braid review pm/<slug> --thread <id>`), and it checks while T3 says it runs (0071/C, 2h98).
   // Each run of it is a task the PM starts and T3 shows it `completed` between runs, so the record is kept (uncounted) until the thread is archived or 24 h pass since the record (0075/A, fwoa).
   const ended: string[] = [];
-  const recordedChecks = await pool(reviews.filter((r) => r.id.startsWith("pm/")), async (r) => {
+  const recordedChecks = await pool(checkers, async (r) => {
     const where = await reads.show(r.thread);
     const what = where === null ? "kept" : checkerRecord(where, r.at, now);
     if (what === "counts") {

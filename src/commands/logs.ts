@@ -10,8 +10,11 @@ import { find, parse, readText, str } from "./edit.js";
 
 /** The text from `--file`, `--text` or, for braid log, the one positional. */
 export function input(command: string, values: Parameters<typeof readText>[0], cwd: string, positional: string | undefined): string {
+  if (positional === "-" && (str(values, "file") !== undefined || str(values, "text") !== undefined)) {
+    throw new UsageError(`${command}: a lone - reads the text from standard input; don't give it with --text or --file`);
+  }
   // A lone `-` as the text reads standard input, as `--file -` does.
-  const stdin = positional === "-" && str(values, "file") === undefined && str(values, "text") === undefined;
+  const stdin = positional === "-";
   const file = stdin ? "-" : str(values, "file");
   const text = stdin ? { ...values, file: "-" } : positional === undefined ? values : { ...values, text: positional };
   const given = file === undefined || file === "-" ? text : { ...text, file: resolve(cwd, file) };
@@ -30,7 +33,7 @@ export function input(command: string, values: Parameters<typeof readText>[0], c
   return result;
 }
 
-export function logEntry(root: string, cwd: string, args: readonly string[]): string {
+export function logEntry(root: string, cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
   const { positionals, values } = parse("braid log", args, {
     thread: { type: "string" },
     checkpoint: { type: "boolean" },
@@ -41,7 +44,9 @@ export function logEntry(root: string, cwd: string, args: readonly string[]): st
   if (positionals.length > 2) {
     throw new UsageError("braid log takes an id and one text (quote it)");
   }
-  const thread = str(values, "thread");
+  // Without --thread the log is the caller's own: the thread T3 runs this command in (`T3CODE_THREAD_ID`), else `user`.
+  const host = env["T3CODE_THREAD_ID"];
+  const thread = str(values, "thread") ?? (host === undefined || threadShort(host) === null ? undefined : host);
   const short = threadShort(thread);
   if (short === null) {
     throw new UsageError(`--thread needs an id with at least 8 letters or digits; got: ${thread ?? ""}`);

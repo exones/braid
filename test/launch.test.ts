@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -221,6 +222,14 @@ test("--child records the child with its role and the checkout T3 gives; braid r
   assert.equal(childRole(loadReviews(root)[0] as object), "review");
 });
 
+test("--child for a research child records its role; it works in its parent's checkout", async () => {
+  const { root, opts } = project();
+  const t3 = () => Promise.resolve(ok({ thread: { branch: null, worktreePath: null, pendingRequestCount: 0 } }));
+  const out = await launchCommand(root, ["0001/B", "--role", "research", "--child", "mcp:child:research0001"], { ...opts, t3 });
+  assert.match(out.stdout, /0001\/B: research thread mcp:child:research0001 recorded \(shared checkout/);
+  assert.deepEqual(loadReviews(root).map((r) => [r.id, r.thread, r.role, childRole(r)]), [["0001/B", "mcp:child:research0001", "research", "research"]]);
+});
+
 test("bad arguments are usage errors that start nothing", async () => {
   const { root, opts } = project();
   await assert.rejects(run(root, ["0001/B"], opts), /usage: braid launch/);
@@ -374,4 +383,47 @@ test("braid pr wait: a PR URL names its repository; --item refuses a bare number
   const url = await prWaitCommand(root, ["https://github.com/o/data/pull/3", "--item", "0001/B", "--timeout", "0.001"], { gh: gh("braid/0002-other"), sleep: async (ms: number) => void (clock += ms), now: () => clock });
   assert.notEqual(url.code, 2, url.stdout);
   assert.deepEqual(calls.at(-1)?.slice(0, 5), ["pr", "view", "3", "--repo", "o/data"]);
+});
+
+test("a strand of an experiment-labelled braid gets the experimenter line too", async () => {
+  const { root, opts } = project();
+  git(root, "checkout", "-q", "braid/0001-alpha");
+  const file = join(root, "braids/0001-alpha/brief.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("labels: []", "labels: ['experiment']"));
+  git(root, "commit", "-q", "-m", "braid label", "braids");
+  git(root, "push", "-q", "origin", "braid/0001-alpha");
+  git(root, "checkout", "-q", "main");
+  const { json } = await run(root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.match(json?.["task"] as string, /Also use the braid-experimenter skill/);
+});
+
+test("a launch of an item that is not ready names a command that accepts --force, and a wrong --item names the command asked for", async () => {
+  const { root, opts } = project();
+  // 0001/C waits for 0001/B; it needs labels, or the limits check stops before the ready check.
+  git(root, "checkout", "-q", "braid/0001-alpha");
+  const third = join(root, "braids/0001-alpha/C-third/brief.md");
+  writeFileSync(third, readFileSync(third, "utf8").replace("labels: []", "labels: ['kind:task', 'tier:M']"));
+  git(root, "commit", "-q", "-m", "labels of C", "braids");
+  git(root, "push", "-q", "origin", "braid/0001-alpha");
+  git(root, "checkout", "-q", "main");
+  await assert.rejects(run(root, ["0001/C", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts), /0001\/C is not ready: .* \(braid start 0001\/C --no-worktree --force starts it anyway\)/);
+  const pr = { number: 7, url: "https://github.com/x/y/pull/7", state: "OPEN", baseRefName: "b", headRefName: "other", headRefOid: "abcdef0123456789abcdef0123456789abcdef01" };
+  await assert.rejects(run(root, ["9999", "--role", "review", "--pr", "7"], { ...opts, gh: () => ok(pr) }), /no .*9999/);
+  const { itemBranch } = (await load("../../dist/commands/pr-ref.js")) as { itemBranch: (root: string, id: string, command: string) => Promise<string> };
+  await assert.rejects(itemBranch(root, "9999", "facts"), (error: Error) => error.message.includes("braid facts takes") && !error.message.includes("braid braid") && !error.message.includes("pr takes"));
+});
+
+test("braid launch --help prints its help line, and an unreadable brief names its file instead of an unexpected failure", () => {
+  const { root } = project();
+  const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
+  const help = spawnSync(process.execPath, [cli, "launch", "--help"], { cwd: root, encoding: "utf8" });
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /^ {2}launch <id> --role /);
+  writeFileSync(join(root, "braids/0001-alpha/brief.md"), "---\nid: '0001'\ndelivery: story\n---\n");
+  git(root, "checkout", "-q", "-b", "bad");
+  git(root, "commit", "-q", "-m", "bad brief", "braids");
+  const bad = spawnSync(process.execPath, [cli, "launch", "0001/B", "--role", "research", "--question", "q"], { cwd: root, encoding: "utf8" });
+  assert.equal(bad.status, 2, bad.stderr);
+  assert.match(bad.stderr, /^error: braids\/0001-alpha\/brief\.md: /m);
+  assert.doesNotMatch(bad.stderr, /unexpected failure/);
 });

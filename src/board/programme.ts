@@ -7,6 +7,7 @@ import { reasonOf, type Pause } from "../braids/pauses.js";
 import { planHoldReads } from "../braids/holds.js";
 import { planRuns, sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
+import { autonomyView, type AutonomyView } from "./autonomy.js";
 import { shownState, type Hold, type Plan, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type NudgeTarget, type WaitsView, type Raise, type Signals } from "./model.js";
 import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
@@ -90,6 +91,8 @@ export interface Programme {
   readonly forwards: readonly Forward[];
   /** The other open requests of its braids that are the user's (escalated, or addressed to the user, the PM's own too), as their cards push them. */
   readonly requests: readonly Forward[];
+  /** The autonomy chip's data (0173/B); absent or null when the plan can't be read or the programme is over. */
+  readonly autonomy?: AutonomyView | null;
   /** The card's one status line: the hold, what the PM is doing, or next. */
   readonly status: string;
   /** What the PM is handling now, one entry per braid: `0007 plan approval (40 s)`. */
@@ -385,6 +388,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     handling,
     seen: stall === null ? null : `${pmWords} · no braid running: no agent thread, no check, no PR checks pending`,
     error: null,
+    autonomy: over ? null : autonomyView(read, sig.now),
     sprinters: sprintersOf(read, cards, forwards, t3, sig.now),
   };
 }

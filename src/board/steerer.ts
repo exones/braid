@@ -2,8 +2,8 @@
 // rule. Every served project's feed hands its good snapshot to one board-wide steerer, which runs a tick at a time:
 //   0. done (0074/H): a board record of a braid that is Done (as the board reads it) is cleared, with no send;
 //   1. count: for 10 minutes after a pause's sends, read each target's thread for its `Paused:` line, then settle the record;
-//   2. resume (0074/D, src/board/resume.ts): a record whose resume time has passed is re-checked; one whose fresh reading is under
-//      the threshold (or no longer has its window) resumes early; one asked for (Resume now) or pending (a failed send) is tried
+//   2. resume (0074/D, src/board/resume.ts): a record whose resume time has passed is re-checked; one whose fresh reading shows the
+//      share left above the threshold again (or no longer has its window) resumes early; one asked for (Resume now) or pending (a failed send) is tried
 //      again. A braid without a PM: each thread its resume text by code; a PM-run braid: one message to the PM;
 //   3. pause: per provider with a window down to its threshold, claim a record per braid with a working agent under the lock, then send each target
 //      its text by code (`t3 thread send`, ids from T3's own output) and each PM one summary;
@@ -119,7 +119,7 @@ interface Held {
 
 /**
  * Why a board pause resumes before its resume time (0074/D), from a reading checked after the pause began: `gone` when its window is no
- * longer in the reading (gone from the cache, or no longer applying to the provider's models), `early` when it is under its threshold
+ * longer in the reading (gone from the cache, or no longer applying to the provider's models), `early` when its share left is back above the threshold
  * and nothing else is over. Null otherwise (no fresh reading, still over, or the provider over on another window).
  */
 export function earlyWhy(p: Pause, reading: ProviderReading | null): "early" | "gone" | null {
@@ -349,7 +349,7 @@ export function steerer(opts: SteererOptions): Steerer {
 
   /**
    * 2. The resumes (0074/D), all through `resumePauses`: a record whose resume time has passed is re-checked (still over: kept with the
-   * new time); one whose fresh reading (checked after the pause began) shows its window under the threshold, or no longer has it,
+   * new time); one whose fresh reading (checked after the pause began) shows its window's share left back above the threshold, or no longer has it,
    * resumes early; one with a resume asked for (Resume now) or pending (a send failed) is tried again. Holds are never resumed.
    */
   const resume = async (seen: readonly Seen[], at: Date, acts: (provider: string | null) => boolean): Promise<void> => {
