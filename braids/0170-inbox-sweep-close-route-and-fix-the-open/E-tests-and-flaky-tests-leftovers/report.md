@@ -30,7 +30,7 @@ The strand's 13 test rows and the 16 docs and stale-comment rows of 0170/F (fold
 | 2026-11-24-mtht | Already fixed: the comment at the braid-branch keep rule (`src/commands/clean.ts`, "A braid branch is live until its braid is Done") matches the code. | none |
 | 2026-11-24-ob08 | Wording already fixed (`src/commands/requests.ts`, "timed wait"); `docs/board.md`'s braid stall rule now names a timed wait. | d302b827 |
 | 2026-11-25-52wx | Fixed: the roadmap names 0075/G, D106 says `ReadSignals.commit(alarms)`. D77 no longer describes a watch after accept: nothing to change. | d302b827 |
-| 2026-11-25-as5q | Already fixed: `docs/board.md`'s remaining `.braid/` line lists review threads and the broke clock too, and `docs/braids-format.md` puts requests on `braid-requests`. No change. | none |
+| 2026-11-25-as5q | Fixed: `docs/board.md`'s "Where the states come from" said requests are under `.braid/`; they are on `braid-requests`. | @@ |
 | 2026-11-27-d0x4 | Fixed: the `braid clean` clause in `docs/board.md`; recording a thread again moves its time (`docs/braids-format.md`). | d302b827 |
 | 2026-11-29-b28n | Fixed: `gh` in the README's and getting started's needs. | d302b827 |
 | 2026-12-06-drbj | Fixed: threshold wording in `steerer.ts` and `pauses.ts`, the `braid limits` help line, the Held lane in getting started. | d302b827 |
