@@ -2,7 +2,7 @@
 // whose merge counts (`countedMerge`) and whose record on braid-requests lacks Done, gets its `done` event. The derivation
 // stays pure (D106): like the broke clock and the wakes, the write is a step after it, never part of reading the lanes.
 // Only merges of the last `DONE_RECENT_MS`, and a few per refresh: an older merged item reads Done from its PR as before.
-import { countedMerge, doneOn, mergedRecently, recordDoneAsync } from "../braids/lifecycle.js";
+import { countedMerge, doneBlocked, doneOn, mergedRecently, recordDoneAsync } from "../braids/lifecycle.js";
 import type { Waker } from "./wake.js";
 
 /** The most `done` writes one refresh makes; the rest wait for the next refresh. */
@@ -26,6 +26,10 @@ export function doneRecorder(): Waker {
         const key = `${root} ${id}`;
         if (doneOn(life.get(id))) {
           written.delete(key);
+          continue;
+        }
+        // A drop or a backlog move after the merge stands: the board never undoes the user's move (D0162.1).
+        if (doneBlocked(life.get(id))) {
           continue;
         }
         const pr = countedMerge(braid, id, life, good.github.prs);

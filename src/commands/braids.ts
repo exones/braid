@@ -12,7 +12,7 @@ import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
-import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
+import { readPrStates, runGh, type GhRunner } from "../board/github.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
 
@@ -26,18 +26,13 @@ function strandLine(strand: Strand, withDeps = false): string {
   return `  ${strand.brief.id.padEnd(6)}  ${strand.brief.status.padEnd(STATUS_WIDTH)}  ${order.padStart(2)}  ${strand.brief.title}${deps}`;
 }
 
-/** The items' PRs as `live` reads them: the PR listing, and each accepted item's PR the listing missed. */
-export function livePrs(root: string, gh: GhRunner = runGh, cacheMs?: number): Github {
-  return withAcceptedPrs(root, readPrStates(root, gh, cacheMs), loadLifecycle(root), gh);
-}
-
 /**
  * Each item's status as every reader sees it (src/braids/lifecycle.ts `statusOf`): the record's events, the PRs
  * when GitHub can be read, and the stored status. Without GitHub, a merged item shows its stored status.
  */
 export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number): Braid[] {
   const life = loadLifecycle(root);
-  const github = livePrs(root, gh, cacheMs);
+  const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), life, gh);
   const prs = github.status.state === "ok" ? github.prs : new Map();
   return braids.map((b) => withStatuses(b, life, prs));
 }
@@ -46,12 +41,13 @@ export function live(root: string, braids: readonly Braid[], gh: GhRunner = runG
 const readAge = (gh: GhRunner): number | undefined => (gh === runGh ? readCacheMs() : undefined);
 
 /**
- * Each braid's status as `braid status` and `braid list` read it (`live`: the record, the PRs, the stored status), wherever
- * the braid lives: what `braid check --plan` compares a row with (0174/A, eybz).
+ * Each braid's status from the record and the stored status (`statusOf` with no PR), wherever the braid lives: what
+ * `braid check --plan` compares a row with (0174/A, eybz). Offline: `braid check` reads no GitHub (CI runs it on every
+ * braids-only PR), so a braid Done only by a merged PR the record lacks reads its stored status here.
  */
-export function liveStatuses(root: string, gh: GhRunner = runGh): Map<string, Brief["status"]> {
-  // `live` reads GitHub with the read commands' short cache.
-  return new Map(live(root, loadKnownBraids(root), gh, readAge(gh)).map((b) => [b.number, b.brief.status]));
+export function recordStatuses(root: string): Map<string, Brief["status"]> {
+  const life = loadLifecycle(root);
+  return new Map(loadKnownBraids(root).map((b) => withStatuses(b, life, new Map())).map((b) => [b.number, b.brief.status]));
 }
 
 export function listBraids(root: string, gh: GhRunner = runGh): string {

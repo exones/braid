@@ -17,7 +17,7 @@ import { BRAID_BRANCH, branchTipIn, loadLiveBraids, type BranchRef } from "../br
 import { commitByFiles, refAbsentByFiles, refNamesByFiles } from "../braids/repo.js";
 import { UsageError } from "./usage-error.js";
 import { readGithub, runGh, type Github, type PullRequest } from "../board/github.js";
-import { countedMerge, doneOn, loadLifecycle, mergedRecently, recordDone } from "../braids/lifecycle.js";
+import { countedMerge, doneBlocked, doneOn, loadLifecycle, mergedRecently, recordDone } from "../braids/lifecycle.js";
 import { read, readItem, type Sources } from "./coordinate.js";
 import { normPath, reviewFolder } from "../braids/worktrees.js";
 import { readCacheMs } from "../board/ghcache.js";
@@ -564,7 +564,7 @@ export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
  */
 function recordMergedDone(root: string, braid: Braid, id: string, pr: PullRequest, prs: ReadonlyMap<string, PullRequest>, named: boolean, now: Date): string[] {
   const life = loadLifecycle(root);
-  if (doneOn(life.get(id)) || countedMerge(braid, id, life, prs) === null || (!named && !mergedRecently(pr, now))) {
+  if (doneOn(life.get(id)) || doneBlocked(life.get(id)) || countedMerge(braid, id, life, prs) === null || (!named && !mergedRecently(pr, now))) {
     return [];
   }
   const r = recordDone(root, id, pr.number);

@@ -61,7 +61,7 @@ export function helpText(version: string): string {
     "  strand new <braid> <title>  Create a strand with the next free letter",
     "  title <id> --role <role> [--thread <id>]  Print the thread title for an item: <emoji> <repo> <id> <role>: <title> (role coordinator, worker, review, research or sprinter); with tracing on, also ties the thread (by --thread, else by the title) in the trace database",
     "  handoff <number>            Print the newest hand-off of a braid from wherever it lives (its braid branch or the working tree), with the branch and file it read",
-    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too; Done needs a merged PR and records it; outside the item's own branch --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
+    "  edit <id>                   Change --status (Backlog, Planned, Working, Done, Dropped; an older word such as To Do is written as its new one; a status the record on braid-requests reads otherwise is recorded there too; Done needs a merged PR and records it, refused over a drop or backlog move; outside the branch its brief lives on --status only records the move, leaving the working tree alone), --title, --labels, --dep, --related, --order, --delivery, --autonomy (none clears a list, the order or the preset)",
     "  backlog <id> [--thread <id>]  Move a Planned braid or strand back to Backlog: recorded at once on braid-requests, from any checkout; refused for a started, Done or dropped item. The brief catches up at its branch's next commit (braid edit <id> --status Backlog)",
     "  drop <id> --why \"<reason>\" [--force] [--thread <id>]  Drop a braid or strand that isn't Done: recorded at once on braid-requests with the why (public: no local paths, user or host names); it reads Dropped everywhere, leaves braid list and shows in the board's Done lane. Refused while an agent of it runs (a braid's coordinator too) or a PR of it is open, naming them, unless --force. Its dependants stay blocked until they are dropped too or their dependencies change. --undo instead of --why moves a dropped item back to Backlog",
     "  autonomy <id>               Print the autonomy preset a braid (or a strand's braid) runs on, read as origin/<the PR's base> has it, where its name and text come from, and the brief's ## Autonomy section (--list: the presets available here)",
@@ -81,7 +81,7 @@ export function helpText(version: string): string {
     "  log <id> <text>             Append an entry to this thread's log and git add it (staged, not committed; --thread, --checkpoint, --file; a lone - as the text reads stdin; --commit commits it with this thread's other staged log files and pushes)",
     "  report <id>                 Write report.md from --file <path>, --file - or --text (--append adds)",
     "  import-backlog              Turn backlog/ tasks into braids/ (--dry-run: print only; backlog/ is never touched)",
-    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error; from braid 0124 (or a later evidence-from) so is a strand's or story's report.md without a non-empty ## Impact. A brief stored Done that neither the record nor a merged PR carries warns. --plan <file>: check a programme's plan file (pm/<slug>.md) instead, each row against its braid as braid status reads it (a row that says dropped while its braid isn't is noted); an error names its line, and hold: or state: held warns (record holds with braid pause --programme), and so does a next over 120 characters (it still passes). --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
+    "  check                       Check every brief under braids/; list each error with its file (exit 2 on any). From braid 0091 (BRAID.md evidence-from moves the cutoff) a Completion box without a Proof: line on the next line is an error; from braid 0124 (or a later evidence-from) so is a strand's or story's report.md without a non-empty ## Impact. A brief stored Done whose started item has no Done on the record warns. --plan <file>: check a programme's plan file (pm/<slug>.md) instead, each row against its braid as the record reads it (a row that says dropped while its braid isn't is noted); an error names its line, and hold: or state: held warns (record holds with braid pause --programme), and so does a next over 120 characters (it still passes). --changed <base>: also check the relative links of the Markdown under braids/ that changed since <base> (for a plan-only CI path, docs/ci-plan-only.md)",
     "  status <number> [--fresh]   One line per strand: status, lane (as the board shows it), ask:<key>, branch, PR, ci checks, T3 thread, and under it every open request of the item with its name (reads GitHub and T3, no fetch; GitHub's pull requests and T3's answers may be up to 30 s old, --fresh reads them now)",
     "  next <number>               The next strand to run, or why none is ready",
     "  start <id> [--force] [--no-worktree] [--thread <id>]  Create the strand branch from its braid branch, push it, add a worktree, and record the start on braid-requests (--no-worktree: only the branch, pushed and recorded, no worktree; --force: skip the ready check; --thread: the coordinator's thread). A request the user can see stays open and is named",
@@ -212,7 +212,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
           throw new UsageError(`braid check --plan: can't read ${args[1] ?? ""}`);
         }
         const { parsePlan, planNotes } = await import("./braids/plan.js");
-        const { liveStatuses } = await import("./commands/braids.js");
+        const { recordStatuses } = await import("./commands/braids.js");
         const plan = parsePlan(text, args[1] ?? "");
         // 0086/C: a hold lives in .braid/pauses.json; the plan's own hold is read only as a fallback for older PMs.
         const said = [...(plan.hold === null ? [] : ["hold:"]), ...(plan.state === "held" ? ["state: held"] : [])];
@@ -221,8 +221,8 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
         let done: Map<string, boolean | "dropped"> | null = null;
         let statuses = new Map<string, string>();
         try {
-          // 0174/A (eybz): each braid as braid status reads it (the record, the PRs, the stored status), wherever it lives.
-          statuses = liveStatuses(root);
+          // 0174/A (eybz): each braid from the record (a done event, the moves) and its stored status, wherever it lives; no GitHub.
+          statuses = recordStatuses(root);
           done = new Map([...statuses].map(([n, s]) => [n, s === "Dropped" ? "dropped" : s === "Done"]));
         } catch {
           // the braids can't be read here (not in a project): only rows without a braid are checked
@@ -238,7 +238,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
           const { FormatError } = await import("./braids/frontmatter.js");
           throw new FormatError(args[1] ?? "", `queue: ${refused.join(", ")}: the line holds Planned and started braids only (braid unqueue, or the runner's braid queue --take, takes one out)`);
         }
-        const notes = planNotes(plan, done).map((n) => `note: ${args[1] ?? ""}: ${n}\n`).join("");
+        const notes = planNotes(plan, done, false).map((n) => `note: ${args[1] ?? ""}: ${n}\n`).join("");
         // 0169: the programme card clamps Next to one line.
         const long = plan.next !== null && plan.next.length > 120 ? `warning: ${args[1] ?? ""}: next is ${plan.next.length} characters; the programme card shows one line of it, keep it to 120 or fewer\n` : "";
         return { stdout: `plan OK: pm/${plan.programme}, ${plan.state}, ${plan.rows.length} row${plan.rows.length === 1 ? "" : "s"}\n`, stderr: warning + long + notes };
@@ -252,10 +252,7 @@ async function dispatch(command: string, args: readonly string[], cwd: string, r
       } else if (args.length > 0) {
         throw new UsageError(`braid check takes no arguments, or --plan <file>, or --changed <base>; got: ${args.join(" ")}`);
       }
-      const { livePrs } = await import("./commands/braids.js");
-      const { readCacheMs } = await import("./board/ghcache.js");
-      // 0174/A: GitHub is read only when a brief stored Done lacks Done on the record.
-      const result = (await import("./braids/check.js")).checkBraids(root, { record: true, github: () => livePrs(root, undefined, readCacheMs()) });
+      const result = (await import("./braids/check.js")).checkBraids(root, { record: true });
       const warnings = result.warnings.map((w) => `warning: ${w}\n`).join("");
       if (result.errors.length > 0 || linkErrors.length > 0) {
         throw new CheckError([...result.errors, ...linkErrors], warnings);

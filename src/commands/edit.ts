@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
-import { countedMerge, doneOn, loadLifecycle, recordDone, recordEvent, statusOf } from "../braids/lifecycle.js";
+import { countedMerge, doneOn, lastFinal, loadLifecycle, recordDone, recordEvent, statusOf, type Lifecycle } from "../braids/lifecycle.js";
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { braidBranches, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
@@ -101,11 +101,24 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
  * not over a record that reads Backlog or Dropped. Returns the write to make after the brief's, or null when the record
  * already reads `to`.
  */
+/**
+ * `--status Done` over a drop or a backlog move on the record is refused (D0162.1: a drop wins even over a merged PR): the
+ * move is undone first. A Done item moved back to Planned may be marked Done again.
+ */
+function doneOverMove(id: string, life: Lifecycle | undefined): void {
+  const last = lastFinal(life);
+  if (last === "dropped" || last === "backlog") {
+    const how = last === "dropped" ? `braid drop ${id} --undo, then braid edit ${id} --status Planned first` : `braid edit ${id} --status Planned first`;
+    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (braid-requests), so --status Done wouldn't show: ${how}; nothing changed`);
+  }
+}
+
 function recordFor(root: string, id: string, to: Status, gh: GhRunner): (() => string) | null {
   const life = loadLifecycle(root).get(id);
   if (to === "Done") {
+    doneOverMove(id, life);
     const pr = mergedFor(root, id, gh);
-    return doneOn(life) ? null : () => warned(recordDone(root, id, pr.number).warning);
+    return doneOn(life) ? null : () => warned(recordDone(root, id, pr.number, null, null, true).warning);
   }
   const reads = statusOf(to, life, null).status;
   if (reads === to) {
@@ -372,11 +385,21 @@ function fieldsOf(item: Item): BriefFields {
   };
 }
 
-/** The item's own branch names (its braid or strand branch, local or on origin, without the remote); empty while it has none. */
-function ownBranches(root: string, id: string): string[] {
+/**
+ * Where the item's brief lives (0174/A): its own branch (its braid or strand branch, local or on origin, or the one its
+ * `started` event names, also once the branch is deleted after the merge), `own` true; else, for a strand, its braid's
+ * branch, `own` false; empty when the brief lives in the working tree only (a braid not started, on `main` or a `plan/` branch).
+ */
+function homeOf(root: string, id: string): { branches: string[]; own: boolean } {
   const [number, letter] = id.split("/");
-  const refs = braidBranches(root, number).filter((r) => r.number === number && r.letter === (letter ?? null));
-  return [...new Set(refs.map((r) => (r.local ? r.branch : r.branch.replace(/^[^/]+\//, ""))))];
+  const refs = braidBranches(root, number);
+  const names = (l: string | null): string[] => refs.filter((r) => r.number === number && r.letter === l).map((r) => (r.local ? r.branch : r.branch.replace(/^[^/]+\//, "")));
+  const started = loadLifecycle(root).get(id)?.events.findLast((e) => e.kind === "started");
+  const own = [...new Set([...names(letter ?? null), ...(started?.kind === "started" ? [started.branch] : [])])];
+  if (own.length > 0 || letter === undefined) {
+    return { branches: own, own: true };
+  }
+  return { branches: [...new Set(names(null))], own: false };
 }
 
 /**
@@ -406,12 +429,13 @@ function recordStatus(root: string, id: string, to: Status, branch: string, head
   const reads = statusOf(item.brief.status, life, null).status;
   let write: () => string;
   if (to === "Done") {
+    doneOverMove(id, life);
     const pr = mergedFor(root, id, gh);
     if (doneOn(life)) {
       markNoChange();
       return { stdout: `Nothing changed in ${id}: the record on ${REQUESTS_BRANCH} reads Done\n`, stderr: "" };
     }
-    write = () => warned(recordDone(root, id, pr.number).warning);
+    write = () => warned(recordDone(root, id, pr.number, null, null, true).warning);
   } else {
     if (reads === to) {
       markNoChange();
@@ -436,13 +460,14 @@ export function editItem(root: string, args: readonly string[], gh: GhRunner = r
   const given = str(values, "status");
   if (given !== undefined && positionals[0] !== undefined) {
     const id = normaliseId(positionals[0]);
-    const own = ownBranches(root, id);
+    const home = homeOf(root, id);
     const head = gitSync(root, ["symbolic-ref", "--quiet", "--short", "HEAD"]).stdout.trim();
-    if (own.length > 0 && !own.includes(head)) {
+    // A strand not started lives on its braid's branch; a planning checkout (`plan/…`) still writes it, as planning does.
+    if (home.branches.length > 0 && !home.branches.includes(head) && (home.own || !head.startsWith("plan/"))) {
       if (Object.keys(values).length > 1) {
-        throw new UsageError(`${id} lives on its branch ${own[0] ?? ""}, and this checkout is on ${head === "" ? "a detached HEAD" : head}: --status is recorded from here alone; set the other fields on its branch; nothing changed`);
+        throw new UsageError(`${id} lives on ${home.branches[0] ?? ""}, and this checkout is on ${head === "" ? "a detached HEAD" : head}: --status is recorded from here alone; set the other fields on that branch; nothing changed`);
       }
-      return recordStatus(root, id, status(given), own[0] ?? "", head, gh);
+      return recordStatus(root, id, status(given), home.branches[0] ?? "", head, gh);
     }
   }
   const braids = loadBraids(root);

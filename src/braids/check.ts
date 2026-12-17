@@ -2,7 +2,6 @@ import { loadKnownBraids } from "./branches.js";
 import { availablePresets, delegatedGuarded, parsePreset, projectDefault, projectPresetFiles, PRESET_NAME, type Preset } from "./autonomy.js";
 import { SHIPPED_PRESETS } from "./presets.js";
 import { parseBrief, type Status } from "./brief.js";
-import type { Github } from "../board/github.js";
 import { doneOn, lastMove, loadLifecycle, statusOf } from "./lifecycle.js";
 import { checkedFrom, evidenceFrom, impactCheckedFrom, impactProblem, isChecked, isImpactChecked, missingProofs } from "./evidence.js";
 import { FormatError } from "./frontmatter.js";
@@ -84,11 +83,11 @@ function relatedWarnings(root: string, all: readonly Checked[]): string[] {
  * at the first problem. A missing `braids/` folder is a clean result. `tree` is where the
  * files are read from; `related: false` leaves out the `related` warnings, which read every branch; `record: true` adds
  * the briefs behind their record (`behindRecord`), which reads `braid-requests` (`braid check` does; the board reads the record itself),
- * and, with `github` (the PRs as `braid status` reads them), a stored Done neither the record nor a merged PR carries (`doneNotCarried`).
+ * and a stored Done of a started item the record has no Done for (`doneNotCarried`). Offline: no GitHub.
  */
 export function checkBraids(
   root: string,
-  { tree = fsTree(root), related = true, record = false, github }: { readonly tree?: WorkingFiles; readonly related?: boolean; readonly record?: boolean; readonly github?: () => Github } = {},
+  { tree = fsTree(root), related = true, record = false }: { readonly tree?: WorkingFiles; readonly related?: boolean; readonly record?: boolean } = {},
 ): CheckResult {
   const errors: string[] = [];
   const links: Checked[] = [];
@@ -149,7 +148,7 @@ export function checkBraids(
   }
   const presets = presetProblems(root, tree, links);
   const warnings = related ? relatedWarnings(root, links) : [];
-  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record && github !== undefined ? doneNotCarried(root, statuses, github) : []), ...presets.warnings], braids, strands };
+  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...(record ? doneNotCarried(root, statuses) : []), ...presets.warnings], braids, strands };
 }
 
 /**
@@ -171,28 +170,19 @@ function behindRecord(root: string, briefs: readonly Checked[]): string[] {
 }
 
 /**
- * A brief stored Done that nothing else says is Done (0174/A, 1gdq): the record on `braid-requests` has no `done` and its
- * PR, as GitHub reads, didn't merge (open, closed, or none for an item the record saw start). Every reader then shows it
- * otherwise, so the stored word is a hand edit. An item from before the record (no `started` event, no PR found: its PR
- * may be older than the PRs listed) isn't judged, nor is anything when GitHub can't be read.
+ * A brief stored Done that the record doesn't carry (0174/A, 1gdq): the record saw the item start (`started`) but holds no
+ * `done`. Since 0075 a brief isn't stamped Done at the merge, so such a word is a hand edit or an older `braid edit --status
+ * Done`. `braid check` reads no GitHub (CI runs it on every braids-only PR), so it can't tell whether the PR merged: the
+ * warning names both ways out. An item from before the record (no `started`) isn't judged.
  */
-function doneNotCarried(root: string, briefs: readonly Checked[], github: () => Github): string[] {
+function doneNotCarried(root: string, briefs: readonly Checked[]): string[] {
   const life = loadLifecycle(root);
-  const open = briefs.filter((b) => b.status === "Done" && !doneOn(life.get(b.id)));
-  if (open.length === 0) {
-    return [];
-  }
-  const gh = github();
-  if (gh.status.state !== "ok") {
-    return [];
-  }
-  return open.flatMap(({ name, id }) => {
-    const pr = gh.prs.get(id);
-    if (pr?.state === "merged" || (pr === undefined && !(life.get(id)?.events.some((e) => e.kind === "started") ?? false))) {
+  return briefs.flatMap(({ name, id, status }) => {
+    const l = life.get(id);
+    if (status !== "Done" || doneOn(l) || !(l?.events.some((e) => e.kind === "started") ?? false)) {
       return [];
     }
-    const why = pr === undefined ? "it has no PR" : `its PR #${pr.number} is ${pr.state === "open" ? "open" : "closed without merging"}`;
-    return [`${name}: status Done, but the record on braid-requests has no Done and ${why}: Done comes from a merge (braid accept); a finished item without one is dropped (braid drop ${id} --why "<reason>")`];
+    return [`${name}: status Done, but the record on braid-requests has no Done for ${id}: if its PR merged, braid edit ${id} --status Done records it; a finished item without a merge is dropped (braid drop ${id} --why "<reason>")`];
   });
 }
 
