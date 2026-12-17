@@ -596,7 +596,7 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
   return { ...first, braid, card };
 }
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   const yes = args.includes("--yes");
   normMemo = yes ? null : new Map();
   showMemo = yes ? null : new Map();
@@ -635,7 +635,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
     if (yes || pool <= 0) {
       return await cleanRun(root, args, src, env, now, false);
     }
-    const pooled = new CheckPool(root, pool, (p) => src.progress?.(`checked ${p}`));
+    const pooled = new CheckPool(root, pool, (p) => src.progress?.(`checked ${p}`), src.poolWorker);
     wanted = pooled;
     const seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {};
     try {
