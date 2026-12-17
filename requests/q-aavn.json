@@ -1,0 +1,23 @@
+{
+  "code": "q-aavn",
+  "item": "0174",
+  "kind": "review",
+  "text": "review PR #624 at 5545bd8",
+  "context": "Project braid (the braid CLI), programme pm/autonomous-dev-machine, plan row P76. Braid 0174 makes Done one lane state every reader uses: a merge is recorded as a done event on the braid-requests record and read first by braid status, braid list, braid check --plan and the board; local branches gone on origin no longer override main or the record; a Working braid with nothing moving for 24 hours reads stale; the board nudges no Done braid; status edits never touch a working tree that isn't the item's own branch. This is its final PR into main (#624, three strands: 0174/A, 0174/B, 0174/D which merged main in). Checked: an independent review of the whole braid at this head found nothing blocking; CI green on Ubuntu and Windows; the try-out reads Done in all four readers where the code before this braid read Working. Merging it finishes 0174 and frees its programme slot. It merges into main only on the PM's go.",
+  "words": "rainy comet",
+  "by": "coordinator",
+  "thread": "mcp:launch:ff5c4ef3ee9647acebb1478fae147d132780b936684b228f7f2481faafc29bf8",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:624",
+  "pr": 624,
+  "head": "5545bd87cb5e7215662ee6c33ef6d7ce45ac98af",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T22:43:20.441Z",
+      "by": "coordinator"
+    }
+  ]
+}
