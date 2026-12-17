@@ -7,12 +7,20 @@ import { LOG_FILE } from "./store.js";
 /**
  * The first 8 letters or digits of the identifying part of a thread id: what follows
  * the last `:` (`mcp:launch:5d80964a…` gives `5d80964a`). `user` when there is no thread.
+ * A delegated task's id holds URL-encoded ids (`…:command%3Amcp%3A…`), so it is decoded first;
+ * without that every one of them would give `command3`.
  */
 export function threadShort(thread: string | undefined): string | null {
   if (thread === undefined) {
     return "user";
   }
-  const part = thread.slice(thread.lastIndexOf(":") + 1);
+  let id = thread;
+  try {
+    id = decodeURIComponent(thread);
+  } catch {
+    // Not URL-encoded (a stray `%`): the id as it is.
+  }
+  const part = id.slice(id.lastIndexOf(":") + 1);
   const short = part.replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
   return short.length === 8 ? short : null;
 }
@@ -33,7 +41,8 @@ export function logHeading(at: Date, checkpoint: boolean): string {
 export function appendLog(dir: string, short: string, text: string, checkpoint: boolean, at: Date): string {
   const existing = readdirSync(dir)
     .filter((name) => LOG_FILE.exec(name)?.[2] === short)
-    .sort()[0];
+    .sort()
+    .at(-1); // several files of one thread: the newest
   const name = existing ?? `log-${at.toISOString().slice(0, 10)}-${short}.md`;
   const path = join(dir, name);
   const entry = `${logHeading(at, checkpoint)}\n\n${text}\n`;
