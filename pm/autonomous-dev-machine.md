@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (Inbox sweep) and 0174 (Done is Done) running; P74, P77-P80 backlog to queue"
+next: "full stop after 0170, 0174 (and P78, P79 planning) finish; nothing more until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -943,3 +943,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0170/D merged into its braid branch (#617 at 9c5594fb; icon-only phone buttons, Queued stub, Held -> Queue / To backlog; 9vdb, lce1 fixed). PM: close cruc; close k4ho's record half without change. Main (0173) merged into the 0170 branch (6481d7e1; conflicts resolved, 88/88 targeted tests). Leftovers 0khj 1uam -> P74. 0170/E started; asked to fold F (docs) into E.
 - 2026-12-17: 0170/F (docs, 16 rows ~3.6 h) folded into 0170/E and dropped (0f5a3ba0); cruc/k4ho closings logged (f18ab09f). Clean T3 timeout in a sprinter sub-thread -> idea 470r (P74).
 - 2026-12-17: the user chose plan ahead (when the line is empty, plan backlog rows; nothing starts until the user queues). Planning coordinators launched for P78 (mcp:efcbb7ff-f913-41c4-870b-0e69cdb39ee4) and P79 (mcp:c158e51a-50f9-45ff-88e1-e70445660e10), with the project-default autonomy and the short PM-run line (0173). P74 is planned after 0170 finishes (its triage overlaps); P77 after T3 0.1.17 is stable.
+- 2026-12-17: the user changed to full stop: once 0170, 0174 and the two planning coordinators already launched (P78, P79) finish, the PM plans and starts nothing more until the user queues or says so; the board's idle nudges get no new planning.
