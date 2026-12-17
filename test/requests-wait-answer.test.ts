@@ -72,7 +72,8 @@ test("a wait with no condition is answered by the coordinator; a wait answered b
   assert.deepEqual(tab.decided.map((r) => r.code), [question]);
   assert.deepEqual(tab.closed.map((r) => r.code).sort(), [open, old].sort(), "waits stay listed, as closed");
   const decisions = decisionsCommand(w.root, ["0001"]);
-  assert.match(decisions, new RegExp(`-${question.slice(2)} answered by the user`));
+  const asked = Rec.handleOf(Rec.loadRecord(w.root).requests.find((r: any) => r.code === question));
+  assert.match(decisions, new RegExp(`${asked} answered by the user`));
   assert.ok(!decisions.includes(old.slice(2)) && !decisions.includes(open.slice(2)), decisions);
 });
 

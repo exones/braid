@@ -649,7 +649,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
-/** How long a writer waits for the branch's lock: a write fetches and pushes, so a queue of them takes longer than a local file's. */
+/** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
 
 /** Runs `fn` holding the branch's lock in the main checkout's `.braid/`, so writers on one machine take turns. */
