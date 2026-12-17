@@ -21,7 +21,7 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { readT3, runT3, working, type T3, type T3Runner } from "../board/t3.js";
+import { readT3, runT3, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
 import type { ListThreads } from "../t3/live.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./usage-error.js";
@@ -37,6 +37,11 @@ export interface Sources {
   readonly t3CacheMs?: number;
   /** The read leaves out when each Done item was done (a history walk): `braid clean` never shows it (0152/F). */
   readonly noDoneDates?: boolean;
+  /**
+   * `braid accept`: T3 is read only for whether an agent of this item (`0006`, `0006/A`) runs, and once more when that read didn't finish.
+   * The rest of the world's T3 is partial, so no alarms are committed from it.
+   */
+  readonly agentsOf?: string;
   /** `readItem`: every thread T3 knows, as list rows (0159/H); absent or null: it asks about each record with `thread show`. */
   readonly threads?: ListThreads;
 }
@@ -53,6 +58,27 @@ function withinLimit(read: Promise<T3>, ms: number): Promise<T3> {
   });
   read.catch(() => {});
   return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * The read for one item's running agents (`Sources.agentsOf`), tried twice, each try within the limit. A `thread show` that didn't answer leaves
+ * the question open, so it counts as unread too; the reason names the time both tries took and the part the last one didn't finish.
+ */
+async function readAgents(root: string, key: string, src: Sources, prs: Parameters<typeof readT3>[1]): Promise<T3> {
+  const since = Date.now();
+  for (let attempt = 1; ; attempt += 1) {
+    const tally: T3Tally = { listed: false, shows: null, answered: 0 };
+    const t3 = await withinLimit(readT3(root, { ...prs, run: src.t3 ?? runT3, only: key, tally }), src.t3Limit ?? T3_LIMIT_MS);
+    const missing = (tally.shows ?? 0) - tally.answered;
+    if (t3.status.state === "ok" && missing === 0) {
+      return t3;
+    }
+    if (attempt === 2) {
+      const why = t3.status.state === "ok" ? "T3 didn't answer a thread show" : t3.status.reason.replace(/; retrying$/, "");
+      const part = tally.shows === null ? "the thread list" : `${missing} of ${tally.shows} thread shows`;
+      return { status: { state: "unavailable", reason: `${why}; 2 tries took ${Math.round((Date.now() - since) / 1000)} s, ${part} didn't finish` }, threads: new Map() };
+    }
+  }
 }
 
 /**
@@ -146,7 +172,10 @@ export async function read(root: string, number: string, command: string, src: S
     {
       braids: () => loadLiveBraids(root, undefined, undefined, skipped),
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
-      t3: (prs) => (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
+      t3: (prs) =>
+        src.agentsOf !== undefined && reuse === undefined
+          ? readAgents(root, src.agentsOf, src, prs === undefined ? {} : { prs })
+          : (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {
@@ -181,7 +210,9 @@ export async function read(root: string, number: string, command: string, src: S
       card = c;
     }
   }
-  sig.commit(alarms);
+  if (src.agentsOf === undefined) {
+    sig.commit(alarms);
+  }
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
