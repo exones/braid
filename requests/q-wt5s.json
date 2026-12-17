@@ -24,6 +24,24 @@
       "at": "2026-12-17T14:44:11.749Z",
       "by": "pm",
       "text": "PM: fast-lane fix the user chose (gentle-bucket-6yhl); review not blocking, CI green at b3ba4b64; not checked live in the big project: the proof is the stuck accepts there after install. Merge PR #615 at b3ba4b64."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T15:03:34.615Z",
+      "by": "user",
+      "text": "Merged"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T15:03:34.615Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T15:03:34.615Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
