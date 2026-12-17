@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { cleanCommand, git, load, ok, repo, scratch, src } from "./support/start-fixtures.ts";
+import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fixtures.ts";
 
 // 0159/E: a dry run of `braid clean` has the never-lose-work checks of its worktrees made by a pool of worker threads; the answers, the lines
 // and their order are the plain run's. Temp repositories and faked GitHub and T3 only.

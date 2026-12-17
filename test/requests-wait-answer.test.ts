@@ -13,6 +13,7 @@ const R = (await load("../../dist/commands/requests.js")) as {
 };
 const { decisionsCommand } = (await load("../../dist/commands/decisions.js")) as { decisionsCommand: (root: string, args: string[]) => string };
 const { unqueueCommand } = (await load("../../dist/commands/queue.js")) as { unqueueCommand: (root: string, args: string[]) => { stdout: string } };
+const { handleOf } = (await load("../../dist/braids/words.js")) as { handleOf: (r: unknown) => string };
 const Rec = (await load("../../dist/braids/requests.js")) as {
   loadRecord: (root: string) => { requests: { code: string; state: string; events: { event: string; by: string; text?: string }[] }[] };
   endRequest: (root: string, code: string, end: object) => unknown;
@@ -72,7 +73,7 @@ test("a wait with no condition is answered by the coordinator; a wait answered b
   assert.deepEqual(tab.decided.map((r) => r.code), [question]);
   assert.deepEqual(tab.closed.map((r) => r.code).sort(), [open, old].sort(), "waits stay listed, as closed");
   const decisions = decisionsCommand(w.root, ["0001"]);
-  const asked = Rec.handleOf(Rec.loadRecord(w.root).requests.find((r: any) => r.code === question));
+  const asked = handleOf(Rec.loadRecord(w.root).requests.find((r) => r.code === question));
   assert.match(decisions, new RegExp(`${asked} answered by the user`));
   assert.ok(!decisions.includes(old.slice(2)) && !decisions.includes(open.slice(2)), decisions);
 });
