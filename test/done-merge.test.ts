@@ -232,3 +232,11 @@ test("accept --merge reads again while GitHub's mergeability is UNKNOWN, and mer
   assert.equal(waits, 2);
   assert.match(out, new RegExp(`merged PR #5 at ${head}`));
 });
+
+test("an accept without --review records the PR's link in the accepted event", async () => {
+  const w = world();
+  const head = w.headOf("braid/0002-story").slice(0, 7);
+  await acceptCommand(w.root, ["0002", "--head", head, "--thread", "mcp:launch:abcdef0123"], w.opts);
+  const events = JSON.parse(git(w.root, "--git-dir", w.remote, "show", "braid-requests:lifecycle/0002.json")).events as { kind: string; review?: string }[];
+  assert.match(events.find((e) => e.kind === "accepted")?.review ?? "", /^reviewed by the coordinator on u\/6$/);
+});
