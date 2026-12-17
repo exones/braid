@@ -1,0 +1,27 @@
+{
+  "code": "q-rknw",
+  "item": "0174",
+  "kind": "plan",
+  "text": "Approve the plan of 0174 (Done is Done), and pick where Done is recorded",
+  "context": "Project braid, programme pm/autonomous-dev-machine, plan row P76. Braid 0174 (Done is Done: one lane state every reader uses) fixes braids that stay Working after their story or final PR merged into main or their row was dropped (leftovers eybz, 1gdq, o0s0, r2v7).\n\nCauses found in the code: braid check --plan reads only the working tree's stored statuses; a local braid branch gone on origin wins over main's copy; Done exists only where a reader also found the merged PR on GitHub (D105: Done is no event); braid edit --status writes the brief in whatever checkout it runs in.\n\nPlan: a goal with three strands. 0174/A (Done on the record, story, tier L): record Done on braid-requests when a story's or final PR's merge is seen (accept --merge, clean, the board's settle step, edit --status Done) and every reader trusts it first; check --plan reads the live status; status edits away from the brief's branch record only. 0174/B (Gone branches and stale braids, story, tier M, after A): a branch gone on origin stops overriding main; a derived stale marker; no nudge for Done braids; the scratch-repo try-out. 0174/C (Docs, task, tier S, last).\n\nThe contract question (architecture, expensive to reverse): A records Done as a new event kind in lifecycle/<item>.json, narrowing D105 (no code-branch head moves, older CLIs skip the kind and still read the merged PR). The alternative keeps Done derived from the merged PR only and just fixes the readers: smaller, but offline readers and check --plan still need GitHub.\n\nThe answer unblocks the planning PR's merge into the braid branch; the braid then stays Planned until the PM's go.",
+  "options": [
+    "Approve, Done on the record",
+    "Approve, Done from the PR only",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "little tomato",
+  "by": "coordinator",
+  "thread": "mcp:launch:ff5c4ef3ee9647acebb1478fae147d132780b936684b228f7f2481faafc29bf8",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T09:20:47.850Z",
+      "by": "coordinator"
+    }
+  ]
+}
