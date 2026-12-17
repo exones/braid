@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-17T13:03:53.646Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T13:05:33.863Z",
+      "by": "pm",
+      "text": "PM: matches the three items the user asked for; recommend A."
     }
   ]
 }
