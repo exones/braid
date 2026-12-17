@@ -1174,6 +1174,11 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       {sent !== null && <GoSentLine sent={sent} />}
       {braid.lane === "Queued" && <StartedLine braid={braid} />}
       {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
+      {braid.stale === true && (
+        <div role="note" title="Working, but no running thread, no open PR and no log entry or commit for 24 hours" className="mt-1.5 text-xs text-slate-500">
+          💤 stale
+        </div>
+      )}
       <BraidChip braid={braid} />
       {!details && braid.lane === "Waiting" && !open && <NeedsBand braid={braid} />}
       {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} />}

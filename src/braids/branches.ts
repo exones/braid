@@ -45,6 +45,8 @@ export interface BranchRef {
   readonly number: string;
   /** The strand letter; null for a braid branch. */
   readonly letter: string | null;
+  /** A local branch whose branch is gone on origin (0174/B): no remote has one of its name though origin has been fetched. */
+  readonly gone?: true;
 }
 
 /** Every local and remote-tracking branch whose name is a braid or strand branch; with `only`, that braid number's. */
@@ -80,7 +82,8 @@ function refPatterns(only?: string): string[] {
 }
 
 function refArgs(only?: string): string[] {
-  return ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)", ...refPatterns(only)];
+  // Every ref of origin too: whether origin has been fetched, and so whether a local branch is gone there.
+  return ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(tree)", ...refPatterns(only), "refs/remotes/origin"];
 }
 
 /** The strand branches of braid `number`, local and remote-tracking. */
@@ -88,7 +91,10 @@ const strandPatterns = (number: string) => [`refs/heads/braid/${number}/*`, `ref
 
 function parseBranchRefs(stdout: string, only?: string): BranchRef[] {
   const refs: BranchRef[] = [];
-  for (const line of stdout.split("\n")) {
+  const lines = stdout.split("\n");
+  const originFetched = lines.some((l) => l.startsWith("refs/remotes/origin/"));
+  const remoteNames = new Set(lines.flatMap((l) => /^refs\/remotes\/[^/]+\/(braid\/[^\0]+)/.exec(l)?.[1] ?? []));
+  for (const line of lines) {
     const [ref = "", commit = "", time = "0", tree = ""] = line.split("\0");
     const local = ref.startsWith("refs/heads/");
     const remote = /^refs\/remotes\/([^/]+)\/(braid\/.+)$/.exec(ref);
@@ -112,6 +118,7 @@ function parseBranchRefs(stdout: string, only?: string): BranchRef[] {
       local,
       number,
       letter: strand?.[2] ?? null,
+      ...(local && originFetched && !remoteNames.has(name) ? { gone: true as const } : {}),
     });
   }
   return refs;
@@ -406,13 +413,14 @@ function prefetchBriefs(root: string, commits: readonly string[], under?: string
   });
 }
 
-/** Per braid number or strand id, the branch to read the brief from: the newest commit, a local branch on a tie. Its stored status is only the fallback of `statusOf` (src/braids/lifecycle.ts): the record and the PRs decide first. */
+/** Per braid number or strand id, the branch to read the brief from: one not gone on origin before a gone one, then the newest commit, a local branch on a tie. Its stored status is only the fallback of `statusOf` (src/braids/lifecycle.ts): the record and the PRs decide first. */
 function winners(refs: readonly BranchRef[]): BranchRef[] {
   const best = new Map<string, BranchRef>();
   for (const ref of refs) {
     const key = ref.letter === null ? ref.number : `${ref.number}/${ref.letter}`;
     const other = best.get(key);
-    if (other === undefined || ref.time > other.time || (ref.time === other.time && ref.local && !other.local)) {
+    const newer = other !== undefined && (ref.time > other.time || (ref.time === other.time && ref.local && !other.local));
+    if (other === undefined || (ref.gone === other.gone ? newer : other.gone === true)) {
       best.set(key, ref);
     }
   }
@@ -461,7 +469,8 @@ interface Slot {
  * are skipped, and so is a branch whose copy is missing or malformed. Braids and strands that
  * exist only on a branch are added. With `only`, just that braid number's branches are read. With `skipped`, a braid or
  * strand of the working tree that can't be read is left out and its error added to the list instead of stopping the load; with `keep` too
- * (the board), it stays as a stand-in item with `unreadable` set, and no branch copy replaces it.
+ * (the board), it stays as a stand-in item with `unreadable` set, and no branch copy replaces it. A local branch gone on origin
+ * (`BranchRef.gone`, 0174/B) overrides nothing: its copy only adds a braid or strand that no other source has.
  */
 export function loadLiveBraids(root: string, only?: string, working: Tree = fsTree(root), skipped?: FormatError[], keep = false): Braid[] {
   attachKept(root);
@@ -474,7 +483,13 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   }
   const head = primed !== null && primed.root === root && primed.only === only ? primed.head : headOf(root);
   // Only each item's newest copy is checked against HEAD: if it is merged, the older ones are too old.
-  const newest = winners(braidBranches(root, only));
+  const all = braidBranches(root, only);
+  const newest = winners(all);
+  // The newest commit on any branch of each braid: what a stale Working braid is judged by (src/braids/stale.ts).
+  const committed = new Map<string, number>();
+  for (const r of all) {
+    committed.set(r.number, Math.max(committed.get(r.number) ?? 0, r.time));
+  }
   const braidTips = new Map(newest.filter((r) => r.letter === null).map((r) => [r.number, r.commit]));
   if (head !== null) {
     markMerged(root, head, newest.map((r) => r.commit), refPatterns(only));
@@ -491,46 +506,58 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
     .filter((ref) => !unreadable(own, ref));
   const tree = (ref: BranchRef) => gitTree(root, { branch: ref.branch, commit: ref.commit });
 
-  for (const ref of refs.filter((r) => r.letter === null)) {
-    const t = tree(ref);
-    const dir = braidFolder(t, ref.number);
-    const braid = dir === null ? null : attempt(() => loadBraid(t, dir, ref.number));
-    if (braid === null) {
-      continue;
-    }
-    const slot = slots.get(ref.number) ?? { item: braid, strands: new Map<string, Strand>() };
-    slot.item = braid;
-    for (const strand of braid.strands) {
-      // A strand unreadable in the working tree keeps its stand-in, though its braid's branch has a copy of it.
-      if (!unreadable(own, { ...ref, letter: strand.letter })) {
-        slot.strands.set(strand.letter, strand);
-      }
-    }
-    slots.set(ref.number, slot);
-  }
-
-  for (const ref of refs) {
-    const letter = ref.letter;
-    if (letter === null) {
-      continue;
-    }
-    const t = tree(ref);
-    const dir = braidFolder(t, ref.number);
-    const sdir = dir === null ? null : strandFolder(t, dir, letter);
-    const strand = sdir === null ? null : attempt(() => loadItem(t, sdir, `${ref.number}/${letter}`));
-    if (dir === null || strand === null) {
-      continue;
-    }
-    let slot = slots.get(ref.number);
-    if (slot === undefined) {
-      const item = attempt(() => loadItem(t, dir, ref.number));
-      if (item === null) {
+  // Branches gone on origin come last and only fill gaps: `main` or another branch says more (0174/B).
+  /** Strands only a gone braid branch gave: a gone strand branch's newer copy replaces them. */
+  const fromGone = new Set<string>();
+  for (const gone of [false, true]) {
+    const pass = refs.filter((r) => (r.gone === true) === gone);
+    for (const ref of pass.filter((r) => r.letter === null)) {
+      const t = tree(ref);
+      const dir = braidFolder(t, ref.number);
+      const braid = dir === null ? null : attempt(() => loadBraid(t, dir, ref.number));
+      if (braid === null) {
         continue;
       }
-      slot = { item, strands: new Map() };
+      const had = slots.get(ref.number);
+      const slot = had ?? { item: braid, strands: new Map<string, Strand>() };
+      if (!gone) {
+        slot.item = braid;
+      }
+      for (const strand of braid.strands) {
+        // A strand unreadable in the working tree keeps its stand-in, though its braid's branch has a copy of it.
+        if (!unreadable(own, { ...ref, letter: strand.letter }) && !(gone && slot.strands.has(strand.letter))) {
+          slot.strands.set(strand.letter, strand);
+          if (gone) {
+            fromGone.add(`${ref.number}/${strand.letter}`);
+          }
+        }
+      }
       slots.set(ref.number, slot);
     }
-    slot.strands.set(letter, { ...strand, letter });
+
+    for (const ref of pass) {
+      const letter = ref.letter;
+      if (letter === null || (gone && slots.get(ref.number)?.strands.has(letter) === true && !fromGone.has(`${ref.number}/${letter}`))) {
+        continue;
+      }
+      const t = tree(ref);
+      const dir = braidFolder(t, ref.number);
+      const sdir = dir === null ? null : strandFolder(t, dir, letter);
+      const strand = sdir === null ? null : attempt(() => loadItem(t, sdir, `${ref.number}/${letter}`));
+      if (dir === null || strand === null) {
+        continue;
+      }
+      let slot = slots.get(ref.number);
+      if (slot === undefined) {
+        const item = attempt(() => loadItem(t, dir, ref.number));
+        if (item === null) {
+          continue;
+        }
+        slot = { item, strands: new Map() };
+        slots.set(ref.number, slot);
+      }
+      slot.strands.set(letter, { ...strand, letter });
+    }
   }
 
   if (skipped === undefined) {
@@ -542,7 +569,10 @@ export function loadLiveBraids(root: string, only?: string, working: Tree = fsTr
   }
   return [...slots.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([number, slot]) => ({ ...slot.item, number, strands: [...slot.strands.values()].sort(byRunOrder) }));
+    .map(([number, slot]) => {
+      const at = committed.get(number);
+      return { ...slot.item, number, strands: [...slot.strands.values()].sort(byRunOrder), ...(at === undefined ? {} : { committed: at }) };
+    });
 }
 
 function headOf(root: string): string | null {

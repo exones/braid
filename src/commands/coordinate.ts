@@ -12,7 +12,7 @@ import { readCacheMs } from "../board/ghcache.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
 import { readGithub, readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
 import { LANE_LABEL, needLine } from "../board/marks.js";
-import { readInputs, readStartContext } from "../board/inputs.js";
+import { prChecksOf, readInputs, readStartContext } from "../board/inputs.js";
 import { readPlans } from "../board/plans.js";
 import { kindWord } from "../board/question-list.js";
 import { age, askerOf, handleOf, isQueued, isTimedWait, isWait, loadRequests, type Request } from "../braids/requests.js";
@@ -302,7 +302,7 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const thread = w.t3.status.state !== "ok" ? "?" : threads.some((t) => t.role === "worker") ? "running" : threads.some((t) => t.role === "reviewer") ? "review running" : threads.length > 0 ? "research running" : "-";
   const where = b.local ? (b.pushed ? "local+pushed" : "local") : b.pushed ? "+pushed" : "-";
   const pr = card.pr === null ? "-" : `#${card.pr.number} ${card.pr.state}`;
-  const lane = laneWords(card);
+  const lane = `${laneWords(card)}${"stale" in card && card.stale === true ? "  stale" : ""}`;
   const ask = card.ask === null ? "" : `  ask:${card.ask}`;
   const head = `${card.id}  ${card.status}  ${lane}${ask}  branch ${where}  PR ${pr}  ci ${checksText(names, card)}  thread ${thread}  ${card.title}`;
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
@@ -400,6 +400,11 @@ export async function statusCommand(root: string, args: readonly string[], src: 
   }
   out.push(freshness(root));
   return `${out.join("\n")}\n`;
+}
+
+/** T3's threads for `braid list --open`'s stale mark (0174/B), read within the same limit; `prs` as the board's read gives them. */
+export function readThreads(root: string, github: Github, run: T3Runner = cachedT3(runT3, readCacheMs())): Promise<T3> {
+  return withinLimit(readT3(root, { run, prs: () => Promise.resolve(prChecksOf(github)) }), T3_LIMIT_MS);
 }
 
 /** Why a strand can't be started now, or null when it is ready (what `braid next` and `braid start` share). */

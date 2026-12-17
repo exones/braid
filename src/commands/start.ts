@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { assertReadable } from "../braids/store.js";
 import type { BranchRef } from "../braids/branches.js";
-import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
+import { lastMove, loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { pausedOrHeld } from "../braids/holds.js";
 import { readPlansSync } from "../board/plans.js";
@@ -125,8 +125,7 @@ ${b.warnings}`;
   const again = alreadyStarted(root, id, tip(w.refs.filter((r) => r.number === number && r.letter === letter)), folder, letter === null ? undefined : tip(w.refs.filter((r) => r.number === number && r.letter === null)));
   if (again !== null) {
     // A first run that made the worktree but couldn't record the start records it now.
-    const has = loadLifecycle(root).get(id)?.events.some((e) => e.kind === "started") ?? false;
-    return has ? again : `${again}${started(root, id, thread, /^branch (\S+)/.exec(again)?.[1] ?? "")}`;
+    return isStarted(root, id) ? again : `${again}${started(root, id, thread, /^branch (\S+)/.exec(again)?.[1] ?? "")}`;
   }
   if (t.why !== null && !force) {
     throw new UsageError(`${id} is not ready: ${t.why} (--force starts it anyway)`);
@@ -207,7 +206,7 @@ export function startBranch(root: string, w: World, t: { branch: string; why: st
     if (own.local && git(root, ["ls-remote", "--exit-code", "--heads", REMOTE, name]).status !== 0) {
       must(root, ["push", REMOTE, `${name}:refs/heads/${name}`], `can't push ${name} to ${REMOTE}`);
     }
-    const has = loadLifecycle(root).get(id)?.events.some((e) => e.kind === "started") ?? false;
+    const has = isStarted(root, id);
     if (!has) {
       warnings = started(root, id, thread, name);
     }
@@ -221,6 +220,9 @@ export function startBranch(root: string, w: World, t: { branch: string; why: st
   const closed = closeStarted(root, id, w.t3);
   return { branch: t.branch, commit, base: baseName, note: "", warnings: `${closed}${started(root, id, thread, t.branch)}` };
 }
+
+/** Whether the item's last move on the record is `started`: after a drop, backlog or planned move a relaunch records it again (0174/B). */
+const isStarted = (root: string, id: string): boolean => lastMove(loadLifecycle(root).get(id))?.kind === "started";
 
 /** The `started` event on the record branch (the item reads In Progress from it); a push that failed is a warning line. */
 function started(root: string, id: string, thread: string | null, branch: string): string {
