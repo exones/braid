@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-17T12:29:08.202Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T12:29:40.587Z",
+      "by": "pm",
+      "text": "PM: the mockups match the user's ask (programme-level autonomy with an until-time). Recommend A; the PM has no changes."
     }
   ]
 }
