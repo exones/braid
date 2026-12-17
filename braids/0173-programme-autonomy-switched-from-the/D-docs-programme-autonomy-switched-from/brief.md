@@ -28,11 +28,17 @@ Expected size: about 100 lines in 6 files.
 
 - Skills and `AGENTS.md` beyond what 0173/C changed.
 
+## Plan
+
+1. Check every doc in `BRAID.md` `docs` against the 0173/A, B and C diffs and reports.
+2. Fill the gaps: the board's action list as a whole, the upgrade notes, smaller mentions in getting-started, README, cli.md, and a roadmap line.
+3. Run the worker gate (docs only) and the autonomy and CLI tests; write report.md with the PM's client notice text.
+
 ## Completion
 
-- [ ] Docs from BRAID.md `docs` match what 0173 delivered
+- [x] Docs from BRAID.md `docs` match what 0173 delivered
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

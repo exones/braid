@@ -26,7 +26,7 @@ A programme is how you hand braid a business goal and get on with your day. You 
 1. **It slices the goal into braids**, each one a step you can try, and keeps the plan in a file on its own branch.
 2. **It settles with you only what is hard to reverse** (the platform, the form of the product, security, stored data, anything outside the repository), as a short question on the board and the full text in chat. Cheap choices it makes itself and logs.
 3. **It runs a coordinator per braid**, two at a time unless you set another limit, answers their questions as your proxy and starts the next braid when its dependencies are done.
-4. **It checks each result live** by building and running the PR before it reaches you. It merges into `main` itself only while the programme's autonomy, which you switch for a time, has `merge: all`; otherwise it brings those merges to you.
+4. **It checks each result live** by building and running the PR before it reaches you. It merges into `main` itself only while the programme's autonomy, which you switch for a time from the programme's card or `braid programme autonomy`, has `merge: all`; otherwise it brings those merges to you.
 
 Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me before anything about money or stored data`. The board shows each programme in a panel with its braids, what the PM is handling and whether it stalled ([programmes](docs/board.md#programmes)). For a single story or goal, skip the PM and start a thread with `braid: add dark mode`.
 
@@ -109,7 +109,7 @@ Away from your desk, the same board fits a phone, and the inbox keeps ideas and 
 
 ## Quick start
 
-You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+ and Git. The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so install it from a checkout (every machine that runs agents, a board or a PM needs this CLI: an older one refuses briefs in the new status words and plans with a `queue:` line, see [updating](docs/getting-started.md#updating-to-the-states-and-lanes-release-braid-0162)):
+You need Node.js 26 (`>=26.13.0`), PowerShell 7.6+ and Git. The current CLI isn't on npm yet (the `@exones/braid@0.1.0` there is an older CLI, see [npm distribution](docs/npm-distribution.md)), so install it from a checkout (every machine that runs agents, a board or a PM needs this CLI: an older one refuses briefs in the new status words and plans with a `queue:` line, see [updating](docs/getting-started.md#updating-to-the-states-and-lanes-release-braid-0162); one older than programme autonomy refuses a plan with `autonomy:`, so update all of them before [setting it](docs/getting-started.md#updating-to-the-programme-autonomy-release-braid-0173)):
 
 ```powershell
 git clone https://github.com/exones/braid.git
@@ -144,7 +144,7 @@ The full list is in [the CLI reference](docs/cli.md).
 | [Getting started](docs/getting-started.md) | Installing the skills and CLI, `BRAID.md` (including which docs braid keeps true), setting up a repository, choosing an autonomy preset. |
 | [What AGENTS.md holds](docs/agents-md.md) | A checklist of what a project's `AGENTS.md` holds for braid, including its impact areas. |
 | [CLI reference](docs/cli.md) | Every command, with examples and exit codes. |
-| [The attention board](docs/board.md) | What `braid board` shows, how it decides, and its actions (Start, Merge, Answer, Open thread). |
+| [The attention board](docs/board.md) | What `braid board` shows, how it decides, and its actions (Start, Merge, Answer, Open thread, Hold, moving cards, a programme's autonomy). |
 | [The braids/ format](docs/braids-format.md) | The files in `braids/`, branches and each command's behaviour. |
 | [Autonomy presets](docs/autonomy.md) | The preset file a braid runs on, the three shipped presets and `braid autonomy`. |
 | [Workflow](.agents/skills/braid/references/workflow.md) | Items, tiers, branches, merges and checks. |
