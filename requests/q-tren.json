@@ -27,6 +27,25 @@
       "at": "2026-12-17T12:29:40.587Z",
       "by": "pm",
       "text": "PM: the mockups match the user's ask (programme-level autonomy with an until-time). Recommend A; the PM has no changes."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T12:32:02.195Z",
+      "by": "user",
+      "text": "A. Approve, build it. The user also accepts the worker's three proposals (free violet / steady blue, short change-log times, a set button that names the action with no second confirmation). One wording fix while building: the \"Last change\" line (\"free until 15 Dec 12:00 -> none\") is unclear; write it as what happened, e.g. \"15 Dec: free until 12:00 ended, by the PM\"."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T12:32:02.196Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T12:32:02.196Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
