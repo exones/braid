@@ -1,7 +1,7 @@
 ---
 id: '0170'
 title: "Inbox sweep: close, route and fix the open leftovers"
-status: Planned
+status: Working
 labels: ["sweep"]
 dependencies: []
 related: ['0094', '0098', '0097', '0099', '0036', '0092']
