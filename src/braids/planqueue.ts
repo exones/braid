@@ -4,7 +4,7 @@
 // checked out in its own worktree, so the write goes on `origin/pm/<slug>` and leaves that branch and worktree alone; the plan
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
 import { GitError } from "./numbers.js";
-import { writeBranch, type BranchSpec, type WriteResult } from "./gitbranch.js";
+import { lockedBranchAsync, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setQueue, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
 
 /** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
@@ -102,15 +102,14 @@ export function autonomyChange(slug: string, next: PlanAutonomy | null, by: "use
   };
 }
 
-/** Sets the programme's autonomy on `pm/<slug>` as one pushed commit (`autonomyChange`), leaving a worktree that has the branch checked out alone. */
-export function editAutonomy(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): AutonomyWrite {
+/** The one commit of an autonomy change as `writeBranch` takes it, and the value it replaced. */
+function autonomyWrite(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date) {
   const path = planPath(slug);
   const change = autonomyChange(slug, next, by, now);
   let before: PlanAutonomy | null = null;
-  const result = writeBranch(
-    root,
-    { ...planBranch(slug), what: `the autonomy of pm/${slug}`, noun: "autonomy change" },
-    (view) => {
+  return {
+    spec: { ...planBranch(slug), what: `the autonomy of pm/${slug}`, noun: "autonomy change" },
+    apply(view: BranchView): BranchChange {
       const text = view.readMany([path])[0] ?? null;
       if (text === null) {
         throw new GitError(`pm/${slug} has no ${path}; nothing was changed`);
@@ -119,9 +118,20 @@ export function editAutonomy(root: string, slug: string, next: PlanAutonomy | nu
       before = out.before;
       return out.text === null ? { files: new Map(), message: "" } : { files: new Map([[path, out.text]]), message: out.message };
     },
-    { checkedOut: "remote" },
-  );
-  return { ...result, before, after: next };
+    result: (w: WriteResult): AutonomyWrite => ({ ...w, before, after: next }),
+  };
+}
+
+/** Sets the programme's autonomy on `pm/<slug>` as one pushed commit (`autonomyChange`), leaving a worktree that has the branch checked out alone. */
+export function editAutonomy(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): AutonomyWrite {
+  const w = autonomyWrite(slug, next, by, now);
+  return w.result(writeBranch(root, w.spec, w.apply, { checkedOut: "remote" }));
+}
+
+/** `editAutonomy` without blocking the process, for the board's action. */
+export function editAutonomyAsync(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): Promise<AutonomyWrite> {
+  const w = autonomyWrite(slug, next, by, now);
+  return lockedBranchAsync(root, w.spec, async () => w.result(await writeBranchUnlockedAsync(root, w.spec, w.apply, { checkedOut: "remote" })));
 }
 
 /** The line moved to put `entry` at place `at` (1-based; past the end or undefined: last). */

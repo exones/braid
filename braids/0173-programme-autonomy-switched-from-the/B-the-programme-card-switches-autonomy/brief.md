@@ -43,17 +43,17 @@ Expected size: about 450 lines in 8 files, tests included.
 
 ## Completion
 
-- [ ] Mockups of the chip and control, desktop and phone, on test data, approved by the user before building
+- [x] Mockups of the chip and control, desktop and phone, on test data, approved by the user before building
   Proof: the mockup screenshots in the item's `run/` folder and the user's approval in the log.
-- [ ] From the card a user sets a preset with an until-time and a then-preset, on desktop and phone, and the plan on `origin/pm/<slug>` changes as 0173/A writes it
+- [x] From the card a user sets a preset with an until-time and a then-preset, on desktop and phone, and the plan on `origin/pm/<slug>` changes as 0173/A writes it
   Proof: a live run on a test programme with screenshots (desktop and a phone-width viewport) and `git show` of the commit; the board action's test.
-- [ ] The running board tells the PM once per change and once when an until-time passes; the PM's own change and a board restart send nothing
+- [x] The running board tells the PM once per change and once when an until-time passes; the PM's own change and a board restart send nothing
   Proof: waker tests with a fixed clock and a fake T3 runner.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections, and the final screens
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections, and the final screens
   Proof: report.md in the PR.
 
 ## Plan

@@ -5,6 +5,7 @@
 import { catBatch, catBatchSync, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { parsePlan, planPath, type Plan } from "../braids/plan.js";
+import type { AutonomyContext } from "./autonomy.js";
 import { loadReviews } from "../braids/reviews.js";
 import { tieSprinters, type SprinterLink } from "../braids/sprinters.js";
 
@@ -17,6 +18,10 @@ export interface PlanRead {
   readonly error: string | null;
   /** The braids a sprinter of this plan's PM works on with no row in any plan (0134, `tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
+  /** The plan's `## Change log` autonomy lines, oldest first, without the leading `- ` (0173/B). */
+  readonly autonomyLog?: readonly string[];
+  /** The project's default and presets, added by the board (`withAutonomy`); absent: no autonomy chip. */
+  readonly context?: AutonomyContext;
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -144,7 +149,8 @@ export function planOf(slug: string, branch: string, text: string | null): PlanR
     if (plan.programme !== slug) {
       return { slug, branch, plan: null, error: `programme is ${plan.programme}, but the branch is pm/${slug}` };
     }
-    return { slug, branch, plan, error: null };
+    const autonomyLog = [...text.matchAll(/^- (\d{4}-\d\d-\d\d: autonomy: .*?)\r?$/gm)].map((m) => m[1] ?? "");
+    return { slug, branch, plan, error: null, ...(autonomyLog.length === 0 ? {} : { autonomyLog }) };
   } catch (error) {
     if (error instanceof FormatError) {
       return { slug, branch, plan: null, error: error.message };
