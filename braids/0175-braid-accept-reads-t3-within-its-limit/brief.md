@@ -40,17 +40,23 @@ Expected size: about 80–150 lines in 3–4 files, tests included.
 
 ## Completion
 
-- [ ] `braid accept` on an item reads T3 only for that item's threads and records, and passes the running-worker check when the project has many other recorded and running threads
+- [x] `braid accept` on an item reads T3 only for that item's threads and records, and passes the running-worker check when the project has many other recorded and running threads
   Proof: a new test with a fake T3 runner that answers the list in 20 s (fake clock or delayed promise) and has 30 records of other items each slow to show: accept's read finishes within the limit and asks `thread show` only for the item's own; the same test fails before the change.
-- [ ] A running agent of the item is still found, and an unreadable T3 still refuses
+- [x] A running agent of the item is still found, and an unreadable T3 still refuses
   Proof: existing accept tests pass; a new test where the item's worker runs refuses as before.
-- [ ] One retry, and the refusal names the read time and the part that didn't finish
+- [x] One retry, and the refusal names the read time and the part that didn't finish
   Proof: a test with a T3 that times out twice shows the message with the time and the part; one that times out once then answers accepts.
-- [ ] `braid status`, `braid clean` and the board read T3 as before
+- [x] `braid status`, `braid clean` and the board read T3 as before
   Proof: their existing tests pass unchanged.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+- `src/board/t3.ts`: an `only` item key narrows the read: `thread show` only for running threads not titled for another item (or as a steering thread) and for that item's records; no PM checkers. A tally counts the shows planned and answered.
+- `src/commands/coordinate.ts`: `Sources.agentsOf` makes `read` use the narrow read with one retry, names the time and the unfinished part, and commits no alarms from the partial read. `src/commands/done.ts` sets it.
+- Tests in `test/done-accept-t3.test.ts`.
