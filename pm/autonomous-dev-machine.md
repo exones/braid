@@ -937,3 +937,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0175 live check complete: sfil-v5 braid accept 0100 read T3 at once (refused for its own reasons: an unticked CI box). 0175 passed live in all three cases. Idea: accept prints the PR head when --head is missing.
 - 2026-12-17: the user answered friendly-bucket-nlyf A: rows P77 (spike: T3 wake features), P78 (Codex model and shared allowance), P79 (real context size for Claude threads), P80 (parallelism metrics) added as backlog; the user queues them. P77 waits for T3 0.1.17 stable.
 - 2026-12-17: the user queued 0174 (place 1); it starts when 0170 or 0173 frees a slot (limit 2).
+- 2026-12-17: 0173 final PR #618 at 88a36090 ready (handover little-kitten-00cd); live checker launched. Review leftover x0r3: the PM can set its own programme to free and so grant itself merges into main; to the user with the handover. Other leftovers 9ed0 6dz5 x5ga -> P74.
