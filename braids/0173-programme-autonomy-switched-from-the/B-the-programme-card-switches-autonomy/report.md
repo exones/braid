@@ -17,6 +17,20 @@ For later items: the board's action list in `docs/board.md` also leaves out `clo
 
 Needs the user: none
 
+## Final screens
+
+![Desktop: cards](run/built-desktop-1-cards.png)
+
+![Desktop: control](run/built-desktop-2-control.png)
+
+![Desktop: details](run/built-desktop-3-details.png)
+
+![Phone: cards](run/built-phone-1-cards.png)
+
+![Phone: control](run/built-phone-2-control.png)
+
+![Phone: details](run/built-phone-3-details.png)
+
 ## Impact
 
 - components: the board gains the chip, the control, the `autonomy` action and the autonomy message to the PM. `PlanRead` gains optional `autonomyLog` and `context`, and `Programme` an optional `autonomy`; `rg "PlanRead|readPlans" src` shows the other readers take the plan and its error only. `editAutonomy` keeps its behaviour (its only other caller is `braid programme autonomy`).
