@@ -28,6 +28,25 @@
       "at": "2026-12-17T09:21:34.809Z",
       "by": "pm",
       "text": "PM recommends A: Done as an event on the braid-requests record (like drop and backlog), so every reader agrees without GitHub; older CLIs still read Done from the merged PR. A contract other projects read, so it is the user's."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T09:28:03.273Z",
+      "by": "user",
+      "text": "A. Approve, Done on the record: a done event in lifecycle/<item>.json on braid-requests (never a commit on a code branch); older items still read Done from their merged PR."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T09:28:03.274Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T09:28:03.274Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
