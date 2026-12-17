@@ -28,11 +28,15 @@ Bring `main` into 0174 (Done is Done) so its final PR can merge: `main` gained 0
 
 ## Completion
 
-- [ ] `origin/main` at the time of the merge is an ancestor of the PR's head, with no conflict markers left
+- [x] `origin/main` at the time of the merge is an ancestor of the PR's head, with no conflict markers left
   Proof: `git merge-base --is-ancestor origin/main HEAD` and `rg -n '^(<<<<<<<|>>>>>>>)'` empty, in report.md.
-- [ ] Each conflict resolved keeping both sides' behaviour
+- [x] Each conflict resolved keeping both sides' behaviour
   Proof: report.md lists each conflicting file with how it was resolved; the tests of 0174/A, 0174/B, 0170 and 0173 that reach those files pass.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Merge `origin/main` into this branch, resolve the seven files by keeping both sides' lines (the docs line by line, word-level three-way merge against the merge base), build, run a named gate of the tests that reach either side (status, accept, clean, board, check, plan, programme, queue, requests, start and the offline guards), then report.
