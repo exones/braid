@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-17T22:43:20.441Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T22:52:24.269Z",
+      "by": "pm",
+      "text": "live check passed at 5545bd87: Done in status/list/check --plan/board in a scratch repo, gone-branch and stale-worktree case, clean working tree, stale mark; 0170 fixes kept · merge PR #624 at 5545bd87"
     }
   ]
 }
