@@ -13,7 +13,7 @@ import { cleanCommand, git, gone, load, ok, repo, src, startCommand } from "./su
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { deleteBranchAt }: any = await load("../../dist/commands/clean.js");
 const { worktreeUnsafe, failureReason }: any = await load("../../dist/braids/remove-worktree.js");
-const { recordReview }: any = await load("../../dist/braids/reviews.js");
+const { recordReview, loadReviews }: any = await load("../../dist/braids/reviews.js");
 
 const file = ["-c", "protocol.file.allow=always"];
 const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
@@ -153,4 +153,33 @@ test("an idle coordinator's merged t3-* checkout is not swept as unrecorded", as
   assert.doesNotMatch(dry, /would remove unrecorded T3 checkout .*t3-idle/);
   await cleanCommand(root, ["--yes"], { gh: () => ok([]), t3, live }, env);
   assert.ok(existsSync(idle), "the idle thread's checkout stays");
+});
+
+const silent = { status: 1, stdout: "", stderr: "connect ECONNREFUSED" };
+const noThread = { status: 1, stdout: "", stderr: "Thread w1 is no longer available. Thread ids belong to one environment." };
+const reviewsOf = (root: string) => (loadReviews(root) as { thread: string }[]).map((r) => r.thread).sort();
+
+test("v0sg: a record with no folder is kept when T3 doesn't answer about its thread, and dropped when T3 says it has none", async () => {
+  const { root, env, prs } = await started();
+  recordReview(root, "0001/A", "w1", undefined, null, "review");
+  recordReview(root, "0001/A", "w2", undefined, null, "research");
+  const t3 = (answer: typeof silent) => (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([]) : answer);
+  for (const args of [[], ["--yes"]]) {
+    const out = await cleanCommand(root, args, { ...src(prs), t3: t3(silent) }, env);
+    assert.match(out, /skip 0001\/A: review thread w1: T3 didn't answer for the thread, so the record is kept/, out);
+    assert.match(out, /skip 0001\/A: research thread w2: T3 didn't answer for the thread/, out);
+    assert.doesNotMatch(out, /drop(ped)? the record|T3 doesn't know/, out);
+    assert.deepEqual(reviewsOf(root), ["w1", "w2"]);
+  }
+  const out = await cleanCommand(root, ["--yes"], { ...src(prs), t3: t3(noThread) }, env);
+  assert.match(out, /dropped the record of 0001\/A: review thread w1: T3 doesn't know the thread/, out);
+  assert.deepEqual(reviewsOf(root), []);
+});
+
+test("5y6e: a research record with no folder says why nothing is removed", async () => {
+  const { root, env, prs } = await started();
+  recordReview(root, "0001/A", "w3", undefined, null, "research");
+  const t3 = (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([]) : ok({ thread: { status: "completed", worktreePath: null, branch: null, pendingRequestCount: 0 } }));
+  const out = await cleanCommand(root, [], { ...src(prs), t3 }, env);
+  assert.match(out, /would remove 0001\/A: research thread w3: record only, no checkout: a research child shares its parent's checkout, and T3 names no folder for it/, out);
 });

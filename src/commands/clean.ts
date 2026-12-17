@@ -87,6 +87,18 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
   await inPool(parents, (id) => shown(run, root, id));
 }
 
+/** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down): not the same as T3 saying it has no such thread. */
+let unanswered = new Set<string>();
+/** What T3 says of a thread it doesn't have: the CLI's "is no longer available" (or "not found"). */
+const NO_THREAD = /not found|no longer available/i;
+const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
+  const r = await run(root, args, input);
+  if (args[0] === "thread" && args[1] === "show" && (r.error !== undefined || (r.status !== 0 && !NO_THREAD.test(`${r.stderr} ${r.stdout}`)))) {
+    unanswered.add(args[2] ?? "");
+  }
+  return r;
+};
+
 /** A dry run keeps a folder under a T3 creation lock that `--yes` couldn't lift (0159/C); set per run. */
 let lockKept: (path: string) => string | null = () => null;
 
@@ -443,10 +455,15 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       continue;
     }
     const where = await shown(run, root, r.thread);
+    let kept = r.kept ?? null;
+    // Only T3 saying it has no such thread lets a record with no folder go: with no answer it is kept (0170/B, v0sg).
+    if (where === null && r.folder === undefined && kept === null && unanswered.has(r.thread)) {
+      lines.push(`skip ${label}: T3 didn't answer for the thread, so the record is kept`);
+      continue;
+    }
     let folder: string | null;
     let rawBranch: string | null;
     let skip: string | null = null;
-    let kept = r.kept ?? null;
     let fromGit = false;
     if (childRole(r) === "research" || childRole(r) === "sprinter" || kept !== null) {
       // Older research records hold the parent's checkout and branch: ignore them.
@@ -481,7 +498,9 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
     }
     const tree = folder === null ? undefined : listed.find((t) => norm(t.path) === norm(folder as string));
     const branch = rawBranch !== null && rawBranch.startsWith("t3/") ? rawBranch : null;
-    const none = kept === null ? "no checkout" : `record only, kept checkout ${kept.folder}: ${kept.why}`;
+    const shares = childRole(r) === "research" ? "a research child" : childRole(r) === "sprinter" ? "a sprinter" : null;
+    const unnamed = shares === null ? "no checkout: T3 names no folder for it" : `record only, no checkout: ${shares} shares its parent's checkout, and T3 names no folder for it`;
+    const none = kept === null ? unnamed : `record only, kept checkout ${kept.folder}: ${kept.why}`;
     const what = `${label}: ${folder === null ? none : `checkout ${folder}`}${branch === null ? "" : ` and branch ${branch}`} (PR #${pr} merged)`;
     if (skip !== null) {
       // set above
@@ -693,7 +712,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   const local = (ref: BranchRef) => (ref.local ? ref.branch : ref.branch.replace(/^origin\//, ""));
   // A dry run asks T3 about a recorded thread the way its read did (an answer up to `t3CacheMs` old, which that read has just stored): asking each again, one after
   // the other, took 40 s in a big project (0159/F). `--yes` and a caller's own runner ask every time.
-  const t3Run: T3Runner = src.t3CacheMs === undefined || callerT3 !== undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs);
+  unanswered = new Set();
+  const t3Run: T3Runner = noting(src.t3CacheMs === undefined || callerT3 !== undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs));
   for (const number of numbers) {
     // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).
     // `braid clean <number>` reads only that braid (0159/F): its card, its PR states and its own recorded threads; the whole-project run keeps the one read of everything.
