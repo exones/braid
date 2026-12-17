@@ -88,7 +88,6 @@ rows:
   - P75 | 0173 | Programme autonomy, switched from the board | queued
   - P76 | 0174 | A braid's lane reads right: Done is Done | backlog
 queue:
-  - P75 2026-12-17T09:12:47.592Z
 ---
 # PM plan: Autonomous dev machine
 
