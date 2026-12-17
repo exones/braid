@@ -16,6 +16,8 @@
 
 One test fixed: two tests in `test/programme-autonomy.test.ts` (0173) read the programme from the record's last event. With 0174, a merge `braid accept` makes adds `done` after `accepted`, so they now find the last `accepted` event. No product code relies on the order (`rg` over `src/` for event reads: they search by kind).
 
+After the review at 09adfb93: `docs/braids-format.md` still said the queue refusal and the row note read a braid in the working tree; both lines now say what `check --plan` reads (record and stored status, wherever the braid lives). New test in `test/done-record.test.ts`: `check --plan` refuses a queued braid that is Done only on the record, its stored status Working.
+
 ## Why
 
 0174's final PR into `main` conflicted after 0170 and 0173 merged.
@@ -44,6 +46,8 @@ Needs the user: none.
 - Gate: `npm run verify -- -Tests <112 files>`, exit 1, `ℹ tests 1257`, `ℹ pass 1255`, `ℹ fail 2`, 581 s. Both failures were the two `programme-autonomy.test.ts` assertions above.
 - After that test fix, and typing the parameter those two lines take (CI at 09adfb93 failed the typecheck with TS7006; the first run had typechecked before the fix): `npm run verify -- -Tests test/programme-autonomy.test.ts` (typecheck, build, tests), exit 0, `ℹ tests 16`, `ℹ pass 16`, `ℹ fail 0`. The whole set was not run again: only that test file changed.
 - The set: every `test/*.test.ts` named for the board, done, clean, check, plan, programme, queue, line, lifecycle, stored statuses, stale, edit, cli, evidence, braids, start, launch, requests, holds, pauses, inbox, readiness, coordinate, trace events, autonomy, git pinning, log stdin, accepted PRs and PR commands, with `process-budget` and `github-cache` (the offline guards). The picker suggested every test (`src/cli.ts` is shared); the rest is left to CI.
+- After the review items: `npm run verify -- -Tests test/done-record.test.ts,test/programme-autonomy.test.ts` (typecheck, build, tests), exit 0, `ℹ tests 36`, `ℹ pass 36`, `ℹ fail 0`.
+- Review at 09adfb93: https://github.com/exones/braid/pull/623#issuecomment-7822342338; its blocking finding was the typecheck, fixed at 5e8451f5.
 - `braid check`: `braids OK: 169 braids, 319 strands`, with two warnings (0084/F's missing Done on the record, the shipped `free` preset).
 
 ## Assumed or not checked

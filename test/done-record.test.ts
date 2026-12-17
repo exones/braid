@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { cleanCommand, git, load, repo, src } from "./support/start-fixtures.ts";
 
 // 0174/A: Done on the record. A `done` event in lifecycle/<item>.json on braid-requests, written by each place that sees a
 // merge (braid accept: done.test.ts and done-merge.test.ts; braid clean --yes, the board's step, braid edit --status Done: here),
 // read first by `statusOf`; older items still read Done from their merged PR. Temp repositories with a bare origin, fake GitHub.
+
+const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const life: any = await load("../../dist/braids/lifecycle.js");
@@ -341,4 +345,18 @@ test("braid check warns, offline, on a brief stored Done of a started item the r
   assert.match(warnings().join("\n"), /status Done, but the record on braid-requests has no Done for 0002: if its PR merged, braid edit 0002 --status Done records it; .*braid drop 0002 --why/);
   life.recordDone(r.root, "0002", 7);
   assert.deepEqual(warnings(), []);
+});
+test("braid check --plan refuses a queued braid that is Done only on the record, its stored status still Working", () => {
+  const r = story();
+  const path = resolve(r.root, loadBraids(r.root)[0].folder, "brief.md");
+  writeFileSync(path, readFileSync(path, "utf8").replace(/^status: .*$/m, "status: Working"));
+  assert.equal(loadBraids(r.root)[0].brief.status, "Working");
+  const file = join(r.root, "..", "plan.md");
+  writeFileSync(file, "---\nprogramme: demo\ntitle: P\ngoal: g\nstate: running\nrows:\n  - P1 | 0002 | A | planned\nqueue:\n  - 0002\n---\n");
+  const check = () => spawnSync(process.execPath, [CLI, "check", "--plan", file], { cwd: r.root, encoding: "utf8" });
+  const before = check();
+  assert.equal(before.status, 0, `a Working braid the record does not carry as Done stays in the line: ${before.stderr}`);
+  life.recordDone(r.root, "0002", 7);
+  const after = check();
+  assert.deepEqual([after.status, /queue: braid 0002 is Done: the line holds Planned and started braids only/.test(after.stderr)], [2, true], after.stderr);
 });
