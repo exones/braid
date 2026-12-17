@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-17T15:11:40.284Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T15:14:47.484Z",
+      "by": "user",
+      "text": "A. Add all four as backlog rows (P77 spike on T3's wake features, P78 Codex model and shared allowance, P79 real context size for Claude threads, P80 parallelism metrics); the user queues them."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T15:14:47.485Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
