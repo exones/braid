@@ -43,3 +43,7 @@ Expected size: from `triage.md`'s estimate for this strand (about a day at most)
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+The 16 rows of `triage.md`: 14vt, k3fv, qt6g, hqaw, hb6t, iyeu, w3no, 10mr, 3go3, c7vj, gc4m, i5xx, 270u, 4jje, lb9o, vf91. Check each on this branch, fix what still holds in one commit per leftover or group, each behaviour fix with a test seen red on the old code, then docs, gate, report and PR.
