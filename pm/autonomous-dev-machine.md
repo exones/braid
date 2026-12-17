@@ -923,3 +923,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0175 ready to merge: PR #615 at b3ba4b64, review not blocking, CI green, not checked live in the big project. Handover curly-piano-wt5s forwarded to the user. Leftovers f9y0 acys pruw sqmn -> P74. After merge + install on both machines: tell the 0071 and 0072 coordinators and the sfil-v5 PM to retry accept; that retry is the live check.
 - 2026-12-17: the user merged #615 (0175) at 4ca72217 (15:03Z). Installed on exon-pc; solandsh install delegated. Told the 0071, 0072 coordinators and the sfil-v5 PM to retry braid accept: their results are 0175's live check.
 - 2026-12-17: solandsh installed 4ca72217 (exit 0; no board service there, as before).
+- 2026-12-17: 0175 live check, first result: everix braid accept 0072/N passed on the first try (55 s end to end incl. merge and log; T3 read time not reported). Waiting for 0071/E and sfil-v5 0100.
