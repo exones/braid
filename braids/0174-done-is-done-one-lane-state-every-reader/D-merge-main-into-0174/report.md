@@ -42,7 +42,7 @@ Needs the user: none.
 - `origin/main` (9abf3d82) is in the head: `git merge-base --is-ancestor origin/main HEAD`, exit 0.
 - No conflict markers: `rg -n '^(<<<<<<<|>>>>>>>)' .`, no output (exit 1).
 - Gate: `npm run verify -- -Tests <112 files>`, exit 1, `ℹ tests 1257`, `ℹ pass 1255`, `ℹ fail 2`, 581 s. Both failures were the two `programme-autonomy.test.ts` assertions above.
-- After that test fix: `node --test test/programme-autonomy.test.ts`, exit 0, `ℹ tests 16`, `ℹ pass 16`, `ℹ fail 0`. The whole set was not run again: only that test file changed.
+- After that test fix, and typing the parameter those two lines take (CI at 09adfb93 failed the typecheck with TS7006; the first run had typechecked before the fix): `npm run verify -- -Tests test/programme-autonomy.test.ts` (typecheck, build, tests), exit 0, `ℹ tests 16`, `ℹ pass 16`, `ℹ fail 0`. The whole set was not run again: only that test file changed.
 - The set: every `test/*.test.ts` named for the board, done, clean, check, plan, programme, queue, line, lifecycle, stored statuses, stale, edit, cli, evidence, braids, start, launch, requests, holds, pauses, inbox, readiness, coordinate, trace events, autonomy, git pinning, log stdin, accepted PRs and PR commands, with `process-budget` and `github-cache` (the offline guards). The picker suggested every test (`src/cli.ts` is shared); the rest is left to CI.
 - `braid check`: `braids OK: 169 braids, 319 strands`, with two warnings (0084/F's missing Done on the record, the shipped `free` preset).
 
