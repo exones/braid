@@ -185,6 +185,9 @@ test("under a PM, accept --merge --preset into main is refused naming --programm
     acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset", "--review", "https://x/pr/6#r"], w.opts),
     /0002 not merged: 0002 is a row of the running programme pm\/demo, so its merge into main is the PM's under the programme's autonomy: braid accept 0002 --head <sha> --review <link> --merge --programme, on the PM's go, or the user's merge; nothing changed/,
   );
+  // A plan with the older `state: held` is still the PM's.
+  pushPlan(w, plan(["autonomy: steady"], undefined, "held"));
+  await assert.rejects(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset", "--review", "https://x/pr/6#r"], w.opts), /0002 is a row of the running programme pm\/demo/);
   assert.equal(w.merges.length, 0);
   assert.match(await acceptCommand(w.root, ["0001/A", "--head", w.headOf("braid/0001/A-first"), "--merge", "--preset", "--review", "https://x/pr/5#r"], w.opts), /merged PR #5/);
   // Dropped from the plan, the braid is no programme's: its own free preset merges it into main again.

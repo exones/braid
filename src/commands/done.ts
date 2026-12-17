@@ -405,9 +405,11 @@ function presetAllows(root: string, w: World, t: Target): void {
   const base = t.letter === null ? mainBranch(root) : t.braidBranch;
   // Under a PM (0173/C) a merge into main is the programme's, never the braid's own preset's: only --programme checks the user's request.
   if (base === mainBranch(root)) {
-    const { running } = programmesHolding(root, t, w.braid.number);
-    if (running.length > 0) {
-      throw new UsageError(`${t.id} not merged: ${w.braid.number} is a row of the running programme ${running.map((p) => `pm/${p.slug}`).join(", ")}, so its merge into ${base} is the PM's under the programme's autonomy: braid accept ${t.id} --head <sha> --review <link> --merge --programme, on the PM's go, or the user's merge; nothing changed`);
+    // Every programme that isn't stopped or done counts: a plan with the older `state: held` is still the PM's.
+    const { running, idle } = programmesHolding(root, t, w.braid.number);
+    const live = [...running, ...(idle !== null && idle.plan.state !== "stopped" && idle.plan.state !== "done" ? [idle] : [])];
+    if (live.length > 0) {
+      throw new UsageError(`${t.id} not merged: ${w.braid.number} is a row of the running programme ${live.map((p) => `pm/${p.slug}`).join(", ")}, so its merge into ${base} is the PM's under the programme's autonomy: braid accept ${t.id} --head <sha> --review <link> --merge --programme, on the PM's go, or the user's merge; nothing changed`);
     }
   }
   must(root, ["fetch", "-q", REMOTE, `+refs/heads/${base}:refs/remotes/${REMOTE}/${base}`], `${t.id} not merged: can't fetch ${base} to read its preset`);

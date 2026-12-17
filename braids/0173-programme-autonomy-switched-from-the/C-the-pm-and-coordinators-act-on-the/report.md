@@ -7,13 +7,13 @@
   - **Who merges into `main`.** "Taking a goal" step 5 tells the user who merges into `main` under that preset.
   - **Launches.** The launch message sets no `--autonomy`. The `PM-run` exception line keeps only the PM's thread and "merge into main only on the PM's go". The braid's own preset decides its asks and strand merges, and the programme's preset never overrides it.
   - **Pass.** With green CI and `merge: all` now, the PM tells the coordinator to merge with `braid accept <id> --head <sha> --review <link> --merge --programme`. Otherwise it forwards the handover to the user, as before.
-  - **`Autonomy: …` (item 8).** On a switch to `merge: all`, the PM takes back each handover it forwarded that is still open: it runs its live check if not done yet, records `braid answer <handle> --from pm --reason "…"`, then has the PR merged as Pass says. On a switch away from `merge: all`, it forwards the handovers still with it.
+  - **`Autonomy: …` (item 8).** On a switch to `merge: all`, the PM takes back each still-open handover of its plan's braids that it forwarded (a fast-lane fix has no plan row, so `--programme` would refuse it): it runs its live check if not done yet, records `braid answer <handle> --from pm --reason "…"`, then has the PR merged as Pass says. On a switch away from `merge: all`, it forwards the handovers still with it.
   - **The digest** names the programme's preset and its until-time, always lists PRs not fully checked, and lists ready-to-merge PRs only without `merge: all`.
 - **braid skill, "Launched by a PM".** The PM's go merges into `main` only through `braid accept … --merge --programme` (the user's recorded request, checked); otherwise only the user's own answer does. Whatever the braid's `merge:` says, a story or final PR goes `--to pm` and into `main` only on the PM's go.
 - **braid skill, `references/autonomy.md` ("Merging").** One added line: under a PM, a story's or final PR into `main` is never the coordinator's to merge; `--merge --preset` refuses it and it is handed over `--to pm`.
 - **CLI (absorbed in fix round 1):**
   - `braid programme autonomy <slug>`, run without a preset, prints its two lines, then `Text from:`, `Base: origin/main` and the full text of the preset in force now. The text is read as `origin/main` has it, as last fetched (the checkout's without that ref), and a project file replaces a shipped one, as `braid autonomy` and `accept --programme` read it (`src/commands/programme.ts`, `printed`; `baseTree` in `src/braids/autonomy.ts`).
-  - `braid accept --merge --preset` refuses a PR into `main` of a braid that is a row (not dropped) of a running programme, naming `--programme`. It looks the programme up the same way `--programme` does: `programmesHolding`, extracted in `src/commands/done.ts`, fetches `pm/*` with `--prune` and calls 0173/A's `programmeOf`. Strands still merge by the braid's own preset.
+  - `braid accept --merge --preset` refuses a PR into `main` of a braid that is a row (not dropped) of a programme that is not stopped or done (a plan with the older `state: held` counts), naming `--programme`. It looks the programme up the same way `--programme` does: `programmesHolding`, extracted in `src/commands/done.ts`, fetches `pm/*` with `--prune` and calls 0173/A's `programmeOf`. Strands still merge by the braid's own preset.
 - **`AGENTS.md`.** One sentence on the hard limit about merges into `main` (decision 3). Nothing else changed.
 - **BRAID.md template** (`.agents/skills/braid/assets/braid-md.md`): `checks: [<the check names that must be green>]` in place of `checks: []`.
 
@@ -64,7 +64,7 @@ Needs the user: none. These skill and `AGENTS.md` changes are the ones the user 
 
 ## Verified
 
-- Neither skill got longer. `wc -w` at the strand's base (acd621d7) and now: braid-pm 4875 → 4870, braid 8356 → 8355. `references/autonomy.md` grows from 865 to 904 words: the one "Merging" line the fix round asked for.
+- Neither skill got longer. `wc -w` at the strand's base (acd621d7) and now: braid-pm 4875 → 4872, braid 8356 → 8355. `references/autonomy.md` grows from 865 to 904 words: the one "Merging" line the fix round asked for.
 - `AGENTS.md`: `git diff acd621d7 -- AGENTS.md` shows the one changed line (the added sentence).
 - Each command named exists with those flags: `node dist/cli.js --help`, above.
 - `programme autonomy` prints the preset text, and a project file on `origin/main` replaces the shipped one, while a checkout-only file doesn't count until it is on `origin/main`. Tests in `test/programme-autonomy.test.ts`: "braid programme autonomy prints the preset in force as origin/main has it…", plus the updated print checks in "sets and prints…".
@@ -75,6 +75,7 @@ Needs the user: none. These skill and `AGENTS.md` changes are the ones the user 
   - Chosen: the changed modules' tests (programme, done, autonomy, requests), the CLI help and startup tests, the process budget (accept now fetches `pm/*` for `--preset` into `main`), and facts (skills and `AGENTS.md` are process facts).
   - Dropped: the board, launch and trace tests (they don't use the changed functions).
   - First round: docs-only gate, exit 0; `test/facts.test.ts` 17/17.
+- Re-check suggestions (8e7dbe3): the gate on `programme-autonomy, done, done-merge, process-budget` gave `ℹ tests 66`, `ℹ pass 66`, `ℹ fail 0`, exit 0, in 382 s. The `--preset` test has a new line for a plan with `state: held`.
 - `braid check`: `braids OK: 166 braids, 311 strands`.
 
 ## Assumed or not checked
