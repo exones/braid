@@ -15,7 +15,6 @@ const Store: any = await load("../../dist/braids/pauses.js");
 const Holds: any = await load("../../dist/braids/holds.js");
 const Holding: any = await load("../../dist/board/holding.js");
 const HoldRecord: any = await load("../../dist/braids/holdrecord.js");
-const Queue: any = await load("../../dist/commands/queue.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
@@ -112,15 +111,15 @@ test("a braid with no programme goes back where it was: not started, or Working"
   }
 });
 
-test("a queued braid can be held, and release leaves it waiting: it reads Working with the badge again", async () => {
+test("a braid waiting for the PM's go (a record from before 0171, its braid in a running programme) can be held, and release leaves it waiting: it reads Queued, not in the line, again", async () => {
   const w = world();
-  Queue.queueCommand(w.root, ["1", "the PM's go when a slot frees", "--for", "pm", "--thread", CO], { now: () => new Date(ago(30)), env: {} });
-  assert.equal(lane(w.root, "Working"), "In Progress");
+  Rec.openRequest(w.root, { id: "0001", kind: "question", text: "the PM's go when a slot frees", at: ago(30), thread: CO, to: "self", doneWhen: Rec.QUEUE_OPEN, queue: { for: "pm", until: null } });
+  assert.equal(lane(w.root, "Working"), "Queued");
   await Pauses.holdCommand(w.root, ["1", "hold the line", "--thread", CO, "--by", "user"], opts);
   assert.equal(lane(w.root, "Working"), "Held");
   assert.equal(Rec.loadRequests(w.root).filter((r: any) => Rec.isQueued(r)).length, 1, "the hold leaves the queued record alone");
   await Pauses.releaseCommand(w.root, ["1"], opts);
-  assert.equal(lane(w.root, "Working"), "In Progress");
+  assert.equal(lane(w.root, "Working"), "Queued");
 });
 
 test("a programme's hold is a hold record tagged with the programme; its release returns its braids where they were", () => {

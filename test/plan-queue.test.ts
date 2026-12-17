@@ -236,16 +236,16 @@ test("the remote-only write's failures change nothing: offline, origin without t
   assert.equal(git(declined.w.root, "rev-parse", "origin/pm/demo").trim(), remoteBefore, "the tracking ref didn't move");
 });
 
-test("refusals change nothing: a strand id, a braid in no programme, one not Planned, one already in the line; unqueue of one in no line", () => {
+test("refusals change nothing: a strand id, a braid in no programme, one already in the line; unqueue of one in no line (a braid's status: test/line.test.ts)", () => {
   const p = programme();
   Q.queueCommand(p.w.root, ["3"], p.opts);
   const before = p.tip();
   assert.throws(() => Q.queueCommand(p.w.root, ["0001/A"], p.opts), /^UsageError: braid queue takes a braid number, not a strand \(0001\/A\)|braid queue takes a braid number, not a strand \(0001\/A\)/);
   assert.throws(() => Q.queueCommand(p.w.root, ["5"], p.opts), /no programme runs 0005: start it with braid launch or the board's Start/);
-  assert.throws(() => Q.queueCommand(p.w.root, ["1"], p.opts), /0001 is Working, not Planned: only a Planned braid joins the line; it has started/);
   assert.throws(() => Q.queueCommand(p.w.root, ["3"], p.opts), /0003 is already in the line of pm\/demo, at place 1: braid queue --order moves it/);
   assert.throws(() => Q.unqueueCommand(p.w.root, ["4"]), /0004 is in no line/);
   assert.throws(() => Q.queueCommand(p.w.root, ["--order", "4,3"], p.opts), /0004 is in no line/);
+  assert.throws(() => Q.queueCommand(p.w.root, ["P9"], p.opts), /no running programme has a row P9/);
   Q.queueCommand(p.w.root, ["4"], p.opts);
   const two = p.tip();
   assert.throws(() => Q.queueCommand(p.w.root, ["--order", "3"], p.opts), /the line of pm\/demo is 0003, 0004: --order names each of them once/);
@@ -253,19 +253,18 @@ test("refusals change nothing: a strand id, a braid in no programme, one not Pla
   assert.notEqual(before, two);
 });
 
-test("the old braid queue forms still record the wait for the PM's go and name braid wait", () => {
+test("the old braid queue forms put the braid in the line now (0171), as braid wait --for pm does, and name braid wait", () => {
   const p = programme();
   const old = Q.queueCommand(p.w.root, ["1", "the PM's go", "--for", "pm", "--thread", CO], p.opts);
-  assert.match(old.stdout, /^0001 waits for the PM's go \(\S+\)\.\n/);
-  assert.equal(old.stderr, 'note: braid queue 0001 "<what>" --for pm is now braid wait 0001 "<what>" --for pm (braid queue 0001 puts a Planned braid in its programme\'s line)\n');
-  assert.equal(Rec.loadRequests(p.w.root).filter((r: any) => r.state === "open" && Rec.isQueued(r)).length, 1);
-  assert.match(Q.queueCommand(p.w.root, [], p.opts).stdout, /1 started braid waits mid-way for the PM's go: braid wait lists them\.\n$/);
+  assert.match(old.stdout, /^0001 \(T 0001\) waits in the line of pm\/demo for the PM's go, at place 1 of 1 \(\w+\): finish the current step to its PR and start nothing new; the PM's continue resumes it\.\n/);
+  assert.equal(old.stderr, 'note: braid queue 0001 "<what>" --for pm is now braid wait 0001 "<what>" --for pm (both put it in its programme\'s line)\n');
+  assert.deepEqual(p.queueOf(), ["0001"]);
+  assert.equal(p.last().subject, "docs(pm): demo queue 0001 at 1: the PM's go (by the coordinator)");
+  assert.equal(Rec.loadRequests(p.w.root).filter((r: any) => Rec.isQueued(r)).length, 0, "no wait record");
   const lift = Q.queueCommand(p.w.root, ["1", "--lift"], p.opts);
-  assert.match(lift.stdout, /^Lifted the wait of 0001 for the PM's go \(by the coordinator\)/);
+  assert.equal(lift.stdout, "0001 has no open wait for the PM's go; nothing changed\n");
   assert.equal(lift.stderr, "note: braid queue 0001 --lift is now braid wait 0001 --lift\n");
-  assert.deepEqual(p.queueOf(), [], "the plan's line is untouched");
 });
-
 test("braid wait --for <braid> and --until write what braid ask --to <braid> and the timed wait write; the old ask forms name braid wait", () => {
   const p = programme();
   const opts = { now: () => T0, env: {} };
@@ -281,8 +280,7 @@ test("braid wait --for <braid> and --until write what braid ask --to <braid> and
   assert.match(list, new RegExp(`0001/A +until 2026-12-15 14:00Z +.* ${CO} +the build slot`));
   // The thread a table prints reaches the thread: copied into --thread, it is the asking thread itself.
   const printed = new RegExp(`^0001 +braid 0002 +\\S+ \\S+ \\(\\S+\\) +- +(\\S+) `, "m").exec(list)?.[1];
-  W.waitForCommand(p.w.root, ["1", "--for", "pm", "--thread", printed], opts);
-  assert.equal(Rec.loadRequests(p.w.root).find((r: any) => r.state === "open" && Rec.isQueued(r)).thread, CO);
+  assert.equal(printed, CO);
   assert.throws(() => W.waitForCommand(p.w.root, ["1", "--for", "2"], opts), /needs --thread/);
   assert.throws(() => W.waitForCommand(p.w.root, ["1", "--for", "2", "--until", "2h", "--thread", CO], opts), /--until goes with --for pm, or alone/);
   assert.equal(W.oldAskWait(["1", "x", "--to", "2", "--done-when", "braid:2"]), "note: a wait on another braid is now braid wait 1 --for 0002 --thread <id>");
@@ -304,24 +302,17 @@ test("a plan file reads with or without queue:, refuses a bad line, and setQueue
   assert.deepEqual(Plan.parsePlan(withQ("queue: [3, 4]"), "p.md").queue.map((e: any) => e.braid), ["0003", "0004"]);
   assert.throws(() => Plan.parsePlan(withQ("queue:\n  - 0009"), "p.md"), /line 16: braid 0009 is in the queue but in no row/);
   assert.throws(() => Plan.parsePlan(withQ("queue:\n  - 0003\n  - 0003"), "p.md"), /line 17: braid 0003 is in the queue twice/);
-  assert.throws(() => Plan.parsePlan(withQ("queue:\n  - P2"), "p.md"), /a queue item is "<braid number> \[<ISO time it was queued>\]"; got: P2/);
+  assert.throws(() => Plan.parsePlan(withQ("queue:\n  - P9"), "p.md"), /line 16: row P9 is in the queue but not in rows/);
+  assert.throws(() => Plan.parsePlan(withQ("queue:\n  - 0003/A"), "p.md"), /a queue item is "<braid number or row id> \[<ISO time it was queued>\]"; got: 0003\/A/);
   assert.throws(() => Plan.parsePlan(withQ("queue:\n  - 0003 soon"), "p.md"), /a queue item's time is an ISO time; got: soon/);
 });
 
-test("braid check --plan refuses a queued braid that is not Planned", () => {
+test("braid check --plan accepts a started braid in queue: (0171) as well as a Planned one", () => {
   const p = programme();
   const file = join(p.pm, "pm", "demo.md");
-  writeFileSync(file, PLAN.replace("---\n\n# Demo", "queue:\n  - 0001\n---\n\n# Demo"));
-  let out: { status: number; stderr: string };
-  try {
-    execFileSync(process.execPath, [CLI, "check", "--plan", file], { cwd: p.w.root, encoding: "utf8", stdio: "pipe" });
-    out = { status: 0, stderr: "" };
-  } catch (error: any) {
-    out = { status: error.status, stderr: String(error.stderr) };
+  for (const item of ["0001", "0003"]) {
+    writeFileSync(file, PLAN.replace("---\n\n# Demo", `queue:\n  - ${item}\n---\n\n# Demo`));
+    assert.match(execFileSync(process.execPath, [CLI, "check", "--plan", file], { cwd: p.w.root, encoding: "utf8", stdio: "pipe" }), /^plan OK: pm\/demo, running, 3 rows\n/, item);
   }
-  assert.equal(out.status, 2);
-  assert.match(out.stderr, /queue: braid 0001 is Working, not Planned: the line holds Planned braids only/);
-  writeFileSync(file, PLAN.replace("---\n\n# Demo", "queue:\n  - 0003\n---\n\n# Demo"));
-  assert.match(execFileSync(process.execPath, [CLI, "check", "--plan", file], { cwd: p.w.root, encoding: "utf8", stdio: "pipe" }), /^plan OK: pm\/demo, running, 3 rows\n/);
   assert.ok(readFileSync(file, "utf8").includes("- 0003"));
 });

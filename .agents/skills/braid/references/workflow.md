@@ -63,9 +63,9 @@ The user looks at the work with `braid board` from their own checkout of `main`.
 | Lane | What is in it | Moves on |
 | --- | --- | --- |
 | Needs You | a question (`braid ask`), a PR to merge (`braid handover`), failing checks, a stall; the card says which | the user's answer or merge |
-| Working | started items; one waiting on purpose (`braid wait` `--for pm`, `--for <braid>` or `--until`; `braid ci` for the braid branch's CI) stays here with a "waits on …" badge | its agents |
-| Queued | a programme's line (`braid queue`), numbered | the PM's auto-advance, in order, when a slot is free |
-| Held | a hold (`braid hold`) or a usage limit, with who, why and what releases it | `braid release` or the limit's reset; it goes back where it was |
+| Working | started items running or waiting on purpose (`braid wait --for <braid>` or `--until`, `braid ask --to pm`, `braid ci`); a slot each | its agents |
+| Queued | a programme's line, Planned or started (`braid queue`, `braid wait --for pm`), numbered; no slot | the PM's go, in order, as slots free |
+| Held | a hold (`braid hold`) or a usage limit; no slot | `braid release` or the limit's reset; back where it was, a started braid to its line |
 | Not started | Planned on top, Backlog below | the user (Queue, To backlog, Drop) or, outside a programme, the coordinator's start |
 | Done | merged, and dropped items (a filter) | nothing |
 

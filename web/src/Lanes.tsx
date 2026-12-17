@@ -4,7 +4,7 @@
 // commit. Nothing moves on the page until the board is read again, so a refused or failed move leaves the card where it was.
 import { createContext, useContext, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import type { TaggedCard } from "./api.ts";
+import type { TaggedCard, TaggedQueueRow } from "./api.ts";
 import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
 import { Alert, Shell } from "./Hold.tsx";
@@ -63,7 +63,7 @@ const PLAIN = `${BTN} border-slate-200 bg-white text-slate-700`;
 const PRIMARY = `${BTN} border-slate-900 bg-slate-900 text-white`;
 const DANGER = `${BTN} border-red-200 bg-white text-red-700 hover:border-red-600`;
 
-function MoveButton({ label, verb, name, body, primary = false, extra }: { label: string; verb: string; name: string; body: Record<string, unknown> & { project: string }; primary?: boolean; extra?: Record<string, unknown> }) {
+export function MoveButton({ label, verb, name, body, primary = false, extra }: { label: string; verb: string; name: string; body: Record<string, unknown> & { project: string }; primary?: boolean; extra?: Record<string, unknown> }) {
   const refresh = useContext(RefreshContext);
   const [busy, setBusy] = useState(false);
   return (
@@ -147,6 +147,7 @@ export function MoveButtons({ braid }: { braid: TaggedCard }) {
       {braid.lane === "To Do" && braid.section !== "Backlog" && <MoveButton label="Queue" verb="Queue" name="queue" body={{ project: p, id }} primary />}
       {braid.lane === "To Do" && braid.section !== "Backlog" && <MoveButton label="To backlog" verb="To backlog" name="backlog" body={{ project: p, id }} />}
       {braid.lane === "Queued" && <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: p, id }} />}
+      {braid.requeue === true && <MoveButton label="Back to the queue" verb="Back to the queue" name="requeue" body={{ project: p, id }} />}
       <DropButton project={p} id={id} title={braid.title} />
     </span>
   );
@@ -154,8 +155,21 @@ export function MoveButtons({ braid }: { braid: TaggedCard }) {
 
 /* ---- drag and drop ---- */
 
+/** A plan row with no braid card in the line (`P73`), as the Queued lane moves it (0171). */
+export interface RowItem {
+  readonly id: string;
+  readonly project: string;
+  readonly programme: string;
+  readonly queue: { readonly programme: string; readonly place: number; readonly of: number };
+  readonly row: TaggedQueueRow;
+}
+/** A card of the Queued lane: a braid's, or a row's. */
+export type LineCard = TaggedCard | RowItem;
+export const rowItem = (row: TaggedQueueRow): RowItem => ({ id: row.row, project: row.project, programme: row.programme, queue: { programme: row.programme, place: row.place, of: row.of }, row });
+export const isRowItem = (c: LineCard): c is RowItem => "row" in c;
+
 interface Drag {
-  readonly card: TaggedCard;
+  readonly card: LineCard;
   readonly from: "planned" | "queued";
 }
 const DragContext = createContext<{ readonly drag: Drag | null; readonly set: (d: Drag | null) => void }>({ drag: null, set: () => {} });
@@ -167,7 +181,7 @@ export function DragScope({ children }: { children: ReactNode }) {
 }
 
 /** A card that can be picked up: a Planned card (into Queued) and a Queued one (within Queued, or back to Not started). */
-function Draggable({ card, from, children }: { card: TaggedCard; from: Drag["from"]; children: ReactNode }) {
+function Draggable({ card, from, children }: { card: LineCard; from: Drag["from"]; children: ReactNode }) {
   const { set } = useContext(DragContext);
   return (
     <div
@@ -190,7 +204,7 @@ function Draggable({ card, from, children }: { card: TaggedCard; from: Drag["fro
 const lineKey = (c: { readonly project: string; readonly queue: { readonly programme: string } | null }): string => `${c.project}/${c.queue?.programme ?? ""}`;
 
 /** The whole line of a programme (held braids included), first in line first, the visible cards put in the new order and the others kept in their places. */
-export function newOrder(all: readonly TaggedCard[], key: string, visibleNew: readonly string[]): string[] {
+export function newOrder(all: readonly LineCard[], key: string, visibleNew: readonly string[]): string[] {
   const full = all.filter((c) => c.queue !== null && lineKey(c) === key).sort((a, b) => (a.queue?.place ?? 0) - (b.queue?.place ?? 0)).map((c) => c.id);
   const vis = new Set(visibleNew);
   let k = 0;
@@ -208,7 +222,7 @@ function indexAt(lane: HTMLElement, y: number): number {
 }
 
 /** What a drop in the Queued lane asks the server: `queue` at a place (from Not started) or `order` (inside the line); null when nothing would change. */
-export function dropInQueued(drag: Drag, visible: readonly TaggedCard[], all: readonly TaggedCard[], index: number): { readonly verb: string; readonly name: string; readonly body: Record<string, unknown> } | null {
+export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: readonly LineCard[], index: number): { readonly verb: string; readonly name: string; readonly body: Record<string, unknown> } | null {
   const card = drag.card;
   if (drag.from === "planned") {
     if (card.programme === null) {
@@ -232,7 +246,7 @@ export function dropInQueued(drag: Drag, visible: readonly TaggedCard[], all: re
 const DROP_RING = "outline-2 -outline-offset-2 outline-dashed outline-blue-600 bg-blue-100/70";
 
 /** The Queued lane's body: numbered cards in the order of the line, each draggable; the lane takes a card from Not started and reorders. */
-export function QueuedLane({ cards, all, render }: { cards: readonly TaggedCard[]; all: readonly TaggedCard[]; render: (b: TaggedCard, extra: ReactNode) => ReactNode }) {
+export function QueuedLane({ cards, all, render }: { cards: readonly LineCard[]; all: readonly LineCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode }) {
   const refresh = useContext(RefreshContext);
   const { drag, set } = useContext(DragContext);
   const [at, setAt] = useState<number | null>(null);
@@ -261,7 +275,7 @@ export function QueuedLane({ cards, all, render }: { cards: readonly TaggedCard[
       toast(`Queue: ${err instanceof Error ? err.message : String(err)}. The card is back where it was.`, true);
     }
   };
-  const up = (b: TaggedCard, by: -1 | 1) => {
+  const up = (b: LineCard, by: -1 | 1) => {
     const mine = cards.filter((c) => lineKey(c) === lineKey(b));
     const k = mine.indexOf(b);
     const next = mine[k + by];
@@ -334,8 +348,11 @@ export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]
   );
 }
 
-/** The place of a Queued card in its programme's line: a round number, the next one in blue. */
-export function PlaceBadge({ place, of }: { place: number; of: number }) {
+/** The place of a Queued card in its programme's line: a round number, the next one in blue; "–" for a braid waiting outside it (0171). */
+export function PlaceBadge({ place, of, outside = false }: { place: number; of: number; outside?: boolean }) {
+  if (outside) {
+    return <span title="Not in the line: it was waiting for the PM's go before the line held started braids" className="inline-flex size-5 flex-none items-center justify-center rounded-full border border-dashed border-slate-400 bg-white text-[11px] font-bold text-slate-500">–</span>;
+  }
   return (
     <span title={place === 1 ? `Next in line (1 of ${of})` : `Place ${place} of ${of}`} className={`inline-flex size-5 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white ${place === 1 ? "bg-blue-600" : "bg-slate-900"}`}>{place}</span>
   );
