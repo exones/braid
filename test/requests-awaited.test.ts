@@ -66,6 +66,18 @@ test("accept --merge refuses while a forwarded or PM-asked request is open, name
   assert.deepEqual([f.record(own).state, Rec.closing(f.record(own)).text], ["withdrawn", "the item is accepted"]);
 });
 
+test("the PM takes back a handover it forwarded with braid answer --from pm; accept then merges (0173/C: the programme switched to merge: all)", async () => {
+  const f = setup();
+  const head = f.w.headOf("braid/0001/A-first");
+  await Cmd.handoverCommand(f.w.root, ["--context", "Why.", "0001/A", "--head", head, "--to", "pm", "--thread", ASKER], f.opts);
+  const review = Rec.loadRequests(f.w.root).find((r: any) => r.kind === "review").code;
+  Cmd.forwardCommand(f.w.root, [review, "--note", "live check passed"]);
+  await assert.rejects(acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts), /still open for the user: .*the PM forwarded it/);
+  assert.match(Cmd.answerCommand(f.w.root, f.w.root, [review, "merge it", "--from", "pm", "--reason", "the programme runs on free now, because the user set it, instead of waiting for their merge"], f.opts), /answered by the PM: merge it/);
+  assert.equal(f.record(review).state, "answered");
+  await acceptCommand(f.w.root, ["0001/A", "--head", head, "--merge"], f.w.opts);
+  assert.equal(f.w.merges.length, 1);
+});
 test("accept and start keep the coordinator's own question to the user and name it; they close its waits, handover and unforwarded questions to the PM", async () => {
   const f = setup();
   const mine = f.ask("0001/A", "Which locale?");

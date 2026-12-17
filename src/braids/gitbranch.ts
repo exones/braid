@@ -669,7 +669,11 @@ export interface WriteOptions {
    * write can't stay local. Without it such a write is refused.
    */
   readonly checkedOut?: "remote";
+  /** The commit must reach the remote (0173/B): a push that can't go throws, and the local branch isn't moved. */
+  readonly mustPush?: boolean;
 }
+
+const notWritten = (b: BranchSpec, why: string): string => `${b.what} is written on ${REMOTE} only, and ${why}. Nothing was changed.`;
 
 function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView) => BranchChange, options: WriteOptions): Gen<WriteResult> {
   const push = options.push !== false;
@@ -691,6 +695,9 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
     // A holder that lost its lock to a takeover stops here, before it pushes or moves the branch beside the new holder (moving it is a compare-and-swap).
     checkHeld(`${b.lock}.lock`);
     if (fetched.state === "offline") {
+      if (options.mustPush === true) {
+        throw new GitError(notWritten(b, `can't reach ${REMOTE} (${fetched.why})`));
+      }
       yield* moveLocalG(b, commit, l);
       return { commit, pushed: false, warning: push ? localOnly(b, `can't reach ${REMOTE} (${fetched.why})`) : null };
     }
@@ -710,8 +717,11 @@ function* writeBranchG(root: string, b: BranchSpec, change: (current: BranchView
       if (worktree !== undefined) {
         throw new GitError(`${b.branch} is checked out in the worktree ${worktree}, so ${b.what} is written on ${REMOTE} only, and ${moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`}. Nothing was changed.`);
       }
-      yield* moveLocalG(b, commit, l);
       const why = moved ? `the push was refused ${TRIES} times` : `the push failed: ${reasonLine(pushed.stderr || pushed.stdout)}`;
+      if (options.mustPush === true) {
+        throw new GitError(notWritten(b, why));
+      }
+      yield* moveLocalG(b, commit, l);
       return { commit, pushed: false, warning: localOnly(b, why) };
     }
   }
