@@ -55,3 +55,8 @@ Expected size: about 450 lines in 8 files, tests included.
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections, and the final screens
   Proof: report.md in the PR.
+
+## Plan
+
+1. Mockups on made-up data, desktop and phone (`run/mockups.mjs` writes the HTML and PNG files); stop for the user's verdict through the PM.
+2. After approval: the chip and control in `web/src/`, the board action `autonomy` over 0173/A's write, the waker, tests and docs.
