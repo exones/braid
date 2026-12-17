@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "full stop after 0170, 0174 (and P78, P79 planning) finish; nothing more until the user queues"
+next: "full stop after 0174 (Done is Done) finishes; nothing more until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -82,7 +82,7 @@ rows:
   - P69 | 0166 | Compact requests and a grouped Questions panel | done
   - P70 | 0169 | Braid cards: the request count chip | done
   - P71 | 0168 | Spike: decision models for cheap semantic judgements | done
-  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | running
+  - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | done
   - P73 | 0171 | Waiting braids go back in the queue line | done
   - P74 | - | Sweep #2: the small unowned fixes | backlog
   - P75 | 0173 | Programme autonomy, switched from the board | done
@@ -947,3 +947,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: P78 · 0176 plan approved by the PM (fresh-acorn-ml4s): one story, tier M; checks Codex limits against Codex's own report, reads every window kind as its own (fixes Cursor monthly windows read as session), proposes the Codex pin in the report; BRAID.md unchanged. Stays Planned (full stop).
 - 2026-12-17: P79 narrowed and planned as 0177 (Context size on the board), approved by the PM (clever-zebra-s5ne): the hook premise didn't hold (Claude Code hooks give the window size, not used tokens; T3's usedTokens is already the real size the valve reads), so the story only shows context used/window on coordinator and PM cards, mockups first; the valve is unchanged. Stays Planned (full stop). A research child of 0177 was recorded on 0176 by a number clash; left as is.
 - 2026-12-17: P72 · 0170 (Inbox sweep) final PR #621 at f5268274: live check passed (triage 299/299, fixes tried live, 0170/D controls at phone width); handover proud-island-qwna forwarded to the user for the merge.
+- 2026-12-17: the user merged P72 · 0170 (Inbox sweep) from the board (proud-island-qwna): PR #621 into main at 9abf3d82; 0170 Done, cleaned. No skill files changed, so no skill news; installed on this machine (exit 0), solandsh install delegated. Open leftovers 1uam, i27l, ogzl and the propose rows stay with P74.
