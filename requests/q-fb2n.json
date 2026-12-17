@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-17T09:17:54.807Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T09:18:43.337Z",
+      "by": "pm",
+      "text": "PM recommends A, with the three questions as recommended: one-line value (free until <time> then steady); ci: [] means the PR's reported checks; new PM-run braids run on the project default (steady) with a short PM-run line"
     }
   ]
 }
