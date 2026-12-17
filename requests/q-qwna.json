@@ -24,6 +24,25 @@
       "at": "2026-12-17T19:55:09.313Z",
       "by": "pm",
       "text": "live check passed at f5268274: triage 299/299, 0 mismatches; fixes tried live; 0170/D board controls work at phone width · merge PR #621 at f5268274"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T19:59:36.832Z",
+      "by": "user",
+      "text": "Merge #621 at f526827402ebeeeb67e39218ed2ac6c49d61035a, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T19:59:36.833Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T19:59:36.833Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
