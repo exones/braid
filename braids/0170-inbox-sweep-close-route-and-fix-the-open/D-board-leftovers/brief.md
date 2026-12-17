@@ -43,3 +43,10 @@ Expected size: from `triage.md`'s estimate for this strand (about a day at most)
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Check each of the 7 rows on the branch; fix the small ones (lce1, 9vdb, k4ho) with tests; report cruc if already fixed.
+2. Mockups on demo data for a6up, cimn and x4vc (real components, throwaway patch), then stop for the PM's verdict.
+3. After the verdict: build the three with tests, update docs, run the gate, open the PR into the braid branch.
+
