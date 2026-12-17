@@ -564,10 +564,10 @@ export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
  */
 function recordMergedDone(root: string, braid: Braid, id: string, pr: PullRequest, prs: ReadonlyMap<string, PullRequest>, named: boolean, now: Date): string[] {
   const life = loadLifecycle(root);
-  if (doneOn(life.get(id)) || doneBlocked(life.get(id)) || countedMerge(braid, id, life, prs) === null || (!named && !mergedRecently(pr, now))) {
+  if (doneOn(life.get(id)) || doneBlocked(life.get(id), pr.mergedAt) || countedMerge(braid, id, life, prs) === null || (!named && !mergedRecently(pr, now))) {
     return [];
   }
-  const r = recordDone(root, id, pr.number);
+  const r = recordDone(root, id, pr.number, { mergedAt: pr.mergedAt ?? null });
   return r.commit === null ? [] : [`recorded ${id} Done on braid-requests (PR #${pr.number} merged)${r.warning === null ? "" : `; warning: ${r.warning}`}`];
 }
 

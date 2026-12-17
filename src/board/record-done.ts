@@ -28,17 +28,14 @@ export function doneRecorder(): Waker {
           written.delete(key);
           continue;
         }
-        // A drop or a backlog move after the merge stands: the board never undoes the user's move (D0162.1).
-        if (doneBlocked(life.get(id))) {
-          continue;
-        }
         const pr = countedMerge(braid, id, life, good.github.prs);
-        if (pr === null || written.has(key) || !mergedRecently(pr, at) || left <= 0) {
+        // A drop or a backlog that is still the last move stands: the board never undoes the user's move (D0162.1).
+        if (pr === null || doneBlocked(life.get(id), pr.mergedAt) || written.has(key) || !mergedRecently(pr, at) || left <= 0) {
           continue;
         }
         left -= 1;
         try {
-          const r = await recordDoneAsync(root, id, pr.number);
+          const r = await recordDoneAsync(root, id, pr.number, { mergedAt: pr.mergedAt ?? null });
           written.add(key);
           if (r.warning !== null) {
             warn(`${id}: Done recorded locally, not pushed (${r.warning})`, `done ${id}`);

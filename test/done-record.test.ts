@@ -151,14 +151,83 @@ test("the board's step records Done for a recently merged strand once, and skips
   assert.deepEqual(warned, []);
 });
 
-test("doneBlocked: a drop or a backlog move as the last move, or planned after a done, stands against a new done", () => {
+test("doneBlocked agrees with the last move: a drop or a backlog stands until a later start; a Done item reopened takes only a merge after its move", () => {
   const later = "2026-12-17T11:00:00.000Z";
+  const started = { kind: "started", at: later, thread: null, branch: "b" };
   assert.equal(life.doneBlocked(lc({ kind: "dropped", at: AT, why: "x", thread: null })), true);
   assert.equal(life.doneBlocked(lc({ kind: "backlog", at: AT, thread: null })), true);
   assert.equal(life.doneBlocked(lc(done(6), { kind: "planned", at: later, thread: null })), true);
   // The usual way to a merge: backlog, planned, started. Nothing stands against Done.
-  assert.equal(life.doneBlocked(lc({ kind: "backlog", at: AT, thread: null }, { kind: "planned", at: later, thread: null }, { kind: "started", at: later, thread: null, branch: "b" })), false);
+  assert.equal(life.doneBlocked(lc({ kind: "backlog", at: AT, thread: null }, { kind: "planned", at: later, thread: null }, started)), false);
+  // A later start lifts a backlog or a drop, as statusOf reads it (Working).
+  assert.equal(life.doneBlocked(lc({ kind: "backlog", at: AT, thread: null }, started)), false);
+  assert.equal(life.doneBlocked(lc({ kind: "dropped", at: AT, why: "x", thread: null }, started)), false);
+  assert.equal(life.statusOf("Backlog", lc({ kind: "backlog", at: AT, thread: null }, started), null).status, "Working");
+  // Done, moved back and started again: the old merge (or one of unknown time) doesn't count, a merge after the start does.
+  const reopened = lc(done(6), { kind: "planned", at: later, thread: null }, started);
+  assert.equal(life.doneBlocked(reopened, "2026-12-17T09:00:00Z"), true);
+  assert.equal(life.doneBlocked(reopened, null), true);
+  assert.equal(life.doneBlocked(reopened, "2026-12-17T12:00:00Z"), false);
+  // The user's explicit Done (braid edit) stands against a drop or a backlog only.
+  assert.equal(life.doneBlocked(lc(done(6), { kind: "planned", at: later, thread: null }), null, true), false);
+  assert.equal(life.doneBlocked(lc({ kind: "backlog", at: AT, thread: null }), null, true), true);
   assert.equal(life.doneBlocked(undefined), false);
+});
+
+test("braid clean --yes records Done once a later start lifts a backlog move, and for a reopened item only for a merge after its start", async () => {
+  const later = "2026-12-17T11:00:00.000Z";
+  const started = { kind: "started", at: later, thread: null, branch: "braid/0002-story" };
+  const r = story();
+  life.recordEvent(r.root, "0002", { kind: "backlog", at: AT, thread: null });
+  life.recordEvent(r.root, "0002", started);
+  resetGithubMemory();
+  assert.match(await cleanCommand(r.root, ["0002", "--yes"], src([merged(7, "braid/0002-story", "2026-12-17T12:00:00Z")]), r.env), /recorded 0002 Done on braid-requests \(PR #7 merged\)/);
+  assert.deepEqual(recordOf(r.root, "0002").events.map((e: any) => e.kind), ["backlog", "started", "done"]);
+  // Done with PR 6, moved back to Planned and started again: the old merge makes no Done, the new PR's merge does.
+  const s = story();
+  life.recordEvent(s.root, "0002", done(6, AT));
+  life.recordEvent(s.root, "0002", { kind: "planned", at: later, thread: null });
+  life.recordEvent(s.root, "0002", started);
+  resetGithubMemory();
+  assert.doesNotMatch(await cleanCommand(s.root, ["0002", "--yes"], src([merged(6, "braid/0002-story", "2026-12-17T09:00:00Z")]), s.env), /recorded 0002 Done/);
+  resetGithubMemory();
+  assert.match(await cleanCommand(s.root, ["0002", "--yes"], src([merged(8, "braid/0002-story", "2026-12-17T12:00:00Z")]), s.env), /recorded 0002 Done on braid-requests \(PR #8 merged\)/);
+  assert.deepEqual(recordOf(s.root, "0002").events.map((e: any) => [e.kind, e.pr]), [["done", 6], ["planned", undefined], ["started", undefined], ["done", 8]]);
+  assert.equal(life.statusOf("Working", recordOf(s.root, "0002"), null).status, "Done");
+});
+
+test("the board's step records Done once a later start lifts a backlog move, and for a reopened strand only for a merge after its start", async () => {
+  const r = repo(true);
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const warned: string[] = [];
+  const good = (prs: Map<string, object>) => ({ braids: loadBraids(r.root), github: { status: { state: "ok" }, prs }, sig: { lifecycle: life.loadLifecycle(r.root) } });
+  const step = doneRecorder();
+  const run = (prs: Map<string, object>) => step({ root: r.root, good: good(prs) }, new Date(), (l: string) => warned.push(l));
+  // 0001/B: put in the backlog, then started; its PR merges.
+  life.recordEvent(r.root, "0001/B", { kind: "backlog", at: ago(3), thread: null });
+  life.recordEvent(r.root, "0001/B", { kind: "started", at: ago(2), thread: null, branch: "braid/0001/B-second-one" });
+  await run(new Map([["0001/B", pr(6, "merged", ago(1))]]));
+  assert.deepEqual(recordOf(r.root, "0001/B").events.map((e: any) => e.kind), ["backlog", "started", "done"]);
+  // 0001/A: Done with PR 5, moved back to Planned and started again. The old PR 5 makes no Done; its new PR 9 does.
+  life.recordEvent(r.root, "0001/A", done(5, ago(5)));
+  life.recordEvent(r.root, "0001/A", { kind: "planned", at: ago(4), thread: null });
+  life.recordEvent(r.root, "0001/A", { kind: "started", at: ago(3), thread: null, branch: "braid/0001/A-first" });
+  await run(new Map([["0001/A", pr(5, "merged", ago(5))]]));
+  await run(new Map([["0001/A", pr(5, "merged", ago(5))]]));
+  assert.equal(recordOf(r.root, "0001/A").events.length, 3);
+  await run(new Map([["0001/A", pr(9, "merged", ago(1))]]));
+  assert.deepEqual(recordOf(r.root, "0001/A").events.map((e: any) => [e.kind, e.pr]), [["done", 5], ["planned", undefined], ["started", undefined], ["done", 9]]);
+  assert.deepEqual(warned, []);
+});
+
+test("braid edit --status Done after a backlog move and a later start records Done", () => {
+  const r = story();
+  life.recordEvent(r.root, "0002", { kind: "backlog", at: AT, thread: null });
+  life.recordEvent(r.root, "0002", { kind: "started", at: "2026-12-17T11:00:00.000Z", thread: null, branch: "braid/0002-story" });
+  resetGithubMemory();
+  assert.match(editItem(r.root, ["0002", "--status", "Done"], src([merged(7, "braid/0002-story", "2026-12-17T12:00:00Z")]).gh).stdout, /→ Done, recorded on braid-requests/);
+  assert.deepEqual(recordOf(r.root, "0002").events.map((e: any) => e.kind), ["backlog", "started", "done"]);
+  assert.equal(porcelain(r.root), "");
 });
 
 test("braid edit --status Done in the main checkout records Done for a merged story and leaves git status clean", () => {

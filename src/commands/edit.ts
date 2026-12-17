@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BRAID_ID, DELIVERY_MODES, OLD_STATUSES, STATUSES, statusWord, type Delivery, type Status } from "../braids/brief.js";
-import { countedMerge, doneOn, lastFinal, loadLifecycle, recordDone, recordEvent, statusOf, type Lifecycle } from "../braids/lifecycle.js";
+import { countedMerge, doneBlocked, doneOn, lastMove, loadLifecycle, recordDone, recordEvent, statusOf, type Lifecycle } from "../braids/lifecycle.js";
 import { availablePresets, PRESET_NAME } from "../braids/autonomy.js";
 import { braidBranches, loadKnownBraids } from "../braids/branches.js";
 import { fetchBranch } from "../braids/gitbranch.js";
@@ -95,30 +95,35 @@ function mergedFor(root: string, id: string, gh: GhRunner): PullRequest {
 }
 
 /**
+ * `--status Done` while a drop or a backlog move is the item's last move on the record is refused (D0162.1: a drop wins
+ * even over a merged PR): the move is undone first, and a later `braid start` lifts it, as `statusOf` reads it. A Done
+ * item moved back to Planned may be marked Done again.
+ */
+function doneOverMove(id: string, life: Lifecycle | undefined): void {
+  if (doneBlocked(life, null, true)) {
+    const last = lastMove(life)?.kind;
+    const how = last === "dropped" ? `braid drop ${id} --undo, then braid edit ${id} --status Planned first` : `braid edit ${id} --status Planned first`;
+    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (braid-requests), so --status Done wouldn't show: ${how}; nothing changed`);
+  }
+}
+
+/**
  * Keeps the record in step with a status written here (0162/A). A move on the record (`braid backlog`, `braid drop`)
  * wins over the stored status, so a status the record would read otherwise is recorded too: Backlog and Planned as their
  * event; Done as a `done` event, and only with a merged PR (0174/A); Dropped only through `braid drop --why`, and Working
  * not over a record that reads Backlog or Dropped. Returns the write to make after the brief's, or null when the record
  * already reads `to`.
  */
-/**
- * `--status Done` over a drop or a backlog move on the record is refused (D0162.1: a drop wins even over a merged PR): the
- * move is undone first. A Done item moved back to Planned may be marked Done again.
- */
-function doneOverMove(id: string, life: Lifecycle | undefined): void {
-  const last = lastFinal(life);
-  if (last === "dropped" || last === "backlog") {
-    const how = last === "dropped" ? `braid drop ${id} --undo, then braid edit ${id} --status Planned first` : `braid edit ${id} --status Planned first`;
-    throw new UsageError(`${id} reads ${last === "dropped" ? "Dropped" : "Backlog"} on the record (braid-requests), so --status Done wouldn't show: ${how}; nothing changed`);
-  }
-}
-
 function recordFor(root: string, id: string, to: Status, gh: GhRunner): (() => string) | null {
+  if (to === "Done") {
+    // The record as the remote has it: a drop made elsewhere counts before Done.
+    fetchBranch(root, REQUESTS);
+  }
   const life = loadLifecycle(root).get(id);
   if (to === "Done") {
     doneOverMove(id, life);
     const pr = mergedFor(root, id, gh);
-    return doneOn(life) ? null : () => warned(recordDone(root, id, pr.number, null, null, true).warning);
+    return doneOn(life) ? null : () => warned(recordDone(root, id, pr.number, { mergedAt: pr.mergedAt ?? null, explicit: true }).warning);
   }
   const reads = statusOf(to, life, null).status;
   if (reads === to) {
@@ -435,7 +440,7 @@ function recordStatus(root: string, id: string, to: Status, branch: string, head
       markNoChange();
       return { stdout: `Nothing changed in ${id}: the record on ${REQUESTS_BRANCH} reads Done\n`, stderr: "" };
     }
-    write = () => warned(recordDone(root, id, pr.number, null, null, true).warning);
+    write = () => warned(recordDone(root, id, pr.number, { mergedAt: pr.mergedAt ?? null, explicit: true }).warning);
   } else {
     if (reads === to) {
       markNoChange();

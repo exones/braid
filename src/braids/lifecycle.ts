@@ -41,18 +41,27 @@ const FINALS: ReadonlySet<string> = new Set(["done", "backlog", "planned", "drop
 export const doneOn = (life: Lifecycle | null | undefined): boolean => life?.events.findLast((e) => FINALS.has(e.kind))?.kind === "done";
 
 /**
- * Whether a move on the record stands against a new `done` (0174/A review): the last of `done`, `backlog`, `planned`,
- * `dropped` is `dropped` or `backlog` (a drop wins even over a merged PR, D0162.1), or `planned` after an earlier `done`
- * (a Done item moved back). A writer that sees a merge doesn't record `done` over it; the move is undone first.
+ * Whether the item's last move stands against a new `done` (0174/A review), read as `statusOf` reads moves (`lastMove`,
+ * `started` included): a `dropped` or `backlog` that is still the last move (a drop wins even over a merged PR, D0162.1;
+ * a later `braid start` lifts it); and, for an item that was Done and moved again (planned, maybe started), any merge but
+ * one after that move (`mergedAt`, the PR's merge time; unknown counts as before it), so the old merged PR doesn't make
+ * the reopened item Done. `explicit` (`braid edit --status Done`): only a drop or a backlog stands. Callers check `doneOn` first.
  */
-/** The kind of the last `done`, `backlog`, `planned` or `dropped` event; undefined when there is none. */
-export const lastFinal = (life: Lifecycle | null | undefined): LifeEvent["kind"] | undefined => life?.events.findLast((e) => FINALS.has(e.kind))?.kind;
-
-export function doneBlocked(life: Lifecycle | null | undefined): boolean {
+export function doneBlocked(life: Lifecycle | null | undefined, mergedAt?: string | null, explicit = false): boolean {
   const events = life?.events ?? [];
-  const at = events.findLastIndex((e) => FINALS.has(e.kind));
-  const last = events[at]?.kind;
-  return last === "dropped" || last === "backlog" || (last === "planned" && events.slice(0, at).some((e) => e.kind === "done"));
+  const i = events.findLastIndex((e) => MOVES.has(e.kind));
+  const move = events[i];
+  if (move === undefined) {
+    return false;
+  }
+  if (move.kind === "dropped" || move.kind === "backlog") {
+    return true;
+  }
+  if (explicit || !events.slice(0, i).some((e) => e.kind === "done")) {
+    return false;
+  }
+  const merged = Date.parse(mergedAt ?? "");
+  return Number.isNaN(merged) || merged <= Date.parse(move.at);
 }
 
 export interface Lifecycle {
@@ -204,34 +213,40 @@ export const mergedRecently = (pr: PullRequest, now: Date): boolean => {
   return !Number.isNaN(at) && now.getTime() - at <= DONE_RECENT_MS;
 };
 
+/** What a `done` write knows of the merge: the merge commit and time when read, the writer's thread, and whether the user asked for it (`braid edit --status Done`). */
+export interface DoneWrite {
+  readonly merge?: string | null;
+  readonly mergedAt?: string | null;
+  readonly thread?: string | null;
+  readonly explicit?: boolean;
+}
+
 /** The `done` write: nothing when the record already carries Done (another writer saw the merge first), or a move stands against it (`doneBlocked`), as read under the lock. */
-function doneChange(id: string, pr: number, merge: string | null, thread: string | null, explicit: boolean): (view: BranchView) => BranchChange {
+function doneChange(id: string, pr: number, w: DoneWrite): (view: BranchView) => BranchChange {
   const path = lifecyclePath(id);
   return (view) => {
     const text = view.read(path);
     const old = text === null ? null : parseLifecycle(path, text);
-    // An explicit `braid edit --status Done` may lift a Done item moved back to Planned; never a drop or a backlog move.
-    if (doneOn(old) || (explicit ? ["dropped", "backlog"].includes(lastFinal(old) ?? "") : doneBlocked(old))) {
+    if (doneOn(old) || doneBlocked(old, w.mergedAt, w.explicit === true)) {
       return { files: new Map(), message: "" };
     }
-    const event: LifeEvent = { kind: "done", at: new Date().toISOString(), pr, merge, thread };
+    const event: LifeEvent = { kind: "done", at: new Date().toISOString(), pr, merge: w.merge ?? null, thread: w.thread ?? null };
     return { files: new Map([[path, serialiseLifecycle({ id, events: [...(old?.events ?? []), event] })]]), message: `docs(record): ${id} done` };
   };
 }
 
 /**
  * Records that the item is Done from its merged PR #`pr` (0174/A), one call that checks and writes under the record's
- * lock: a record that carries Done already, or whose last move is a drop or a backlog (`doneBlocked`), is left alone
- * (`commit` null). The caller has checked that the merge counts
- * (`countedMerge`).
+ * lock: a record that carries Done already, or whose last move stands against it (`doneBlocked`), is left alone
+ * (`commit` null). The caller has checked that the merge counts (`countedMerge`).
  */
-export function recordDone(root: string, id: string, pr: number, merge: string | null = null, thread: string | null = null, explicit = false): WriteResult {
-  return writeBranch(root, REQUESTS, doneChange(id, pr, merge, thread, explicit));
+export function recordDone(root: string, id: string, pr: number, w: DoneWrite = {}): WriteResult {
+  return writeBranch(root, REQUESTS, doneChange(id, pr, w));
 }
 
 /** `recordDone` for the board, without blocking the process. */
-export function recordDoneAsync(root: string, id: string, pr: number, merge: string | null = null, thread: string | null = null): Promise<WriteResult> {
-  return lockedBranchAsync(root, REQUESTS, () => writeBranchUnlockedAsync(root, REQUESTS, doneChange(id, pr, merge, thread, false)));
+export function recordDoneAsync(root: string, id: string, pr: number, w: DoneWrite = {}): Promise<WriteResult> {
+  return lockedBranchAsync(root, REQUESTS, () => writeBranchUnlockedAsync(root, REQUESTS, doneChange(id, pr, w)));
 }
 
 /** What an item reads as: its status, and the head it was accepted at while its PR waits for the merge (else null). */

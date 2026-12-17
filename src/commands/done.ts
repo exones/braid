@@ -339,23 +339,28 @@ function recordAccepted(root: string, t: Target, a: Acceptance): string {
   return r.warning === null ? "" : `warning: ${r.warning}\n`;
 }
 
-/** The merge commit of a merged PR, as GitHub gives it; null when it can't be read (the `done` event keeps the PR number). */
-function mergeCommitOf(run: GhRunner, root: string, pr: number): string | null {
-  const r = run(root, ["pr", "view", String(pr), "--json", "mergeCommit"]);
+/**
+ * The merge commit and time of a merged PR, as GitHub gives them; null each when it can't be read (the `done` event keeps
+ * the PR number; an unknown time doesn't lift a Done item moved back, `doneBlocked`).
+ */
+function mergeOf(run: GhRunner, root: string, pr: number): { merge: string | null; mergedAt: string | null } {
+  const none = { merge: null, mergedAt: null };
+  const r = run(root, ["pr", "view", String(pr), "--json", "mergeCommit,mergedAt"]);
   if (r.error !== undefined || r.status !== 0) {
-    return null;
+    return none;
   }
   try {
-    const oid = (JSON.parse(r.stdout) as { mergeCommit?: { oid?: unknown } | null }).mergeCommit?.oid;
-    return typeof oid === "string" && /^[0-9a-f]{40}$/.test(oid) ? oid : null;
+    const v = JSON.parse(r.stdout) as { mergeCommit?: { oid?: unknown } | null; mergedAt?: unknown };
+    const oid = v.mergeCommit?.oid;
+    return { merge: typeof oid === "string" && /^[0-9a-f]{40}$/.test(oid) ? oid : null, mergedAt: typeof v.mergedAt === "string" ? v.mergedAt : null };
   } catch {
-    return null;
+    return none;
   }
 }
 
 /** Records Done on the record after the item's PR merged (0174/A): `wrote` false when the record carried it already. */
 function recordMerged(run: GhRunner, root: string, t: Target, pr: number, thread: string): { line: string; wrote: boolean } {
-  const r = recordDone(root, t.id, pr, mergeCommitOf(run, root, pr), thread);
+  const r = recordDone(root, t.id, pr, { ...mergeOf(run, root, pr), thread });
   return { line: r.warning === null ? "" : `warning: ${r.warning}\n`, wrote: r.commit !== null };
 }
 
