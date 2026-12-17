@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (Inbox sweep) and 0173 (Programme autonomy) running; 0174 plan waits for the user (little-tomato-rknw)"
+next: "0170 (Inbox sweep) and 0173 (Programme autonomy) running; 0173/B mockups come to the user; 0174 Planned, not queued"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -907,3 +907,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0174 Planned (planning PR #609 merged into its braid branch at 0ffc3d28); not queued. Live repro for 0174/B: braid status 0174 prints 'Planned' with lane Working right after planning (r2v7).
 - 2026-12-17: 0170/B (braid clean leftovers) merged into the braid branch (#610 at b7ac5180; 3 fixed as keep-only changes, 7 already fixed on main). New clean leftovers dubq and lflg placed on P26 · 0099 with berb/qb7u (clean safety). 0170/C started. Two reading PDFs for the user's manual skill rewrite (book 1 model+worker, book 2 coordinator+PM, from main 07ea5339) in the braid artifacts folder.
 - 2026-12-17: 0173/A merged into its braid branch (#611 at 9083a02; reviews on sonnet-5-5 while Cursor is paused). 0173/C runs before B (0170/D shares B's board files). Upgrade: a CLI older than 0173 refuses a plan with autonomy:; ci: [] now reads as the PR's reported checks. PM: no plan gets autonomy: until 0173 is in main and installed on both machines (told the coordinator; client notice after the merge).
+- 2026-12-17: 0173/C (the PM and coordinators act on the programme autonomy) merged into its braid branch (#612 at fee57d8); skills didn't grow (braid-pm 4875→4872, braid 8356→8355 words). PM answered proud-cookie-i258 A: 0173/B starts with mockups only (no product code) before 0170 merges; the mockups go to the user; the 0173 branch merges main once 0170 is in, and before its final PR.
