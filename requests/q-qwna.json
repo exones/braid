@@ -1,0 +1,23 @@
+{
+  "code": "q-qwna",
+  "item": "0170",
+  "kind": "review",
+  "text": "review PR #621 at f526827",
+  "context": "Project braid, programme autonomous-dev-machine (plan row P72). Braid 0170 is the inbox sweep: it closes, routes or fixes the open leftovers in braid's inbox, the small review and live-check gaps from earlier braids.\n\nThis is its final PR into main. It holds all five strands:\n- 0170/A (#607) triages 299 leftovers: 34 closed, 62 routed to their owner braids, 62 fixed here, and 141 proposed to the PM for Sweep #2.\n- 0170/B (#610), braid clean leftovers.\n- 0170/C (#613), CLI and record leftovers.\n- 0170/D (#617), board leftovers, plus the user-approved Queued stub and Held Queue / To backlog controls, with icon-only buttons on phones.\n- 0170/E (#620), test leftovers and the docs pass. 0170/F was folded into E at the PM's request.\n\nmain (0173) is merged in. Its four conflicts were resolved by keeping both sides, and the final review checked them.\n\nWhat was checked: each strand was reviewed and merged on green CI. The final review found nothing blocking, and a re-check at this head confirmed the record fixes. CI is green on Ubuntu and Windows. All five Completion boxes hold; a script found all 299 triage rows matching the inbox.\n\nThe merge into main waits for the PM's go. It unblocks P74 (Sweep #2) on a current main.",
+  "words": "proud island",
+  "by": "coordinator",
+  "thread": "mcp:acfaf253-5d6c-4315-b870-347e43a61f3b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:621",
+  "pr": 621,
+  "head": "f526827402ebeeeb67e39218ed2ac6c49d61035a",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T19:45:43.354Z",
+      "by": "coordinator"
+    }
+  ]
+}
