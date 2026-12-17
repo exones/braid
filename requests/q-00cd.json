@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-17T15:51:21.630Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T16:07:42.114Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #618 at 88a36090. Couldn't run live: a real --programme merge into main (needs GitHub; covered by fake-gh tests) and the board telling the PM (needs a pausing board). Follow-up to decide: x0r3, a PM could set its own programme to free."
     }
   ]
 }
