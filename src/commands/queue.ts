@@ -472,7 +472,7 @@ export function placeForGo(root: string, braids: readonly string[], opts: QueueO
 }
 
 /** Whether the coordinator's provider is paused for a limit; a BRAID.md or a cache that can't be read says no (the PM checks `braid limits` as well). */
-function coordinatorLimited(root: string): boolean {
+export function coordinatorLimited(root: string): boolean {
   try {
     return limitsCommand(root, ["--role", "coordinator"]).code !== 0;
   } catch {
@@ -559,8 +559,12 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
 function startableCheck(root: string, opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const limited = (opts.limited ?? (() => coordinatorLimited(root)))();
   const braids = live(root, loadKnownBraids(root), opts.gh ?? runGh);
+  return startableWhy(braids, holdsAt(root, readPlansSync(root), (opts.now ?? (() => new Date()))()), limited);
+}
+
+/** The checks of `--take` over braids already read (their statuses live) and the holds over them; the queue wake names the first braid they pass. */
+export function startableWhy(braids: readonly Braid[], holds: ReturnType<typeof holdsAt>, limited: boolean): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const status = new Map<string, Status>(braids.flatMap((b) => [[b.number, b.brief.status] as const, ...b.strands.map((s) => [s.brief.id, s.brief.status] as const)]));
-  const holds = holdsAt(root, readPlansSync(root), (opts.now ?? (() => new Date()))());
   const why = (braid: string, row: boolean): string | null => {
     const s = status.get(braid);
     const word = s === undefined ? undefined : (statusWord(s) ?? s);
