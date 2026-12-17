@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-17T13:59:57.133Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T14:22:30.782Z",
+      "by": "user",
+      "text": "A, narrowed: no deny rules or hooks (the user runs several providers, so Claude-only enforcement doesn't fit). The nit cap per review is the only part worth keeping; it goes into the user's own skill rewrite."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T14:22:30.784Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
