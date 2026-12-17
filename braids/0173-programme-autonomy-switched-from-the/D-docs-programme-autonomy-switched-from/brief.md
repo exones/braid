@@ -22,6 +22,8 @@ Expected size: about 100 lines in 6 files.
 
 - README, `docs/getting-started.md`, `docs/cli.md` (`braid programme autonomy`, `accept --programme`), `docs/board.md` (the card's autonomy control and the PM message), `docs/autonomy.md`, `docs/decisions.md` (the decision and why), `docs/roadmap.md`, the CLI's help text, and `.agents/skills/braid-pm/references/plan-format.md` if 0173/A left it.
 
+- Upgrade (impact from 0173/A): a braid CLI older than 0173 refuses a plan with `autonomy:`, and `ci: []` now reads as `all` (it waited on nothing before): say so in the upgrade notes (`docs/getting-started.md` or the README's install section) and in the text for the PM's client notice after the merge.
+
 ## Out of scope
 
 - Skills and `AGENTS.md` beyond what 0173/C changed.

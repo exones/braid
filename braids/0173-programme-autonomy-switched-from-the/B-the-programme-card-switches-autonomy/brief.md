@@ -4,7 +4,7 @@ title: "The programme card switches autonomy"
 status: Planned
 labels: ["kind:story", "tier:M", "ui"]
 dependencies: ['0173/A']
-order: 20
+order: 35
 ---
 
 ## Goal
