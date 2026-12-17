@@ -11,7 +11,7 @@ const { changedNothing, clearNoChange } = (await load("../../dist/trace/nochange
 // `braid accept` of stories, braids' final PRs, refusals and the box check. Strands and presets are in done-merge.test.ts.
 
 /** The lifecycle file of an item on the remote record branch, parsed; null when there is none. */
-const lifecycleOf = (w: ReturnType<typeof world>, id: string): { id: string; events: { kind: string; head?: string; review?: string; thread?: string | null }[] } | null => {
+const lifecycleOf = (w: ReturnType<typeof world>, id: string): { id: string; events: { kind: string; head?: string; review?: string; thread?: string | null; pr?: number; merge?: string | null }[] } | null => {
   const r = spawnSync("git", ["--git-dir", w.remote, "show", `braid-requests:lifecycle/${id.replace("/", "-")}.json`], { encoding: "utf8" });
   return r.status === 0 ? JSON.parse(r.stdout) : null;
 };
@@ -59,7 +59,9 @@ test("a story accepted before but not merged: a second call with --merge merges 
   const out = await acceptCommand(w.root, ["0002", "--head", head.slice(0, 7), "--merge"], w.opts);
   assert.equal(out, `0002 is already accepted at ${head}\nmerged PR #6 at ${head}\n`);
   assert.deepEqual(w.merges[0], ["pr", "merge", "6", "--merge", "--match-head-commit", head]);
-  assert.equal(lifecycleOf(w, "0002")?.events.length, 1);
+  // One acceptance, and the merge recorded as Done (0174/A): the story reads Done from the record alone.
+  assert.deepEqual(lifecycleOf(w, "0002")?.events.map((e) => e.kind), ["accepted", "done"]);
+  assert.equal(lifecycleOf(w, "0002")?.events[1]?.pr, 6);
 });
 
 test("an accept that merges is a change; a plain repeat accept changes nothing and says so (0132/K)", async () => {

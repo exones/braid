@@ -321,6 +321,13 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropp
       notes.push(`row ${r.row} says ${r.old}, an older state: the board reads it ${r.state}${r.old === "stopped" ? "" : " (Needs You shows in the braid's lane)"}; write ${r.state}`);
     }
     if (r.state === "dropped") {
+      // 0174/A (r2v7): a row the PM drops without braid drop leaves its braid open, and the board reads the braid.
+      const is = r.braid === null || done === null ? undefined : done.get(r.braid);
+      if (is === true) {
+        notes.push(`row ${r.row} says dropped but braid ${r.braid ?? ""} is Done: the board reads it done; write done`);
+      } else if (is === false) {
+        notes.push(`row ${r.row} says dropped but braid ${r.braid ?? ""} is not Dropped: the board reads the row from the braid's lane; record the drop with braid drop ${r.braid ?? ""} --why "<reason>"`);
+      }
       continue;
     }
     if (r.braid === null) {
