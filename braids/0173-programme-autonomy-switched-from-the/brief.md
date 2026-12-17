@@ -1,7 +1,7 @@
 ---
 id: '0173'
 title: "Programme autonomy, switched from the board"
-status: Planned
+status: Working
 labels: ["kind:story", "tier:L"]
 dependencies: []
 related: ['0170', '0174']
