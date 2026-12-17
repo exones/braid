@@ -1,0 +1,25 @@
+{
+  "code": "q-waav",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Scout: braid's hard limits as Claude deny rules plus a nit cap per review (1n72): fast-lane now, or feed it into your manual skill rewrite?",
+  "context": "Programme autonomous-dev-machine (braid's own development). The scout's rundown for 2026-12-14..17 suggests, from a Claude Code best-practices post (idea 2026-12-17-1n72): ship several of braid's hard limits (no merge into main, no reset/clean of another's checkout, no kill by image name, no install into the real home) as deny rules for braid's Claude agent threads instead of prose, and cap the nits per review in braid-reviewer. The skills could then shrink. This changes skill text and agent settings, which the user merges, and the user is about to rewrite the skills by hand.\nA: take it as input to the user's skill rewrite (PM's recommendation: the rewrite decides what stays prose). B: a fast-lane story now (Claude only; Codex and Cursor later). C: not now.\nOther rundown points need no decision now: T3 0.1.17's notify-on-finish and wake-parent features get checked against the wake ideas once 0.1.17 is stable; scaling metrics (nc3m) and Claude Code 2.1.349 items (gdop) stay in the inbox.",
+  "options": [
+    "Into the skill rewrite",
+    "Fast-lane now",
+    "Not now"
+  ],
+  "words": "cheerful tractor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T13:59:57.133Z",
+      "by": "pm"
+    }
+  ]
+}
