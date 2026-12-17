@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-17T14:43:17.935Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T14:44:11.749Z",
+      "by": "pm",
+      "text": "PM: fast-lane fix the user chose (gentle-bucket-6yhl); review not blocking, CI green at b3ba4b64; not checked live in the big project: the proof is the stuck accepts there after install. Merge PR #615 at b3ba4b64."
     }
   ]
 }
