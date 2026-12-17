@@ -1,0 +1,26 @@
+{
+  "code": "q-49l6",
+  "item": "0170/D",
+  "kind": "decision",
+  "text": "0170/D: approve the board mockups (Queued stub, Held: Queue and To backlog)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0170 (Inbox sweep), strand 0170/D (Board leftovers). The user asked for three board controls on 2026-12-17; the PM decided their shape; the worker made mockups on the demo board (real components), on branch braid/0170/D-board-leftovers under mockups/. (1) Queued lane: a dashed one-line stub at a line member's place when it sits in another lane, e.g. '1 · 0013 Sample audit · in Working, joins here after this step' or '4 · 0038 · in Held, keeps this place'; a click opens its card; not counted. (2) Held card: Queue button (release the hold, put at the end of the line, or keep its place). (3) Held card: To backlog button (release, leave the line, move to Not started). Limit-paused cards get neither; a held braid with no programme gets no Queue. To judge: the stub wraps to 2-3 lines in a narrow desktop lane; for a started held braid, braid backlog accepts it (branch, PRs and strands kept; its plan needs approval again before it can be queued) and still refuses a started braid that is not held. Nothing is built yet; four small board fixes are done on the branch.",
+  "options": [
+    "A: Build as shown",
+    "B: Change something",
+    "C: Drop the started-braid backlog part"
+  ],
+  "words": "tidy lantern",
+  "by": "coordinator",
+  "thread": "mcp:acfaf253-5d6c-4315-b870-347e43a61f3b",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T13:03:53.646Z",
+      "by": "coordinator"
+    }
+  ]
+}
