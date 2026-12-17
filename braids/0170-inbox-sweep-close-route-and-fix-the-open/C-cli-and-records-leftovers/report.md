@@ -11,7 +11,7 @@ All 16 rows of `triage.md` marked `fix 0170/C` still held on the braid branch an
 | 2026-11-26-qt6g | `braid launch` names the unreadable file and reason (exit 2). `braid start` already did on this branch | f86748ac |
 | 2026-12-11-w3no | same fix as qt6g | f86748ac |
 | 2026-12-04-iyeu | `braid launch --help` as above; a strand of an `experiment`-labelled braid also gets the experimenter line | f86748ac |
-| 2026-12-16-4jje | the launch refusal for an item that is not ready names `braid start <id> --no-worktree --force`, not a `--force` that launch rejects. No test over every printed hint was added | f86748ac |
+| 2026-12-16-4jje | the launch refusal for an item that is not ready names `braid start <id> --no-worktree --force`, not a `--force` that launch rejects; `braid start --no-worktree` gives the same text, plain `braid start` keeps "(--force starts it anyway)" (`test/start.test.ts` pins both). No test over every printed hint was added | f86748ac |
 | 2026-12-15-vf91 | `braid facts` and `launch` with `--item` of a wrong number name their own command, without "braid braid pr" | f86748ac |
 | 2026-12-16-270u | `hold` and `release` help say "a started braid with a row in a running programme's plan" | f86748ac |
 | 2026-11-30-hb6t | the log file suffix is cut from the URL-decoded thread id, so delegated tasks get their own uuid's 8 characters; an id whose decoded tail is under 8 keeps the old suffix | a073a4d2, 66521b7f |
@@ -34,7 +34,7 @@ Needs the user: none
 
 ## Impact
 
-- components: the `braid` CLI (`launch`, `log`, `answer`, `ask`, `accept`, `unqueue`, record-branch warnings, help) and the board (its answer and Unqueue actions, the service log's permissions).
+- components: the `braid` CLI (`start --no-worktree`'s not-ready text, `launch`, `log`, `answer`, `ask`, `accept`, `unqueue`, record-branch warnings, help) and the board (its answer and Unqueue actions, the service log's permissions).
 - data: a new log file name for delegated-task threads (older `...-command3.md` files stay and are not appended to by those threads); the accepted event's `review` text now holds the PR URL by default (`src/board/accepted-prs.ts` reads `/pull/<n>` from it).
 - upgrade: `braid log` under an agent without `--thread` writes that thread's file, no longer `-user.md`.
 - docs: the three docs above.
@@ -44,6 +44,7 @@ Needs the user: none
 
 - Worker gate: `npm run verify -- -Tests <44 files>` at 66521b7f in a fresh single-branch clone, exit 0, 501 tests, 501 pass, 0 fail, docs gate passed. The picker suggested every test (`src/cli.ts` is shared); CI runs that. The 44: the changed tests and the suites around the changed modules (launch, log, requests, queue, board lane moves and requests, done, facts, pr wait, start, inbox, records, service, sprinters, pauses, startup and process budget).
 - The new tests fail on the old code: run at b1435c63 with the new test files, one or more failures in each of launch (3), log-stdin-commit (1), requests-options (3, one of them the changed assertion), done-merge (1), requests-wait-answer (1), inbox (1), board-service (1).
+- After review, `npm run verify -- -Tests test/start.test.ts,test/launch.test.ts` passed in the worktree with the added hint test (42 tests); no `src/` file changed since the gate above.
 - In the worktree itself `test/braids.test.ts` "usage errors exit 1" failed once (`view 0009` printed nothing); it passes in the clone. That is leftover 2026-12-15-56x9, assigned to 0170/E.
 
 ## Assumed or not checked
