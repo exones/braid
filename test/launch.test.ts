@@ -222,6 +222,14 @@ test("--child records the child with its role and the checkout T3 gives; braid r
   assert.equal(childRole(loadReviews(root)[0] as object), "review");
 });
 
+test("--child for a research child records its role; it works in its parent's checkout", async () => {
+  const { root, opts } = project();
+  const t3 = () => Promise.resolve(ok({ thread: { branch: null, worktreePath: null, pendingRequestCount: 0 } }));
+  const out = await launchCommand(root, ["0001/B", "--role", "research", "--child", "mcp:child:research0001"], { ...opts, t3 });
+  assert.match(out.stdout, /0001\/B: research thread mcp:child:research0001 recorded \(shared checkout/);
+  assert.deepEqual(loadReviews(root).map((r) => [r.id, r.thread, r.role, childRole(r)]), [["0001/B", "mcp:child:research0001", "research", "research"]]);
+});
+
 test("bad arguments are usage errors that start nothing", async () => {
   const { root, opts } = project();
   await assert.rejects(run(root, ["0001/B"], opts), /usage: braid launch/);
