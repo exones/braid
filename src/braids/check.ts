@@ -96,7 +96,7 @@ export function checkBraids(
   const evidenceProblems = evidence.error === null ? [] : [evidence.error];
   if (!tree.exists("braids")) {
     const presets = presetProblems(root, tree, links);
-    return { errors: [...presets.errors, ...evidenceProblems], warnings: presets.warnings, braids, strands };
+    return { errors: [...presets.errors, ...evidenceProblems], warnings: [...presets.warnings, ...ciWarnings(tree)], braids, strands };
   }
   const numbers = new Map<string, string>();
   const statuses: Checked[] = [];
@@ -147,7 +147,7 @@ export function checkBraids(
   }
   const presets = presetProblems(root, tree, links);
   const warnings = related ? relatedWarnings(root, links) : [];
-  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...presets.warnings], braids, strands };
+  return { errors: [...errors, ...presets.errors, ...docsProblems(tree), ...evidenceProblems], warnings: [...warnings, ...(record ? behindRecord(root, statuses) : []), ...presets.warnings, ...ciWarnings(tree)], braids, strands };
 }
 
 /**
@@ -226,6 +226,19 @@ function presetProblems(root: string, tree: WorkingFiles, briefs: readonly Check
     }
   }
   return { errors, warnings };
+}
+
+/**
+ * `ci: []` (or `checks: []` under `ci:`) in BRAID.md (0173/A): it reads as every check the PR reports, as `ci: all` does, and names no
+ * check; a warning says so and names the fix, since an empty list reads like "no CI".
+ */
+function ciWarnings(tree: WorkingFiles): string[] {
+  const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(tree.read("BRAID.md") ?? "")?.[1] ?? "";
+  const inline = /^ci:[ \t]*\[[ \t]*\][ \t]*(?:#.*)?$/m.test(front);
+  const section = /^ci:[ \t]*(?:#.*)?\r?\n(?:[ \t]+\S.*\r?\n)*?[ \t]+checks:[ \t]*\[[ \t]*\][ \t]*(?:#.*)?$/m.test(front);
+  return inline || section
+    ? ["BRAID.md: ci: [] names no check, so the PR's reported checks count, as with ci: all (braid accept, braid ci, braid pr wait); name them (ci: checks: [<names>]) or write ci: all to say so"]
+    : [];
 }
 
 const DOCS_UPDATE = ["strand", "braid", "both", "on-demand"];

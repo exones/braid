@@ -110,9 +110,12 @@ export function ciChecks(root: string): string[] {
   return list === undefined ? [] : list.split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter((s) => s !== "");
 }
 
-/** Whether `ci: all` (or `checks: all` in the section form) is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then). */
+/**
+ * Whether `ci: all` (or `checks: all` in the section form) is set in BRAID.md: every check reported on the commit must finish green (`ciChecks` is empty then).
+ * `ci: []` means the same (0173/A, the user's decision): the PR's reported checks, as `braid pr wait` reads a BRAID.md that names none.
+ */
 export function ciAll(root: string): boolean {
-  return /^["']?all["']?$/.test(ciValue(braidMdFront(root)) ?? "");
+  return /^(?:["']?all["']?|\[\s*\])$/.test(ciValue(braidMdFront(root)) ?? "");
 }
 
 function braidNumber(args: readonly string[], command: string): string {
