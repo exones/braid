@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-17T12:18:54.208Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T12:20:37.392Z",
+      "by": "pm",
+      "text": "A. Start 0173/B (The programme card switches autonomy) with mockups only: desktop and phone, on test data, no product code. Send the mockups to the PM; they go to the user for review, and building waits for the user's approval. Merge main into the 0173 braid branch as soon as 0170 (Inbox sweep) merges, and in any case before the final PR. A conflict in web/src/App.tsx or Lanes.tsx that isn't clean is a quality case: tell the PM.",
+      "reason": "start 0173/B (The programme card switches autonomy) with its mockups only, because they touch no product code and the user's design review is the slow step, instead of waiting hours for 0170 (Inbox sweep) to merge"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T12:20:37.393Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
