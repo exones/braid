@@ -27,6 +27,25 @@
       "at": "2026-12-17T13:05:33.863Z",
       "by": "pm",
       "text": "PM: matches the three items the user asked for; recommend A."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T14:23:41.850Z",
+      "by": "user",
+      "text": "B. Build as shown (including To backlog for started held braids), with one change: on the phone, the card's action buttons (Queue, To backlog, Drop, Go, and the Queued lane's Unqueue and Hold) show only icons, each with a clear meaningful icon and no words; keep an accessible label and a tooltip/long-press hint for each. Desktop keeps the words."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T14:23:41.851Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T14:23:41.851Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
