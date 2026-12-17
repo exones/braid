@@ -413,13 +413,14 @@ function prefetchBriefs(root: string, commits: readonly string[], under?: string
   });
 }
 
-/** Per braid number or strand id, the branch to read the brief from: the newest commit, a local branch on a tie. Its stored status is only the fallback of `statusOf` (src/braids/lifecycle.ts): the record and the PRs decide first. */
+/** Per braid number or strand id, the branch to read the brief from: one not gone on origin before a gone one, then the newest commit, a local branch on a tie. Its stored status is only the fallback of `statusOf` (src/braids/lifecycle.ts): the record and the PRs decide first. */
 function winners(refs: readonly BranchRef[]): BranchRef[] {
   const best = new Map<string, BranchRef>();
   for (const ref of refs) {
     const key = ref.letter === null ? ref.number : `${ref.number}/${ref.letter}`;
     const other = best.get(key);
-    if (other === undefined || ref.time > other.time || (ref.time === other.time && ref.local && !other.local)) {
+    const newer = other !== undefined && (ref.time > other.time || (ref.time === other.time && ref.local && !other.local));
+    if (other === undefined || (ref.gone === other.gone ? newer : other.gone === true)) {
       best.set(key, ref);
     }
   }

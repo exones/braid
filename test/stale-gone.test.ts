@@ -95,6 +95,23 @@ test("a gone branch still gives what no other source has, and a branch never pus
   assert.equal(braidBranches(r.root).some((b: any) => b.gone === true), false);
 });
 
+test("a live branch of an item beats a gone one of another name, though the gone one is newer", () => {
+  const r = repo(false);
+  git(r.root, "checkout", "-q", "-b", "braid/0009-new");
+  put(r.root, "braids/0009-only/brief.md", brief("0009", "Planned"));
+  atOld(() => commit(r.root, "live"));
+  git(r.root, "push", "-q", "origin", "braid/0009-new");
+  git(r.root, "checkout", "-q", "main");
+  git(r.root, "branch", "-q", "-D", "braid/0009-new");
+  git(r.root, "checkout", "-q", "-b", "braid/0009-old");
+  put(r.root, "braids/0009-only/brief.md", brief("0009", "Working"));
+  commit(r.root, "gone, newer");
+  git(r.root, "checkout", "-q", "main");
+  const found = loadLiveBraids(r.root).find((b: any) => b.number === "0009");
+  assert.equal(found.source.branch, "origin/braid/0009-new");
+  assert.equal(found.brief.status, "Planned");
+});
+
 const OK = { status: { state: "ok" }, prs: new Map() };
 const IDLE = { status: { state: "ok" }, threads: new Map() };
 const NOW = new Date("2026-12-17T12:00:00Z");
@@ -173,6 +190,13 @@ test("statusOf: a reopened item isn't Done by its old merged PR, only by one mer
   // Done by its PR alone (no `done` event), then moved back to Planned.
   assert.equal(life.statusOf("Working", lc(planned), pr(BEFORE)).status, "Planned");
   assert.equal(life.statusOf("Working", lc(planned), pr(AFTER)).status, "Done");
+  // A brief still stamped Done doesn't make a reopened item Done again, relaunched or not.
+  for (const merge of [pr(BEFORE), null]) {
+    assert.equal(life.statusOf("Done", lc(done, planned), merge).status, "Planned");
+    assert.equal(life.statusOf("Done", lc(done, planned, started), merge).status, "Working");
+  }
+  assert.equal(life.statusOf("Done", lc(planned, started), pr(BEFORE)).status, "Working");
+  assert.equal(life.statusOf("Done", lc(done, planned, started), pr(AFTER)).status, "Done");
   // A start alone is no reopening.
   assert.equal(life.statusOf("Working", lc(started), pr(BEFORE)).status, "Done");
 });

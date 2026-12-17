@@ -45,8 +45,8 @@ export const doneOn = (life: Lifecycle | null | undefined): boolean => life?.eve
  * `started` included): a `dropped` or `backlog` that is still the last move (a drop wins even over a merged PR, D0162.1;
  * a later `braid start` lifts it); and, for an item that was Done and moved again (planned, maybe started), any merge but
  * one after that move (`mergedAt`, the PR's merge time; unknown counts as before it), so the old merged PR doesn't make
- * the reopened item Done. So does a `planned` move made after the merge, for an item Done by its PR alone (no `done` event,
- * 0174/B). `statusOf` counts a merged PR by the same rule. `explicit` (`braid edit --status Done`): only a drop or a
+ * the reopened item Done. For an item Done by its PR alone (no `done` event, 0174/B), a `planned` move made after the merge
+ * stands against that merge; with its merge time unknown nothing does. `statusOf` counts a merged PR by the same rule. `explicit` (`braid edit --status Done`): only a drop or a
  * backlog stands. Callers check `doneOn` first.
  */
 export function doneBlocked(life: Lifecycle | null | undefined, mergedAt?: string | null, explicit = false): boolean {
@@ -269,7 +269,8 @@ export interface ItemStatus {
  * `dropped`), as Outline did: a `started` event alone doesn't lift it. Then: a merged PR is Done; a stored Done is
  * Done, except next to a PR closed without merging (Planned) or an open PR (stamped by an older CLI before the merge:
  * accepted at that head); a merged PR the item was reopened after (`doneBlocked`, 0174/B) doesn't count, and after a
- * `planned` move it then reads Planned; an `accepted` event at the open PR's head waits for the merge; a `started` event or a stored
+ * `planned` move it then reads Planned; nor does a stored Done of a reopened item, which reads Planned or, once started again,
+ * Working (also with no PR found); an `accepted` event at the open PR's head waits for the merge; a `started` event or a stored
  * Working is Working; else the stored status. `pr` is the item's PR as the board picks it (open, else newest merged,
  * else newest closed); for a braid with strands, pass it only when `goalMerged` says its merge counts. `review`: the
  * item has an open review request; a stored Done whose PR the lookup didn't find then reads Planned, so the request
@@ -301,6 +302,10 @@ export function statusOf(storedWord: Status, life: Lifecycle | undefined, pr: Pu
     if (move?.kind === "planned") {
       return { status: "Planned", accepted: null };
     }
+  }
+  // Reopened: a brief still stamped Done doesn't make it Done again, relaunched or not (0174/B).
+  if (stored === "Done" && pr?.state !== "open" && doneBlocked(life, pr?.mergedAt)) {
+    return { status: move?.kind === "planned" ? "Planned" : "Working", accepted: null };
   }
   const accepted = pr?.state === "open" ? events.findLast((e) => e.kind === "accepted" && pr.head !== undefined && pr.head.startsWith(e.head.toLowerCase())) : undefined;
   if (stored === "Done") {
