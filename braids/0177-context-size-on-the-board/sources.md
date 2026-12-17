@@ -1,0 +1,7 @@
+# Sources (research for 0177, 2026-12-17)
+
+- S1 Claude Code hooks reference, https://code.claude.com/docs/en/hooks, no version shown, accessed 2026-12-17, searched and the common-fields, SessionStart and PreModelSwitch sections read; says `effort` comes on tool-context events, `context_tokens` only on SessionStart (resume) and Pre/PostModelSwitch, no `context_window` documented; adopted.
+- S2 Claude Code changelog, https://code.claude.com/docs/en/changelog, entry 2.1.345, accessed 2026-12-17, part (the entry and its heading); says "Added `model` and `context_window.context_window_size` to what tool, permission and Stop hooks receive"; adopted, confirmed by a live run of 2.1.346 (PreToolUse, PostToolUse and Stop carried `context_window_size: 1000000`, no used tokens).
+- S3 Claude Agent SDK TypeScript reference, https://code.claude.com/docs/en/agent-sdk/typescript, names SDK v0.3.191, accessed 2026-12-17, part; says `settingSources` defaults to all sources and `[]` skips them; adopted for the default only.
+- S4 T3 Code's installed server bundle, installed build, accessed 2026-12-17, search results only (minified); says Claude settings resolve with user, project and local sources, or project and local under an unresolved condition; adopted with caution.
+- S5 Claude Code status line docs, https://code.claude.com/docs/en/statusline, accessed 2026-12-17, part; says the status line's `used_percentage` is measured against the auto-compact window since 2.1.336; not adopted (a status line payload, not a hook).
