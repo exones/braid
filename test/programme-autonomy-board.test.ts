@@ -2,7 +2,7 @@
 // PM of a change (not its own) and of a passed until-time, once, and never at its first sight; the card's words for both.
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
@@ -99,6 +99,32 @@ test("the waker tells the PM of a change once, of a passed until-time once, neve
   Prog.programmeCommand(p.w.root, ["autonomy", "demo", "careful", "--by", "pm"], LATER);
   await refresh(p, wake, LATER);
   assert.equal(t.sent.length, 2, "the PM's own change");
+});
+
+test("a push origin declines fails the action, leaves the local branch as origin has it, and tells the PM nothing", async () => {
+  const p = programme();
+  const t = runner();
+  const wake = Wake.autonomyWaker(t.run);
+  await p.action({ programme: "demo", preset: "free" });
+  await refresh(p, wake);
+  const hook = join(p.w.remote, "hooks", "pre-receive");
+  writeFileSync(hook, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const local = () => git(p.w.root, "for-each-ref", "--format=%(objectname)", "refs/heads/pm/demo", "refs/remotes/origin/pm/demo");
+  const before = local();
+  await assert.rejects(p.action({ programme: "demo", preset: "steady" }), /written on origin only, and the push failed.*Nothing was changed/s);
+  assert.match(p.plan(), /^autonomy: free$/m);
+  assert.equal(local(), before);
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 0);
+  // The CLI keeps its local commit and warns; the board tells the PM only once origin has it.
+  Prog.programmeCommand(p.w.root, ["autonomy", "demo", "careful"], NOW);
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 0, "a local-only change");
+  await assert.rejects(p.action({ programme: "demo", preset: "careful" }), /origin doesn't/);
+  rmSync(hook);
+  git(p.w.root, "push", "-q", "origin", "pm/demo");
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 1);
 });
 
 test("a failed send is retried, and a held programme is told once its hold lifts", async () => {

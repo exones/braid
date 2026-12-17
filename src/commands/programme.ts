@@ -9,7 +9,7 @@ import { availablePresets, baseTree, DEFAULT_PRESET, parsePreset, projectDefault
 import { SHIPPED_PRESETS } from "../braids/presets.js";
 import { mainBranch } from "./start.js";
 import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy } from "../braids/plan.js";
-import { behindNote, editAutonomy, editAutonomyAsync, planBranch } from "../braids/planqueue.js";
+import { autonomyOnOrigin, behindNote, editAutonomy, editAutonomyAsync, planBranch } from "../braids/planqueue.js";
 import { markNoChange } from "../trace/nochange.js";
 import { etaAt } from "./requests.js";
 import { UsageError } from "./usage-error.js";
@@ -199,6 +199,10 @@ export function autonomyAction(root: string, now: () => Date = () => new Date())
     }
     try {
       const w = await editAutonomyAsync(root, slug, next, "user", at);
+      // Nothing to write can still mean an unpushed local commit that origin, which `accept --programme` reads, doesn't have.
+      if (w.commit === null && (await autonomyOnOrigin(root, slug)) !== (next === null ? "none" : autonomyText(next))) {
+        throw new UsageError(`Autonomy: the local pm/${slug} has this value but origin doesn't; push pm/${slug} first. Nothing was changed.`);
+      }
       return { ok: true, programme: slug, commit: w.commit, warning: w.warning };
     } catch (e) {
       throw new UsageError(e instanceof Error ? e.message : String(e));

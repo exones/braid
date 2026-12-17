@@ -4,7 +4,8 @@
 // programme is the baseline, so a board start wakes nobody. A held programme is told once its hold lifts. As the queue wake: send
 // first, record after; a failed send is tried again at the next refresh. Nothing is written to the plan at the until-time.
 import { gitAsync } from "../braids/gitio.js";
-import { BY_PM } from "../braids/planqueue.js";
+import { autonomyOnOrigin, BY_PM } from "../braids/planqueue.js";
+import { closedBy } from "../braids/close.js";
 import { autonomyText, effectiveAutonomy, effectiveText } from "../braids/plan.js";
 import { DEFAULT_PRESET } from "../braids/presets.js";
 import type { T3Runner } from "./t3.js";
@@ -30,7 +31,11 @@ export function autonomyWaker(t3: T3Runner): Waker {
     const cards = new Map(good.board.programmes.map((c) => [c.slug, c]));
     for (const read of good.sig.plans ?? []) {
       const plan = read.plan;
-      if (plan === null || plan.state === "done" || plan.state === "stopped") {
+      // A plan that can't be read keeps what was seen; a finished, stopped or closed programme is told nothing.
+      if (plan === null) {
+        continue;
+      }
+      if (plan.state === "done" || plan.state === "stopped" || closedBy(read.slug, good.sig.closed ?? []) !== null) {
         seen.delete(read.slug);
         continue;
       }
@@ -55,8 +60,17 @@ export function autonomyWaker(t3: T3Runner): Waker {
         continue;
       }
       const thread = plan.thread;
-      if (thread === null || by === "pm" || good.t3.states?.get(thread) === "archived") {
+      // The PM's own change wakes nobody, but its until-time still does, also when it passed while the programme was held.
+      if (by === "pm") {
+        seen.set(read.slug, { ...now, passed: false });
+        continue;
+      }
+      if (thread === null || good.t3.states?.get(thread) === "archived") {
         seen.set(read.slug, now);
+        continue;
+      }
+      // Only what origin has is told: a change whose push failed waits until it is there.
+      if ((await autonomyOnOrigin(root, read.slug)) !== value) {
         continue;
       }
       const text = effectiveText(effectiveAutonomy(stored, at, read.context?.fallback ?? DEFAULT_PRESET));

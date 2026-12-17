@@ -3,8 +3,8 @@
 ## What changed
 
 - **Card and details.** A programme that isn't over shows a chip with the preset in force now (`steady · project default`, `free until 18:00 · then steady`, `steady · free ended 18:00`), violet for free and blue for steady. It opens the control: a popover on a wide screen, a bottom sheet on a phone, with the preset (or project default), an optional until-time with quick picks, the then-preset, one sentence saying what will happen and a button naming the action. The details page has an Autonomy section at the top with the chip and the last three change-log lines as what happened (`15 Dec: free until 12:00 ended, by the PM`). This is the approved mockup (gentle-pickle-tren) with the wording fix.
-- **Board action `autonomy`** (`{ programme, preset, until?, then? }`, `preset: none` for the project default): the CLI's own checks and write, recorded as the user's. The checks moved into `nextAutonomy`, which both call; `editAutonomyAsync` is `editAutonomy` without blocking the board.
-- **Autonomy message** (`src/board/autonomywake.ts`): one `thread send` to the PM per change that isn't the PM's own, and one when an until-time passes. First sight is the baseline; a held or paused programme is told once it runs again; a failed send is retried.
+- **Board action `autonomy`** (`{ programme, preset, until?, then? }`, `preset: none` for the project default): the CLI's own checks and write, recorded as the user's. It succeeds only when the commit is on origin: a failed or impossible push is an error the control shows, and no local commit is left (`mustPush` in `writeBranch`); the CLI still keeps a local commit and warns. The checks moved into `nextAutonomy`, which both call; `editAutonomyAsync` is `editAutonomy` without blocking the board.
+- **Autonomy message** (`src/board/autonomywake.ts`): one `thread send` to the PM per change that isn't the PM's own, and one when an until-time passes. First sight is the baseline; a held or paused programme is told once it runs again; a failed send is retried; only a value origin has is sent; a closed programme gets none, and the PM's own change doesn't swallow its until-time.
 - **Demo:** `braid board --demo` shows the states.
 
 Two differences from the mockups, both in the running app: the until-time field is the browser's own date and time input, and a working programme's one-line row on a phone says the preset as text, with the chip in its details.
@@ -13,7 +13,12 @@ Anything open: on the throwaway test project the card showed the new preset 10 t
 
 Docs updated: `docs/board.md` (the Autonomy paragraph under Programmes, the action list, the demo), `docs/autonomy.md` (the card sets it too), `docs/decisions.md` (D0173.4). Unchanged: `README.md`, `docs/getting-started.md`, `docs/cli.md`, `docs/braids-format.md` (already names the board), `docs/development.md`, `docs/roadmap.md`, `docs/npm-distribution.md`, the CLI help.
 
-For later items: the board's action list in `docs/board.md` also leaves out `close`, `queue` and the lane moves (it did before this strand).
+For later items (from the review's suggestions and this work):
+- A message pending for a held programme lives in the board's memory: a board restart before the Go loses it, as does an until-time that passes while no board runs. Keeping what was told on `braid-requests` would fix both.
+- The card takes the project default, presets and `merge: all` from the checkout; `braid programme autonomy` and `accept --programme` read `origin/main`, so a stale or branched checkout can disagree with them.
+- A CLI change whose push failed shows on the card as the local value, with nothing on the card saying origin differs.
+- The built screenshots show no past-until chip (`free ended …`); a test covers the words.
+- The board's action list in `docs/board.md` also leaves out `close`, `queue` and the lane moves (it did before this strand).
 
 Needs the user: none
 
@@ -46,6 +51,9 @@ Needs the user: none
 - A live set from desktop and from a phone-width page changes `origin/pm/demo` as 0173/A writes it: `run/live-git-show.txt`, `run/built-live-*.png`, on a throwaway origin and clone with temporary home folders (`node run/built.mjs`).
 - The screens: `run/built-{desktop,phone}-{1-cards,2-control,3-details}.png` on `braid board --demo`.
 - The mockups and the approval: `run/*.png` (not `built-*`), log 2026-12-17.
+
+- After the review: a declined push fails the action and leaves both refs, the message waits for origin: `test/programme-autonomy-board.test.ts` (5 tests).
+- After the review, the gate on the 17 test files the fix reaches gave 218 tests, 217 pass, 1 fail: `process-budget`'s "within 30 s asks origin for nothing", which took 70 s under load; that file alone then gave 21 of 21. CI runs the full suite.
 
 ## Assumed or not checked
 

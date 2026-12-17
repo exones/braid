@@ -3,6 +3,7 @@
 // lines, pushed at once through `writeBranch` (fetch, commit on the tip, push, redo on a moved tip). The PM keeps `pm/<slug>`
 // checked out in its own worktree, so the write goes on `origin/pm/<slug>` and leaves that branch and worktree alone; the plan
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
+import { gitAsync } from "./gitio.js";
 import { GitError } from "./numbers.js";
 import { lockedBranchAsync, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setQueue, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
@@ -128,10 +129,24 @@ export function editAutonomy(root: string, slug: string, next: PlanAutonomy | nu
   return w.result(writeBranch(root, w.spec, w.apply, { checkedOut: "remote" }));
 }
 
-/** `editAutonomy` without blocking the process, for the board's action. */
+/** The stored autonomy of `pm/<slug>` as origin has it (its text, `none` without the line), as last fetched or pushed; null when that can't be read. */
+export async function autonomyOnOrigin(root: string, slug: string): Promise<string | null> {
+  const out = await gitAsync(root, ["show", `refs/remotes/origin/pm/${slug}:${planPath(slug)}`]);
+  if (out.status !== 0) {
+    return null;
+  }
+  try {
+    const a = parsePlan(out.stdout, planPath(slug)).autonomy;
+    return a === null ? "none" : autonomyText(a);
+  } catch {
+    return null;
+  }
+}
+
+/** `editAutonomy` without blocking the process, for the board's action: the change reaches origin or nothing is written. */
 export function editAutonomyAsync(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): Promise<AutonomyWrite> {
   const w = autonomyWrite(slug, next, by, now);
-  return lockedBranchAsync(root, w.spec, async () => w.result(await writeBranchUnlockedAsync(root, w.spec, w.apply, { checkedOut: "remote" })));
+  return lockedBranchAsync(root, w.spec, async () => w.result(await writeBranchUnlockedAsync(root, w.spec, w.apply, { checkedOut: "remote", mustPush: true })));
 }
 
 /** The line moved to put `entry` at place `at` (1-based; past the end or undefined: last). */
