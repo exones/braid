@@ -24,6 +24,12 @@
       "at": "2026-12-17T22:52:24.269Z",
       "by": "pm",
       "text": "live check passed at 5545bd87: Done in status/list/check --plan/board in a scratch repo, gone-branch and stale-worktree case, clean working tree, stale mark; 0170 fixes kept · merge PR #624 at 5545bd87"
+    },
+    {
+      "event": "withdrawn",
+      "at": "2026-12-17T23:38:40.073Z",
+      "by": "board",
+      "text": "PR #624 head moved to d8b72f9"
     }
   ]
 }
