@@ -29,10 +29,10 @@ export function repoOfPrUrl(url: string): string | null {
 export const repoArgs = (ref: PrRef): string[] => (ref.repo === null ? [] : ["--repo", ref.repo]);
 
 /** The branch of an item's PR: a strand's or a lone story's own branch, or a braid with strands' braid branch. */
-export async function itemBranch(root: string, rawId: string, src?: Sources): Promise<string> {
+export async function itemBranch(root: string, rawId: string, command: string, src?: Sources): Promise<string> {
   const id = normaliseId(rawId);
   const [number = "", letter = null] = id.split("/");
-  const w = await read(root, number, "braid pr", { ...(src ?? {}), noDoneDates: true });
+  const w = await read(root, number, command, { ...(src ?? {}), noDoneDates: true });
   return letter === null ? `braid/${number}-${/^braids\/\d{4}-(.+)$/.exec(w.braid.folder)?.[1] ?? ""}` : target(w, letter).branch;
 }
 

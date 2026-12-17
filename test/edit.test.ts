@@ -14,6 +14,8 @@ after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retr
 // Git and braid run with a home inside the scratch folder, so no real config is read or written.
 const home = join(scratch, "home");
 mkdirSync(home);
+// Without --thread `braid log` takes the thread T3 runs it in; the tests read the `user` log.
+delete process.env["T3CODE_THREAD_ID"];
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   HOME: home,

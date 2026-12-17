@@ -1,10 +1,11 @@
 // `braid status <number>` and `braid next <number>`: what a coordinator needs to run a braid,
 // read from the same sources as the board (branch copies, GitHub, T3). They change nothing.
 import { dependencyBlock, type Status } from "../braids/brief.js";
-import { gitSync } from "../braids/gitio.js";
+import { GIT_MAX_BUFFER, gitSync } from "../braids/gitio.js";
+import { normPath } from "../braids/worktrees.js";
 import { gitDirsByFiles } from "../braids/repo.js";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { join, isAbsolute } from "node:path";
+import { basename, join, isAbsolute } from "node:path";
 import { braidBranches, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { assertReadable, type Braid } from "../braids/store.js";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
@@ -219,20 +220,36 @@ export async function read(root: string, number: string, command: string, src: S
   return { braid, card: card as BraidCard, cardsByNumber, cards, refs: braidBranches(root), github, t3, requests: openRequests(root, sig.closed ?? []), pausesNote: sig.pausesNote ?? null, now: sig.now };
 }
 
+/** The worktrees of braid `number`: on its braid or item branch, or in a folder named for it (a review checkout). */
+function braidTrees(root: string, number: string): Set<string> {
+  const out = new Set<string>();
+  for (const block of gitSync(root, ["worktree", "list", "--porcelain"], { maxBuffer: GIT_MAX_BUFFER }).stdout.split(/\r?\n\r?\n/)) {
+    const path = /^worktree (.+)$/m.exec(block)?.[1];
+    const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? "";
+    if (path !== undefined && (branch.startsWith(`braid/${number}-`) || branch.startsWith(`braid/${number}/`) || basename(path).startsWith(`${number}-`))) {
+      out.add(normPath(path));
+    }
+  }
+  return out;
+}
+
 /**
  * The read of one braid for `braid clean <number>` (0159/F): its own card from its own braid files, its own branches, GitHub's PR states (one list
  * without the check rollup, which clean never looks at), and T3's thread list with a `thread show` for the running threads and the braid's own recorded
- * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). Another braid's record with no folder gets a `show`
- * only when `threads` (one signed-in list of every thread) says it works or doesn't list it (0159/H). It starts no pause or plan reads and writes nothing
+ * threads only (`read` asks for every item's: 79 calls of 1 s in a big project, so a slow T3 timed out). Another braid's record with no folder, or whose
+ * folder is a worktree of this braid (0170/B), gets a `show` only when `threads` (one signed-in list of every thread) says it works or doesn't list it (0159/H). It starts no pause or plan reads and writes nothing
  * (no alarms are committed). The world has one card; `read` stays the project-wide read of the board and every other command.
  */
 export async function readItem(root: string, number: string, command: string, src: Sources, skipped?: FormatError[], progress: (line: string) => void = () => undefined): Promise<World> {
   const own = (id: string): boolean => id === number || id.startsWith(`${number}/`);
   // The braid's own records, and any other braid's record that names no folder (an old one): its folder is only known from T3's answer, and a running thread of another
-  // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. Records with a folder need none: `othersOf` holds them.
+  // braid may work in this braid's checkout without T3's list showing it, so `holder` needs that answer as the whole-project run has it. A record with a folder
+  // elsewhere needs none; one whose folder is a worktree of this braid does, as the item's worktree and branch are judged by `holder` alone (0170/B, irv3).
   const all = loadReviews(root);
   const mine = all.filter((r) => own(r.id));
-  const others = all.filter((r) => !own(r.id) && !r.id.startsWith("pm/") && r.folder === undefined && r.kept === undefined);
+  const trees = braidTrees(root, number);
+  const here = (folder: string | undefined): boolean => folder !== undefined && trees.has(normPath(folder));
+  const others = all.filter((r) => !own(r.id) && !r.id.startsWith("pm/") && ((r.folder === undefined && r.kept === undefined) || here(r.folder) || here(r.kept?.folder)));
   // T3 is asked first and answers in its own processes while this one reads the braid's files and GitHub's list (both block it for a second or more).
   progress(`reading T3's threads (the list, the running ones and ${mine.length} recorded for braid ${number})`);
   // Only a working thread holds a folder, and its answer is the list row's own (`working`): so one list spares a `show` for every other old record.

@@ -1,13 +1,13 @@
 // 0071/C: a coordinator or PM that is idle with nothing asked gets one nudge from the board when its stall has held ten minutes,
 // and the card shows the stall only if it still holds ten minutes after; a stall that ends and comes back is nudged again; a held
 // or paused braid or programme is never nudged; two boards on one record send each wake, reminder and nudge once.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import "./support/git-pin.ts";
 import { load, world } from "./support/done-fixtures.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

@@ -292,3 +292,12 @@ test("an inbox entry whose object is missing fails the same way, whichever way t
   // The message of one `git cat-file blob` for the entry, naming the object.
   assert.equal(r.stderr, `error: git cat-file failed: fatal: git cat-file ${blob}: bad file\n`);
 });
+
+test("with no remote origin the warning says to add one, not to push to it", () => {
+  const w = world();
+  const a = w.clone("a");
+  git(a, "remote", "remove", "origin");
+  const r = ok(a, "note", "no remote", "--from", "user");
+  assert.match(r.stderr, /can't reach origin \(no remote origin\).*add the remote first: git remote add origin <url>/);
+  assert.doesNotMatch(r.stderr, /git push origin/);
+});

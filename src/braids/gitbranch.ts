@@ -170,7 +170,9 @@ export function reasonLine(text: string): string {
 
 /** The warning for an entry that stays on the local branch: why, then where it is and how it gets pushed. */
 function localOnly(b: BranchSpec, why: string): string {
-  return `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (or push it by hand: git push ${REMOTE} ${b.branch})`;
+  // With no remote at all a push by hand fails too: the remote comes first.
+  const push = why.includes(`no remote ${REMOTE}`) ? `add the remote first: git remote add ${REMOTE} <url>` : `or push it by hand: git push ${REMOTE} ${b.branch}`;
+  return `${why}; the ${b.noun} is committed to the local ${b.branch} branch only, and the next braid write pushes it (${push})`;
 }
 
 /** What a fetch found: the remote has the branch (`present`), has none (`absent`), or couldn't be reached. */
@@ -647,7 +649,7 @@ function* fetchForWriteG(b: BranchSpec): Gen<FetchResult> {
   return fetchMessageIsAbsent(f.stderr) ? { state: "absent" } : { state: "offline", why: reasonLine(f.stderr || String(f.error ?? "") || f.stdout) };
 }
 
-/** How long a writer waits for the branch's lock: a write fetches and pushes, so a queue of them takes longer than a local file's. */
+/** How long a writer waits for the branch's lock without it changing hands (`locked`): a write fetches and pushes, so one holder can take longer than a local file's. */
 const BRANCH_LOCK_WAIT_MS = 60_000;
 
 /** Runs `fn` holding the branch's lock in the main checkout's `.braid/`, so writers on one machine take turns. */

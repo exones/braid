@@ -175,6 +175,8 @@ export interface PauseView {
   readonly record: Pause;
   /** A deliberate hold's parts; absent for a limit pause. */
   readonly hold?: HoldView;
+  /** A programme plan's older hold would still hold the braid once this hold is lifted (0170/D). */
+  readonly planStays?: true;
 }
 
 /**
@@ -352,7 +354,7 @@ export function pauseBox(view: PauseView, now: Date): { readonly head: string; r
   // The whole id (leftover 2026-12-14-qbnw): an agent copies it into --thread or a T3 tool.
   const thread = p.thread;
   if (reasonOf(p) === "hold") {
-    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)} (thread ${thread}). Nothing to do: braid resume ${p.braid} clears it.` };
+    return { head: `Held · since ${clock(p.at, now)}`, text: `${heldText(p)}. It has no resume time and never turns stalled.`, foot: `Held by ${holderOf(p)}${thread === "" ? "" : ` (thread ${thread})`}. Nothing to do: braid resume ${p.braid} clears it.` };
   }
   const window = p.label === null ? (p.provider ?? "") : `${p.provider} ${p.label} window${p.usedPercent === null ? "" : ` with ${percent(leftOf(p.usedPercent))}% left`}`;
   const command = `braid resume ${p.braid}`;
@@ -389,7 +391,8 @@ export function statusLine(view: PauseView, now: Date): string {
   const by = p.by === "board" ? "by the board" : `by ${p.by === "pm" ? "PM" : "coordinator"} ${p.thread}`;
   const task = p.task === null ? "" : `, task ${p.task}`;
   if (reasonOf(p) === "hold") {
-    return `${view.text} (${by} at ${clock(p.at, now)})`;
+    // The board's Hold records no thread: its `by` says only which kind of thread would have recorded it.
+    return `${view.text} (${p.thread === "" ? "set on the board" : by} at ${clock(p.at, now)})`;
   }
   if (view.state === "paused") {
     return `${view.text} (${by} at ${clock(p.at, now)}${task})`;

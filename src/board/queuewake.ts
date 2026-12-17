@@ -10,9 +10,11 @@ import { BY_COORDINATOR, BY_GO, BY_PM } from "../braids/planqueue.js";
 import { entryId, type QueueEntry } from "../braids/plan.js";
 import { statusWord } from "../braids/brief.js";
 import { isQueued } from "../braids/requests.js";
-import { pausedOrHeld } from "../braids/holds.js";
+import { holdsAt, pausedOrHeld } from "../braids/holds.js";
+import { withStatuses } from "../braids/lifecycle.js";
+import { coordinatorLimited, startableWhy } from "../commands/queue.js";
 import type { T3Runner } from "./t3.js";
-import type { Waker } from "./wake.js";
+import { safeText, type Waker } from "./wake.js";
 
 /** What changed in a line: the braids that joined it, and whether the braids that stayed changed their order. */
 export function lineChange(before: readonly string[], after: readonly string[]): { readonly added: readonly string[]; readonly reordered: boolean } {
@@ -23,21 +25,28 @@ export function lineChange(before: readonly string[], after: readonly string[]):
   return { added, reordered: a.some((x, i) => x !== b[i]) };
 }
 
-/** The one line the PM gets: what was queued where (or that the line was reordered), the braid now first, and that a slot is free. */
-export function queueMessage(slug: string, after: readonly string[], change: ReturnType<typeof lineChange>): string {
+/**
+ * The one line the PM gets: what was queued where (or that the line was reordered), the braid now first, and that a slot is free.
+ * `why` says why an entry of the line can't start now (null: it can, as `braid queue --take` sees it): when the first one can't, the
+ * message names the first that can, or says that none can.
+ */
+export function queueMessage(slug: string, after: readonly string[], change: ReturnType<typeof lineChange>, why: (id: string) => string | null = () => null): string {
   const first = after[0] ?? "";
   const free = "a slot is free";
+  const blocked = first === "" ? null : why(first);
+  const next = after.find((id) => why(id) === null);
+  const stuck = blocked === null ? null : next === undefined ? `Nothing in the line can start now (${first}: ${blocked}).` : `First startable: ${next} (${first}: ${blocked}).`;
   if (change.added.length === 1) {
     const braid = change.added[0] ?? "";
-    return `Queue: ${braid} queued at place ${after.indexOf(braid) + 1} of pm/${slug}; ${free}.${first === braid ? "" : ` First in line: ${first}.`}`;
+    return `Queue: ${braid} queued at place ${after.indexOf(braid) + 1} of pm/${slug}; ${free}.${stuck !== null ? ` ${stuck}` : first === braid ? "" : ` First in line: ${first}.`}`;
   }
   if (change.added.length > 1) {
-    return `Queue: ${change.added.join(", ")} queued in pm/${slug}; ${free}. First in line: ${first}.`;
+    return `Queue: ${change.added.join(", ")} queued in pm/${slug}; ${free}. ${stuck ?? `First in line: ${first}.`}`;
   }
-  return `Queue: the line of pm/${slug} was reordered; first in line: ${first}; ${free}.`;
+  return stuck === null ? `Queue: the line of pm/${slug} was reordered; first in line: ${first}; ${free}.` : `Queue: the line of pm/${slug} was reordered; ${free}. ${stuck}`;
 }
 
-export function queueWaker(t3: T3Runner): Waker {
+export function queueWaker(t3: T3Runner, limited: (root: string) => boolean = coordinatorLimited): Waker {
   /** The last line seen per programme in this run. */
   const seen = new Map<string, readonly string[]>();
   return async ({ root, good }, _at, warn) => {
@@ -68,7 +77,19 @@ export function queueWaker(t3: T3Runner): Waker {
         seen.set(read.slug, after);
         continue;
       }
-      const out = await t3(root, ["thread", "send", thread, queueMessage(read.slug, after, change)]);
+      // The same checks as `braid queue --take`, over what this refresh read.
+      const braids = good.braids.map((b) => withStatuses(b, good.sig.lifecycle ?? new Map(), good.github.prs));
+      const check = startableWhy(braids, holdsAt(root, good.sig.plans ?? [], new Date()), limited(root));
+      const why = (id: string): string | null => {
+        const entry = plan.queue.find((e) => entryId(e) === id);
+        if (entry === undefined) {
+          return null;
+        }
+        const reason = entry.braid === null ? "not planned yet" : check.why(entry.braid, entry.row !== undefined);
+        // The reason without the braid's number and the hold's own words.
+        return reason === null ? null : safeText(reason.replace(/^\d{4} /, "").replace(/ ?[(:].*$/, ""));
+      };
+      const out = await t3(root, ["thread", "send", thread, queueMessage(read.slug, after, change, why)]);
       if (out.queued === true) {
         continue;
       }

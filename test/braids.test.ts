@@ -1,16 +1,18 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
-const fixture = fileURLToPath(new URL("./fixtures/braids-repo", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "braid-braids-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+// A copy outside this checkout: read in place, the CLI's git reads are this repository's, whose braids can then answer for the fixture's.
+const fixture = join(scratch, "braids-repo");
+cpSync(fileURLToPath(new URL("./fixtures/braids-repo", import.meta.url)), fixture, { recursive: true });
 
 function braid(cwd: string, ...args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd });
