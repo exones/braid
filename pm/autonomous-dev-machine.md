@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (Inbox sweep), 0173 (Programme autonomy) running; 0174 Planned; P74, P77-P80 backlog to queue"
+next: "0170 (Inbox sweep) and 0174 (Done is Done) running; P74, P77-P80 backlog to queue"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -85,8 +85,8 @@ rows:
   - P72 | 0170 | Inbox sweep: close, route and fix the open leftovers | running
   - P73 | 0171 | Waiting braids go back in the queue line | done
   - P74 | - | Sweep #2: the small unowned fixes | backlog
-  - P75 | 0173 | Programme autonomy, switched from the board | running
-  - P76 | 0174 | A braid's lane reads right: Done is Done | planned
+  - P75 | 0173 | Programme autonomy, switched from the board | done
+  - P76 | 0174 | A braid's lane reads right: Done is Done | running
   - P77 | - | Spike: T3's new wake features against braid's own | backlog
   - P78 | - | Codex's new default model and shared allowance | backlog
   - P79 | - | The real context size for Claude threads | backlog
@@ -938,3 +938,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: the user queued 0174 (place 1); it starts when 0170 or 0173 frees a slot (limit 2).
 - 2026-12-17: 0173 final PR #618 at 88a36090 ready (handover little-kitten-00cd); live checker launched. Review leftover x0r3: the PM can set its own programme to free and so grant itself merges into main; to the user with the handover. Other leftovers 9ed0 6dz5 x5ga -> P74.
 - 2026-12-17: 0173 live check passed at 88a36090 (CLI set/read/refusals, until-time passing live, desktop popover and phone sheet each one commit; not live: a real --programme merge, the board waking the PM). Small issues -> idea 542w (P74). little-kitten-00cd forwarded to the user for the merge of #618.
+- 2026-12-17: 0173 merged into main by the user's word (#618, da5a8975); installed on exon-pc and solandsh; skill news sent to the sfil-v5 and xva-mc-performance PMs and the 0170 coordinator. Slot freed: 0174 taken from the line and started (Go sent), with a note to fold its docs strand in (strand cost). P75 done, P76 running.
