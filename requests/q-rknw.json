@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-17T09:20:47.850Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-17T09:21:34.809Z",
+      "by": "pm",
+      "text": "PM recommends A: Done as an event on the braid-requests record (like drop and backlog), so every reader agrees without GitHub; older CLIs still read Done from the merged PR. A contract other projects read, so it is the user's."
     }
   ]
 }
