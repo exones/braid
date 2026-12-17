@@ -87,6 +87,7 @@ rows:
   - P74 | - | Sweep #2: the small unowned fixes | backlog
   - P75 | - | Programme autonomy, switched from the board | backlog
 queue:
+  - P75 2026-12-17T09:12:47.592Z
 ---
 # PM plan: Autonomous dev machine
 
