@@ -13,7 +13,7 @@ index 8d05217..0f0e857 100644
    - P1 | 0001 | Sample | running
 +autonomy: free until 2026-12-18T09:00:00+01:00
  ---
- 
+
  # Plan
 +
 +## Change log
@@ -41,11 +41,11 @@ index 0f0e857..6918b68 100644
 -autonomy: free until 2026-12-18T09:00:00+01:00
 +autonomy: careful until 2026-12-18T09:00:00+01:00
  ---
- 
+
  # Plan
 @@ -13,3 +13,4 @@ autonomy: free until 2026-12-18T09:00:00+01:00
  ## Change log
- 
+
  - 2026-12-17: autonomy: none → free until 2026-12-18T09:00:00+01:00, by the user
 +- 2026-12-17: autonomy: free until 2026-12-18T09:00:00+01:00 → careful until 2026-12-18T09:00:00+01:00, by the user
 
