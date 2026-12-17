@@ -42,13 +42,17 @@ Expected size: `triage.md` of about 280 rows, plus a short report.
 
 ## Completion
 
-- [ ] `triage.md` has one row per leftover open at the strand's start, each with one verdict and its evidence or note
+- [x] `triage.md` has one row per leftover open at the strand's start, each with one verdict and its evidence or note
   Proof: the report gives the open count at the start (`braid inbox --leftovers --no-fetch | wc -l` and its output) and the row count of `triage.md`; they match.
-- [ ] Every `closed-fixed` row names a commit or a file and line on main
+- [x] Every `closed-fixed` row names a commit or a file and line on main
   Proof: a script over `triage.md` finds no `closed-fixed` row without a sha or `path:line`; its output in report.md's Verified section.
-- [ ] Each fix strand's list fits about a day, or the report says where to split it
+- [x] Each fix strand's list fits about a day, or the report says where to split it
   Proof: the per-strand counts and estimates at the end of `triage.md`.
-- [ ] braid check passes (no product code changes, so no gate)
+- [x] braid check passes (no product code changes, so no gate)
   Proof: `braid check --changed <braid branch>` output in report.md.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Read every leftover (dumped to one file), check the code each names on main (07ea5339) with one rg, reproduce the CLI ones that are cheap to run, then write triage.md from a verdict data file with a script that requires exactly one row per leftover.
