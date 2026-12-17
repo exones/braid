@@ -1,0 +1,24 @@
+{
+  "code": "q-3gb5",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "braid accept refuses merges while T3's CLI is slow (0071, 0072 in everix): fast-lane fix?",
+  "context": "Programme autonomous-dev-machine (braid's own development). Two coordinators in another project had braid accept refuse a strand's merge today, repeatedly: \"T3 could not be read (T3 didn't answer within 60 s)\". braid accept reads T3's thread list and each recorded thread to rule out a running worker, with a 60 s cap in total and 30 s per call, and refuses when the read doesn't finish. T3's own tool calls stay fast, but its command-line thread list has slowed (12 s, then 24 s, within an hour on one project). Bigger projects pass the cap, so their strand merges stall until T3 speeds up.\nOption A: a fast-lane fix (about half a day): accept reads only the item's own thread records, retries once, and prints the read time. Option B: leave it to the sweep P74 (leftover 2026-12-17-5mj0); coordinators retry until T3 is faster.",
+  "options": [
+    "Fast-lane fix now",
+    "Wait, sweep it in P74"
+  ],
+  "words": "early magnet",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T12:56:43.081Z",
+      "by": "pm"
+    }
+  ]
+}
