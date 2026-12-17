@@ -86,6 +86,16 @@ export function planHeldOf(pauses: readonly Pause[], plans: readonly PlanSource[
   return new Set([...holdsOf(others, plans, now, released)].flatMap(([braid, p]) => (p.fromPlan === true ? [braid] : [])));
 }
 
+/**
+ * Whether an older plan's hold would still hold a braid once its own hold record is lifted (0170/D). The plan of the programme its
+ * own hold is tagged with doesn't: releasing that record releases it, or other records tagged with it already outrank it.
+ */
+export function planStillHolds(braid: string, pauses: readonly Pause[], plans: readonly PlanSource[], now: Date = new Date(), released: Released = none): boolean {
+  const own = pauses.find((p) => p.braid === braid && reasonOf(p) === "hold");
+  const rest = pauses.filter((p) => p.braid !== braid);
+  return planHeldOf(rest, plans.filter((s) => s.slug !== own?.programme), now, released).has(braid);
+}
+
 /** `holdsOf` on the records as `.braid/pauses.json` holds them now. */
 export function holdsAt(root: string, plans: readonly PlanSource[], now: Date = new Date()): Map<string, Pause> {
   return holdsOf(loadPauses(root).pauses, plans, now, releasedIn(root));

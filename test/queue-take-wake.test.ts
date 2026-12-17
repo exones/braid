@@ -11,6 +11,8 @@ const Holds: any = await load("../../dist/braids/holds.js");
 const Qw: any = await load("../../dist/board/queuewake.js");
 const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
+const Branches: any = await load("../../dist/braids/branches.js");
+const Pause: any = await load("../../dist/board/pause.js");
 
 const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
 const T0 = new Date("2026-12-15T10:00:00.000Z");
@@ -136,7 +138,7 @@ test("the PM's own change ends its commit subject with (by the PM); a user's doe
 
 /** A board refresh as the queue wake sees it: the plans as read, the programme card, T3's thread states. */
 async function refresh(p: ReturnType<typeof programme>, wake: any, card: object = {}) {
-  const good = { board: { programmes: [{ slug: "demo", limit: 2, running: 1, held: null, paused: false, ...card }] }, sig: { plans: await Plans.readPlans(p.w.root) }, t3: { states: new Map() } };
+  const good = { board: { programmes: [{ slug: "demo", limit: 2, running: 1, held: null, paused: false, ...card }] }, sig: { plans: await Plans.readPlans(p.w.root) }, t3: { states: new Map() }, braids: Branches.loadKnownBraids(p.w.root), github: { prs: new Map() } };
   await wake({ root: p.w.root, good }, T0, () => undefined);
 }
 function runner() {
@@ -189,6 +191,31 @@ test("a failed queue wake is tried again at the next refresh, and sent once", as
   await refresh(p, wake);
   await refresh(p, wake);
   assert.equal(t.sent.length, 1);
+});
+
+test("the queue wake doesn't name a held braid as first: it names the first that can start, or says none can (0170/D)", async () => {
+  const p = programme();
+  const t = runner();
+  const wake = Qw.queueWaker(t.run, () => false);
+  await refresh(p, wake);
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  await refresh(p, wake);
+  Holds.holdBraid(p.w.root, "0003", HOLD("freeze"));
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  await refresh(p, wake);
+  assert.equal(t.sent.at(-1)?.[3], "Queue: 0004 queued at place 2 of pm/demo; a slot is free. First startable: 0004 (0003: held).");
+  Holds.holdBraid(p.w.root, "0004", HOLD("freeze"));
+  Q.queueCommand(p.w.root, ["--order", "4,3"], p.opts);
+  await refresh(p, wake);
+  assert.equal(t.sent.at(-1)?.[3], "Queue: the line of pm/demo was reordered; a slot is free. Nothing in the line can start now (0004: held).");
+});
+
+test("braid status says the board set a hold that records no thread, without an empty thread (0170/D)", () => {
+  const record = Holds.holdRecord("0003", HOLD("freeze"));
+  const view = { record, text: "Held by you since 10:00", state: "paused", phase: "paused" };
+  assert.match(Pause.statusLine(view, T0), /^Held by you since 10:00 \(set on the board at \d\d:\d\d\)$/);
+  const box = Pause.pauseBox(view, T0);
+  assert.doesNotMatch(box.foot, /thread/);
 });
 
 test("lineChange and queueMessage name what was queued and what is first", () => {

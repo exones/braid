@@ -33,13 +33,20 @@ Expected size: from `triage.md`'s estimate for this strand (about a day at most)
 
 ## Completion
 
-- [ ] Each leftover assigned to 0170/D is fixed, or the report says why not and where it goes
+- [x] Each leftover assigned to 0170/D is fixed, or the report says why not and where it goes
   Proof: report.md maps every assigned id to its commit, or to its reason and new verdict; the count matches `triage.md`.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code for at least the behaviour fixes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Check each of the 7 rows on the branch; fix the small ones (lce1, 9vdb, k4ho) with tests; report cruc if already fixed.
+2. Mockups on demo data for a6up, cimn and x4vc (real components, throwaway patch), then stop for the PM's verdict.
+3. After the verdict: build the three with tests, update docs, run the gate, open the PR into the braid branch.
+

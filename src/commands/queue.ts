@@ -418,6 +418,34 @@ export function reorder(root: string, raw: string, slug: string | undefined, opt
   }, opts);
   return { stdout: `The line of pm/${p.slug}: ${w.plan.queue.map((e, i) => `${i + 1}. ${entryId(e)}`).join(", ")} (${sha(w)}).\n`, stderr: behindNote(w, p.slug) };
 }
+/**
+ * The board's Queue of a held braid (0170/D): into its programme's line, at `at` or the end, or left at the place it holds. One commit
+ * marked as a Go's, so the board's line wakes stay quiet: the go texts that follow the release say where it is.
+ */
+export function queueHeld(root: string, number: string, at: number | undefined, opts: QueueOptions = {}): void {
+  const p = programmeOf(root, number, undefined);
+  queueableCheck(root, number, opts.gh ?? runGh);
+  const now = (opts.now ?? (() => new Date()))();
+  edit(root, p.slug, (plan) => {
+    const k = placeOf(plan.queue, number);
+    if (k > 0 && at === undefined) {
+      return { queue: plan.queue, message: "" };
+    }
+    const queue = insertAt(plan.queue, plan.queue[k - 1] ?? { braid: number, since: now.toISOString() }, at);
+    const place = placeOf(queue, number);
+    return { queue: place === k ? plan.queue : queue, message: place === k ? "" : `queue ${number} at ${place}${BY_GO}` };
+  }, { env: {} });
+}
+
+/** The braid's place leaves its programme's line (a held braid sent to the backlog); nothing when it is in none. */
+export function dropFromLine(root: string, number: string): void {
+  for (const p of programmes(root, undefined)) {
+    if (p.plan.queue.some((e) => e.braid === number)) {
+      edit(root, p.slug, (plan) => ({ queue: plan.queue.filter((e) => e.braid !== number), message: `unqueue ${number}` }), { env: {} });
+    }
+  }
+}
+
 /** Where a Go left a released braid in its programme's line: `moved` when the Go put it at the front, `error` when that write failed. */
 export interface GoPlace {
   readonly braid: string;
@@ -472,7 +500,7 @@ export function placeForGo(root: string, braids: readonly string[], opts: QueueO
 }
 
 /** Whether the coordinator's provider is paused for a limit; a BRAID.md or a cache that can't be read says no (the PM checks `braid limits` as well). */
-function coordinatorLimited(root: string): boolean {
+export function coordinatorLimited(root: string): boolean {
   try {
     return limitsCommand(root, ["--role", "coordinator"]).code !== 0;
   } catch {
@@ -559,8 +587,12 @@ function takeFirst(root: string, slug: string | undefined, opts: QueueOptions): 
 function startableCheck(root: string, opts: QueueOptions): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const limited = (opts.limited ?? (() => coordinatorLimited(root)))();
   const braids = live(root, loadKnownBraids(root), opts.gh ?? runGh);
+  return startableWhy(braids, holdsAt(root, readPlansSync(root), (opts.now ?? (() => new Date()))()), limited);
+}
+
+/** The checks of `--take` over braids already read (their statuses live) and the holds over them; the queue wake names the first braid they pass. */
+export function startableWhy(braids: readonly Braid[], holds: ReturnType<typeof holdsAt>, limited: boolean): { readonly why: (braid: string, row: boolean) => string | null; readonly braid: (braid: string) => Braid | undefined } {
   const status = new Map<string, Status>(braids.flatMap((b) => [[b.number, b.brief.status] as const, ...b.strands.map((s) => [s.brief.id, s.brief.status] as const)]));
-  const holds = holdsAt(root, readPlansSync(root), (opts.now ?? (() => new Date()))());
   const why = (braid: string, row: boolean): string | null => {
     const s = status.get(braid);
     const word = s === undefined ? undefined : (statusWord(s) ?? s);

@@ -23,7 +23,9 @@ import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChi
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { DragScope, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
+import { DragScope, Face, HeldDrag, isRowItem, lineStubs, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
+import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
+import { Hinted } from "./Hint.tsx";
 import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
 import { isStale } from "../../src/board/live.ts";
@@ -409,7 +411,7 @@ export function CodeChip({ code }: { code: string }) {
     <button type="button" title={`Copy ${code}`} onClick={copy} className="relative cursor-copy whitespace-nowrap rounded border-0 bg-slate-900 p-0 px-1.5 align-baseline font-mono text-[11.5px] font-semibold text-amber-200">
       {code}
       {state !== "idle" && (
-        <span role="status" className={`absolute -top-5 left-0 rounded px-1.5 py-px text-[11px] font-medium text-white shadow ${state === "copied" ? "bg-emerald-700" : "bg-red-700"}`}>
+        <span role="status" className={`absolute -top-5 left-0 rounded px-1.5 py-px text-[11px] font-medium whitespace-nowrap text-white shadow max-md:inset-0 max-md:flex max-md:min-w-max max-md:items-center max-md:justify-center ${state === "copied" ? "bg-emerald-700" : "bg-red-700"}`}>
           {state === "copied" ? "copied" : "copy failed"}
         </span>
       )}
@@ -740,7 +742,7 @@ interface Launched {
  * Off, with `Start: <reason>` in the tooltip, when T3 isn't reachable, the braid isn't To Do or a coordinator runs.
  */
 /** A button with words (Plan it) instead of the 24 px icon. */
-const WORDS = "!size-auto px-2 py-0.5 text-xs";
+const WORDS = "!size-auto px-2 py-0.5 text-xs max-md:min-h-11 max-md:min-w-11";
 
 function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; start: StartInfo; onLaunched?: (l: Launched) => void; label?: string }) {
   const project = useContext(ProjectContext);
@@ -767,35 +769,26 @@ function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; s
     return (
       <span className="inline-flex items-center gap-1.5">
         {launched !== null && <small className="text-[11px] text-green-700">Coordinator started</small>}
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
-              <button type="button" disabled aria-label={label} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400`}>
-                {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <span>{label}</span>}
-              </button>
-            </span>
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: {reason}</Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
+        {/* A disabled button takes no pointer events: the span does, so a long press says why (0170/D). */}
+        <Hinted tip={`${label}: ${reason}`}>
+          <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
+            <button type="button" disabled aria-label={label} className={`${BUTTON} ${label === "Start" ? "" : WORDS} pointer-events-none border-slate-200 bg-slate-100 text-slate-400`}>
+              {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <Face label={label} icon={<PlanIcon />} />}
+            </button>
+          </span>
+        </Hinted>
       </span>
     );
   }
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <Dialog.Trigger asChild>
-            <button type="button" aria-label={label} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
-              {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <span>{label}</span>}
-            </button>
-          </Dialog.Trigger>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: launch a coordinator</Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
+      <Hinted tip={`${label}: launch a coordinator`}>
+        <Dialog.Trigger asChild>
+          <button type="button" aria-label={label} onClick={(e) => e.stopPropagation()} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-pointer border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
+            {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <Face label={label} icon={<PlanIcon />} />}
+          </button>
+        </Dialog.Trigger>
+      </Hinted>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40" />
         <Dialog.Content onClick={(e) => e.stopPropagation()} className="fixed left-1/2 top-1/2 z-50 w-[440px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-xl">
@@ -852,18 +845,13 @@ function ResumeButton({ tip, retry, title, sub, rows, foot, confirm, body }: { t
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <Dialog.Trigger asChild>
-            <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${BUTTON} cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700`}>
-              {retry ? <RetryIcon /> : <StartIcon />}
-            </button>
-          </Dialog.Trigger>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{tip}</Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
+      <Hinted tip={tip}>
+        <Dialog.Trigger asChild>
+          <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${BUTTON} cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700`}>
+            {retry ? <RetryIcon /> : <StartIcon />}
+          </button>
+        </Dialog.Trigger>
+      </Hinted>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40" />
         <Dialog.Content onClick={(e) => e.stopPropagation()} className="fixed left-1/2 top-1/2 z-50 w-[460px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-xl">
@@ -1102,7 +1090,7 @@ function RowCard({ item, braid, extra }: { item: RowItem; braid: TaggedCard | un
         {braid !== undefined && <Marks marks={cardMarks(braid, false)} />}
         {planning && braid?.lane === "In Progress" && <div className="mt-1 text-xs text-blue-600">● coordinator running</div>}
         <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
-          <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: item.project, id: row.row }} />
+          <MoveButton label="Unqueue" verb="Unqueue" name="unqueue" body={{ project: item.project, id: row.row }} icon={<UnqueueIcon />} hint="Unqueue: take it out of the line" />
           {extra}
         </div>
       </div>
@@ -1555,7 +1543,7 @@ function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; details: b
         list.length === 0 ? null : (
           <div key={name}>
             <h4 className="mx-1 mb-1.5 mt-1 text-[11px] font-semibold text-slate-500">{name} · {list.length}</h4>
-            {list.map((b) => <Card key={`${b.project}/${b.id}`} braid={b} details={details} />)}
+            {list.map((b) => <HeldDrag key={`${b.project}/${b.id}`} card={b}><Card braid={b} details={details} /></HeldDrag>)}
           </div>
         ),
       )}
@@ -1629,7 +1617,7 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
             ) : lane === "Held" ? (
               <HeldLane cards={cards} details={details} />
             ) : lane === "Queued" ? (
-              <QueuedLane cards={lineCards(cards)} all={[...braids, ...rows]} render={(b, extra) => (isRowItem(b) ? <RowCard item={b} braid={data.braids.find((c) => c.project === b.project && c.id === b.row.braid)} extra={extra} /> : <Card braid={b} details={details} extra={extra} />)} />
+              <QueuedLane cards={lineCards(cards)} stubs={lineStubs(braids, rows)} all={[...braids, ...rows]} render={(b, extra) => (isRowItem(b) ? <RowCard item={b} braid={data.braids.find((c) => c.project === b.project && c.id === b.row.braid)} extra={extra} /> : <Card braid={b} details={details} extra={extra} />)} />
             ) : lane === "To Do" ? (
               <NotStartedLane cards={cards} render={(b) => <Card braid={b} details={details} />} />
             ) : (
