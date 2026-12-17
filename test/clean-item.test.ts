@@ -199,3 +199,19 @@ test("the heartbeat thread speaks while the main thread is blocked, and stays qu
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /^still reading, [4-6] s\n$/, `exactly one heartbeat line: ${JSON.stringify(r.stderr)}`);
 });
+
+test("irv3: clean <number> keeps this braid's item worktree that another braid's running child, recorded with that folder, works in, as the whole run does", async () => {
+  const w = await world();
+  const tree = join(w.wt, "proj", "0001-A");
+  git(w.root, "worktree", "add", "-q", tree, "braid/0001/A-first");
+  recordReview(w.root, "0002", "child-of-two", undefined, { folder: tree, branch: null }, "review");
+  // A subagent's thread: T3's list doesn't show it, `thread show` says it runs in braid 0001's item worktree.
+  const t3 = (r: string, args: readonly string[]) =>
+    args[1] === "show" && args[2] === "child-of-two"
+      ? Promise.resolve(ok({ thread: { status: "running", worktreePath: tree, branch: null, relationshipToParent: "subagent", parentThreadId: "coord", pendingRequestCount: 0 } }))
+      : w.t3(r, args);
+  const live = () => Promise.resolve({ threads: [] });
+  const held = /skip 0001\/A: worktree .*0001-A and branch .*running thread child-of-two uses the checkout/;
+  assert.match(await cleanCommand(w.root, [], { gh: src(w.prs).gh, t3, live }, w.env), held);
+  assert.match(await cleanCommand(w.root, ["0001"], { gh: src(w.prs).gh, t3, live }, w.env), held);
+});
