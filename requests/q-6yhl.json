@@ -1,0 +1,25 @@
+{
+  "code": "q-6yhl",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "braid accept still refuses 0071/E after 5 tries: not a passing slowdown. Fast-lane fix after all?",
+  "context": "Programme autonomous-dev-machine (braid's own development). Follow-up to early-magnet-3gb5, which the user answered B (wait, sweep it later) on the belief that T3 was slow only for a while. New facts: in the other project, braid accept for strand 0071/E has now refused 5 times over more than 15 minutes, with the same reason each time: T3 didn't answer within 60 s. One T3 thread list there takes about 18 s. Then braid asks T3 about each of the strand's recorded threads (1 worker, 2 reviewers, several runner children) one after another, so the read passes the 60 s cap every time. This is not a passing slowdown; strands with many recorded threads can't be accepted at all. 0071/E's PR is green and reviewed, and its worker and reviewers have ended.\nA: a fast-lane fix now (about half a day, one PR into main for the user): ask T3 about the records in parallel or only about the item's own, retry once, print the read time. B: the user merges 0071/E's PR into its braid branch by hand this once (the coordinator then records it); later strands of big items will hit the same wall. C: keep waiting.",
+  "options": [
+    "Fast-lane fix now",
+    "User merges 0071/E by hand",
+    "Keep waiting"
+  ],
+  "words": "gentle bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T13:14:40.174Z",
+      "by": "pm"
+    }
+  ]
+}
