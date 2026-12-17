@@ -11,7 +11,7 @@ order: 20
 
 A braid reads right when its branches go stale: a local braid or strand branch whose branch is gone on origin no longer overrides `main` or the record; a Working braid that nothing is moving is marked stale; and no Done braid is nudged. This strand ends with the braid's try-out: a scratch repo where a story merges and its branch goes stale, read by every reader at once.
 
-Expected size: about 380 lines in 13 files, half of it tests, plus the scratch-run script under `run/`.
+Expected size: about 460 lines in 15 files, half of it tests, plus the scratch-run script under `run/`.
 
 ## Start here
 
@@ -27,8 +27,10 @@ Expected size: about 380 lines in 13 files, half of it tests, plus the scratch-r
 - A derived "stale" marker for a Working braid with no running thread of any role (coordinator included), no open PR and no log entry or commit on its branches for 24 hours: shown on `braid list --open`, the `braid status` line and the board card. Not a status, not a lane, not stored.
 - Find why planned rows that never started read Working in the reported programme (r2v7), fix it if it is in this code, or route it as a leftover.
 - A regression test that the board nudges no Done braid (with Done from the record, and from a merged PR), and none whose branch is gone on origin.
+- A reopened item (Done, then a planned or started move) no longer reads Done from its old merged PR: `statusOf` counts a merged PR only when it merged after the last reopening move, as 0174/A's `doneBlocked` does for the writers (review of 0174/A, https://github.com/exones/braid/pull/619#issuecomment-7818058393). Test it in `statusOf` and through `braid status`.
+- A relaunch records `started` again when a drop, backlog or planned move followed the last `started` (`startBranch` for `--no-worktree` and `braid launch`, and the `alreadyStarted` retry in `src/commands/start.ts`), so a relaunched item's lane and its next merge's `done` follow. Test both paths.
 - Shared: `loadLiveBraids`, used by nearly every command and the board.
-- The braid's docs, as a whole (the docs strand folded in, the PM's slicing note of 2026-12-17): read everything 0174 changed, from 0174/A, and bring the docs from `docs` in `BRAID.md` up to date: `docs/decisions.md` (a new row narrowing D105: Done on the record, why; and the stale marker), `docs/braids-format.md` (lifecycle), `docs/board.md` (how a lane is chosen, nudges), `docs/cli.md`, the CLI help text, `README.md` and `docs/roadmap.md` where they say otherwise. A skill sentence made untrue goes to the coordinator as a proposal in report.md, not into the PR.
+- The braid's docs, as a whole (the docs strand folded in, the PM's slicing note of 2026-12-17): read everything 0174 changed, from 0174/A, and bring the docs from `docs` in `BRAID.md` up to date: `docs/decisions.md` (0174/A added D0174.1, narrowing D105: check it against the whole braid; add the stale marker and the gone-branch rule), `docs/braids-format.md` (lifecycle), `docs/board.md` (how a lane is chosen, nudges), `docs/cli.md`, the CLI help text, `README.md` and `docs/roadmap.md` where they say otherwise. A skill sentence made untrue goes to the coordinator as a proposal in report.md, not into the PR.
 
 ## Already decided
 
