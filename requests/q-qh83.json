@@ -1,0 +1,21 @@
+{
+  "code": "q-qh83",
+  "item": "0173",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0173 (Programme autonomy, switched from the board): hand-off at 03834cc3 on braid/0173-programme-autonomy-switched-from-the after strand 0173/B merged; the coordinator's context passed the reset border, so a fresh session is needed to run 0173/D (the docs strand) and the final PR.",
+  "words": "curly donkey",
+  "by": "coordinator",
+  "thread": "mcp:launch:f51281cd6c6863d0526d8aaaee47025a771659a122a7e40f5237082a2927174f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T14:37:24.603Z",
+      "by": "coordinator"
+    }
+  ]
+}
