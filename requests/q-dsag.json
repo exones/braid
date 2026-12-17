@@ -1,0 +1,26 @@
+{
+  "code": "q-dsag",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "plan",
+  "text": "Programme autonomy switched from the board (new P75): take the PM's four recommendations?",
+  "context": "Project: braid. Programme: autonomous-dev-machine.\n\nThe user asked (2026-12-17) for the autonomy to be a setting of the programme, changed from the board, not of each braid or the repository: \"now I'm out for two days, work autonomously\" or \"now I'm here and I want to go steady\". Today a braid's preset is its brief's `autonomy:` (else BRAID.md's default, else careful); PM-run braids all get `free` in their brief plus a PM-run line; the board can't change any of it. The plan file's front matter (pm/<slug>.md on pm/<slug>) is already the programme's state the board reads (state, limit, hold, next, rows).\n\nProposed new row P75 \"Programme autonomy, switched from the board\" (a story or a small braid), planned before P9 \"Per-programme say settings\", which builds on it later.\n\nThe PM's recommendations (option A takes them all):\n1. Where: `autonomy:` in the plan file's front matter (`steady`, `free`, ... any preset), optional `until: <time>` and `then: <preset>` (\"free until Fri 18:00, then steady\"); written by one CLI call (`braid programme autonomy <slug> <preset> [--until <time>] [--then <preset>]`) and a board control on the programme card; each change logged in the plan and told to the programme's coordinators by the board.\n2. Precedence: for a braid in a programme the programme's setting is the live one; a braid's own `autonomy:` applies only outside a programme; BRAID.md stays the default for programmes that set none. `braid autonomy <n>` says \"Name from: programme <slug> (until ...)\".\n3. Merges into main: a programme preset with `merge: all` (free) counts as the user's recorded, time-bound request for the PM to merge stories and final PRs into main after a passed live check and green CI; with steady or careful main stays the user's merge, as AGENTS.md says. (This changes how AGENTS.md's \"everything into main stays the user's\" is read; the AGENTS.md wording change is the user's to merge.)\n4. When: plan P75 now (planning takes no slot) and the user queues it; the PM recommends it right after 0170 (Inbox sweep), before P74.\n\nWhat the answer unblocks: launching P75's planning coordinator with these decisions as binding.",
+  "options": [
+    "A: all four as recommended",
+    "B: A, but the PM never merges into main (main stays my merge in every preset)",
+    "C: A, but a braid's own autonomy pins it over the programme's",
+    "D: talk first"
+  ],
+  "words": "soft lantern",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T09:06:25.995Z",
+      "by": "pm"
+    }
+  ]
+}
