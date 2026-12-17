@@ -130,6 +130,16 @@ export function effectiveAutonomy(a: PlanAutonomy | null, now: Date, fallback: s
   return a.then === null ? { name: fallback, from: "default", changesAt: null, next: null, passed: a.until } : { name: a.then, from: "then", changesAt: null, next: null, passed: a.until };
 }
 
+/**
+ * The programme that holds braid `number` (0173/A), the one lookup `braid accept --programme` and `braid autonomy` share: the running
+ * plan with the braid in a row that is not `dropped`. `running` lists every such plan (more than one is ambiguous); `idle` is a plan
+ * that is not running but holds the braid, for the refusal to name.
+ */
+export function programmeOf<T extends { readonly plan: Plan }>(plans: readonly T[], number: string): { readonly running: readonly T[]; readonly idle: T | null } {
+  const holding = plans.filter((p) => p.plan.rows.some((r) => r.braid === number && r.state !== "dropped"));
+  return { running: holding.filter((p) => p.plan.state === "running"), idle: holding.find((p) => p.plan.state !== "running") ?? null };
+}
+
 /** One line on the effective preset: `free until 2026-12-19T18:00:00+01:00, then steady`, `steady (the project default)`, `steady since 2026-… (then)`. */
 export function effectiveText(e: EffectiveAutonomy): string {
   if (e.changesAt !== null) {

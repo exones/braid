@@ -20,7 +20,7 @@ import { actWord } from "../board/record.js";
 import { braidDoneOn, followerOf } from "../board/wake.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { ciAll, ciChecks } from "./coordinate.js";
-import { checksProblem, view } from "./done.js";
+import { checksProblem, checksRefusal, view } from "./done.js";
 import { find, parse, readText, str } from "./edit.js";
 import { mainBranch } from "./start.js";
 import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js";
@@ -275,7 +275,7 @@ export async function handoverCommand(root: string, args: readonly string[], opt
   const notes: string[] = [];
   const checks = checksProblem(ciChecks(root), pr, { root, run, notes }, ciAll(root));
   if (checks !== null) {
-    fail(checks.why);
+    fail(checksRefusal(checks.why));
   }
   const at = (opts.now ?? (() => new Date()))();
   const opened = openRequest(root, { id, kind: "review", text: `review PR #${pr.number} at ${pr.headRefOid.slice(0, 7)}`, at: at.toISOString(), thread, pr: pr.number, head: pr.headRefOid, context, ...route });

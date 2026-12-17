@@ -298,3 +298,22 @@ test("ci: [] with no check reported refuses naming the fix", async () => {
   w.prs[1]!.checks = "NONE";
   await assert.rejects(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset"], w.opts), /no check is reported on [0-9a-f]{7} \(ci: \[\] reads as all\); if this PR gets no CI, name the checks to wait for in BRAID\.md \(ci: checks: \[<names>\]\)/);
 });
+
+test("braid autonomy uses accept's programme lookup: a dropped row in a free programme doesn't count, the running programme that holds the braid does", () => {
+  const w = world("steady");
+  pushPlan(w, plan(["autonomy: free"], ["  - P1 | 0002 | Story | dropped"]), "aaa");
+  pushPlan(w, plan(["autonomy: careful"]), "zzz");
+  git(w.root, "fetch", "-q", "origin");
+  const out = Auto.autonomyCommand(w.root, ["0002"], NOW);
+  assert.match(out, /\nProgramme: pm\/zzz runs on careful\n/);
+  assert.doesNotMatch(out, /pm\/aaa/);
+  const lookup = Plan.programmeOf([{ slug: "aaa", plan: Plan.parsePlan(plan([], ["  - P1 | 0002 | S | dropped"]), "x") }, { slug: "bbb", plan: Plan.parsePlan(plan([], undefined, "stopped"), "x") }], "0002");
+  assert.deepEqual(lookup.running, []);
+  assert.equal(lookup.idle.slug, "bbb");
+});
+
+test("the refusal for ci: all or [] with no check reported names the fix, for accept and handover alike", async () => {
+  const Done: any = await load("../../dist/commands/done.js");
+  assert.equal(Done.checksRefusal("ci: all, but no check is reported on abc1234"), "ci: all, but no check is reported on abc1234 (ci: [] reads as all); if this PR gets no CI, name the checks to wait for in BRAID.md (ci: checks: [<names>])");
+  assert.equal(Done.checksRefusal("checks not green: verify failing"), "checks not green: verify failing");
+});

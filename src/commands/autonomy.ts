@@ -5,7 +5,7 @@ import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDef
 import type { Brief } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
-import { effectiveAutonomy, effectiveText } from "../braids/plan.js";
+import { effectiveAutonomy, effectiveText, programmeOf } from "../braids/plan.js";
 import { readPlansSync } from "../board/plans.js";
 import { refNamesByFiles } from "../braids/repo.js";
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -36,11 +36,9 @@ function programmeLine(root: string, number: string, now: Date): string[] {
   if ([refNamesByFiles(root, "refs/heads/pm/"), refNamesByFiles(root, "refs/remotes/origin/pm/")].every((names) => names !== null && names.length === 0)) {
     return [];
   }
-  const read = readPlansSync(root).find((p) => p.plan !== null && p.plan.state === "running" && p.plan.rows.some((r) => r.braid === number));
-  if (read === undefined || read.plan === null) {
-    return [];
-  }
-  return [`Programme: pm/${read.slug} runs on ${effectiveText(effectiveAutonomy(read.plan.autonomy, now, projectDefault(root) ?? DEFAULT_PRESET))}`];
+  const plans = readPlansSync(root).flatMap((p) => (p.plan === null ? [] : [{ slug: p.slug, plan: p.plan }]));
+  const { running } = programmeOf(plans, number);
+  return running.map((p) => `Programme: pm/${p.slug} runs on ${effectiveText(effectiveAutonomy(p.plan.autonomy, now, projectDefault(root) ?? DEFAULT_PRESET))}`);
 }
 
 export function autonomyCommand(root: string, args: readonly string[], now: Date = new Date()): string {

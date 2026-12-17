@@ -9,7 +9,7 @@ import { gitSync } from "../braids/gitio.js";
 import { join } from "node:path";
 import { checkedFrom, evidenceFrom, isChecked, reportProblem } from "../braids/evidence.js";
 import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDefault, resolvePreset, type ResolvedPreset } from "../braids/autonomy.js";
-import { effectiveAutonomy, effectiveText, parsePlan, planPath, type Plan } from "../braids/plan.js";
+import { effectiveAutonomy, effectiveText, parsePlan, planPath, programmeOf, type Plan } from "../braids/plan.js";
 import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
 import { fetchBranch } from "../braids/gitbranch.js";
@@ -194,6 +194,11 @@ function greenBelow(names: readonly string[], pr: PrView, h: CheckHistory, all: 
   return null;
 }
 
+/** A refusal's text for `checksProblem`'s why: `ci: all` or `[]` with nothing reported also says how to name the checks, in case the PR gets no CI at all (`braid accept`, `braid handover`). */
+export function checksRefusal(why: string): string {
+  return /^ci: all, but no check is reported/.test(why) ? `${why} (ci: [] reads as all); if this PR gets no CI, name the checks to wait for in BRAID.md (ci: checks: [<names>])` : why;
+}
+
 /** Why the `ci` checks of BRAID.md aren't green on this PR's head, or null; `pending` tells waiting from failing. With `history`, a head with missing or pending checks that only adds `braids/` changes on top of a green commit passes, and a line naming that commit goes to `history.notes`. */
 export function checksProblem(names: readonly string[], pr: PrView, history?: CheckHistory, all = false): { why: string; pending: boolean } | null {
   const runs = runsOf(pr.statusCheckRollup);
@@ -269,8 +274,7 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
   const notes: string[] = [];
   const checks = checksProblem(ciChecks(root), pr, { root, run, notes }, ciAll(root));
   if (checks !== null) {
-    // ci: all or [] with nothing reported: say how to name the checks, in case this PR gets no CI at all.
-    fail(/^ci: all, but no check is reported/.test(checks.why) ? `${checks.why} (ci: [] reads as all); if this PR gets no CI, name the checks to wait for in BRAID.md (ci: checks: [<names>])` : checks.why);
+    fail(checksRefusal(checks.why));
   }
   if (pr.mergeable !== "MERGEABLE") {
     fail(pr.mergeable === "CONFLICTING" ? `PR #${pr.number} has conflicts` : pr.mergeable === "UNKNOWN" ? "GitHub hasn't computed mergeability yet; try again in a minute" : `GitHub has not worked out whether PR #${pr.number} is mergeable (${pr.mergeable}); retry shortly`);
@@ -442,20 +446,16 @@ function programmeAllows(root: string, w: World, t: Target, at: Date): Programme
     }
     try {
       const plan = parsePlan(text.stdout, planPath(slug));
-      // A dropped row no longer ties the braid to that programme.
-      if (plan.rows.some((r) => r.braid === w.braid.number && r.state !== "dropped")) {
-        found.push({ slug, plan });
-      }
+      found.push({ slug, plan });
     } catch {
       // A plan that doesn't parse ties no braid to it: its programme can't be the one that allows this merge.
     }
   }
   // The running programme that holds the braid, not the first plan that names it: a finished programme may still list it.
-  const running = found.filter((f) => f.plan.state === "running");
+  const { running, idle } = programmeOf(found, w.braid.number);
   const p = running[0];
   if (p === undefined) {
-    const idle = found[0];
-    throw refused(idle === undefined ? `${w.braid.number} is a row of no programme on ${REMOTE}/pm/*, so no programme's autonomy covers it` : `programme pm/${idle.slug} is ${idle.plan.state}, not running, and no running programme holds ${w.braid.number}`);
+    throw refused(idle === null ? `${w.braid.number} is a row of no programme on ${REMOTE}/pm/*, so no programme's autonomy covers it` : `programme pm/${idle.slug} is ${idle.plan.state}, not running, and no running programme holds ${w.braid.number}`);
   }
   if (running.length > 1) {
     throw refused(`${w.braid.number} is a row of ${running.length} running programmes (${running.map((f) => `pm/${f.slug}`).join(", ")}), so which autonomy applies is unclear`);
