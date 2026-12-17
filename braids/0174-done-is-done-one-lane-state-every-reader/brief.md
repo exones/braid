@@ -1,7 +1,7 @@
 ---
 id: '0174'
 title: "Done is Done: one lane state every reader uses"
-status: Planned
+status: Working
 labels: ["kind:story", "tier:L"]
 dependencies: []
 related: ['0075', '0170', '0173', '0130']
@@ -62,4 +62,4 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 - [ ] Older items still read as before: one merged before this braid, with no Done on the record, reads Done from its PR
   Proof: a test with a record that has no Done event and a merged PR.
 - [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
-  Proof: 0174/C's report.md lists each doc checked as updated or unchanged.
+  Proof: 0174/B's report.md lists each doc checked as updated or unchanged.

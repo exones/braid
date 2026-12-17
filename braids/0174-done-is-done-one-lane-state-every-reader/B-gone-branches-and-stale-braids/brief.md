@@ -11,7 +11,7 @@ order: 20
 
 A braid reads right when its branches go stale: a local braid or strand branch whose branch is gone on origin no longer overrides `main` or the record; a Working braid that nothing is moving is marked stale; and no Done braid is nudged. This strand ends with the braid's try-out: a scratch repo where a story merges and its branch goes stale, read by every reader at once.
 
-Expected size: about 300 lines in 8 files, half of it tests, plus the scratch-run script under `run/`.
+Expected size: about 380 lines in 13 files, half of it tests, plus the scratch-run script under `run/`.
 
 ## Start here
 
@@ -28,6 +28,7 @@ Expected size: about 300 lines in 8 files, half of it tests, plus the scratch-ru
 - Find why planned rows that never started read Working in the reported programme (r2v7), fix it if it is in this code, or route it as a leftover.
 - A regression test that the board nudges no Done braid (with Done from the record, and from a merged PR), and none whose branch is gone on origin.
 - Shared: `loadLiveBraids`, used by nearly every command and the board.
+- The braid's docs, as a whole (the docs strand folded in, the PM's slicing note of 2026-12-17): read everything 0174 changed, from 0174/A, and bring the docs from `docs` in `BRAID.md` up to date: `docs/decisions.md` (a new row narrowing D105: Done on the record, why; and the stale marker), `docs/braids-format.md` (lifecycle), `docs/board.md` (how a lane is chosen, nudges), `docs/cli.md`, the CLI help text, `README.md` and `docs/roadmap.md` where they say otherwise. A skill sentence made untrue goes to the coordinator as a proposal in report.md, not into the PR.
 
 ## Already decided
 
@@ -48,8 +49,8 @@ Expected size: about 300 lines in 8 files, half of it tests, plus the scratch-ru
   Proof: a nudge test with Done from the record and from a merged PR.
 - [ ] The braid's try-out holds: in a scratch repo a story's PR merged (a stand-in for GitHub's answer where `gh` can't be used), its origin branch deleted with a stale local worktree, and `braid status`, `braid list`, `braid check --plan` and the board's card all read Done
   Proof: the script and its output under `run/` in the strand's folder, readers side by side; the same script against `main` before this braid shows a reader not Done.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
-  Proof: report.md lists each doc checked as updated or unchanged.
+- [ ] Docs from BRAID.md `docs` are up to date with everything 0174 changed (0174/A and this strand), as a whole
+  Proof: report.md lists each doc in `docs` (public and internal) checked as updated or unchanged, and any skill sentence made untrue.
 - [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
