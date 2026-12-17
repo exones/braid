@@ -25,6 +25,8 @@ import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
+import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
+import { chipRest } from "../../src/board/autonomy-words.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
 import { isStale } from "../../src/board/live.ts";
 
@@ -2544,6 +2546,11 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
           {p.resume !== null && <small className="mt-px block text-[11px] text-slate-500">{p.resume.note}</small>}
         </div>
       )}
+      {p.autonomy != null && (
+        <div className="mt-1.5">
+          <AutonomyChip p={p} />
+        </div>
+      )}
       {p.error === null && p.hold === null && (showsNext(p) ? <NextLine text={p.status} /> : <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>)}
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
@@ -2836,6 +2843,11 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                 </div>
                 {p.error === null && p.hold === null && showsNext(p) && <NextLine text={p.status} />}
                 <ProgrammeCardNeed p={p} />
+                {p.autonomy != null && (
+                  <div className="mt-1.5">
+                    <AutonomyChip p={p} />
+                  </div>
+                )}
                 <SprintersSection p={p} />
                 <div className="mt-2 flex gap-2">
                   <PmThread p={p} big />
@@ -2853,6 +2865,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                     <span className="block truncate text-xs text-slate-500">
                       {scope.several ? `${p.project} · ` : ""}
                       {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} queued` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
+                      {p.autonomy != null && p.autonomy.stored !== null && ` · ${p.autonomy.effective.name} ${chipRest(p.autonomy, new Date())}`}
                       {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
                     </span>
                   </button>
@@ -2914,6 +2927,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
             <p className="m-6 rounded-lg bg-red-50 p-4 text-red-800">No programme {name} on this board.</p>
           ) : (
             <div className="min-h-0 flex-1 overflow-auto px-5 py-3 max-md:px-4">
+              <AutonomySection p={p} />
               <ProgrammeNeed p={p} />
               {p.error !== null && (
                 <div className="my-2 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2 py-1.5 text-[13px] text-red-900">

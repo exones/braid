@@ -2,14 +2,14 @@
 // Close button records the same. The PM's own branch is never written: the record lives on `braid-requests`.
 import { CLOSE_KEY, closeProgramme, closeProgrammeAsync } from "../braids/close.js";
 import type { BoardData } from "../board/model.js";
-import { fetchBranch } from "../braids/gitbranch.js";
+import { fetchBranch, fetchBranchAsync } from "../braids/gitbranch.js";
 import { REQUESTS } from "../braids/requests.js";
-import { readPlansSync } from "../board/plans.js";
+import { readPlans, readPlansSync } from "../board/plans.js";
 import { availablePresets, baseTree, DEFAULT_PRESET, parsePreset, projectDefault } from "../braids/autonomy.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
 import { mainBranch } from "./start.js";
 import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy } from "../braids/plan.js";
-import { behindNote, editAutonomy, planBranch } from "../braids/planqueue.js";
+import { autonomyOnOrigin, behindNote, editAutonomy, editAutonomyAsync, planBranch } from "../braids/planqueue.js";
 import { markNoChange } from "../trace/nochange.js";
 import { etaAt } from "./requests.js";
 import { UsageError } from "./usage-error.js";
@@ -84,6 +84,34 @@ function printed(root: string, slug: string, a: PlanAutonomy | null, now: Date):
   const from = source.from === "shipped" ? "shipped with braid" : SHIPPED_PRESETS.has(source.name) ? `${source.from} (replaces the shipped one)` : source.from;
   return `${head}Text from: ${from}\n${ref === null ? "" : `Base: ${ref}\n`}\n${source.text.replace(/\r\n?/g, "\n").trimEnd()}\n`;
 }
+/** The value `preset [until [then]]` sets, checked: presets that exist, a then only with an until-time still to come; `none` removes it. */
+export function nextAutonomy(root: string, preset: string, until: string | undefined, then: string | undefined, now: Date): PlanAutonomy | null {
+  if (then !== undefined && until === undefined) {
+    throw new UsageError("--then goes with --until: the then-preset starts at the until-time; nothing changed");
+  }
+  if (preset === "none") {
+    if (until !== undefined) {
+      throw new UsageError("none removes the programme's autonomy (the project default runs); it takes no --until or --then; nothing changed");
+    }
+    return null;
+  }
+  const available = availablePresets(root);
+  for (const name of [preset, ...(then === undefined ? [] : [then])]) {
+    if (!available.has(name)) {
+      throw new UsageError(`autonomy preset ${name} does not exist; available: ${[...available.keys()].join(", ")}; nothing changed`);
+    }
+  }
+  let at: string | null = null;
+  if (until !== undefined) {
+    const iso = etaAt(until, now);
+    if (iso === null) {
+      throw new UsageError(`--until is a time still to come: an ISO time (2026-12-19T18:00+01:00), a time today or tomorrow (16:30) or a duration (2h, 1d); got: ${until}; nothing changed`);
+    }
+    at = isoWithOffset(new Date(iso));
+  }
+  return { preset, until: at, then: then ?? null };
+}
+
 function autonomyCommand(root: string, positionals: readonly string[], values: ReturnType<typeof parse>["values"], now: Date): string {
   const [given, preset, ...extra] = positionals;
   if (given === undefined || extra.length > 0) {
@@ -109,31 +137,7 @@ function autonomyCommand(root: string, positionals: readonly string[], values: R
     }
     return printed(root, slug, read.plan.autonomy, now);
   }
-  if (then !== undefined && until === undefined) {
-    throw new UsageError("--then goes with --until: the then-preset starts at the until-time; nothing changed");
-  }
-  let next: PlanAutonomy | null = null;
-  if (preset === "none") {
-    if (until !== undefined) {
-      throw new UsageError("none removes the programme's autonomy (the project default runs); it takes no --until or --then; nothing changed");
-    }
-  } else {
-    const available = availablePresets(root);
-    for (const name of [preset, ...(then === undefined ? [] : [then])]) {
-      if (!available.has(name)) {
-        throw new UsageError(`autonomy preset ${name} does not exist; available: ${[...available.keys()].join(", ")}; nothing changed`);
-      }
-    }
-    let at: string | null = null;
-    if (until !== undefined) {
-      const iso = etaAt(until, now);
-      if (iso === null) {
-        throw new UsageError(`--until is a time still to come: an ISO time (2026-12-19T18:00+01:00), a time today or tomorrow (16:30) or a duration (2h, 1d); got: ${until}; nothing changed`);
-      }
-      at = isoWithOffset(new Date(iso));
-    }
-    next = { preset, until: at, then: then ?? null };
-  }
+  const next = nextAutonomy(root, preset, until, then, now);
   try {
     const w = editAutonomy(root, slug, next, by, now);
     if (w.commit === null) {
@@ -167,6 +171,39 @@ export function closeAction(root: string, now: () => Date = () => new Date()): (
     try {
       const out = await closeProgrammeAsync(root, slug, "user", now(), p?.thread ?? null);
       return { ok: true, programme: slug, code: out.code, warning: out.warning };
+    } catch (e) {
+      throw new UsageError(e instanceof Error ? e.message : String(e));
+    }
+  };
+}
+
+/**
+ * The board's `autonomy` action (0173/B): `{ programme, preset, until?, then? }`, the programme card's control. It is recorded as the
+ * user's, through the CLI's checks and write; `preset: "none"` goes back to the project default.
+ */
+export function autonomyAction(root: string, now: () => Date = () => new Date()): (body: unknown) => Promise<unknown> {
+  return async (body) => {
+    const b = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    const text = (key: string): string | undefined => (typeof b[key] === "string" && b[key] !== "" ? (b[key] as string) : undefined);
+    const slug = text("programme");
+    const preset = text("preset");
+    if (slug === undefined || preset === undefined) {
+      throw new UsageError("autonomy needs { programme, preset, until?, then? }");
+    }
+    const at = now();
+    const next = nextAutonomy(root, preset, text("until"), text("then"), at);
+    await fetchBranchAsync(root, planBranch(slug));
+    const read = (await readPlans(root)).find((p) => p.slug === slug);
+    if (read?.plan == null) {
+      throw new UsageError(`Autonomy: no programme ${slug} with a readable plan; nothing changed`);
+    }
+    try {
+      const w = await editAutonomyAsync(root, slug, next, "user", at);
+      // Nothing to write can still mean an unpushed local commit that origin, which `accept --programme` reads, doesn't have.
+      if (w.commit === null && (await autonomyOnOrigin(root, slug)) !== (next === null ? "none" : autonomyText(next))) {
+        throw new UsageError(`Autonomy: the local pm/${slug} has this value but origin doesn't; push pm/${slug} first. Nothing was changed.`);
+      }
+      return { ok: true, programme: slug, commit: w.commit, warning: w.warning };
     } catch (e) {
       throw new UsageError(e instanceof Error ? e.message : String(e));
     }
