@@ -30,7 +30,7 @@ The strand's 13 test rows and the 16 docs and stale-comment rows of 0170/F (fold
 | 2026-11-24-mtht | Already fixed: the comment at the braid-branch keep rule (`src/commands/clean.ts`, "A braid branch is live until its braid is Done") matches the code. | none |
 | 2026-11-24-ob08 | Wording already fixed (`src/commands/requests.ts`, "timed wait"); `docs/board.md`'s braid stall rule now names a timed wait. | d302b827 |
 | 2026-11-25-52wx | Fixed: the roadmap names 0075/G, D106 says `ReadSignals.commit(alarms)`. D77 no longer describes a watch after accept: nothing to change. | d302b827 |
-| 2026-11-25-as5q | Fixed: `docs/board.md`'s "Where the states come from" said requests are under `.braid/`; they are on `braid-requests`. | @@ |
+| 2026-11-25-as5q | Fixed: `docs/board.md`'s "Where the states come from" said requests are under `.braid/`; they are on `braid-requests`. | 671c1d46 |
 | 2026-11-27-d0x4 | Fixed: the `braid clean` clause in `docs/board.md`; recording a thread again moves its time (`docs/braids-format.md`). | d302b827 |
 | 2026-11-29-b28n | Fixed: `gh` in the README's and getting started's needs. | d302b827 |
 | 2026-12-06-drbj | Fixed: threshold wording in `steerer.ts` and `pauses.ts`, the `braid limits` help line, the Held lane in getting started. | d302b827 |
@@ -62,7 +62,7 @@ Needs the user: none
 
 ## Verified
 
-- Gate, `npm run verify` on 5e3d4982 (braid branch merged in): exit 0, 1803 tests, 1802 pass, 0 fail, 1 skipped (SIGTERM, not on Windows), about 36 minutes. After it, only the two screenshots were removed (a3387e9e); `scripts/Test-DocsGate.ps1` passed and `braid check` says OK.
+- Gate, `npm run verify` on 5e3d4982 (braid branch merged in): exit 0, 1803 tests, 1802 pass, 0 fail, 1 skipped (SIGTERM, not on Windows), about 36 minutes. After it, two screenshots were removed (a3387e9e) and one line of docs/board.md changed (671c1d46); `scripts/Test-DocsGate.ps1` passed and `braid check` says OK.
 - Pester, the two new suites (the quick gate doesn't run Pester): `scripts/Test-Pester.ps1 -Path test/pester/Test-PlanDocs.Tests.ps1` 5 passed; `... Publish-Npm.Tests.ps1` 7 passed. With `--ignore-scripts` removed from the script, 2 of the 7 failed.
 - Red runs of the new or tightened tests against a broken build or source: digit lookup without the item-id condition (j9au), exit cleanup removed and a `other-` temp folder added (cmec, 822w), a `/api/session` that awaits git (mpu0: times out), the second pass without its re-ask (uja7).
 - Leak report, both branches, with a throwaway test that leaves a `braid-x-` folder: a passing run lists it and exits 1; a failing run prints "the failed run also left 1 braid-* item(s)".
