@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (sweep) starts after the weekly reset (2026-12-17 07:00)"
+next: "0170 (Inbox sweep) running since 2026-12-17 08:23Z; then live check of its final PR"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -883,3 +883,5 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-16: the user (board, polite-window-a6gm): merge #604 at e5d8af41; PM merged it (07ea5339 on main). Fast lane 0172 Done. Installed here from 07ea533 (board restarted); solandsh install delegated. braid clean 0172: two reviewer checkouts still in use, kept (retry later). No skill change (no skill news); xva-mc-performance PM told the fix is live. Leftovers nozl, zbia, cpgv, aoub.
 - 2026-12-16: solandsh installed from 07ea533 (0172). Hand-off 2026-12-16T2000Z-after-0172 written before the overnight wait; PM restarts with a fresh context.
 - 2026-12-16 22:30Z: PM resumed in a fresh session, same thread, from handoffs/2026-12-16T2000Z-after-0172.md. braid clean 0172 keeps the record until tomorrow (Sprinters section); retry after. Waiting for the weekly reset (2026-12-17 07:00) to start 0170.
+- 2026-12-17 08:23Z: weekly reset passed (Claude 97% left); limits ok; took 0170 (Inbox sweep) from the line and sent its coordinator the go (reread skills: 0171 changed them).
+- 2026-12-17 08:30Z: the user (phone screenshot): on the board filtered to one project the Queued lane starts at 2. Diagnosed: sfil-v5's place 1 is 0097, still planning, shown in In Progress with the 0171 "back to the queue · place 1" line. PM decision (cheap to reverse): keep real places; the Queued lane shows a one-line stub for line members shown in another lane. Routed to 0170 as a small fix.
