@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0170 (Inbox sweep) and 0173 (Programme autonomy) running; 0170/D and 0173/B mockups come to the user; 0174 Planned, not queued"
+next: "0170 (Inbox sweep), 0173 (Programme autonomy) running; 0174 Planned; P74, P77-P80 backlog to queue"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
