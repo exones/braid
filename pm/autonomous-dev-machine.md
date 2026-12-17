@@ -92,7 +92,6 @@ rows:
   - P79 | - | The real context size for Claude threads | backlog
   - P80 | - | Metrics: how many braids to run at once | backlog
 queue:
-  - 0174 2026-12-17T15:17:09.223Z
 ---
 # PM plan: Autonomous dev machine
 
