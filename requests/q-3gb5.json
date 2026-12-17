@@ -19,6 +19,18 @@
       "event": "opened",
       "at": "2026-12-17T12:56:43.081Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T12:58:32.338Z",
+      "by": "user",
+      "text": "B. Wait, sweep it in P74"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T12:58:32.338Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
