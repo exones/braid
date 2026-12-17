@@ -62,8 +62,8 @@ The braid's total, from each strand's `## Impact`, all handled within the strand
   - all 299 rows: `rows 299 {"fix":62,"propose-small":103,"route":62,"closed-fixed":27,"closed-obsolete":7,"propose":38}`;
   - each row's inbox state matches its verdict (closed rows dropped, routed and fix rows taken, propose rows open): `mismatch 0`;
   - every open leftover not in `triage.md` was noted on 2026-12-17, after the cut: `open not in triage 25`.
-- **Box 2, closed-fixed rows name their evidence.** The 0170/A review on PR #607 read 20 of 29 closed-fixed rows against main. The wrong ones (14vt, 822w, as5q) were corrected over its two review rounds.
-- **Box 3, the PM has the routing list.** It was sent to the PM after 0170/A merged (the braid log, entry for 0170/A). Each routed id reads `taken` in the inbox (box 1's script).
+- **Box 2, closed-fixed rows name their evidence.** The 0170/A review on PR #607 read 20 of 29 closed-fixed rows against main. The wrong closed-fixed ones (14vt, as5q) and a wrong closed-obsolete one (822w) were corrected over its two review rounds.
+- **Box 3, the PM has the routing list.** The PM's plan commit 8dd3a33a on `pm/autonomous-dev-machine` notes the routed ids on their owners' rows (P36, P14, P34, P26, P10, P43); the hand-off `handoffs/2026-12-17T1351Z-limit.md` records that the PM has the list. Each routed id reads `taken` in the inbox (box 1's script), and the final review's script found every one taken into its owner.
 - **Box 4, the fix strands' rows.** The reports of B, C, D and E map every assigned id to its commit or its reason. `braid ci 0170` is green at a912327 (verify on Ubuntu and Windows).
 - **Box 5, the docs.** 0170/E's report, `## Docs`, lists each doc checked as updated or unchanged.
 
@@ -71,7 +71,6 @@ The braid's total, from each strand's `## Impact`, all handled within the strand
 
 - inferred: the fixture copy in 0170/E fixes 2026-12-15-56x9 and 2026-12-17-0khj. The failure did not reproduce in E's worktree; 0170/D measured it on another checkout.
 - not checked: the board changes against real T3 threads, a real phone, or dragging a Held card in a browser. Long press was tried only in Edge's touch emulation.
-- not checked: the owner braid of each routed id. The script checks only that each one is taken.
 
 ## Open
 
@@ -83,4 +82,4 @@ The PM owns these leftovers, for P74:
 | 2026-12-17-i27l | the push for an escalated request on a Done item |
 | 2026-12-17-ogzl | test gaps found in the 0170/E review |
 
-The 103 propose-small rows and the earlier B and C leftovers are also the PM's.
+The 38 `propose` rows (bigger items for the PM's plan), the 103 propose-small rows and the earlier B and C leftovers are also the PM's.

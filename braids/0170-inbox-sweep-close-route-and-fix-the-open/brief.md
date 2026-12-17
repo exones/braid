@@ -40,4 +40,4 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 - [x] The leftovers assigned to strands B to E are fixed, or listed in that strand's report as not fixed with why and re-routed
   Proof: each strand's report maps every assigned id to its commit or its reason; the final PR's CI is green.
 - [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
-  Proof: 0170/F's report.md lists each doc checked as updated or unchanged.
+  Proof: 0170/E's report.md (`## Docs`) lists each doc checked as updated or unchanged (0170/F was folded into 0170/E at the PM's request).
