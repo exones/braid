@@ -1,0 +1,11 @@
+{
+  "id": "0174/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-17T16:22:42.880Z",
+      "thread": "mcp:launch:ff5c4ef3ee9647acebb1478fae147d132780b936684b228f7f2481faafc29bf8",
+      "branch": "braid/0174/A-done-on-the-record"
+    }
+  ]
+}
