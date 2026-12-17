@@ -269,7 +269,8 @@ function ready(root: string, run: GhRunner, w: World, t: Target, pr: PrView, hea
   const notes: string[] = [];
   const checks = checksProblem(ciChecks(root), pr, { root, run, notes }, ciAll(root));
   if (checks !== null) {
-    fail(checks.why);
+    // ci: all or [] with nothing reported: say how to name the checks, in case this PR gets no CI at all.
+    fail(/^ci: all, but no check is reported/.test(checks.why) ? `${checks.why} (ci: [] reads as all); if this PR gets no CI, name the checks to wait for in BRAID.md (ci: checks: [<names>])` : checks.why);
   }
   if (pr.mergeable !== "MERGEABLE") {
     fail(pr.mergeable === "CONFLICTING" ? `PR #${pr.number} has conflicts` : pr.mergeable === "UNKNOWN" ? "GitHub hasn't computed mergeability yet; try again in a minute" : `GitHub has not worked out whether PR #${pr.number} is mergeable (${pr.mergeable}); retry shortly`);
@@ -430,7 +431,8 @@ function programmeAllows(root: string, w: World, t: Target, at: Date): Programme
     throw new UsageError(`${t.id} not merged: --programme is for a story's or a braid's final PR into ${mainBranch(root)}; a strand merges under the braid's own preset (--preset); nothing changed`);
   }
   const refused = (why: string) => new UsageError(`${t.id} not merged: ${why}; the user merges it (or run without --programme on their word); nothing changed`);
-  must(root, ["fetch", "-q", REMOTE, "+refs/heads/pm/*:refs/remotes/origin/pm/*"], `${t.id} not merged: can't fetch the programmes' pm/ branches`);
+  // --prune: a pm/ branch deleted on origin is gone here too, so its last fetched plan can't allow the merge.
+  must(root, ["fetch", "-q", "--prune", REMOTE, "+refs/heads/pm/*:refs/remotes/origin/pm/*"], `${t.id} not merged: can't fetch the programmes' pm/ branches`);
   const refs = must(root, ["for-each-ref", "--format=%(refname:strip=4)", "refs/remotes/origin/pm/"], "can't list the pm/ branches");
   const found: { slug: string; plan: Plan }[] = [];
   for (const slug of refs.split(/\r?\n/).filter((s) => s !== "")) {
@@ -440,19 +442,23 @@ function programmeAllows(root: string, w: World, t: Target, at: Date): Programme
     }
     try {
       const plan = parsePlan(text.stdout, planPath(slug));
-      if (plan.rows.some((r) => r.braid === w.braid.number)) {
+      // A dropped row no longer ties the braid to that programme.
+      if (plan.rows.some((r) => r.braid === w.braid.number && r.state !== "dropped")) {
         found.push({ slug, plan });
       }
     } catch {
       // A plan that doesn't parse ties no braid to it: its programme can't be the one that allows this merge.
     }
   }
-  const p = found[0];
+  // The running programme that holds the braid, not the first plan that names it: a finished programme may still list it.
+  const running = found.filter((f) => f.plan.state === "running");
+  const p = running[0];
   if (p === undefined) {
-    throw refused(`${w.braid.number} is a row of no programme on ${REMOTE}/pm/*, so no programme's autonomy covers it`);
+    const idle = found[0];
+    throw refused(idle === undefined ? `${w.braid.number} is a row of no programme on ${REMOTE}/pm/*, so no programme's autonomy covers it` : `programme pm/${idle.slug} is ${idle.plan.state}, not running, and no running programme holds ${w.braid.number}`);
   }
-  if (p.plan.state !== "running") {
-    throw refused(`programme pm/${p.slug} is ${p.plan.state}, not running`);
+  if (running.length > 1) {
+    throw refused(`${w.braid.number} is a row of ${running.length} running programmes (${running.map((f) => `pm/${f.slug}`).join(", ")}), so which autonomy applies is unclear`);
   }
   const base = mainBranch(root);
   must(root, ["fetch", "-q", REMOTE, `+refs/heads/${base}:refs/remotes/${REMOTE}/${base}`], `${t.id} not merged: can't fetch ${base} to read the presets`);
@@ -621,7 +627,8 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   const a = accepted(pr.headRefOid);
   let out = skipped;
-  if (acceptedAt(root, t, pr.headRefOid)) {
+  // A --programme merge of an item accepted at this head before is recorded again, with its programme, so the merge's grounds are on record.
+  if (acceptedAt(root, t, pr.headRefOid) && a.programme === undefined) {
     if (!merge) {
       markNoChange();
     }

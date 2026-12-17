@@ -7,6 +7,7 @@ import { loadKnownBraids } from "../braids/branches.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
 import { effectiveAutonomy, effectiveText } from "../braids/plan.js";
 import { readPlansSync } from "../board/plans.js";
+import { refNamesByFiles } from "../braids/repo.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { mainBranch } from "./start.js";
 
@@ -31,6 +32,10 @@ const normal = (text: string): string => text.replace(/\r\n?/g, "\n").trimEnd();
  * beside the braid's own, which it never overrides. Read from the newer of `pm/<slug>` and `origin/pm/<slug>`, as the board reads it.
  */
 function programmeLine(root: string, number: string, now: Date): string[] {
+  // No pm/ branch here, as the files Git keeps say: no programme can hold the braid, and no git process is started to read plans.
+  if ([refNamesByFiles(root, "refs/heads/pm/"), refNamesByFiles(root, "refs/remotes/origin/pm/")].every((names) => names !== null && names.length === 0)) {
+    return [];
+  }
   const read = readPlansSync(root).find((p) => p.plan !== null && p.plan.state === "running" && p.plan.rows.some((r) => r.braid === number));
   if (read === undefined || read.plan === null) {
     return [];

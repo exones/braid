@@ -1,6 +1,7 @@
 // 0173/A: a programme's autonomy is one line in its plan's front matter (`autonomy: free until <time> then steady`), set by
 // `braid programme autonomy` as one commit on pm/<slug>, read as the preset in force at a moment, shown by `braid autonomy` for a
 // programme's braid, and checked by `braid accept --merge --programme`. `ci: []` reads as the PR's reported checks.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -27,14 +28,14 @@ const put = (dir: string, path: string, text: string): void => {
   writeFileSync(join(dir, path), text);
 };
 
-/** Pushes `text` as pm/demo's plan from the workers' clone (replacing the branch), as the PM's push would. */
-function pushPlan(w: ReturnType<typeof world>, text: string): void {
+/** Pushes `text` as pm/<slug>'s plan from the workers' clone (replacing the branch), as the PM's push would; its `programme:` becomes `slug`. */
+function pushPlan(w: ReturnType<typeof world>, text: string, slug = "demo"): void {
   git(w.worker, "fetch", "-q", "origin");
-  git(w.worker, "checkout", "-q", "-B", "pm/demo", "origin/main");
-  put(w.worker, "pm/demo.md", text);
+  git(w.worker, "checkout", "-q", "-B", `pm/${slug}`, "origin/main");
+  put(w.worker, `pm/${slug}.md`, text.replace("programme: demo", `programme: ${slug}`));
   git(w.worker, "add", "-A");
-  git(w.worker, "commit", "-q", "-m", "docs(pm): demo plan");
-  git(w.worker, "push", "-q", "-f", "origin", "pm/demo");
+  git(w.worker, "commit", "-q", "-m", `docs(pm): ${slug} plan`);
+  git(w.worker, "push", "-q", "-f", "origin", `pm/${slug}`);
 }
 
 test("the plan parser reads the autonomy value; a plan without it reads as before", () => {
@@ -254,4 +255,46 @@ test("braid check --plan checks the presets autonomy: names exist", () => {
   const thenAlone = check("free then steady");
   assert.equal(thenAlone.status, 2);
   assert.match(thenAlone.stderr, /then goes only after until/);
+});
+
+test("accept --programme: only a running programme's row that is not dropped counts, a pm/ branch deleted on origin counts no more, and a head accepted before is recorded with its programme", async () => {
+  const head = (w: ReturnType<typeof world>) => w.headOf("braid/0002-story");
+  const merge = (w: ReturnType<typeof world>) => acceptCommand(w.root, ["0002", "--head", head(w), "--merge", "--programme", "--review", "https://x/pr/6#r"], w.opts);
+
+  // A dropped row in a free programme grants nothing; the running programme that holds 0002 runs on careful.
+  const d = world();
+  pushPlan(d, plan(["autonomy: free"], ["  - P1 | 0002 | Story | dropped"]), "aaa");
+  pushPlan(d, plan(["autonomy: careful"]), "zzz");
+  await assert.rejects(merge(d), /programme pm\/zzz runs on careful/);
+  assert.equal(d.merges.length, 0);
+
+  // A stopped programme that sorts first doesn't hide the running free one.
+  const s = world();
+  pushPlan(s, plan(["autonomy: careful"], undefined, "stopped"), "aaa");
+  pushPlan(s, plan(["autonomy: free"]), "zzz");
+  assert.match(await merge(s), /merged PR #6/);
+  assert.match(s.comments.at(-1) ?? "", /merged under programme pm\/zzz on free\.$/);
+
+  // pm/demo deleted on origin after this checkout fetched it: its stale copy allows nothing.
+  const g = world();
+  pushPlan(g, plan(["autonomy: free"]));
+  git(g.root, "fetch", "-q", "origin");
+  git(g.worker, "push", "-q", "origin", "--delete", "pm/demo");
+  await assert.rejects(merge(g), /0002 is a row of no programme on origin\/pm\/\*/);
+  assert.equal(g.merges.length, 0);
+
+  // Accepted at this head before (no merge); the --programme merge records the programme on that path too.
+  const a = world();
+  pushPlan(a, plan(["autonomy: free"]));
+  await acceptCommand(a.root, ["0002", "--head", head(a), "--review", "https://x/pr/6#r"], a.opts);
+  assert.match(await merge(a), /merged PR #6/);
+  assert.match(a.comments.at(-1) ?? "", /merged under programme pm\/demo on free\.$/);
+  const life = JSON.parse(git(a.root, "--git-dir", a.remote, "show", "braid-requests:lifecycle/0002.json"));
+  assert.equal(life.events.at(-1).programme, "pm/demo on free");
+});
+
+test("ci: [] with no check reported refuses naming the fix", async () => {
+  const w = world("free", "[]");
+  w.prs[1]!.checks = "NONE";
+  await assert.rejects(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset"], w.opts), /no check is reported on [0-9a-f]{7} \(ci: \[\] reads as all\); if this PR gets no CI, name the checks to wait for in BRAID\.md \(ci: checks: \[<names>\]\)/);
 });
