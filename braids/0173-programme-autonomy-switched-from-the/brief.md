@@ -50,13 +50,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] A user switches a programme to `free` until a time, then `steady`, from the programme card on desktop and phone, or with one CLI call, and the plan file on `pm/<slug>` shows it with a change-log line
+- [x] A user switches a programme to `free` until a time, then `steady`, from the programme card on desktop and phone, or with one CLI call, and the plan file on `pm/<slug>` shows it with a change-log line
   Proof: 0173/B's live run on a test programme (screenshots desktop and phone), and `git show origin/pm/<slug>` after a CLI and a board change.
-- [ ] Past the until-time the effective preset is the then-preset everywhere it is read (`braid programme autonomy`, the card, `braid autonomy` of a PM-run braid, `accept --programme`), and the running board tells the PM once
+- [x] Past the until-time the effective preset is the then-preset everywhere it is read (`braid programme autonomy`, the card, `braid autonomy` of a PM-run braid, `accept --programme`), and the running board tells the PM once
   Proof: 0173/A's tests with a fixed clock; 0173/B's test of the board's message with an until-time just passed.
-- [ ] `braid accept --merge --programme` merges into `main` only while the programme's effective preset has `merge: all`, and refuses under `steady` and `careful`, naming the preset
+- [x] `braid accept --merge --programme` merges into `main` only while the programme's effective preset has `merge: all`, and refuses under `steady` and `careful`, naming the preset
   Proof: 0173/A's tests: free merges; steady, careful, a past until with `then: steady`, and a braid in no programme refuse.
-- [ ] The braid-pm and braid skills and `AGENTS.md` say who merges into `main` by the programme's preset, with no longer text than today
+- [x] The braid-pm and braid skills and `AGENTS.md` say who merges into `main` by the programme's preset, with no longer text than today
   Proof: 0173/C's diff; `wc -w` of the two skills before and after in its report.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: 0173/D's report.md lists each doc checked as updated or unchanged.
