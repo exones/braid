@@ -409,7 +409,7 @@ export function CodeChip({ code }: { code: string }) {
     <button type="button" title={`Copy ${code}`} onClick={copy} className="relative cursor-copy whitespace-nowrap rounded border-0 bg-slate-900 p-0 px-1.5 align-baseline font-mono text-[11.5px] font-semibold text-amber-200">
       {code}
       {state !== "idle" && (
-        <span role="status" className={`absolute -top-5 left-0 rounded px-1.5 py-px text-[11px] font-medium text-white shadow ${state === "copied" ? "bg-emerald-700" : "bg-red-700"}`}>
+        <span role="status" className={`absolute -top-5 left-0 rounded px-1.5 py-px text-[11px] font-medium whitespace-nowrap text-white shadow max-md:inset-0 max-md:flex max-md:min-w-max max-md:items-center max-md:justify-center ${state === "copied" ? "bg-emerald-700" : "bg-red-700"}`}>
           {state === "copied" ? "copied" : "copy failed"}
         </span>
       )}
