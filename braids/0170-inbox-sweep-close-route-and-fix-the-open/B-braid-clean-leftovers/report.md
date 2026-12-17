@@ -6,7 +6,7 @@ Of the 10 rows, 3 still held and are fixed here; 7 were already fixed on this br
 
 | Leftover | Result |
 | --- | --- |
-| 2026-12-13-v0sg | Fixed. A record with no folder whose `thread show` got no answer is kept ("T3 didn't answer for the thread, so the record is kept"), in a dry run and with `--yes`; before, `--yes` dropped it too. It is dropped only when T3 says it has no such thread. |
+| 2026-12-13-v0sg | Fixed. A record with no folder whose `thread show` got no answer (a failure, or output that can't be read) is kept ("T3 didn't answer for the thread, so the record is kept"), in a dry run and with `--yes`; before, `--yes` dropped it too. It is dropped only when T3 says it has no such thread (its "Thread … is no longer available" or "not found"), and the answer is kept across both passes of the command line's dry run. |
 | 2026-12-15-irv3 | Fixed, and worse than reported: `braid clean <id>` would have removed this braid's item worktree and branch while another braid's running child, recorded with that folder, worked in it. The item run now asks T3 about such a record, so it keeps what the whole run keeps. |
 | 2026-11-26-5y6e | Fixed. A research or sprinter record with no folder says why ("shares its parent's checkout, and T3 names no folder for it") instead of "no checkout". |
 | 2026-11-25-7uiu | Closed, already fixed: test "7uiu: a recorded worker child's item branch goes with its checkout" (test/clean-guards.test.ts). |
@@ -38,7 +38,8 @@ Needs the user: none
 ## Verified
 
 - v0sg, 5y6e, irv3 red on the old code: the 3 new tests (two in test/clean-guards.test.ts, one in test/clean-item.test.ts) failed before the change. v0sg: "would drop the record of 0001/A: review thread w1: T3 doesn't know the thread"; 5y6e: "research thread w3: no checkout"; irv3 (re-run with the source change reversed): "would remove 0001/A: worktree …0001-A and branch braid/0001/A-first".
-- The same pass after the change, with the clean, reviews and writing-reads tests, which include the named tests of the seven closed rows: `node --test test/clean-*.test.ts test/start-clean.test.ts test/reviews.test.ts test/writing-reads.test.ts`, 149 pass, 0 fail.
+- Review round 1 (two-pass dry run dropping the record, unreadable output counting as "no such thread"): the extended v0sg test failed on the reviewed code with "would drop the record of 0001/A: review thread w1: T3 doesn't know the thread", and passes now; it runs `pool: 2`, unreadable output and "command not found".
+- The same pass after the change, with the clean, reviews and writing-reads tests, which include the named tests of the seven closed rows: `node --test test/clean-*.test.ts test/start-clean.test.ts test/reviews.test.ts test/writing-reads.test.ts test/sprinters.test.ts`, 161 pass, 0 fail.
 - 4x01: `scrub` of `C:\Users\John Smithson\x` with prefix `C:\Users\John`, of `/home/John Smithson/x` with `/home/John`, and of a quoted spaced path each gave `<path>`, no part of the name.
 - T3's answer for an unknown thread: `t3.cmd thread show <unknown id> --json` gave "Thread … is no longer available. …", exit 1.
 - Gate `npm run verify` (the picker's suggestion, 109 of 160 test files, unchanged): exit 0, 1264 tests, 1264 pass, 0 fail, 0 skipped.
