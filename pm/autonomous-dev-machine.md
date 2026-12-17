@@ -89,7 +89,7 @@ rows:
   - P76 | 0174 | A braid's lane reads right: Done is Done | running
   - P77 | - | Spike: T3's new wake features against braid's own | backlog
   - P78 | 0176 | Codex's new default model and shared allowance | planned
-  - P79 | - | The real context size for Claude threads | backlog
+  - P79 | 0177 | Context size on the board | planned
   - P80 | - | Metrics: how many braids to run at once | backlog
 queue:
 ---
@@ -945,3 +945,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: the user chose plan ahead (when the line is empty, plan backlog rows; nothing starts until the user queues). Planning coordinators launched for P78 (mcp:efcbb7ff-f913-41c4-870b-0e69cdb39ee4) and P79 (mcp:c158e51a-50f9-45ff-88e1-e70445660e10), with the project-default autonomy and the short PM-run line (0173). P74 is planned after 0170 finishes (its triage overlaps); P77 after T3 0.1.17 is stable.
 - 2026-12-17: the user changed to full stop: once 0170, 0174 and the two planning coordinators already launched (P78, P79) finish, the PM plans and starts nothing more until the user queues or says so; the board's idle nudges get no new planning.
 - 2026-12-17: P78 · 0176 plan approved by the PM (fresh-acorn-ml4s): one story, tier M; checks Codex limits against Codex's own report, reads every window kind as its own (fixes Cursor monthly windows read as session), proposes the Codex pin in the report; BRAID.md unchanged. Stays Planned (full stop).
+- 2026-12-17: P79 narrowed and planned as 0177 (Context size on the board), approved by the PM (clever-zebra-s5ne): the hook premise didn't hold (Claude Code hooks give the window size, not used tokens; T3's usedTokens is already the real size the valve reads), so the story only shows context used/window on coordinator and PM cards, mockups first; the valve is unchanged. Stays Planned (full stop). A research child of 0177 was recorded on 0176 by a number clash; left as is.
