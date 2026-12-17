@@ -22,6 +22,19 @@
       "event": "opened",
       "at": "2026-12-17T17:12:43.791Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T17:13:54.069Z",
+      "by": "pm",
+      "text": "A. Approve the narrowed story 0177 (Context size on the board), mockups first. Push the branch and stay Planned: the programme is at a full stop by the user's word, and nothing starts until the user queues it. Leave the research record on 0176 as it is; note it in 0177's log.",
+      "reason": "approve the narrowed story, because the hook premise doesn't hold (hooks give no used tokens and T3 already has the real size) and showing the size on the cards is cheap and useful, instead of dropping P79 or building a hook path that adds nothing"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T17:13:54.071Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
