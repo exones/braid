@@ -1,0 +1,25 @@
+{
+  "code": "q-nlyf",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "plan",
+  "text": "Scout follow-up: add 4 backlog rows (T3 wake features spike, Codex model+allowance check, real context size from hooks, parallelism metrics)?",
+  "context": "Programme autonomous-dev-machine (braid's own development). The scout's rundown for 2026-12-14..17 found new tool features. The PM proposes four backlog rows; the user queues them.\nP77 spike (1-2 days): T3 0.1.17's notify-on-finish, wake-parent and fixed queued turns, against braid's own wake plumbing and the open wake ideas (jtxm, aof4, 2h9i, 075a, 2hlm), plus whether T3's delegate pacing and braid's pacing (0135) throttle twice. Output: a report saying what braid can drop or must keep. Starts when 0.1.17 is stable.\nP78 story (S): Codex's default is now GPT-6.3 Astra and ChatGPT and Codex share one allowance: check the Codex model pin and the limits panel; a BRAID.md model change stays the user's.\nP79 story (M): Claude Code hooks now get the model and the context window size: the board's size valve and the context-reset rule read the real size for Claude threads instead of an estimate.\nP80 story (M): Metrics: wall time per merged strand against braids running, and busywork per merged item (requests, messages, review rounds), so the PM's parallel limit has data.\nNot rows: the reviewer nit cap goes into the user's skill rewrite; deny rules were rejected; review rules read from the base branch stays proposal 1m84; MCP event subscriptions and /eval-builder trials wait for the spike and a later review-by-risk item.",
+  "options": [
+    "Add all four",
+    "Add some (say which)",
+    "None now"
+  ],
+  "words": "friendly bucket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-17T15:11:40.284Z",
+      "by": "pm"
+    }
+  ]
+}
