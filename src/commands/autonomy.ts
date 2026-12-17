@@ -5,6 +5,8 @@ import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDef
 import type { Brief } from "../braids/brief.js";
 import { loadKnownBraids } from "../braids/branches.js";
 import { SHIPPED_PRESETS } from "../braids/presets.js";
+import { effectiveAutonomy, effectiveText } from "../braids/plan.js";
+import { readPlansSync } from "../board/plans.js";
 import { normaliseId, UsageError } from "./usage-error.js";
 import { mainBranch } from "./start.js";
 
@@ -24,7 +26,19 @@ function list(root: string): string {
 const exceptionsOf = (brief: Brief): string => brief.sections.find((s) => s.title === "Autonomy")?.text ?? "";
 const normal = (text: string): string => text.replace(/\r\n?/g, "\n").trimEnd();
 
-export function autonomyCommand(root: string, args: readonly string[]): string {
+/**
+ * `Programme: pm/<slug> runs on free until …, then steady` (0173/A) for a braid that is a row of a running programme: the PM's preset,
+ * beside the braid's own, which it never overrides. Read from the newer of `pm/<slug>` and `origin/pm/<slug>`, as the board reads it.
+ */
+function programmeLine(root: string, number: string, now: Date): string[] {
+  const read = readPlansSync(root).find((p) => p.plan !== null && p.plan.state === "running" && p.plan.rows.some((r) => r.braid === number));
+  if (read === undefined || read.plan === null) {
+    return [];
+  }
+  return [`Programme: pm/${read.slug} runs on ${effectiveText(effectiveAutonomy(read.plan.autonomy, now, projectDefault(root) ?? DEFAULT_PRESET))}`];
+}
+
+export function autonomyCommand(root: string, args: readonly string[], now: Date = new Date()): string {
   if (args.length === 1 && args[0] === "--list") {
     return list(root);
   }
@@ -69,6 +83,7 @@ export function autonomyCommand(root: string, args: readonly string[]): string {
     ...(onBase || braid.source === null ? [] : [`Brief read from: ${braid.source.branch}`]),
     ...(ref === null ? [] : [`Base: ${ref}${onBase ? "" : ` (without ${number} yet: the brief's autonomy and ## Autonomy are not from it)`}`]),
     ...(differs ? [`Differs here: preset ${here.name}, with another name, text or ## Autonomy in this checkout or on the braid's branch; it counts once it is on ${ref}`] : []),
+    ...programmeLine(root, number, now),
     "",
     normal(source.text),
   ];

@@ -5,7 +5,7 @@
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
 import { GitError } from "./numbers.js";
 import { writeBranch, type BranchSpec, type WriteResult } from "./gitbranch.js";
-import { entryId, parsePlan, planPath, setQueue, type Plan, type QueueEntry } from "./plan.js";
+import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setQueue, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
 
 /** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
 export const BY_PM = " (by the PM)";
@@ -73,6 +73,55 @@ export function editQueue(root: string, slug: string, op: QueueOp): QueueWrite {
     throw new GitError(`pm/${slug}: the queue change was not made`);
   }
   return { ...result, plan, before };
+}
+
+export interface AutonomyWrite extends WriteResult {
+  /** The value before the change and after it; null: no `autonomy:` key. */
+  readonly before: PlanAutonomy | null;
+  readonly after: PlanAutonomy | null;
+}
+
+/**
+ * The commit of an autonomy change (0173/A), as `editQueue` writes the queue: on the plan as it is on the tip of `pm/<slug>` (made
+ * again on a moved tip, so a concurrent queue write is kept), changing the `autonomy:` line and adding one change-log line
+ * (`<day> autonomy: <old> → <new>, by <who>`). A value equal to the stored one writes nothing. `by` is `user` or `pm`; the PM's commit
+ * subject ends with `BY_PM`, as its queue changes do. Exported apart from the write so the board can use the same change.
+ */
+export function autonomyChange(slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): (text: string) => { readonly text: string | null; readonly message: string; readonly before: PlanAutonomy | null } {
+  const path = planPath(slug);
+  return (text) => {
+    const before = parsePlan(text, path).autonomy;
+    const shown = (a: PlanAutonomy | null): string => (a === null ? "none" : autonomyText(a));
+    if (shown(before) === shown(next)) {
+      return { text: null, message: "", before };
+    }
+    const entry = `autonomy: ${shown(before)} → ${shown(next)}, by ${by === "pm" ? "the PM" : "the user"}`;
+    const written = addChangeLog(setAutonomy(text, next), now.toISOString().slice(0, 10), entry);
+    parsePlan(written, path);
+    return { text: written, message: `docs(pm): ${slug} autonomy ${shown(next)}${by === "pm" ? BY_PM : ""}`, before };
+  };
+}
+
+/** Sets the programme's autonomy on `pm/<slug>` as one pushed commit (`autonomyChange`), leaving a worktree that has the branch checked out alone. */
+export function editAutonomy(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): AutonomyWrite {
+  const path = planPath(slug);
+  const change = autonomyChange(slug, next, by, now);
+  let before: PlanAutonomy | null = null;
+  const result = writeBranch(
+    root,
+    { ...planBranch(slug), what: `the autonomy of pm/${slug}`, noun: "autonomy change" },
+    (view) => {
+      const text = view.readMany([path])[0] ?? null;
+      if (text === null) {
+        throw new GitError(`pm/${slug} has no ${path}; nothing was changed`);
+      }
+      const out = change(text);
+      before = out.before;
+      return out.text === null ? { files: new Map(), message: "" } : { files: new Map([[path, out.text]]), message: out.message };
+    },
+    { checkedOut: "remote" },
+  );
+  return { ...result, before, after: next };
 }
 
 /** The line moved to put `entry` at place `at` (1-based; past the end or undefined: last). */

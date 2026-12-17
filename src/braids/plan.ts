@@ -3,7 +3,7 @@
 // people and is never read. Every error names its line, so `braid check --plan` and the board's "plan unreadable"
 // point at what to fix.
 import { FormatError, parseFrontMatter, type FrontValue } from "./frontmatter.js";
-import { statusWord } from "./brief.js";
+import { PRESET_NAME, statusWord } from "./brief.js";
 
 export const PLAN_STATES = ["running", "held", "done", "stopped"] as const;
 export type PlanState = (typeof PLAN_STATES)[number];
@@ -60,9 +60,86 @@ export interface Plan {
   readonly rows: readonly PlanRow[];
   /** The line (0162/B): the braids the runner starts, in order; empty without `queue:`. */
   readonly queue: readonly QueueEntry[];
+  /** The programme's autonomy (0173/A): what the PM decides itself; null without `autonomy:` (the project default). */
+  readonly autonomy: PlanAutonomy | null;
 }
 
-const KEYS = new Set(["programme", "title", "goal", "thread", "limit", "state", "hold", "next", "digest", "rows", "queue"]);
+/** `autonomy: <preset> [until <ISO time with offset> [then <preset>]]` (0173/A): one line, so one write changes one line. */
+export interface PlanAutonomy {
+  readonly preset: string;
+  /** The time it ends, as written (an ISO time with its offset); null: no end. */
+  readonly until: string | null;
+  /** The preset after `until`; null: the project default. Only with `until`. */
+  readonly then: string | null;
+}
+
+const KEYS = new Set(["programme", "title", "goal", "thread", "limit", "state", "hold", "next", "digest", "rows", "queue", "autonomy"]);
+/** An ISO time with a date, a time and an offset (`Z` or `+01:00`), so it means one moment wherever it is read. */
+const ISO_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** The `autonomy:` value read, or the reason it can't be (syntax only: whether the presets exist is `braid check --plan`'s to say). */
+export function parseAutonomy(value: string): PlanAutonomy | string {
+  const shape = `autonomy is "<preset> [until <ISO time with offset> [then <preset>]]"; got: ${value}`;
+  const m = /^(\S+)(?:\s+until\s+(\S+)(?:\s+then\s+(\S+))?)?$/.exec(value.trim());
+  if (m === null) {
+    return /^\S+\s+then\s/.test(value.trim()) ? `autonomy: then goes only after until (<preset> until <time> then <preset>); got: ${value}` : shape;
+  }
+  const [, preset = "", until, then] = m;
+  for (const name of [preset, ...(then === undefined ? [] : [then])]) {
+    if (!PRESET_NAME.test(name)) {
+      return `autonomy: ${name} is no preset name (lowercase letters and digits joined by -); ${shape}`;
+    }
+  }
+  if (until !== undefined && (!ISO_OFFSET.test(until) || Number.isNaN(Date.parse(until)))) {
+    return `autonomy: until is an ISO time with its offset, like 2026-12-19T18:00:00+01:00; got: ${until}`;
+  }
+  return { preset, until: until ?? null, then: then ?? null };
+}
+
+/** The value as the plan writes it. */
+export const autonomyText = (a: PlanAutonomy): string => `${a.preset}${a.until === null ? "" : ` until ${a.until}${a.then === null ? "" : ` then ${a.then}`}`}`;
+
+/** The presets a plan's `autonomy:` names, for `braid check --plan` to check against the available ones. */
+export const autonomyPresets = (a: PlanAutonomy | null): string[] => (a === null ? [] : [a.preset, ...(a.then === null ? [] : [a.then])]);
+
+/** The programme's preset at a moment (0173/A): computed when read, never written at the until-time. */
+export interface EffectiveAutonomy {
+  /** The preset in force now. */
+  readonly name: string;
+  /** `plan`: the set preset; `then`: the then-preset after the until-time; `default`: the project default (no value, or past an until-time with no then). */
+  readonly from: "plan" | "then" | "default";
+  /** When it changes (the until-time still to come), else null. */
+  readonly changesAt: string | null;
+  /** What it changes to then; null when it doesn't change. */
+  readonly next: string | null;
+  /** The until-time that passed, when one did. */
+  readonly passed: string | null;
+}
+
+/** The one function for a programme's preset at `now`: the set preset until its until-time, then the then-preset or `fallback` (the project default). */
+export function effectiveAutonomy(a: PlanAutonomy | null, now: Date, fallback: string): EffectiveAutonomy {
+  if (a === null) {
+    return { name: fallback, from: "default", changesAt: null, next: null, passed: null };
+  }
+  if (a.until === null) {
+    return { name: a.preset, from: "plan", changesAt: null, next: null, passed: null };
+  }
+  if (now.getTime() < Date.parse(a.until)) {
+    return { name: a.preset, from: "plan", changesAt: a.until, next: a.then ?? fallback, passed: null };
+  }
+  return a.then === null ? { name: fallback, from: "default", changesAt: null, next: null, passed: a.until } : { name: a.then, from: "then", changesAt: null, next: null, passed: a.until };
+}
+
+/** One line on the effective preset: `free until 2026-12-19T18:00:00+01:00, then steady`, `steady (the project default)`, `steady since 2026-… (then)`. */
+export function effectiveText(e: EffectiveAutonomy): string {
+  if (e.changesAt !== null) {
+    return `${e.name} until ${e.changesAt}, then ${e.next ?? ""}`;
+  }
+  if (e.passed !== null) {
+    return `${e.name} since ${e.passed} (${e.from === "then" ? "the then-preset" : "the project default"})`;
+  }
+  return e.from === "default" ? `${e.name} (the project default)` : e.name;
+}
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Parses a plan file's text; throws FormatError naming the line of the first problem. */
@@ -153,7 +230,12 @@ export function parsePlan(text: string, file: string): Plan {
     }
   }
   const queue = parseQueue(fm.fields.get("queue"), fm.lines.get("queue") ?? 1, text, file, rows);
-  return { programme, title: required("title"), goal: required("goal"), thread: scalar("thread"), limit: limitText === null ? null : Number(limitText), state: state as PlanState, hold, next: scalar("next"), digest: scalar("digest"), rows, queue };
+  const autonomyValue = scalar("autonomy");
+  const autonomy = autonomyValue === null ? null : parseAutonomy(autonomyValue);
+  if (typeof autonomy === "string") {
+    throw new FormatError(file, `${at("autonomy")}: ${autonomy}`);
+  }
+  return { programme, title: required("title"), goal: required("goal"), thread: scalar("thread"), limit: limitText === null ? null : Number(limitText), state: state as PlanState, hold, next: scalar("next"), digest: scalar("digest"), rows, queue, autonomy };
 }
 
 /**
@@ -253,6 +335,57 @@ export function setQueue(text: string, queue: readonly QueueEntry[]): string {
     }
     all.splice(at, stop - at, ...block);
   }
+  return bom + all.join(eol);
+}
+
+/** The plan's lines (no BOM), its line ending, its BOM and the index of the front matter's closing `---`. */
+function planLines(text: string): { all: string[]; eol: string; bom: string; end: number } {
+  const eol = /\r\n/.test(text) ? "\r\n" : "\n";
+  const bom = text.charCodeAt(0) === 0xfeff ? text.slice(0, 1) : "";
+  const all = text.slice(bom.length).split(/\r?\n/);
+  const end = all.indexOf("---", 1);
+  if (all[0] !== "---" || end === -1) {
+    throw new FormatError(planPath("?"), "the front matter is not between --- lines");
+  }
+  return { all, eol, bom, end };
+}
+
+/**
+ * The plan file's text with its `autonomy:` line set to `a` (0173/A), or removed when `a` is null: only that line changes, or it is
+ * added as the last line of the front matter. Every other line, and the file's line endings, stay as they were.
+ */
+export function setAutonomy(text: string, a: PlanAutonomy | null): string {
+  const { all, eol, bom, end } = planLines(text);
+  const at = all.findIndex((l, i) => i > 0 && i < end && /^autonomy:/.test(l));
+  const line = a === null ? [] : [`autonomy: ${autonomyText(a)}`];
+  if (at === -1) {
+    all.splice(end, 0, ...line);
+  } else {
+    all.splice(at, 1, ...line);
+  }
+  return bom + all.join(eol);
+}
+
+/** The plan file's text with `- <day>: <entry>` added as the last item of its `## Change log` section; the section is added at the end when it has none. */
+export function addChangeLog(text: string, day: string, entry: string): string {
+  const { all, eol, bom, end } = planLines(text);
+  const item = `- ${day}: ${entry}`;
+  const head = all.findIndex((l, i) => i > end && /^##\s+Change log\s*$/i.test(l));
+  if (head === -1) {
+    let last = all.length;
+    while (last > end + 1 && (all[last - 1] ?? "").trim() === "") {
+      last--;
+    }
+    all.splice(last, all.length - last, "", "## Change log", "", item, "");
+    return bom + all.join(eol);
+  }
+  let stop = all.findIndex((l, i) => i > head && /^#{1,2}\s/.test(l));
+  stop = stop === -1 ? all.length : stop;
+  let after = stop;
+  while (after > head + 1 && (all[after - 1] ?? "").trim() === "") {
+    after--;
+  }
+  all.splice(after, 0, item);
   return bom + all.join(eol);
 }
 

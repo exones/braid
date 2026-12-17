@@ -5,15 +5,25 @@ import type { BoardData } from "../board/model.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { REQUESTS } from "../braids/requests.js";
 import { readPlansSync } from "../board/plans.js";
+import { availablePresets, DEFAULT_PRESET, projectDefault } from "../braids/autonomy.js";
+import { autonomyText, effectiveAutonomy, effectiveText, type PlanAutonomy } from "../braids/plan.js";
+import { behindNote, editAutonomy, planBranch } from "../braids/planqueue.js";
+import { markNoChange } from "../trace/nochange.js";
+import { etaAt } from "./requests.js";
 import { UsageError } from "./usage-error.js";
 import { parse, str } from "./args.js";
 
-const USAGE = "usage: braid programme close <slug> [--by user|pm] [--thread <id>]  (records that the programme is closed: who and when, on the request record; answers the PM's open close question when there is one)";
+const USAGE =
+  "usage: braid programme close <slug> [--by user|pm] [--thread <id>]  (records that the programme is closed: who and when, on the request record; answers the PM's open close question when there is one)\n" +
+  "   or: braid programme autonomy <slug> [<preset>|none [--until <iso|16:30|2h> [--then <preset>]] [--by user|pm]]  (prints, or sets with one commit on pm/<slug>, the programme's autonomy)";
 
-/** `braid programme close <slug>`. */
+/** `braid programme close <slug>` and `braid programme autonomy <slug> …`. */
 export function programmeCommand(root: string, args: readonly string[], now: Date = new Date()): string {
-  const { positionals, values } = parse("braid programme", args, { by: { type: "string" }, thread: { type: "string" } });
-  if (positionals[0] !== "close" || positionals.length !== 2) {
+  const { positionals, values } = parse("braid programme", args, { by: { type: "string" }, thread: { type: "string" }, until: { type: "string" }, then: { type: "string" } });
+  if (positionals[0] === "autonomy") {
+    return autonomyCommand(root, positionals.slice(1), values, now);
+  }
+  if (positionals[0] !== "close" || positionals.length !== 2 || values["until"] !== undefined || values["then"] !== undefined) {
     throw new UsageError(USAGE);
   }
   const slug = (positionals[1] ?? "").replace(/^pm\//, "");
@@ -31,6 +41,85 @@ export function programmeCommand(root: string, args: readonly string[], now: Dat
     return `${slug} closed by ${by} at ${now.toISOString()} (${closed.opened ? "recorded" : "answered the PM's close question"} ${closed.code})
 ${closed.warning === null ? "" : `warning: ${closed.warning}
 `}`;
+  } catch (e) {
+    throw new UsageError(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** `2026-12-19T18:00:00+01:00`: the moment in this machine's time zone, with its offset, as the plan writes an until-time. */
+export function isoWithOffset(at: Date): string {
+  const off = -at.getTimezoneOffset();
+  const local = new Date(at.getTime() + off * 60_000).toISOString().slice(0, 19);
+  const abs = Math.abs(off);
+  return `${local}${off >= 0 ? "+" : "-"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+}
+
+/** The preset a programme falls back on: BRAID.md's `autonomy`, else the built-in default. */
+export const programmeDefault = (root: string): string => projectDefault(root) ?? DEFAULT_PRESET;
+
+/** The lines `braid programme autonomy <slug>` prints: the stored value, the preset now and when it changes. */
+export function autonomyLines(slug: string, a: PlanAutonomy | null, now: Date, fallback: string): string {
+  const e = effectiveAutonomy(a, now, fallback);
+  return `pm/${slug} autonomy: ${a === null ? `none (the project default, ${fallback})` : autonomyText(a)}\nNow: ${effectiveText(e)}\n`;
+}
+
+function autonomyCommand(root: string, positionals: readonly string[], values: ReturnType<typeof parse>["values"], now: Date): string {
+  const [given, preset, ...extra] = positionals;
+  if (given === undefined || extra.length > 0) {
+    throw new UsageError(USAGE);
+  }
+  const slug = given.replace(/^pm\//, "");
+  const until = str(values, "until");
+  const then = str(values, "then");
+  const by = str(values, "by") ?? "user";
+  if (by !== "user" && by !== "pm") {
+    throw new UsageError(`--by is user or pm; got: ${by}`);
+  }
+  // The plan as origin has it now: a change the board or another checkout made is read, not overwritten.
+  fetchBranch(root, planBranch(slug));
+  const read = readPlansSync(root).find((p) => p.slug === slug);
+  if (read === undefined || read.plan === null) {
+    throw new UsageError(read === undefined ? `no programme ${slug}: no pm/${slug} branch with a plan; nothing changed` : `pm/${slug}: the plan can't be read (${read.error ?? ""}); nothing changed`);
+  }
+  const fallback = programmeDefault(root);
+  if (preset === undefined) {
+    if (until !== undefined || then !== undefined || values["by"] !== undefined) {
+      throw new UsageError(`--until, --then and --by go with a preset: braid programme autonomy ${slug} <preset> [--until <time> [--then <preset>]]`);
+    }
+    return autonomyLines(slug, read.plan.autonomy, now, fallback);
+  }
+  if (then !== undefined && until === undefined) {
+    throw new UsageError("--then goes with --until: the then-preset starts at the until-time; nothing changed");
+  }
+  let next: PlanAutonomy | null = null;
+  if (preset === "none") {
+    if (until !== undefined) {
+      throw new UsageError("none removes the programme's autonomy (the project default runs); it takes no --until or --then; nothing changed");
+    }
+  } else {
+    const available = availablePresets(root);
+    for (const name of [preset, ...(then === undefined ? [] : [then])]) {
+      if (!available.has(name)) {
+        throw new UsageError(`autonomy preset ${name} does not exist; available: ${[...available.keys()].join(", ")}; nothing changed`);
+      }
+    }
+    let at: string | null = null;
+    if (until !== undefined) {
+      const iso = etaAt(until, now);
+      if (iso === null) {
+        throw new UsageError(`--until is a time still to come: an ISO time (2026-12-19T18:00+01:00), a time today or tomorrow (16:30) or a duration (2h, 1d); got: ${until}; nothing changed`);
+      }
+      at = isoWithOffset(new Date(iso));
+    }
+    next = { preset, until: at, then: then ?? null };
+  }
+  try {
+    const w = editAutonomy(root, slug, next, by, now);
+    if (w.commit === null) {
+      markNoChange();
+      return `pm/${slug} autonomy is already ${next === null ? "none" : autonomyText(next)}; nothing changed\n${autonomyLines(slug, next, now, fallback)}`;
+    }
+    return `pm/${slug} autonomy: ${w.before === null ? "none" : autonomyText(w.before)} → ${next === null ? "none" : autonomyText(next)}, by ${by === "pm" ? "the PM" : "the user"} (${w.commit.slice(0, 7)})\nNow: ${effectiveText(effectiveAutonomy(next, now, fallback))}\n${behindNote(w, slug)}`;
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e));
   }
