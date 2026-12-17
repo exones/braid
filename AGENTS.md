@@ -17,7 +17,7 @@ braid is a TypeScript/Node.js CLI; see [README](README.md). This file lists the 
 ## Hard limits
 
 - Don't publish packages, create releases or tags, deploy, or change repository settings unless the user asks for it.
-- Agents merge only on the user's explicit request, or as the braid's [autonomy preset](docs/autonomy.md) allows (the `braid` skill). Here that is a strand into its braid branch (`braid/<number>-<slug>`); everything into `main` stays the user's merge or their explicit request. See [the workflow](.agents/skills/braid/references/workflow.md).
+- Agents merge only on the user's explicit request, or as the braid's [autonomy preset](docs/autonomy.md) allows (the `braid` skill). Here that is a strand into its braid branch (`braid/<number>-<slug>`); everything into `main` stays the user's merge or their explicit request. A programme's autonomy while it has `merge: all` (`free`, set with `braid programme autonomy`) is the user's recorded, time-bound request for its PM to have stories and final PRs merged into `main` after a passed live check and green CI (`braid accept --merge --programme`). See [the workflow](.agents/skills/braid/references/workflow.md).
 - Changes to `.agents/skills/`, `AGENTS.md`, `CLAUDE.md` or `BRAID.md` are made only when the user asks, and the user merges them.
 - One writer per checkout. Don't reset, clean, switch branches or commit in a checkout that the user or another agent is working in, and leave changes you didn't make alone.
 - No secrets in chat, files, commits or logs. Get credentials only through the host's secret mechanism.
