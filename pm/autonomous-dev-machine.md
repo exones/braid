@@ -912,3 +912,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: 0173 coordinator reset its context (hand-off a2bdf7c8), fresh session sent. 0173/B mockups ready (8558f526); gentle-pickle-tren forwarded to the user with PM recommendation A.
 - 2026-12-17: the user answered gentle-pickle-tren A (0173/B design approved with the worker's three proposals; Last change line reworded while building).
 - 2026-12-17: everix 0071 coordinator: braid accept refused twice, 'T3 didn't answer within 60 s' (accept's whole T3 read is capped at 60 s, no retry; t3 thread list alone took ~12 s here). Told it: no flag, retry when T3 is quicker, never go around accept. Leftover 2026-12-17-5mj0 -> P74.
+- 2026-12-17: the user answered early-magnet-3gb5 B: no fast-lane fix for braid accept's T3 read cap; 2026-12-17-5mj0 stays on P74 and coordinators retry when T3 is quicker.
