@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-17T09:06:25.995Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-17T09:12:17.696Z",
+      "by": "user",
+      "text": "A, with point 2 changed by the user: 'For the braid on setting it's another story I guess because braid can have its own autonomy by default it's steady and it asks PM when the braid is run under PM. You can plan and queue it and the rest I agree.' So two layers: a braid's own autonomy (its brief, default from BRAID.md, steady) stays what its coordinator decides itself versus asks the PM; the programme's autonomy is what the PM decides itself versus brings to the user, including merges into main (point 3). Points 1, 3, 4 as recommended; plan P75 now and queue it."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-17T09:12:17.700Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
