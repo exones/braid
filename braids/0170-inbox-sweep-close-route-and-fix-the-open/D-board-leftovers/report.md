@@ -21,8 +21,9 @@ The commit of the last three is the one that adds this report: `git log --grep a
 - **Stub (a6up).** A braid with a place in the line that is shown in Working, Needs you or Held has a one-line stub at that place in Queued. It opens the braid's card and isn't counted in the lane's count.
 - **Queue on a Held card (cimn).** Releases the braid's hold and puts it at the end of its programme's line, or leaves it at the place it holds. Dragging a Held card into Queued does the same at the drop place. A braid in no programme has no Queue.
 - **To backlog on a Held card (x4vc).** Releases the hold, takes the braid out of the line and sets it to Backlog, started or not. Its threads are told not to resume. Dragging a Held card to Not started does the same. `braid backlog <n>` accepts a held braid too; a started braid that isn't held is still refused.
-- **Refused without changing anything:** a braid that Hold all also holds, To backlog on a braid also paused for a usage limit, and a braid with only a plan hold. Cards paused for a limit get neither button.
-- **Phone.** Card action buttons show an icon only: Queue, To backlog, Drop, Go, Unqueue, Hold, and also Back to the queue, Undo drop and Plan it. Each has an `aria-label`, a tooltip and a long-press hint. From `md` up the words are as before. Go and Hold were already icons on desktop. The header's Hold all and Go all keep their words.
+- **Refused without changing anything:** a braid that Hold all also holds, To backlog on a braid also paused for a usage limit, and a braid that its programme's plan holds, alone or besides its own hold. Cards paused for a limit get neither button.
+- **Phone.** Card action buttons show an icon only: Queue, To backlog, Drop, Go, Unqueue, Hold, and also Back to the queue, Undo drop and Plan it. Each has an `aria-label`, a tooltip and a long-press hint; so do Resume now and a disabled Plan it. From `md` up the words are as before. Go and Hold were already icons on desktop. The header's Hold all and Go all keep their words.
+- **After review:** `braid backlog --thread=<id>` works on a held braid like `--thread <id>`; a braid its plan also holds is refused and gets no Held buttons; a To backlog by `braid backlog` names nobody in the thread texts; a To backlog that fails after the backlog is recorded says what was done and what failed.
 - **One change from the approved mockups:** the icon-only phone buttons, asked for with the approval.
 - To try the board in the demo, braid 0013 is now in the demo's working-product line at place 1.
 
@@ -49,9 +50,9 @@ Needs the user: none
 
 ## Verified
 
-- Gate: `npm run verify -- -Tests <86 files>`: docs gate, typecheck and build passed; 1033 tests, 1032 pass, 1 fail (the one under Open), 0 skipped, 516 s; exit 1 because of that test. The picker suggested every test because `src/cli.ts` and `web/src` files changed; the run takes the files that name a changed module or `backlog`, all board tests among them, and the CLI, edit, lifecycle, programmes and startup tests. The rest is left to CI.
+- Gate: `npm run verify -- -Tests <86 files>`, after the review fixes: docs gate, typecheck and build passed; 1037 tests, 1036 pass, 1 fail (the one under Open), 0 skipped, 877 s; exit 1 because of that test. The picker suggested every test because `src/cli.ts` and `web/src` files changed; the run takes the files that name a changed module or `backlog`, all board tests among them, and the CLI, edit, lifecycle, programmes and startup tests. The rest is left to CI.
 - The one failure is not from this branch: `node --test --test-name-pattern="usage errors exit 1" test/braids.test.ts` on a clean worktree of 3702ae34 gives 0 pass, 1 fail with the same output.
-- Held Queue, To backlog and `braid backlog` on a held braid, with the refusals: the five tests marked (0170/D) in `test/board-line.test.ts`, in the gate run.
+- Held Queue, To backlog and `braid backlog` on a held braid, with the refusals: the tests marked (0170/D) in `test/board-line.test.ts`, in the gate run; they include both `--thread` forms, the plan hold over an own hold, the partial failure and the texts' wording.
 - Buttons per card, phone icon-only classes and accessible labels, stubs, drop places and long press: `test/board-held-ui.test.ts` (6 tests), in the gate run.
 - Queue wake and hold line: the tests marked (0170/D) in `test/queue-take-wake.test.ts` pass; with `src/board/queuewake.ts` and `src/board/pause.ts` as on 3702ae34 both fail (8 pass, 2 fail).
 - Desktop, demo board: `run/desktop-board.png`, `run/desktop-queued-lane.png`, `run/desktop-held-lane.png`.
@@ -65,5 +66,6 @@ Needs the user: none
 - assumed: CI passes the test under Open, since its checkout has no other braid branches to read 0009 from.
 - assumed: the new buttons work against real T3 threads and a real `braid-requests` remote; they were tested with stand-ins only.
 - assumed: long press works on a real phone; it was run in headless Edge's touch emulation.
+- assumed: the long-press hints on Resume now and a disabled Plan it work; they use the same `Hinted` wrapper and were not run in a browser.
 - assumed: dragging a Held card works in a browser; the drop places are tested, the drag itself was not run.
 - assumed: the copy badge's old overlap was the one the leftover describes; it was not reproduced before the fix.

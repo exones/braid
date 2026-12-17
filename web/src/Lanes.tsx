@@ -54,7 +54,9 @@ export async function move(verb: string, name: string, body: { readonly project:
     refresh();
     return true;
   } catch (e) {
-    toast(`${verb}: ${e instanceof Error ? e.message : String(e)}. The card is back where it was.`, true);
+    const why = e instanceof Error ? e.message : String(e);
+    // A move that got part of the way says so itself (0170/D): don't add that nothing moved.
+    toast(why.includes("is recorded as Backlog") ? `${verb}: ${why}` : `${verb}: ${why}. The card is back where it was.`, true);
     return false;
   }
 }
@@ -159,7 +161,7 @@ function DropButton({ project, id, title }: { project: string; id: string; title
  */
 export function heldMoves(braid: TaggedCard): { readonly queue: boolean; readonly backlog: boolean } {
   const p = braid.pause;
-  if (braid.lane !== "Held" || p?.hold === undefined || p.hold.holding.fromPlan || p.record.heldAll !== undefined) {
+  if (braid.lane !== "Held" || p?.hold === undefined || p.hold.holding.fromPlan || p.planStays === true || p.record.heldAll !== undefined) {
     return { queue: false, backlog: false };
   }
   return { queue: braid.programme !== null && braid.status !== "Backlog", backlog: p.record.limit === undefined };

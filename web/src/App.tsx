@@ -769,18 +769,14 @@ function StartButton({ id, start, onLaunched, label = "Start" }: { id: string; s
     return (
       <span className="inline-flex items-center gap-1.5">
         {launched !== null && <small className="text-[11px] text-green-700">Coordinator started</small>}
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>
-            <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
-              <button type="button" disabled aria-label={label} className={`${BUTTON} ${label === "Start" ? "" : WORDS} cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400`}>
-                {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <Face label={label} icon={<PlanIcon />} />}
-              </button>
-            </span>
-          </Tooltip.Trigger>
-          <Tooltip.Portal>
-            <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{label}: {reason}</Tooltip.Content>
-          </Tooltip.Portal>
-        </Tooltip.Root>
+        {/* A disabled button takes no pointer events: the span does, so a long press says why (0170/D). */}
+        <Hinted tip={`${label}: ${reason}`}>
+          <span className="inline-flex" tabIndex={0} aria-label={`${label}: ${reason}`}>
+            <button type="button" disabled aria-label={label} className={`${BUTTON} ${label === "Start" ? "" : WORDS} pointer-events-none border-slate-200 bg-slate-100 text-slate-400`}>
+              {label === "Start" ? <><StartIcon /> <Label>{label}</Label></> : <Face label={label} icon={<PlanIcon />} />}
+            </button>
+          </span>
+        </Hinted>
       </span>
     );
   }
@@ -849,18 +845,13 @@ function ResumeButton({ tip, retry, title, sub, rows, foot, confirm, body }: { t
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); }}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <Dialog.Trigger asChild>
-            <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${BUTTON} cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700`}>
-              {retry ? <RetryIcon /> : <StartIcon />}
-            </button>
-          </Dialog.Trigger>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Content sideOffset={4} className="z-[60] rounded bg-slate-800 px-2 py-1 text-xs text-white">{tip}</Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
+      <Hinted tip={tip}>
+        <Dialog.Trigger asChild>
+          <button type="button" aria-label={tip} onClick={(e) => e.stopPropagation()} className={`${BUTTON} cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700`}>
+            {retry ? <RetryIcon /> : <StartIcon />}
+          </button>
+        </Dialog.Trigger>
+      </Hinted>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40" />
         <Dialog.Content onClick={(e) => e.stopPropagation()} className="fixed left-1/2 top-1/2 z-50 w-[460px] max-w-[92vw] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-xl">

@@ -54,7 +54,7 @@ test("a Held card has Queue and To backlog, unless the hold can't be lifted from
   assert.deepEqual(app.heldMoves(card()), { queue: true, backlog: true });
   assert.deepEqual(app.heldMoves(card({ programme: null })), { queue: false, backlog: true }, "no programme: no line");
   assert.deepEqual(app.heldMoves(card({ pause: pause({ limit: {} }) })), { queue: true, backlog: false }, "a limit pause waits under the hold");
-  for (const none of [card({ pause: pause({ heldAll: {} }) }), card({ pause: pause({}, true) }), card({ lane: "Waiting" }), card({ pause: { ...pause(), hold: undefined } })]) {
+  for (const none of [card({ pause: pause({ heldAll: {} }) }), card({ pause: pause({}, true) }), card({ pause: { ...pause(), planStays: true } }), card({ lane: "Waiting" }), card({ pause: { ...pause(), hold: undefined } })]) {
     assert.deepEqual(app.heldMoves(none), { queue: false, backlog: false });
   }
   const html = wrap(h(app.MoveButtons, { braid: card() }));

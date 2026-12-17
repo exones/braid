@@ -175,6 +175,8 @@ export interface PauseView {
   readonly record: Pause;
   /** A deliberate hold's parts; absent for a limit pause. */
   readonly hold?: HoldView;
+  /** A programme plan's older hold would still hold the braid once this hold is lifted (0170/D). */
+  readonly planStays?: true;
 }
 
 /**

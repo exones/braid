@@ -4,7 +4,7 @@
 // with no braid yet is a card of its own; the board's order writes a braid waiting outside the line into the line.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git, load, world } from "./support/done-fixtures.ts";
 
@@ -397,3 +397,50 @@ test("a braid Hold all also holds, or paused for a limit under the hold, is not 
   assert.deepEqual([p.commits(), heldNow(p), statusOfBraid(p, "0001"), p.sends.length], [before, ["0001"], "Working", 0]);
 });
 
+
+test("`braid backlog` of a held braid takes `--thread=<id>` as it takes `--thread <id>`, started or not (0170/D)", async () => {
+  for (const [id, args] of [["0003", ["3", "--thread=abcdef0123456789"]], ["0004", ["4", "--thread=abcdef0123456789"]], ["0003", ["3", "--thread", "abcdef0123456789"]]] as const) {
+    const p = programme();
+    Q.queueCommand(p.w.root, [id], p.opts);
+    hold(p.w.root, id);
+    const out = await HeldMoves.backlogAny(p.w.root, [...args], { t3: p.run, gh: p.w.opts.gh });
+    assert.match(out.stdout, new RegExp(`^${id} is in the backlog: its hold is released`));
+    assert.deepEqual([p.queueOf(), heldNow(p), statusOfBraid(p, id)], [[], [], "Backlog"]);
+    assert.equal(Life.lastMove(Life.loadLifecycle(p.w.root).get(id)).thread, "abcdef0123456789");
+  }
+});
+
+test("a braid with its own hold that its programme's plan also holds is not moved off the hold: nothing changes (0170/D)", async () => {
+  const p = programme();
+  hold(p.w.root, "0001");
+  const pm = join(dirname(p.w.root), "pm-demo");
+  put(pm, "pm/demo.md", PLAN.replace("state: running", "state: running\nhold: 2026-12-16T11:00:00Z freeze"));
+  git(pm, "add", "-A");
+  git(pm, "commit", "-q", "-m", "docs(pm): demo held");
+  git(pm, "push", "-q");
+  const before = p.commits();
+  const why = /0001 is also held by its programme.s plan; release it with the programme.s Go; nothing changed/;
+  await assert.rejects(heldAct(p, "queue", { id: "0001" }), why);
+  await assert.rejects(heldAct(p, "backlog", { id: "0001" }), why);
+  await assert.rejects(HeldMoves.backlogAny(p.w.root, ["1"], { t3: p.run, gh: p.w.opts.gh }), why);
+  assert.deepEqual([p.commits(), statusOfBraid(p, "0001"), p.sends.length], [before, "Working", 0]);
+});
+
+test("To backlog that can't finish after the backlog is recorded says what was done and what failed (0170/D)", async () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  hold(p.w.root, "0004");
+  // The programme's line can't be written: the remote takes the backlog event and refuses the plan's branch.
+  put(p.w.remote, "hooks/pre-receive", "#!/bin/sh\nwhile read old new ref; do case \"$ref\" in refs/heads/pm/*) exit 1;; esac; done\n");
+  chmodSync(join(p.w.remote, "hooks/pre-receive"), 0o755);
+  await assert.rejects(heldAct(p, "backlog", { id: "0004" }), /^\w*Error: 0004 is recorded as Backlog, but it could not be taken out of the line, and it is still held: .*Do To backlog again to finish\./);
+  assert.deepEqual([heldNow(p), statusOfBraid(p, "0004")], [["0004"], "Backlog"]);
+});
+
+test("a To backlog run by `braid backlog` names nobody in its texts; the board's names the user (0170/D)", async () => {
+  const p = programme();
+  hold(p.w.root, "0004");
+  await HeldMoves.backlogFromHeld(p.w.root, "0004", null, null, { t3: p.run, snapshot: snapshot(), data: await boardData(), gh: p.w.opts.gh });
+  assert.match(textTo(p, "co-0004"), /^Backlog: braid 0004's hold is released and the braid went to the backlog\. Don't resume/);
+  assert.match(textTo(p, PM), /^Backlog: braid 0004 went from the hold to the backlog/);
+});

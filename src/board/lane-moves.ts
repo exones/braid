@@ -97,7 +97,7 @@ export function laneMoveActions(root: string, src: Sources = {}, held?: HeldSeam
         if (b["release"] !== true || held === undefined || liftable(root, id, "To backlog", true) === null) {
           return said(backlogCommand(root, [id], src));
         }
-        const text = await backlogFromHeld(root, id, null, { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh });
+        const text = await backlogFromHeld(root, id, null, "user", { t3: held.t3, snapshot: held.snapshot(), data, gh: src.gh });
         return { ok: true as const, text, note: "" };
       });
     },

@@ -126,14 +126,17 @@ export function goText(t: Pick<PauseTarget, "kind" | "item">, braid: string, who
   return t.kind === "coordinator" ? `${head} Go on where you left off.` : `${head} Continue ${t.item} from your checkpoint.`;
 }
 
+/** Who sent it to the backlog, when that is known: `braid backlog` is run by a user or an agent (0170/D). */
+const backlogHead = (who: "user" | null): string => (who === null ? "Backlog:" : `Backlog from ${fromWho(who)}:`);
+
 /** The text of a hold lifted by moving the braid to the backlog (0170/D): not a Go, since nothing resumes. */
-export function backlogText(braid: string, who: string | undefined): string {
-  return `Backlog from ${fromWho(who)}: braid ${braid}'s hold is released and the braid went to the backlog. Don't resume its work: start, launch and merge nothing for it, and end your turn.`;
+export function backlogText(braid: string, who: "user" | null): string {
+  return `${backlogHead(who)} braid ${braid}'s hold is released and the braid went to the backlog. Don't resume its work: start, launch and merge nothing for it, and end your turn.`;
 }
 
 /** The PM's text for a held braid sent to the backlog. */
-export function pmBacklogText(braids: readonly string[], who: string | undefined): string {
-  return `Backlog from ${fromWho(who)}: braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")} went from the hold to the backlog and ${braids.length === 1 ? "is" : "are"} out of the line. Don't start ${braids.length === 1 ? "it" : "them"}. No reply is needed.`;
+export function pmBacklogText(braids: readonly string[], who: "user" | null): string {
+  return `${backlogHead(who)} braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")} went from the hold to the backlog and ${braids.length === 1 ? "is" : "are"} out of the line. Don't start ${braids.length === 1 ? "it" : "them"}. No reply is needed.`;
 }
 
 /** A braid's place in its programme's line after a Go (0171, `placeForGo`): `place` null when the Go could not put it back. */
