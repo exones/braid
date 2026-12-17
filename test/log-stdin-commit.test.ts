@@ -105,3 +105,33 @@ test("--commit commits every staged log file of this thread, of any date, and na
   assert.deepEqual(files, [old, "braids/0001-alpha/log-" + new Date().toISOString().slice(0, 10) + "-5d80964a.md"].sort());
   assert.equal(git(root, "rev-parse", "HEAD"), git(root, "rev-parse", "origin/main"));
 });
+
+test("delegated-task threads log to files of their own, the newest of several takes the entry, and --text with - is refused", () => {
+  const { root } = repo();
+  const delegated = (uuid: string) => `thread:delegated-task:command%3Amcp%3A11111111-2222%3Adelegate-task%3A${uuid}`;
+  const dir = join(root, "braids/0001-alpha");
+  const today = new Date().toISOString().slice(0, 10);
+  const run = (thread: string | null, env: Record<string, string>, ...args: string[]) => {
+    const code = `import(${JSON.stringify("file:///" + logs.replace(/\\/g, "/"))}).then((m) => { process.stdout.write(m.logEntry(process.argv[1], process.argv[1], JSON.parse(process.argv[2]))); }).catch((e) => { process.stderr.write(String(e.message)); process.exit(1); })`;
+    const inherited = { ...process.env };
+    delete inherited["T3CODE_THREAD_ID"];
+    return spawnSync(process.execPath, ["-e", code, root, JSON.stringify(["0001", ...(thread === null ? [] : ["--thread", thread]), ...args])], { encoding: "utf8", env: { ...inherited, ...env } });
+  };
+  assert.equal(run(delegated("574f797f-8add"), {}, "one").status, 0);
+  assert.equal(run(delegated("9a0c1b2d-0000"), {}, "two").status, 0);
+  assert.match(readFileSync(join(dir, `log-${today}-574f797f.md`), "utf8"), /one/);
+  assert.match(readFileSync(join(dir, `log-${today}-9a0c1b2d.md`), "utf8"), /two/);
+  // Without --thread: the thread T3 runs the command in; without that, `user`.
+  assert.equal(run(null, { T3CODE_THREAD_ID: delegated("574f797f-8add") }, "mine").status, 0);
+  assert.match(readFileSync(join(dir, `log-${today}-574f797f.md`), "utf8"), /mine/);
+  assert.equal(run(null, {}, "by hand").status, 0);
+  assert.match(readFileSync(join(dir, `log-${today}-user.md`), "utf8"), /by hand/);
+  writeFileSync(join(dir, "log-2026-01-01-abcd1234.md"), "old\n");
+  writeFileSync(join(dir, "log-2026-02-01-abcd1234.md"), "newer\n");
+  assert.equal(run("abcd1234", {}, "appended").status, 0);
+  assert.match(readFileSync(join(dir, "log-2026-02-01-abcd1234.md"), "utf8"), /appended/);
+  assert.equal(readFileSync(join(dir, "log-2026-01-01-abcd1234.md"), "utf8"), "old\n");
+  const both = run("abcd1234", {}, "--text", "x", "-");
+  assert.equal(both.status, 1);
+  assert.match(both.stderr, /a lone - reads the text from standard input; don't give it with --text or --file/);
+});

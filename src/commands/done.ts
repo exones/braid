@@ -449,9 +449,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     throw new UsageError(`braid accept --log is for a strand (its entry goes on the braid branch after the merge); for ${number}, write the entry with braid log in the PR before the review; nothing changed`);
   }
   const log = logFile === undefined ? null : { text: readText({ file: logFile }), thread };
-  const review = str(values, "review") ?? "reviewed by the coordinator";
   const who = str(values, "thread") ?? thread;
-  const accepted = (head: string): Acceptance => ({ id: positionals[0] ?? "", head, review, thread: who });
   if (log !== null && log.text === "") {
     throw new UsageError("braid accept --log: the log text must not be empty");
   }
@@ -480,6 +478,9 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   if (found.state === "closed") {
     throw new UsageError(`${t.id} not accepted: PR #${found.number} was closed without merging; nothing changed`);
   }
+  // The default names the PR, so the board can read it by number from the event's link once it left the listed window (0167).
+  const review = str(values, "review") ?? `reviewed by the coordinator on ${found.url}`;
+  const accepted = (head: string): Acceptance => ({ id: positionals[0] ?? "", head, review, thread: who });
 
   if (t.letter !== null) {
     if (found.state === "open") {

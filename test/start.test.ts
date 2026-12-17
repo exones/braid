@@ -216,3 +216,9 @@ test("a projects.json braid can't read falls back to the folder name, and start 
     assert.ok(existsSync(join(wt, "proj", "0001-B")));
   });
 });
+
+test("the not-ready hint names --force alone for braid start, and --no-worktree only where no worktree was asked for", async () => {
+  const { root, env } = repo();
+  await assert.rejects(startCommand(root, ["0001/C"], src(), env), /0001\/C is not ready: blocked by 0001\/B \(--force starts it anyway\)$/);
+  await assert.rejects(startCommand(root, ["0001/C", "--no-worktree"], src(), env), /0001\/C is not ready: blocked by 0001\/B \(braid start 0001\/C --no-worktree --force starts it anyway\)$/);
+});

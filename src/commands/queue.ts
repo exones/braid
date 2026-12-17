@@ -591,6 +591,11 @@ export function unqueueCommand(root: string, args: readonly string[]): Said {
   const slug = str(values, "programme");
   const plans = programmes(root, slug).filter((p) => p.plan.queue.some((e) => isEntry(e, id)));
   if (plans.length === 0) {
+    // A card "not in the line" is a wait for the PM's go recorded before 0171: unqueueing it lifts that record.
+    if (slug === undefined && /^\d{4}$/.test(id) && outsideRecords(loadRequests(root), (n) => n === id).length > 0) {
+      const out = liftQueue(root, id, "user", "unqueued");
+      return { stdout: `Unqueued ${id}: lifted its wait for the PM's go recorded before 0171 (${out.lifted.join(", ")}).\n`, stderr: warned(out.warning) };
+    }
     throw new UsageError(`${id} is in no${slug === undefined ? "" : ` pm/${slug}`} line; nothing changed`);
   }
   const p = plans[0] as PlanRead & { readonly plan: Plan };
