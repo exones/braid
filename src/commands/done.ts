@@ -403,6 +403,15 @@ function mergeAllowed(w: World, t: Target, resolved: ResolvedPreset, where: stri
 function presetAllows(root: string, w: World, t: Target): void {
   const name = mergeAllowed(w, t, resolvePreset(root, w.braid.brief.autonomy), "");
   const base = t.letter === null ? mainBranch(root) : t.braidBranch;
+  // Under a PM (0173/C) a merge into main is the programme's, never the braid's own preset's: only --programme checks the user's request.
+  if (base === mainBranch(root)) {
+    // Every programme that isn't stopped or done counts: a plan with the older `state: held` is still the PM's.
+    const { running, idle } = programmesHolding(root, t, w.braid.number);
+    const live = [...running, ...(idle !== null && idle.plan.state !== "stopped" && idle.plan.state !== "done" ? [idle] : [])];
+    if (live.length > 0) {
+      throw new UsageError(`${t.id} not merged: ${w.braid.number} is a row of the running programme ${live.map((p) => `pm/${p.slug}`).join(", ")}, so its merge into ${base} is the PM's under the programme's autonomy: braid accept ${t.id} --head <sha> --review <link> --merge --programme, on the PM's go, or the user's merge; nothing changed`);
+    }
+  }
   must(root, ["fetch", "-q", REMOTE, `+refs/heads/${base}:refs/remotes/${REMOTE}/${base}`], `${t.id} not merged: can't fetch ${base} to read its preset`);
   mergeAllowed(w, t, judgedPreset(root, base, w.braid.number, w.braid.brief).resolved, ` on ${REMOTE}/${base}`);
   needsCi(root, t, `preset ${name}`);
@@ -426,16 +435,10 @@ export interface ProgrammeMerge {
 const programmeText = (p: ProgrammeMerge): string => `pm/${p.slug} on ${p.preset}${p.until === null ? "" : ` until ${p.until}`}`;
 
 /**
- * `--merge --programme` (0173/A): a merge into `main` the PM makes on the user's recorded, time-bound request. The braid must be a row
- * of a running programme whose effective preset at this moment, read from `origin/pm/<slug>` after a fetch, has `merge: all`; the
- * project default and the preset files are read as `origin/main` has them, as `--preset` reads them, so a PR can't loosen them.
+ * The programmes on `origin/pm/*` (fetched with --prune: a pm/ branch deleted on origin is gone here too) that hold the braid as a row
+ * not dropped: the running ones, and else the idle one that names it. A plan that doesn't parse ties no braid to it.
  */
-function programmeAllows(root: string, w: World, t: Target, at: Date): ProgrammeMerge {
-  if (t.letter !== null) {
-    throw new UsageError(`${t.id} not merged: --programme is for a story's or a braid's final PR into ${mainBranch(root)}; a strand merges under the braid's own preset (--preset); nothing changed`);
-  }
-  const refused = (why: string) => new UsageError(`${t.id} not merged: ${why}; the user merges it (or run without --programme on their word); nothing changed`);
-  // --prune: a pm/ branch deleted on origin is gone here too, so its last fetched plan can't allow the merge.
+function programmesHolding(root: string, t: Target, number: string): { readonly running: readonly { slug: string; plan: Plan }[]; readonly idle: { slug: string; plan: Plan } | null } {
   must(root, ["fetch", "-q", "--prune", REMOTE, "+refs/heads/pm/*:refs/remotes/origin/pm/*"], `${t.id} not merged: can't fetch the programmes' pm/ branches`);
   const refs = must(root, ["for-each-ref", "--format=%(refname:strip=4)", "refs/remotes/origin/pm/"], "can't list the pm/ branches");
   const found: { slug: string; plan: Plan }[] = [];
@@ -452,7 +455,20 @@ function programmeAllows(root: string, w: World, t: Target, at: Date): Programme
     }
   }
   // The running programme that holds the braid, not the first plan that names it: a finished programme may still list it.
-  const { running, idle } = programmeOf(found, w.braid.number);
+  return programmeOf(found, number);
+}
+
+/**
+ * `--merge --programme` (0173/A): a merge into `main` the PM makes on the user's recorded, time-bound request. The braid must be a row
+ * of a running programme whose effective preset at this moment, read from `origin/pm/<slug>` after a fetch, has `merge: all`; the
+ * project default and the preset files are read as `origin/main` has them, as `--preset` reads them, so a PR can't loosen them.
+ */
+function programmeAllows(root: string, w: World, t: Target, at: Date): ProgrammeMerge {
+  if (t.letter !== null) {
+    throw new UsageError(`${t.id} not merged: --programme is for a story's or a braid's final PR into ${mainBranch(root)}; a strand merges under the braid's own preset (--preset); nothing changed`);
+  }
+  const refused = (why: string) => new UsageError(`${t.id} not merged: ${why}; the user merges it (or run without --programme on their word); nothing changed`);
+  const { running, idle } = programmesHolding(root, t, w.braid.number);
   const p = running[0];
   if (p === undefined) {
     throw refused(idle === null ? `${w.braid.number} is a row of no programme on ${REMOTE}/pm/*, so no programme's autonomy covers it` : `programme pm/${idle.slug} is ${idle.plan.state}, not running, and no running programme holds ${w.braid.number}`);

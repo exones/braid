@@ -97,7 +97,10 @@ test("braid programme autonomy sets and prints the autonomy with one commit on p
   const pm = join(dirname(w.root), "pm-demo");
   git(w.root, "worktree", "add", "-q", "-b", "pm/demo", pm, "origin/pm/demo");
   const pmTip = git(pm, "rev-parse", "HEAD");
-  assert.equal(Prog.programmeCommand(w.root, ["autonomy", "demo"], NOW), "pm/demo autonomy: none (the project default, steady)\nNow: steady (the project default)\n");
+  // 0173/C: the two lines, then the text of the preset in force now, so the PM reads its table.
+  const shown = Prog.programmeCommand(w.root, ["autonomy", "demo"], NOW);
+  assert.ok(shown.startsWith("pm/demo autonomy: none (the project default, steady)\nNow: steady (the project default)\nText from: shipped with braid\nBase: origin/main\n\n---\nname: steady\n"), shown);
+  assert.match(shown, /\n\| Case \| Decide yourself when \| Ask me when \|\n[\s\S]*\n\| security, data, outward \| never \| always \|\n/);
 
   // Meanwhile the queue changed on origin (another checkout's write): the autonomy write is made on that tip.
   git(w.worker, "fetch", "-q", "origin");
@@ -122,7 +125,7 @@ test("braid programme autonomy sets and prints the autonomy with one commit on p
   assert.equal(git(pm, "status", "--porcelain"), "");
 
   // Printing reads the stored value; the same value again writes nothing; none removes it, by the PM.
-  assert.match(Prog.programmeCommand(w.root, ["autonomy", "demo"], NOW), /^pm\/demo autonomy: free until \S+ then steady\nNow: free until \S+, then steady\n$/);
+  assert.match(Prog.programmeCommand(w.root, ["autonomy", "demo"], NOW), /^pm\/demo autonomy: free until \S+ then steady\nNow: free until \S+, then steady\nText from: shipped with braid\nBase: origin\/main\n\n---\nname: free\n/);
   const tip = remote(["rev-parse", "pm/demo"]);
   assert.match(Prog.programmeCommand(w.root, ["autonomy", "demo", "free", "--until", "2026-12-19T18:00+01:00", "--then", "steady"], NOW), /already free until .*; nothing changed/);
   assert.equal(remote(["rev-parse", "pm/demo"]), tip);
@@ -152,6 +155,45 @@ test("braid programme autonomy refuses unknown presets, --then without --until, 
   assert.equal(Date.parse(Plan.parsePlan(w.show("pm/demo", "pm/demo.md"), "x").autonomy.until), NOW.getTime() + 2 * 3_600_000);
 });
 
+test("braid programme autonomy prints the preset in force as origin/main has it: a project file replaces the shipped one, the then-preset after the until-time", () => {
+  const w = world("steady");
+  pushPlan(w, plan(["autonomy: free until 2026-12-19T18:00:00+01:00 then steady"]));
+  // A project preset file on origin/main replaces the shipped steady; the checkout alone doesn't count until it is there.
+  const steady = (Auto.autonomyCommand(w.root, ["0002"], NOW) as string).split("\n\n---\n")[1] ?? "";
+  const house = `---\n${steady.split("\nProgramme:")[0]?.split("\n\nThis braid:")[0] ?? ""}\n\nHouse rule: ask before any release.\n`;
+  put(w.root, "autonomy/steady.md", house);
+  const after = new Date("2026-12-20T00:00:00Z");
+  assert.match(Prog.programmeCommand(w.root, ["autonomy", "demo"], after), /^pm\/demo autonomy: free until \S+ then steady\nNow: steady since \S+ \(the then-preset\)\nText from: shipped with braid\n/);
+  git(w.worker, "fetch", "-q", "origin");
+  git(w.worker, "checkout", "-q", "-B", "main", "origin/main");
+  put(w.worker, "autonomy/steady.md", house);
+  git(w.worker, "add", "-A");
+  git(w.worker, "commit", "-q", "-m", "chore: house steady");
+  git(w.worker, "push", "-q", "origin", "main");
+  git(w.root, "fetch", "-q", "origin");
+  const out = Prog.programmeCommand(w.root, ["autonomy", "demo"], after);
+  assert.match(out, /\nText from: autonomy\/steady\.md \(replaces the shipped one\)\nBase: origin\/main\n\n---\nname: steady\n/);
+  assert.match(out, /House rule: ask before any release\.\n$/);
+  // Before the until-time the set preset's text is printed.
+  assert.match(Prog.programmeCommand(w.root, ["autonomy", "demo"], NOW), /\nText from: shipped with braid\nBase: origin\/main\n\n---\nname: free\n/);
+});
+
+test("under a PM, accept --merge --preset into main is refused naming --programme; a strand still merges by the braid's own preset", async () => {
+  const w = world("free");
+  pushPlan(w, plan(["autonomy: steady"]));
+  await assert.rejects(
+    acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset", "--review", "https://x/pr/6#r"], w.opts),
+    /0002 not merged: 0002 is a row of the running programme pm\/demo, so its merge into main is the PM's under the programme's autonomy: braid accept 0002 --head <sha> --review <link> --merge --programme, on the PM's go, or the user's merge; nothing changed/,
+  );
+  // A plan with the older `state: held` is still the PM's.
+  pushPlan(w, plan(["autonomy: steady"], undefined, "held"));
+  await assert.rejects(acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset", "--review", "https://x/pr/6#r"], w.opts), /0002 is a row of the running programme pm\/demo/);
+  assert.equal(w.merges.length, 0);
+  assert.match(await acceptCommand(w.root, ["0001/A", "--head", w.headOf("braid/0001/A-first"), "--merge", "--preset", "--review", "https://x/pr/5#r"], w.opts), /merged PR #5/);
+  // Dropped from the plan, the braid is no programme's: its own free preset merges it into main again.
+  pushPlan(w, plan(["autonomy: steady"], ["  - P1 | 0002 | Story | dropped"]));
+  assert.match(await acceptCommand(w.root, ["0002", "--head", w.headOf("braid/0002-story"), "--merge", "--preset", "--review", "https://x/pr/6#r"], w.opts), /merged PR #6/);
+});
 test("braid autonomy of a programme's braid adds the programme's preset now", () => {
   const w = world("steady");
   pushPlan(w, plan(["autonomy: free until 2026-12-19T18:00:00+01:00 then steady"]));

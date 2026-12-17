@@ -26,7 +26,7 @@ A programme is how you hand braid a business goal and get on with your day. You 
 1. **It slices the goal into braids**, each one a step you can try, and keeps the plan in a file on its own branch.
 2. **It settles with you only what is hard to reverse** (the platform, the form of the product, security, stored data, anything outside the repository), as a short question on the board and the full text in chat. Cheap choices it makes itself and logs.
 3. **It runs a coordinator per braid**, two at a time unless you set another limit, answers their questions as your proxy and starts the next braid when its dependencies are done.
-4. **It checks each result live** by building and running the PR before it reaches you, then brings the merges into `main` to you.
+4. **It checks each result live** by building and running the PR before it reaches you. It merges into `main` itself only while the programme's autonomy, which you switch for a time, has `merge: all`; otherwise it brings those merges to you.
 
 Start one in a T3 thread: `$braid-pm I need customers to pay by invoice; ask me before anything about money or stored data`. The board shows each programme in a panel with its braids, what the PM is handling and whether it stalled ([programmes](docs/board.md#programmes)). For a single story or goal, skip the PM and start a thread with `braid: add dark mode`.
 
