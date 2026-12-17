@@ -31,13 +31,13 @@ PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b): security, data and outward
 
 ## Completion
 
-- [ ] Every leftover open when 0170/A starts has one verdict in `triage.md` (closed fixed, closed obsolete, routed to an owner braid, fixed in a named strand, or proposed to the PM), and the inbox reflects it
+- [x] Every leftover open when 0170/A starts has one verdict in `triage.md` (closed fixed, closed obsolete, routed to an owner braid, fixed in a named strand, or proposed to the PM), and the inbox reflects it
   Proof: `braid inbox --leftovers --no-fetch` after the last fix strand merges lists only leftovers noted after 0170/A's cut, each other id appears in `triage.md`; a script count of `triage.md` rows equals the open count at the cut.
-- [ ] Every "closed fixed" row names its evidence (a commit sha or a file and line on main), and a sample checks out
+- [x] Every "closed fixed" row names its evidence (a commit sha or a file and line on main), and a sample checks out
   Proof: the reviewer of 0170/A re-checks at least 15 random "fixed" rows against main; the count checked and any wrong ones are in its review comment.
-- [ ] The PM has the routing list (leftover id, title, owner braid, one-line note) for every routed leftover
+- [x] The PM has the routing list (leftover id, title, owner braid, one-line note) for every routed leftover
   Proof: the message to the PM thread, and `braid inbox --all` showing each routed id taken into its owner.
-- [ ] The leftovers assigned to strands B to E are fixed, or listed in that strand's report as not fixed with why and re-routed
+- [x] The leftovers assigned to strands B to E are fixed, or listed in that strand's report as not fixed with why and re-routed
   Proof: each strand's report maps every assigned id to its commit or its reason; the final PR's CI is green.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
+- [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: 0170/F's report.md lists each doc checked as updated or unchanged.
