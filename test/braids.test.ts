@@ -10,10 +10,9 @@ import { fileURLToPath } from "node:url";
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "braid-braids-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
-// A copy with a `.git` marker of its own: read in place, the CLI takes this checkout as the root and finds the braids on its branches.
+// A copy outside this checkout: read in place, the CLI's git reads are this repository's, whose braids can then answer for the fixture's.
 const fixture = join(scratch, "braids-repo");
 cpSync(fileURLToPath(new URL("./fixtures/braids-repo", import.meta.url)), fixture, { recursive: true });
-mkdirSync(join(fixture, ".git"));
 
 function braid(cwd: string, ...args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd });
