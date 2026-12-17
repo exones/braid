@@ -925,3 +925,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: solandsh installed 4ca72217 (exit 0; no board service there, as before).
 - 2026-12-17: 0175 live check, first result: everix braid accept 0072/N passed on the first try (55 s end to end incl. merge and log; T3 read time not reported). Waiting for 0071/E and sfil-v5 0100.
 - 2026-12-17: 0175 live check: everix braid accept 0071/E passed on the first try too (54 s end to end). New leftover: braid clean counts an already-gone review worktree as kept (idea in the inbox).
+- 2026-12-17: 0175 live check complete: sfil-v5 braid accept 0100 read T3 at once (refused for its own reasons: an unticked CI box). 0175 passed live in all three cases. Idea: accept prints the PR head when --head is missing.
