@@ -87,13 +87,22 @@ async function askAboutRecords(root: string, numbers: readonly string[], run: T3
   await inPool(parents, (id) => shown(run, root, id));
 }
 
-/** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down): not the same as T3 saying it has no such thread. */
+/** The threads whose `thread show` got no answer in this run (T3 busy, timed out, down, or unreadable output): not the same as T3 saying it has no such thread. Kept for both passes of a dry run, as `showMemo` is. */
 let unanswered = new Set<string>();
 /** What T3 says of a thread it doesn't have: the CLI's "is no longer available" (or "not found"). */
-const NO_THREAD = /not found|no longer available/i;
+const NO_THREAD = /\bthread( \S+)? (not found|is no longer available)/i;
+const parses = (text: string): boolean => {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+};
 const noting = (run: T3Runner): T3Runner => async (root, args, input) => {
   const r = await run(root, args, input);
-  if (args[0] === "thread" && args[1] === "show" && (r.error !== undefined || (r.status !== 0 && !NO_THREAD.test(`${r.stderr} ${r.stdout}`)))) {
+  const answered = r.error === undefined && (r.status === 0 ? parses(r.stdout) : NO_THREAD.test(`${r.stderr} ${r.stdout}`));
+  if (args[0] === "thread" && args[1] === "show" && !answered) {
     unanswered.add(args[2] ?? "");
   }
   return r;
@@ -594,6 +603,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   mergedMemo = yes ? null : new Map();
   containsMemo = yes ? null : new Map();
   t3Memo = yes ? null : new Map();
+  unanswered = new Set();
   // A dry run reads and judges everything twice (0159/E): the first pass only learns which worktrees the checks are asked about (the checks are
   // the slow part and run in a pool of worker threads between the passes); the second pass is the run, with the same decisions and the same order.
   // `--yes` removes things one after the other, as before. A caller that hands in its own GitHub reader (a test) gets the plain run unless it asks for a pool.
@@ -712,7 +722,6 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   const local = (ref: BranchRef) => (ref.local ? ref.branch : ref.branch.replace(/^origin\//, ""));
   // A dry run asks T3 about a recorded thread the way its read did (an answer up to `t3CacheMs` old, which that read has just stored): asking each again, one after
   // the other, took 40 s in a big project (0159/F). `--yes` and a caller's own runner ask every time.
-  unanswered = new Set();
   const t3Run: T3Runner = noting(src.t3CacheMs === undefined || callerT3 !== undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs));
   for (const number of numbers) {
     // One read of the whole project serves every braid (it holds every braid's card); a read per braid took minutes on a project of hundreds (0152/F).

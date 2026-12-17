@@ -164,8 +164,11 @@ test("v0sg: a record with no folder is kept when T3 doesn't answer about its thr
   recordReview(root, "0001/A", "w1", undefined, null, "review");
   recordReview(root, "0001/A", "w2", undefined, null, "research");
   const t3 = (answer: typeof silent) => (_r: string, args: readonly string[]) => Promise.resolve(args[1] === "list" ? ok([]) : answer);
-  for (const args of [[], ["--yes"]]) {
-    const out = await cleanCommand(root, args, { ...src(prs), t3: t3(silent) }, env);
+  // `pool: 2` is the command line's dry run: two passes, the second on the first's answers. Unparsable output is no answer either.
+  const garbled = { status: 0, stdout: "<html>", stderr: "" };
+  const absent = { status: 127, stdout: "", stderr: "sh: t3: command not found" };
+  for (const [args, more, answer] of [[[], {}, silent], [[], { pool: 2 }, silent], [["--yes"], {}, silent], [[], { pool: 2 }, garbled], [["--yes"], {}, garbled], [["--yes"], {}, absent]] as const) {
+    const out = await cleanCommand(root, [...args], { ...src(prs), ...more, t3: t3(answer) }, env);
     assert.match(out, /skip 0001\/A: review thread w1: T3 didn't answer for the thread, so the record is kept/, out);
     assert.match(out, /skip 0001\/A: research thread w2: T3 didn't answer for the thread/, out);
     assert.doesNotMatch(out, /drop(ped)? the record|T3 doesn't know/, out);
