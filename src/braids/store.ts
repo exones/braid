@@ -126,6 +126,8 @@ export interface Braid extends Item {
   readonly number: string;
   /** In run order: `order` first (missing last), then letter. */
   readonly strands: readonly Strand[];
+  /** The committer time (seconds) of the newest commit on any of its branches; only `loadLiveBraids` sets it, and only when it has one (0174/B). */
+  readonly committed?: number;
 }
 
 /** The nearest ancestor of `start` holding `braids/` or `.git`; `start` itself if none does. */

@@ -41,19 +41,26 @@ Expected size: about 460 lines in 15 files, half of it tests, plus the scratch-r
 
 - Where Done is recorded (0174/A). Pruning or deleting branches or worktrees (`braid clean`'s job).
 
+## Plan
+
+1. `branches.ts`: mark a local braid branch gone on origin; its copy only fills gaps.
+2. `lifecycle.ts`: `statusOf` and `doneBlocked` share the reopening rule; `start.ts` records `started` unless it is the last move.
+3. `stale.ts`: the derived mark, used by `list --open`, `status` and the card; a no-nudge regression test.
+4. Try-out script under `run/`, docs, gate.
+
 ## Completion
 
-- [ ] A local braid branch gone on origin, still checked out in a worktree, doesn't override `main`'s copy or the record: the braid reads Done
+- [x] A local braid branch gone on origin, still checked out in a worktree, doesn't override `main`'s copy or the record: the braid reads Done
   Proof: a test with a bare origin: merge, delete the origin branch, fetch with prune, keep the local worktree; `braid status` reads Done. Bad case: the old code reads Working.
-- [ ] A Working braid with no running thread, no open PR and no log or commit for 24 hours shows stale in `braid list --open`, `braid status` and the board card; one with any of them doesn't
+- [x] A Working braid with no running thread, no open PR and no log or commit for 24 hours shows stale in `braid list --open`, `braid status` and the board card; one with any of them doesn't
   Proof: tests with a fixed clock, one per condition that clears it.
-- [ ] The board nudges no Done braid
+- [x] The board nudges no Done braid
   Proof: a nudge test with Done from the record and from a merged PR.
-- [ ] The braid's try-out holds: in a scratch repo a story's PR merged (a stand-in for GitHub's answer where `gh` can't be used), its origin branch deleted with a stale local worktree, and `braid status`, `braid list`, `braid check --plan` and the board's card all read Done
+- [x] The braid's try-out holds: in a scratch repo a story's PR merged (a stand-in for GitHub's answer where `gh` can't be used), its origin branch deleted with a stale local worktree, and `braid status`, `braid list`, `braid check --plan` and the board's card all read Done
   Proof: the script and its output under `run/` in the strand's folder, readers side by side; the same script against `main` before this braid shows a reader not Done.
-- [ ] Docs from BRAID.md `docs` are up to date with everything 0174 changed (0174/A and this strand), as a whole
+- [x] Docs from BRAID.md `docs` are up to date with everything 0174 changed (0174/A and this strand), as a whole
   Proof: report.md lists each doc in `docs` (public and internal) checked as updated or unchanged, and any skill sentence made untrue.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
