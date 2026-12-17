@@ -48,7 +48,9 @@ import { markResumed, patchPause, reasonOf, type Pause } from "../braids/pauses.
 import { resumeMode } from "../board/pause.js";
 import { goAction, holdAction, recordsFor } from "../board/holding.js";
 import { laneMoveActions } from "../board/lane-moves.js";
-import { closeAction } from "./programme.js";
+import { autonomyAction, closeAction } from "./programme.js";
+import { withAutonomy } from "../board/autonomy.js";
+import { autonomyWaker } from "../board/autonomywake.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { holdsOf, releasedIn } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
@@ -633,7 +635,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     signals: (github) => readSignalsAsync(root, github),
     accepted: (github, lifecycle) => withAcceptedPrsAsync(root, github, lifecycle ?? new Map(), gh),
     fetchRequests: () => fetchBranchAsync(root, REQUESTS),
-    plans: () => readPlans(root),
+    plans: async () => withAutonomy(root, await readPlans(root)),
     failures: failureReader(t3, root, signed?.errorOf),
     ...(signed === undefined ? {} : { live: signed }),
     limits: (threads, pauses) => readLimitsView(root, threads, pauses),
@@ -654,7 +656,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     warnings: () => claudeWaitWarnings(root),
     action: (name) => (Object.hasOwn(actions, name) ? actions[name] : undefined),
   };
-  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
+  const actions: Readonly<Record<string, Action>> = { merge: mergeAction(src, root, t3), start: startAction(src, root, t3), promote: promoteAction(src, root, t3), open: openAction(src), resume: resumeAction(root), hold: holdAction(root), close: closeAction(root), autonomy: autonomyAction(root), go: goAction(root, t3, () => lastT3), ...laneMoveActions(root, {}, { t3, snapshot: () => lastT3 }), answer: answerAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3), retry: retryAction(() => lastT3?.states, root, notices?.direct ?? t3, undefined, () => lastT3) };
   return src;
 }
 
@@ -1604,7 +1606,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
+        wake: steps(t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {

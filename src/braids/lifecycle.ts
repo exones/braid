@@ -19,7 +19,7 @@ export { LIFECYCLE_FOLDER };
  */
 export type LifeEvent =
   | { readonly kind: "started"; readonly at: string; readonly thread: string | null; readonly branch: string }
-  | { readonly kind: "accepted"; readonly at: string; readonly head: string; readonly review: string; readonly thread: string | null }
+  | { readonly kind: "accepted"; readonly at: string; readonly head: string; readonly review: string; readonly thread: string | null; readonly programme?: string }
   | { readonly kind: "backlog" | "planned"; readonly at: string; readonly thread: string | null }
   | { readonly kind: "dropped"; readonly at: string; readonly why: string; readonly thread: string | null };
 
@@ -50,7 +50,7 @@ function eventOf(v: unknown): LifeEvent | null {
     return { kind: "started", at: v["at"], thread: strOrNull(v["thread"]), branch: v["branch"] };
   }
   if (v["kind"] === "accepted" && typeof v["head"] === "string") {
-    return { kind: "accepted", at: v["at"], head: v["head"], review: typeof v["review"] === "string" ? v["review"] : "", thread: strOrNull(v["thread"]) };
+    return { kind: "accepted", at: v["at"], head: v["head"], review: typeof v["review"] === "string" ? v["review"] : "", thread: strOrNull(v["thread"]), ...(typeof v["programme"] === "string" ? { programme: v["programme"] } : {}) };
   }
   if (v["kind"] === "backlog" || v["kind"] === "planned") {
     return { kind: v["kind"], at: v["at"], thread: strOrNull(v["thread"]) };

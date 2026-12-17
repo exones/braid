@@ -4,7 +4,7 @@ gate:
   braid: <command run before a braid branch's PR into main, or none to rely on CI>
 main: main
 ci:
-  checks: []
+  checks: [<the check names that must be green>]
   braids-only: "<optional: the workflow file that runs only a docs check on a PR that changes only braids/ (https://github.com/exones/braid/blob/main/docs/ci-plan-only.md), or none>"
 review-bots: "<optional: review bots, for example [coderabbitai]>"
 reviewer-with-bots: "<optional: always (the default) or L-only>"
