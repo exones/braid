@@ -14,14 +14,19 @@ export function threadShort(thread: string | undefined): string | null {
   if (thread === undefined) {
     return "user";
   }
-  let id = thread;
+  let decoded = thread;
   try {
-    id = decodeURIComponent(thread);
+    decoded = decodeURIComponent(thread);
   } catch {
     // Not URL-encoded (a stray `%`): the id as it is.
   }
-  const part = id.slice(id.lastIndexOf(":") + 1);
-  const short = part.replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
+  // An id whose decoded tail is too short keeps the name its tail as written gives, so no id stops being accepted.
+  return cut(decoded) ?? cut(thread);
+}
+
+/** The first 8 letters or digits after the last `:` of `id`; null with fewer. */
+function cut(id: string): string | null {
+  const short = id.slice(id.lastIndexOf(":") + 1).replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
   return short.length === 8 ? short : null;
 }
 
