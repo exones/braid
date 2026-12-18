@@ -1,0 +1,11 @@
+{
+  "id": "0178",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-18T10:35:17.143Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Ac89c0de0-6f47-4458-8092-db6cf55838ac%3Adelegate-task%3A88be4f29-831b-4670-84c9-911589e2d5b9",
+      "branch": "braid/0178-the-board-shows-only-real-programmes-a"
+    }
+  ]
+}
