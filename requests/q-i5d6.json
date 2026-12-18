@@ -1,0 +1,23 @@
+{
+  "code": "q-i5d6",
+  "item": "0178",
+  "kind": "review",
+  "text": "review PR #625 at 24286f4",
+  "context": "Project braid (exones/braid), programme autonomous-dev-machine. 0178 is a fast-lane fix: the board and the braid CLI treated every pm/ branch as a programme, so short PR branches named pm/<something> and stale origin/pm/ refs showed as \"plan unreadable\" cards. After the fix a pm/ branch is a programme only when its plan file pm/<slug>.md exists on the local or origin ref. A failed git read drops nothing and caches nothing, and a plan that exists but doesn't parse still shows \"plan unreadable\". PR #625 into main: one fix round (two blocking findings about failed git reads, both fixed). The re-check is not blocking, and CI is green on ubuntu and windows at the reviewed head. Not checked live. The merge into main is the user's.",
+  "words": "fresh parrot",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ac89c0de0-6f47-4458-8092-db6cf55838ac%3Adelegate-task%3A88be4f29-831b-4670-84c9-911589e2d5b9",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:625",
+  "pr": 625,
+  "head": "24286f4b543babb03cece73025a2774e6dc14ede",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-18T11:54:45.765Z",
+      "by": "coordinator"
+    }
+  ]
+}
