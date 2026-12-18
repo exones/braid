@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-18T10:31:18.914Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-18T10:33:12.498Z",
+      "by": "user",
+      "text": "A. Fix it now (fast lane)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-18T10:33:12.498Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
