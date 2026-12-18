@@ -2,7 +2,7 @@
 // `git for-each-ref`, then one `git cat-file --batch`). A local branch wins over `origin/pm/<slug>`: the PM works in
 // a worktree of this repository, so the local ref is the newest; unless the remote is ahead of it, as after a queue change (0162/B). Nothing here fails the board: a plan that can't be
 // read or parsed comes back with its reason, and a project with no Git gives no programmes.
-import { catBatch, catBatchSync, gitAsync, gitSync } from "../braids/gitio.js";
+import { catBatchChecked, catBatchSyncChecked, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { parsePlan, planPath, type Plan } from "../braids/plan.js";
 import type { AutonomyContext } from "./autonomy.js";
@@ -52,14 +52,23 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
   if (slugs.length === 0) {
     return [];
   }
-  let texts: (string | null)[];
-  try {
-    texts = await catBatch(root, slugs.map((s) => `${chosen.get(s) ?? ""}:${planPath(s)}`));
-  } catch {
-    texts = slugs.map(() => null);
+  const refOf = (slug: string): string => chosen.get(slug) ?? `pm/${slug}`;
+  const read = async (refsToRead: readonly string[]): Promise<(string | null)[] | null> => {
+    try {
+      return await catBatchChecked(root, refsToRead);
+    } catch {
+      return null;
+    }
+  };
+  const first = await read(slugs.map((s) => `${refOf(s)}:${planPath(s)}`));
+  if (first === null) {
+    return slugs.map((slug) => planOf(slug, refOf(slug), null));
   }
-  const plans = slugs.map((slug, i) => planOf(slug, chosen.get(slug) ?? `pm/${slug}`, texts[i] ?? null));
-  if (texts.every((t) => t !== null)) {
+  const other = otherRefs(slugs, chosen, found);
+  const second = other.length === 0 ? [] : await read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
+  const plans = withPlans(slugs, refOf, first, other, second);
+  // A failed fallback read isn't cached: the slugs it couldn't settle show their reason and are read again next time.
+  if (second !== null) {
     last.set(root, { key: refs.stdout, plans });
   }
   return [...plans];
@@ -130,13 +139,48 @@ function readPlanFilesSync(root: string): PlanRead[] {
   if (slugs.length === 0) {
     return [];
   }
-  let texts: (string | null)[];
-  try {
-    texts = catBatchSync(root, slugs.map((s) => `${chosen.get(s) ?? ""}:${planPath(s)}`));
-  } catch {
-    texts = slugs.map(() => null);
+  const refOf = (slug: string): string => chosen.get(slug) ?? `pm/${slug}`;
+  const read = (refsToRead: readonly string[]): (string | null)[] | null => {
+    try {
+      return catBatchSyncChecked(root, refsToRead);
+    } catch {
+      return null;
+    }
+  };
+  const first = read(slugs.map((s) => `${refOf(s)}:${planPath(s)}`));
+  if (first === null) {
+    return slugs.map((slug) => planOf(slug, refOf(slug), null));
   }
-  return slugs.map((slug, i) => planOf(slug, chosen.get(slug) ?? `pm/${slug}`, texts[i] ?? null));
+  const other = otherRefs(slugs, chosen, found);
+  const second = other.length === 0 ? [] : read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
+  return withPlans(slugs, refOf, first, other, second);
+}
+
+/** Per slug the ref that was not chosen, when the branch exists there too: a plan missing on the chosen ref may be on this one. */
+function otherRefs(slugs: readonly string[], chosen: ReadonlyMap<string, string>, found: ReadonlyMap<string, Tips>): [string, string][] {
+  return slugs.flatMap((slug): [string, string][] => {
+    const t = found.get(slug);
+    const ref = chosen.get(slug) === `pm/${slug}` ? (t?.remote !== undefined ? `origin/pm/${slug}` : null) : (t?.local !== undefined ? `pm/${slug}` : null);
+    return ref === null ? [] : [[slug, ref]];
+  });
+}
+
+/**
+ * The plans of a batch read that worked (`second` null: the fallback read failed): a slug whose plan file is on neither ref is no programme (a short PR branch named
+ * `pm/<x>`, or a stale remote-tracking ref) and is left out; a file that exists but doesn't parse keeps its error.
+ */
+function withPlans(slugs: readonly string[], refOf: (slug: string) => string, first: readonly (string | null)[], other: readonly [string, string][], second: readonly (string | null)[] | null): PlanRead[] {
+  return slugs.flatMap((slug, i): PlanRead[] => {
+    if (first[i] !== null && first[i] !== undefined) {
+      return [planOf(slug, refOf(slug), first[i] ?? null)];
+    }
+    const j = other.findIndex(([s]) => s === slug);
+    if (j >= 0 && second === null) {
+      return [planOf(slug, refOf(slug), null)]; // the fallback read failed: not known to have no plan
+    }
+    const text = j < 0 ? null : second?.[j] ?? null;
+    return text === null ? [] : [planOf(slug, other[j]?.[1] ?? refOf(slug), text)];
+  });
 }
 
 /** One plan as the board shows it. */
