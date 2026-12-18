@@ -6,6 +6,13 @@
       "at": "2026-12-04T14:43:12.898Z",
       "thread": null,
       "branch": "braid/0128-the-questions-panel-shows-newest-first"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-18T09:07:47.472Z",
+      "pr": 472,
+      "merge": null,
+      "thread": null
     }
   ]
 }
