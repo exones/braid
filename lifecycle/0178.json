@@ -6,6 +6,13 @@
       "at": "2026-12-18T10:35:17.143Z",
       "thread": "thread:delegated-task:command%3Amcp%3Ac89c0de0-6f47-4458-8092-db6cf55838ac%3Adelegate-task%3A88be4f29-831b-4670-84c9-911589e2d5b9",
       "branch": "braid/0178-the-board-shows-only-real-programmes-a"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-18T11:54:30.717Z",
+      "head": "24286f4b543babb03cece73025a2774e6dc14ede",
+      "review": "https://github.com/exones/braid/pull/625#issuecomment-7838992331",
+      "thread": "thread:delegated-task:command%3Amcp%3Ac89c0de0-6f47-4458-8092-db6cf55838ac%3Adelegate-task%3A88be4f29-831b-4670-84c9-911589e2d5b9"
     }
   ]
 }
