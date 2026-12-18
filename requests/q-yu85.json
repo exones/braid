@@ -24,6 +24,25 @@
       "at": "2026-12-18T00:00:16.963Z",
       "by": "pm",
       "text": "live check passed at 5545bd87; ff800322 adds only the coordinator's hand-off file (no code), CI green · merge PR #624 at ff800322"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-18T08:59:32.952Z",
+      "by": "user",
+      "text": "Merge #624 at ff800322d0c21043db1ec4bb710e3c9ba4912cfd, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-18T08:59:32.953Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-18T08:59:32.953Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
