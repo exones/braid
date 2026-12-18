@@ -14,6 +14,13 @@
       "head": "c40809a8d27788e2a40ae6a671427ab54469b95d",
       "review": "reviewed by the coordinator",
       "thread": "user"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-18T09:06:47.447Z",
+      "pr": 487,
+      "merge": null,
+      "thread": null
     }
   ]
 }
