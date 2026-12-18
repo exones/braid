@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-17T23:59:48.799Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-18T00:00:16.963Z",
+      "by": "pm",
+      "text": "live check passed at 5545bd87; ff800322 adds only the coordinator's hand-off file (no code), CI green · merge PR #624 at ff800322"
     }
   ]
 }
