@@ -16,7 +16,8 @@ import { basename, dirname, join } from "node:path";
 import { BRAID_BRANCH, branchTipIn, loadLiveBraids, type BranchRef } from "../braids/branches.js";
 import { commitByFiles, refAbsentByFiles, refNamesByFiles } from "../braids/repo.js";
 import { UsageError } from "./usage-error.js";
-import { readGithub, runGh, type Github } from "../board/github.js";
+import { readGithub, runGh, type Github, type PullRequest } from "../board/github.js";
+import { countedMerge, doneBlocked, doneOn, loadLifecycle, mergedRecently, recordDone } from "../braids/lifecycle.js";
 import { read, readItem, type Sources } from "./coordinate.js";
 import { normPath, reviewFolder } from "../braids/worktrees.js";
 import { readCacheMs } from "../board/ghcache.js";
@@ -585,6 +586,19 @@ export function mergedToday(mergedAt: string | undefined, now: Date): boolean {
   return day(new Date(at)) >= day(now);
 }
 
+/**
+ * Records Done for item `id` when its merged PR counts and the record lacks it; the line saying so (a warning when the push failed).
+ * A run over every braid records only recent merges (`mergedRecently`); `braid clean <id>` records its item's whatever its age.
+ */
+function recordMergedDone(root: string, braid: Braid, id: string, pr: PullRequest, prs: ReadonlyMap<string, PullRequest>, named: boolean, now: Date): string[] {
+  const life = loadLifecycle(root);
+  if (doneOn(life.get(id)) || doneBlocked(life.get(id), pr.mergedAt) || countedMerge(braid, id, life, prs) === null || (!named && !mergedRecently(pr, now))) {
+    return [];
+  }
+  const r = recordDone(root, id, pr.number, { mergedAt: pr.mergedAt ?? null });
+  return r.commit === null ? [] : [`recorded ${id} Done on braid-requests (PR #${pr.number} merged)${r.warning === null ? "" : `; warning: ${r.warning}`}`];
+}
+
 /** The read of the first braid, seen as braid `number`'s: the same GitHub, T3 and branches, that braid's own card. */
 function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids: readonly Braid[]): Awaited<ReturnType<typeof read>> {
   const braid = braids.find((b) => b.number === number);
@@ -751,6 +765,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     for (const item of items) {
       if (item.card.pr?.state !== "merged") {
         continue;
+      }
+      if (yes) {
+        // 0174/A: a merge that makes the item Done is recorded as Done on braid-requests, if the record lacks it.
+        lines.push(...recordMergedDone(root, w.braid, item.id, item.card.pr, w.github.prs, only !== null, now()));
       }
       await reviewThreads(root, yes, item.id, item.card.pr.number, item.card.pr.head, item.card.pr.mergedAt, now(), w.t3.status.state === "ok", t3Run, listed, held, (others ??= othersOf(root, w.t3)), out);
       // A leftover reviewer checkout from before 0039 (`braid start <id> --review`, detached at the PR head) goes with the merged item.

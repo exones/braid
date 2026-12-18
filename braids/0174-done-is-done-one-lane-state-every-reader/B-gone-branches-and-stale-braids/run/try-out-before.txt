@@ -1,0 +1,13 @@
+record: started
+
+== GitHub answers
+braid status       | 0002  Done  Done  branch local  PR #7 merged  ci merged  thread -  A story
+braid list         | 0002  Done     A story
+braid check --plan | plan OK: pm/p, running, 1 row / note: <tmp>\plan.md: row P1 says done but braid 0002 is not Done: the board reads it from the braid's lane
+board card         | lane Done, status Done, read from braid/0002-story
+
+== GitHub unreadable
+braid status       | 0002  Working  Working  branch local  PR -  ci -  thread -  A story
+braid list         | 0002  Working  A story
+braid check --plan | plan OK: pm/p, running, 1 row / note: <tmp>\plan.md: row P1 says done but braid 0002 is not Done: the board reads it from the braid's lane
+board card         | lane In Progress, status Working, read from braid/0002-story

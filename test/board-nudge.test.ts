@@ -178,6 +178,24 @@ test("a held or paused braid is never nudged, and a held programme's braid is he
   assert.equal(s.sent.length, 0);
 });
 
+test("the board nudges no Done braid: Done from the record, and from a merged PR", async () => {
+  const later = new Date(T0.getTime() - 60_000).toISOString();
+  const done = new Map([["0007", { id: "0007", events: [{ kind: "done", at: later, pr: 7, merge: null, thread: null }] }]]);
+  const gh = { status: { state: "ok" }, prs: new Map([["0007", { number: 7, url: "u/7", state: "merged", checks: "none", mergedAt: later }]]) };
+  for (const [from, b, github, extra] of [["the record", braided, GH, { lifecycle: done }], ["the record, no strands", lone, GH, { lifecycle: done }], ["a merged PR", lone, gh, {}]] as const) {
+    const w = world();
+    const s = sender();
+    for (const m of [0, 10, 30]) {
+      const sig = { ...signals.readSignals(w.root, github, at(m)), ...extra };
+      const card = model.toCard(b, github, T3(), sig);
+      sig.commit(card.alarms);
+      await nudger(s.t3)({ root: w.root, good: { sig } }, at(m), warn);
+      assert.equal(card.lane, "Done", from);
+    }
+    assert.equal(s.sent.length, 0, from);
+  }
+});
+
 // ---- The PM
 
 const card = (id: string, extra: object = {}): any => ({ id, title: `B ${id}`, lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [], ...extra });

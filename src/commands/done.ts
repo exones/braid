@@ -1,6 +1,6 @@
 // `braid accept <id> [--head <sha>] [--merge]`: the coordinator accepts an item at its reviewed head (decision D43).
-// The acceptance is an `accepted` event on the record branch (src/braids/lifecycle.ts); Done itself is read from the
-// merged PR, so nothing is committed on a PR's branch and its head never moves (0075/B). A strand's braid log entry
+// The acceptance is an `accepted` event on the record branch (src/braids/lifecycle.ts), and the merge a `done` event there
+// (0174/A), so nothing is committed on a PR's branch and its head never moves (0075/B). A strand's braid log entry
 // (`--log`) is still committed on the braid branch after its merge. Every refusal names the condition that failed,
 // and nothing is written before all checks pass.
 import { finished } from "../braids/brief.js";
@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { checkedFrom, evidenceFrom, isChecked, reportProblem } from "../braids/evidence.js";
 import { availablePresets, DEFAULT_PRESET, judgedPreset, parsePreset, projectDefault, resolvePreset, type ResolvedPreset } from "../braids/autonomy.js";
 import { effectiveAutonomy, effectiveText, parsePlan, planPath, programmeOf, type Plan } from "../braids/plan.js";
-import { loadLifecycle, recordEvent } from "../braids/lifecycle.js";
+import { countedMerge, loadLifecycle, recordDone, recordEvent } from "../braids/lifecycle.js";
 import { appendLog, now, threadShort } from "../braids/logs.js";
 import { fetchBranch } from "../braids/gitbranch.js";
 import { pausedOrHeld } from "../braids/holds.js";
@@ -349,6 +349,31 @@ function recordAccepted(root: string, t: Target, a: Acceptance): string {
   return r.warning === null ? "" : `warning: ${r.warning}\n`;
 }
 
+/**
+ * The merge commit and time of a merged PR, as GitHub gives them; null each when it can't be read (the `done` event keeps
+ * the PR number; an unknown time doesn't lift a Done item moved back, `doneBlocked`).
+ */
+function mergeOf(run: GhRunner, root: string, pr: number): { merge: string | null; mergedAt: string | null } {
+  const none = { merge: null, mergedAt: null };
+  const r = run(root, ["pr", "view", String(pr), "--json", "mergeCommit,mergedAt"]);
+  if (r.error !== undefined || r.status !== 0) {
+    return none;
+  }
+  try {
+    const v = JSON.parse(r.stdout) as { mergeCommit?: { oid?: unknown } | null; mergedAt?: unknown };
+    const oid = v.mergeCommit?.oid;
+    return { merge: typeof oid === "string" && /^[0-9a-f]{40}$/.test(oid) ? oid : null, mergedAt: typeof v.mergedAt === "string" ? v.mergedAt : null };
+  } catch {
+    return none;
+  }
+}
+
+/** Records Done on the record after the item's PR merged (0174/A): `wrote` false when the record carried it already. */
+function recordMerged(run: GhRunner, root: string, t: Target, pr: number, thread: string): { line: string; wrote: boolean } {
+  const r = recordDone(root, t.id, pr, { ...mergeOf(run, root, pr), thread });
+  return { line: r.warning === null ? "" : `warning: ${r.warning}\n`, wrote: r.commit !== null };
+}
+
 /** Whether the item was accepted at this head already (a resumed run). */
 function acceptedAt(root: string, t: Target, head: string): boolean {
   return (loadLifecycle(root).get(t.id)?.events ?? []).some((e) => e.kind === "accepted" && e.head === head);
@@ -602,7 +627,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
       await runMergeGate(root, "strand", pr.number, pr.headRefOid, opts.gateMs);
       gh(run, root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid], `PR #${pr.number} not merged`);
       const a = accepted(pr.headRefOid);
-      const warn = recordAccepted(root, t, a);
+      const warn = recordAccepted(root, t, a) + recordMerged(run, root, t, pr.number, who).line;
       return `${skipped}merged PR #${pr.number} at ${pr.headRefOid}\n${t.id} accepted at ${pr.headRefOid}; Done from the merge\n${warn}${log === null ? "" : strandLog(root, t, number, log, a)}${comment(run, root, pr.number, a)}`;
     }
     if (merge || head !== undefined) {
@@ -611,22 +636,31 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
     // Merged already (on GitHub, or by a run that stopped after the merge): it is Done; record the acceptance and the log entry.
     const at = view(run, root, found.number).headRefOid;
     if (acceptedAt(root, t, at)) {
-      markNoChange();
-      return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (the log entry was not written: use braid log)"}\n`;
+      const done = recordMerged(run, root, t, found.number, who);
+      if (!done.wrote) {
+        markNoChange();
+        return `${t.id} is already accepted at ${at}; nothing changed${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
+      }
+      return `${t.id} is already accepted at ${at}; Done recorded on braid-requests${log === null ? "" : " (the log entry was not written: use braid log)"}\n${done.line}`;
     }
     if (log !== null) {
       onBraidBranch(root, t);
     }
     const a = accepted(at);
-    const warn = recordAccepted(root, t, a);
+    const warn = recordAccepted(root, t, a) + recordMerged(run, root, t, found.number, who).line;
     return `${t.id} accepted at ${at}; Done from the merge of PR #${found.number}\n${warn}${log === null ? "" : strandLog(root, t, number, log, a)}${comment(run, root, found.number, a)}`;
   }
 
   // A story or a braid's final PR into main: nothing is committed on its branch, so the reviewed head is the one merged.
   if (found.state === "merged") {
     if (w.card.status === "Done") {
-      markNoChange();
-      return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n`;
+      // A merge that counts (not an early PR of a braid stored Done) gives the record its Done if it lacks it.
+      const done = countedMerge(w.braid, t.id, loadLifecycle(root), w.github.prs) === null ? { line: "", wrote: false } : recordMerged(run, root, t, found.number, who);
+      if (!done.wrote) {
+        markNoChange();
+        return `${t.id} is Done: PR #${found.number} is merged; nothing changed\n${done.line}`;
+      }
+      return `${t.id} is Done: PR #${found.number} is merged; Done recorded on braid-requests\n${done.line}`;
     }
     throw new UsageError(`${t.id} not accepted: PR #${found.number} merged into ${mainBranch(root)} while strands were open (${w.card.strands.filter((s) => !finished(s.status)).map((s) => s.id).join(", ")}), so it doesn't make ${t.id} Done; its final PR does; nothing changed`);
   }
@@ -655,7 +689,7 @@ async function acceptItem(root: string, args: readonly string[], opts: DoneOptio
   }
   if (merge) {
     gh(run, root, ["pr", "merge", String(pr.number), "--merge", "--match-head-commit", pr.headRefOid], `${t.id} is accepted at ${pr.headRefOid.slice(0, 7)}, but PR #${pr.number} not merged`);
-    out += `merged PR #${pr.number} at ${pr.headRefOid}\n`;
+    out += `merged PR #${pr.number} at ${pr.headRefOid}\n${recordMerged(run, root, t, pr.number, who).line}`;
   }
   return out;
 }

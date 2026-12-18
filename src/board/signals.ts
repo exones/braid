@@ -13,6 +13,7 @@ import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lif
 import { askerOf, conditionEnding, ensureStateDir, loadRecord, loadRecordAsync, mainCheckout, programmeOf, type PrNow, type Request } from "../braids/requests.js";
 import { toBraid } from "./record.js";
 import { releasedIn } from "../braids/holds.js";
+import { lastActivity } from "../braids/stale.js";
 import { loadPauses, type Pause } from "../braids/pauses.js";
 import { loadLongRuns, type LongRun } from "../braids/longruns.js";
 
@@ -261,6 +262,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     turnSeen: clock.turnSeen,
     longRuns,
     nudged: clock.nudged,
+    lastActivity: (braid) => lastActivity(root, braid, lifecycle),
     nudges: { due: clock.due, escalate: clock.escalate },
     doneAt: (folder, source) => {
       head ??= headOf(root) ?? "";

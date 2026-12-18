@@ -129,6 +129,8 @@ test("a read with no change to braids/ and no moved tip loads nothing; an edit o
   git(w.root, "checkout", "-q", "-b", "braid/0003/A-part");
   writeFileSync(join(w.root, "braids", "0003-new", "A-part", "brief.md"), brief("0003/A", "In Progress"));
   git(w.root, "commit", "-q", "-am", "docs: start 0003/A");
+  // Pushed, as braid start pushes every item branch: a branch with none of its name on origin reads as gone (0174/B).
+  git(w.root, "push", "-q", "origin", "braid/0003/A-part");
   git(w.root, "checkout", "-q", home);
   const moved = await read();
   assert.equal(find(moved, "0003").strands[0].brief.status, "Working");

@@ -455,8 +455,10 @@ export function shownState(row: Pick<PlanRow, "braid" | "state">, lane: string |
 /**
  * What `braid check --plan` notes (0086/G): a row's hand-kept state the board ignores. `done` maps each braid of the working
  * tree to whether it is Done, or `"dropped"` (a braid not in it isn't checked; null: none known, so only rows without a braid are checked). The check still passes.
+ * `notDoneKnown` false: `done` was read offline (the record, no GitHub), so a braid not Done there may still be Done by a merged
+ * PR, and a row that says done isn't judged (0174/A).
  */
-export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropped"> | null): string[] {
+export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropped"> | null, notDoneKnown = true): string[] {
   const notes: string[] = [];
   for (const r of plan.rows) {
     // An older word reads as its new one (0162, "Already decided" 18): said once, whatever else the row says.
@@ -464,6 +466,13 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropp
       notes.push(`row ${r.row} says ${r.old}, an older state: the board reads it ${r.state}${r.old === "stopped" ? "" : " (Needs You shows in the braid's lane)"}; write ${r.state}`);
     }
     if (r.state === "dropped") {
+      // 0174/A (r2v7): a row the PM drops without braid drop leaves its braid open, and the board reads the braid.
+      const is = r.braid === null || done === null ? undefined : done.get(r.braid);
+      if (is === true) {
+        notes.push(`row ${r.row} says dropped but braid ${r.braid ?? ""} is Done: the board reads it done; write done`);
+      } else if (is === false) {
+        notes.push(`row ${r.row} says dropped but braid ${r.braid ?? ""} is not Dropped: the board reads the row from the braid's lane; record the drop with braid drop ${r.braid ?? ""} --why "<reason>"`);
+      }
       continue;
     }
     if (r.braid === null) {
@@ -484,7 +493,7 @@ export function planNotes(plan: Plan, done: ReadonlyMap<string, boolean | "dropp
       notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Dropped: the board reads the row dropped from the braid; write dropped`);
     } else if (isDone && r.state !== "done") {
       notes.push(`row ${r.row} says ${r.state} but braid ${r.braid} is Done: the board reads it done`);
-    } else if (!isDone && r.state === "done") {
+    } else if (!isDone && r.state === "done" && notDoneKnown) {
       notes.push(`row ${r.row} says done but braid ${r.braid} is not Done: the board reads it from the braid's lane`);
     }
   }

@@ -242,7 +242,8 @@ test("accept --merge --programme merges a story only while the programme's prese
   assert.equal(w.merges.length, 1);
   assert.match(w.comments[0] ?? "", /; merged under programme pm\/demo on free until 2026-12-17T12:00:00\+00:00\.$/);
   const life = JSON.parse(git(w.root, "--git-dir", w.remote, "show", "braid-requests:lifecycle/0002.json"));
-  assert.equal(life.events.at(-1).programme, "pm/demo on free until 2026-12-17T12:00:00+00:00");
+  // 0174/A: the merge adds a `done` event after the acceptance.
+  assert.equal(life.events.findLast((e: { kind: string }) => e.kind === "accepted").programme, "pm/demo on free until 2026-12-17T12:00:00+00:00");
 });
 
 test("accept --programme: the same CI evidence as --preset, and the refusal for no CI names the fix", async () => {
@@ -332,7 +333,8 @@ test("accept --programme: only a running programme's row that is not dropped cou
   assert.match(await merge(a), /merged PR #6/);
   assert.match(a.comments.at(-1) ?? "", /merged under programme pm\/demo on free\.$/);
   const life = JSON.parse(git(a.root, "--git-dir", a.remote, "show", "braid-requests:lifecycle/0002.json"));
-  assert.equal(life.events.at(-1).programme, "pm/demo on free");
+  // 0174/A: the merge adds a `done` event after the acceptance.
+  assert.equal(life.events.findLast((e: { kind: string }) => e.kind === "accepted").programme, "pm/demo on free");
 });
 
 test("ci: [] with no check reported refuses naming the fix", async () => {

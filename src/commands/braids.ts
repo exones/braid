@@ -12,7 +12,9 @@ import { fetchRemotes } from "../braids/numbers.js";
 import { assertReadable, loadBraidsStrict, type Braid, type Item, type Strand } from "../braids/store.js";
 import { readCacheMs } from "../board/ghcache.js";
 import { withAcceptedPrs } from "../board/accepted-prs.js";
-import { readPrStates, runGh, type GhRunner } from "../board/github.js";
+import { readPrStates, runGh, type GhRunner, type Github } from "../board/github.js";
+import type { T3, T3Runner } from "../board/t3.js";
+import { isStale, lastActivity } from "../braids/stale.js";
 
 import { normaliseId, UsageError } from "./usage-error.js";
 
@@ -31,14 +33,29 @@ function strandLine(strand: Strand, withDeps = false): string {
  * when GitHub can be read, and the stored status. Without GitHub, a merged item shows its stored status.
  */
 export function live(root: string, braids: readonly Braid[], gh: GhRunner = runGh, cacheMs?: number): Braid[] {
+  return liveRead(root, braids, gh, cacheMs).braids;
+}
+
+/** `live`, with the record and the GitHub read it used. */
+function liveRead(root: string, braids: readonly Braid[], gh: GhRunner, cacheMs?: number): { braids: Braid[]; life: ReturnType<typeof loadLifecycle>; github: Github } {
   const life = loadLifecycle(root);
   const github = withAcceptedPrs(root, readPrStates(root, gh, cacheMs), life, gh);
   const prs = github.status.state === "ok" ? github.prs : new Map();
-  return braids.map((b) => withStatuses(b, life, prs));
+  return { braids: braids.map((b) => withStatuses(b, life, prs)), life, github };
 }
 
 /** The age of a GitHub answer a read command may use: the short cache for the real `gh`, never for a test's. */
 const readAge = (gh: GhRunner): number | undefined => (gh === runGh ? readCacheMs() : undefined);
+
+/**
+ * Each braid's status from the record and the stored status (`statusOf` with no PR), wherever the braid lives: what
+ * `braid check --plan` compares a row with (0174/A, eybz). Offline: `braid check` reads no GitHub (CI runs it on every
+ * braids-only PR), so a braid Done only by a merged PR the record lacks reads its stored status here.
+ */
+export function recordStatuses(root: string): Map<string, Brief["status"]> {
+  const life = loadLifecycle(root);
+  return new Map(loadKnownBraids(root).map((b) => withStatuses(b, life, new Map())).map((b) => [b.number, b.brief.status]));
+}
 
 export function listBraids(root: string, gh: GhRunner = runGh): string {
   // The requests record and the inbox are both read below: one process names the tips of both (0152/J).
@@ -94,8 +111,11 @@ function goalParagraph(braid: Braid): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), GOAL_LIMIT / 2))}...`;
 }
 
-/** `braid list --open`: every braid that is not Done, wherever it lives, with the start of its goal. */
-export function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh): Said {
+/**
+ * `braid list --open`: every braid that is not Done, wherever it lives, with the start of its goal; a Working braid
+ * nothing is moving is marked `stale` (0174/B). T3 is read only when a braid would be.
+ */
+export async function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh, t3?: T3Runner, now: Date = new Date()): Promise<Said> {
   let stderr = "";
   if (fetch) {
     try {
@@ -104,12 +124,24 @@ export function listOpen(root: string, fetch: boolean, gh: GhRunner = runGh): Sa
       stderr = `warning: ${error instanceof Error ? error.message : String(error)}; going on with what is local\n`;
     }
   }
-  const braids = live(root, loadKnownBraids(root), gh, readAge(gh)).filter((b) => !finished(b.brief.status));
+  const read = liveRead(root, loadKnownBraids(root), gh, readAge(gh));
+  const braids = read.braids.filter((b) => !finished(b.brief.status));
+  const stale = new Set<string>();
+  const marked = (threads: T3): Braid[] => braids.filter((b) => isStale(b, b.brief.status, read.github, threads, () => lastActivity(root, b, read.life), now));
+  if (marked({ status: { state: "ok" }, threads: new Map() }).length > 0) {
+    const { readThreads } = await import("./coordinate.js");
+    const threads = await readThreads(root, read.github, t3);
+    if (threads.status.state === "ok") {
+      marked(threads).forEach((b) => stale.add(b.number));
+    } else {
+      stderr += `note: T3 could not be read (${threads.status.reason}); no braid is marked stale\n`;
+    }
+  }
   if (braids.length === 0) {
     return { stdout: "No open braids.\n", stderr };
   }
   const blocks = braids.map((braid) => {
-    const lines = [`${braid.brief.id}  ${braid.brief.status}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
+    const lines = [`${braid.brief.id}  ${braid.brief.status}${stale.has(braid.number) ? "  stale" : ""}  ${braid.brief.title}`, `  read from: ${braid.source?.branch ?? "main"}`];
     if (braid.brief.related.length > 0) {
       lines.push(`  related: ${braid.brief.related.join(", ")}`);
     }
