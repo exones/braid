@@ -134,6 +134,11 @@ export function gitAsync(root: string, args: readonly string[], env?: NodeJS.Pro
  * promise rejects, so the board read that waited for it ends with an error.
  */
 export function catBatch(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): Promise<(string | null)[]> {
+  return catBatchChecked(root, specs, timeoutMs, command).then((texts) => texts ?? specs.map(() => null));
+}
+
+/** `catBatch` that tells a git that failed (spawn error, non-zero exit) from a missing object: null for the whole read then. */
+export function catBatchChecked(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): Promise<(string | null)[] | null> {
   if (specs.length === 0) {
     return Promise.resolve([]);
   }
@@ -142,7 +147,7 @@ export function catBatch(root: string, specs: readonly string[], timeoutMs: numb
   return Promise.resolve(before?.(["cat-file", "--batch"])).then(() => catBatchRun(root, specs, timeoutMs, command));
 }
 
-function catBatchRun(root: string, specs: readonly string[], timeoutMs: number, command: readonly string[]): Promise<(string | null)[]> {
+function catBatchRun(root: string, specs: readonly string[], timeoutMs: number, command: readonly string[]): Promise<(string | null)[] | null> {
   return new Promise((done, reject) => {
     let failed = false;
     const child = spawn(command[0] ?? "git", command.slice(1), { cwd: root, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
@@ -157,12 +162,12 @@ function catBatchRun(root: string, specs: readonly string[], timeoutMs: number, 
     child.stdin.on("error", () => {});
     child.on("error", () => {
       clearTimeout(timer);
-      done(specs.map(() => null));
+      done(null);
     });
-    child.on("close", () => {
+    child.on("close", (code) => {
       clearTimeout(timer);
       if (!failed) {
-        done(parseBatch(Buffer.concat(chunks), specs.length));
+        done(code === 0 ? parseBatch(Buffer.concat(chunks), specs.length) : null);
       }
     });
     child.stdin.end(`${specs.join("\n")}\n`);
@@ -198,6 +203,11 @@ function parseBatch(all: Buffer, count: number): (string | null)[] {
  * process, null for each when git fails or times out.
  */
 export function catBatchSync(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): (string | null)[] {
+  return catBatchSyncChecked(root, specs, timeoutMs, command) ?? specs.map(() => null);
+}
+
+/** `catBatchSync` that tells a git that failed or timed out from a missing object: null for the whole read then. */
+export function catBatchSyncChecked(root: string, specs: readonly string[], timeoutMs: number = BATCH_TIMEOUT_MS, command: readonly string[] = ["git", "cat-file", "--batch"]): (string | null)[] | null {
   if (specs.length === 0) {
     return [];
   }
@@ -210,5 +220,5 @@ export function catBatchSync(root: string, specs: readonly string[], timeoutMs: 
     windowsHide: true,
     stdio: ["pipe", "pipe", "ignore"],
   });
-  return r.status !== 0 || r.stdout === null ? specs.map(() => null) : parseBatch(r.stdout, specs.length);
+  return r.status !== 0 || r.stdout === null ? null : parseBatch(r.stdout, specs.length);
 }

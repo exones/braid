@@ -2,7 +2,7 @@
 // `git for-each-ref`, then one `git cat-file --batch`). A local branch wins over `origin/pm/<slug>`: the PM works in
 // a worktree of this repository, so the local ref is the newest; unless the remote is ahead of it, as after a queue change (0162/B). Nothing here fails the board: a plan that can't be
 // read or parsed comes back with its reason, and a project with no Git gives no programmes.
-import { catBatch, catBatchSync, gitAsync, gitSync } from "../braids/gitio.js";
+import { catBatchChecked, catBatchSyncChecked, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { parsePlan, planPath, type Plan } from "../braids/plan.js";
 import type { AutonomyContext } from "./autonomy.js";
@@ -55,7 +55,7 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
   const refOf = (slug: string): string => chosen.get(slug) ?? `pm/${slug}`;
   const read = async (refsToRead: readonly string[]): Promise<(string | null)[] | null> => {
     try {
-      return await catBatch(root, refsToRead);
+      return await catBatchChecked(root, refsToRead);
     } catch {
       return null;
     }
@@ -65,10 +65,10 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
     return slugs.map((slug) => planOf(slug, refOf(slug), null));
   }
   const other = otherRefs(slugs, chosen, found);
-  const second = other.length === 0 ? [] : (await read(other.map(([s, ref]) => `${ref}:${planPath(s)}`))) ?? other.map(() => null);
+  const second = other.length === 0 ? [] : await read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
   const plans = withPlans(slugs, refOf, first, other, second);
-  // All texts missing may be a git that failed after `for-each-ref` worked (catBatch gives nulls): read again next time.
-  if (first.some((t) => t !== null) || second.some((t) => t !== null)) {
+  // A failed fallback read isn't cached: the slugs it couldn't settle show their reason and are read again next time.
+  if (second !== null) {
     last.set(root, { key: refs.stdout, plans });
   }
   return [...plans];
@@ -142,7 +142,7 @@ function readPlanFilesSync(root: string): PlanRead[] {
   const refOf = (slug: string): string => chosen.get(slug) ?? `pm/${slug}`;
   const read = (refsToRead: readonly string[]): (string | null)[] | null => {
     try {
-      return catBatchSync(root, refsToRead);
+      return catBatchSyncChecked(root, refsToRead);
     } catch {
       return null;
     }
@@ -152,7 +152,7 @@ function readPlanFilesSync(root: string): PlanRead[] {
     return slugs.map((slug) => planOf(slug, refOf(slug), null));
   }
   const other = otherRefs(slugs, chosen, found);
-  const second = other.length === 0 ? [] : read(other.map(([s, ref]) => `${ref}:${planPath(s)}`)) ?? other.map(() => null);
+  const second = other.length === 0 ? [] : read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
   return withPlans(slugs, refOf, first, other, second);
 }
 
@@ -166,16 +166,19 @@ function otherRefs(slugs: readonly string[], chosen: ReadonlyMap<string, string>
 }
 
 /**
- * The plans of a batch read that worked: a slug whose plan file is on neither ref is no programme (a short PR branch named
+ * The plans of a batch read that worked (`second` null: the fallback read failed): a slug whose plan file is on neither ref is no programme (a short PR branch named
  * `pm/<x>`, or a stale remote-tracking ref) and is left out; a file that exists but doesn't parse keeps its error.
  */
-function withPlans(slugs: readonly string[], refOf: (slug: string) => string, first: readonly (string | null)[], other: readonly [string, string][], second: readonly (string | null)[]): PlanRead[] {
+function withPlans(slugs: readonly string[], refOf: (slug: string) => string, first: readonly (string | null)[], other: readonly [string, string][], second: readonly (string | null)[] | null): PlanRead[] {
   return slugs.flatMap((slug, i): PlanRead[] => {
     if (first[i] !== null && first[i] !== undefined) {
       return [planOf(slug, refOf(slug), first[i] ?? null)];
     }
     const j = other.findIndex(([s]) => s === slug);
-    const text = j < 0 ? null : second[j] ?? null;
+    if (j >= 0 && second === null) {
+      return [planOf(slug, refOf(slug), null)]; // the fallback read failed: not known to have no plan
+    }
+    const text = j < 0 ? null : second?.[j] ?? null;
     return text === null ? [] : [planOf(slug, other[j]?.[1] ?? refOf(slug), text)];
   });
 }

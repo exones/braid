@@ -1,7 +1,7 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -423,7 +423,11 @@ test("readPlans: a local pm/ branch without a plan falls back to origin's copy; 
   git("commit", "-q", "-m", "plan");
   git("update-ref", "refs/remotes/origin/pm/both", "HEAD");
   git("checkout", "-q", "main");
-  git("branch", "-q", "-f", "pm/both", "main");
+  // The local pm/both is a commit beside origin's (not an ancestor of it): it is the chosen ref, has no plan, and origin's copy is the fallback.
+  git("checkout", "-q", "-b", "side", "main");
+  git("commit", "-q", "--allow-empty", "-m", "side");
+  git("checkout", "-q", "main");
+  git("branch", "-q", "-f", "pm/both", "side");
   git("branch", "-q", "pm/short-pr", "main");
   rmSync(join(root, "pm"), { recursive: true, force: true });
   const slugs = (reads: any[]) => reads.map((r: any) => [r.slug, r.branch, r.error === null]);
@@ -446,6 +450,39 @@ test("readPlans: a local pm/ branch without a plan falls back to origin's copy; 
   });
   const failed = await readPlans(root);
   gitio.delayGit(undefined);
-  assert.deepEqual(failed.map((r: any) => [r.slug, r.error]), [["both", "no pm/both.md on origin/pm/both"], ["other", "no pm/other.md on pm/other"], ["short-pr", "no pm/short-pr.md on pm/short-pr"]], "no slug dropped on a failed read");
+  assert.deepEqual(failed.map((r: any) => [r.slug, r.error]), [["both", "no pm/both.md on pm/both"], ["other", "no pm/other.md on pm/other"], ["short-pr", "no pm/short-pr.md on pm/short-pr"]], "no slug dropped on a failed read");
   assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], "the failure wasn't cached");
+
+  // A git that fails without throwing (non-zero exit: its object store is gone) is not "no plan": nothing is dropped, nothing cached.
+  const objects = join(root, ".git", "objects");
+  const away = `${objects}-away`;
+  const breakAt = (nth: number): { restore: () => void } => {
+    let seen = 0;
+    gitio.spyOnGit((args: readonly string[]) => {
+      if (args[0] === "cat-file" && ++seen === nth) {
+        renameSync(objects, away);
+      }
+    });
+    return { restore: () => { gitio.spyOnGit(undefined); if (existsSync(away)) renameSync(away, objects); } };
+  };
+  const names = (reads: any[]) => reads.map((r: any) => r.slug);
+  for (const nth of [1, 2]) {
+    // nth 1: the first batch read fails; 2: the fallback read of `both` on origin fails.
+    // A moved tip, so the cache of the last good read doesn't answer.
+    const tip = spawnSync("git", ["commit-tree", "-m", `tip ${nth}`, "main^{tree}"], { cwd: root, encoding: "utf8" }).stdout.trim();
+    git("update-ref", "refs/heads/pm/other", tip);
+    const asyncBreak = breakAt(nth);
+    let got: any[];
+    try { got = await readPlans(root); } finally { asyncBreak.restore(); }
+    // batch 2 fails only for `both` (the one with a fallback ref); the plan-less others were settled by batch 1.
+    const kept = nth === 1 ? ["both", "other", "short-pr"] : ["both"];
+    assert.deepEqual(names(got), kept, `async, batch ${nth} fails: no programme dropped`);
+    assert.equal(got[0].error, "no pm/both.md on pm/both", `async, batch ${nth}: both keeps its reason`);
+    const syncBreak = breakAt(nth);
+    let gotSync: any[];
+    try { gotSync = readPlansSync(root); } finally { syncBreak.restore(); }
+    assert.deepEqual(names(gotSync), kept, `sync, batch ${nth} fails: no programme dropped`);
+    assert.equal(gotSync[0].error, "no pm/both.md on pm/both", `sync, batch ${nth}: both keeps its reason`);
+    assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], `batch ${nth}: the failed read wasn't cached`);
+  }
 });
