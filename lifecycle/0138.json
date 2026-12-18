@@ -13,6 +13,13 @@
       "head": "b0beed0a757725121f7057bc6e1bc7e3b0b0d502",
       "review": "https://github.com/exones/braid/pull/496#issuecomment-7446169996",
       "thread": "thread:delegated-task:command%3Amcp%3A37492b5f-6850-4998-9906-dc3879cb896e%3Adelegate-task%3A54c0e200-7e82-4e6e-8e90-750c54dfb928"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-18T09:10:40.098Z",
+      "pr": 496,
+      "merge": null,
+      "thread": null
     }
   ]
 }
