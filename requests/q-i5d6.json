@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-18T11:54:45.765Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-18T12:00:06.370Z",
+      "by": "pm",
+      "text": "live check passed at 24286f4b: on the real projects the fake programmes are gone (everix4 8 to 4, dctl-studio 2 to 1), real ones keep all rows, a broken plan still shows plan unreadable · merge PR #625 at 24286f4b"
     }
   ]
 }
