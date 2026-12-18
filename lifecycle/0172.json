@@ -20,6 +20,13 @@
       "head": "e5d8af414d8b0c89a679b6d634a86cc45cbe494f",
       "review": "https://github.com/exones/braid/pull/604#issuecomment-7787064602",
       "thread": "thread:delegated-task:command%3Amcp%3A462559f1-0101-4e4d-a102-5f7f4d87d4a3%3Adelegate-task%3Apm-adm-0172-sprinter-1"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-18T09:23:30.064Z",
+      "pr": 604,
+      "merge": null,
+      "thread": null
     }
   ]
 }
