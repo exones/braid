@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "full stop after 0174 (Done is Done) finishes; nothing more until the user queues"
+next: "full stop: nothing running; 0176 and 0177 Planned, P74 and P77–P80 backlog; nothing starts until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -86,7 +86,7 @@ rows:
   - P73 | 0171 | Waiting braids go back in the queue line | done
   - P74 | - | Sweep #2: the small unowned fixes | backlog
   - P75 | 0173 | Programme autonomy, switched from the board | done
-  - P76 | 0174 | A braid's lane reads right: Done is Done | running
+  - P76 | 0174 | A braid's lane reads right: Done is Done | done
   - P77 | - | Spike: T3's new wake features against braid's own | backlog
   - P78 | 0176 | Codex's new default model and shared allowance | planned
   - P79 | 0177 | Context size on the board | planned
@@ -950,3 +950,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-17: the user merged P72 · 0170 (Inbox sweep) from the board (proud-island-qwna): PR #621 into main at 9abf3d82; 0170 Done, cleaned. No skill files changed, so no skill news; installed on this machine (exit 0), solandsh install delegated. Open leftovers 1uam, i27l, ogzl and the propose rows stay with P74.
 - 2026-12-17: P76 · 0174 (Done is Done) final PR #624 at 5545bd87: live check passed (scratch-repo try-out: Done in all four readers, gone branch with stale worktree, clean working tree, stale mark; 0170 fixes kept after 0174/D); two small observations noted as ideas; handover rainy-comet-aavn forwarded to the user for the merge.
 - 2026-12-18: 0174's coordinator wrote its hand-off (board size valve) on the braid branch, moving PR #624's head from 5545bd87 to ff800322 (one hand-off file, 38 lines, checked: no code). rainy-comet-aavn names the old head: the user must not merge on it; the fresh coordinator re-runs CI, re-accepts and hands over again. The live check stands (the delta has no code). Idea noted.
+- 2026-12-18: the user merged P76 · 0174 (Done is Done) from the board (happy-cactus-yu85): PR #624 at ff800322 into main at f29293c4; 0174 Done, cleaned. No skill files changed. Installed on solandsh (exit 0) and here (first run failed: a stray board process held the Volta folder; stopped it, rerun exit 0; idea noted). Full stop: nothing running.
