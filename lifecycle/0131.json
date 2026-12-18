@@ -6,6 +6,13 @@
       "at": "2026-12-04T15:43:45.327Z",
       "thread": null,
       "branch": "braid/0131-reread-braid-skills-after-a-compaction"
+    },
+    {
+      "kind": "done",
+      "at": "2026-12-18T09:07:54.453Z",
+      "pr": 476,
+      "merge": null,
+      "thread": null
     }
   ]
 }
