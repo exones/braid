@@ -24,6 +24,25 @@
       "at": "2026-12-18T12:00:06.370Z",
       "by": "pm",
       "text": "live check passed at 24286f4b: on the real projects the fake programmes are gone (everix4 8 to 4, dctl-studio 2 to 1), real ones keep all rows, a broken plan still shows plan unreadable · merge PR #625 at 24286f4b"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-18T12:03:43.640Z",
+      "by": "user",
+      "text": "Merge #625 at 24286f4b543babb03cece73025a2774e6dc14ede, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-18T12:03:43.641Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-18T12:03:43.641Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
