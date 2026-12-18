@@ -39,15 +39,15 @@ Expected size: about 60–120 lines in 2–3 files, tests included.
 
 ## Completion
 
-- [ ] A `pm/` branch (local, or only as `origin/pm/<slug>`) without `pm/<slug>.md` is not in `readPlans` / `readPlansSync`, so the board shows no card for it
+- [x] A `pm/` branch (local, or only as `origin/pm/<slug>`) without `pm/<slug>.md` is not in `readPlans` / `readPlansSync`, so the board shows no card for it
   Proof: a new test in a scratch repo with a `pm/` branch without a plan, a `refs/remotes/origin/pm/<x>` ref without one, a good programme and a programme with a broken plan: only the good and the broken come back; the broken one still has its parse error. The test fails before the change.
-- [ ] A transient read failure drops no programme, and the cache holds when some slugs were left out
+- [x] A transient read failure drops no programme, and the cache holds when some slugs were left out
   Proof: a test, or the existing plans tests, show both.
-- [ ] Existing programme, board and plan tests pass unchanged
+- [x] Existing programme, board and plan tests pass unchanged
   Proof: the gate's test counts.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (for example where docs/board.md or docs/braids-format.md describe "plan unreadable"), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (for example where docs/board.md or docs/braids-format.md describe "plan unreadable"), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

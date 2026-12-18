@@ -14,7 +14,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { parsePlan }: any = await load("../dist/braids/plan.js");
 const { FormatError }: any = await load("../dist/braids/frontmatter.js");
-const { readPlans, planOf }: any = await load("../dist/board/plans.js");
+const { readPlans, readPlansSync, planOf }: any = await load("../dist/board/plans.js");
 const { withHolds }: any = await load("../dist/braids/holds.js");
 const model: any = await load("../dist/board/model.js");
 const signals: any = await load("../dist/board/signals.js");
@@ -140,15 +140,18 @@ test("readPlans reads each pm/* branch's plan, a local branch before origin's, a
   git("fetch", "-q", "origin");
   branch("pm/broken", "pm/broken.md", plan(["programme: broken", "title: B", "goal: G", "state: paused"]));
   branch("pm/empty", "pm/other.md", "x\n");
+  // A stale remote-tracking ref of a short PR branch: no plan on it either.
+  git("update-ref", "refs/remotes/origin/pm/stale-pr", "main");
   const read = await readPlans(root);
   assert.deepEqual(read.map((r: any) => [r.slug, r.branch, r.error]), [
     ["broken", "pm/broken", "line 5: state is running, held, done, stopped; got: paused"],
-    ["empty", "pm/empty", "no pm/empty.md on pm/empty"],
     ["remote-only", "origin/pm/remote-only", null],
     ["working-product", "pm/working-product", null],
   ]);
-  assert.equal(read[3].plan.limit, 5, "the local branch wins over origin's older copy");
-  assert.equal(read[3].plan.rows.length, 3);
+  assert.equal(read[2].plan.limit, 5, "the local branch wins over origin's older copy");
+  assert.equal(read[2].plan.rows.length, 3);
+  assert.deepEqual((await readPlans(root)).map((r: any) => r.slug), ["broken", "remote-only", "working-product"], "the second read, from the cache, leaves them out too");
+  assert.deepEqual(readPlansSync(root).map((r: any) => r.slug), ["broken", "remote-only", "working-product"], "the synchronous read leaves them out");
   assert.deepEqual(await readPlans(mkdtempSync(join(scratch, "nogit-"))), [], "no Git, no programmes");
   assert.match(planOf("x", "pm/x", plan(["programme: y", "title: T", "goal: G", "state: running"])).error, /programme is y, but the branch is pm\/x/);
 });
@@ -397,4 +400,52 @@ test("an FYI never puts a programme in the needs section; a question beside it d
   const need = (kind: string): any => ({ kind, text: "x", verb: "asked", age: "1m", since: ago(1), key: null, pr: null, who: null, more: 0 });
   assert.equal(one({ cards: [card("0001", { asks: [need("look")] }), card("0002")], seen: long }).p.section, "working", "a braid's FYI");
   assert.equal(one({ cards: [card("0001", { asks: [need("look"), need("question")] }), card("0002")], seen: long }).p.section, "needs", "a braid's FYI and a question");
+});
+
+test("readPlans: a local pm/ branch without a plan falls back to origin's copy; a failing batch read drops no slug (0178)", async () => {
+  const gitio: any = await load("../dist/braids/gitio.js");
+  const root = mkdtempSync(join(scratch, "fallback-"));
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+  };
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.com");
+  git("config", "user.name", "t");
+  writeFileSync(join(root, "README.md"), "x\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "init");
+  // origin/pm/both has the plan; the local pm/both (a different, unrelated commit) has none.
+  git("checkout", "-q", "-b", "pm/both", "main");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm/both.md"), plan(["programme: both", "title: B", "goal: G", "state: running"]));
+  git("add", "-A");
+  git("commit", "-q", "-m", "plan");
+  git("update-ref", "refs/remotes/origin/pm/both", "HEAD");
+  git("checkout", "-q", "main");
+  git("branch", "-q", "-f", "pm/both", "main");
+  git("branch", "-q", "pm/short-pr", "main");
+  rmSync(join(root, "pm"), { recursive: true, force: true });
+  const slugs = (reads: any[]) => reads.map((r: any) => [r.slug, r.branch, r.error === null]);
+  assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], "origin's copy when the local branch has no plan; the plan-less short-pr is no programme");
+  assert.deepEqual(slugs(readPlansSync(root)), [["both", "origin/pm/both", true]], "the same, read synchronously");
+  // The cache holds with a slug left out: no second cat-file.
+  let batches = 0;
+  gitio.delayGit((args: readonly string[]) => {
+    batches += args[0] === "cat-file" ? 1 : 0;
+  });
+  await readPlans(root);
+  gitio.delayGit(undefined);
+  assert.equal(batches, 0, "the second read comes from the cache");
+  // A batch read that fails keeps every slug (with its reason), and isn't cached.
+  git("update-ref", "refs/heads/pm/other", "main");
+  gitio.delayGit((args: readonly string[]) => {
+    if (args[0] === "cat-file") {
+      throw new Error("git is down");
+    }
+  });
+  const failed = await readPlans(root);
+  gitio.delayGit(undefined);
+  assert.deepEqual(failed.map((r: any) => [r.slug, r.error]), [["both", "no pm/both.md on origin/pm/both"], ["other", "no pm/other.md on pm/other"], ["short-pr", "no pm/short-pr.md on pm/short-pr"]], "no slug dropped on a failed read");
+  assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], "the failure wasn't cached");
 });
