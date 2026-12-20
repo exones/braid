@@ -1,0 +1,27 @@
+{
+  "code": "q-msvz",
+  "item": "0180/A",
+  "kind": "decision",
+  "text": "Review loop on diverged plan copies: go on with a fifth fix round, or simplify the release",
+  "context": "Project braid, programme pm/autonomous-dev-machine. 0180/A (The hold is one switch: mockups, record, lanes and CLI), PR #627 into the braid's own branch. The review loop is not converging on one corner: how a programme's hold is read when the local and the remote copy of its plan have diverged.\n\nThe rounds so far:\n1. Two blocking findings, both fixed.\n2. A free read in a narrow case, fixed.\n3. That fix opened another narrow free read, so the reader was rebuilt on one rule: each copy is judged on its own, and the programme is held if either copy holds. 144 cases are tested; nine had read free before.\n4. The re-check of that rule is blocking: a release may not free a programme whose two copies carry different hold lines, so its braids would stay held for good. This comes from reading the code and is not yet confirmed by a run.\n\nThe fix is under way: reproduce it first, then a release ends every hold line it read, and the table tests the release too.\n\nWhat was checked: every reader of a programme's hold goes through the new rule, and no reader starts a held braid. The remaining risk is a hold that is never released, not a held braid starting.\n\nThe question: go on with this fifth round and a fresh re-check, or simplify. Simplifying means that while the copies have diverged, a release refuses and names the command that settles the copies first. Fewer cases, one more step for the user in a rare state.\n\nThe merge of 0180/A also waits for the user's answer on the upgrade proof.",
+  "options": [
+    "Go on with this round",
+    "Simplify: release refuses while copies diverge",
+    "Stop here"
+  ],
+  "words": "happy tractor",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T20:30:33.976Z",
+      "by": "coordinator"
+    }
+  ]
+}
