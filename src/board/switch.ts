@@ -75,7 +75,7 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
   }
   // Later than everything it must cover, whatever the clock of the machine that wrote that says: a braid let run despite the last hold is held again.
   const past = [...facts.despite.values()].map((by) => by.get(slug) ?? 0);
-  const since = held !== null ? new Date(held.since) : new Date(Math.max(h.at.getTime(), facts.released(slug) + 1, ...past.map((x) => x + 1)));
+  const since = held !== null ? new Date(held.since) : new Date(Math.max(h.at.getTime(), facts.ended(slug) + 1, ...past.map((x) => x + 1)));
   const holds = holdsOf(records, [read], h.at, facts);
   const itself = (b: string): boolean => {
     const p = holds.get(b) ?? records.find((x) => x.braid === b);
@@ -178,9 +178,9 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
   }
   clearTagged(root, slug);
   const was = write?.before ?? null;
-  if (was !== null && (was.hold !== null || was.state === "held")) {
-    markReleased(root, slug, was.hold === null ? now : new Date(was.hold.since));
-  } else if (hold.line) {
+  if (was?.hold != null) {
+    markReleased(root, slug, new Date(was.hold.since));
+  } else if (hold.line && hold.run !== NO_TIME) {
     markReleased(root, slug, new Date(hold.since));
   }
   const still = stillHeld(root, before, readPlansSync(root), now);

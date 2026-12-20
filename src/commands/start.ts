@@ -28,17 +28,17 @@ const warned = (warning: string | null): string => (warning === null ? "" : `war
 
 export { worktreesDir };
 
-/** Refuses a start of a held braid, whatever holds it (0180); `--force` starts it all the same. A hold file that can't be read is unknown, so it refuses too. */
-function refuseHeld(root: string, number: string, force: boolean): void {
-  if (force) {
-    return;
-  }
+/** Refuses a start of a held braid, whatever holds it (0180), `--force` too: that is for an item that isn't ready, the way past a hold is its release. A hold file that can't be read is unknown, so it refuses too. */
+function refuseHeld(root: string, number: string): void {
   readablePauses(root);
   const h = holdsAt(root, readPlansSync(root), [number]).get(number);
-  if (h !== undefined) {
-    const by = h.via === "programme" ? `with its programme pm/${h.programme ?? ""}` : h.via === "all" ? "by Hold all" : "";
-    throw new UsageError(`${number} is held${by === "" ? "" : ` ${by}`}${(h.words ?? "").trim() === "" ? "" : ` (${h.words ?? ""})`}; nothing was started (braid release ${number}${h.via === undefined ? "" : " says how to let it run"})`);
+  if (h === undefined) {
+    return;
   }
+  const by = h.via === "programme" ? ` with its programme pm/${h.programme ?? ""}` : h.via === "all" ? " by Hold all" : "";
+  const only = `braid release ${number} --only, or `;
+  const way = h.via === "programme" ? `${only}braid release --programme ${h.programme ?? ""} --first ${number}` : h.via === "all" ? `${only}braid release --all` : `braid release ${number}`;
+  throw new UsageError(`${number} is held${by}${(h.words ?? "").trim() === "" ? "" : ` (${h.words ?? ""})`}; nothing was started, with --force or without: ${way}`);
 }
 
 /** Closes what starting answers; a request someone still has to answer stays open and is named. */
@@ -141,7 +141,7 @@ ${b.warnings}`;
     // A first run that made the worktree but couldn't record the start records it now.
     return isStarted(root, id) ? again : `${again}${started(root, id, thread, /^branch (\S+)/.exec(again)?.[1] ?? "")}`;
   }
-  refuseHeld(root, number, force);
+  refuseHeld(root, number);
   if (t.why !== null && !force) {
     throw new UsageError(`${id} is not ready: ${t.why} (--force starts it anyway)`);
   }
@@ -210,7 +210,7 @@ export interface BranchStart {
  * worktree: T3 makes the worker's checkout. Safe to run again: an existing branch is pushed if only local and the start recorded if missing.
  */
 export function startBranch(root: string, w: World, t: { branch: string; why: string | null }, id: string, letter: string | null, force: boolean, thread: string | null): BranchStart {
-  refuseHeld(root, w.braid.number, force);
+  refuseHeld(root, w.braid.number);
   const number = w.braid.number;
   const own = tip(w.refs.filter((r) => r.number === number && r.letter === letter));
   const base = baseOf(root, w, number, letter);

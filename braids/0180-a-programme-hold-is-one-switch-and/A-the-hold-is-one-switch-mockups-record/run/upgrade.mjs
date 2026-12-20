@@ -73,6 +73,14 @@ function editPlan(root, text, push) {
 }
 
 const hold = (r, build = "new") => must(cli(build, r.root, "hold", "--programme", "demo", "usage pause", "--thread", PM, "--by", "user"), "hold");
+/** A braid added to the repository and to the plan's rows and line, after the hold. */
+const addLater = (r, n) => {
+  put(r.root, `braids/${n}-b/brief.md`, `---\nid: '${n}'\ntitle: "T ${n}"\nstatus: Planned\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`);
+  git(r.root, "add", "-A");
+  git(r.root, "commit", "-q", "-m", `add ${n}`);
+  git(r.root, "push", "-q");
+  editPlan(r.root, (t) => t.replace("\nqueue:\n", `\n  - P9 | ${n} | T ${n} | planned\nqueue:\n  - ${n}\n`), true);
+};
 /** name, braids, how it is made, the braid `start` is tried on, what each build must do with take and start ("held" or "free"). */
 const CASES = [
   ["no hold (readiness)", 3, () => {}, "0010", { old: "free", new: "free" }],
@@ -81,6 +89,10 @@ const CASES = [
   ["the same repository, 0011 (not let run)", 3, (r) => { hold(r); must(cli("new", r.root, "release", "0010", "--only"), "only"); }, "0011", { old: "held", new: "held" }],
   ["Hold all written by the new build", 3, (r) => must(cli("new", r.root, "hold", "--all", "restart", "--thread", PM), "hold all"), "0010", { old: "held", new: "held" }],
   ["38 records tagged by the old build", 38, (r) => hold(r, "old"), "0010", { old: "held", new: "held" }],
+  ["5 records tagged by the old build, 0010's released on its own by it", 5, (r) => { hold(r, "old"); must(cli("old", r.root, "release", "0010"), "release of one"); }, "0010", { old: "free", new: "free" }],
+  ["the same, 0011 (its record still there)", 5, (r) => { hold(r, "old"); must(cli("old", r.root, "release", "0010"), "release of one"); }, "0011", { old: "held", new: "held" }],
+  ["the same, 0014 added later, with no record of its own", 4, (r) => { hold(r, "old"); must(cli("old", r.root, "release", "0010"), "release of one"); addLater(r, "0014"); }, "0014", { old: "any", new: "held" }],
+  ["the same, 0010 under the programme's next hold by the new build", 5, (r) => { hold(r, "old"); must(cli("old", r.root, "release", "0010"), "release of one"); must(cli("new", r.root, "release", "--programme", "demo"), "release"); hold(r); }, "0010", { old: "held", new: "held" }],
   ["diverged: held on origin, a local commit beside it", 3, (r) => { hold(r); const at = git(r.root, "rev-parse", "origin/pm/demo~1"); git(r.root, "update-ref", "refs/heads/pm/demo", at); editPlan(r.root, (t) => t.replace("# Demo", "# Demo, a local edit"), false); }, "0010", { old: "any", new: "held" }],
   ["unreadable plan", 3, (r) => editPlan(r.root, (t) => t.replace("state: running", "state: nonsense"), true), "0010", { old: "any", new: "held" }],
   ["control: a hold of 0010 alone by the old build", 3, (r) => must(cli("old", r.root, "hold", "0010", "its own", "--thread", PM), "own hold"), "0010", { old: "any", new: "held" }],

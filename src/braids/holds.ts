@@ -16,7 +16,7 @@ import { REQUESTS_BRANCH } from "./requests.js";
 import { LockError } from "./state.js";
 import { hostname, userInfo } from "node:os";
 
-/** The time of the last hold of a programme that was let go here (ms), or 0: only a newer `hold:` line reads, so a copy of the plan this machine has not brought up to date can't hold again what was released. */
+/** A time (ms) kept on this machine per programme, or 0. */
 export type Released = (slug: string) => number;
 const none: Released = () => 0;
 const releaseKey = (slug: string): string => `programme:${slug}`;
@@ -27,14 +27,22 @@ export const releasedIn =
   (slug) =>
     resumedAt(root, releaseKey(slug));
 
-/** Records that a programme's hold of time `at` was let go: an unsynced copy of its plan that still says it no longer reads. */
-export function markReleased(root: string, slug: string, at: Date): void {
-  markResumed(root, [releaseKey(slug)], at);
+const endedKey = (slug: string): string => `programme-line:${slug}`;
+
+/**
+ * Records that the `hold:` line of time `since` was let go: a copy of the plan this machine has not brought up to date can't hold again
+ * with that line. Only that line: two machines' clocks can't be compared, so a hold with any other time, earlier too, is a new one.
+ */
+export function markReleased(root: string, slug: string, since: Date): void {
+  markResumed(root, [endedKey(slug)], since);
 }
 
 /** What the holds are read from besides the records and the plans. In one argument, so no reader can leave one of them out. */
 export interface HoldFacts {
+  /** When a Go of a braid older than 0180 let a programme go; it left the plan's hold as it was. */
   readonly released: Released;
+  /** The time of the last `hold:` line a release on this machine cleared. */
+  readonly ended: Released;
   /** When each braid was let run despite a switch that stays on (`HoldsRead.despite`). */
   readonly despite: HoldsRead["despite"];
   /** Hold all, when it is on. */
@@ -45,18 +53,28 @@ export interface HoldFacts {
   readonly open: readonly string[];
 }
 
-export const NO_FACTS: HoldFacts = { released: none, despite: new Map(), all: null, told: () => ({}), open: [] };
+export const NO_FACTS: HoldFacts = { released: none, ended: none, despite: new Map(), all: null, told: () => ({}), open: [] };
 
 /** The facts of a repository, for these open braids. */
 export function factsIn(root: string, open: readonly string[]): HoldFacts {
   const { despite, all } = loadPublicHolds(root);
-  return { released: releasedIn(root), despite, all, told: toldIn(root), open };
+  return { released: releasedIn(root), ended: (slug) => resumedAt(root, endedKey(slug)), despite, all, told: toldIn(root), open };
 }
 
-/** Whether a plan's own hold still reads: it says held and is newer than the last one let go. */
-export function planHoldReads(slug: string, plan: Plan, released: Released = none): boolean {
-  const gone = released(slug);
-  return planSaysHeld(plan) && (gone === 0 || (plan.hold !== null && Date.parse(plan.hold.since) > gone));
+/**
+ * Whether a plan's own hold still reads. Not the line a release here cleared (a stale copy), and not what a Go from before 0180 let go,
+ * which never touched the plan; that Go says nothing of a line written since 0180 (it names who holds), as its release clears it.
+ */
+export function planHoldReads(slug: string, plan: Plan, facts: Pick<HoldFacts, "released" | "ended"> = NO_FACTS): boolean {
+  if (!planSaysHeld(plan)) {
+    return false;
+  }
+  const gone = facts.released(slug);
+  if (plan.hold === null) {
+    return gone === 0;
+  }
+  const since = Date.parse(plan.hold.since);
+  return since !== facts.ended(slug) && (since > gone || readHoldLine(plan.hold.words).who !== null);
 }
 
 /** A programme's plan as the holds read it (the board's `PlanRead` fits), with its sprinter braids (0134). */
@@ -132,7 +150,7 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
   const tagged = records.filter((p) => holdsIt(p) && p.programme === slug).sort((a, b) => a.at.localeCompare(b.at));
   const first = tagged[0];
   const plan = read?.plan ?? null;
-  const line = plan !== null && planHoldReads(slug, plan, facts.released);
+  const line = plan !== null && planHoldReads(slug, plan, facts);
   const unknown = read?.unknown ?? null;
   const named = unknown === null ? [] : (read?.named ?? facts.open.filter((b) => !plans.some((p) => rowOf(p, b))));
   const over = plan !== null && (plan.state === "done" || plan.state === "stopped");
@@ -508,9 +526,12 @@ export interface AllHeld {
  * The same commit marks each of `braids` (the open ones now) with its own `all` hold, for an older braid, which can't read that file; a
  * braid with a hold of its own keeps it and gets Hold all as its second holder, and a limit record goes under the mark.
  */
-export function holdAll(root: string, braids: readonly string[], h: HoldInput): AllHeld {
-  checkHoldText(root, h);
+export function holdAll(root: string, braids: readonly string[], given: HoldInput): AllHeld {
+  checkHoldText(root, given);
   return editPauses<AllHeld>(root, (list, read) => {
+    // Later than every release under an earlier Hold all, whatever the clock that wrote it said: else it would read as let run despite this one.
+    const past = [...read.despite.values()].map((by) => (by.get(HOLD_ALL) ?? 0) + 1);
+    const h = { ...given, at: new Date(Math.max(given.at.getTime(), ...past)) };
     const held: string[] = [];
     const joined: string[] = [];
     const on = publicOf({ ...holdRecord("all", h), all: h.at.toISOString() });

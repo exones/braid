@@ -460,3 +460,86 @@ test("a hold's line keeps who held it and what it waits for in its words, and re
   }
   assert.deepEqual(Holds.readHoldLine("by hand (really)"), { words: "by hand (really)", who: null, waitsFor: null });
 });
+
+test("upgrade: a braid whose tagged record was released on its own runs despite the hold; the others and one added later stay held, until the next hold", async () => {
+  const d = demo();
+  tagHold(d.root, "demo", OPEN, H());
+  // `braid resume 0012` of 0.2.0: the record goes, and the event says no more than that it is released.
+  Store.editPauses(d.root, (list: any[]) => ({ next: list.filter((p) => p.braid !== "0012"), out: null }));
+  const event = JSON.parse(d.w.show("braid-requests", "holds/0012.json")).events.at(-1);
+  assert.deepEqual(Object.keys(event).sort(), ["at", "hold"], "the old format");
+  put(d.root, "braids/0018-later/brief.md", brief("0018", "Planned"));
+  d.edit((t) => t.replace("\nqueue:", "\n  - P9 | 0018 | Later | planned\nqueue:"));
+  const others = [...OPEN.filter((n) => n !== "0012"), "0018"];
+  assert.deepEqual(d.held(), others);
+  const b = await boardOf(d, t3(false), at(1));
+  assert.deepEqual([cardOf(b, "0012").despite?.programme, cardOf(b, "0012").heldWith, cardOf(b, "0013").heldWith.programme], ["demo", undefined, "demo"]);
+  assert.equal(take(d).stdout.trim(), "0012", "it is the only one of the line that can start");
+  holdDemo(d, H("the next pause", 10));
+  assert.deepEqual(d.held(at(11)), others, "new words for the same hold let nobody go and hold nobody again");
+  Switch.releaseProgramme(d.root, "demo", { now: at(20), gh: d.gh });
+  assert.deepEqual(d.held(at(21)), []);
+  holdDemo(d, H("the next hold", 30));
+  assert.deepEqual(d.held(at(31)), [...OPEN, "0018"].sort(), "the next hold covers it again");
+});
+
+test("a hold made later by a machine whose clock is behind is never read as one already released", () => {
+  const early = `hold: ${at(-30).toISOString()} second pause (held by the user)`;
+  const line = demo();
+  holdDemo(line);
+  Switch.releaseProgramme(line.root, "demo", { now: at(5), gh: line.gh });
+  line.edit((t) => t.replace(/\nhold:[^\n]*/, "").replace("state: running", `state: running\n${early}`));
+  assert.deepEqual(line.held(at(6)), OPEN, "after the release of a hold with a time");
+  const bare = demo();
+  bare.edit((t) => t.replace("state: running", "state: held"));
+  assert.deepEqual(bare.held(), OPEN);
+  Switch.releaseProgramme(bare.root, "demo", { now: at(5), gh: bare.gh });
+  assert.deepEqual(bare.held(at(6)), []);
+  bare.edit((t) => t.replace(/\nhold:[^\n]*/, "").replace("state: running", `state: running\n${early}`));
+  assert.deepEqual(bare.held(at(6)), OPEN, "after the release of a bare state: held");
+});
+
+test("a local copy that still carries the released hold doesn't hide the remote's new one, nor hold again by itself", () => {
+  const d = demo();
+  holdDemo(d);
+  git(d.pm, "pull", "-q", "--ff-only");
+  git(d.pm, "commit", "-q", "--allow-empty", "-m", "docs(pm): a local edit");
+  Switch.releaseProgramme(d.root, "demo", { now: at(5), gh: d.gh });
+  assert.deepEqual(d.held(at(6)), [], "the copy says the released hold only");
+  // Another machine, its clock behind, holds again: its line is on the remote only.
+  const other = join(dirname(d.root), "other");
+  git(dirname(d.root), "clone", "-q", "-b", "pm/demo", d.w.remote, "other");
+  git(other, "config", "user.name", "o");
+  git(other, "config", "user.email", "o@example.com");
+  put(other, "pm/demo.md", readFileSync(join(other, "pm/demo.md"), "utf8").replace(/\nhold:[^\n]*/, "").replace("state: running", `state: running\nhold: ${at(-30).toISOString()} second pause (held by the user)`));
+  git(other, "commit", "-q", "-am", "docs(pm): held");
+  git(other, "push", "-q");
+  git(d.root, "fetch", "-q", "origin");
+  assert.deepEqual(d.held(at(6)), OPEN);
+});
+
+test("a Hold all made after a Go all by a machine whose clock is behind holds every open braid", () => {
+  const d = demo();
+  Holds.holdAll(d.root, OPEN, H("restart"));
+  Holds.goAll(d.root);
+  Holds.holdAll(d.root, OPEN, H("again", -30));
+  assert.deepEqual([...Holds.holdsAt(d.root, Plans.readPlansSync(d.root), OPEN, at(1)).keys()].sort(), OPEN);
+  // A braid the second one wrote no mark for (its card read Done then) is held by the switch alone.
+  Holds.goAll(d.root);
+  Holds.holdAll(d.root, ["0010"], H("third", -30));
+  assert.deepEqual([...Holds.holdsAt(d.root, Plans.readPlansSync(d.root), OPEN, at(1)).keys()].sort(), OPEN);
+});
+
+test("braid start refuses a held braid with --force too, and names the way past each hold", async () => {
+  const d = demo();
+  Holds.holdBraid(d.root, "0016", H("its own reason", -10));
+  holdDemo(d);
+  const refs = d.refs();
+  for (const more of [[], ["--no-worktree"]]) {
+    await assert.rejects(Start.startCommand(d.root, ["0012", "--force", ...more], startSrc(d), {}), /0012 is held with its programme pm\/demo \(usage pause\); nothing was started, with --force or without: braid release 0012 --only, or braid release --programme demo --first 0012$/);
+    await assert.rejects(Start.startCommand(d.root, ["0016", "--force", ...more], startSrc(d), {}), /0016 is held \(its own reason\); nothing was started, with --force or without: braid release 0016$/);
+  }
+  assert.equal(d.refs(), refs);
+  Holds.holdAll(d.root, ["0002"], H("restart"));
+  await assert.rejects(Start.startCommand(d.root, ["0002", "--force"], startSrc(d), {}), /0002 is held by Hold all \(restart\); nothing was started, with --force or without: braid release 0002 --only, or braid release --all$/);
+});
