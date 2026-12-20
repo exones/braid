@@ -29,7 +29,7 @@ Expected size: about 1,050 lines in 18 files, tests and docs included.
 - `web/src/Hold.tsx`, `App.tsx`: the banner with Release; the "continue how?" dialog; the marks "stopping for the hold" and "running despite the hold".
 - `web/src/HoldAll.tsx`: Hold all shown as one switch.
 - `src/board/demo.ts` or where the demo's data lives: a held programme, so `braid board --demo` shows it.
-- The docs listed in `BRAID.md` `docs`, as a whole, for both strands: new D0180 rows with reasons, the older rows marked as changed by them, and the screenshots in `docs/design/board-screenshots/` that show stubs or the old held programme.
+- The docs listed in `BRAID.md` `docs`, as a whole, for both strands: new D0180 rows with reasons, the older rows marked as changed by them, and the screenshots in `docs/design/board-screenshots/` that show stubs or the old held programme. Also the one accepted limit from 0180/A's review: a release commit reverted by hand brings back the ended hold word for word, and it reads free on the machine that released until a new hold.
 - `.agents/skills/braid-pm/SKILL.md`: the one line the user agreed to: told "continue <n>" under a held programme, ask "only <n>" or "release, <n> first" unless the words settle it. Also the sentences of that skill the braid made untrue, and no others: who writes the plan's `hold:` line (now only the commands), and what a programme's release does. The skill ends at most about two lines longer than today.
 - Shared: the drag and drop of Queued, also used from Not started and Held.
 
