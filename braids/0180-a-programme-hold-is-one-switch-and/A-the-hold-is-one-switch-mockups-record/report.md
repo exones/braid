@@ -41,7 +41,7 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 600d
 
 **Validation.** The worker gate ran on 108 test files. `test/board-projects.test.ts` failed, because it put the board together from raw records, past the step that now applies the switch. I changed that test to read its inputs as the board does, and the gate passed on it and two neighbours; the other 105 files were not run again, as nothing but that test changed. CI runs the full suite.
 
-The test list: `-List` suggests every test, since `src/cli.ts`, `web/` and `test/support/` changed. I ran every test that loads a changed module, plus start, launch, accept, limits, wait, requests, cli and the page's tests. I dropped the rest (clean, trace, metrics, usage, import, inbox), which reach no changed module.
+The test list: `-List` suggests every test, since `src/cli.ts`, `web/` and `test/support/` changed. I ran every test that loads a changed module, plus start, launch, accept, limits, wait, requests, cli and the page's tests. I dropped the rest (clean, trace, metrics, usage, import, inbox), which load no changed module directly; CI runs them.
 
 **Tests that changed because the decided design changes behaviour** (none deleted to make something pass):
 
@@ -77,7 +77,7 @@ Needs the user:
 
 ## Impact
 
-- components: the `braid` CLI (`hold`, `release`, `pause`, `resume`, `queue --take`, `start`, `launch`, `status`) and the board (lanes, steerer, nudge, queue wake, limit pause, Start). Shared: `holdsOf`, `holdsAt`, `withHolds` and `placeForGo`; `rg -l "holdsOf|holdsAt|withHolds|placeForGo" src` gives 16 files, all changed to the new reader or using it unchanged through `readInputs`. The skills are unchanged until 0180/B.
+- components: the `braid` CLI (`hold`, `release`, `pause`, `resume`, `queue --take`, `start`, `launch`, `status`) and the board (lanes, steerer, nudge, queue wake, limit pause, Start). Shared: `holdsOf`, `holdsAt`, `withHolds` and `placeForGo`; `rg -l "holdsOf|holdsAt|withHolds|placeForGo" src` gives 15 files, all changed to the new reader or using it unchanged through `readInputs`. The skills are unchanged until 0180/B.
 - data: the plan's `hold:` line on `pm/<slug>` (format as before, who and waits-for inside the words), `holds/all.json` and `despite`/`despiteAll` on `braid-requests`, and keys per switch in `.braid/hold-delivery.json`.
 - upgrade: holds from before this change keep holding and start nothing (the table above). An older braid reads the new holds as held; two gaps stay, its own `braid start`, and a braid added after a Hold all.
 - docs: the files listed above.
