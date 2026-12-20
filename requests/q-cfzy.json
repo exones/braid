@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-20T14:58:43.094Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-20T14:59:28.907Z",
+      "by": "pm",
+      "text": "I recommend A, with one change: the docs strand 0180/C is folded into 0180/B, so two strands. Mockups come first and stop for your review; no code before that"
     }
   ]
 }
