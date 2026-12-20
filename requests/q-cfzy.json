@@ -27,6 +27,25 @@
       "at": "2026-12-20T14:59:28.907Z",
       "by": "pm",
       "text": "I recommend A, with one change: the docs strand 0180/C is folded into 0180/B, so two strands. Mockups come first and stop for your review; no code before that"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T15:02:36.272Z",
+      "by": "user",
+      "text": "A. Approve (the user, with the PM's change: two strands, docs in 0180/B)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T15:02:36.273Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T15:02:36.273Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
