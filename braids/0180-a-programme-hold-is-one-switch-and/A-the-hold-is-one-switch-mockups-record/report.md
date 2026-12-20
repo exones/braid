@@ -44,7 +44,7 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 374f
 
 - The new build takes or starts no held braid in any case. It starts 0010 in two cases where it was let run: with `--only`, and where the old build had released its record on its own.
 - The old build reads a new hold, an "Only" braid and Hold all as held, in `queue --take` and in `status`.
-- **The Upgrade box is not ticked.** Its Proof line says one held braid started fails it, and the old `braid start` starts a held braid whatever holds it, also one it held itself (the control row). `main` has this fault today, and the new format neither causes nor fixes it. The PM decides on the Proof line. Until then, a machine with the older braid can still start a held braid by `braid start`.
+- **The Upgrade box is ticked by the changed proof** (the user, smooth-island-rfx1, 2026-12-20): the installed build is judged on `braid queue --take` and `braid status`, which read every held case as held. **Open until each machine is updated:** the installed `braid start` starts a held braid whatever holds it, also one it held itself (the control row). That fault is on `main` today; the new build refuses, on each machine it reaches.
 - The old build reads a diverged plan as free, and an unreadable one as no programme. Those faults are there today too, and only the new build fixes them.
 
 **Validation.** The worker gate passed on 108 test files in one run after the last product change. The list: `-List` suggests every test, since `src/cli.ts`, `web/` and `test/support/` changed. I ran every test that loads a changed module directly, plus start, launch, accept, limits, wait, requests, cli and the page's tests. I dropped the rest (clean, trace, metrics, usage, import, inbox), which load no changed module directly; CI runs them.
@@ -79,14 +79,14 @@ Two screenshots in docs/board.md (100 and 101) still show the old cards and Go d
 
 **Open.** On a machine with an older braid, a braid added after a Hold all reads free until that machine is updated (planning decision 8).
 
-Decisions: the user approved the mockups as drawn (2026-12-20) and added the grouping that 0180/B builds. The coordinator: `braid start --force` refuses a held braid too. Mine: `braid queue` and `braid backlog` still work under a programme's hold, since the line stays reorderable and such a move starts nothing. These are in the log as `Decided:`. The fixed key for a hold without a time, and the release that names its line, are in the log as `Fixed:`.
+Decisions: the user accepted the changed proof of the Upgrade box (smooth-island-rfx1) and the round on diverged plans (happy-tractor-msvz), both 2026-12-20. The user approved the mockups as drawn (2026-12-20) and added the grouping that 0180/B builds. The coordinator: `braid start --force` refuses a held braid too. Mine: `braid queue` and `braid backlog` still work under a programme's hold, since the line stays reorderable and such a move starts nothing. These are in the log as `Decided:`. The fixed key for a hold without a time, and the release that names its line, are in the log as `Fixed:`.
 For later items:
 - 0180/B can rely on: each card and each held or queued row has `project` and `programme` (null when it has none), in every lane and under a hold, also when the plan can't be read (a test pins it). `heldWith` (by, programme, all, since, who, words, waitsFor, stopping) and `despite` (programme, since) on a card; `queue.place`, the real place; `queueRows` for rows with no braid; `holdAll.on` with `also` and `planHeld`. The `go` action takes `{ braid, only: true }` and `{ programme, first }`.
 - 0180/B, the braid-pm skill: its line for "continue <n>" under a held programme (design point 6), and that a hold writes the plan line rather than records.
 - A later version: stop writing the per-braid `all` marks once no machine runs a braid older than this one.
 - The gate's runner names only the file when a test fails after the file's output was cut ("test failed", 14 of 16 results shown); it cost a second run to find the test.
 Needs the user:
-- data: the old `braid start` starts held braids on machines that are not updated, so the Upgrade box is open until the PM decides on its Proof line.
+- data: the installed `braid start` starts held braids on every machine not yet updated (a fault on `main` today): update braid on every machine that runs agents.
 - data: what braid stores for a hold changes, as planned. A programme's hold is now one line in its plan instead of a record per braid, Hold all has its own file, and a release can say "despite". Old records are read as they are and never rewritten. To confirm at the final PR: update braid on every machine before relying on Hold all for braids added later.
 - architecture: braid's commands change, as planned. `braid release <n>` now refuses under a programme's hold and names two commands, and `braid start` (with `--force` too) and `braid launch` refuse a held braid where they used to start it. To confirm at the final PR: scripts or habits that relied on either need the new form.
 
