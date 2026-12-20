@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-20T20:30:33.976Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-20T20:31:18.509Z",
+      "by": "pm",
+      "text": "I recommend A: round 5 is already running and small, and a test that no copy stays held after a release closes the corner. If its re-check blocks again, the coordinator switches to B without asking again: a release refuses while the copies of the plan diverge."
     }
   ]
 }
