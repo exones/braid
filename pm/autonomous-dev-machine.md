@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0180/B builds the page; fast lane 0181 cleans the client name; otherwise full stop"
+next: "0180/B builds the page from the approved mockups; fast lane 0181 cleans the client name; otherwise full stop"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -972,3 +972,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-20: 0180/A round 5 converged: re-check at 49d67e65 not blocking (release ends every hold it read; 805-row table). happy-tractor-msvz still the user's; its A is now done. Merge waits for that answer, smooth-island-rfx1 and green CI.
 - 2026-12-20: the user answered yellow-candle-wx5h A, smooth-island-rfx1 A and happy-tractor-msvz A; recorded, coordinator told to merge 0180/A on green CI and start 0180/B. The user chose A for the client's name: current files only, no history rewrite. Fast lane 0181 (The client's name leaves the public repository's current files) launched: main, braid-inbox and braid-requests, plus a hash-only check.
 - 2026-12-20: the user widened 0181: remove the client's work details too, as much as possible (run plans, data set and component names, figures in 0090's background and run output); sent to the sprinter. Still no history rewrite.
+- 2026-12-20: 0180/A merged into the braid branch (PR #627 at 46a0e50b, review not blocking, CI green). Coordinator reset from its hand-off at 33594a785 (spicy-kitten-c3ac); next 0180/B from the approved mockups.
