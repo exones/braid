@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0180 (programme hold, Queued lane): mockups to the user; otherwise full stop until the user queues"
+next: "0180: building the hold (A); the no-filter drawing to the user before B; otherwise full stop until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -965,3 +965,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-20: P81 is 0180 (A programme hold is one switch, and Queued shows what can start). Plan request wooden-carrot-cfzy forwarded to the user, who shaped it. PM decision: docs strand C folded into B (two strands), because of the CI wait per PR. The switch is the plan's existing `hold:` line, which older versions read as held.
 - 2026-12-20: everix 0021/A reads Working again because its merged PR left the 500 newest (leftover 2026-12-20-y0sm); PM recommended P74 to the user, not decided.
 - 2026-12-20: the user approved 0180's plan (wooden-carrot-cfzy A); queued on their go, taken, and "Go: start 0180" sent: 0180/A's mockups first, then the user's review.
+- 2026-12-20: the user approved 0180/A's mockups (grumpy-chair-glwt A) with one addition: with no filter, Queued, Held and Not started are grouped per project and programme; Needs You, Working and Done stay mixed. 0180/A builds on; the no-filter drawing goes to the user before 0180/B builds the page.
