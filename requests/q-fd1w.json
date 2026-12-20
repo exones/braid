@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-20T13:51:05.870Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T13:53:59.672Z",
+      "by": "user",
+      "text": "B. Route and start P77 after T3 update"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T13:53:59.673Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
