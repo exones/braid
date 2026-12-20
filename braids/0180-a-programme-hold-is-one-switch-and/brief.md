@@ -33,6 +33,9 @@ Two work strands, not one: A changes who may start work and needs a tier L revie
 5. Continuing one braid of a held programme asks, on the board: "Only <n>" (the programme stays held, the braid is marked "running despite the hold"), "Release <programme>, <n> first" (the hold ends, the braid goes to the front, the rest follow in order), or Cancel. The dialog shows the next few braids in the line. Adding a braid to a held programme's line doesn't ask. The CLI never guesses.
 6. In chat, a PM told "continue <n>" under a held programme asks the same unless the words already settle it: one short line in the braid-pm skill.
 7. Queued: only braids that can start are cards; braids of that line held on their own collapse into one line, "N held braids keep a place", which opens to full titles that can be dragged; each programme's line has its own heading, so one number 1 per line; a braid told to continue leaves the line, so the false "Going back to the queue" can't occur.
+8. Added with the mockups' approval (2026-12-20, the user: "now our working / queued and other are all mixed between projects / programmes (when no filter applied)"). With no filter, Queued, Held and Not started have a foldable heading per project and programme ("<project> · <programme>"), and "<project> · no programme" for the rest; Needs You and Working stay mixed, most urgent first, each card showing its project and programme; Done stays mixed, newest first. One project selected: headings without the project's name. One programme selected: no headings.
+
+**Settled by the approved mockups:** the numbers in a line stay the real places (1, 3, 6), and the line of held braids names the missing ones; under Hold all a stopped braid of no programme waits in Queued under a "No programme" heading, without a number.
 
 **Decided at planning** (the coordinator; each may change at the plan's review). Facts marked read are from the code at e3934c34.
 
