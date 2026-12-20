@@ -113,7 +113,7 @@ Needs the user:
 - Diverged copies of a plan: "diverged copies of a plan: held when either copy holds…", 805 rows (10 kinds of copy on each side, with and without a Go from before 0180, Hold all on and off, a sprinter's braid, and for the 81 pairs a release can read, the release and a hold after it). The release itself: "a release ends the hold lines of both copies it read…", which failed at bdf4ddd4 and passes now, read through `holdsOf`, `queue --take` and the board.
 - The worker gate after the last product change, `npm run verify -- -Tests <108 files>`: exit 0 in 1546 s; docs gate, typecheck and build passed; tests 1343, pass 1343, fail 0.
 - `braid start` refuses a held braid with `--force` too: "braid start refuses a held braid with --force too…", which failed on e95e64d6.
-- The worker gate, `npm run verify -- -Tests <108 files>`: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0. The runner leaves out some lines of `board-projects.test.ts` (see "For later items"), so that file also ran directly with node: tests 16, pass 16, fail 0.
+- Review round 1, the gate on the same 108 files: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0. The runner leaves out some lines of `board-projects.test.ts` (see "For later items"), so that file also ran directly with node: tests 16, pass 16, fail 0.
 
 ## Assumed or not checked
 
