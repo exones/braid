@@ -16,7 +16,7 @@ const { planOf, readPlans, readPlansSync }: any = await load("../dist/board/plan
 const { readInputs }: any = await load("../dist/board/inputs.js");
 const { holdAction }: any = await load("../dist/board/holding.js");
 const { loadBraids }: any = await load("../dist/braids/store.js");
-const { holdsOf, openBraids }: any = await load("../dist/braids/holds.js");
+const { holdsAt, holdsOf, openBraids }: any = await load("../dist/braids/holds.js");
 const { pmThreadOf, addresseeOf }: any = await load("../dist/board/waits.js");
 const { runByProgramme, throughPm }: any = await load("../dist/board/pm.js");
 const { whoLine }: any = await load("../dist/board/t3-requests.js");
@@ -27,7 +27,7 @@ const { programmeMap }: any = await load("../dist/trace/record.js");
 const { recordReview, loadReviews }: any = await load("../dist/braids/reviews.js");
 const { askCommand, handoverCommand }: any = await load("../dist/commands/requests.js");
 const { loadRecord }: any = await load("../dist/braids/requests.js");
-const { pauseCommand, resumeCommand }: any = await load("../dist/commands/pauses.js");
+const { pauseCommand, resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
 const { loadPauses }: any = await load("../dist/braids/pauses.js");
 const { mergedToday }: any = await load("../dist/commands/clean.js");
 
@@ -175,7 +175,7 @@ test("braid ask and braid handover --to pm on a sprinter item take the PM from i
   await assert.rejects(Promise.resolve().then(() => handoverCommand(root, ["--context", "Live check, please.", "0064", "--head", "abcdef0", "--to", "pm"], { now: () => NOW, gh: () => ({ status: 1, stdout: "", stderr: "offline" }) })), /GitHub could not be read/);
 });
 
-test("braid pause --programme holds an open sprinter item without a row, not a Done one, and its resume releases it", () => {
+test("braid pause --programme holds an open sprinter item without a row, not a Done one, and its resume releases it", async () => {
   const root = project();
   recordReview(root, "0064", SPRINTER, "2026-12-06T10:00:00.000Z", null, "sprinter", PM);
   recordReview(root, "0065", "sprinter-65", "2026-12-06T09:00:00.000Z", null, "sprinter", PM);
@@ -183,10 +183,12 @@ test("braid pause --programme holds an open sprinter item without a row, not a D
   assert.deepEqual(readPlansSync(root)[0].sprinters.map((s: any) => s.braid), ["0064", "0065"], "both tied: the Sprinters section shows 0065 as done today");
   // 0065 is Done by its merged PR (`live`), though its brief still says To Do.
   const out = pauseCommand(root, ["--programme", "p", "--hold", "freeze for now", "--by", "user"], { now: NOW, gh: mergedGh });
-  assert.equal(out, "p held: 0061, 0064 (“freeze for now”)\n");
-  assert.deepEqual(loadPauses(root).pauses.map((p: any) => [p.braid, p.programme]), [["0061", "p"], ["0064", "p"]]);
-  assert.match(resumeCommand(root, ["--programme", "p"]), /^p resumed: cleared the holds of 0061, 0064/);
-  assert.deepEqual(loadPauses(root).pauses, []);
+  assert.match(out, /^p held \(“freeze for now”\): 0061, 0064, and every braid added later\n/);
+  assert.deepEqual(loadPauses(root).pauses, [], "no record on a braid (0180)");
+  const held = () => { const [p] = markDone(readPlansSync(root), (n: string) => n === "0065"); return [...holdsAt(root, [p], [], NOW).keys()].sort(); };
+  assert.deepEqual(held(), ["0061", "0064"]);
+  assert.match(await resumeHoldCommand(root, ["--programme", "p"], { now: NOW, gh: mergedGh, t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) }), /^p released: 0061, 0064/);
+  assert.deepEqual(held(), []);
 });
 
 /** GitHub as `gh pr list` answers it: 0065's PR merged, 0064's open. */
@@ -215,9 +217,9 @@ test("on the board a sprinter whose PR merged (its brief still To Do) is not ope
   assert.equal(programmeHeld({ id: "pm/p" }, inputs.sig.plans, new Map([["0061", { braid: "0061" }], ["0064", { braid: "0064" }]])), true, "the merged 0065 doesn't keep the programme from reading held");
   // The board's Hold of the programme reads Done from the cards, as the Sprinters section does.
   const cards = [{ id: "0061", lane: "Working", status: "In Progress" }, { id: "0064", lane: "Working", status: "In Progress" }, { id: "0065", lane: "Done", status: "Done" }];
-  const out = await holdAction(root, () => NOW)({ programme: "p", words: "freeze for now" }, async () => ({ braids: cards }));
+  const out = await holdAction(root, () => NOW, mergedGh)({ programme: "p", words: "freeze for now" }, async () => ({ braids: cards }));
   assert.deepEqual(out.braids, ["0061", "0064"]);
-  assert.deepEqual(loadPauses(root).pauses.map((x: any) => x.braid), ["0061", "0064"]);
+  assert.deepEqual([...holdsAt(root, inputs.sig.plans.map((x: any) => ({ ...x, plan: readPlansSync(root)[0].plan })), [], NOW).keys()].sort(), ["0061", "0064"]);
 });
 
 test("a merged sprinter's record is kept on the day of the merge and goes the next day", () => {

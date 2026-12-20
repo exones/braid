@@ -15,7 +15,7 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 const { parsePlan }: any = await load("../dist/braids/plan.js");
 const { FormatError }: any = await load("../dist/braids/frontmatter.js");
 const { readPlans, readPlansSync, planOf }: any = await load("../dist/board/plans.js");
-const { withHolds }: any = await load("../dist/braids/holds.js");
+const { withHolds, NO_FACTS }: any = await load("../dist/braids/holds.js");
 const model: any = await load("../dist/board/model.js");
 const signals: any = await load("../dist/board/signals.js");
 const programme: any = await load("../dist/board/programme.js");
@@ -93,12 +93,12 @@ test("braid check --plan accepts the template and names the line of an error", (
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /bad\.md: line 7: state is/);
   assert.equal(good.stderr, "", "no hold, no warning");
-  // 0086/C: a plan's own hold is read only as a fallback: a warning naming braid pause --programme, not an error.
+  // A hold: line the PM wrote by hand holds (0180): a warning naming the command that writes it and tells the threads, not an error.
   writeFileSync(join(root, "held.md"), TEMPLATE.replace("state: running", "state: held").replace("hold:", "hold: 2026-11-22T16:30:00Z Please freeze work"));
   const held = spawnSync(process.execPath, [cli, "check", "--plan", "held.md"], { cwd: root, encoding: "utf8" });
   assert.equal(held.status, 0, held.stderr);
   assert.match(held.stdout, /^plan OK: pm\/working-product, held/);
-  assert.match(held.stderr, /^warning: held\.md: hold: and state: held is read only as a fallback; record the hold with braid pause --programme working-product --hold/);
+  assert.match(held.stderr, /^warning: held\.md: .*braid (hold|pause) --programme working-product/);
 });
 
 test("readPlans reads each pm/* branch's plan, a local branch before origin's, and says why one can't be read", async () => {
@@ -166,7 +166,8 @@ const read = (lines: string[] = []): any => planOf("working-product", "pm/workin
 /** One programme read at `now` with a broke clock that starts from `seen`. */
 function one(opts: { cards?: any[]; t3?: any; lines?: string[]; seen?: Record<string, string>; requests?: any[]; pauses?: Map<string, any>; ghOk?: boolean; released?: (slug: string) => number } = {}): { p: any; seen: Record<string, string> } {
   const clock = signals.brokeClock(opts.seen ?? {}, NOW);
-  const sig = { now: NOW, requests: new Map(), programmes: opts.requests ?? [], pauses: opts.pauses ?? new Map(), alarm: clock.alarm, nudged: clock.nudged, ...(opts.released === undefined ? {} : { released: opts.released }) };
+  const facts = { ...NO_FACTS, ...(opts.released === undefined ? {} : { released: opts.released }) };
+  const sig = { now: NOW, requests: new Map(), programmes: opts.requests ?? [], pauses: withHolds([read(opts.lines)], opts.pauses ?? new Map(), NOW, facts), alarm: clock.alarm, nudged: clock.nudged, holdFacts: facts };
   const alarms: unknown[] = [];
   const [p] = programme.toProgrammes("agento", [read(opts.lines)], opts.cards ?? [card("0001"), card("0002")], opts.t3 ?? t3("idle"), sig, { status: { state: opts.ghOk === false ? "unavailable" : "ok" } }, alarms);
   clock.settle(alarms);
@@ -312,7 +313,7 @@ test("an unreadable plan shows its line in the panel and the board still works",
   assert.deepEqual(board.braids, []);
 });
 
-test("a held plan holds its braids: they show paused (held by the PM), not stalled", () => {
+test("a held plan holds its braids: they wait in Queued, held with their programme (0180), not stalled", () => {
   const plans = [planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: I", "goal: G", "state: held", "hold: 2026-11-22T11:00:00Z wait for the account", "rows:", "  - P1 | 0001 | One | running", "  - P2 | 0002 | Two | done"]))];
   const pauses = withHolds(plans, new Map());
   assert.deepEqual([...pauses.keys()], ["0001"], "a done row isn't held");
@@ -322,8 +323,8 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const sig = { now: NOW, requests: new Map(), alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm, plans, pauses };
   const board = model.toBoard("agento", [braid], gh(), t3("idle"), sig);
   const c = board.braids[0];
-  assert.equal(c.lane, "Held", "not stalled");
-  assert.equal(c.pause.text, "Held: “wait for the account”");
+  assert.equal(c.lane, "Queued", "not stalled, and not in Held: it has no hold of its own");
+  assert.deepEqual([c.pause, c.heldWith.by, c.heldWith.programme, c.heldWith.words, c.heldWith.stopping], [null, "programme", "ios-beta", "wait for the account", false]);
   assert.equal(c.programme, "ios-beta", "the 🧭 tag");
   assert.equal(board.programmes[0].hold.words, "wait for the account");
   // `state: held` with an empty hold holds the braids too, and the card says so.
@@ -331,8 +332,8 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const barePauses = withHolds(bare, new Map(), NOW);
   assert.deepEqual([barePauses.get("0001").reason, barePauses.get("0001").words, barePauses.get("0001").at], ["hold", null, NOW.toISOString()]);
   const shown = model.toBoard("agento", [braid], gh(), t3("idle"), { ...sig, plans: bare, pauses: barePauses, alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm });
-  assert.equal(shown.braids[0].lane, "Held", "not stalled");
-  assert.notEqual(shown.braids[0].pause, null, "paused");
+  assert.equal(shown.braids[0].lane, "Queued", "not stalled");
+  assert.equal(shown.braids[0].heldWith.programme, "ios-beta", "held");
   assert.equal(shown.programmes[0].status, "On hold: the plan says held");
 });
 

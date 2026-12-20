@@ -4,7 +4,7 @@
 // read or parsed comes back with its reason, and a project with no Git gives no programmes.
 import { catBatchChecked, catBatchSyncChecked, gitAsync, gitSync } from "../braids/gitio.js";
 import { FormatError } from "../braids/frontmatter.js";
-import { parsePlan, planPath, type Plan } from "../braids/plan.js";
+import { braidsNamed, parsePlan, planPath, type Plan } from "../braids/plan.js";
 import type { AutonomyContext } from "./autonomy.js";
 import { loadReviews } from "../braids/reviews.js";
 import { tieSprinters, type SprinterLink } from "../braids/sprinters.js";
@@ -16,6 +16,10 @@ export interface PlanRead {
   readonly plan: Plan | null;
   /** Why the plan can't be shown: `line 4: state is …`; null when it parsed. */
   readonly error: string | null;
+  /** Why what it says of a hold isn't known, so its braids read held (0180); absent: known. */
+  readonly unknown?: string;
+  /** With `unknown`: the braids its text names; null when not even those are known. */
+  readonly named?: readonly string[] | null;
   /** The braids a sprinter of this plan's PM works on with no row in any plan (0134, `tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
   /** The plan's `## Change log` autonomy lines, oldest first, without the leading `- ` (0173/B). */
@@ -47,7 +51,8 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
     return [...had.plans];
   }
   const found = tipsOf(refs.stdout);
-  const chosen = chooseRefs(found, await aheadAsync(root, found));
+  const apart = await apartAsync(root, found);
+  const chosen = chooseRefs(found, apart.ahead);
   const slugs = [...chosen.keys()].sort();
   if (slugs.length === 0) {
     return [];
@@ -66,7 +71,7 @@ async function readPlanFiles(root: string): Promise<PlanRead[]> {
   }
   const other = otherRefs(slugs, chosen, found);
   const second = other.length === 0 ? [] : await read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
-  const plans = withPlans(slugs, refOf, first, other, second);
+  const plans = withPlans(slugs, refOf, first, other, second, apart.diverged);
   // A failed fallback read isn't cached: the slugs it couldn't settle show their reason and are read again next time.
   if (second !== null) {
     last.set(root, { key: refs.stdout, plans });
@@ -109,18 +114,37 @@ function chooseRefs(found: ReadonlyMap<string, Tips>, ahead: ReadonlySet<string>
 const differing = (found: ReadonlyMap<string, Tips>): [string, string, string][] =>
   [...found].flatMap(([slug, t]) => (t.local !== undefined && t.remote !== undefined && t.local !== t.remote ? [[slug, t.local, t.remote] as [string, string, string]] : []));
 
-async function aheadAsync(root: string, found: ReadonlyMap<string, Tips>): Promise<Set<string>> {
-  const out = new Set<string>();
-  for (const [slug, l, r] of differing(found)) {
-    if ((await gitAsync(root, ["merge-base", "--is-ancestor", l, r])).status === 0) {
-      out.add(slug);
-    }
-  }
-  return out;
+/** How the local and remote tips that differ stand: the remote ahead, or neither containing the other (diverged, 0180). A Git failure reads as diverged. */
+interface Apart {
+  readonly ahead: ReadonlySet<string>;
+  readonly diverged: ReadonlySet<string>;
 }
 
-function aheadSync(root: string, found: ReadonlyMap<string, Tips>): Set<string> {
-  return new Set(differing(found).filter(([, l, r]) => gitSync(root, ["merge-base", "--is-ancestor", l, r]).status === 0).map(([slug]) => slug));
+async function apartAsync(root: string, found: ReadonlyMap<string, Tips>): Promise<Apart> {
+  const ahead = new Set<string>();
+  const diverged = new Set<string>();
+  for (const [slug, l, r] of differing(found)) {
+    if ((await gitAsync(root, ["merge-base", "--is-ancestor", l, r])).status === 0) {
+      ahead.add(slug);
+    } else if ((await gitAsync(root, ["merge-base", "--is-ancestor", r, l])).status !== 0) {
+      diverged.add(slug);
+    }
+  }
+  return { ahead, diverged };
+}
+
+function apartSync(root: string, found: ReadonlyMap<string, Tips>): Apart {
+  const within = (a: string, b: string): boolean => gitSync(root, ["merge-base", "--is-ancestor", a, b]).status === 0;
+  const ahead = new Set<string>();
+  const diverged = new Set<string>();
+  for (const [slug, l, r] of differing(found)) {
+    if (within(l, r)) {
+      ahead.add(slug);
+    } else if (!within(r, l)) {
+      diverged.add(slug);
+    }
+  }
+  return { ahead, diverged };
 }
 
 /** `readPlans` for the CLI (`braid pause --programme`, `braid start`): the same plans with their sprinters, read synchronously and not cached. */
@@ -134,7 +158,8 @@ function readPlanFilesSync(root: string): PlanRead[] {
     return [];
   }
   const found = tipsOf(refs.stdout);
-  const chosen = chooseRefs(found, aheadSync(root, found));
+  const apart = apartSync(root, found);
+  const chosen = chooseRefs(found, apart.ahead);
   const slugs = [...chosen.keys()].sort();
   if (slugs.length === 0) {
     return [];
@@ -153,7 +178,7 @@ function readPlanFilesSync(root: string): PlanRead[] {
   }
   const other = otherRefs(slugs, chosen, found);
   const second = other.length === 0 ? [] : read(other.map(([s, ref]) => `${ref}:${planPath(s)}`));
-  return withPlans(slugs, refOf, first, other, second);
+  return withPlans(slugs, refOf, first, other, second, apart.diverged);
 }
 
 /** Per slug the ref that was not chosen, when the branch exists there too: a plan missing on the chosen ref may be on this one. */
@@ -169,12 +194,17 @@ function otherRefs(slugs: readonly string[], chosen: ReadonlyMap<string, string>
  * The plans of a batch read that worked (`second` null: the fallback read failed): a slug whose plan file is on neither ref is no programme (a short PR branch named
  * `pm/<x>`, or a stale remote-tracking ref) and is left out; a file that exists but doesn't parse keeps its error.
  */
-function withPlans(slugs: readonly string[], refOf: (slug: string) => string, first: readonly (string | null)[], other: readonly [string, string][], second: readonly (string | null)[] | null): PlanRead[] {
+function withPlans(slugs: readonly string[], refOf: (slug: string) => string, first: readonly (string | null)[], other: readonly [string, string][], second: readonly (string | null)[] | null, diverged: ReadonlySet<string>): PlanRead[] {
   return slugs.flatMap((slug, i): PlanRead[] => {
-    if (first[i] !== null && first[i] !== undefined) {
-      return [planOf(slug, refOf(slug), first[i] ?? null)];
-    }
     const j = other.findIndex(([s]) => s === slug);
+    if (first[i] !== null && first[i] !== undefined) {
+      const one = planOf(slug, refOf(slug), first[i] ?? null);
+      if (!diverged.has(slug) || j < 0) {
+        return [one];
+      }
+      const text = second?.[j] ?? null;
+      return [second !== null && text === null ? one : heldByEither(one, planOf(slug, other[j]?.[1] ?? refOf(slug), text))];
+    }
     if (j >= 0 && second === null) {
       return [planOf(slug, refOf(slug), null)]; // the fallback read failed: not known to have no plan
     }
@@ -183,21 +213,42 @@ function withPlans(slugs: readonly string[], refOf: (slug: string) => string, fi
   });
 }
 
-/** One plan as the board shows it. */
+const saysHeld = (p: Plan): boolean => p.hold !== null || p.state === "held";
+
+/**
+ * A plan whose local and remote copies diverged (0180): the chosen one, held when either says so (the newer of two holds), as a hold made
+ * on the board is on the remote only until the PM pulls. Where the other copy can't be read, whether it is held isn't known: held.
+ */
+function heldByEither(one: PlanRead, other: PlanRead): PlanRead {
+  if (one.plan === null) {
+    return one;
+  }
+  if (other.plan === null) {
+    return { ...one, unknown: `${one.branch} and ${other.branch} have diverged, and ${other.error ?? "one can't be read"}`, named: other.named ?? null };
+  }
+  if (!saysHeld(other.plan) || (one.plan.state !== "running" && one.plan.state !== "held") || (one.plan.hold !== null && (other.plan.hold === null || other.plan.hold.since <= one.plan.hold.since))) {
+    return one;
+  }
+  return { ...one, plan: { ...one.plan, hold: other.plan.hold, state: other.plan.state === "held" ? "held" : one.plan.state } };
+}
+
+/** One plan as the board shows it. One that can't be read or parsed holds the braids it names (0180, unknown is held). */
 export function planOf(slug: string, branch: string, text: string | null): PlanRead {
   if (text === null) {
-    return { slug, branch, plan: null, error: `no ${planPath(slug)} on ${branch}` };
+    const error = `no ${planPath(slug)} on ${branch}`;
+    return { slug, branch, plan: null, error, unknown: error, named: null };
   }
   try {
     const plan = parsePlan(text, planPath(slug));
     if (plan.programme !== slug) {
-      return { slug, branch, plan: null, error: `programme is ${plan.programme}, but the branch is pm/${slug}` };
+      const error = `programme is ${plan.programme}, but the branch is pm/${slug}`;
+      return { slug, branch, plan: null, error, ...(saysHeld(plan) ? { unknown: error, named: braidsNamed(text) } : {}) };
     }
     const autonomyLog = [...text.matchAll(/^- (\d{4}-\d\d-\d\d: autonomy: .*?)\r?$/gm)].map((m) => m[1] ?? "");
     return { slug, branch, plan, error: null, ...(autonomyLog.length === 0 ? {} : { autonomyLog }) };
   } catch (error) {
     if (error instanceof FormatError) {
-      return { slug, branch, plan: null, error: error.message };
+      return { slug, branch, plan: null, error: error.message, unknown: error.message, named: braidsNamed(text) };
     }
     throw error;
   }

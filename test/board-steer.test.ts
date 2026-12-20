@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer, COUNT_MS } = await load("../dist/board/steerer.js");
@@ -16,14 +17,13 @@ const steer = await load("../dist/board/steer.js");
 const { readLimitsView } = await load("../dist/board/limits.js");
 const { repliesLine } = await load("../dist/board/limits-view.js");
 const { loadPauses, setPause } = await load("../dist/braids/pauses.js");
-const { pauseCommand, resumeCommand, resumeLimitCommand } = await load("../dist/commands/pauses.js");
+const { pauseCommand, resumeHoldCommand, resumeLimitCommand } = await load("../dist/commands/pauses.js");
 const { limitsCommand } = await load("../dist/commands/limits.js");
 const pause = await load("../dist/board/pause.js");
 const { notifier, limitPusher } = await load("../dist/notify/notifier.js");
 const { limitsLine, demoSources, resumeAction } = await load("../dist/commands/board.js");
 const { toCard } = await load("../dist/board/model.js");
 const { planOf } = await load("../dist/board/plans.js");
-const { holdProgramme, goProgramme } = await load("../dist/braids/holds.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-board-steer-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -483,7 +483,7 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   assert.ok(t3.texts().length > 0 && t3.texts().every((c: { input?: string }) => /^Hold from the PM: /.test(c.input ?? "")), "only the hold's own texts");
   assert.deepEqual(records(root).map((p: { reason: string }) => p.reason), ["hold"]);
   assert.throws(() => pauseCommand(root, ["0070", "--provider", "claude", "--thread", "coordinator-1"], { caches, now: NOW }), /it is held .* a hold outlives a limit pause/);
-  assert.match(resumeCommand(root, ["0070", "--limit"]), /is held, not paused for a limit; --limit leaves the hold/);
+  assert.match(await resumeLimitCommand(root, ["0070", "--limit"], { t3: t3.run, now: NOW }), /is held, not paused for a limit; --limit leaves the hold/);
   assert.equal(records(root)[0].reason, "hold");
 
   // A hold put on a braid the board paused replaces the board's record; the board's resume then leaves the hold alone.
@@ -501,7 +501,7 @@ test("a hold outlives a limit pause: the board skips a held braid and never clea
   await b.tick();
   assert.equal(t3b.resumes().length, 0);
   assert.deepEqual(records(other.root).map((p: { reason: string }) => p.reason), ["hold"]);
-  assert.match(resumeCommand(other.root, ["0070"]), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
+  assert.match(await resumeHoldCommand(other.root, ["0070"], { t3: t3b.run, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), now: clock.now }), /0070 resumed: cleared Held/, "plain braid resume still lifts a hold");
 });
 
 
@@ -528,11 +528,11 @@ test("0086/C (yd2t): a hold set only in the plan file stops the board's limit pa
   const other = project();
   cache(other.caches, "claude", 98, NOW);
   cache(other.caches, "codex", 20, NOW);
-  holdProgramme(other.root, "p", ["0070"], { words: "freeze", who: "user", waitsFor: "the user's go", thread: "pm-1", at: NOW });
+  tagHold(other.root, "p", ["0070"], { words: "freeze", who: "user", waitsFor: "the user's go", thread: "pm-1", at: NOW });
   const t3b = fakeT3();
   await board(other.root, other.caches, t3b, { now: NOW }).tick();
   assert.ok(t3b.texts().every((c: { input?: string }) => /^Hold from the user: /.test(c.input ?? "")), "the hold's texts, no pause text");
-  assert.equal(goProgramme(other.root, "p").length, 1);
+  assert.equal(tagGo(other.root, "p").length, 1);
   await board(other.root, other.caches, t3b, { now: later(1) }).tick();
   assert.ok(t3b.texts().length > 0, "after the go the board pauses it");
 });

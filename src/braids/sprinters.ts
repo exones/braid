@@ -23,6 +23,10 @@ export interface SprinterLink {
 export interface PlanSource {
   readonly slug: string;
   readonly plan: Plan | null;
+  /** Why what the plan says of a hold isn't known (0180): it can't be read or parsed, or its local and remote copies diverged and one can't be. Its braids read held. */
+  readonly unknown?: string;
+  /** With `unknown`: the braids its text names; null when not even those are known. */
+  readonly named?: readonly string[] | null;
   /** Braids tied to the plan by a sprinter's launch record (`tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
 }

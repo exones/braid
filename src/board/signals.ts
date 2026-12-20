@@ -12,7 +12,7 @@ import { BROKE_MS, type Alarm, type BrokeReason, type NudgeTarget, type Signals 
 import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lifecycle.js";
 import { askerOf, conditionEnding, ensureStateDir, loadRecord, loadRecordAsync, mainCheckout, programmeOf, type PrNow, type Request } from "../braids/requests.js";
 import { toBraid } from "./record.js";
-import { releasedIn } from "../braids/holds.js";
+import { factsIn, type HoldFacts } from "../braids/holds.js";
 import { lastActivity } from "../braids/stale.js";
 import { loadPauses, type Pause } from "../braids/pauses.js";
 import { loadLongRuns, type LongRun } from "../braids/longruns.js";
@@ -227,6 +227,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
   let pausesNote: string | null = null;
   let lifecycle: ReadonlyMap<string, Lifecycle> = new Map();
   let longRuns: ReadonlyMap<string, LongRun> = new Map();
+  let holdFacts: HoldFacts | undefined;
   if (loaded !== null) {
     try {
       // A request whose PR just merged or closed, or whose time came, is closed for the board now; the board's wake step (src/board/wake.ts) records it.
@@ -240,6 +241,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
       file = brokeFile(root);
       longRuns = loadLongRuns(root);
       ({ pauses, note: pausesNote } = loadPauses(root));
+      holdFacts = factsIn(root, []);
     } catch {
       // no place to keep the alarms' clock
     }
@@ -256,7 +258,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     closed,
     pauses: new Map(pauses.map((p) => [p.braid, p])),
     pausesNote,
-    released: releasedIn(root),
+    ...(holdFacts === undefined ? {} : { holdFacts }),
     lifecycle,
     alarm: clock.alarm,
     turnSeen: clock.turnSeen,

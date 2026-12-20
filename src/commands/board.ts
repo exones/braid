@@ -53,7 +53,7 @@ import { autonomyAction, closeAction } from "./programme.js";
 import { withAutonomy } from "../board/autonomy.js";
 import { autonomyWaker } from "../board/autonomywake.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
-import { holdsOf, releasedIn } from "../braids/holds.js";
+import { factsIn, holdsOf } from "../braids/holds.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -546,7 +546,7 @@ export function resumeAction(root: string, now: () => Date = () => new Date()): 
     }
     // Holds through the one reader (0086/C): a braid an older plan file still holds is held too, and its limit record waits with it.
     const all = recordsFor(root, "Resume now");
-    const holds = holdsOf(all, await readPlans(root).catch(() => []), now(), releasedIn(root));
+    const holds = holdsOf(all, await readPlans(root).catch(() => []), now(), factsIn(root, braids));
     const records = all.filter((p) => braids.includes(p.braid) && (reasonOf(p) === "hold" || !holds.has(p.braid)));
     if (braids.length === 1 && holds.has(braids[0] ?? "")) {
       throw new UsageError(`Resume now: ${braids[0] ?? ""} is held, not paused for a limit; a hold is lifted by its own Go`);

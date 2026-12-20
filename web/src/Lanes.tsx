@@ -156,12 +156,12 @@ function DropButton({ project, id, title }: { project: string; id: string; title
 }
 
 /**
- * The moves a Held card offers (0170/D): Queue and To backlog lift its own hold. Neither for a hold only in a programme's plan or one
+ * The moves a Held card offers (0170/D): Queue and To backlog lift its own hold (its programme's stays). Neither for one
  * Hold all holds too; Queue only with a line to go into; To backlog not while a limit pause waits under the hold.
  */
 export function heldMoves(braid: TaggedCard): { readonly queue: boolean; readonly backlog: boolean } {
   const p = braid.pause;
-  if (braid.lane !== "Held" || p?.hold === undefined || p.hold.holding.fromPlan || p.planStays === true || p.record.heldAll !== undefined) {
+  if (braid.lane !== "Held" || p?.hold === undefined || p.record.heldAll !== undefined) {
     return { queue: false, backlog: false };
   }
   return { queue: braid.programme !== null && braid.status !== "Backlog", backlog: p.record.limit === undefined };

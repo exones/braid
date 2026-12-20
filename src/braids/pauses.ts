@@ -10,7 +10,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lockedBranch, writeBranchUnlocked } from "./gitbranch.js";
-import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, type HoldsRead, type PublicHold } from "./holdrecord.js";
+import { holdChanges, loadPublicHolds, noteHolds, pauseOfPublic, publicOf, samePublic, viewHolds, writtenHolds, type HoldsRead, type PublicHold, type SwitchChange } from "./holdrecord.js";
 import { locked, mainCheckout, REQUESTS } from "./requests.js";
 import { LockError } from "./state.js";
 
@@ -148,7 +148,14 @@ export interface Pause {
   readonly stop?: Stop;
   /** A hold placed over a limit pause (0086/E): that limit record, kept under the hold and put back by its Go. */
   readonly limit?: Pause;
-  /** In memory only: a hold read from an older plan's `hold:` / `state: held` (`holdsOf`), with no record the board could act on. */
+  /**
+   * In memory only (`holdsOf`, 0180): the braid is held by a switch above it, its programme's hold or Hold all, not by a hold of its
+   * own. Such a braid keeps its lane and its place; only a hold of its own (no `via`) puts it in Held.
+   */
+  readonly via?: "programme" | "all";
+  /** In memory only: the run of a switch's hold with no record of the braid's own: where the board keeps whom it told (`patchTold`). */
+  readonly run?: string;
+  /** In memory only: a programme's hold the board tells nobody of: a line the PM wrote by hand, or a plan that can't be read. */
   readonly fromPlan?: true;
   /** In memory only: a hold kept in `.braid/pauses.json` from before 0162/C, not on the record branch; it stays there until released. */
   readonly local?: true;
@@ -287,7 +294,7 @@ function readDelivery(root: string): Delivery {
 }
 
 /** The fields of a hold record that are public (on the record branch) or the view's own: the rest is the board's delivery state. */
-const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan"]);
+const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan", "via", "run"]);
 
 const deliveryOf = (p: Pause): Partial<Pause> => Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_DELIVERY.has(k))) as Partial<Pause>;
 
@@ -308,6 +315,54 @@ function deliveryFor(delivery: Delivery, read: HoldsRead, braid: string): Partia
   }
   const { run: _run, ...rest } = d;
   return rest;
+}
+
+// Whom the board told of a switch's hold (0180), in the same file: one entry per switch and braid, as nothing of it is on the braid.
+/** The entry's key, `programme:<slug>/0162` or `all/0162`: no braid number, so it is never taken for a braid's own hold. */
+const toldKey = (p: Pick<Pause, "via" | "programme" | "braid">): string => `${p.via === "programme" ? `programme:${p.programme ?? ""}` : "all"}/${p.braid}`;
+const isToldKey = (key: string): boolean => key.includes("/");
+
+/** What the board did for a switch's hold on this machine, when it did it for this hold (`run`, its time). */
+export type ToldOf = (p: Pick<Pause, "via" | "programme" | "braid" | "run">) => Partial<Pause>;
+
+/** `ToldOf` over the delivery file, read once. */
+export function toldIn(root: string): ToldOf {
+  let file: Delivery | null = null;
+  return (p) => {
+    file ??= readDelivery(root);
+    const d = file[toldKey(p)];
+    if (d === undefined || d.run === undefined || d.run !== p.run) {
+      return {};
+    }
+    const { run: _run, ...rest } = d;
+    return rest;
+  };
+}
+
+/** `patchPauses` for holds of a switch (`run` set): changes only what the board did for them, in the delivery file. Returns the new ones. */
+export function patchTold(root: string, holds: readonly Pause[], change: (p: Pause) => Pause): Pause[] {
+  if (holds.length === 0) {
+    return [];
+  }
+  return locked(
+    pausesFile(root),
+    () => {
+      const delivery = readDelivery(root);
+      const told = toldIn(root);
+      const next = { ...delivery };
+      const out = holds.map((p) => {
+        const bare = Object.fromEntries(Object.entries(p).filter(([k]) => NOT_DELIVERY.has(k))) as unknown as Pause;
+        // No entry of its own yet: what it took over from the hold it joined.
+        const mine = told(p);
+        const n = change({ ...bare, ...(Object.keys(mine).length === 0 ? deliveryOf(p) : mine) });
+        next[toldKey(p)] = { ...deliveryOf(n), ...(p.run === undefined ? {} : { run: p.run }) };
+        return n;
+      });
+      writeJson(deliveryFile(root), next);
+      return out;
+    },
+    "the pauses store",
+  );
 }
 
 /** The view: one record per braid. A public hold carries this machine's delivery state for its run and the braid's limit record under it. */
@@ -387,8 +442,10 @@ function writeLocal(root: string, parts: Parts, local: readonly Pause[], deliver
   if (JSON.stringify(parts.local) !== JSON.stringify(local)) {
     writeJson(pausesFile(root), parts.local);
   }
-  if (JSON.stringify(parts.delivery) !== JSON.stringify(delivery)) {
-    writeJson(deliveryFile(root), parts.delivery);
+  // A switch's entries aren't the view's: they stay as they are.
+  const next = { ...Object.fromEntries(Object.entries(delivery).filter(([k]) => isToldKey(k))), ...parts.delivery };
+  if (JSON.stringify(next) !== JSON.stringify(delivery)) {
+    writeJson(deliveryFile(root), next);
   }
 }
 
@@ -410,7 +467,7 @@ export function takeHoldWarnings(): string[] {
   return out;
 }
 
-type Change<T> = (list: readonly Pause[]) => { readonly next: readonly Pause[] | null; readonly out: T };
+type Change<T> = (list: readonly Pause[], read: HoldsRead) => { readonly next: readonly Pause[] | null; readonly out: T; /** Hold all, or a braid let run despite a hold (0180), in the same commit. */ readonly also?: SwitchChange };
 
 /**
  * One change of the view under the lock: `change` gets the records and returns the new list (null: leave everything alone) and what
@@ -434,11 +491,11 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
         return { done: true, out: unreadable(pub.note) };
       }
       const delivery = readDelivery(root);
-      const r = change(compose(local, delivery, pub));
+      const r = change(compose(local, delivery, pub), pub);
       if (r.next === null) {
         return { done: true, out: r.out };
       }
-      if (pubChanges(pub.holds, decompose(r.next).pub).size > 0) {
+      if (r.also !== undefined || pubChanges(pub.holds, decompose(r.next).pub).size > 0) {
         return { done: false };
       }
       const parts = decompose(r.next, runsAfter(pub, decompose(r.next).pub, null));
@@ -464,7 +521,7 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
           }
           const pub = viewHolds(view);
           const delivery = readDelivery(root);
-          const r = change(compose(local, delivery, pub));
+          const r = change(compose(local, delivery, pub), pub);
           if (r.next === null) {
             result = { out: r.out, write: null };
             return { files: new Map(), message: "" };
@@ -472,19 +529,21 @@ function editView<T>(root: string, change: Change<T>, unreadable: (note: string)
           const after = decompose(r.next).pub;
           const changes = pubChanges(pub.holds, after);
           const parts = decompose(r.next, runsAfter(pub, after, at));
-          const runs = new Map([...after.keys()].flatMap((braid) => {
-            const run = runsAfter(pub, after, at)(braid);
-            return run === undefined ? [] : [[braid, run] as const];
-          }));
+          const files = holdChanges(view, changes, at, r.also);
           result = {
             out: r.out,
             write: () => {
               writeLocal(root, parts, local, delivery);
-              noteHolds(root, { holds: parts.pub, runs, note: null });
+              noteHolds(root, writtenHolds(view, files));
             },
           };
-          const braids = [...changes].map(([braid, h]) => `${braid} ${h === null ? "released" : "held"}`).join(", ");
-          return { files: holdChanges(view, changes, at), message: `docs(record): hold ${braids}` };
+          const free = r.also?.despite;
+          const said = [
+            ...(r.also?.all === undefined ? [] : [`all ${r.also.all === null ? "released" : "held"}`]),
+            ...(free === undefined ? [] : [`${free.braid} released despite ${[...(free.programme === null ? [] : [free.programme]), ...(free.all ? ["Hold all"] : [])].join(" and ")}`]),
+            ...[...changes].filter(([braid]) => braid !== free?.braid).map(([braid, h]) => `${braid} ${h === null ? "released" : "held"}`),
+          ];
+          return { files, message: `docs(record): hold ${said.join(", ")}` };
         });
         if (w.warning !== null) {
           warnings.push(w.warning);

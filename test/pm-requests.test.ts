@@ -19,7 +19,7 @@ const message: any = await load("../dist/notify/message.js");
 const sender: any = await load("../dist/notify/sender.js");
 const notifierMod: any = await load("../dist/notify/notifier.js");
 const { askCommand, forwardCommand, requestsCommand, handoverCommand }: any = await load("../dist/commands/requests.js");
-const { pauseCommand, resumeCommand }: any = await load("../dist/commands/pauses.js");
+const { pauseCommand, resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
 const { loadRequests }: any = await load("../dist/braids/requests.js");
 const { loadPauses, setPause, readPausesFile }: any = await load("../dist/braids/pauses.js");
 const { statusCommand }: any = await load("../dist/commands/coordinate.js");
@@ -335,7 +335,7 @@ test("braid requests shows the addressee; braid forward hands the request on onc
 
 // ---- the hold ----
 
-test("a hold: no provider or resume time, shown paused with its words, never amber or stalled, resume clears it", () => {
+test("a hold: no provider or resume time, shown paused with its words, never amber or stalled, resume clears it", async () => {
   const root = project();
   const out = pauseCommand(root, ["0001", "--hold", "Please   freeze work", "--thread", PM, "--by", "pm"], { now: NOW });
   assert.match(out, /^0001 held: Held: “Please freeze work” \(by PM 11111111-aaaa-4bbb-8ccc-222222222222 at \d\d:\d\d/);
@@ -357,7 +357,7 @@ test("a hold: no provider or resume time, shown paused with its words, never amb
   const d = derive("In Progress", gh(), t3(), { now: later, requests: new Map(), pauses: new Map([["0001", p]]), alarm: clock.alarm });
   assert.equal(d.lane, "Held");
   assert.equal(d.pause.text, "Held: “Please freeze work”");
-  assert.match(resumeCommand(root, ["0001"], { now: NOW }), /^0001 resumed: cleared Held: “Please freeze work”/);
+  assert.match(await resumeHoldCommand(root, ["0001"], { now: NOW, gh: () => ({ status: 1, stdout: "", stderr: "offline" }), t3: async () => ({ status: 0, stdout: "[]", stderr: "" }) }), /^0001 resumed: cleared Held: “Please freeze work”/);
   assert.deepEqual(loadPauses(root).pauses, []);
 });
 

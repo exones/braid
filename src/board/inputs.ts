@@ -9,7 +9,7 @@ import type { Failure } from "./failure.js";
 import type { Github } from "./github.js";
 import type { StartContext } from "./model.js";
 import type { PlanRead } from "./plans.js";
-import { planHeldOf, withHolds } from "../braids/holds.js";
+import { NO_FACTS, withHolds } from "../braids/holds.js";
 import { withStatuses } from "../braids/lifecycle.js";
 import { markDone } from "../braids/sprinters.js";
 import type { ReadSignals } from "./signals.js";
@@ -76,14 +76,12 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     await requests;
     const read = await timed("signals", () => src.signals(gh));
     const gh2 = src.accepted === undefined ? gh : await timed("accepted PRs", async () => src.accepted?.(gh, read.lifecycle) ?? gh);
-    // A sprinter braid is Done as its card reads it (its merged PR, 0075), so a merged one is no longer open for its programme's hold.
-    const done = (n: string): boolean => {
-      const b = braids.find((x) => x.number === n);
-      return b !== undefined && finished(withStatuses(b, read.lifecycle ?? new Map(), gh2.prs).brief.status);
-    };
-    const plans = markDone(tied, done);
-    // Every hold through the one reader (0086/C): the records' holds, and an older held plan's braids without one, held by the PM.
-    const held: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, read.released), planHeld: planHeldOf([...(read.pauses ?? new Map()).values()], plans, read.now, read.released) };
+    // A braid is Done as its card reads it (its merged PR, 0075): a merged one is no longer open for its programme's hold, nor for Hold all.
+    const over = new Set(braids.flatMap((b) => (finished(withStatuses(b, read.lifecycle ?? new Map(), gh2.prs).brief.status) ? [b.number] : [])));
+    const plans = markDone(tied, (n) => over.has(n));
+    // Every hold through the one reader (0086/C, 0180): the braids' own, their programmes' and Hold all.
+    const holdFacts = { ...(read.holdFacts ?? NO_FACTS), open: braids.flatMap((b) => (over.has(b.number) ? [] : [b.number])) };
+    const held: ReadSignals = plans.length === 0 && holdFacts.all === null ? read : { ...read, plans, holdFacts, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, holdFacts) };
     const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };
     await timed("done dates", () => sig.prepare?.(braids));
     return { braids, github: gh2, t3: threads, sig, start: src.start() };
