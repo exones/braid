@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0180: the user answers the no-filter drawing and the upgrade proof; A fixes its review; otherwise full stop"
+next: "0180/B builds the page; fast lane 0181 cleans the client name; otherwise full stop"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -970,3 +970,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-20: forwarded to the user for 0180: yellow-candle-wx5h (the board with no filter; PM recommends A, approve as drawn) and smooth-island-rfx1 (0180/A's upgrade proof judges the installed version on its queue and status, as its `braid start` already ignores every hold; PM recommends A). 0180/A (PR #627) goes on with its review fixes; no merge before the answer. Main CI passed on f29293c4 (0174) and e3934c34 (0178).
 - 2026-12-20: 0180/A review loop on diverged plan copies (happy-tractor-msvz, quality after two rounds) forwarded to the user; PM recommends A (round 5), B (release refuses while copies diverge) if it blocks again.
 - 2026-12-20: 0180/A round 5 converged: re-check at 49d67e65 not blocking (release ends every hold it read; 805-row table). happy-tractor-msvz still the user's; its A is now done. Merge waits for that answer, smooth-island-rfx1 and green CI.
+- 2026-12-20: the user answered yellow-candle-wx5h A, smooth-island-rfx1 A and happy-tractor-msvz A; recorded, coordinator told to merge 0180/A on green CI and start 0180/B. The user chose A for the client's name: current files only, no history rewrite. Fast lane 0181 (The client's name leaves the public repository's current files) launched: main, braid-inbox and braid-requests, plus a hash-only check.
