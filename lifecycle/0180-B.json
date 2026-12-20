@@ -6,6 +6,13 @@
       "at": "2026-12-20T22:07:40.414Z",
       "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
       "branch": "braid/0180/B-the-board-shows-the-switch-banner-queued"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-20T23:25:50.436Z",
+      "head": "1a1a92957b05a7ac2a4bdc1e254e9dc0d18d5726",
+      "review": "https://github.com/exones/braid/pull/629#issuecomment-7896164310",
+      "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c"
     }
   ]
 }
