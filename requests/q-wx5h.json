@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-20T17:32:12.077Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-20T17:33:47.004Z",
+      "by": "pm",
+      "text": "I looked at the pictures and recommend A: approve as drawn; lines that can start stay above held ones, and Needs You puts questions that stop work before PRs to merge"
     }
   ]
 }
