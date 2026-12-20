@@ -1,0 +1,25 @@
+{
+  "code": "q-fd1w",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Scout 2026-12-20: route its three findings into the plan rows (5gvn T3 0.1.17 stable to P77, y6k8 effort per role to P80, pnwr Claude Code 2.1.353 noted), still starting nothing?",
+  "context": "Project braid, programme autonomous-dev-machine, at a full stop (nothing running; the user queues).\n\nThe scout's rundown for 2026-12-17..20, three ideas in the inbox:\n1. 5gvn: T3 0.1.17 is stable (0.1.18 nightlies). It adds a read-only `t3 usage` CLI (limits, tokens, costs: a documented source for braid limits instead of T3's private cache files, idea boyj) and fixes to wakes (launch completion notices reaching a caller in its turn; a Claude child staying open until each background notice gets its wake turn) and to queued messages between linked agents. Plan row P77 (spike on T3 wake features) has waited for exactly this stable release. The installed T3 is still 0.1.16; updating T3 is the user's.\n2. pnwr: Claude Code 2.1.352/353: `/code-review --stack` (findings per stacked branch, could fit a braid's final review over its strands), deny/ask rules on one MCP tool parameter (Claude only), Code Review hides nits by default, subagent resume fixes.\n3. y6k8: Anthropic's \"How to evaluate new models\" (Dec 17): Opus 5.5 at medium effort matched Opus 5 at high with 20-53% fewer output tokens. braid never measured its per-role effort pins (the reviewer runs at high). A replay of past strands would measure it; fits P80 (metrics).\n\nProposal: A: add 5gvn to P77 (its trigger has come: plan it once T3 0.1.17 is installed), y6k8 to P80, and pnwr as a note for the next final review; start nothing. B: the same, and plan P77 now so it is ready (after the user updates T3). C: leave them as ideas.",
+  "options": [
+    "Route them, start nothing",
+    "Route and start P77 after T3 update",
+    "Leave as ideas"
+  ],
+  "words": "snowy camel",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T13:51:05.870Z",
+      "by": "pm"
+    }
+  ]
+}
