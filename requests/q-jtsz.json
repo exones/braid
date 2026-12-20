@@ -1,0 +1,23 @@
+{
+  "code": "q-jtsz",
+  "item": "0181",
+  "kind": "review",
+  "text": "review PR #628 at 39e1554",
+  "context": "Project: braid (public repo). Fast-lane story 0181 removes a client's name, and at the user's wider word the details of that client's work, from the current files on main, braid-inbox and braid-requests, and adds a test that fails the gate if the name or its long form comes back (it holds only SHA-256 hashes). No history rewrite. PR 628 at 39e15545: three review rounds, none blocking (the last a one-line CI fix); CI green on both OSes. The record branches were cleaned by direct commits, as the brief says. The other project's own slug stays, as the PM decided. Not checked live. The merge into main is the user's.",
+  "words": "cheerful tiger",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ab7e807a1-4cc0-478a-a610-7be93910347b%3Adelegate-task%3A20e2d02a-f3d4-42b2-b20f-d515e5582b4a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:628",
+  "pr": 628,
+  "head": "39e155450b439caae5fc49c53d44308418ad16e4",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T23:09:28.468Z",
+      "by": "coordinator"
+    }
+  ]
+}
