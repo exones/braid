@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-20T22:48:33.800Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T22:49:15.455Z",
+      "by": "pm",
+      "text": "A. Leave it out",
+      "reason": "Leave Start out, because the brief and the agreed design never had it: the PM's auto-advance starts queued braids and the user orders the line, so a card button would be a second way to start beside the line; instead of a new action and another review round. The box compares the page with the mockups minus that button; name it in run/mockup-comparison.md."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T22:49:15.459Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
