@@ -10,7 +10,7 @@ delivery: epic
 
 ## Goal
 
-Programme pm/autonomous-dev-machine, plan row P77 (PM thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b). T3 0.1.17 (stable 2026-12-19; 0.1.18 nightlies) added wake, queue and usage features that overlap plumbing braid built itself. The question: **for each of braid's wake, queue, pacing and limits mechanisms and rules, can braid drop it, narrow it, or must it keep it, now that T3 0.1.17+ does the same?** Time box: one working day. It feeds the follow-up braids the PM adds to its plan, and the user's choice of which to run. It starts only after the user has updated T3 to 0.1.17 or later.
+Programme pm/autonomous-dev-machine, plan row P77 (PM thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b). T3 0.1.17 (stable 2026-12-19) and 0.1.18 (nightlies on 2026-12-20) added wake, queue and usage features that overlap plumbing braid built itself. The question: **for each of braid's wake, queue, pacing and limits mechanisms and rules, can braid drop it, narrow it, or must it keep it, now that T3 0.1.18+ does the same?** Time box: one working day. It feeds the follow-up braids the PM adds to its plan, and the user's choice of which to run. It starts only after the user has updated T3 to 0.1.18 stable or later: `t3 usage` (#13920, #60275), the launch-finish notice to a caller in its turn (#60353) and the Claude child kept open for held background notices (#60477) were merged after the v0.1.17 tag; #54278 is in 0.1.17.
 
 The T3 features to check (release notes quoted in ideas gq91 and 5gvn):
 
@@ -58,7 +58,7 @@ The report's table covers at least these braid mechanisms and rules, each with a
 
 ## Already decided
 
-- The user's "friendly-bucket-nlyf A" (2026-12-17): this spike is a programme row. "snowy-camel-fd1w B" (2026-12-20): it is planned now and starts only when the user queues it, after updating T3 to 0.1.17 or later (0.1.16 is installed on 2026-12-20).
+- The user's "friendly-bucket-nlyf A" (2026-12-17): this spike is a programme row. "snowy-camel-fd1w B" (2026-12-20): it is planned now and starts only when the user queues it, after updating T3 to 0.1.17 or later (0.1.16 is installed on 2026-12-20). "0179 A" (2026-12-20), which replaces that version: it waits for T3 0.1.18 stable (0.1.17 is installed now, without #13920, #60275, #60353 and #60477).
 - The output is this report and follow-up proposals. The spike changes no product code, skill, `docs/`, `AGENTS.md` or `BRAID.md`; what to drop is decided by the user from the report, then built by the follow-up braids.
 - A feature only in a nightly counts as "not yet": the verdict is for the stable T3 the user runs; a nightly-only feature gets "can't tell" with the version it needs.
 - Related to 0135 (Work at the pace of the usage, on `braid/0135-work-at-the-pace-of-the-usage`, Working, no code yet): this spike only reads 0135's plan and reports whether the two paces double-throttle; any change to 0135's briefs goes to 0135's coordinator through the PM. No order between them.
@@ -73,12 +73,12 @@ The report's table covers at least these braid mechanisms and rules, each with a
 
 ## Completion
 
-- [ ] T3 0.1.17 or later is installed and each probe's setup is checked before it runs
-  Proof: a readiness table in report.md and `run/readiness.md`, expected next to live: `t3 --version` (0.1.17+), the Claude Code version (for MCP event subscriptions, 2.1.349+), the T3 server running, the probe project and threads named. Below 0.1.17 the spike stops and reports, with no verdict.
+- [ ] T3 0.1.18 stable or later is installed and each probe's setup is checked before it runs
+  Proof: a readiness table in report.md and `run/readiness.md`, expected next to live: `t3 --version` (0.1.18+, a stable release, not a nightly), the Claude Code version (for MCP event subscriptions, 2.1.349+), the T3 server running, the probe project and threads named. Below 0.1.18 stable (#13920, #60275, #60353 and #60477 are missing from 0.1.17) the spike stops and reports, with no verdict.
 - [ ] Each of features 1 to 5 (launch-finish notice, child wakes parent, queued turns behind auto steers and across linked agents, launch notice to a caller in its turn, Claude child kept open for held background notices) is probed live, at least three runs each, with its known bad case
   Proof: transcripts or readings in `run/`, per feature: the setup, what was sent, whether and when the wake or delivery arrived, three or more runs with the count that worked. The known bad case per probe is the failure braid saw (a lost wake, a send stuck behind a turn, a background notice dropped when the turn ends); a probe that can't produce that failure on the old path, or can't tell arrival from coincidence, is reported as "can't tell", not as a pass.
 - [ ] The background-wait question is settled with evidence: can a coordinator or worker again run a background command or `braid pr wait` and be woken, without the session dying (D77)
-  Proof: the competing answers are "safe on 0.1.17", "still unsafe" and "safe only for Claude children"; the deciding finding is repeated runs (at least five) of a background command ending after the turn ended, with the wake arriving or not and the session alive or not, in `run/`. The verdict names which rule (D77, the memory's foreground CI rule, `braid pr wait`) it drops or keeps.
+  Proof: the competing answers are "safe on 0.1.18", "still unsafe" and "safe only for Claude children"; the deciding finding is repeated runs (at least five) of a background command ending after the turn ended, with the wake arriving or not and the session alive or not, in `run/`. The verdict names which rule (D77, the memory's foreground CI rule, `braid pr wait`) it drops or keeps.
 - [ ] The double-throttle question is answered: T3's delegate slow-down against braid 0135's planned pace gate
   Proof: from T3's release notes and docs [S…] and 0135's briefs, what each one throttles (a launch, a turn, a retry), when and on what signal; a live probe if a provider limit can be observed without harm, else marked `inferred:`. Verdict: they stack, one subsumes the other, or they act on different things, and which braid should keep.
 - [ ] `t3 usage` is compared with braid's cache-file reading
