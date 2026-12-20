@@ -543,3 +543,21 @@ test("braid start refuses a held braid with --force too, and names the way past 
   Holds.holdAll(d.root, ["0002"], H("restart"));
   await assert.rejects(Start.startCommand(d.root, ["0002", "--force"], startSrc(d), {}), /0002 is held by Hold all \(restart\); nothing was started, with --force or without: braid release 0002 --only, or braid release --all$/);
 });
+
+test("diverged copies, one with a hold: line and the other only state: held, after a Go of a braid older than 0180: held", () => {
+  const d = demo();
+  // That Go stamped the programme as let go, on this machine only.
+  Store.markResumed(d.root, ["programme:demo"], at(-60));
+  d.edit((t) => t.replace("state: running", "state: held"));
+  // The remote moves on with a commit of its own; the local copy gets a hold: line that isn't pushed.
+  const other = join(dirname(d.root), "other");
+  git(dirname(d.root), "clone", "-q", "-b", "pm/demo", d.w.remote, "other");
+  git(other, "config", "user.name", "o");
+  git(other, "config", "user.email", "o@example.com");
+  git(other, "commit", "-q", "--allow-empty", "-m", "docs(pm): elsewhere");
+  git(other, "push", "-q");
+  put(d.pm, "pm/demo.md", readFileSync(join(d.pm, "pm/demo.md"), "utf8").replace(/\nhold:[^\n]*/, "").replace("state: held", `state: held\nhold: ${at(1).toISOString()} usage pause (held by the user)`));
+  git(d.pm, "commit", "-q", "-am", "docs(pm): held here");
+  git(d.root, "fetch", "-q", "origin");
+  assert.deepEqual(d.held(at(2)), OPEN);
+});

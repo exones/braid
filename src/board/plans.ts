@@ -216,7 +216,7 @@ function withPlans(slugs: readonly string[], refOf: (slug: string) => string, fi
 const saysHeld = (p: Plan): boolean => p.hold !== null || p.state === "held";
 
 /**
- * A plan whose local and remote copies diverged (0180): the chosen one, held when either says so, the other copy's hold first (the remote's, where the local one is chosen), as a hold made
+ * A plan whose local and remote copies diverged (0180): the chosen one, held when either says so, the other copy's hold line first (the remote's, where the local one is chosen) and else the chosen one's, as a hold made
  * on the board is on the remote only until the PM pulls. Where the other copy can't be read, whether it is held isn't known: held.
  */
 function heldByEither(one: PlanRead, other: PlanRead): PlanRead {
@@ -229,7 +229,7 @@ function heldByEither(one: PlanRead, other: PlanRead): PlanRead {
   if (!saysHeld(other.plan) || (one.plan.state !== "running" && one.plan.state !== "held")) {
     return one;
   }
-  return { ...one, plan: { ...one.plan, hold: other.plan.hold, state: other.plan.state === "held" ? "held" : one.plan.state } };
+  return { ...one, plan: { ...one.plan, hold: other.plan.hold ?? one.plan.hold, state: other.plan.state === "held" ? "held" : one.plan.state } };
 }
 
 /** One plan as the board shows it. One that can't be read or parsed holds the braids it names (0180, unknown is held). */
