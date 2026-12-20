@@ -93,6 +93,7 @@ rows:
   - P80 | - | Metrics: how many braids to run at once | backlog
   - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | planned
 queue:
+  - 0180 2026-12-20T15:02:41.716Z
 ---
 # PM plan: Autonomous dev machine
 
