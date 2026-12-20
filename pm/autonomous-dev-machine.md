@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0180/B builds the page from the approved mockups; fast lane 0181 cleans the client name; otherwise full stop"
+next: "0180/B in review (PR #629); otherwise full stop until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -975,3 +975,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-20: 0180/A merged into the braid branch (PR #627 at 46a0e50b, review not blocking, CI green). Coordinator reset from its hand-off at 33594a785 (spicy-kitten-c3ac); next 0180/B from the approved mockups.
 - 2026-12-20: 0180/B PR #629 open at 09142a2c, review and CI running. PM decision fluffy-puppy-k3g2: no Start button on Queued cards (the mockups drew one, the brief and design never had it; the line and auto-advance start braids).
 - 2026-12-21: 0181 ready: PR #628 at 39e15545, CI green, review not blocking; PM search found the name nowhere on the head, the record branches or the PR text. Handover cheerful-tiger-jtsz forwarded to the user. A first review comment was edited; GitHub keeps its edit history.
+- 2026-12-21: the user asked to merge #628; merged at 6de5d17e (0181 done). No product or skill change, so no install. Main CI on the merge to check at the next wake.
