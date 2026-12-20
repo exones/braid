@@ -1,0 +1,26 @@
+{
+  "code": "q-wx5h",
+  "item": "0180/B",
+  "kind": "decision",
+  "text": "Check the drawing of the board with no filter: lanes grouped by project and programme",
+  "context": "Project braid, programme pm/autonomous-dev-machine. Braid 0180 (A programme hold is one switch, and Queued shows what can start). When approving its mockups the user asked for the lanes to be grouped when no filter is set, because braids of all projects and programmes are mixed today. This is the drawing of that view, for a quick check before 0180/B (The board shows the switch) builds the page.\n\nIt shows, on invented data, two projects with two programmes each, one programme held: all six lanes on desktop, the Queued lane with no filter, with one project and with one programme selected, and Queued and Working on a phone. Queued, Held and Not started have a foldable heading per project and programme. Needs You, Working and Done stay mixed, with the project and programme on each card.\n\nApproving as drawn also settles two points:\n1. In Queued, every line that can start stands above every held line, so a project with a held programme appears twice: at the top, and again at the bottom.\n2. \"Most urgent first\" means, in Needs You: a question that stops a whole braid, then one that blocks a strand, then PRs to merge, the oldest first within each. In Working: braids stopping for a hold, then the longest-running step first. Today both lanes list the cards project by project, so this order is new work in 0180/B.\n\nSmaller choices drawn: a folded heading keeps its count and names the next braid in line; Planned and Backlog are small labels inside each group; \"no programme\" comes last in its project.\n\nThe pictures are in the mockups folder of 0180/B on the braid's branch. Checked: each picture was looked at for cut text and overlap, and against the agreed grouping.\n\nThe answer unblocks the grouping in 0180/B. The build of 0180/A goes on meanwhile.",
+  "options": [
+    "A: Approve as drawn",
+    "B: Keep each project together in Queued",
+    "C: Change something else"
+  ],
+  "words": "yellow candle",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T17:32:12.077Z",
+      "by": "coordinator"
+    }
+  ]
+}
