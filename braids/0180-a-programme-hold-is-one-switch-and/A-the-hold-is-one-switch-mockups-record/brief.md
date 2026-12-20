@@ -69,7 +69,7 @@ Expected size: about 1,100 lines in 16 files, tests included.
   Proof: a table test, one row per lane a braid can start in (Working busy, Working idle, Queued, Needs You, Not started, Held on its own, Done) with its lane and place before, during and after.
 - [x] "Only <n>" runs that braid alone and ends with the next hold; "first" releases with `<n>` at the front and the rest in order; plain `braid release <n>` and an unknown case change nothing and name both commands
   Proof: CLI and action tests on output, exit code and the repository's refs.
-- [x] The upgrade starts nothing: 38 tagged records read as one programme hold; a diverged or unreadable plan reads held; and a build of `main` at e3934c34 (what is installed today) reads a new hold, an "Only" braid and a Hold all as held
+- [ ] The upgrade starts nothing: 38 tagged records read as one programme hold; a diverged or unreadable plan reads held; and a build of `main` at e3934c34 (what is installed today) reads a new hold, an "Only" braid and a Hold all as held
   Proof: an upgrade table in report.md. Readiness first: the same repository copy for both builds, each build's version and commit printed, each shown to read an unheld braid as free (else the check proves nothing). Then `braid queue --take` and `braid start` per case on both builds; one held braid taken or started fails it. The new build's rows are also tests.
 - [x] Hold all is one switch that also holds a braid added later, and Go all leaves other holds in place
   Proof: tests as for the programme hold.

@@ -11,7 +11,7 @@ A programme is now held and released with one switch. Hold writes one line into 
 
 **The upgrade** (`run/upgrade.mjs`, whole output in `run/upgrade.md`)
 
-Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 600d7cc9 (no product file changed after it). Each command ran on its own copy of the same repository. With no hold both builds take and start the braid, so a refusal means something.
+Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 374fea03 (no product file changed after it). Each command ran on its own copy of the same repository. With no hold both builds take and start the braid, so a refusal means something.
 
 | Case | Braid | Build | `queue --take` | `start` | `status` |
 | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,14 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 600d
 | Hold all written by the new build | 0010 | new | nothing of it | refused | held |
 | 38 records tagged by the old build | 0010 | old | nothing of it | started | held |
 | 38 records tagged by the old build | 0010 | new | nothing of it | refused | held |
+| 5 records tagged by the old build, 0010's released on its own by it | 0010 | old | took it | started | not held |
+| 5 records tagged by the old build, 0010's released on its own by it | 0010 | new | took it | started | not held |
+| the same, 0011 (its record still there), first in the line | 0011 | old | nothing of it | started | held |
+| the same, 0011 (its record still there), first in the line | 0011 | new | nothing of it | refused | held |
+| the same, 0014 added later, with no record of its own | 0014 | old | took it | started | not held |
+| the same, 0014 added later, with no record of its own | 0014 | new | nothing of it | refused | held |
+| the same, 0010 under the programme's next hold by the new build | 0010 | old | nothing of it | started | held |
+| the same, 0010 under the programme's next hold by the new build | 0010 | new | nothing of it | refused | held |
 | diverged: held on origin, a local commit beside it | 0010 | old | took it | started | not held |
 | diverged: held on origin, a local commit beside it | 0010 | new | nothing of it | refused | held |
 | unreadable plan | 0010 | old | nothing of it | started | not held |
@@ -34,20 +42,25 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 600d
 | control: a hold of 0010 alone by the old build | 0010 | old | nothing of it | started | held |
 | control: a hold of 0010 alone by the old build | 0010 | new | nothing of it | refused | held |
 
-- The new build takes or starts no held braid in any case. It starts 0010 in the "Only" case because it was let run.
+- The new build takes or starts no held braid in any case. It starts 0010 in two cases where it was let run: with `--only`, and where the old build had released its record on its own.
 - The old build reads a new hold, an "Only" braid and Hold all as held, in `queue --take` and in `status`.
-- **The old `braid start` starts a held braid whatever holds it**, also one it held itself (the last row but one). `main` has this fault today and the new format doesn't change it, but the proof line said one held braid started fails the box. I judged the old build on what it reads instead (log, `Decided:`). What starts braids by itself, the PM's runner, starts what `--take` gives it.
-- The old build reads a diverged or unreadable plan as free or not at all. That fault is there today too, and only the new build fixes it.
+- **The Upgrade box is not ticked.** Its Proof line says one held braid started fails it, and the old `braid start` starts a held braid whatever holds it, also one it held itself (the control row). `main` has this fault today, and the new format neither causes nor fixes it. The PM decides on the Proof line. Until then, a machine with the older braid can still start a held braid by `braid start`.
+- The old build reads a diverged plan as free, and an unreadable one as no programme. Those faults are there today too, and only the new build fixes them.
 
-**Validation.** The worker gate ran on 108 test files. `test/board-projects.test.ts` failed, because it put the board together from raw records, past the step that now applies the switch. I changed that test to read its inputs as the board does, and the gate passed on it and two neighbours; the other 105 files were not run again, as nothing but that test changed. CI runs the full suite.
+**Validation.** The worker gate passed on 108 test files in one run after the last product change. The list: `-List` suggests every test, since `src/cli.ts`, `web/` and `test/support/` changed. I ran every test that loads a changed module directly, plus start, launch, accept, limits, wait, requests, cli and the page's tests. I dropped the rest (clean, trace, metrics, usage, import, inbox), which load no changed module directly; CI runs them.
 
-The test list: `-List` suggests every test, since `src/cli.ts`, `web/` and `test/support/` changed. I ran every test that loads a changed module, plus start, launch, accept, limits, wait, requests, cli and the page's tests. I dropped the rest (clean, trace, metrics, usage, import, inbox), which load no changed module directly; CI runs them.
+**Review round 1**
+
+- A braid whose tagged record was released on its own runs despite the hold: this was built (`despiteOf` in `src/braids/holdrecord.ts`) but untested. It has a test and four table cases now.
+- A hold from a machine whose clock is behind could read as already released, so a held programme read free. Fixed: a release now names the line it cleared instead of comparing times. Hold all is also later than every earlier release.
+- `braid start --force` refuses a held braid too, and every refusal names the commands that let it run.
 
 **Tests that changed because the decided design changes behaviour** (none deleted to make something pass):
 
 - A programme's hold is a plan line, so tests that counted tagged records now read the plan, and the old record format is written by `test/support/tagged-holds.ts` for the upgrade tests.
 - Braids held with their programme are expected in Working or Queued, not Held.
 - Hold all holds every open braid, not only working ones, and no longer needs T3 to have been read.
+- `test/board-projects.test.ts` put its expected board together from raw records, past the step that now applies the switch; it reads its inputs as the board does.
 - A plain Go of a braid held by its programme is refused.
 - A braid with its own hold under a held programme can be queued or moved to the backlog; its programme's hold stays.
 
@@ -65,20 +78,21 @@ Two screenshots in docs/board.md (100 and 101) still show the old cards and Go d
 
 **Open.** On a machine with an older braid, a braid added after a Hold all reads free until that machine is updated (planning decision 8).
 
-Decisions: the user approved the mockups as drawn (2026-12-20) and added the grouping that 0180/B builds. Mine, all logged: the old build is judged on what it reads, not on its `start`; a hold without a time (`state: held` alone, an unreadable plan) has a fixed key for whom the board told, else each read looked like a new hold; `braid start --force` still starts a held braid, as it skips the ready check; `braid queue` and `braid backlog` still work under a programme's hold, since the line stays reorderable.
+Decisions: the user approved the mockups as drawn (2026-12-20) and added the grouping that 0180/B builds. The coordinator: `braid start --force` refuses a held braid too. Mine: `braid queue` and `braid backlog` still work under a programme's hold, since the line stays reorderable and such a move starts nothing. These are in the log as `Decided:`. The fixed key for a hold without a time, and the release that names its line, are in the log as `Fixed:`.
 For later items:
 - 0180/B can rely on: each card and each held or queued row has `project` and `programme` (null when it has none), in every lane and under a hold, also when the plan can't be read (a test pins it). `heldWith` (by, programme, all, since, who, words, waitsFor, stopping) and `despite` (programme, since) on a card; `queue.place`, the real place; `queueRows` for rows with no braid; `holdAll.on` with `also` and `planHeld`. The `go` action takes `{ braid, only: true }` and `{ programme, first }`.
 - 0180/B, the braid-pm skill: its line for "continue <n>" under a held programme (design point 6), and that a hold writes the plan line rather than records.
 - A later version: stop writing the per-braid `all` marks once no machine runs a braid older than this one.
 - The gate's runner names only the file when a test fails after the file's output was cut ("test failed", 14 of 16 results shown); it cost a second run to find the test.
 Needs the user:
+- data: the old `braid start` starts held braids on machines that are not updated, so the Upgrade box is open until the PM decides on its Proof line.
 - data: what braid stores for a hold changes, as planned. A programme's hold is now one line in its plan instead of a record per braid, Hold all has its own file, and a release can say "despite". Old records are read as they are and never rewritten. To confirm at the final PR: update braid on every machine before relying on Hold all for braids added later.
-- architecture: braid's commands change, as planned. `braid release <n>` now refuses under a programme's hold and names two commands, and `braid start` and `braid launch` refuse a held braid where they used to start it. To confirm at the final PR: scripts or habits that relied on either need the new form.
+- architecture: braid's commands change, as planned. `braid release <n>` now refuses under a programme's hold and names two commands, and `braid start` (with `--force` too) and `braid launch` refuse a held braid where they used to start it. To confirm at the final PR: scripts or habits that relied on either need the new form.
 
 ## Impact
 
 - components: the `braid` CLI (`hold`, `release`, `pause`, `resume`, `queue --take`, `start`, `launch`, `status`) and the board (lanes, steerer, nudge, queue wake, limit pause, Start). Shared: `holdsOf`, `holdsAt`, `withHolds` and `placeForGo`; `rg -l "holdsOf|holdsAt|withHolds|placeForGo" src` gives 15 files, all changed to the new reader or using it unchanged through `readInputs`. The skills are unchanged until 0180/B.
-- data: the plan's `hold:` line on `pm/<slug>` (format as before, who and waits-for inside the words), `holds/all.json` and `despite`/`despiteAll` on `braid-requests`, and keys per switch in `.braid/hold-delivery.json`.
+- data: the plan's `hold:` line on `pm/<slug>` (format as before, who and waits-for inside the words), `holds/all.json` and `despite`/`despiteAll` on `braid-requests`, keys per switch in `.braid/hold-delivery.json`, and `programme-line:<slug>` in `.braid/resumed.json` (the line a release here cleared).
 - upgrade: holds from before this change keep holding and start nothing (the table above). An older braid reads the new holds as held; two gaps stay, its own `braid start`, and a braid added after a Hold all.
 - docs: the files listed above.
 - client communication: the PM tells running coordinators and PMs after the merge into `main` that `braid release <n>` may ask which of two commands is meant.
@@ -89,13 +103,14 @@ Needs the user:
 - One commit on `pm/<slug>`, no record on a braid, a later braid and a sprinter's held, an own hold outlives the release: `test/programme-switch.test.ts`, "a programme's hold is one commit on pm/<slug>…".
 - The lanes and the line before, under and after a hold: "the lanes and the line before, under and after…", and "a release while a braid's agents still run…".
 - "Only", "first", the plain release and unknown cases, by output, exit code and refs: "only <n> runs that braid alone…", "release --programme --first <n>…", "braid release <n> under a switch…", "the board's Go says the same…".
-- The upgrade starts nothing: the table above and `run/upgrade.md`; "upgrade: 38 records…" and "a plan that can't be read, or whose copies diverged…".
+- The new build starts nothing held after the upgrade: the table above and `run/upgrade.md`; "upgrade: 38 records…", "upgrade: a braid whose tagged record was released on its own…" and "a plan that can't be read, or whose copies diverged…".
 - Hold all is one switch, also over a later braid, and Go all leaves the other holds: "Hold all is one switch…", "only <n> under Hold all…".
 - A braid told to continue is out of the line and doesn't say "Going back to the queue": "2026-12-18: a braid a Go put in the line…", "queue --take <n>…".
 - A hold that can't reach origin holds nothing, a half-done release still holds, two writers at once both survive, a stale machine reads held: "a hold that can't reach origin…", "a hold and a reorder of the line at once…".
 - Every card and row says its project and programme: "every card and queue row says…".
-- The worker gate, `npm run verify -- -Tests <108 files>`: docs gate, typecheck and build passed; tests 1336, pass 1335, fail 1 (`board-projects.test.ts`, 845 s).
-- The gate after the fix, `npm run verify -- -Tests test/board-projects.test.ts,test/programme-switch.test.ts,test/done-record.test.ts`: exit 0, tests 51, pass 51, fail 0.
+- A hold made by a machine whose clock is behind holds: "a hold made later by a machine whose clock is behind…" and "a local copy that still carries the released hold…", which failed on e95e64d6 and pass now; "a Hold all made after a Go all…".
+- `braid start` refuses a held braid with `--force` too: "braid start refuses a held braid with --force too…", which failed on e95e64d6.
+- The worker gate, `npm run verify -- -Tests <108 files>`: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0.
 
 ## Assumed or not checked
 
