@@ -62,7 +62,7 @@ Build from the approved mockups (0180/A's mockups/ and this item's mockups/), no
 
 ## Completion
 
-- [ ] The held programme, the Queued lane and the dialog match the approved mockups at desktop and phone width
+- [x] The held programme, the Queued lane and the dialog match the approved mockups at desktop and phone width
   Proof: screenshots from `braid board --demo` beside the mockups, in `run/`, with each difference named.
 - [x] Queued has one heading and one number 1 per line, no stub and no cut title for a held braid, and the held braids can be dragged to a new place
   Proof: web tests with two programmes and braids held on their own; a drop test that checks the order sent, with a held braid moved and with cards moved around it.

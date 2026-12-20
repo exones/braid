@@ -12,7 +12,7 @@ Screenshots from `braid board --demo` (temporary home, the build of this branch)
 
 ## Differences
 
-1. **Plain Start on a free line's Queued card.** The mockups draw a black **Start** on every Queued card of a line that can start (0318, 0320 in A; 0261, 0263, 0044… in B). Today's Queued cards have no Start (the PM's auto-advance starts them), and the brief's Change list doesn't name one. Not built; asked in the report.
+1. **Plain Start on a free line's Queued card: left out by decision.** The mockups draw a black **Start** on every Queued card of a line that can start (0318, 0320 in A; 0261, 0263, 0044… in B). The PM's answer (fluffy-puppy-k3g2, A): leave it out. The brief and the agreed design never had it; the PM's auto-advance starts queued braids and the user orders the line, so a card button would be a second way to start.
 2. **"next in line"** beside the first card of a free line in the mockups: the build keeps the place badge's tooltip ("Next in line (1 of n)") and shows no words beside it.
 3. **Go all's "Sends to"** reads "N threads, their coordinators and PMs: a go text"; the mockup's "2 PMs and 3 coordinators" needs per-role counts the page doesn't have.
 4. **Started braids without a number** in the demo's held line (0031, 0032, 0033, "–"): the demo's records from before 0171 put them "not in the line"; the mockups number them (0231 at place 2). Demo data, not the layout.

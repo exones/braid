@@ -36,12 +36,13 @@ The board now shows a programme's hold as one switch. A held programme has one b
 | Hold, new sentence | "Told "continue <n>" under a held programme, ask the user "only <n>" (`braid release <n> --only`) or "release, <n> first" (`braid release --programme <slug> --first <n>`) unless their words settle it." | The agreed line |
 | plan-format.md, `hold` | was "empty, or `<ISO time> <the user's words>` for a held programme with no open braid"; now the line while the programme is held, holding every open braid, written only by `braid hold --programme` and cleared by `braid release --programme` (or the board), never by hand | Who writes the line, and what it holds |
 
-**Differences from the mockups** are listed in `run/mockup-comparison.md`. Two of them are open questions (below). The first Completion box stays unticked until they are answered.
+**Differences from the mockups** are named in `run/mockup-comparison.md`; the plain Start on a free line's Queued card is left out by the PM's decision (fluffy-puppy-k3g2, A).
 
 **Docs checked**
 
-- Updated: README.md, docs/board.md, docs/decisions.md, docs/decisions-history.md, docs/roadmap.md.
-- Unchanged, because 0180/A already made them true and this item changes nothing they say: docs/cli.md (Pauses, `braid queue`), docs/braids-format.md (Holds, Pauses), docs/getting-started.md, docs/autonomy.md, docs/development.md, docs/npm-distribution.md, and the CLI's help text.
+- Updated: README.md, docs/cli.md, docs/board.md, docs/decisions.md, docs/decisions-history.md, docs/roadmap.md.
+- docs/cli.md: the `release` and `resume --programme` rows now say that an exit 1 because no thread got the go text comes after the release is done (the review of #629).
+- Unchanged, because 0180/A already made them true and this item changes nothing they say: docs/cli.md's Pauses and `braid queue`, docs/braids-format.md (Holds, Pauses), docs/getting-started.md, docs/autonomy.md, docs/development.md, docs/npm-distribution.md, and the CLI's help text.
 - The commands the docs quote (`braid hold --programme`, `braid release <n>`, `--only`, `braid queue --take`, `braid release --programme --first`, `braid queue --programme`) were run on a scratch repository (`run/doc-commands.ts`, output in `run/doc-commands.txt`).
 - `rg -i "stubs?\b"` and `rg -i "one record per (open )?braid"` over README, docs, src, web/src and .agents/skills. Each remaining match:
   - roadmap.md:44: braid 0170's record of what it built.
@@ -55,13 +56,13 @@ The board now shows a programme's hold as one switch. A held programme has one b
 
 For later items: the page could show "next in line" beside the first card of a free line, as the mockups draw it. A Needs You braid of a held line could be named in the line's heading the way a Working one is, so its gap in the numbers is explained.
 
-Needs the user: `design`: Should a Queued card of a line that can start get a plain **Start**, as the approved mockups draw on every such card? Today Queued cards have none (the PM's auto-advance starts them), and the brief's Change list doesn't name one, so it isn't built. A: add Start to free lines' Queued cards (a later item, since it is a new action); B: leave it, and the mockups drew more than asked.
+Needs the user: none.
 
 ## Impact
 
 - components: the board's page (Queued, Held, Not started, Needs You, Working, the banners, the continue question, Hold all and Go all) and `src/board/model.ts` (`heldWith.holding` and `stepSince`, optional new fields; `rg "heldWith|stepSince" src web test` shows only the page and the tests reading them). `lineStubs`/`withStubs` are removed; `rg "lineStubs|withStubs"` finds no other readers. The demo data changed: 0038's hold record no longer names a programme, and working-product is held. `rg "demoShown|demo\.js" test` lists the tests that read it, and they ran in the gate; only held-lane.test.ts needed a change.
 - data: none. The page writes nothing new: the `go` bodies (`only`, `first`, `programme`) are 0180/A's.
-- docs: board.md (Queued lines and the fold, no stubs, the banner, marks, continue how?, Hold all, headings and order; screenshots 100 and 101 replaced, 174 and 175 new), decisions.md (D0180.7 to D0180.10, and D0162.2, D0162.4, D0170.1 and D0171.6 changed), decisions-history.md, README, roadmap.
+- docs: cli.md (an exit 1 from the go texts comes after the release), board.md (Queued lines and the fold, no stubs, the banner, marks, continue how?, Hold all, headings and order; screenshots 100 and 101 replaced, 174 and 175 new), decisions.md (D0180.7 to D0180.10, and D0162.2, D0162.4, D0170.1 and D0171.6 changed), decisions-history.md, README, roadmap.
 - client communication: the braid-pm skill changed (the "continue <n>" question, and who writes `hold:`). Running PMs should hear of it after the merge into main.
 
 ## Verified
