@@ -1,0 +1,11 @@
+{
+  "id": "0181",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-20T22:01:59.127Z",
+      "thread": "thread:delegated-task:command%3Amcp%3Ab7e807a1-4cc0-478a-a610-7be93910347b%3Adelegate-task%3A20e2d02a-f3d4-42b2-b20f-d515e5582b4a",
+      "branch": "braid/0181-the-client-s-name-leaves-the-public"
+    }
+  ]
+}
