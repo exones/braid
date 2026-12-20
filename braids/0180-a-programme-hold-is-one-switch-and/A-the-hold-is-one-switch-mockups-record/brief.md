@@ -48,6 +48,17 @@ Expected size: about 1,100 lines in 16 files, tests included.
 - Two writers at once (the board holds while the PM reorders): the writer redoes the change on the moved tip; both changes survive.
 - A release on one machine while another machine's copy is stale: the stale one reads held until its next fetch.
 
+## Plan
+
+1. **The reader** (`holds.ts`): `programmeHold` gives a programme's one hold from its plan line, its old tagged records (since the oldest) or an unreadable plan; `holdsOf` puts it, and Hold all, over every open braid without a hold of its own and not let run despite it. Such a hold is marked `via: programme` or `via: all`; what it needs from the machine and the record (`HoldFacts`: release stamps, `despite` releases, `holds/all.json`, whom the board told, the open braids) comes in one argument, so no reader can leave one out.
+2. **The record** (`holdrecord.ts`, `pauses.ts`): a release may carry `despite: <slug>` or `despiteAll`; `holds/all.json` in the same commit as the per-braid marks; whom the board told for a switch's hold in `.braid/hold-delivery.json`, keyed by the switch and the braid, with the hold's time as its run.
+3. **The plan** (`plan.ts`, `planqueue.ts`, `plans.ts`): one commit to hold (line, started braids to the front) and one to release (line cleared, running braids out of the line, `first`); it must reach the remote when there is one. A diverged `pm/<slug>` is held when either side says so; an unreadable plan holds the braids its text names.
+4. **The actions** (`src/board/switch.ts`, used by the commands and the board): hold, release (plan first, then the old tagged records, so a half-done release still reads held), and "only" (event first, then out of the line).
+5. **The lanes** (`model.ts`, `programme.ts`, `holdall.ts`): Held only for an own hold or a limit; card data `heldWith` (by, since, words, stopping) and `despite`.
+6. **The steerer**: reads the same holds, keeps delivery per switch, tells nobody for an unreadable plan or a line the PM wrote by hand (as today).
+7. **The CLI**: `release <n>` refuses under a programme's hold and names the two commands; `--only`, `--first`, `queue --take <n>`; `braid start` and `launch` refuse a held braid.
+8. Tests per Completion box, the upgrade table on both builds, docs, gate, report.
+
 ## Completion
 
 - [ ] The mockups show every state listed under Change, desktop and phone, and the user approved them before the first code commit
