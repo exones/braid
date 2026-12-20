@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { git, load, world } from "./support/done-fixtures.ts";
+import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Q: any = await load("../../dist/commands/queue.js");
@@ -96,14 +97,15 @@ test("--take skips a braid with its own hold, names it and leaves the line in or
   assert.ok(onlyQueueLines(p.last().changed), "the take changes only queue lines");
 });
 
-test("--take skips a programme hold and a coordinator limit hold, and takes nothing when nothing can start", () => {
+test("--take skips a braid held by a record of its programme from before 0180 and with it the whole line, and a coordinator limit hold; nothing when nothing can start", () => {
   const p = queued();
-  Holds.holdProgramme(p.w.root, "demo", ["0003"], HOLD("wait for the account"));
+  tagHold(p.w.root, "demo", ["0003"], HOLD("wait for the account"));
   const out = take(p);
-  assert.equal(out.stdout, "0004\n");
-  assert.match(out.stderr, /^skipped 0003: held \(wait for the account\); it stays/);
-  assert.deepEqual(p.queueOf(), ["0003"]);
-  Q.queueCommand(p.w.root, ["4"], p.opts);
+  assert.equal(out.stdout, "", "the one tagged record is the programme's hold: 0004 is held too (0180)");
+  assert.match(out.stderr, /skipped 0003: held[^\n]*wait for the account/);
+  assert.deepEqual(p.queueOf(), ["0003", "0004"]);
+  tagGo(p.w.root, "demo");
+  Holds.holdBraid(p.w.root, "0003", HOLD("freeze"));
   const before = p.tip();
   const limited = take(p, { limited: () => true });
   assert.deepEqual([limited.stdout, p.queueOf(), p.tip()], ["", ["0003", "0004"], before]);

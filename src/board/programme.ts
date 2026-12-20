@@ -4,13 +4,13 @@
 import { compareIds } from "../braids/letters.js";
 import { age, askerOf, type Request, type Who } from "../braids/requests.js";
 import { reasonOf, type Pause } from "../braids/pauses.js";
-import { planHoldReads } from "../braids/holds.js";
+import { NO_FACTS, programmeHold } from "../braids/holds.js";
 import { planRuns, sprinterBraids } from "../braids/sprinters.js";
 import { closedBy } from "../braids/close.js";
 import { autonomyView, type AutonomyView } from "./autonomy.js";
 import { shownState, type Hold, type Plan, type PlanRow, type PlanState, type ShownState } from "../braids/plan.js";
 import { linkOfThread, needOfAsk, needOfForward, raiseTo, type Alarm, type BraidCard, type QueueSlot, type Lane, type Need, type NudgeTarget, type WaitsView, type Raise, type Signals } from "./model.js";
-import { clock as hhmmOf, holderOf, holdingOf, holdingSum, pauseView, usage, type Holding } from "./pause.js";
+import { clock as hhmmOf, holdingOf, holdingSum, pauseView, switchHolder, usage, type Holding } from "./pause.js";
 import { longTurnOf, type LongTurn } from "./long.js";
 import { GONE, routeOf, throughPm } from "./pm.js";
 import type { PlanRead } from "./plans.js";
@@ -173,6 +173,10 @@ function runs(card: BraidCard, t3: T3): boolean {
   if (card.lane === "Held" || card.lane === "Queued") {
     return false;
   }
+  // Held by a switch (0180): only while something of it still runs; its question in Needs You takes no slot.
+  if (card.heldWith !== undefined) {
+    return busy(card, t3);
+  }
   if (card.waitsOn != null && card.pause === null && card.lane !== "Done") {
     return true;
   }
@@ -284,7 +288,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const running = mine.filter((c) => runs(c, t3)).length;
   const queued = mine.filter((c) => c.lane === "Queued").length;
   // The real waits (0145); the `line` badge is a braid finishing its step, so it runs.
-  const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.lane !== "Held").length;
+  const waiting = mine.filter((c) => c.waitsOn != null && c.waitsOn.reason !== "line" && c.waitsOn.reason !== "hold" && c.lane !== "Held").length;
   const onHold = mine.filter((c) => c.lane === "Held").length;
   const t3ok = t3.status.state === "ok";
   const thread = plan.thread ?? request?.thread ?? null;
@@ -293,17 +297,17 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const pmRunning = pmState === "running";
   const open = mine.filter((c) => c.lane !== "Done");
   const paused = open.length > 0 && open.every((c) => c.pause !== null);
-  // The plan's own hold, read as the CLI, the wake and holding read it: a Go for the programme (`released`) lets an older plan hold go (0086/M).
-  const planHeld = planHoldReads(read.slug, plan, sig.released);
-  const planHold = planHeld ? plan.hold : null;
-  const hold = planHold ?? (paused ? holdOfPauses(open, sig) : null);
-  const held = planHeld || paused;
+  // The programme's hold, one switch, through the one reader (0180); every open braid off by itself reads as a paused programme.
+  const all = [...(sig.pauses?.values() ?? [])];
+  const one = programmeHold(read.slug, all, sig.plans ?? [read], sig.holdFacts ?? NO_FACTS, sig.now);
+  const hold = one !== null ? { since: one.since, words: one.words ?? "" } : paused ? holdOfPauses(open, sig) : null;
+  const held = one !== null || paused;
   const closed = closedBy(read.slug, sig.closed ?? []);
   const finished = plan.state === "done" || closed !== null;
   // Finished and stopped programmes stop stalls, nudges, forwards and asks.
   const over = finished || plan.state === "stopped";
-  // The programme's own hold: the records tagged with it (an older plan's hold reads as such records too, 0086/C), oldest first.
-  const tagged = over ? [] : [...(sig.pauses?.values() ?? [])].filter((p) => reasonOf(p) === "hold" && p.programme === read.slug).sort((a, b) => (a.at < b.at ? -1 : 1));
+  // The braids it holds, each with what the board did for it; one with a hold of its own, or let run, isn't among them.
+  const under = over ? [] : all.filter((p) => p.via === "programme" && p.programme === read.slug);
   const checking = checkerOf(t3.pmChecks ?? [], read.slug, braids, only);
   // The stall: neither the PM nor any braid of it runs. Unknown (T3 or GitHub unread) neither starts nor stops the clock.
   // What the PM forwarded to the user from its braids: the PM asks you, whoever's braid it was.
@@ -339,11 +343,11 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
   const pmWords = pmState === null ? "PM thread not known" : pmState === "unknown" ? "the PM thread is gone" : `PM thread ${pmState}`;
   const status = held
-    ? planHold !== null
-      ? `On hold since ${hhmm(planHold.since)}: “${planHold.words}”`
+    ? one !== null && one.words !== null
+      ? `On hold since ${hhmm(one.since)}: “${one.words}”`
       : (hold?.words ?? "") !== ""
         ? `On hold: “${hold?.words ?? ""}”`
-        : paused && !planHeld
+        : paused && one === null
           ? "Paused: every braid of it is paused"
           : "On hold: the plan says held"
     : running === 0
@@ -357,15 +361,15 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     title: plan.title,
     goal: plan.goal,
     state: plan.state,
-    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : held || tagged.length > 0 ? "held" : "working",
+    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : held ? "held" : "working",
     thread,
     link,
     pmState,
     hold,
-    held: tagged.length === 0 ? (over || !planHeld ? null : { who: `the PM of ${read.slug}`, since: plan.hold?.since ?? sig.now.toISOString(), words: plan.hold?.words ?? null, waitsFor: null, braids: open.map((c) => c.id) }) : { who: holderOf(tagged[0] as Pause), since: (tagged[0] as Pause).at, words: (tagged[0] as Pause).words ?? null, waitsFor: (tagged[0] as Pause).waitsFor ?? null, braids: tagged.map((p) => p.braid) },
-    holding: holdingSum(tagged.filter((p) => p.fromPlan !== true).map(holdingOf)),
+    held: over || one === null ? null : { who: switchHolder({ who: one.who, by: "pm", programme: read.slug }), since: one.since, words: one.words, waitsFor: one.waitsFor, braids: under.map((p) => p.braid).sort() },
+    holding: holdingSum(under.filter((p) => p.fromPlan !== true).map(holdingOf)),
     paused,
-    resume: planHeld || !paused ? null : resumeOf(open, sig),
+    resume: one !== null || !paused ? null : resumeOf(open, sig),
     next: plan.next,
     digest: plan.digest,
     limit: plan.limit,

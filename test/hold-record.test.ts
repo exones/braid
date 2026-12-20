@@ -8,6 +8,7 @@ import { hostname, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
+import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Pauses: any = await load("../../dist/commands/pauses.js");
@@ -63,7 +64,7 @@ test("a hold by braid hold, braid pause --hold, the board's Hold or Hold all is 
   Pauses.pauseCommand(b, ["1", "--hold", "the PM's hold", "--thread", PM, "--by", "pm"], opts);
   await fetch(a);
   assert.deepEqual(view(a), { "0001": "the PM's hold" });
-  assert.match(Pauses.resumeCommand(a, ["1"], opts), /^0001 resumed/);
+  assert.match(await Pauses.resumeHoldCommand(a, ["1"], opts), /^0001 resumed/);
   await fetch(b);
   assert.deepEqual(view(b), {});
 
@@ -92,7 +93,7 @@ const T3 = { status: { state: "ok" }, threads: new Map(), coordinators: new Map(
 const plans = [{ slug: "p", branch: "pm/p", error: null, plan: { title: "P", goal: "g", state: "running", thread: PM, hold: null, next: null, digest: null, limit: 3, rows: [{ row: "P1", braid: "0001", title: "Alpha", state: "running" }] }, sprinters: [] }];
 /** The lane the board shows braid 0001 in, from the records as this checkout reads them. */
 function lane(root: string, status: string): string {
-  const pauses = new Map(Store.loadPauses(root).pauses.map((p: any) => [p.braid, p]));
+  const pauses = Holds.withHolds(plans, new Map(Store.loadPauses(root).pauses.map((p: any) => [p.braid, p])), NOW, Holds.factsIn(root, ["0001"]));
   const waits = Rec.loadRequests(root).filter((r: any) => Rec.isWait(r));
   const sig = { now: NOW, requests: new Map(), open: [], waits, pauses, alarm: signals.brokeClock({}, NOW).alarm, plans };
   return model.toBoard("w", [story(status)], GH, T3, sig).braids.find((c: any) => c.id === "0001").lane;
@@ -122,14 +123,14 @@ test("a braid waiting for the PM's go (a record from before 0171, its braid in a
   assert.equal(lane(w.root, "Working"), "Queued");
 });
 
-test("a programme's hold is a hold record tagged with the programme; its release returns its braids where they were", () => {
+test("a programme's hold from before 0180 is a record tagged with the programme: it holds with its programme, not on its own, and its release returns its braids where they were", () => {
   const w = world();
   assert.equal(lane(w.root, "Working"), "In Progress");
-  Holds.holdProgramme(w.root, "p", ["0001"], { ...h("freeze the programme"), who: "pm", thread: PM });
-  assert.equal(lane(w.root, "Working"), "Held");
+  tagHold(w.root, "p", ["0001"], { ...h("freeze the programme"), who: "pm", thread: PM });
+  assert.equal(lane(w.root, "Working"), "Queued", "nothing of it runs: it waits in the line, not in Held (0180)");
   const hold = JSON.parse(git(w.root, "show", "braid-requests:holds/0001.json")).events.at(-1).hold;
   assert.deepEqual([hold.programme, hold.words, hold.by], ["p", "freeze the programme", "pm"]);
-  assert.deepEqual(Holds.goProgramme(w.root, "p", NOW).map((p: any) => p.braid), ["0001"]);
+  assert.deepEqual(tagGo(w.root, "p"), ["0001"]);
   assert.equal(lane(w.root, "Working"), "In Progress");
 });
 
@@ -253,7 +254,7 @@ test("a damaged hold file reads as held, with the reason, until a release writes
   assert.match(known.note, /the holds on braid-requests could not be read/);
   assert.match(Store.loadPauses(w.root).note, /could not be read/);
   assert.equal(Holds.pausedOrHeld(w.root, "0001", []), true);
-  assert.throws(() => Pauses.resumeCommand(w.root, ["1"], opts), /hold file is unreadable/);
+  await assert.rejects(Pauses.resumeHoldCommand(w.root, ["1"], opts), /hold file is unreadable/);
 });
 
 test("what the board did for a hold belongs to its run: a holder's change keeps it; a release and a new hold from another checkout don't inherit it", async () => {

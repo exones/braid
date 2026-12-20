@@ -51,13 +51,16 @@ export function usage(p: Pause): string {
 }
 
 /** Who holds: `you`, `the PM of ios-beta`, `the coordinator`; a record without `who` reads by the kind of thread that recorded it. */
-export function holderOf(p: Pause): string {
+export function holderOf(p: Pick<Pause, "who" | "by" | "programme">): string {
   const holder = p.who ?? p.by;
   if (holder === "user") {
     return p.programme === undefined ? "you" : `you, with ${p.programme}`;
   }
   return holder === "pm" ? `the PM${p.programme === undefined ? "" : ` of ${p.programme}`}` : holder === "board" ? "the board" : "the coordinator";
 }
+
+/** Who turned a switch (0180): its programme is said beside it, so the user's reads `you`. */
+export const switchHolder = (p: Pick<Pause, "who" | "by" | "programme">): string => ((p.who ?? p.by) === "user" ? "you" : holderOf(p));
 
 /** A request on a held or paused braid. `quiet`: the PM forwarded it, so no push is sent until the resume. */
 export interface HeldMark {
@@ -175,8 +178,6 @@ export interface PauseView {
   readonly record: Pause;
   /** A deliberate hold's parts; absent for a limit pause. */
   readonly hold?: HoldView;
-  /** A programme plan's older hold would still hold the braid once this hold is lifted (0170/D). */
-  readonly planStays?: true;
 }
 
 /**

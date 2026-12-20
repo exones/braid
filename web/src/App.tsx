@@ -1042,11 +1042,11 @@ export function QueuedLine({ queue }: { queue: WaitsView }) {
     <div role="note" className="mt-1.5 text-xs leading-snug text-slate-700">
       <div className="flex flex-wrap items-center gap-1">
         <span aria-hidden>⏳</span>
-        <b className="font-semibold text-slate-600">waits on</b> {queue.label} · since {queue.age}
+        {queue.reason === "hold" ? <b className="font-semibold text-slate-600">stopping for the hold</b> : <><b className="font-semibold text-slate-600">waits on</b> {queue.label}</>} · since {queue.age}
         {queue.until !== null && queue.reason === "pm-go" && <> · until {untilDay(queue.until)}</>}
         {queue.passed && <> · <b className="font-semibold text-amber-700" title="The until time has passed: the PM was reminded once">passed</b></>}
       </div>
-      {queue.words !== null && <div className="italic text-slate-500">“{queue.words}”</div>}
+      {queue.words !== null && queue.reason !== "hold" && <div className="italic text-slate-500">“{queue.words}”</div>}
     </div>
   );
 }
@@ -2947,7 +2947,7 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
                   {r.lane !== null ? <LaneDot lane={r.lane} /> : <span aria-hidden className="size-2 flex-none rounded-full border border-dashed border-slate-400" />}
                   {r.braid !== null && <b className="flex-none">{r.braid}</b>}
                   <span className="min-w-0 flex-1">{r.title}</span>
-                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.waitsOn?.reason === "line" ? "↩ back to the queue after this step" : r.waitsOn != null ? `⏳ waits on ${r.waitsOn.label}${r.waitsOn.until !== null && r.waitsOn.reason === "pm-go" ? ` · until ${untilDay(r.waitsOn.until)}` : ""}${r.waitsOn.passed ? " · passed" : ""}` : r.queue != null && r.state === "queued" ? `queued #${r.queue.place}` : r.state}</span>
+                  <span className={`flex-none text-xs ${ROW_TONE[r.state] ?? "text-slate-500"}`}>{r.waitsOn?.reason === "line" ? "↩ back to the queue after this step" : r.waitsOn?.reason === "hold" ? "⏳ stopping for the hold" : r.waitsOn != null ? `⏳ waits on ${r.waitsOn.label}${r.waitsOn.until !== null && r.waitsOn.reason === "pm-go" ? ` · until ${untilDay(r.waitsOn.until)}` : ""}${r.waitsOn.passed ? " · passed" : ""}` : r.queue != null && r.state === "queued" ? `queued #${r.queue.place}` : r.state}</span>
                 </button>
               ))}
               <SprintersSection p={p} details />

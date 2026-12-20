@@ -6,7 +6,7 @@
 // no free slot, a held programme or an archived PM thread: nothing is sent and the change is kept as seen. As the wake: send first,
 // record after; a failed send is tried again at the next refresh. No board running: nothing is sent, and the PM reads the line at its next wake.
 import { gitAsync } from "../braids/gitio.js";
-import { BY_COORDINATOR, BY_GO, BY_PM } from "../braids/planqueue.js";
+import { BY_COORDINATOR, BY_GO, BY_HOLD, BY_PM } from "../braids/planqueue.js";
 import { entryId, type QueueEntry } from "../braids/plan.js";
 import { statusWord } from "../braids/brief.js";
 import { isQueued } from "../braids/requests.js";
@@ -73,13 +73,13 @@ export function queueWaker(t3: T3Runner, limited: (root: string) => boolean = co
       const free = card !== undefined && card.limit !== null && card.running < card.limit && card.held === null && !card.paused;
       const subject = (await gitAsync(root, ["log", "-1", "--format=%s", read.branch])).stdout.trim();
       // A Go's own change wakes nobody: the Go told the PM (0171).
-      if (thread === null || !free || subject.endsWith(BY_PM) || subject.includes(BY_GO) || good.t3.states?.get(thread) === "archived") {
+      if (thread === null || !free || subject.endsWith(BY_PM) || subject.includes(BY_GO) || subject.endsWith(BY_HOLD) || good.t3.states?.get(thread) === "archived") {
         seen.set(read.slug, after);
         continue;
       }
       // The same checks as `braid queue --take`, over what this refresh read.
       const braids = good.braids.map((b) => withStatuses(b, good.sig.lifecycle ?? new Map(), good.github.prs));
-      const check = startableWhy(braids, holdsAt(root, good.sig.plans ?? [], new Date()), limited(root));
+      const check = startableWhy(braids, holdsAt(root, good.sig.plans ?? [], braids.map((b) => b.number)), limited(root));
       const why = (id: string): string | null => {
         const entry = plan.queue.find((e) => entryId(e) === id);
         if (entry === undefined) {
@@ -123,7 +123,7 @@ async function subjectsSince(root: string, branch: string, from: string | null):
 function ownMove(subjects: readonly string[], entry: QueueEntry, braid: string): boolean {
   const names = [braid, ...(entry.row === undefined ? [] : [entry.row])];
   const added = subjects.find((s) => names.some((n) => new RegExp(`queue ([^ ]*,)?${n}(,[^ ]*)? at\\b`).test(s))) ?? subjects[0] ?? "";
-  return added.includes(BY_COORDINATOR) || added.includes(BY_GO) || added.endsWith(BY_PM);
+  return added.includes(BY_COORDINATOR) || added.includes(BY_GO) || added.endsWith(BY_HOLD) || added.endsWith(BY_PM);
 }
 
 /**

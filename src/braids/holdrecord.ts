@@ -5,6 +5,9 @@
 // lock and fetch (src/braids/gitbranch.ts). Only what may be public goes here: the words, who held it, what it waits for, since
 // when, the thread that recorded it, the programme it holds for and Hold all's mark. A limit pause under a hold and what the board
 // did for it (whom it told, who answered, what it stopped) stay on the machine, in `.braid/` (src/braids/pauses.ts).
+// Hold all (0180) is one more file of the same shape, `holds/all.json`: its last event says whether every open braid is held. An older
+// braid skips it, so the write that turns it on also marks the braids it knows (`all` in their own files). A release may carry
+// `despite: <slug>` (the programme stays held, this braid runs) or `despiteAll`; an older braid reads a plain release.
 import { catBatch } from "./gitio.js";
 import { currentFiles, currentFilesAsync, readBlobs, tips, tipsAsync, type BranchView } from "./gitbranch.js";
 import { HOLDS_FOLDER, REQUESTS } from "./requests.js";
@@ -31,6 +34,10 @@ export interface HoldEvent {
   /** When the event was written (ISO). */
   readonly at: string;
   readonly hold: PublicHold | null;
+  /** A release that lets the braid run while this programme stays held (0180); it counts only while later than the programme's hold. */
+  readonly despite?: string;
+  /** The same for Hold all. */
+  readonly despiteAll?: true;
 }
 
 export interface HoldFile {
@@ -40,6 +47,11 @@ export interface HoldFile {
 
 /** `holds/0162.json`. */
 export const holdPath = (braid: string): string => `${HOLDS_FOLDER}/${braid}.json`;
+
+/** Hold all's own file, `holds/all.json` (0180): the same shape as a braid's. An older braid reads only files named by a braid number, so the write also marks the braids it knows. */
+const ALL = "all";
+/** What a braid runs despite when it runs despite Hold all; never a programme's slug. */
+export const HOLD_ALL = "holds/all";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isIso = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
@@ -80,7 +92,7 @@ export function parseHoldFile(path: string, text: string): HoldFile | null {
       return [];
     }
     if (e["hold"] === null) {
-      return [{ at: e["at"], hold: null }];
+      return [{ at: e["at"], hold: null, ...(typeof e["despite"] === "string" && e["despite"] !== "" ? { despite: e["despite"] } : {}), ...(e["despiteAll"] === true ? { despiteAll: true as const } : {}) }];
     }
     const hold = holdOf(e["hold"]);
     return hold === null ? [] : [{ at: e["at"], hold }];
@@ -175,9 +187,13 @@ export interface HoldsRead {
   readonly holds: ReadonlyMap<string, PublicHold>;
   readonly runs: ReadonlyMap<string, string>;
   readonly note: string | null;
+  /** When each braid was last let run despite a held programme (by slug) or Hold all (`HOLD_ALL`), in ms (0180). */
+  readonly despite: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** Hold all as its own file says it now, with the run it belongs to; null when it is off (0180). */
+  readonly all: { readonly hold: PublicHold; readonly run: string } | null;
 }
 
-const NONE: HoldsRead = { holds: new Map(), runs: new Map(), note: null };
+const NONE: HoldsRead = { holds: new Map(), runs: new Map(), note: null, despite: new Map(), all: null };
 
 /** The run a damaged file's stand-in hold belongs to. */
 export const UNREADABLE_RUN = "unreadable";
@@ -187,7 +203,7 @@ export const UNREADABLE_RUN = "unreadable";
  * `braid release` (or a new hold) writes the file again, which clears it; the damaged text stays in the branch's history.
  */
 export function unreadableHold(braid: string, why: string): PublicHold {
-  return { words: `the hold record ${holdPath(braid)} on ${REQUESTS.branch} can't be read (${why}); braid release ${braid} clears it`, by: "coordinator", thread: "", at: "1970-01-01T00:00:00.000Z" };
+  return { words: `the hold record ${holdPath(braid)} on ${REQUESTS.branch} can't be read (${why}); braid release ${braid === ALL ? "--all" : braid} clears it`, by: "coordinator", thread: "", at: "1970-01-01T00:00:00.000Z" };
 }
 
 /** The run of a hold file: the time of the first event after its last release; null when it holds nothing now. */
@@ -196,21 +212,54 @@ function runOf(f: HoldFile): string | null {
   return f.events[last + 1]?.at ?? null;
 }
 
-/** The holds a set of branch files say there are now, by braid; a file that can't be read or parsed holds its braid. */
+/**
+ * What a braid was let run despite, and when: its `despite` releases, and (before 0180) the release of a hold tagged with a programme,
+ * or made by Hold all, that went on its own: the others of that programme stayed held, and this braid ran.
+ */
+function despiteOf(f: HoldFile): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  f.events.forEach((e, i) => {
+    if (e.hold !== null) {
+      return;
+    }
+    const before = f.events[i - 1]?.hold ?? null;
+    const at = Date.parse(e.at);
+    for (const by of [e.despite, before?.programme, e.despiteAll === true || before?.all !== undefined || before?.heldAll !== undefined ? HOLD_ALL : undefined]) {
+      if (by !== undefined) {
+        out.set(by, Math.max(at, out.get(by) ?? 0));
+      }
+    }
+  });
+  return out;
+}
+
+/** The holds a set of branch files say there are now, by braid; a file that can't be read or parsed holds its braid (`holds/all.json`: every braid). */
 function holdsIn(paths: readonly string[], texts: readonly (string | null | undefined)[]): HoldsRead {
   const holds = new Map<string, PublicHold>();
   const runs = new Map<string, string>();
+  const despite = new Map<string, ReadonlyMap<string, number>>();
+  let all: HoldsRead["all"] = null;
   paths.forEach((path, i) => {
-    const braid = /^holds\/(\d{4})\.json$/.exec(path)?.[1];
+    const braid = /^holds\/(\d{4}|all)\.json$/.exec(path)?.[1];
     if (braid === undefined) {
       return;
     }
     const text = texts[i];
     const f = text == null ? null : parseHoldFile(path, text);
+    const stand = unreadableHold(braid, text == null ? "Git could not give it" : "not a hold file");
+    if (braid === ALL) {
+      const hold = f === null ? stand : holdNow(f);
+      all = hold === null ? null : { hold, run: f === null ? UNREADABLE_RUN : (runOf(f) ?? hold.at) };
+      return;
+    }
     if (f === null) {
-      holds.set(braid, unreadableHold(braid, text == null ? "Git could not give it" : "not a hold file"));
+      holds.set(braid, stand);
       runs.set(braid, UNREADABLE_RUN);
       return;
+    }
+    const free = despiteOf(f);
+    if (free.size > 0) {
+      despite.set(braid, free);
     }
     const h = holdNow(f);
     const run = runOf(f);
@@ -219,7 +268,7 @@ function holdsIn(paths: readonly string[], texts: readonly (string | null | unde
       runs.set(braid, run);
     }
   });
-  return { holds, runs, note: null };
+  return { holds, runs, note: null, despite, all };
 }
 
 const isHoldPath = (path: string): boolean => path.startsWith(`${HOLDS_FOLDER}/`);
@@ -297,10 +346,40 @@ export function viewHolds(view: BranchView): HoldsRead {
   return holdsIn(paths, view.readMany(paths));
 }
 
+/** The holds as they are once `files` is written over the view. */
+export function writtenHolds(view: BranchView, files: ReadonlyMap<string, string>): HoldsRead {
+  const paths = [...new Set([...view.paths().filter(isHoldPath), ...files.keys()])];
+  const kept = paths.filter((p) => !files.has(p));
+  const texts = new Map(view.readMany(kept).map((t, i) => [kept[i] ?? "", t] as const));
+  return holdsIn(paths, paths.map((p) => files.get(p) ?? texts.get(p)));
+}
+
+/** What a write says besides the braids' own holds (0180): Hold all on or off, and the braids let run despite a hold that stays. */
+export interface SwitchChange {
+  readonly all?: PublicHold | null;
+  readonly despite?: { readonly braid: string; readonly programme: string | null; readonly all: boolean; /** Later than the hold it goes against (ms), whatever this machine's clock says. */ readonly after: number };
+}
+
 /** The files a write changes: one event per braid whose hold changed, appended to its file in the view. */
-export function holdChanges(view: BranchView, changes: ReadonlyMap<string, PublicHold | null>, at: string): Map<string, string> {
+export function holdChanges(view: BranchView, changes: ReadonlyMap<string, PublicHold | null>, at: string, more: SwitchChange = {}): Map<string, string> {
   const files = new Map<string, string>();
+  const append = (name: string, event: HoldEvent): void => {
+    const path = holdPath(name);
+    const text = view.read(path);
+    files.set(path, serialiseHoldFile({ braid: name, events: [...((text === null ? null : parseHoldFile(path, text))?.events ?? []), event] }));
+  };
+  if (more.all !== undefined) {
+    append(ALL, { at, hold: more.all });
+  }
+  const free = more.despite;
+  if (free !== undefined) {
+    const when = new Date(Math.max(Date.parse(at), free.after + 1)).toISOString();
+    append(free.braid, { at: when, hold: null, ...(free.programme === null ? {} : { despite: free.programme }), ...(free.all ? { despiteAll: true as const } : {}) });
+  }
   for (const [braid, hold] of changes) {
+    if (free?.braid === braid && hold === null) {
+      continue; // its release is the event above
+    }
     const path = holdPath(braid);
     const text = view.read(path);
     const old = text === null ? null : parseHoldFile(path, text);

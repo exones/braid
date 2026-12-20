@@ -15,12 +15,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer }: any = await load("../dist/board/steerer.js");
 const { loadPauses, setPause }: any = await load("../dist/braids/pauses.js");
-const { holdBraid, goBraid, holdsOf, releasedIn }: any = await load("../dist/braids/holds.js");
+const { holdBraid, goBraid, holdsAt }: any = await load("../dist/braids/holds.js");
 const { holdTargets, holdText, pmHoldText, goText, pmGoText }: any = await load("../dist/board/steer.js");
 const { holdingOf, holdingSum, holdOnCard, pauseView }: any = await load("../dist/board/pause.js");
 const { holdAction, goAction, limitReaches }: any = await load("../dist/board/holding.js");
 const { readPlans }: any = await load("../dist/board/plans.js");
-const { resumeCommand }: any = await load("../dist/commands/pauses.js");
+const { resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-hold-go-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -85,7 +85,7 @@ const programmes = (pm = true) => (pm ? [{ slug: "p", thread: PM, link: "https:/
 function good(pm = true, down = false) {
   // T3 down (0086/E review): the board's read is still good, with T3 unavailable and no threads.
   const t3 = down ? { status: { state: "unavailable", reason: "T3 is not running" }, threads: new Map() } : snapshot();
-  return { braids: braids(), t3, board: { braids: [], limits: null, programmes: programmes(pm) }, sig: {} };
+  return { braids: braids(), t3, board: { braids: [], limits: null, programmes: programmes(pm) }, sig: {} as object };
 }
 
 /** A fake `t3` command line: `show` answers `shown(thread)`; sends to `fail` threads fail; `onSend` runs before each send goes. */
@@ -117,12 +117,16 @@ function setup(o: { shown?: (thread: string) => unknown; fail?: Set<string>; pm?
   const s = steerer({ t3: t3.run, now: () => clock.now, caches: join(root, "caches"), warn: () => {} });
   const tick = async (at: Date = clock.now, down = false) => {
     clock.now = at;
-    s.observe({ name: "p", root, repo: "repo", folder: () => root }, good(o.pm ?? true, down));
+    s.observe({ name: "p", root, repo: "repo", folder: () => root }, { ...good(o.pm ?? true, down), sig: { plans: await readPlans(root) } });
     await s.idle();
   };
   const record = (braid = "0061") => loadPauses(root).pauses.find((p: any) => p.braid === braid);
   return { root, t3, tick, record };
 }
+
+const noGh = () => ({ status: 1, stdout: "", stderr: "offline" });
+/** Every hold of the repository now, as [braid, held with its programme]. */
+const heldNow = async (root: string): Promise<any[]> => [...holdsAt(root, await readPlans(root), [], later(60))].map(([n, p]: any) => [n, p.via === "programme"]).sort();
 
 const ANSWERED = (item: string) => ({ thread: { status: "completed" }, messages: [{ role: "user", text: "Hold from the user: braid 0061 is held" }, { role: "assistant", text: `Committed.\n\nHeld: ${item} 1a2b3c4` }] });
 const board = (_root: string) => async () => ({ braids: [{ id: "0061", lane: "In Progress", status: "In Progress" }, { id: "0062", lane: "In Progress", status: "In Progress" }], programmes: programmes() });
@@ -267,47 +271,57 @@ test("a hold over a limit pause keeps it under the hold; Go clears the hold only
   const y = setup();
   setPause(y.root, limit);
   holdBraid(y.root, "0061", { words: "freeze", who: "user", waitsFor: null, thread: "", at: later(1) });
-  resumeCommand(y.root, ["0061"]);
+  await resumeHoldCommand(y.root, ["0061"], { t3: y.t3.run, gh: noGh, now: later(2) });
   assert.equal(y.record().reason, "limit");
   assert.equal(goBraid(y.root, "0061"), null, "a limit pause is no hold");
 });
 
-test("a programme's Hold records each open braid and tells the PM once; its Go releases them", async () => {
+test("a programme's Hold is one switch over its open braids and tells the PM once; its Go releases them (0180)", async () => {
   const x = setup();
-  const out = await holdAction(x.root, () => NOW)({ programme: "p", words: "Wait for the pricing call" }, board(x.root));
+  const out = await holdAction(x.root, () => NOW, noGh)({ programme: "p", words: "Wait for the pricing call" }, board(x.root));
   assert.deepEqual(out.braids, ["0061", "0062"]);
-  assert.deepEqual(loadPauses(x.root).pauses.map((p: any) => [p.braid, p.programme, p.who]), [["0061", "p", "user"], ["0062", "p", "user"]]);
+  assert.deepEqual(loadPauses(x.root).pauses, [], "no record on a braid");
+  assert.deepEqual(await heldNow(x.root), [["0061", true], ["0062", true]]);
   await x.tick();
   const pm = x.t3.sends.filter((s) => s.thread === PM);
   assert.equal(pm.length, 1, "one text for the PM");
   assert.match(pm[0]?.input ?? "", /^Hold from the user: programme p and braids 0061, 0062 are held \(“Wait for the pricing call”\)\./);
   assert.deepEqual(x.t3.sends.filter((s) => s.thread !== PM).map((s) => s.thread), [CO, WORK, REV, CO2], "0062's idle coordinator is told too");
-  await assert.rejects(holdAction(x.root, () => NOW)({ programme: "p", words: "again" }, board(x.root)), /already held/);
+  await x.tick(later(0.5));
+  assert.equal(x.t3.sends.length, 5, "nobody is told twice");
+  await assert.rejects(holdAction(x.root, () => NOW, noGh)({ programme: "p", words: "again" }, board(x.root)), /already held/);
   x.t3.sends.length = 0;
-  const go = await goAction(x.root, x.t3.run, () => snapshot(), () => later(1))({ programme: "p" }, board(x.root));
+  const go = await goAction(x.root, x.t3.run, () => snapshot(), () => later(1), noGh)({ programme: "p" }, board(x.root));
   assert.deepEqual(go.braids, ["0061", "0062"]);
-  assert.deepEqual(loadPauses(x.root).pauses, []);
+  assert.deepEqual(await heldNow(x.root), []);
+  assert.deepEqual(x.t3.sends.filter((s) => s.thread !== PM).map((s) => s.thread).sort(), [CO, WORK, REV, CO2].sort(), "every thread told of the hold is told to go on");
   assert.equal(x.t3.sends.filter((s) => s.thread === PM).length, 1);
   assert.match(x.t3.sends.find((s) => s.thread === PM)?.input ?? "", /^Go from the user: programme p and braids 0061, 0062 are released/);
 });
 
-test("a programme's Go releases a hold that is only in its plan (planHeld worked out by the board)", async () => {
+test("a programme's Go releases a hold its PM wrote in the plan by hand; a braid's plain Go under it asks which is meant (0180)", async () => {
   const root = project(planText(["state: held", "hold: 2026-11-30T11:00:00Z wait for the account"]));
   const t3 = fakeT3();
-  const before = holdsOf(loadPauses(root).pauses, await readPlans(root), NOW, releasedIn(root));
-  assert.deepEqual([...before.keys()], ["0061", "0062"], "the plan's hold reads");
-  await assert.rejects(goAction(root, t3.run, () => snapshot(), () => NOW)({ braid: "0061" }, board(root)), /held by programme p's plan; release it with the programme's Go/);
-  await goAction(root, t3.run, () => snapshot(), () => NOW)({ programme: "p" }, board(root));
-  const after = holdsOf(loadPauses(root).pauses, await readPlans(root), NOW, releasedIn(root));
-  assert.deepEqual([...after.keys()], [], "released");
+  assert.deepEqual(await heldNow(root), [["0061", true], ["0062", true]], "the plan's hold reads");
+  await assert.rejects(goAction(root, t3.run, () => snapshot(), () => NOW, noGh)({ braid: "0061" }, board(root)), /0061 .*pm\/p.*0061/s);
+  assert.deepEqual([(await heldNow(root)).length, t3.sends], [2, []], "nothing changed, nobody told");
+  await goAction(root, t3.run, () => snapshot(), () => NOW, noGh)({ programme: "p" }, board(root));
+  assert.deepEqual(await heldNow(root), [], "released");
   assert.ok(t3.sends.some((s) => s.thread === PM), "the PM is told");
 });
 
-test("a braid held with its programme: its own Go releases this braid only", async () => {
+test("a braid held with its programme: `only` lets this braid run while the programme stays held (0180)", async () => {
   const x = setup();
-  await holdAction(x.root, () => NOW)({ programme: "p", words: "freeze" }, board(x.root));
-  await goAction(x.root, x.t3.run, () => snapshot(), () => later(1))({ braid: "0061" }, board(x.root));
-  assert.deepEqual(loadPauses(x.root).pauses.map((p: any) => p.braid), ["0062"]);
+  await holdAction(x.root, () => NOW, noGh)({ programme: "p", words: "freeze" }, board(x.root));
+  await x.tick();
+  x.t3.sends.length = 0;
+  const go = goAction(x.root, x.t3.run, () => snapshot(), () => later(1), noGh);
+  const out = await go({ braid: "0061", only: true }, board(x.root));
+  assert.deepEqual([out.braids, out.line], [["0061"], undefined], "it runs: no place in the line");
+  assert.deepEqual(await heldNow(x.root), [["0062", true]]);
+  assert.deepEqual(x.t3.sends.filter((s) => s.thread !== PM).map((s) => s.thread).sort(), [CO, WORK, REV].sort(), "its threads go on, 0062's doesn't");
+  assert.doesNotMatch(x.t3.sends.find((s) => s.thread === CO)?.input ?? "", /back in the queue/);
+  await assert.rejects(go({ braid: "0061" }, board(x.root)), /0061 is not held/);
 });
 
 test("Hold refuses what it can't hold, with the reason", async () => {
@@ -502,14 +516,14 @@ test("Go over a half-done limit resume: agents the resume already reached get th
 test("the PM's retry is one text for its braids", async () => {
   const pmDown = new Set([PM]);
   const y = setup({ fail: pmDown });
-  await holdAction(y.root, () => NOW)({ programme: "p", words: "freeze" }, board(y.root));
+  await holdAction(y.root, () => NOW, noGh)({ programme: "p", words: "freeze" }, board(y.root));
   await y.tick();
   pmDown.clear();
   await y.tick(later(1));
   const pm = y.t3.sends.filter((s) => s.thread === PM);
   assert.equal(pm.length, 1, "one text");
   assert.match(pm[0]?.input ?? "", /^Hold from the user: programme p and braids 0061, 0062 are held/);
-  assert.deepEqual(loadPauses(y.root).pauses.map((p: any) => p.replies.failed), [[], []]);
+  assert.deepEqual([...holdsAt(y.root, await readPlans(y.root), [], later(1)).values()].map((p: any) => p.replies.failed), [[], []]);
 });
 test("a second hold after Held:, Go and a failed send is still sent: an earlier hold's Held: line doesn't count for it", async () => {
   // The worker answered the first hold; its thread keeps that pair. The second hold's send to it fails once.
