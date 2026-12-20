@@ -28,6 +28,25 @@
       "at": "2026-12-20T20:31:18.509Z",
       "by": "pm",
       "text": "I recommend A: round 5 is already running and small, and a test that no copy stays held after a release closes the corner. If its re-check blocks again, the coordinator switches to B without asking again: a release refuses while the copies of the plan diverge."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T21:58:26.425Z",
+      "by": "user",
+      "text": "Go on with this round (the user, in chat); round 5 converged at 49d67e65."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T21:58:26.427Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T21:58:26.427Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
