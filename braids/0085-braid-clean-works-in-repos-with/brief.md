@@ -11,7 +11,7 @@ autonomy: free
 
 ## Goal
 
-Programme pm/autonomous-dev-machine (PM thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b). The user, 2026-11-26 (from the SFIL PM's finding; idea 2026-11-26-tk9f): `git worktree remove` refuses worktrees with checked-out submodules (everix4: .build, data, docs, two airflow), so `braid clean` silently leaves item worktrees and reviewers' checkouts behind; everix4 has ~70 worktrees, one is 15 GB, C: at 98%.
+Programme pm/autonomous-dev-machine (PM thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b). The user, 2026-11-26 (from another project's PM's finding; idea 2026-11-26-tk9f): `git worktree remove` refuses worktrees with checked-out submodules (a few of them, in a large repository), so `braid clean` silently leaves item worktrees and reviewers' checkouts behind; that repository had about 70 worktrees, one of them 15 GB, and a full system drive.
 
 After this braid, in any repository, with or without submodules:
 

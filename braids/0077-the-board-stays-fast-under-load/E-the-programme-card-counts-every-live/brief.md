@@ -9,7 +9,7 @@ order: 35
 
 ## Goal
 
-The programme card's "N running" counts every braid that is live, not only those whose coordinator is running this minute (idea 2026-11-25-1r0o: sfil-v5 showed "2 running" with five braids in progress). The user's rule: a braid counts as running while it is started, not Done, and its coordinator is alive, working or waiting (on a PR, a live check, a reviewer, the PM), or the PM is handling it. Dead means failed or archived, or no coordinator thread at all.
+The programme card's "N running" counts every braid that is live, not only those whose coordinator is running this minute (idea 2026-11-25-1r0o: another programme showed "2 running" with five braids in progress). The user's rule: a braid counts as running while it is started, not Done, and its coordinator is alive, working or waiting (on a PR, a live check, a reviewer, the PM), or the PM is handling it. Dead means failed or archived, or no coordinator thread at all.
 
 Expected size: about 80 lines in 3 files.
 

@@ -319,7 +319,7 @@ test("trace collect ties PM threads to their programme by thread id, hand-off, s
     ins.run(`t3:${id(3)}`, "", "pm", null);
     ins.run("claude:sess-a", "", "pm", null); // a resumed session of the first thread
     ins.run("claude:s2", "", "pm", "🧭 agento pm: prog pm"); // title only, spaces for the hyphen
-    ins.run("claude:s3", "", "pm", "🧭 other pm: SFIL delivery"); // another programme's PM thread
+    ins.run("claude:s3", "", "pm", "🧭 other pm: acme delivery"); // another programme's PM thread
     ins.run("claude:s4", "", "worker", "prog-pm worker"); // not a PM thread: title never ties it
     assert.equal(tie.tieProgrammes(f.db, root), 5);
     const rows = f.db.prepare("SELECT thread, programme FROM threads WHERE thread LIKE 't3:%-aaaa-%' OR thread LIKE 'claude:s%' ORDER BY rowid").all();

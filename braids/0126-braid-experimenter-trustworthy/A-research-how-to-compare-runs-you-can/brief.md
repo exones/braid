@@ -26,7 +26,7 @@ Method: [braid-researcher](../../../.agents/skills/braid-researcher/SKILL.md). L
 ## Start here
 
 - The braid's brief (`braid view 0126`): the user's six rules and what the skill is for.
-- [lessons-sfil.md](../lessons-sfil.md): 19 field lessons from real measurement work. Treat them as a source: for each, say whether the literature agrees, sharpens or contradicts it, and fold them into Proposed rules citing `[L<n>]`.
+- [lessons-client-a.md](../lessons-client-a.md): 19 field lessons from real measurement work. Treat them as a source: for each, say whether the literature agrees, sharpens or contradicts it, and fold them into Proposed rules citing `[L<n>]`.
 - `.agents/skills/braid-researcher/SKILL.md`: the method and the report shape.
 - `.agents/skills/braid-worker/SKILL.md`, "Evidence": what the general rule already says (readiness tables, a check can be wrong), so the report proposes only what goes beyond it.
 

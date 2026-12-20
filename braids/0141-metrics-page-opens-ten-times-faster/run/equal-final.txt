@@ -9,10 +9,10 @@ ok   tile cache: tile 97.8%; braid stats --metric cache prints all 9856 1.83G 97
 ok   tile cold: tile 11.0%; braid stats --metric cold prints all 9856 78 46.59M 11.0%
 ok   tile usage (effective total of the range): tile detail "457.24M effective · % of the Claude week"; braid
 ok   chart days: 7 days on the page, 7 rows in braid stats --by day
-## tiles-vs-stats shipped sfil-v5
+## tiles-vs-stats shipped client-a-v5
 ok   tile coordination: tile 3.52x; braid stats --metric coordination prints all 0 51.97M 14.76M 3.52x
 ok   tile cache: tile 96.5%; braid stats --metric cache prints all 1316 250.29M 96.5%
 ok   tile cold: tile 28.5%; braid stats --metric cold prints all 1316 18 19.00M 28.5%
 ok   tile usage (effective total of the range): tile detail "73.92M effective · % of the Claude weekl"; braid
 FAIL chart days: 7 days on the page, 5 rows in braid stats --by day
-(chart days FAIL on sfil-v5: stats lists only days with calls, 5 of 7; main fails the same line)
+(chart days FAIL on client-a-v5: stats lists only days with calls, 5 of 7; main fails the same line)
