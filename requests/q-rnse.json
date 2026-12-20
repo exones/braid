@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-20T13:57:20.635Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T13:58:00.416Z",
+      "by": "pm",
+      "text": "A. Approve",
+      "reason": "approve the spike plan, because it covers every feature from 5gvn and gq91 against a fixed list of braid mechanisms with live probes, repeated runs and a 'can't tell' when the bad case won't reproduce, and it builds nothing, instead of changing its shape"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T13:58:00.417Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
