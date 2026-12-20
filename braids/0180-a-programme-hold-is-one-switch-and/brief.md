@@ -61,11 +61,11 @@ Related to 0177 (Context size on the board, on `braid/0177-context-size-on-the-b
 
 - [ ] Holding a programme writes one commit on `pm/<slug>` and no hold record on any braid; every open braid, one added later too, is held; releasing it returns the lanes and the line order, except that started braids whose step ended wait first in the line
   Proof: 0180/A's tests, and the PM's live check on a scratch project: hold with Working, Queued, own-held and Needs You braids, add one, release, and compare the lanes and the line before and after.
-- [ ] No held braid starts because of the upgrade, on a new or an older installed braid
+- [x] No held braid starts because of the upgrade, on a new or an older installed braid
   Proof: 0180/A's upgrade table: a build of `main` at e3934c34 (what is installed today) and the new one read the same repositories (38 tagged records; a new hold; an "Only" braid), and neither reads a held braid as free.
-- [ ] The board matches the mockups the user approved, on desktop and phone
+- [x] The board matches the mockups the user approved, on desktop and phone
   Proof: 0180/B's screenshots beside the approved mockups.
-- [ ] The docs and the braid-pm skill say the same as the product
+- [x] The docs and the braid-pm skill say the same as the product
   Proof: 0180/B's report lists each doc checked.
 
 ## Autonomy
