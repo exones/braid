@@ -20,6 +20,12 @@
       "event": "opened",
       "at": "2026-12-20T15:13:21.610Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-20T15:14:14.768Z",
+      "by": "pm",
+      "text": "I looked at the pictures and recommend A: approve as drawn, with both open points as drawn (real places as numbers; a stopped braid with no programme waits in Queued under Hold all)"
     }
   ]
 }
