@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-20T22:16:56.624Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T22:17:54.172Z",
+      "by": "pm",
+      "text": "A. Leave it",
+      "reason": "Leave everix: it is the user's own company and project (the provider account carries it too), not the client; the memory note meant the client's programme slug (now client-a-v5), not the word everix. Replacing it would be churn on 40 records, instead of the cleanup asked for."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T22:17:54.174Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
