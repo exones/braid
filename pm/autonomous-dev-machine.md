@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "full stop: nothing running; 0176 and 0177 Planned, P74 and P77–P80 backlog; nothing starts until the user queues"
+next: "full stop: nothing running; 0176, 0177, 0179 Planned (0179 after the T3 update), P74 and P80 backlog; nothing starts until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -87,7 +87,7 @@ rows:
   - P74 | - | Sweep #2: the small unowned fixes | backlog
   - P75 | 0173 | Programme autonomy, switched from the board | done
   - P76 | 0174 | A braid's lane reads right: Done is Done | done
-  - P77 | 0179 | Spike: T3's new wake features against braid's own | backlog
+  - P77 | 0179 | Spike: T3's new wake features against braid's own | planned
   - P78 | 0176 | Codex's new default model and shared allowance | planned
   - P79 | 0177 | Context size on the board | planned
   - P80 | - | Metrics: how many braids to run at once | backlog
