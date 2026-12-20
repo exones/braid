@@ -25,7 +25,7 @@ distinct secret-like spots 53
 O:q-361v@B (5 cases) | Programme pm/autonomous-dev-machine (PM thread <token>). The user, 2026-12
 O:q-361v@C (103 cases) | PM-run (thread <token>): security, data an
 O:q-361v@D (122 cases) | thread: <token>
-O:q-361v@D (3 cases) | o the SFIL PM and 0141. P54 · 0134 started (coordinator mcp:<token>), plan to the user.
+O:q-361v@D (3 cases) | o the other project's PM and 0141. P54 · 0134 started (coordinator mcp:<token>), plan to the user.
 O:q-361v@D (7 cases) | kill news sent to 0141. P48 · 0124 started (coordinator mcp:<token>), per muddy-candle-
 O:q-39z3@D (6 cases) | coordinators to every working subagent. | 0087 | mcp:launch:<token> | P24 | running |
 O:q-5hml@D (22 cases) | qh and q-h3fq were hidden that way). Coordinator mcp:launch:<token> (2026-11-28). Added

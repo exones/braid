@@ -2,7 +2,7 @@
 
 ## What the braid delivered
 
-- 0126/A (Research: how to compare runs you can trust (2026)), PR #470: a research report with 29 sources (`A-research-how-to-compare-runs-you-can/sources.md`), 15 proposed rules and a result shape that allows "cannot decide"; it checked the 19 field lessons in [lessons-sfil.md](lessons-sfil.md) against the literature (none contradicted, 10 sharpened).
+- 0126/A (Research: how to compare runs you can trust (2026)), PR #470: a research report with 29 sources (`A-research-how-to-compare-runs-you-can/sources.md`), 15 proposed rules and a result shape that allows "cannot decide"; it checked the 19 field lessons in [lessons-client-a.md](lessons-client-a.md) against the literature (none contradicted, 10 sharpened).
 - 0126/B (The braid-experimenter skill and how items load it), PR #474: `.agents/skills/braid-experimenter/SKILL.md` with 15 rules, each citing the user's six rules, a source id or a field lesson, shipped with `references/sources.md`; the `experiment` label, which `braid launch` reads to add "Also use the braid-experimenter skill" to a worker's and a reviewer's task; one pointer line each in the `braid`, `braid-worker` and `braid-reviewer` skills; the installer's test list names the new skill.
 - 0126/C (Docs: braid-experimenter), PR #477: README, getting-started, cli, braids-format and the decisions record (D0126.1) describe the skill and the label.
 - The braid branch merged `main` (0104 Fast fixes and bounded threads and others) for the final PR; the conflicts were docs only (decisions, decision history, the `braid launch` row in cli.md), resolved by keeping both sides.

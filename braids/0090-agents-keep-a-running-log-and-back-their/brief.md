@@ -15,10 +15,10 @@ Programme pm/autonomous-dev-machine, row P41, from the user (2026-11-30). Skill 
 
 Two problems, one story (the user: "each of them could be braided without strands ... It will be easier for me to review"):
 
-1. **Claims that are assumptions.** The user: "many times I saw agents claim something and then after further investigation ... it appears to be just assumption", for example a test Mongo claimed on disk that ran in memory. "This evidence block has to be quite close to the beginning because it's one of the cornerstones of our development."
+1. **Claims that are assumptions.** The user: "many times I saw agents claim something and then after further investigation ... it appears to be just assumption", for example a test database claimed on disk that ran in memory. "This evidence block has to be quite close to the beginning because it's one of the cornerstones of our development."
 2. **Logs lose the breadcrumbs.** "almost no one writes to the files called log ... some path leads to nowhere." 124 of 313 agento logs have 3 lines or fewer; the skills only say "Log decisions and findings with the commit they explain".
 
-The research is done: [background.md](background.md) holds the rule drafts the user saw and liked, the examples and counter-examples, the evidence (everix's SFIL v5 slips, everix initiatives, outside research) and where each line goes. Use it; no new research. Closes inbox ideas 2026-11-18-bvcs (workers say how they verified) and 2026-11-19-ha6j (the report says where the proof is); 2026-11-19-q6jw (an evidence folder with manifests) stays with P12.
+The research is done: [background.md](background.md) holds the rule drafts the user saw and liked, the examples and counter-examples, the evidence (another project's slips, outside research) and where each line goes. Use it; no new research. Closes inbox ideas 2026-11-18-bvcs (workers say how they verified) and 2026-11-19-ha6j (the report says where the proof is); 2026-11-19-q6jw (an evidence folder with manifests) stays with P12.
 
 Expected size: about 150 to 250 lines in 10 to 12 files.
 

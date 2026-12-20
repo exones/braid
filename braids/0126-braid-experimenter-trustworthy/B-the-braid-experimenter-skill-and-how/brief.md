@@ -17,7 +17,7 @@ Expected size: about 150 to 250 lines in 8 to 10 files.
 
 - `braids/0126-braid-experimenter-trustworthy/brief.md`: the user's six rules and the decisions.
 - `braids/0126-braid-experimenter-trustworthy/A-research-how-to-compare-runs-you-can/report.md`: **Proposed rules** (15 rules with source ids) and **Proposed result shape**; these are the draft. Also "Field lessons against the literature" and "Assumed or not checked".
-- `braids/0126-braid-experimenter-trustworthy/lessons-sfil.md`: the 19 field lessons `[L<n>]`.
+- `braids/0126-braid-experimenter-trustworthy/lessons-client-a.md`: the 19 field lessons `[L<n>]`.
 - `.agents/skills/braid-researcher/SKILL.md`: a short sibling skill; its shape (front matter, `agents/openai.yaml`) is the model.
 - `.agents/skills/braid-worker/SKILL.md` ("Evidence"), `.agents/skills/braid-reviewer/SKILL.md` (Evidence line and blocking bar), `.agents/skills/braid/SKILL.md` (Plan step 5, "Done and its proof") and `.agents/skills/braid/assets/brief.md` ("Fields", `labels`): where the pointers go.
 - `src/commands/launch.ts` (the worker and reviewer `task` text) and `test/launch.test.ts`.
