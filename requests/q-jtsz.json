@@ -24,6 +24,25 @@
       "at": "2026-12-20T23:10:15.538Z",
       "by": "pm",
       "text": "PM checked: no file on the PR head, braid-inbox or braid-requests, and no commit message or PR text, holds the name or its long form; CI green, review not blocking · merge PR #628 at 39e15545"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T23:40:20.011Z",
+      "by": "user",
+      "text": "Merge #628 at 39e155450b439caae5fc49c53d44308418ad16e4, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T23:40:20.012Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T23:40:20.012Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
