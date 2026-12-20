@@ -561,3 +561,37 @@ test("diverged copies, one with a hold: line and the other only state: held, aft
   git(d.root, "fetch", "-q", "origin");
   assert.deepEqual(d.held(at(2)), OPEN);
 });
+
+/** What a copy of the plan says of the hold, for the table of diverged copies. */
+const COPIES: Record<string, { readonly lines: (t: string) => string; /** Held by itself, without and with a Go from before 0180 recorded here. */ readonly held: readonly [boolean, boolean] }> = {
+  "no hold": { lines: (t) => t, held: [false, false] },
+  "state: held": { lines: (t) => t.replace("state: running", "state: held"), held: [true, false] },
+  "a line not released here": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(1).toISOString()} usage pause (held by the user)`), held: [true, true] },
+  "a line released here": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-20).toISOString()} usage pause (held by the user)`), held: [false, false] },
+  "a hand line before that Go": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-90).toISOString()} by hand`), held: [true, false] },
+  "a hand line after that Go": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-30).toISOString()} by hand`), held: [true, true] },
+};
+
+test("diverged copies of a plan: held when either copy holds by a line or a state no release here has ended; free only when both are free", () => {
+  const ALL = { hold: { words: "restart", by: "coordinator", who: "user", thread: "", at: at(-5).toISOString() }, run: at(-5).toISOString() };
+  const wrong: string[] = [];
+  let rows = 0;
+  for (const [a, one] of Object.entries(COPIES)) {
+    for (const [b, other] of Object.entries(COPIES)) {
+      for (const oldGo of [false, true]) {
+        for (const all of [false, true]) {
+          const read = Plans.heldByEither(Plans.planOf("demo", "pm/demo", one.lines(planText())), Plans.planOf("demo", "origin/pm/demo", other.lines(planText())));
+          const facts = { ...Holds.NO_FACTS, open: OPEN, released: () => (oldGo ? at(-60).getTime() : 0), ended: () => at(-20).getTime(), all: all ? ALL : null };
+          const held = [...Holds.holdsOf([], [read], at(2), facts).keys()].sort();
+          const want = all || one.held[oldGo ? 1 : 0] || other.held[oldGo ? 1 : 0] ? OPEN : [];
+          rows += 1;
+          if (JSON.stringify(held) !== JSON.stringify(want)) {
+            wrong.push(`chosen: ${a}; other: ${b}; ${oldGo ? "a Go before 0180" : "no Go before 0180"}; Hold all ${all ? "on" : "off"}: ${held.length === 0 ? "free" : "held"}`);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(rows, 144);
+  assert.deepEqual(wrong, []);
+});

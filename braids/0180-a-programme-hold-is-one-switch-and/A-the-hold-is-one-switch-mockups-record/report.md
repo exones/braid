@@ -54,7 +54,7 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 374f
 - A braid whose tagged record was released on its own runs despite the hold: this was built (`despiteOf` in `src/braids/holdrecord.ts`) but untested. It has a test and four table cases now.
 - A hold from a machine whose clock is behind could read as already released, so a held programme read free. Fixed: a release now names the line it cleared instead of comparing times. Hold all is also later than every earlier release.
 - `braid start --force` refuses a held braid too, and every refusal names the commands that let it run.
-- The re-check: where two copies of a plan diverged and only one has a `hold:` line, that line now counts; the other copy saying only `state: held` read the programme as free on a machine with a Go from before 0180.
+- Diverged copies of a plan: the reader no longer merges them. It asks each copy whether it holds (a line or a state no release here has ended), and the programme is held when either copy does. One table test covers 144 cases (each copy no hold, `state: held`, a line released here or not, a hand-written line before or after a Go from before 0180; either copy chosen; with and without that Go; Hold all on and off); 9 of them read free at 2fc889e6.
 
 **Tests that changed because the decided design changes behaviour** (none deleted to make something pass):
 
@@ -110,7 +110,7 @@ Needs the user:
 - A hold that can't reach origin holds nothing, a half-done release still holds, two writers at once both survive, a stale machine reads held: "a hold that can't reach origin…", "a hold and a reorder of the line at once…".
 - Every card and row says its project and programme: "every card and queue row says…".
 - A hold made by a machine whose clock is behind holds: "a hold made later by a machine whose clock is behind…" and "a local copy that still carries the released hold…", which failed on e95e64d6 and pass now; "a Hold all made after a Go all…".
-- Diverged copies, one with a `hold:` line and the other with `state: held` only: "diverged copies, one with a hold: line…", which failed on 48d25888 and passes now; the gate on the 24 test files it reaches, `npm run verify -- -Tests <24 files>`: exit 0 in 423 s, tests 390, pass 390, fail 0.
+- Diverged copies of a plan: "diverged copies of a plan: held when either copy holds…", 144 cases, 9 of which failed at 2fc889e6 and pass now; with "diverged copies, one with a hold: line…". The gate on the 24 test files the change reaches, `npm run verify -- -Tests <24 files>`: exit 0 in 375 s, tests 391, pass 391, fail 0.
 - `braid start` refuses a held braid with `--force` too: "braid start refuses a held braid with --force too…", which failed on e95e64d6.
 - The worker gate, `npm run verify -- -Tests <108 files>`: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0. The runner leaves out some lines of `board-projects.test.ts` (see "For later items"), so that file also ran directly with node: tests 16, pass 16, fail 0.
 

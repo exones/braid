@@ -27,6 +27,8 @@ export interface PlanSource {
   readonly unknown?: string;
   /** With `unknown`: the braids its text names; null when not even those are known. */
   readonly named?: readonly string[] | null;
+  /** The other copy of a plan whose local and remote copies diverged (0180), read for its hold only: the programme is held when either copy holds. */
+  readonly beside?: Plan;
   /** Braids tied to the plan by a sprinter's launch record (`tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
 }

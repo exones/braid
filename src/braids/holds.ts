@@ -150,7 +150,9 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
   const tagged = records.filter((p) => holdsIt(p) && p.programme === slug).sort((a, b) => a.at.localeCompare(b.at));
   const first = tagged[0];
   const plan = read?.plan ?? null;
-  const line = plan !== null && planHoldReads(slug, plan, facts);
+  // Each copy of the plan on its own (two, where the local and the remote copies diverged): held when either holds.
+  const holding = plan === null ? undefined : [plan, ...(read?.beside === undefined ? [] : [read.beside])].find((c) => planHoldReads(slug, c, facts));
+  const line = holding !== undefined;
   const unknown = read?.unknown ?? null;
   const named = unknown === null ? [] : (read?.named ?? facts.open.filter((b) => !plans.some((p) => rowOf(p, b))));
   const over = plan !== null && (plan.state === "done" || plan.state === "stopped");
@@ -159,14 +161,14 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
     return null;
   }
   const base = { slug, line, braids: [...new Set([...covers, ...tagged.map((p) => p.braid)])] };
-  const since = line ? (plan?.hold?.since ?? now.toISOString()) : null;
+  const since = holding === undefined ? null : (holding.hold?.since ?? now.toISOString());
   if (first !== undefined && (since === null || first.at <= since)) {
     return { ...base, since: first.at, run: first.at, words: first.words ?? null, who: first.who ?? (first.by === "board" ? "pm" : first.by), waitsFor: first.waitsFor ?? null, thread: first.thread, quiet: false, unknown: null };
   }
-  if (since !== null && plan !== null) {
-    const said = plan.hold === null ? null : readHoldLine(plan.hold.words);
+  if (since !== null && plan !== null && holding !== undefined) {
+    const said = holding.hold === null ? null : readHoldLine(holding.hold.words);
     const who = said?.who ?? "pm";
-    return { ...base, since, run: plan.hold === null ? NO_TIME : since, words: said?.words ?? null, who, waitsFor: said?.waitsFor ?? null, thread: who === "pm" ? (plan.thread ?? "") : "", quiet: said?.who == null, unknown: null };
+    return { ...base, since, run: holding.hold === null ? NO_TIME : since, words: said?.words ?? null, who, waitsFor: said?.waitsFor ?? null, thread: who === "pm" ? (plan.thread ?? "") : "", quiet: said?.who == null, unknown: null };
   }
   return { ...base, since: now.toISOString(), run: NO_TIME, words: `the plan of pm/${slug} can't be read, so it counts as held: ${unknown ?? ""}`, who: "pm", waitsFor: null, thread: "", quiet: true, unknown };
 }
