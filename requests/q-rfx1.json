@@ -27,6 +27,25 @@
       "at": "2026-12-20T19:21:06.618Z",
       "by": "pm",
       "text": "I recommend A. I checked the code on main and the upgrade table: the installed braid start never looks at any hold, so this change neither causes nor worsens it, and the new version refuses. The gap closes on each machine when it is updated, right after the final merge. Until then work starts only on the PM's go, and the PM sends none for a held braid."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T21:58:09.671Z",
+      "by": "user",
+      "text": "Accept the changed proof (the user, in chat)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T21:58:09.673Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T21:58:09.673Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
