@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-20T23:09:28.468Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-20T23:10:15.538Z",
+      "by": "pm",
+      "text": "PM checked: no file on the PR head, braid-inbox or braid-requests, and no commit message or PR text, holds the name or its long form; CI green, review not blocking · merge PR #628 at 39e15545"
     }
   ]
 }
