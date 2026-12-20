@@ -351,8 +351,10 @@ test("failure mode: with no list, run in a project folder, the board is that fol
   const acted: unknown[] = [];
   const { get, act } = await serve({ ...src, action: () => (body) => (acted.push(body), { ok: true }) });
   const served = await get<Board>("api/board");
-  const github = await src.github(false);
-  const own = model.toBoard(src.repo, await src.braids(), github, await src.t3(false), { ...(src as unknown as { signals(g: unknown): object }).signals(github), plans: await (src as unknown as { plans(): Promise<unknown> }).plans() } as never, (src as unknown as { start(): unknown }).start());
+  // The folder's own board, read as every reader reads it: the holds of its programmes are put over their braids there (0180).
+  const { readInputs } = (await load("../dist/board/inputs.js")) as { readInputs(s: unknown): Promise<{ braids: never; github: never; t3: never; sig: never; start: never }> };
+  const good = await readInputs(src);
+  const own = model.toBoard(src.repo, good.braids, good.github, good.t3, good.sig, good.start);
   assert.deepEqual(served.body.braids.map((c) => [c.id, c.lane]), own.braids.map((c) => [c.id, c.lane]));
   assert.equal(served.body.repo, own.repo);
   assert.equal(served.body.project, "demo");

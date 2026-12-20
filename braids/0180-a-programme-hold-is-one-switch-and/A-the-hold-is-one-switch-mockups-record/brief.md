@@ -61,23 +61,23 @@ Expected size: about 1,100 lines in 16 files, tests included.
 
 ## Completion
 
-- [ ] The mockups show every state listed under Change, desktop and phone, and the user approved them before the first code commit
+- [x] The mockups show every state listed under Change, desktop and phone, and the user approved them before the first code commit
   Proof: the files in `mockups/`, the approval in the log, and the order of the branch's commits.
-- [ ] One programme hold is one commit on `pm/<slug>`, writes no hold record, and holds every open braid, one added later and a sprinter's too; a braid's own hold outlives the release
+- [x] One programme hold is one commit on `pm/<slug>`, writes no hold record, and holds every open braid, one added later and a sprinter's too; a braid's own hold outlives the release
   Proof: tests on a real temporary repository that count the commits on both branches and read `holdsOf` before and after; they fail on the code before the change.
-- [ ] The lanes and the line under a hold and after the release are as design points 2 and 3 and planning decision 6 say
+- [x] The lanes and the line under a hold and after the release are as design points 2 and 3 and planning decision 6 say
   Proof: a table test, one row per lane a braid can start in (Working busy, Working idle, Queued, Needs You, Not started, Held on its own, Done) with its lane and place before, during and after.
-- [ ] "Only <n>" runs that braid alone and ends with the next hold; "first" releases with `<n>` at the front and the rest in order; plain `braid release <n>` and an unknown case change nothing and name both commands
+- [x] "Only <n>" runs that braid alone and ends with the next hold; "first" releases with `<n>` at the front and the rest in order; plain `braid release <n>` and an unknown case change nothing and name both commands
   Proof: CLI and action tests on output, exit code and the repository's refs.
-- [ ] The upgrade starts nothing: 38 tagged records read as one programme hold; a diverged or unreadable plan reads held; and a build of `main` at e3934c34 (what is installed today) reads a new hold, an "Only" braid and a Hold all as held
+- [x] The upgrade starts nothing: 38 tagged records read as one programme hold; a diverged or unreadable plan reads held; and a build of `main` at e3934c34 (what is installed today) reads a new hold, an "Only" braid and a Hold all as held
   Proof: an upgrade table in report.md. Readiness first: the same repository copy for both builds, each build's version and commit printed, each shown to read an unheld braid as free (else the check proves nothing). Then `braid queue --take` and `braid start` per case on both builds; one held braid taken or started fails it. The new build's rows are also tests.
-- [ ] Hold all is one switch that also holds a braid added later, and Go all leaves other holds in place
+- [x] Hold all is one switch that also holds a braid added later, and Go all leaves other holds in place
   Proof: tests as for the programme hold.
-- [ ] A braid told to continue is out of the line, and its card doesn't say "Going back to the queue"
+- [x] A braid told to continue is out of the line, and its card doesn't say "Going back to the queue"
   Proof: a model test of the 2026-12-18 case (queued by a Go, then run again without a take), and a test of `braid queue --take <n>`.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
