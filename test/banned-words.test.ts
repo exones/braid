@@ -8,7 +8,10 @@ import { test } from "node:test";
 // it. Only the SHA-256 of each lowercased word is kept here, never the word. To ban a second word, add the hash of its
 // lowercase form to BANNED (`node -e "console.log(require('crypto').createHash('sha256').update('word').digest('hex'))"`);
 // the test then names every file and line that holds it as a whole word in any case, and the file names too.
-const BANNED = new Set<string>(["ef596afecad3574a7a72da11290c175db1d16accba53d1ab085f9ad438c19ab8"]);
+const BANNED = new Set<string>([
+  "ef596afecad3574a7a72da11290c175db1d16accba53d1ab085f9ad438c19ab8", // the name
+  "64f8be2b502aec73349400fb7ecd201c922e857f0e7c332b7fe2a91f6bd7b83f", // its long form
+]);
 
 const hash = (word: string): string => createHash("sha256").update(word.toLowerCase()).digest("hex");
 

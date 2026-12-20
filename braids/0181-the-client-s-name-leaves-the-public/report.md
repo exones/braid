@@ -26,7 +26,7 @@ None affected: no behaviour or command changed. `docs/decisions.md` D0086.2 only
 
 ## Verified
 
-- No hit of the name on the PR head or either record branch, and no file name holds it: `git grep -c -i -I -P '(?<![a-z])<name>(?![a-z])'` on the working tree, `origin/braid-inbox` and `origin/braid-requests` lists no file (0 of 0 files each; 2026-12-20 after both pushes); the long form (`financement`) has no hit outside this brief.
+- No hit of the name on the PR head or either record branch, and no file name holds it: `git grep -c -i -I -P '(?<![a-z])<name>(?![a-z])'` on the working tree, `origin/braid-inbox` and `origin/braid-requests` lists no file (0 of 0 files each; 2026-12-20 after both pushes); the long form has no hit; it is the check's second hash, so the test catches it too.
 - A search of the dropped detail names (data set, component, database, person names) on the three branches is empty (the same command with those words; run before the PR).
 - The check fails on a planted copy and passes on the clean tree: `node --test test/banned-words.test.ts` passes 3 of 3; separately, I appended the name to a tracked file, and the test failed naming `LICENSE:23`, then I restored it.
 - The check holds only a hash: the test file contains the 64-hex hash and no word of it; a search of the PR diff for the name is empty.
@@ -35,6 +35,7 @@ None affected: no behaviour or command changed. `docs/decisions.md` D0086.2 only
 
 ## Assumed or not checked
 
+- not checked by the test: `braid-inbox` and `braid-requests`. The banned-words test reads only the checked-out branch's tracked files; those two branches were searched by hand (see Verified) and nothing guards them afterwards.
 - assumed: the full suite passes; CI runs it (the gate is the quick one).
 - not checked: "another project" and its own project label, `everix4` and the "everix" mentions in other braids (the provider `Claude_Everix`, the other project's paths and PM names in 0073, 0075, 0077/M, 0078, 0083, 0084, 0085 and others) are not the client's name and were left; the user may want a second pass for them.
 - not checked: the commit messages and PR texts of the past, by decision.

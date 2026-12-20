@@ -18,7 +18,7 @@ Expected size: about 40 files touched, most a word or two; one new check with it
 ## Start here
 
 - Find every hit, as a whole word in any case, on the three branches: `git grep -n -i -I -P '(?<![a-z])<name>(?![a-z])' origin/main origin/braid-inbox origin/braid-requests`. On 2026-12-20: 21 files on `main` (braids 0077, 0085, 0086, 0090, 0126, 0141, 0159, 0168; `docs/decisions.md`; `test/stats.test.ts`; `test/trace-messages.test.ts`), 15 notes on `braid-inbox`, 5 requests on `braid-requests`. A substring search also hits `isFile` and the like; those are not hits.
-- `git grep -n -i 'financement'` on the three branches, for the long form.
+- The same search for the long form of the name (the check's second hash), on the three branches.
 
 ## Change
 
