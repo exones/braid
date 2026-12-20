@@ -1,0 +1,26 @@
+{
+  "code": "q-k3g2",
+  "item": "0180/B",
+  "kind": "decision",
+  "text": "0180/B: the mockups draw a Start button on Queued cards that can start; build it or leave it out?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0180 (A programme hold is one switch, and Queued shows what can start), strand 0180/B (The board shows the switch: banner, Queued lane and the continue question), PR #629.\nThe approved mockups draw a plain Start button on every Queued card of a programme line that can start. Today Queued cards have no Start: the PM's runner starts them. The strand's brief does not list such a button, so the worker did not build it and asks.\nOptions: A leave it out (the mockups drew more than the brief asked; the PM's runner keeps starting queued braids); B add Start now (a new action on Queued cards, more scope and a further review round in this PR); C note it as an idea for a later item.\nThe answer unblocks the strand's first Completion box (the board matches the approved mockups). Review and CI run meanwhile.",
+  "options": [
+    "Leave it out (recommended)",
+    "Add Start now",
+    "Add Start in a later item"
+  ],
+  "words": "fluffy puppy",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T22:48:33.800Z",
+      "by": "coordinator"
+    }
+  ]
+}
