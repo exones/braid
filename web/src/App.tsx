@@ -12,7 +12,8 @@ import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, p
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
 import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
-import { GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox } from "./Hold.tsx";
+import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox, LinesContext, ProgrammeBanners, SwitchMarks } from "./Hold.tsx";
+import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, workingOrder, type GroupScope } from "./Groups.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
 import type { ProgrammeResume, SprinterItem } from "../../src/board/programme.ts";
 import type { PmLine as PmHandling } from "../../src/board/pm.ts";
@@ -23,7 +24,7 @@ import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChi
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
-import { DragScope, Face, HeldDrag, isRowItem, lineStubs, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
+import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
 import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
@@ -258,7 +259,7 @@ function PauseLine({ pause }: { pause: PauseView }) {
 }
 
 /** A Held card's box: who held it, since when, why, what it waits for and the replies; a limit pause says its provider window and when it resumes. */
-function HeldBox({ pause, note }: { pause: PauseView; note?: TaggedCard["heldNote"] }) {
+function HeldBox({ pause, note, over }: { pause: PauseView; note?: TaggedCard["heldNote"]; over?: TaggedCard["heldWith"] }) {
   const hold = pause.hold;
   if (hold === undefined) {
     return <PauseLine pause={pause} />;
@@ -270,6 +271,7 @@ function HeldBox({ pause, note }: { pause: PauseView; note?: TaggedCard["heldNot
       <span className="break-words">{hold.words === null ? "The plan says held" : `“${hold.words}”`}</span>
       {hold.waitsFor !== null && <small className="mt-px block break-words text-[11px] text-slate-500">waits for: {hold.waitsFor}</small>}
       {hold.replies !== "" && <small className="mt-px block text-[11px] text-slate-500">{hold.replies}</small>}
+      {over !== undefined && <small className="mt-px block text-[11px] text-slate-500">Its own hold: it stays when {over.programme === null ? "Go all ends Hold all" : `${over.all ? "Hold all or " : ""}${over.programme} is released`}</small>}
       {note !== undefined && <small className="mt-px block text-[11px] text-slate-500">Go: {note.go}</small>}
     </div>
   );
@@ -1063,9 +1065,18 @@ function BackLine({ place }: { place: number | null }) {
 /** A started braid's line in the Queued lane: its progress, and that the PM's continue resumes it; an old record says it is not in the line. */
 function StartedLine({ braid }: { braid: TaggedCard }) {
   if (braid.status === "Planned" && braid.done === 0) {
-    return null;
+    // A braid queued after its programme was held says so (0180): it was added since.
+    const since = braid.queue?.since ?? null;
+    const w = braid.heldWith;
+    return w !== undefined && since !== null && Date.parse(since) > Date.parse(w.since) ? <div className="mt-1 text-xs text-slate-600">New · added {clockAt(since, new Date())}, after the hold</div> : null;
   }
   const progress = braid.total === 0 ? "Started" : `Started ${braid.done}/${braid.total}`;
+  const w = braid.heldWith;
+  if (w !== undefined) {
+    // Under a hold (0180): when it stopped, and what lets it go on.
+    const at = braid.queue?.since ?? w.since;
+    return <div className="mt-1 text-xs text-slate-600">{progress} · stopped for {w.by === "all" ? "Hold all" : "the hold"} at {clockAt(at, new Date())}{w.programme === null ? " · goes on after Go all" : ""}</div>;
+  }
   return (
     <div className="mt-1 text-xs text-slate-600">
       {progress} · {braid.queue?.outside === true ? <><b>not in the line</b> · waiting since {braid.queue.since === null ? "" : untilDay(braid.queue.since)} (old record)</> : "waits for the PM's “continue”"}
@@ -1159,11 +1170,12 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
           <b>⚠ Hold file unreadable</b>: whether this braid is held is unknown; nothing is released or sent
         </div>
       )}
-      {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} />}
+      {braid.lane === "Held" && braid.pause !== null && <HeldBox pause={braid.pause} note={braid.heldNote} over={braid.heldWith} />}
       {braid.pause?.hold !== undefined && <HoldingBox holding={braid.pause.hold.holding} />}
       {sent !== null && <GoSentLine sent={sent} />}
       {braid.lane === "Queued" && <StartedLine braid={braid} />}
-      {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
+      <SwitchMarks braid={braid} />
+      {braid.waitsOn != null && braid.lane !== "Done" && braid.lane !== "Held" && !(braid.waitsOn.reason === "hold" && braid.heldWith !== undefined) && (braid.waitsOn.reason === "line" ? <BackLine place={braid.queue?.place ?? null} /> : <QueuedLine queue={braid.waitsOn} />)}
       {braid.stale === true && (
         <div role="note" title="Working, but no running thread, no open PR and no log entry or commit for 24 hours" className="mt-1.5 text-xs text-slate-500">
           💤 stale
@@ -1205,6 +1217,7 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
       {(braid.coordinator?.warning ?? launched?.warning ?? null) !== null && <Warn>{braid.coordinator?.warning ?? launched?.warning}</Warn>}
       {(braid.valve ?? null) !== null && <LongThread text={braid.valve ?? ""} />}
       <div className="mt-2 flex min-h-6 flex-wrap items-center justify-end gap-1.5">
+        {asksHow(braid) && <span onClick={(e) => e.stopPropagation()} className="contents"><ContinueButton braid={braid} /></span>}
         <MoveButtons braid={braid} />
         {extra}
         <span onClick={(e) => e.stopPropagation()} className="contents"><BraidHoldGo braid={braid} /></span>
@@ -1537,8 +1550,24 @@ function LaneStrip({ lane, cards, onOpen }: { lane: Lane; cards: readonly Tagged
   );
 }
 
-/** The Held lane: the deliberate holds, then the braids paused for a limit, each under its own heading. */
-function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; details: boolean }) {
+/** The Held lane: the deliberate holds, then the braids paused for a limit; with headings, one group per project and programme (0180/B). */
+export function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; details: boolean }) {
+  const scope = useContext(GroupContext);
+  const [isFolded, toggle] = useFolded("Held");
+  const limitFirst = (list: readonly TaggedCard[]) => [...list.filter((b) => !(b.pause !== null && b.pause.hold === undefined)), ...list.filter((b) => b.pause !== null && b.pause.hold === undefined)];
+  const card = (b: TaggedCard) => <HeldDrag key={`${b.project}/${b.id}`} card={b}><Card braid={b} details={details} /></HeldDrag>;
+  if (scope.heads !== "none") {
+    return (
+      <>
+        {groupsOf(limitFirst(cards), (c) => c.programme).map((g) => (
+          <section key={g.key} aria-label={`${scope.heads === "project" ? `${g.project} · ` : ""}${g.programme ?? "no programme"}`} className="mb-2">
+            <GroupHeading project={g.project} programme={g.programme} count={g.items.length} folded={isFolded(g.key)} onToggle={() => toggle(g.key)} />
+            {!isFolded(g.key) && g.items.map(card)}
+          </section>
+        ))}
+      </>
+    );
+  }
   const limit = cards.filter((b) => b.pause !== null && b.pause.hold === undefined);
   const groups = [
     ["On hold", cards.filter((b) => !limit.includes(b))],
@@ -1550,7 +1579,7 @@ function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; details: b
         list.length === 0 ? null : (
           <div key={name}>
             <h4 className="mx-1 mb-1.5 mt-1 text-[11px] font-semibold text-slate-500">{name} · {list.length}</h4>
-            {list.map((b) => <HeldDrag key={`${b.project}/${b.id}`} card={b}><Card braid={b} details={details} /></HeldDrag>)}
+            {list.map(card)}
           </div>
         ),
       )}
@@ -1615,7 +1644,8 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
         }}
       >
         {data.lanes.map((lane) => {
-          const cards = laneCards(braids, lane);
+          // Needs You and Working stay mixed across projects, most urgent first (0180/B, the user's verdict on the drawing).
+          const cards = lane === "Waiting" ? needsYouOrder(laneCards(braids, lane)) : lane === "In Progress" ? workingOrder(laneCards(braids, lane)) : laneCards(braids, lane);
           const open = isOpen(lane);
           // A collapsed lane is a strip from `md` up; a phone's tab always shows its lane (Done has its own button there).
           const body =
@@ -1624,7 +1654,7 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
             ) : lane === "Held" ? (
               <HeldLane cards={cards} details={details} />
             ) : lane === "Queued" ? (
-              <QueuedLane cards={lineCards(cards)} stubs={lineStubs(braids, rows)} all={[...braids, ...rows]} render={(b, extra) => (isRowItem(b) ? <RowCard item={b} braid={data.braids.find((c) => c.project === b.project && c.id === b.row.braid)} extra={extra} /> : <Card braid={b} details={details} extra={extra} />)} />
+              <QueuedLane cards={lineCards(cards)} braids={braids} all={[...braids, ...rows]} render={(b, extra) => (isRowItem(b) ? <RowCard item={b} braid={data.braids.find((c) => c.project === b.project && c.id === b.row.braid)} extra={extra} /> : <Card braid={b} details={details} extra={extra} />)} />
             ) : lane === "To Do" ? (
               <NotStartedLane cards={cards} render={(b) => <Card braid={b} details={details} />} />
             ) : (
@@ -2451,35 +2481,16 @@ function ProgrammeMark({ p }: { p: TaggedProgramme }) {
 }
 
 /**
- * Hold and Go on a programme's card (0086/E, frame 5): Hold on a programme that runs and has braids, Go on one with its own hold.
- * Go releases the programme and the braids this hold stopped; a braid held on its own stays held.
+ * Hold on a programme's card (0086/E, frame 5): Hold on a programme that runs and has braids. A held programme's one Release is its
+ * banner above the lanes (0180, design point 4), so its card has none.
  */
 function ProgrammeHoldGo({ p }: { p: TaggedProgramme }) {
-  if (p.held === null) {
-    return p.section === null || p.section === "finished" || p.braids.length === 0 ? null : (
-      <HoldButton
-        project={p.project}
-        tip="Hold: stop the PM and its open braids"
-        title={`Hold programme ${p.slug}?`}
-        sub="Sent to the PM and every working thread of its open braids. Planned rows don't start. A busy thread gets it at its next turn."
-        body={{ programme: p.slug }}
-      />
-    );
-  }
-  const h = p.held;
-  return (
-    <GoButton
+  return p.held !== null || p.section === null || p.section === "finished" || p.braids.length === 0 ? null : (
+    <HoldButton
       project={p.project}
-      sentKey={`${p.project}/programme/${p.slug}`}
-      tip="Go: release the programme and the braids it held"
-      title={`Release ${p.slug}?`}
-      sub={`Held by ${h.who} since ${clockAt(h.since, new Date())}`}
-      rows={[
-        ["Reason", h.words === null ? "the plan says held" : `“${h.words}”`],
-        ["Releases", h.braids.length === 0 ? "the programme" : `the programme and ${h.braids.join(", ")}`],
-        ["Stays held", "braids held on their own"],
-        ["Sends to", "the PM and the held threads: a go text"],
-      ]}
+      tip="Hold: stop the PM and its open braids"
+      title={`Hold programme ${p.slug}?`}
+      sub="Sent to the PM and every working thread of its open braids. Planned rows don't start. A busy thread gets it at its next turn."
       body={{ programme: p.slug }}
     />
   );
@@ -3148,12 +3159,23 @@ export function App() {
   const toggleLimits = () => setLimitsOpen(!limitsOpen);
   const [holdAllOpen, setHoldAllOpen] = useState(false);
   const now = new Date();
+  // The lanes' headings by filter, and what holds each line (0180/B): the page shows what the board's model says.
+  const groups: GroupScope = {
+    heads: headsOf(selected.length, only !== null),
+    programmes,
+    all: new Map(shown.flatMap((i) => (i.holdAll?.on == null ? [] : [[i.name, i.holdAll.on] as const]))),
+    project: (name) => <ProjectTag name={name} />,
+  };
+  // Every braid and row of the projects shown, whatever the programme filter: what a programme's banner and its dialogs name.
+  const lines = all.state === "ready" ? { braids: all.data.braids.filter((b) => selected.includes(b.project)), rows: all.data.queueRows.filter((r) => selected.includes(r.project)).map(rowItem) } : { braids: [], rows: [] };
   return (
     <RemoteContext value={all.state !== "ready" || all.data.remote}>
     <ScopeContext value={scope}>
     <QuestionsContext value={questions}>
     <FilterContext value={{ key: programme, set: setProgramme }}>
     <RefreshContext value={refresh}>
+    <GroupContext value={groups}>
+    <LinesContext value={lines}>
     <Tooltip.Provider>
       <Toasts />
       <div className="min-h-screen bg-slate-100 text-sm text-slate-900">
@@ -3220,7 +3242,8 @@ export function App() {
             <b>The latest read failed:</b> {single.failure}. {single.readAt === null ? "No board has been read yet." : `This is the board read ${ageOf(single.ageMs)} ago.`}
           </div>
         )}
-        {all.state === "ready" && <HoldAllBanner infos={infos} open={holdAllOpen} setOpen={setHoldAllOpen} />}
+        {all.state === "ready" && <HoldAllBanner infos={infos} programmes={programmes} open={holdAllOpen} setOpen={setHoldAllOpen} />}
+        {all.state === "ready" && !onMetrics && <ProgrammeBanners programmes={programmes} tagged={scope.tagged} />}
         {!route.inbox && !onMetrics && all.state === "ready" && <PhoneSwitch view={view} setView={setView} waiting={shownCount(questions, panelView.view.filter)} escalated={waiting.some((q) => q.rank === "escalated")} />}
         {onMetrics ? (
           <MetricsPage hash={hashNow} tick={tick} />
@@ -3248,6 +3271,8 @@ export function App() {
         {route.id !== null && resolved !== null && all.state === "ready" && <DetailsPanel id={route.id} tab={route.tab} project={"name" in resolved ? resolved.name : ""} unknown={"unknown" in resolved ? resolved.unknown : null} tick={tick} />}
       </div>
     </Tooltip.Provider>
+    </LinesContext>
+    </GroupContext>
     </RefreshContext>
     </FilterContext>
     </QuestionsContext>

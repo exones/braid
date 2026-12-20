@@ -11,7 +11,7 @@ import { openItemRequests, requestsOf, rowOf, type RequestRow, type RequestsView
 import type { Pause } from "../braids/pauses.js";
 import { holdAllView, startOff, type HoldAllView } from "./holdall.js";
 import { despiteHold, heldItself, NO_FACTS, switchOver, type HoldFacts } from "../braids/holds.js";
-import { clock, heldMark, limitNeed, pauseView, phaseOf, stalledSince, stalledText, switchHolder, type HeldMark, type PauseView } from "./pause.js";
+import { clock, heldMark, holdingOf, limitNeed, pauseView, phaseOf, stalledSince, stalledText, switchHolder, type HeldMark, type Holding, type PauseView } from "./pause.js";
 import { isStale } from "../braids/stale.js";
 import { addresseeOf, braidOfId, missedEta, pmThreadOf } from "./waits.js";
 import { planOfBraid, planRuns } from "../braids/sprinters.js";
@@ -238,6 +238,8 @@ export interface HeldWith {
   readonly waitsFor: string | null;
   /** Something of it still runs: it stops after its current step and then waits in Queued. */
   readonly stopping: boolean;
+  /** How the hold reached the braid's threads (0180/B: "1 of 2 threads answered"); absent when the board has no record of telling them. */
+  readonly holding?: Holding;
 }
 
 export interface BraidCard {
@@ -307,6 +309,8 @@ export interface BraidCard {
   readonly requeue?: true;
   /** The switch over this braid (0180): its programme's hold or Hold all, whatever lane it is in; absent when neither holds it. A hold of its own is `pause`. */
   readonly heldWith?: HeldWith;
+  /** On a Working card: when the oldest turn of its threads that runs now began (ISO), for "the longest-running step first" (0180/B); absent when T3 doesn't say. */
+  readonly stepSince?: string;
   /** It runs while its programme (null: Hold all) stays held: let go alone ("Only <n>"), since when (ISO). Absent otherwise. */
   readonly despite?: { readonly programme: string | null; readonly since: string };
   /** A held card of a running programme: the lane it was held from and where Go will put it (0171). */
@@ -635,6 +639,7 @@ function switchOf(number: string, lane: Lane, sig: Signals, t3: T3): Pick<BraidC
     heldWith: {
       by: p.via, programme: p.programme ?? null, all: p.via === "all" || p.heldAll !== undefined, since: p.at, who: switchHolder(p), words: (p.words ?? "").trim() === "" ? null : (p.words ?? null), waitsFor: p.waitsFor ?? null,
       stopping: lane === "In Progress" && mine?.via !== undefined && t3.status.state === "ok",
+      ...((p.targets ?? []).length === 0 ? {} : { holding: holdingOf(p) }),
     },
   };
 }
@@ -1319,10 +1324,24 @@ const runsOrUnknown = (number: string, gh: Github, t3: T3): boolean => t3.status
 /** The words of the `line` badge: a Working braid in its programme's line (0171, decision 2). */
 export const LINE_WORDS = "back to the line after this step";
 
+/** The ids of braid `number`'s running threads: its coordinator's and its items'. */
+function threadIds(number: string, t3: T3): string[] {
+  const coordinator = t3.coordinators?.get(number);
+  return [...(coordinator === undefined ? [] : [coordinator.id]), ...[...t3.threads].flatMap(([key, agents]) => (key.slice(0, 4) === number ? agents.map((a) => a.id) : []))];
+}
+
+/** When the oldest turn of braid `number`'s threads that runs now began (0180/B, the order of Working); nothing when T3 doesn't say. */
+function stepSinceOf(number: string, t3: T3): { readonly stepSince?: string } {
+  const first = threadIds(number, t3).flatMap((id) => {
+    const at = t3.turns?.get(id)?.startedAt ?? null;
+    return at === null || Number.isNaN(Date.parse(at)) ? [] : [at];
+  }).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  return first === undefined ? {} : { stepSince: first };
+}
+
 /** Whether every thread of braid `number` that runs began its turn after the braid went into the line: it was told to continue. Not known is no. */
 function toldSince(number: string, slot: QueueSlot, t3: T3): boolean {
-  const coordinator = t3.coordinators?.get(number);
-  const ids = [...(coordinator === undefined ? [] : [coordinator.id]), ...[...t3.threads].flatMap(([key, agents]) => (key.slice(0, 4) === number ? agents.map((a) => a.id) : []))];
+  const ids = threadIds(number, t3);
   const since = Date.parse(slot.since ?? "");
   return ids.length > 0 && ids.every((id) => Date.parse(t3.turns?.get(id)?.startedAt ?? "") > since);
 }
@@ -1508,6 +1527,7 @@ export function deriveBoard(repo: string, braids: readonly Braid[], gh: Github, 
   const shown = cards.map((c) => ({
     ...c,
     ...heldNoteOf(c, rowed.has(c.id)),
+    ...(c.lane === "In Progress" ? stepSinceOf(c.id, t3) : {}),
     ...(c.lane === "In Progress" && (c.queue === null || c.queue.outside === true) && rowed.has(c.id) && ((statusWord(c.status) ?? c.status) === "Working" || c.done > 0) && c.pause === null && c.heldWith === undefined ? { requeue: true as const } : {}),
     // A plan that can't be read lists no braid; the hold its text gives them still says whose they are (0180).
     programme: tags.get(c.id) ?? c.heldWith?.programme ?? null,

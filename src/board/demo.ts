@@ -12,7 +12,7 @@ import type { T3, T3Coordinator, T3Thread } from "./t3.js";
 import { buildView, type LimitsView } from "./limits.js";
 import { DEFAULT_LIMITS, NOT_MEASURED, type ProviderReading, type WindowReading } from "../braids/limits.js";
 import { leftOf } from "../braids/percent.js";
-import { holdRecord } from "../braids/holds.js";
+import { holdRecord, NO_FACTS } from "../braids/holds.js";
 import { planOf, type PlanRead } from "./plans.js";
 import type { AutonomyContext } from "./autonomy.js";
 import { tieSprinters } from "../braids/sprinters.js";
@@ -292,8 +292,9 @@ export function demoShown(now: Date = new Date()): ReadSignals {
     { thread: "demo-pm-1", kind: "pm", item: "0001", link: null },
   ];
   const counting = { sent: at(2), outcome: "pausing" as const, answered: 0, total: 4, got: ["demo-reviewer-1a"], failed: ["demo-researcher-1b"], noAnswer: [], reason: null };
-  // 0038 is in working-product's line and held by its PM: it shows in Held and goes back to the line on release.
-  const inLine = holdRecord("0038", { words: "Waits for the staging database to be rebuilt", who: "pm", waitsFor: "the staging rebuild", thread: "demo-pm-1", at: new Date(at(25)) }, "working-product");
+  // 0038 is in working-product's line and held on its own by its PM: it shows in Held, keeps its place folded in the line, and stays
+  // held when the programme is released (0180). The programme itself is held by its plan's `hold:` line (demoPlans).
+  const inLine = holdRecord("0038", { words: "Waits for the staging database to be rebuilt", who: "pm", waitsFor: "the staging rebuild", thread: "demo-pm-1", at: new Date(at(25)) });
   const pauses = new Map([...(sig.pauses ?? []), [inLine.braid, inLine], [mine.braid, { ...mine, targets, replies: counting }], [theirs.braid, { ...theirs, targets: [{ thread: "demo-coordinator-5", kind: "coordinator" as const, item: "0005", link: null }, { thread: "demo-worker-5a", kind: "worker" as const, item: "0005/A", link: null }], replies: { sent: at(234), outcome: "paused" as const, answered: 2, total: 2, got: ["demo-coordinator-5", "demo-worker-5a"], failed: [], noAnswer: [], reason: null } }]]);
   // 0010's PR is handed over, so To Review keeps a card of its own now that 0001 is held.
   const handover = newRecord({ id: "0010/A", kind: "review", text: "review PR #19 at 0000019", pr: 19, head: demoHead(19), at: at(50), thread: "demo-coordinator", code: "q-f004" });
@@ -301,7 +302,9 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   // question asked in T3, which the programme card names ("The PM needs you").
   const approval = newRecord({ id: "0009/B", kind: "action", text: "A worker waits for your approval in T3", context: `**Who:** braid 0009 Sample reports · worker of 0009/B\n\nStopped since ${at(26).slice(0, 10)} ${at(26).slice(11, 16)} UTC.\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves. The board closes this request when T3 no longer shows it.`, at: at(26), thread: "demo-4", code: "q-f005", words: "amber kettle", doneWhen: "t3:demo-4" });
   const inT3 = newRecord({ id: "0006", kind: "action", text: "Which audit events should be kept longer than 90 days?", context: `**Who:** PM of inbox-sweep · braid 0006 Sample audit log · coordinator\n\nStopped since ${at(7).slice(0, 10)} ${at(7).slice(11, 16)} UTC.\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves. The board closes this request when T3 no longer shows it.`, at: at(7), thread: "demo-6", code: "q-f006", words: "quiet harbor", doneWhen: "t3:demo-6/req-1" });
-  return { ...sig, pauses, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3], closed: [unsent, ...(sig.closed ?? [])] };
+  // 0034 runs despite working-product's hold: the user chose "Only 0034" (0180).
+  const holdFacts = { ...NO_FACTS, despite: new Map([["0034", new Map([["working-product", now.getTime() - 20 * MIN]])]]) };
+  return { ...sig, pauses, holdFacts, requests: new Map([...sig.requests, [forwarded.id, forwarded], [handover.id, handover]]), open: [...(sig.open ?? []), forwarded, held, handover, approval, inT3], closed: [unsent, ...(sig.closed ?? [])] };
 }
 
 /** The requests and broke alarms of the demo, as of `now`: every kind of request, both alarms. Nothing is read or written. */
@@ -517,8 +520,10 @@ function demoPlanFiles(now: Date): PlanRead[] {
         "  - P15 | 0039 | Sample offline mode | backlog",
         "  - P16 | 0040 | Sample legacy export | dropped",
         "  - P17 | 0013 | Sample audit trail | running",
+        // Held for a usage pause (0180): one line, nothing on the braids. 0013, still running, was put at the front by the hold; 0037 came after it.
+        `hold: ${new Date(now.getTime() - 35 * MIN).toISOString()} usage pause: the weekly limit is nearly used up (held by the user; waits for the reset on Monday 09:00)`,
         "queue:",
-        `  - 0013 ${new Date(now.getTime() - 60 * MIN).toISOString()}`,
+        `  - 0013 ${new Date(now.getTime() - 35 * MIN).toISOString()}`,
         `  - 0035 ${new Date(now.getTime() - 50 * MIN).toISOString()}`,
         `  - 0036 ${new Date(now.getTime() - 40 * MIN).toISOString()}`,
         `  - 0038 ${new Date(now.getTime() - 30 * MIN).toISOString()}`,

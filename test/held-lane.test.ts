@@ -114,7 +114,8 @@ test("the demo board has braids in Held: held by the user, by a PM and paused fo
   const board = model.toBoard("sample", demo.demoBraids(), demo.demoGithub(), demo.demoT3(), demo.demoShown(NOW), demo.DEMO_START);
   const held = board.braids.filter((b: any) => b.lane === "Held");
   assert.deepEqual(held.map((b: any) => b.id), ["0001", "0005", "0025", "0026", "0038"]);
-  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "the PM of working-product"]);
+  assert.deepEqual(held.map((b: any) => b.pause.hold?.who ?? "limit"), ["you", "the PM of ios-beta", "limit", "limit", "the PM"]);
+  // 0038 is held on its own by the PM since 0180/B (its record names no programme), so it stays held when working-product is released.
   assert.ok(board.questions.some((q: any) => q.id === "0001/B" && q.held?.as === "held"));
 });
 
