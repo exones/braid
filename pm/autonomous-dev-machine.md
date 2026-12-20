@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "full stop: nothing running; 0176, 0177, 0179 Planned (0179 after the T3 update), P74 and P80 backlog; nothing starts until the user queues"
+next: "full stop; 0176, 0177, 0179 Planned (0179 after the T3 update); P74, P80 backlog; waits for the user to queue"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
