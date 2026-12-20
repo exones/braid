@@ -1,0 +1,25 @@
+{
+  "code": "q-bqyi",
+  "item": "0181",
+  "kind": "decision",
+  "text": "Also replace the other project's own slug in 0181?",
+  "context": "Project: braid (public repo). Item 0181 removes a client's name and its work details from current files. The worker and the reviewer both left the other project's own slug (the one that holds that client's programme) in place: it appears in 0159 run file names and paths, its briefs, log and reports, and about 20 inbox notes and 20 requests. It is also part of a provider account name in BRAID.md. Question: should 0181 also replace that slug (not in the provider account name), or leave it? Leaving it keeps the PR as is; replacing it is a second pass of text edits on the same PR.",
+  "options": [
+    "Leave it",
+    "Replace it, not the provider name"
+  ],
+  "words": "brave magnet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Ab7e807a1-4cc0-478a-a610-7be93910347b%3Adelegate-task%3A20e2d02a-f3d4-42b2-b20f-d515e5582b4a",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T22:16:56.624Z",
+      "by": "coordinator"
+    }
+  ]
+}
