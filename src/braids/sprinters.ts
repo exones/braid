@@ -29,6 +29,9 @@ export interface PlanSource {
   readonly named?: readonly string[] | null;
   /** The other copy of a plan whose local and remote copies diverged (0180), read for its hold only: the programme is held when either copy holds. */
   readonly beside?: Plan;
+  /** A hash of the text of the chosen copy, and of the other one: what a release read, so that copy no longer holds (0180). */
+  readonly key?: string;
+  readonly besideKey?: string;
   /** Braids tied to the plan by a sprinter's launch record (`tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
 }

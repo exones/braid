@@ -9,7 +9,7 @@
 // programme: those still read as that programme's one hold, and its release clears them.
 import type { Hold, Plan } from "./plan.js";
 import { rowOf, type PlanSource, type SprinterLink } from "./sprinters.js";
-import { editPauses, knownPauses, loadPauses, markResumed, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
+import { editPauses, editResumed, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
 import { HOLD_ALL, loadPublicHolds, pauseOfPublic, publicOf, UNREADABLE_RUN, type HoldsRead, type PublicHold } from "./holdrecord.js";
 import { localPrefixes, scrub } from "./cleanup-request.js";
 import { REQUESTS_BRANCH } from "./requests.js";
@@ -27,22 +27,62 @@ export const releasedIn =
   (slug) =>
     resumedAt(root, releaseKey(slug));
 
-const endedKey = (slug: string): string => `programme-line:${slug}`;
-
 /**
- * Records that the `hold:` line of time `since` was let go: a copy of the plan this machine has not brought up to date can't hold again
- * with that line. Only that line: two machines' clocks can't be compared, so a hold with any other time, earlier too, is a new one.
+ * What releases of a programme ended on this machine (0180): the times of the `hold:` lines they read, and the texts of the copies of the
+ * plan they read (a bare `state: held` has no time). A copy of the plan that says one of them no longer holds; a later hold has a new time,
+ * or a new text, and does. Two machines' clocks are never compared.
  */
-export function markReleased(root: string, slug: string, since: Date): void {
-  markResumed(root, [endedKey(slug)], since);
+export interface Ended {
+  readonly lines: ReadonlySet<number>;
+  readonly texts: ReadonlySet<string>;
+}
+const NOTHING: Ended = { lines: new Set(), texts: new Set() };
+const endedKey = (slug: string): string => `programme-ended:${slug}`;
+/** The most of each kind kept per programme. */
+const KEEP = 50;
+
+/** One copy of a plan as read: the plan and the hash of its text. */
+export interface PlanCopy {
+  readonly plan: Plan;
+  readonly key?: string | undefined;
+}
+
+/** The copies of a programme's plan this machine read: the chosen one, and the other where the local and the remote copies diverged. */
+export const copiesOf = (read: PlanSource): PlanCopy[] => [...(read.plan === null ? [] : [{ plan: read.plan, key: read.key }]), ...(read.beside === undefined ? [] : [{ plan: read.beside, key: read.besideKey }])];
+
+/** What a release that read these copies ends: every hold line in them, and their texts. */
+export const endsOf = (copies: readonly PlanCopy[]): Ended => ({
+  lines: new Set(copies.flatMap((c) => (c.plan.hold === null ? [] : [Date.parse(c.plan.hold.since)]))),
+  texts: new Set(copies.flatMap((c) => (c.key === undefined ? [] : [c.key]))),
+});
+
+/** What releases of `slug` ended here. */
+export function endedIn(root: string, slug: string): Ended {
+  const v = resumedValue(root, endedKey(slug));
+  const o = typeof v === "object" && v !== null ? (v as { lines?: unknown; texts?: unknown }) : {};
+  const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : []);
+  return { lines: new Set(strings(o.lines).map((s) => Date.parse(s)).filter((n) => !Number.isNaN(n))), texts: new Set(strings(o.texts)) };
+}
+
+/** Records that a release read these copies of the plan and ended what they say. */
+export function markEnded(root: string, slug: string, copies: readonly PlanCopy[]): void {
+  const now = endsOf(copies);
+  if (now.lines.size + now.texts.size === 0) {
+    return;
+  }
+  const was = endedIn(root, slug);
+  editResumed(root, endedKey(slug), () => ({
+    lines: [...new Set([...was.lines, ...now.lines])].slice(-KEEP).map((n) => new Date(n).toISOString()),
+    texts: [...new Set([...was.texts, ...now.texts])].slice(-KEEP),
+  }));
 }
 
 /** What the holds are read from besides the records and the plans. In one argument, so no reader can leave one of them out. */
 export interface HoldFacts {
   /** When a Go of a braid older than 0180 let a programme go; it left the plan's hold as it was. */
   readonly released: Released;
-  /** The time of the last `hold:` line a release on this machine cleared. */
-  readonly ended: Released;
+  /** What releases of each programme ended on this machine. */
+  readonly ended: (slug: string) => Ended;
   /** When each braid was let run despite a switch that stays on (`HoldsRead.despite`). */
   readonly despite: HoldsRead["despite"];
   /** Hold all, when it is on. */
@@ -53,20 +93,21 @@ export interface HoldFacts {
   readonly open: readonly string[];
 }
 
-export const NO_FACTS: HoldFacts = { released: none, ended: none, despite: new Map(), all: null, told: () => ({}), open: [] };
+export const NO_FACTS: HoldFacts = { released: none, ended: () => NOTHING, despite: new Map(), all: null, told: () => ({}), open: [] };
 
 /** The facts of a repository, for these open braids. */
 export function factsIn(root: string, open: readonly string[]): HoldFacts {
   const { despite, all } = loadPublicHolds(root);
-  return { released: releasedIn(root), ended: (slug) => resumedAt(root, endedKey(slug)), despite, all, told: toldIn(root), open };
+  return { released: releasedIn(root), ended: (slug) => endedIn(root, slug), despite, all, told: toldIn(root), open };
 }
 
 /**
- * Whether a plan's own hold still reads. Not the line a release here cleared (a stale copy), and not what a Go from before 0180 let go,
- * which never touched the plan; that Go says nothing of a line written since 0180 (it names who holds), as its release clears it.
+ * Whether a copy of a plan holds by itself: it says held, and no release here ended it (its text, or its line). Nor what a Go from before
+ * 0180 let go, which never touched the plan; that Go says nothing of a line written since 0180 (it names who holds), as its release clears it.
  */
-export function planHoldReads(slug: string, plan: Plan, facts: Pick<HoldFacts, "released" | "ended"> = NO_FACTS): boolean {
-  if (!planSaysHeld(plan)) {
+export function planHoldReads(slug: string, plan: Plan, facts: Pick<HoldFacts, "released" | "ended"> = NO_FACTS, key?: string): boolean {
+  const ended = facts.ended(slug);
+  if (!planSaysHeld(plan) || (key !== undefined && ended.texts.has(key))) {
     return false;
   }
   const gone = facts.released(slug);
@@ -74,7 +115,7 @@ export function planHoldReads(slug: string, plan: Plan, facts: Pick<HoldFacts, "
     return gone === 0;
   }
   const since = Date.parse(plan.hold.since);
-  return since !== facts.ended(slug) && (since > gone || readHoldLine(plan.hold.words).who !== null);
+  return !ended.lines.has(since) && (since > gone || readHoldLine(plan.hold.words).who !== null);
 }
 
 /** A programme's plan as the holds read it (the board's `PlanRead` fits), with its sprinter braids (0134). */
@@ -149,14 +190,15 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
   const read = plans.find((p) => p.slug === slug);
   const tagged = records.filter((p) => holdsIt(p) && p.programme === slug).sort((a, b) => a.at.localeCompare(b.at));
   const first = tagged[0];
-  const plan = read?.plan ?? null;
-  // Each copy of the plan on its own (two, where the local and the remote copies diverged): held when either holds.
-  const holding = plan === null ? undefined : [plan, ...(read?.beside === undefined ? [] : [read.beside])].find((c) => planHoldReads(slug, c, facts));
+  // Each copy of the plan on its own (two, where the local and the remote copies diverged): held when either holds, as that copy says.
+  const holding = (read === undefined ? [] : copiesOf(read)).find((c) => planHoldReads(slug, c.plan, facts, c.key))?.plan;
+  const plan = holding ?? read?.plan ?? null;
   const line = holding !== undefined;
   const unknown = read?.unknown ?? null;
   const named = unknown === null ? [] : (read?.named ?? facts.open.filter((b) => !plans.some((p) => rowOf(p, b))));
   const over = plan !== null && (plan.state === "done" || plan.state === "stopped");
-  const covers = plan !== null ? (over ? [] : openBraids(plan, read?.sprinters)) : named;
+  // What can't be read holds the braids it names, whatever the copy that can be read says (unknown is held).
+  const covers = [...new Set([...(plan === null || over ? [] : openBraids(plan, read?.sprinters)), ...named])];
   if (first === undefined && !line && (unknown === null || covers.length === 0)) {
     return null;
   }

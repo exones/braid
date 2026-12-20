@@ -675,7 +675,7 @@ export function patchPauses(root: string, braids: readonly string[], change: (p:
 /**
  * `.braid/resumed.json`: per provider, when a resume was asked for by hand (Resume now, `braid resume --limit`); and per programme
  * (`programme:<slug>` keys, 0086/C), when a Go from before 0180 let its hold go, after which an older plan's own hold no longer reads
- * (`programme-line:<slug>`: the time of the `hold:` line a release cleared here).
+ * (`programme-ended:<slug>`: what releases here ended, the times of the `hold:` lines and the texts of the copies they read).
  */
 export function resumedFile(root: string): string {
   return join(mainCheckout(root), ".braid", "resumed.json");
@@ -717,6 +717,38 @@ export function markResumed(root: string, providers: readonly string[], at: Date
           map[p] = at.toISOString();
         }
       }
+      const tmp = `${file}.${process.pid}.tmp`;
+      writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`);
+      renameSync(tmp, file);
+    },
+    "the pauses store",
+  );
+}
+
+/** The value of `key` in `.braid/resumed.json`, or undefined; a file that can't be read is none. */
+export function resumedValue(root: string, key: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(resumedFile(root), "utf8"));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>)[key] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Sets `key` in `.braid/resumed.json` to what `change` makes of its value, under the file's lock; the other keys stay. */
+export function editResumed(root: string, key: string, change: (old: unknown) => unknown): void {
+  const file = resumedFile(root);
+  locked(
+    file,
+    () => {
+      let map: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+        map = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+      } catch {
+        // missing or damaged: start over
+      }
+      map[key] = change(map[key]);
       const tmp = `${file}.${process.pid}.tmp`;
       writeFileSync(tmp, `${JSON.stringify(map, null, 2)}\n`);
       renameSync(tmp, file);

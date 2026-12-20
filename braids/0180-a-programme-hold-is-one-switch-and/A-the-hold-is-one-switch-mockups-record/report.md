@@ -54,7 +54,7 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 374f
 - A braid whose tagged record was released on its own runs despite the hold: this was built (`despiteOf` in `src/braids/holdrecord.ts`) but untested. It has a test and four table cases now.
 - A hold from a machine whose clock is behind could read as already released, so a held programme read free. Fixed: a release now names the line it cleared instead of comparing times. Hold all is also later than every earlier release.
 - `braid start --force` refuses a held braid too, and every refusal names the commands that let it run.
-- Diverged copies of a plan: the reader no longer merges them. It asks each copy whether it holds (a line or a state no release here has ended), and the programme is held when either copy does. One table test covers 144 cases (each copy no hold, `state: held`, a line released here or not, a hand-written line before or after a Go from before 0180; either copy chosen; with and without that Go; Hold all on and off); 9 of them read free at 2fc889e6.
+- Diverged copies of a plan: the reader no longer merges them. It asks each copy whether it holds (a line or a state no release here has ended), and the programme is held when either copy does. A release ends every hold it read, on each copy it can read: the times of the lines and the texts of the copies, kept as sets per programme in `.braid/resumed.json`. A later hold has a new time or text, and holds. An unreadable copy holds its braids, whatever the other copy says.
 
 **Tests that changed because the decided design changes behaviour** (none deleted to make something pass):
 
@@ -110,11 +110,15 @@ Needs the user:
 - A hold that can't reach origin holds nothing, a half-done release still holds, two writers at once both survive, a stale machine reads held: "a hold that can't reach origin…", "a hold and a reorder of the line at once…".
 - Every card and row says its project and programme: "every card and queue row says…".
 - A hold made by a machine whose clock is behind holds: "a hold made later by a machine whose clock is behind…" and "a local copy that still carries the released hold…", which failed on e95e64d6 and pass now; "a Hold all made after a Go all…".
-- Diverged copies of a plan: "diverged copies of a plan: held when either copy holds…", 144 cases, 9 of which failed at 2fc889e6 and pass now; with "diverged copies, one with a hold: line…". The gate on the 24 test files the change reaches, `npm run verify -- -Tests <24 files>`: exit 0 in 375 s, tests 391, pass 391, fail 0.
+- Diverged copies of a plan: "diverged copies of a plan: held when either copy holds…", 805 rows (10 kinds of copy on each side, with and without a Go from before 0180, Hold all on and off, a sprinter's braid, and for the 81 pairs a release can read, the release and a hold after it). The release itself: "a release ends the hold lines of both copies it read…", which failed at bdf4ddd4 and passes now, read through `holdsOf`, `queue --take` and the board.
+- The worker gate after the last product change, `npm run verify -- -Tests <108 files>`: exit 0 in 1546 s; docs gate, typecheck and build passed; tests 1343, pass 1343, fail 0.
 - `braid start` refuses a held braid with `--force` too: "braid start refuses a held braid with --force too…", which failed on e95e64d6.
 - The worker gate, `npm run verify -- -Tests <108 files>`: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0. The runner leaves out some lines of `board-projects.test.ts` (see "For later items"), so that file also ran directly with node: tests 16, pass 16, fail 0.
 
 ## Assumed or not checked
+
+- not checked: the 805-row table can't run at bdf4ddd4, since it calls `endsOf` and `copiesOf`, new with the fix. Its release rows are proved failing there through the release test.
+- open: a revert of the release commit gives the copy the text the release ended, so it reads free here until a new hold. A revert is not how braid holds, and the board and the CLI write a new line.
 
 - inferred: the new tests fail on the code before the change. They load `dist/board/switch.js`, which the old build doesn't have; I didn't run them there one by one. The old build's reading is measured in the upgrade table.
 - assumed: the board on a real project with T3 signed in tells and counts threads as the tests with a fake T3 show; the PM's live check on a scratch project covers it.

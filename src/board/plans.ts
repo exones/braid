@@ -3,6 +3,7 @@
 // a worktree of this repository, so the local ref is the newest; unless the remote is ahead of it, as after a queue change (0162/B). Nothing here fails the board: a plan that can't be
 // read or parsed comes back with its reason, and a project with no Git gives no programmes.
 import { catBatchChecked, catBatchSyncChecked, gitAsync, gitSync } from "../braids/gitio.js";
+import { createHash } from "node:crypto";
 import { FormatError } from "../braids/frontmatter.js";
 import { braidsNamed, parsePlan, planPath, type Plan } from "../braids/plan.js";
 import type { AutonomyContext } from "./autonomy.js";
@@ -22,6 +23,8 @@ export interface PlanRead {
   readonly named?: readonly string[] | null;
   /** The other copy, where the local and the remote copies diverged (0180), read for its hold only (`PlanSource.beside`). */
   readonly beside?: Plan;
+  readonly key?: string;
+  readonly besideKey?: string;
   /** The braids a sprinter of this plan's PM works on with no row in any plan (0134, `tieSprinters`); absent: none. */
   readonly sprinters?: readonly SprinterLink[];
   /** The plan's `## Change log` autonomy lines, oldest first, without the leading `- ` (0173/B). */
@@ -227,13 +230,19 @@ export function heldByEither(one: PlanRead, other: PlanRead): PlanRead {
   if (other.plan === null) {
     return { ...one, unknown: `${one.branch} and ${other.branch} have diverged, and ${other.error ?? "one can't be read"}`, named: other.named ?? null };
   }
-  return { ...one, beside: other.plan };
+  return { ...one, beside: other.plan, ...(other.key === undefined ? {} : { besideKey: other.key }) };
 }
 
 const saysHeld = (p: Plan): boolean => p.hold !== null || p.state === "held";
 
 /** One plan as the board shows it. One that can't be read or parsed holds the braids it names (0180, unknown is held). */
+/** One plan as the board shows it, with the hash of its text (`key`). */
 export function planOf(slug: string, branch: string, text: string | null): PlanRead {
+  const read = parsedOf(slug, branch, text);
+  return text === null ? read : { ...read, key: createHash("sha1").update(text).digest("hex") };
+}
+
+function parsedOf(slug: string, branch: string, text: string | null): PlanRead {
   if (text === null) {
     const error = `no ${planPath(slug)} on ${branch}`;
     return { slug, branch, plan: null, error, unknown: error, named: null };

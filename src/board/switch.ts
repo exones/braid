@@ -6,7 +6,7 @@
 import { loadKnownBraids } from "../braids/branches.js";
 import type { Braid } from "../braids/store.js";
 import { statusWord } from "../braids/brief.js";
-import { checkHoldText, clearTagged, factsIn, heldItself, holdLine, holdsAt, holdsOf, letRun, markReleased, NO_TIME, openBraids, programmeHold, stillHeld, switchOver, type HoldInput, type SwitchHold } from "../braids/holds.js";
+import { checkHoldText, clearTagged, factsIn, heldItself, holdLine, holdsAt, holdsOf, letRun, markEnded, copiesOf, NO_TIME, openBraids, programmeHold, stillHeld, switchOver, type HoldInput, type SwitchHold } from "../braids/holds.js";
 import { readablePauses, type Pause } from "../braids/pauses.js";
 import { entryId, type Plan, type QueueEntry } from "../braids/plan.js";
 import { editHold, insertAt, type HoldWrite } from "../braids/planqueue.js";
@@ -75,7 +75,12 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
   }
   // Later than everything it must cover, whatever the clock of the machine that wrote that says: a braid let run despite the last hold is held again.
   const past = [...facts.despite.values()].map((by) => by.get(slug) ?? 0);
-  const since = held !== null ? new Date(held.since) : new Date(Math.max(h.at.getTime(), facts.ended(slug) + 1, ...past.map((x) => x + 1)));
+  let start = Math.max(h.at.getTime(), ...past.map((x) => x + 1));
+  // Never the time of a line a release here ended: that line reads as let go.
+  while (facts.ended(slug).lines.has(start)) {
+    start += 1;
+  }
+  const since = held !== null ? new Date(held.since) : new Date(start);
   const holds = holdsOf(records, [read], h.at, facts);
   const itself = (b: string): boolean => {
     const p = holds.get(b) ?? records.find((x) => x.braid === b);
@@ -96,7 +101,9 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
     liftInLine(root, slug, placed, h.who);
   }
   // As this commit left it: the plan read above with the new line.
-  const after: PlanRead = { ...read, plan: { ...read.plan, hold: holdLine({ ...h, at: since }) } };
+  // A copy with a new line: no longer the text a release here may have ended.
+  const { key: _ended, ...copy } = read;
+  const after: PlanRead = { ...copy, plan: { ...read.plan, hold: holdLine({ ...h, at: since }) } };
   const hold = programmeHold(slug, readablePauses(root), [after], factsIn(root, open), h.at);
   if (hold === null) {
     throw new UsageError(`programme ${slug}: the hold was written to pm/${slug} but doesn't read as held here; check it with braid check --plan`);
@@ -178,11 +185,8 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
   }
   clearTagged(root, slug);
   const was = write?.before ?? null;
-  if (was?.hold != null) {
-    markReleased(root, slug, new Date(was.hold.since));
-  } else if (hold.line && hold.run !== NO_TIME) {
-    markReleased(root, slug, new Date(hold.since));
-  }
+  // What this release read ends: every copy of the plan and its hold line, and the tip it cleared.
+  markEnded(root, slug, [...(read === undefined ? [] : copiesOf(read)), ...(was === null ? [] : [{ plan: was }])]);
   const still = stillHeld(root, before, readPlansSync(root), now);
   const queue = write?.plan.queue ?? [];
   return {

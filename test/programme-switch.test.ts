@@ -563,35 +563,75 @@ test("diverged copies, one with a hold: line and the other only state: held, aft
 });
 
 /** What a copy of the plan says of the hold, for the table of diverged copies. */
-const COPIES: Record<string, { readonly lines: (t: string) => string; /** Held by itself, without and with a Go from before 0180 recorded here. */ readonly held: readonly [boolean, boolean] }> = {
+const COPIES: Record<string, { readonly lines: (t: string) => string; /** Held by itself, without and with a Go from before 0180 recorded here. */ readonly held: readonly [boolean, boolean]; readonly unreadable?: true; readonly over?: true }> = {
   "no hold": { lines: (t) => t, held: [false, false] },
   "state: held": { lines: (t) => t.replace("state: running", "state: held"), held: [true, false] },
   "a line not released here": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(1).toISOString()} usage pause (held by the user)`), held: [true, true] },
+  "another line not released here": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-3).toISOString()} its own pause (held by the PM)`), held: [true, true] },
   "a line released here": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-20).toISOString()} usage pause (held by the user)`), held: [false, false] },
   "a hand line before that Go": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-90).toISOString()} by hand`), held: [true, false] },
   "a hand line after that Go": { lines: (t) => t.replace("state: running", `state: running\nhold: ${at(-30).toISOString()} by hand`), held: [true, true] },
+  done: { lines: (t) => t.replace("state: running", "state: done"), held: [false, false], over: true },
+  stopped: { lines: (t) => t.replace("state: running", `state: stopped\nhold: ${at(1).toISOString()} usage pause (held by the user)`), held: [false, false], over: true },
+  "can't be read": { lines: (t) => t.replace("state: running", "state: nonsense"), held: [true, true], unreadable: true },
 };
 
-test("diverged copies of a plan: held when either copy holds by a line or a state no release here has ended; free only when both are free", () => {
+test("diverged copies of a plan: held when either copy holds by a line or a state no release here has ended; free only when both are free; a release here frees every pair it can read", () => {
   const ALL = { hold: { words: "restart", by: "coordinator", who: "user", thread: "", at: at(-5).toISOString() }, run: at(-5).toISOString() };
+  const SPRINT = [{ braid: "0019", thread: "sprinter-19", pm: PM, at: NOW.toISOString() }];
+  const before = { lines: new Set([at(-20).getTime()]), texts: new Set<string>() };
+  const union = (a: any, b: any) => ({ lines: new Set([...a.lines, ...b.lines]), texts: new Set([...a.texts, ...b.texts]) });
   const wrong: string[] = [];
   let rows = 0;
   for (const [a, one] of Object.entries(COPIES)) {
     for (const [b, other] of Object.entries(COPIES)) {
-      for (const oldGo of [false, true]) {
-        for (const all of [false, true]) {
-          const read = Plans.heldByEither(Plans.planOf("demo", "pm/demo", one.lines(planText())), Plans.planOf("demo", "origin/pm/demo", other.lines(planText())));
-          const facts = { ...Holds.NO_FACTS, open: OPEN, released: () => (oldGo ? at(-60).getTime() : 0), ended: () => at(-20).getTime(), all: all ? ALL : null };
-          const held = [...Holds.holdsOf([], [read], at(2), facts).keys()].sort();
-          const want = all || one.held[oldGo ? 1 : 0] || other.held[oldGo ? 1 : 0] ? OPEN : [];
+      const read = { ...Plans.heldByEither(Plans.planOf("demo", "pm/demo", one.lines(planText())), Plans.planOf("demo", "origin/pm/demo", other.lines(planText()))), sprinters: SPRINT };
+      // A release reads both copies; one that can't be read refuses it (nothing ends).
+      const released = one.unreadable === undefined && other.unreadable === undefined;
+      for (const release of released ? [false, true] : [false]) {
+        for (const oldGo of [false, true]) {
+          for (const all of [false, true]) {
+            const ended = release ? union(before, Holds.endsOf(Holds.copiesOf(read))) : before;
+            const facts = { ...Holds.NO_FACTS, open: [...OPEN, "0019"], released: () => (oldGo ? at(-60).getTime() : 0), ended: () => ended, all: all ? ALL : null };
+            const held = [...Holds.holdsOf([], [read], at(2), facts).keys()].sort();
+            const programme = !release && (one.held[oldGo ? 1 : 0] || other.held[oldGo ? 1 : 0]);
+            // A copy that holds and runs ties the sprinter too; an unreadable one holds only the braids its text names.
+            const want = all ? [...OPEN, "0019"] : programme ? (one.unreadable || (one.over && other.unreadable) ? OPEN : [...OPEN, "0019"]) : [];
+            rows += 1;
+            if (JSON.stringify(held) !== JSON.stringify(want)) {
+              wrong.push(`chosen: ${a}; other: ${b}; ${release ? "released here; " : ""}${oldGo ? "a Go before 0180" : "no Go before 0180"}; Hold all ${all ? "on" : "off"}: ${held.join(",") || "free"}`);
+            }
+          }
+        }
+        if (release) {
+          // After the release, a new hold on either copy holds again.
+          const later = Plans.planOf("demo", "pm/demo", planText().replace("state: running", `state: running\nhold: ${at(40).toISOString()} again (held by the user)`));
+          const ended = union(before, Holds.endsOf(Holds.copiesOf(read)));
+          const facts = { ...Holds.NO_FACTS, open: OPEN, ended: () => ended };
           rows += 1;
-          if (JSON.stringify(held) !== JSON.stringify(want)) {
-            wrong.push(`chosen: ${a}; other: ${b}; ${oldGo ? "a Go before 0180" : "no Go before 0180"}; Hold all ${all ? "on" : "off"}: ${held.length === 0 ? "free" : "held"}`);
+          if (Holds.holdsOf([], [{ ...read, plan: later.plan, key: later.key }], at(41), facts).size === 0) {
+            wrong.push(`chosen: ${a}; other: ${b}; released here, then held again: free`);
           }
         }
       }
     }
   }
-  assert.equal(rows, 144);
+  assert.equal(rows, 805, "10 × 10 pairs read four ways, and the 81 a release can read four ways more and held again once");
   assert.deepEqual(wrong, []);
+});
+
+test("a release ends the hold lines of both copies it read: holdsOf, queue --take and the board all read the programme free", async () => {
+  const d = demo();
+  holdDemo(d);
+  // The PM's checkout held it too, with a line of its own, and didn't pull: the two copies diverged with different lines.
+  put(d.pm, "pm/demo.md", readFileSync(join(d.pm, "pm/demo.md"), "utf8").replace(/\nhold:[^\n]*/, "").replace("state: running", `state: running\nhold: ${at(-10).toISOString()} its own pause (held by the PM)`));
+  git(d.pm, "commit", "-q", "-am", "docs(pm): held here");
+  assert.deepEqual(d.held(), OPEN);
+  Switch.releaseProgramme(d.root, "demo", { now: at(5), gh: d.gh });
+  assert.deepEqual(d.held(at(6)), [], "holdsOf");
+  assert.equal(take(d).stdout.trim(), "0010", "queue --take: the started braids the hold put first");
+  assert.deepEqual((await boardOf(d, t3(false), at(6))).braids.filter((c: any) => c.heldWith !== undefined).map((c: any) => c.id), [], "the board");
+  // A later hold has a time of its own, and holds.
+  holdDemo(d, H("again", 20));
+  assert.deepEqual(d.held(at(21)), OPEN);
 });
