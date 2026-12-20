@@ -1,0 +1,26 @@
+{
+  "code": "q-cfzy",
+  "item": "0180",
+  "kind": "plan",
+  "text": "Approve the plan of 0180 (A programme hold is one switch, and Queued shows what can start)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, plan row P81. braid 0180 (A programme hold is one switch, and Queued shows what can start) is planned and needs its plan approved.\n\nWhy: holding one programme on 2026-12-18 left 38 separately held braids, and its Queued lane showed 1 real card and 11 dashed stubs. The plan builds the design agreed on 2026-12-20.\n\nWhat it does: holding a programme becomes one line in the programme's plan file. Its braids are held only because the programme is, later ones too. Installed older versions already read that line as a hold. Old hold records keep holding and read as the programme's hold.\n\nStrands: 0180/A (mockups first, then the switch, lanes and commands, tier L), 0180/B (the board to the approved mockups, tier M), 0180/C (docs and the programme manager skill, tier L).\n\nChoices to check: (1) \"finishes its current step\" means agents stop at the next clean point and push, as a hold does today, not that they work on to a finished PR. (2) After a release, braids that were working and have stopped wait first in the line and continue as slots allow. (3) Hold all also writes today's marks on each braid, only for older versions; there, a braid added after Hold all is not covered until that machine is updated. (4) Besides the agreed line, sentences in the skill that become untrue are corrected.\n\nChecked: the code that reads and writes holds, the plan file and the line. Nothing was run on an older version yet; 0180/A proves that.\n\nApproving lets the planning PR merge into the braid's own branch. Work starts on the programme manager's go, with the mockups, and no code is written before they are approved.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "wooden carrot",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T14:58:43.094Z",
+      "by": "coordinator"
+    }
+  ]
+}
