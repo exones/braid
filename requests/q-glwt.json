@@ -26,6 +26,25 @@
       "at": "2026-12-20T15:14:14.768Z",
       "by": "pm",
       "text": "I looked at the pictures and recommend A: approve as drawn, with both open points as drawn (real places as numbers; a stopped braid with no programme waits in Queued under Hold all)"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-20T16:50:01.922Z",
+      "by": "user",
+      "text": "A. Approve as drawn, plus one addition the user agreed in chat: with no filter, Queued, Held and Not started are grouped under a foldable heading per project and programme (braids with none under the project's 'no programme'); Needs You and Working stay mixed, most urgent first, each card showing its project and programme; Done stays mixed, newest first. One project selected: headings without the project name; one programme selected: no headings. Draw the no-filter view with two projects, desktop and phone, for a quick check; the build of 0180/A goes on meanwhile"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T16:50:01.923Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-20T16:50:01.923Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
