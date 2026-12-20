@@ -1,0 +1,26 @@
+{
+  "code": "q-rnse",
+  "item": "0179",
+  "kind": "plan",
+  "text": "Approve the plan of 0179 (Spike: T3's new wake features against braid's own)",
+  "context": "Project braid, programme autonomous-dev-machine, plan row P77. 0179 is a spike story (kind:spike, tier M, experiment; one PR into main, report only, no product code) asking: now that T3 0.1.17 notifies a launcher when a launched thread finishes, lets a child wake its parent, unblocks queued turns behind auto steers and across linked agents, delivers launch notices to a caller in its turn, keeps a Claude child open for held background notices, slows delegates on provider limits and ships a read-only t3 usage CLI, which of braid's wake, queue, pacing and limits mechanisms can be dropped, narrowed or must stay. Live probes in throwaway threads (3+ runs per feature, 5+ for the background-wait question behind decision D77), a comparison of t3 usage with braid limits' cache-file reading (idea boyj), the double-throttle question against 0135's planned pace gate, MCP event subscriptions (gdop) as a board wake path. Output: report.md with a verdict table and follow-up braids. Time box one day. Runs on the project default preset steady plus the PM-run line. It starts only after the user updates T3 to 0.1.17+ and queues it (snowy-camel-fd1w B). Approval covers pushing the story branch; nothing starts until the PM's go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "bumpy castle",
+  "by": "coordinator",
+  "thread": "mcp:d8f61c7c-98b8-43e9-abce-a662bfead7c3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T13:57:20.635Z",
+      "by": "coordinator"
+    }
+  ]
+}
