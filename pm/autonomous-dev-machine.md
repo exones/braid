@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "full stop; 0176, 0177, 0179 Planned (0179 waits for T3 0.1.18 stable); P74, P80 backlog; the user queues"
+next: "P81 (programme hold, Queued lane) planning, mockups first; otherwise full stop until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -91,6 +91,7 @@ rows:
   - P78 | 0176 | Codex's new default model and shared allowance | planned
   - P79 | 0177 | Context size on the board | planned
   - P80 | - | Metrics: how many braids to run at once | backlog
+  - P81 | - | A programme hold is one switch, and Queued shows what can start | backlog
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -221,6 +222,7 @@ Order: the user's priorities, then dependencies and overlap. A row starts when i
 | P78 | **Codex's new default model and shared allowance.** Codex's default is now GPT-6.3 Astra and ChatGPT and Codex share one allowance: check the Codex model pin and that the limits panel reads the shared allowance right. A BRAID.md model change stays the user's. Scout idea gq91. | - | mcp:efcbb7ff-f913-41c4-870b-0e69cdb39ee4 | - | backlog |
 | P79 | **The real context size for Claude threads.** Claude Code hooks now get the model and the context window size: the board's size valve and the context-reset rule use the real size for Claude threads instead of an estimate. Scout idea 2026-12-17-gdop. | - | mcp:c158e51a-50f9-45ff-88e1-e70445660e10 | - | backlog |
 | P80 | **Metrics: how many braids to run at once.** Wall time per merged strand against braids running, and busywork per merged item (requests, messages, review rounds), so the PM's parallel limit comes from data (iv12's baseline). Scout idea 2026-12-17-nc3m. Also scout y6k8 (2026-12-20): measure the per-role effort pins (Opus 5.5 at medium matched Opus 5 at high with fewer tokens, per Anthropic) by replaying past strands. | - | - | - | backlog |
+| P81 | **A programme hold is one switch, and Queued shows what can start.** Holding a programme is one hold on the programme, nothing written on its braids; releasing puts everything back; Working braids finish their step and go to the front of the line; Held shows only braids held on their own; continuing one braid of a held programme asks (only it / release the programme, it first / cancel); Queued has a heading per programme line and folds held braids into one line. Mockups first. The user's go in chat, 2026-12-20. | - | mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c | - | backlog |
 
 Not in the programme: 0011 Reports and several agents (the user: "11 is aleady the case with PM, so I'm not sure we need it"); 0035 Delivery into main; T3 Issues (idea 2026-11-22-7zbv). Open with the user: inbox 2026-11-18-lpz8 (the whole ledger on its own branch).
 
@@ -959,3 +961,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-20: P77 is 0179 (Spike: T3's new wake features against braid's own). PM approved its plan (bumpy-castle-rnse A): one spike story, tier M, experiment, one-day time box, eight features against a fixed list of braid mechanisms, verdicts drop/narrow/keep/can't tell. Stays Planned until the user updates T3 to 0.1.17+ and queues it.
 - 2026-12-20: the user updated T3 to 0.1.17; checked: `t3 usage` (#13920, #60275), the launch-finish notice in a caller's turn (#60353) and the held background notices (#60477) were merged after it and are only in the 0.1.18 nightlies (the scout's 5gvn had them as 0.1.17). The user ("0179 A"): 0179 waits for T3 0.1.18 stable, so one run covers everything. Not queued.
 - 2026-12-20: the user chose A for the Queued lane (one small braid now, mockups first, an exception to the full stop: Queued shows what can start, held ones collapse, a heading per programme line, full titles, a braid told to continue leaves the line), together with programme holds: "when I hold the programme the whole programme is held BUT it shouldn't then put me in situation of 20 individually held braids"; braids are held "transitively". Today holdProgramme writes one tagged record per open braid (38 on sfil-v5, 2026-12-18). Design still being discussed with the user; no coordinator launched yet.
+- 2026-12-20: the user agreed the design of P81 (a programme hold is one switch; the Queued lane) and said "go": an exception to the full stop, and its queue entry. Coordinator mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c launched to plan; the plan goes to the user, then mockups before any code. The braid-pm line (ask when told to continue a braid of a held programme) is agreed; the user merges it.
