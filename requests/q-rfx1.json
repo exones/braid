@@ -1,0 +1,26 @@
+{
+  "code": "q-rfx1",
+  "item": "0180/A",
+  "kind": "decision",
+  "text": "Upgrade proof: judge the installed version on its queue and status, as its braid start already ignores every hold",
+  "context": "Project braid, programme pm/autonomous-dev-machine. 0180/A (The hold is one switch: mockups, record, lanes and CLI) is built in PR #627, which merges into the braid's own branch, not into main. One of its proofs can't hold as it was written.\n\nThe brief's upgrade box says: the installed version of braid, used beside the new one, must neither take nor start a held braid; one held braid started fails the box. The check found that the installed version's command \"braid start\" starts a held braid whatever holds it, also under a hold it made itself. This fault is on main today and the new hold doesn't cause or worsen it. Nobody knew it when the proof was written.\n\nWhat was measured: the new version takes and starts no held braid in any of the cases. The installed version reads a new programme hold, a braid let run alone and a Hold all as held, in its queue and in its status. That is the user's condition that an older version must not read a held programme as free.\n\nAccepting means the proof line judges the installed version on its queue and its status, and the start fault is named in the report. The new version fixes it on every machine that updates. Not accepting means 0180/A stays open, because no change in the new version can repair the installed one.\n\nAlso confirmed by the answer, both as in the approved plan:\n- Stored data: a programme's hold is one line in its plan, Hold all is one new file, and a release may say that a braid runs despite the hold. Old records are read and never rewritten. On a machine with an older version, a braid added after a Hold all reads as free until that machine is updated.\n- Commands: a plain release of one braid under a programme's hold refuses and names the two ways; start and launch refuse a held braid.\n\nThe review's other blocking finding, one missing case for old records, is being fixed now. The answer unblocks the merge of 0180/A into the braid branch, after a re-check and green CI, and then 0180/B (The board shows the switch).",
+  "options": [
+    "Accept the changed proof",
+    "Keep the proof, 0180/A stays open"
+  ],
+  "words": "smooth island",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T19:19:54.912Z",
+      "by": "coordinator"
+    }
+  ]
+}
