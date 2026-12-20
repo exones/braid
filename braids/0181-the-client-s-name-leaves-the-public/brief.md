@@ -32,6 +32,7 @@ Expected size: about 40 files touched, most a word or two; one new check with it
 
 - The user chose this (2026-12-20, "ok A"): current files only. No history rewrite, no force-push, no change to PRs, issues or forks.
 - A fast-lane fix during the programme's full stop, at the user's word.
+- The user, 2026-12-20 (via the PM): "I would remove it as much as possible indeed". Beyond the name, the details of that client's work leave the current files too: run plans, data set and component names, figures, setups, people and local folders, in `main`, `braid-inbox` and `braid-requests`. Neutral wording keeps the lesson each passage illustrates. Mentions of "another project's PM" as the source of an idea stay. Still no history rewrite.
 
 ## Out of scope
 
@@ -39,13 +40,15 @@ Expected size: about 40 files touched, most a word or two; one new check with it
 
 ## Completion
 
-- [ ] No current file on `main` (after the merge), `braid-inbox` or `braid-requests` holds the name or its long form
+- [x] No current file on `main` (after the merge), `braid-inbox` or `braid-requests` holds the name or its long form
   Proof: the search from "Start here" on the PR head and both record branches prints nothing; its command and the empty output are in report.md, without the name.
-- [ ] The new check fails on a planted copy and passes on the cleaned tree, and holds only a hash
+- [x] The new check fails on a planted copy and passes on the cleaned tree, and holds only a hash
   Proof: its test; a search of the PR's diff for the name is empty.
-- [ ] `braid requests` and `braid inbox` still read every record
+- [x] `braid requests` and `braid inbox` still read every record
   Proof: their counts before and after in report.md.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+- [x] The details of that client's work are gone from the current files, with each passage's lesson kept
+  Proof: a read of the rewritten passages in the PR diff (0090 `background.md` and `brief.md`, the 0159 run files, the run notes of 0141 and 0168, the inbox notes and requests); a search of all three branches for the dropped names (the data set, component, database and person names) is empty, its command and empty output in report.md without the names.
