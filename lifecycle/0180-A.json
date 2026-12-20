@@ -1,0 +1,11 @@
+{
+  "id": "0180/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-20T15:06:16.486Z",
+      "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+      "branch": "braid/0180/A-the-hold-is-one-switch-mockups-record"
+    }
+  ]
+}
