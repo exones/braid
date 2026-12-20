@@ -74,7 +74,7 @@ Readiness: both builds say version 0.2.0; old is `main` at e3934c34, new is 374f
 
 Two screenshots in docs/board.md (100 and 101) still show the old cards and Go dialog; 0180/B replaces them with the new page.
 
-**Size.** About 2,090 lines added in code and tests (expected about 1,100): just under twice, mostly the tests and the older holds that must keep reading.
+**Size.** 2,207 lines added in code and tests, twice the expected 1,100: mostly the tests, the older holds that must keep reading, and the review round.
 
 **Open.** On a machine with an older braid, a braid added after a Hold all reads free until that machine is updated (planning decision 8).
 
@@ -110,7 +110,7 @@ Needs the user:
 - Every card and row says its project and programme: "every card and queue row says…".
 - A hold made by a machine whose clock is behind holds: "a hold made later by a machine whose clock is behind…" and "a local copy that still carries the released hold…", which failed on e95e64d6 and pass now; "a Hold all made after a Go all…".
 - `braid start` refuses a held braid with `--force` too: "braid start refuses a held braid with --force too…", which failed on e95e64d6.
-- The worker gate, `npm run verify -- -Tests <108 files>`: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0.
+- The worker gate, `npm run verify -- -Tests <108 files>`: exit 0 in 1001 s; docs gate, typecheck and build passed; tests 1340, pass 1340, fail 0. The runner leaves out some lines of `board-projects.test.ts` (see "For later items"), so that file also ran directly with node: tests 16, pass 16, fail 0.
 
 ## Assumed or not checked
 
