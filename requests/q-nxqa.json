@@ -3,7 +3,7 @@
   "item": "0153",
   "kind": "question",
   "text": "Launch fast lane 0153 (one bad brief doesn't stop braid commands on other braids)?",
-  "context": "Since 0150 the board survives a bad brief, but the braid CLI still refuses status, launch, ask, accept and start on every braid whose branch carries another braid's unreadable briefs. In the large project, one braid's nine In Review strands now block the SFIL braids (one accept merged and then stopped). 0153 makes per-item commands warn and go on; braid check stays strict.",
+  "context": "Since 0150 the board survives a bad brief, but the braid CLI still refuses status, launch, ask, accept and start on every braid whose branch carries another braid's unreadable briefs. In the large project, one braid's nine In Review strands now block that project's braids (one accept merged and then stopped). 0153 makes per-item commands warn and go on; braid check stays strict.",
   "options": [
     "A: Launch it now",
     "B: Not now"
