@@ -1,0 +1,21 @@
+{
+  "code": "q-c3ac",
+  "item": "0180",
+  "kind": "action",
+  "text": "Fresh session from the hand-off",
+  "context": "Braid 0180 (A programme hold is one switch, and Queued shows what can start): 0180/A merged into the braid branch; hand-off at 33594a785 on braid/0180-a-programme-hold-is-one-switch-and; a fresh coordinator session is needed to launch 0180/B (The board shows the switch).",
+  "words": "spicy kitten",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T22:04:56.306Z",
+      "by": "coordinator"
+    }
+  ]
+}
