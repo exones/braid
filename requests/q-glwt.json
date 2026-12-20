@@ -1,0 +1,25 @@
+{
+  "code": "q-glwt",
+  "item": "0180/A",
+  "kind": "decision",
+  "text": "Approve the mockups of 0180/A (The hold is one switch): the held programme, the 'continue how?' question, the Queued lane",
+  "context": "Project braid, programme pm/autonomous-dev-machine. 0180/A (The hold is one switch: mockups, record, lanes and CLI) is the first strand of braid 0180 (A programme hold is one switch, and Queued shows what can start). Its mockups are ready; no code is written before they are approved.\n\nThey show, on invented data, desktop and phone: one programme held once with ten braids in its line, a second programme running, one braid held on its own, the question asked when one braid of a held programme is continued, and Hold all.\n\nApproving as drawn also settles two points the agreed design left open:\n1. Numbers in a line stay the real places. Where a braid held on its own keeps a place, its number is missing from the cards (1, 3, 6), and the line \"3 held braids keep a place\" names the missing ones. The command line uses the same numbers.\n2. Under Hold all, a stopped braid that belongs to no programme waits in Queued under a heading \"No programme\", without a number, so that Working empties.\n\nOther choices drawn: lines that can start stand above held ones; Release asks once; under Hold all no single braid can be continued until Go all.\n\nThe pictures are in the mockups folder of 0180/A on its branch. Checked: each main picture was looked at for cut text and overlap, and against the agreed design.\n\nThe answer unblocks building the hold, the lanes and the commands in 0180/A, and later the page in 0180/B.",
+  "options": [
+    "Approve as drawn",
+    "Change something"
+  ],
+  "words": "grumpy chair",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-20T15:13:21.610Z",
+      "by": "coordinator"
+    }
+  ]
+}
