@@ -25,7 +25,7 @@ Expected size: about 1,050 lines in 18 files, tests and docs included.
 ## Change
 
 - `web/src/Lanes.tsx`: Queued grouped by programme line, each with its heading (and its hold), numbered from 1; braids held on their own in one line that opens to full titles that can be dragged; the stubs go.
-- `web/src/Lanes.tsx`, `App.tsx`: design point 8, the grouping by project and programme, with one heading component for Queued, Held and Not started; the project and programme on every Needs You and Working card; the headings by filter (none: project and programme; one project: programme only; one programme: no headings).
+- `web/src/Lanes.tsx`, `App.tsx`: design point 8, the grouping by project and programme, with one heading component for Queued, Held and Not started; the project and programme on every Needs You and Working card; those two lanes sorted by urgency across projects (new: today they list project by project), in the order the user's verdict on the drawing gives; the headings by filter (none: project and programme; one project: programme only; one programme: no headings).
 - `web/src/Hold.tsx`, `App.tsx`: the banner with Release; the "continue how?" dialog; the marks "stopping for the hold" and "running despite the hold".
 - `web/src/HoldAll.tsx`: Hold all shown as one switch.
 - `src/board/demo.ts` or where the demo's data lives: a held programme, so `braid board --demo` shows it.
@@ -54,7 +54,7 @@ Expected size: about 1,050 lines in 18 files, tests and docs included.
   Proof: screenshots from `braid board --demo` beside the mockups, in `run/`, with each difference named.
 - [ ] Queued has one heading and one number 1 per line, no stub and no cut title for a held braid, and the held braids can be dragged to a new place
   Proof: web tests with two programmes and braids held on their own; a drop test that checks the order sent, with a held braid moved and with cards moved around it.
-- [ ] With no filter, Queued, Held and Not started have one foldable heading per project and programme, "no programme" included; Needs You and Working stay mixed with the project and programme on each card; Done stays newest first; the headings follow the filter
+- [ ] With no filter, Queued, Held and Not started have one foldable heading per project and programme, "no programme" included; Needs You and Working stay mixed, sorted by urgency across projects, with the project and programme on each card; Done stays newest first; the headings follow the filter
   Proof: web tests with two projects of two programmes each, the same programme name in both, for no filter, one project and one programme; a drop onto another programme's group changes nothing; screenshots beside the approved drawing.
 - [ ] The dialog sends "only", "first" or nothing, and adding a braid to a held line doesn't ask
   Proof: web tests of each button's request; none is sent on Cancel.

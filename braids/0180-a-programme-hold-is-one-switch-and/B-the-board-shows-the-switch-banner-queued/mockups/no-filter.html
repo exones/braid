@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>braid board mockup (0180/B): the board with no filter</title>
+<style>
+/* The approved 0180/A mockups with headings by project and programme. Pictures on invented data: nothing here is built. #<scene> shows one scene; no hash shows all. */
+*{box-sizing:border-box}body{margin:0;background:#cbd5e1;color:#0f172a;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+.scene{padding:18px;width:max-content}.scene h1{font-size:19px;margin:0 0 2px}.intro{color:#334155;margin:0 0 14px;max-width:1100px}
+.row{display:flex;gap:18px;align-items:flex-start}
+.cap{font-size:13px;color:#334155;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-bottom:10px}.cap b{color:#0f172a}
+.desk{width:1860px;background:#f1f5f9;border:1px solid #94a3b8;border-radius:10px;overflow:hidden}
+.top{display:flex;gap:10px;align-items:center;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 18px;font-size:13px}.sp{flex:1}
+.top b.h{font-size:16px}
+.main{display:flex;align-items:stretch}
+.panel{width:290px;flex:none;background:#fff;border-right:1px solid #e2e8f0;padding:14px 12px}
+.panel h2{font-size:15px;margin:0 0 10px}.panel h4{font-size:12px;color:#64748b;text-transform:uppercase;margin:10px 2px 6px;font-weight:600;display:flex;justify-content:space-between}
+.pc{border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;background:#fff}.pc.held{border-color:#7dd3fc;background:#f0f9ff}
+.lanes{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px;align-items:start}
+.lane{background:#e2e8f0b3;border-radius:12px;padding:10px;min-width:0}
+.lane>h3{margin:2px 4px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;display:flex;gap:6px;align-items:center}.lane>h3 .n{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px;box-shadow:0 1px 2px #0f172a14;position:relative}
+.card.q{background:#f8fafc;border-color:#cbd5e1}
+.desk .card.drag:before,.deskf .card.drag:before,.deskf .hrow:before{content:"⋮⋮";position:absolute;left:-9px;top:9px;color:#94a3b8;letter-spacing:-3px;font-size:13px}
+.r{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.id{font-size:12.5px;color:#64748b}.id b{color:#0f172a}.mut{font-size:11.5px;color:#64748b}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:#e2e8f0;color:#475569}
+.t{font-weight:600;margin:4px 0;overflow-wrap:anywhere}
+.ptag{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid #0d9488;color:#115e59;background:#fff}
+.bar{display:flex;gap:6px;align-items:center;font-size:12px;color:#64748b;margin-top:4px}.bar i{flex:1;height:6px;border-radius:4px;background:#e2e8f0;overflow:hidden}.bar s{display:block;height:100%;background:#16a34a}
+.line{font-size:12.5px;color:#475569;margin-top:4px}
+.box{margin-top:6px;font-size:12.5px;border-radius:6px;padding:5px 8px;border-left:3px solid}
+.box small{display:block;font-size:11.5px;margin-top:1px}
+.sky{background:#f0f9ff;color:#075985;border-color:#0284c7}.sky small{color:#0369a1}
+.grn{background:#f0fdf4;color:#166534;border-color:#16a34a}.grn small{color:#15803d}
+.amb{background:#fffbeb;color:#78350f;border-color:#f59e0b}.amb small{color:#92400e}
+.act{font-size:12.5px;color:#2563eb;margin-top:5px;display:flex;gap:7px;align-items:center}.act u{width:7px;height:7px;border-radius:50%;background:#2563eb;box-shadow:0 0 0 3px #bfdbfe}
+.btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
+.btn{font:inherit;font-size:12px;padding:2px 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#334155;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:24px}
+.btn svg{width:13px;height:13px}.ic{display:none}.btn.io .ic{display:inline-flex}
+.btn.pri{background:#0f172a;color:#fff;border-color:#0f172a}.btn.dng{color:#b91c1c;border-color:#fecaca}.btn.go{background:#0284c7;border-color:#0284c7;color:#fff;font-weight:600}.btn.goo{border-color:#0284c7;color:#075985;font-weight:600}.btn.off{opacity:.35}
+.desk .btns{gap:4px}.desk .card.q .btn{padding:2px 6px}
+.place{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0f172a;color:#fff;font-size:11px;font-weight:700;flex:none}
+.place.next{background:#2563eb}.place.h{background:#fff;color:#075985;border:1px solid #0284c7}.place.none{background:#fff;color:#64748b;border:1px dashed #94a3b8}
+.ban{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;border-bottom:1px solid #7dd3fc;background:#f0f9ff;color:#0c4a6e;padding:8px 18px;font-size:13.5px}.ban .btn{font-size:13px;padding:3px 12px}
+.gh{margin:0 0 8px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;font-size:12.5px}.gh .r b{font-size:13px}.gh .n{margin-left:auto;color:#64748b}
+.gh.held{background:#e0f2fe;border-color:#7dd3fc;color:#075985}.gh small{display:block;font-size:11.5px;margin-top:2px}
+.grp+.grp{margin-top:16px}
+.more{text-align:center;font-size:12px;color:#64748b;padding:2px 0 4px}
+.keep{border:1px solid #bae6fd;background:#f0f9ff;border-radius:8px;margin-bottom:8px;font-size:12.5px;color:#075985;overflow:hidden}.keep>.k{padding:6px 8px;display:flex;gap:6px;align-items:baseline}
+.hrow{position:relative;background:#fff;border:1px solid #bae6fd;border-radius:6px;margin:0 8px 7px 12px;padding:6px 8px;color:#0f172a}.hrow .t{margin:2px 0}
+.sec{display:flex;justify-content:space-between;font-size:11.5px;color:#64748b;text-transform:uppercase;font-weight:600;margin:4px 4px 6px}
+.done{font-size:12.5px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:6px}
+/* phone: 390 px wide, icons only on cards */
+.phone{width:390px;flex:none;background:#f1f5f9;border:1px solid #64748b;border-radius:18px;overflow:hidden}
+.ph{background:#fff;padding:11px 14px;font-weight:600;font-size:15px;border-bottom:1px solid #e2e8f0}
+.phone .ban{padding:9px 14px;flex-wrap:nowrap}.phone .ban .x{flex:1}.phone .ban .sp{display:none}.phone .ban .btn{min-height:44px;font-size:14px;padding:0 12px}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #e2e8f0}.tabs div{flex:1;text-align:center;font-size:11px;color:#64748b;padding:5px 0 4px;border-bottom:3px solid transparent;white-space:nowrap}.tabs b{display:block;font-size:16px;color:#0f172a}.tabs .on{border-color:#f59e0b;color:#0f172a;font-weight:600}
+.phone .body{padding:14px}.phone .lane>h3{display:none}
+.phone .btn .w{display:none}.phone .btn .ic{display:inline-flex}
+.phone .card .btn,.phone .hrow .btn{min-width:44px;min-height:44px;padding:0}.phone .card .btn svg{width:20px;height:20px}.phone .card .btn.s svg,.phone .hrow .btn.s svg{width:15px;height:15px}
+.phone .ban .btn .w,.phone .dlg .btn .w{display:inline}.phone .ban .btn:not(.io) .ic,.phone .dlg .btn:not(.io) .ic{display:none}
+.phone .keep>.k{min-height:44px;align-items:center}
+.phone .t{font-size:15px}.phone .gh b{font-size:14px}
+nav{padding:14px 18px 0}nav a{margin-right:14px;color:#1d4ed8}
+/* ---- new in 0180/B: project tags, foldable headings, the Projects line ---- */
+.desk{width:1920px}
+.tags{display:flex;gap:4px;flex-wrap:wrap}
+.pj{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:0 7px;border-radius:99px;border:1px solid;background:#fff;white-space:nowrap}.pj:before,.pn:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.pj.a{color:#4338ca;border-color:#c7d2fe}.pj.b{color:#0f766e;border-color:#99f6e4}
+.ptag{white-space:nowrap}
+.gh{display:block;width:100%;font:inherit;font-size:12.5px;color:#0f172a;text-align:left}
+.gh .r{flex-wrap:nowrap;align-items:baseline}.gh .ch{width:10px;flex:none;color:#64748b}.gh .nm{flex:1;min-width:0;font-size:13px;font-weight:600}.gh .sub{padding-left:16px}.gh small.sub{color:#64748b}.gh.held small.sub{color:#0369a1}
+.pn{white-space:nowrap}.pn:before{display:inline-block;margin-right:5px}.pn.a{color:#4338ca}.pn.b{color:#0f766e}
+.gh .np{font-weight:400;color:#475569}
+.sec{margin-top:2px}
+.proj{display:flex;gap:10px;align-items:center;background:#fff;border-bottom:1px solid #e2e8f0;padding:7px 18px;font-size:13px}.proj .lk{color:#1d4ed8}
+.col{width:372px}.col .bx{border:1px solid #94a3b8;border-radius:10px;overflow:hidden;background:#f1f5f9}.col .bx>.lane{margin:12px}
+.col .ban .sp{display:none}.col .ban{flex-wrap:nowrap}.col .ban .x{flex:1}
+.fbar{display:flex;gap:8px;align-items:center;border:1px solid #0d9488;background:#f0fdfa;color:#042f2e;border-radius:8px;padding:6px 10px;margin:12px 12px 0;font-size:13px}.fbar .x{flex:1}
+.phone .gh{min-height:44px}.phone .gh .nm{font-size:14px}.phone .gh .r{min-height:30px;align-items:center}
+.pick{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;margin:10px 14px 0;padding:0 12px;min-height:44px;font-size:14px}.pick i{width:10px;height:10px;border-radius:50%;margin-right:-3px}
+.pick.last{margin-bottom:10px}
+</style></head><body><div id="out"></div>
+<script>
+const svg=(d,f)=>`<svg viewBox="0 0 24 24" ${f?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
+const I={play:svg('<path d="M7 4.5v15l13-7.5z"/>',1),pause:svg('<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',1),all:svg('<path d="M3 5v14l9-7z"/><path d="M13 5v14l9-7z"/>',1),
+queue:svg('<path d="M3 6h12M3 12h8M3 18h8M18 13v8M14 17h8"/>'),unq:svg('<path d="M3 6h12M3 12h8M3 18h8M14 17h8"/>'),backlog:svg('<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>'),drop:svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),ret:svg('<path d="M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),plan:svg('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'),
+merge:svg('<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.500v9M6 8c1 3 5 4 9.500 4"/>'),answer:svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'),up:svg('<path d="M12 5l8 14H4z"/>',1),down:svg('<path d="M12 19L4 5h16z"/>',1)};
+// A button: words on the desktop, its icon alone on a phone's card; `label` is what a screen reader says.
+const B=(w,ic,c,label)=>`<button type="button" class="btn ${c||''}" aria-label="${label||w}" title="${label||w}"><span class="ic">${I[ic]}</span><span class="w">${w}</span></button>`;
+const io=(ic,c,label)=>`<button type="button" class="btn io ${c||''}" aria-label="${label}" title="${label}"><span class="ic">${I[ic]}</span></button>`;
+const drop=B('Drop','drop','dng','Drop: stop this braid, with a reason'),hold=io('pause','s','Hold this braid on its own'),unq=B('Unqueue','unq','','Unqueue: take it out of the line');
+const cont=(n,started)=>B(started?'Continue…':'Start…','play','goo s',`${started?'Continue':'Start'} ${n}: its programme is held, so this asks how`);
+const num=n=>`<span class="id">${n.slice(0,2)}<b>${n.slice(2)}</b></span>`;
+const tag=p=>p?`<span class="ptag">🧭 ${p}</span>`:'';
+const bar=(d,t)=>`<div class="bar"><i><s style="width:${d/t*100}%"></s></i>${d}/${t}</div>`;
+const badge=(p,c)=>p===undefined?'':`<span class="place ${c||''}">${p}</span>`;
+const updown=(P,first,last)=>P?io('up','s'+(first?' off':''),'Move up in the line')+io('down','s'+(last?' off':''),'Move down in the line'):'';
+const card=o=>`<div class="card ${o.cls||''}"><div class="r">${badge(o.place,o.pc)}${num(o.id)}<span class="badge">tier:${o.tier||'M'}</span>${o.note?`<span class="mut">${o.note}</span>`:''}</div><div class="t">${o.t}</div>${tag(o.p)}${o.bar?bar(...o.bar):''}${o.body||''}<div class="btns">${o.btns||''}</div></div>`;
+const box=(c,h,s)=>`<div class="box ${c}">${h}${s?`<small>${s}</small>`:''}</div>`;
+const run=x=>`<div class="act"><u></u>${x}</div>`;
+const more=n=>`<div class="more">… ${n}</div>`;
+const COL={'Needs you':'#f59e0b',Working:'#2563eb',Queued:'#64748b',Held:'#0284c7','Not started':'#cbd5e1',Done:'#16a34a'};
+const lane=(n,c,b)=>`<div class="lane"><h3><span class="dot" style="background:${COL[n]}"></span>${n}<span class="n">${c} «</span></h3>${b}</div>`;
+/* ---- invented data: two projects, four programmes; "speed-up" is in both ---- */
+const W='webshop',V='travel-app',S='shop-revamp',M='trip-planner',U='speed-up';
+const T={
+'0227':'Choose how long an abandoned basket is kept before we delete it',
+'0229':'Move the order history to the new database without losing the returns that are still open',
+'0231':'Rewrite the checkout address form so that it checks postcodes for every country we deliver to',
+'0233':'Let shoppers compare up to four products side by side, also on small screens',
+'0240':'Replace the payment page with the new provider’s hosted form, card and bank transfer',
+'0246':'Tell the warehouse about a cancelled order within a minute',
+'0252':'Customer accounts for companies with several buyers and one invoice',
+'0258':'Send pictures in the size the screen needs',
+'0261':'Load product pictures only when they scroll into view, and keep the page from jumping while they arrive',
+'0263':'Answer a search in under half a second, also on the busiest day of the year',
+'0270':'Renew the mail certificate before it runs out in January',
+'0272':'A page that shows which deliveries are late and why',
+'0041':'Share a trip with friends who don’t have the app, through a link that stops working after the trip',
+'0044':'Put flights, trains and hotel nights on one timeline that follows the time zones',
+'0045':'Warn when two bookings overlap',
+'0047':'Keep the whole trip readable without a connection, maps and tickets included',
+'0049':'Suggest a packing list from the weather forecast and the length of the trip',
+'0052':'Open the app on today’s trip within one second on a four-year-old phone',
+'0053':'Download a map only once, however many trips use it',
+'0055':'Stop reading the location while the app is in the background',
+'0060':'Update the licence page',
+'0061':'Translate the help pages into Portuguese and Polish'};
+
+/* ---- tags and headings ---- */
+const PC={[W]:'a',[V]:'b'};
+const pj=p=>`<span class="pj ${PC[p]}">${p}</span>`;
+const both=(p,g)=>`<div class="tags">${pj(p)}${tag(g)}</div>`;      // project first, then programme: the same order as a heading
+// o: n count, held the hold's words, sub a small line, fold closed. f: 'all' (no filter), 'project' (one project selected).
+const gh=(p,g,o,f='all')=>`<button type="button" class="gh ${o.held?'held':''}" aria-expanded="${!o.fold}"><div class="r"><span class="ch">${o.fold?'▸':'▾'}</span><span class="nm">${f==='all'?`<span class="pn ${PC[p]}">${p}</span> · ${g||'<span class="np">no programme</span>'}`:g?`🧭 ${g}`:'<span class="np">no programme</span>'}</span><span class="n">${o.n}</span></div>${o.held?`<div class="sub">⏸ held: ${o.held}</div>`:''}${o.sub?`<small class="sub">${o.sub}</small>`:''}</button>`;
+const grp=(h,b)=>`<div class="grp">${h}${b}</div>`;
+const sec=(n,c)=>`<div class="sec"><span>${n}</span><span>${c}</span></div>`;
+
+/* ---- Queued; P = phone ---- */
+const go1=(P,rows)=>rows.map(([id,place],i,a)=>card({id,t:T[id],place,pc:place===1?'next':'',note:place===1?'next in line':'',cls:'q drag',btns:B('Start','play','pri s','Start '+id)+unq+drop+updown(P,i===0,i===a.length-1)+hold})).join('');
+const keep=place=>`<div class="keep"><div class="k"><span>▸</span><span><b>1 held braid keeps a place</b> · <span style="white-space:nowrap">place ${place}</span></span></div></div>`;
+const heldLine=P=>[['0231',2,[2,4]],['0233',3],['0246',5]].map(([id,place,b],i)=>card({id,t:T[id],place,cls:'q drag',tier:b?'L':'M',bar:b,body:b?`<div class="line">Started ${b[0]}/${b[1]} · stopped for the hold at 14:26</div>`:'',btns:cont(id,!!b)+unq+drop+updown(P,i===0,i===2)+hold})).join('');
+const JOIN='0229 joins at place 1 when its step ends';
+const qW=(P,f)=>grp(gh(W,U,{n:2},f),go1(P,[['0261',1],['0263',2]]));
+const qM=P=>grp(gh(V,M,{n:3}),go1(P,[['0044',1],['0047',2],['0049',3]]));
+const qV=()=>grp(gh(V,U,{n:2,fold:1,sub:'next in line: 0053'}),'');
+const qS=(P,f)=>grp(gh(W,S,{n:3,held:'usage pause',sub:JOIN},f),keep(4)+heldLine(P));
+const queued=P=>qW(P)+qV()+qM(P)+qS(P);
+
+/* ---- mixed lanes: each card shows its project and programme ---- */
+const mix=o=>{const b=o.bar?bar(...o.bar):'';return card({id:o.id,t:T[o.id],tier:o.tier,body:both(o.w,o.g)+b+o.body,btns:o.btns});};
+const needs=()=>mix({id:'0041',w:V,g:M,tier:'L',body:box('amb','❓ <b>Decide:</b> may a friend without the app change the trip, or only read it?','stops the whole braid · asked 50 min ago'),btns:B('Answer','answer','pri','Answer the question')+drop})
+ +mix({id:'0227',w:W,g:S,tier:'S',bar:[1,2],body:box('amb','❓ <b>Decide:</b> 30 days or 90 days?','0227/B waits for it · asked 25 min ago')+box('sky','⏸ shop-revamp is held: you can answer now, the work goes on after the release'),btns:B('Answer','answer','pri','Answer the question')+drop})
+ +mix({id:'0060',w:V,g:'',tier:'S',body:box('grn','<b>Merge PR #88</b>','checks green · handed to you 2 h ago'),btns:B('Merge…','merge','pri','Merge PR #88')+drop})
+ +mix({id:'0258',w:W,g:U,body:box('grn','<b>Merge PR #412</b>','checks green · handed to you 12 min ago'),btns:B('Merge…','merge','pri','Merge PR #412')+drop});
+const back=B('Back to the queue','ret','','Back to the queue after this step');
+const working=()=>mix({id:'0229',w:W,g:S,tier:'L',bar:[3,5],body:run('worker 0229/D running · 6 min')+box('sky','⏸ <b>Stopping for the hold</b>','finishes its current step, then waits first in the line of shop-revamp<br>1 of 2 threads answered'),btns:cont('0229',1)+drop+hold})
+ +mix({id:'0052',w:V,g:U,tier:'L',bar:[1,3],body:run('worker 0052/B running · 41 min'),btns:back+drop+hold})
+ +mix({id:'0270',w:W,g:'',tier:'S',body:run('worker 0270 running · 22 min'),btns:drop+hold})
+ +mix({id:'0045',w:V,g:M,body:run('reviewer of 0045 running · 4 min'),btns:back+drop+hold});
+
+/* ---- Held, Not started, Done ---- */
+const heldLane=()=>grp(gh(W,S,{n:1}),card({id:'0240',t:T['0240'],tier:'L',body:box('sky','⏸ <b>Held by you</b> · since 11:05 · was Queued (place 4)','“wait for the contract with the payment provider”<br>Its own hold: it stays when shop-revamp is released<br>Go: back to its place in the line'),btns:B('Queue','queue','pri','Queue: release its hold and put it in the line')+B('To backlog','backlog','','To backlog: release its hold and move it to Not started')+drop+io('play','go s','Go: release the hold of 0240')}))
+ +grp(gh(V,'',{n:1}),card({id:'0061',t:T['0061'],tier:'S',body:box('sky','⏸ <b>Paused for a limit</b> · since 13:40','resumes at 17:30 by itself, after a re-check'),btns:drop}));
+const qb=B('Queue','queue','pri','Queue: put it in the line')+B('To backlog','backlog','','To backlog: move it to Backlog')+drop,plan=B('Plan it','plan','pri')+drop;
+const ns=(id,tier,btns)=>card({id,t:T[id],tier,btns});
+const notStarted=()=>grp(gh(W,S,{n:1}),sec('Planned',1)+ns('0252','L',qb))
+ +grp(gh(W,'',{n:1}),sec('Backlog',1)+ns('0272','M',plan))
+ +grp(gh(V,U,{n:2}),sec('Planned',1)+ns('0055','S',qb)+sec('Backlog',1)+card({id:'0057',t:'Smaller download for the first start',tier:'M',btns:plan}));
+const done=()=>[['0038','Show the gate on the trip’s first page',V,M,'today 13:52'],['0225','New order confirmation mail',W,S,'today 11:20'],['0257','Keep fonts on our own server',W,U,'today 09:05'],['0059','Fix two broken links in the help pages',V,'','yesterday 17:31'],['0051','Start without waiting for the account',V,U,'yesterday 15:10'],['0224','Search finds products by colour and size',W,S,'18 Dec']].map(d=>`<div class="done">${num(d[0])} ✓ <b>${d[1]}</b> <span class="mut" style="white-space:nowrap">· ${d[4]}</span><div style="margin-top:3px">${both(d[2],d[3])}</div></div>`).join('');
+
+/* ---- banner, panel, frames ---- */
+const ban=(f,s)=>`<div class="ban" role="status"><span class="x">⏸ <b>${f==='all'?W+' · ':''}${S} is held</b> since 14:20 by you · “usage pause: the weekly limit is nearly used up”${s?'':' · waits for the reset on Monday 09:00'}</span><span class="sp"></span>${B('Release','play','go io','Release '+S+' of '+W)}</div>`;
+const pcard=(w,n,g,d,t,l,held)=>`<div class="pc ${held?'held':''}"><div class="r">${pj(w)}<b>🧭 ${n}</b></div><div class="mut">${g}</div>${bar(d,t)}<div class="line">${l}</div>${held?`<div class="line" style="color:#075985">⏸ ${held}</div>`:''}<div class="btns" style="justify-content:flex-start">${B('🧭 PM thread','plan','')}${held?'':'<span class="sp"></span>'+io('pause','','Hold '+n)}</div></div>`;
+const panel=()=>`<div class="panel"><h2>🧭 Programmes <span class="mut">4</span></h2><h4><span>Working</span><span>3</span></h4>${pcard(W,U,'Every page in under a second',5,11,'5/11 done · 2 queued')}${pcard(V,U,'Fast on old phones',3,9,'3/9 done · 1 running · 2 queued')}${pcard(V,M,'The whole trip in one place',6,14,'6/14 done · 1 running · 3 queued')}<h4><span>Held / paused</span><span>1</span></h4>${pcard(W,S,'A shop that sells on every screen',8,24,'8/24 done · 1 running · 3 queued · 1 held','Held since 14:20: usage pause')}</div>`;
+const N=[4,4,10,2,4,6];
+const L=['Needs you','Working','Queued','Held','Not started','Done'];
+const desk=()=>`<div class="desk"><div class="top"><b class="h">braid · attention board</b><span style="color:#64748b">Each braid sits in the lane where it needs you most.</span><span class="sp"></span><span class="badge">Inbox 2</span><span class="badge">Metrics</span>${B('Hold all','pause','io')}</div><div class="proj"><b>Projects</b><span class="mut">2 of 2 shown</span><span class="sp"></span><span class="lk">▸ Show projects</span></div>${ban('all')}<div class="main">${panel()}<div class="lanes">${[needs(),working(),queued(0),heldLane(),notStarted(),done()].map((b,i)=>lane(L[i],N[i],b)).join('')}</div></div></div>`;
+const tabsOf=on=>`<div class="tabs">${L.map((n,i)=>`<div class="${n===on?'on':''}"><b>${N[i]}</b>${n}</div>`).join('')}</div>`;
+const phone=(on,body)=>`<div class="phone"><div class="ph">braid</div>${ban('all',1)}<div class="pick"><i style="background:#4f46e5"></i><i style="background:#0d9488"></i>&nbsp; <b>All projects</b><span class="sp"></span><span class="mut">2 of 2 ▾</span></div><div class="pick last">🧭 4 needs you · 3 working<span class="sp"></span><span class="mut">▾</span></div>${tabsOf(on)}<div class="body"><div class="lane">${body}</div></div></div>`;
+const col=(cap,f,bar,n,body)=>`<div class="col"><div class="cap">${cap}</div><div class="bx deskf"><div class="proj">${f==='all'?'<b>Projects</b><span class="mut">2 of 2 shown</span>':`<b>Projects</b><span class="mut">1 of 2 shown:</span>${pj(W)}`}</div>${ban(f,1)}${bar}${lane('Queued',n,body)}</div></div>`;
+const only=`<div class="fbar"><span class="x">🧭 Only <b>${W}/${S}</b></span>${B('Show all','ret')}</div>`;
+
+const SC={
+'desktop-1-no-filter':()=>`<h1>1 · No filter: two projects, four programmes</h1><p class="intro">Queued, Held and Not started have one foldable heading per project and programme. Needs you and Working stay mixed, most urgent first; Done stays mixed, newest first. On those cards two tags show the project and the programme.</p>${desk()}`,
+'desktop-2-headings-by-filter':()=>`<h1>2 · Queued: the headings follow the filter</h1><p class="intro">The same moment three times. Numbers are the real places in each programme’s line, so they never change with the filter.</p><div class="row">${col('<b>A · No filter.</b> Project and programme in each heading. Lines that can start stand above the held one.','all','',10,queued(0))}${col('<b>B · One project selected.</b> The same headings without the project’s name.','project','',5,qW(0,'project')+qS(0,'project'))}${col('<b>C · One programme selected.</b> No headings; the banner says that it is held.','all',only,3,keep(4)+heldLine(0))}</div>`,
+'phone-1-no-filter':()=>`<h1>Phone 1 · No filter: Queued and Working</h1><p class="intro" style="max-width:780px">Left: the headings; a tap folds or opens one. Right: mixed cards with their project and programme.</p><div class="row">${phone('Queued',queued(1))}${phone('Working',working())}</div>`};
+const show=()=>{const h=location.hash.slice(1),k=Object.keys(SC);document.getElementById('out').innerHTML=(SC[h]?'':`<nav>${k.map(n=>`<a href="#${n}">${n}</a>`).join('')}</nav>`)+(SC[h]?[h]:k).map(n=>`<section class="scene">${SC[n]()}</section>`).join('');};
+onhashchange=show;show();
+</script></body></html>
