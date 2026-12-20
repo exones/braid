@@ -8,14 +8,15 @@ order: 20
 ---
 ## Goal
 
-On the board, desktop and phone, a held programme is one banner with one Release button, the Queued lane shows as cards only the braids that can start, and continuing one braid of a held programme asks how. The docs and the braid-pm skill then describe the whole braid as built.
+On the board, desktop and phone, a held programme is one banner with one Release button, the Queued lane shows as cards only the braids that can start, and continuing one braid of a held programme asks how. With no filter, Queued, Held and Not started are grouped by project and programme. The docs and the braid-pm skill then describe the whole braid as built.
 
-Expected size: about 850 lines in 17 files, tests and docs included.
+Expected size: about 1,050 lines in 18 files, tests and docs included.
 
 ## Start here
 
+- `mockups/` in this folder: the board with no filter, two projects, desktop and phone, and the user's verdict on it in this item's log. Build nothing of the grouping before that verdict is there.
 - The mockups the user approved, in 0180/A's `mockups/`, and the verdicts in 0180/A's log: they decide the look and the words.
-- The braid's `brief.md`, design points 3 to 5 and 7; 0180/A's `report.md` for the card data and actions it added.
+- The braid's `brief.md`, design points 3 to 5, 7 and 8; 0180/A's `report.md` for the card data and actions it added.
 - `web/src/Lanes.tsx` (`QueuedLane`, `LineStub`, `lineStubs`, `withStubs`, `dropInQueued`), `web/src/Hold.tsx`, `web/src/HoldAll.tsx`, `web/src/App.tsx`.
 - `test/board-held-ui.test.ts`, `test/board-line.test.ts`.
 - For the docs, everything the braid changed: `git diff origin/main...HEAD` and 0180/A's `report.md`; `docs/board.md` (Lanes, Queued, "Stubs in Queued", Held, Hold and Go, Hold all, Programmes), `docs/cli.md` (Pauses, `braid queue`), `docs/braids-format.md` (Holds), `docs/decisions.md` (D0086.1, D0162.2, D0162.4, D0170.1, D0171.6).
@@ -24,6 +25,7 @@ Expected size: about 850 lines in 17 files, tests and docs included.
 ## Change
 
 - `web/src/Lanes.tsx`: Queued grouped by programme line, each with its heading (and its hold), numbered from 1; braids held on their own in one line that opens to full titles that can be dragged; the stubs go.
+- `web/src/Lanes.tsx`, `App.tsx`: design point 8, the grouping by project and programme, with one heading component for Queued, Held and Not started; the project and programme on every Needs You and Working card; the headings by filter (none: project and programme; one project: programme only; one programme: no headings).
 - `web/src/Hold.tsx`, `App.tsx`: the banner with Release; the "continue how?" dialog; the marks "stopping for the hold" and "running despite the hold".
 - `web/src/HoldAll.tsx`: Hold all shown as one switch.
 - `src/board/demo.ts` or where the demo's data lives: a held programme, so `braid board --demo` shows it.
@@ -52,6 +54,8 @@ Expected size: about 850 lines in 17 files, tests and docs included.
   Proof: screenshots from `braid board --demo` beside the mockups, in `run/`, with each difference named.
 - [ ] Queued has one heading and one number 1 per line, no stub and no cut title for a held braid, and the held braids can be dragged to a new place
   Proof: web tests with two programmes and braids held on their own; a drop test that checks the order sent, with a held braid moved and with cards moved around it.
+- [ ] With no filter, Queued, Held and Not started have one foldable heading per project and programme, "no programme" included; Needs You and Working stay mixed with the project and programme on each card; Done stays newest first; the headings follow the filter
+  Proof: web tests with two projects of two programmes each, the same programme name in both, for no filter, one project and one programme; a drop onto another programme's group changes nothing; screenshots beside the approved drawing.
 - [ ] The dialog sends "only", "first" or nothing, and adding a braid to a held line doesn't ask
   Proof: web tests of each button's request; none is sent on Cancel.
 - [ ] On a phone every new action is an icon with an accessible label, and keyboard and screen-reader use of the dialog and the opened line works
