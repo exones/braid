@@ -1,0 +1,26 @@
+{
+  "code": "q-xtey",
+  "item": "0180",
+  "kind": "action",
+  "text": "0180 (A programme hold is one switch): run the live check on a scratch project, so PR #630 can be accepted",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0180 (A programme hold is one switch, and Queued shows what can start). Holding a programme is now one line in its plan instead of a hold on every braid, and the board shows it as one banner with one Release button.\nThe final PR into main, #630, is at 74bcb765: reviewed with nothing blocking, CI green on ubuntu and windows, no conflict. braid accept refuses it for one reason: the braid's first Completion box is open, and its proof is the PM's live check.\nWhat to check, with a build of 74bcb765 on a scratch project whose programme has Working, Queued, own-held and Needs You braids: note the lanes and the line; hold the programme; see one commit on the plan branch and no new hold record on a braid; add a braid and see it held; release; compare the lanes and the line with before. Only the braids with their own hold stay held; started braids whose step ended wait first in the line.\nNot checked so far on a real signed-in T3: how the board tells and counts threads (the tests use a fake T3).\nThe answer unblocks the acceptance and the handover of PR #630. The merge into main stays a separate go.",
+  "options": [
+    "Passed, tick the box (recommended if it holds)",
+    "Failed, here is what differs",
+    "Waive the live check"
+  ],
+  "words": "busy kettle",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T00:18:44.923Z",
+      "by": "coordinator"
+    }
+  ]
+}
