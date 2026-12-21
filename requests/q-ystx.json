@@ -1,0 +1,23 @@
+{
+  "code": "q-ystx",
+  "item": "0182",
+  "kind": "review",
+  "text": "review PR #631 at 255146a",
+  "context": "Project: braid, the CLI and board that plan and run work as braids; its own development, under its running programme.\n\nPR #631 finishes 0182 (Old hold records no longer stop running braids), a small fix after 0180 (a programme hold is one switch). A hold tells a braid's agents to stop. After 0180 was installed, hold records written before it were read wrongly: a braid that had been released was held again and its working agents were told to stop, a programme that wasn't held read as held, and its release woke agents that had nothing to go on with.\n\nWhat the PR does:\n- A braid released before 0180, after its programme's hold, stays released and gets no Hold. Releases now carry a mark, so releasing a braid's own hold from here on leaves its programme's hold on it.\n- Old local hold records hold at most the braid they name, and one release clears them. Reading 25 of them took 37 s in an earlier version of this PR and takes about 0.1 s now.\n- A programme's release sends nothing to finished or dropped braids, tells a never started braid's coordinator to start nothing, and tells no braid to go on that another hold still covers.\n\nThe user dropped one part on 2026-12-21 (yellow-otter-y9h0): a safety net for programme holds made before 0180. Accepted consequence: work under such a hold is told to hold, as under any hold, unless the braid was released.\n\nChecked at the head: CI is green on Ubuntu and Windows, the worker's gate passed (1592 tests, 0 failed), and an independent review found nothing blocking. The new tests for the old records fail on the code before the fix. Not checked live: nothing was run against a real store, a real T3 or a running board.\n\nKnown limits: a release made by 0180 itself before this fix has no mark, so it also counts over a programme hold older than 0180. Two small gaps are in the inbox.\n\nMerging lets old hold records stay in place after an upgrade without stopping released braids. The PM runs a live check first; the merge into main is the user's.",
+  "words": "snowy monkey",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3A420cbb98-855f-477f-8926-5819eaf80c1b%3Adelegate-task%3Aa139ec5d-0055-4b64-b898-848bb44fe027",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:631",
+  "pr": 631,
+  "head": "255146ad68b23f5aa1fa535ef30ed32db06bae7c",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T17:18:13.264Z",
+      "by": "coordinator"
+    }
+  ]
+}
