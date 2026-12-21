@@ -227,8 +227,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     const bad = new Set(p.replies?.failed ?? []);
     const coordinator = snapshot?.coordinators?.get(p.braid) ?? snapshot?.idleCoordinators?.get(p.braid);
     const threads: PauseTarget[] = [...(p.targets ?? []).filter((t) => t.kind !== "pm" && !bad.has(t.thread))];
-    // A braid nobody was told of the hold (it kept working) has nothing to be told now.
-    if ((p.untold !== true || p.replies !== undefined) && coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
+    if (coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
       threads.unshift({ thread: coordinator.id, kind: "coordinator", item: p.braid });
     }
     // A limit pause kept under the hold stays: only the threads its own resume reaches are told to wait for it; the others go on.

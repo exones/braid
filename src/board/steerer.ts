@@ -35,7 +35,7 @@ import type { Good } from "./feed.js";
 import { blindReason } from "./limits-view.js";
 import { clock } from "./pause.js";
 import { resumePauses } from "./resume.js";
-import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, pmGoText, pmHoldText, pmsOf, pmSummary, pmUntoldText, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
+import { blindPush, coordinatorPause, escalation, heldLine, HOLD_HEAD, holdTargets, holdText, limitPush, overWindow, pausedLine, goLineText, goText, pmGoText, pmHoldText, pmsOf, pmSummary, targetsOf, weeklyPause, workerPause, type HoldWords, type LimitEvent, type LimitPush, type PmThread } from "./steer.js";
 import { STILL_PUSH_MS, stillPush, stillWorking, stopTargets, tickMcp, type TickMcp } from "./stop.js";
 import { working, type T3Runner } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -696,53 +696,15 @@ ${c.pause.provider ?? ""}`;
       return b !== undefined && !isDone(x.at, b) && t3ok(x);
     };
     const records = holdRecords(seen, repos).filter(open);
-    // A hold the board took over without telling (`untold`) stays quiet; a later Hold all, or new words, is a hold of its own.
-    const takeover = (p: Pause): boolean => p.old === true && p.all === undefined && p.heldAll === undefined;
-    const todo = records.filter((x) => x.pause.replies === undefined && !(takeover(x.pause) && x.pause.untold === true));
+    const todo = records.filter((x) => x.pause.replies === undefined);
     // Signed in but the live threads not known (the list failed): tried at a later refresh, so the stop comes before the text.
     if (todo.length > 0 && mcp.signedIn() && (await mcp.live()) === null) {
       return;
     }
     const pmTexts = new Map<string, { at: Seen; thread: string; programme: string | null; words: HoldWords; held: Held[] }>();
-    // A programme's hold older than 0180 whose braid works and was never told: nothing is sent to it or stopped; its PM is told once.
-    const untold = new Map<string, { root: string; thread: string; programme: string; alone: boolean; words: string; held: Held[] }>();
-    const quiet = new Set<Held>();
-    const mark = (h: Held): void => {
-      patch([h], (q) => ({ ...q, untold: true }));
-    };
-    for (const h of todo) {
-      const p = h.pause;
-      if (!takeover(p) || p.programme === undefined || p.targets !== undefined) {
-        continue;
-      }
-      if (targetsOf(p.braid, null, h.at.good.t3, h.at.project.folder()).every((t) => t.thread === p.thread)) {
-        continue;
-      }
-      quiet.add(h);
-      const pms = pmsOfHold(h.at, p);
-      if (pms.length === 0) {
-        warn(`braid ${p.braid} works under a hold from before the upgrade and no PM thread is known to tell`, `untold ${h.at.project.root} ${p.braid}`);
-        mark(h);
-        continue;
-      }
-      // Without `via`, an old local record holds this braid alone: its programme is not held.
-      const alone = p.via === undefined;
-      for (const pm of pms) {
-        const key = `${h.at.project.root}\n${pm.thread}\n${p.programme}\n${alone}`;
-        const e = untold.get(key) ?? { root: h.at.project.root, thread: pm.thread, programme: p.programme, alone, words: p.words ?? "", held: [] };
-        e.held.push(h);
-        untold.set(key, e);
-      }
-    }
-    for (const e of untold.values()) {
-      // A send that fails leaves them unmarked: tried again at the next refresh.
-      if (await send(e.root, e.thread, pmUntoldText(e.held.map((h) => h.pause.braid).sort(), e.programme, e.words, e.alone))) {
-        e.held.forEach(mark);
-      }
-    }
     // The records whose texts go out now: marked `sending` until all of this refresh's hold sends returned (0086/F).
     const inFlight: Held[] = [];
-    for (const h of todo.filter((x) => !quiet.has(x))) {
+    for (const h of todo) {
       const p = h.pause;
       const root = h.at.project.root;
       const targets = holdTargets(p.braid, h.at.good.t3, h.at.project.folder()).filter((t) => t.thread !== p.thread);

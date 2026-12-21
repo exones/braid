@@ -157,13 +157,6 @@ export interface Pause {
   readonly run?: string;
   /** In memory only: a programme's hold the board tells nobody of: a line the PM wrote by hand, or a plan that can't be read. */
   readonly fromPlan?: true;
-  /** In memory only: a programme's hold from before 0180 (tagged records, or a plan line that names no holder), not held again since. */
-  readonly old?: true;
-  /**
-   * The board took such a hold over while the braid worked and it was never told: no thread was told or stopped, its PM was. It keeps
-   * that hold alone quiet: Hold all, or the programme held again with other words, is told as usual.
-   */
-  readonly untold?: true;
   /** In memory only: a hold kept in `.braid/pauses.json` from before 0162/C, not on the record branch; it stays there until released. */
   readonly local?: true;
 }
@@ -301,7 +294,7 @@ function readDelivery(root: string): Delivery {
 }
 
 /** The fields of a hold record that are public (on the record branch) or the view's own: the rest is the board's delivery state. */
-const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan", "via", "run", "old"]);
+const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan", "via", "run"]);
 
 const deliveryOf = (p: Pause): Partial<Pause> => Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_DELIVERY.has(k))) as Partial<Pause>;
 

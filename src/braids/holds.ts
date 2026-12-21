@@ -179,8 +179,6 @@ export interface SwitchHold {
   readonly run: string;
   /** It is from before 0180: tagged records, or a plan line that names no holder; a release from before 0182 lets its braid run. */
   readonly old: boolean;
-  /** Held again since 0180 with other words or by someone else, over tagged records: what it says is the plan's line. */
-  readonly reheld: boolean;
   /** The braids it holds, before those with a hold of their own and those let run despite it. */
   readonly braids: readonly string[];
 }
@@ -251,13 +249,10 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
   }
   const written = holding?.hold ?? null;
   const old = !line ? first !== undefined : written === null || readHoldLine(written.words).who === null || (first !== undefined && first.at <= written.since);
-  const said = written === null ? null : readHoldLine(written.words);
-  const reheld = first !== undefined && said !== null && said.who !== null && (said.words !== (first.words ?? "") || said.who !== (first.who ?? (first.by === "board" ? "pm" : first.by)));
-  const base = { slug, line, old, reheld, braids: [...new Set([...covers, ...all.map((p) => p.braid)])] };
+  const base = { slug, line, old, braids: [...new Set([...covers, ...all.map((p) => p.braid)])] };
   const since = holding === undefined ? null : (holding.hold?.since ?? now.toISOString());
   if (first !== undefined && (since === null || first.at <= since)) {
-    const own = { words: first.words ?? null, who: first.who ?? (first.by === "board" ? "pm" : first.by), waitsFor: first.waitsFor ?? null };
-    return { ...base, since: first.at, run: first.at, ...(reheld && said !== null && said.who !== null ? { words: said.words, who: said.who, waitsFor: said.waitsFor } : own), thread: first.thread, quiet: false, unknown: null };
+    return { ...base, since: first.at, run: first.at, words: first.words ?? null, who: first.who ?? (first.by === "board" ? "pm" : first.by), waitsFor: first.waitsFor ?? null, thread: first.thread, quiet: false, unknown: null };
   }
   if (since !== null && plan !== null && holding !== undefined) {
     const said = holding.hold === null ? null : readHoldLine(holding.hold.words);
@@ -311,7 +306,7 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
     return read.get(slug) ?? null;
   };
   // A local record of a programme that isn't held is a hold of that braid alone.
-  const lone = records.filter((p) => localTagged(p) && programmeOf(p.programme) === null).map((p): Pause => ({ ...p, old: true }));
+  const lone = records.filter((p) => localTagged(p) && programmeOf(p.programme) === null);
   const out = new Map<string, Pause>([...records.filter(ownHold), ...lone].map((p) => [p.braid, p]));
   const recordOf = new Map(records.map((p) => [p.braid, p]));
   const under = (braid: string): Partial<Pause> => {
@@ -326,12 +321,10 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
       }
       const r = recordOf.get(braid);
       const says = { words: h.words, who: h.who, waitsFor: h.waitsFor, at: h.since };
-      // Held again since 0180, the board tells it as any new hold.
-      const old = h.old && !h.reheld ? { old: true as const } : {};
       if (r !== undefined && holdsIt(r) && r.programme === slug) {
-        out.set(braid, { ...r, ...says, ...old, via: "programme" });
+        out.set(braid, { ...r, ...says, via: "programme" });
       } else if (!runsDespiteHold(facts, braid, h)) {
-        const p: Pause = { ...holdRecord(braid, { words: h.words ?? "", who: h.who, waitsFor: h.waitsFor, thread: h.thread, at: new Date(h.since) }, slug), ...says, via: "programme", run: h.run, ...old, ...(h.quiet ? { fromPlan: true as const } : {}), ...under(braid) };
+        const p: Pause = { ...holdRecord(braid, { words: h.words ?? "", who: h.who, waitsFor: h.waitsFor, thread: h.thread, at: new Date(h.since) }, slug), ...says, via: "programme", run: h.run, ...(h.quiet ? { fromPlan: true as const } : {}), ...under(braid) };
         out.set(braid, { ...p, ...facts.told(p) });
       }
     }

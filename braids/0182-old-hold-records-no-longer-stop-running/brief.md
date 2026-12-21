@@ -9,7 +9,7 @@ delivery: epic
 
 ## Goal
 
-After 0180 (a programme hold is one switch), hold records written before it are read wrongly. After this story an upgrade stops no running braid, holds no programme that isn't held, and a programme's release wakes only the threads that have something to go on with.
+After 0180 (a programme hold is one switch), hold records written before it are read wrongly. After this story a released braid stays released, old records hold no programme that isn't held, and a programme's release wakes only the threads that have something to go on with.
 
 Expected size: `src/braids/holdrecord.ts`, `src/braids/holds.ts`, `src/board/steerer.ts`, `src/board/steer.ts`, `src/board/holding.ts` or `src/board/switch.ts`, and their tests; one PR, a day or less.
 
@@ -23,12 +23,12 @@ Expected size: `src/braids/holdrecord.ts`, `src/braids/holds.ts`, `src/board/ste
 
 - A braid's release later than its programme's hold counts as let run, whether the released record was tagged or not, when both come from before 0180. Since 0180, releasing a braid's own hold must still leave its programme's hold on it: tell the two apart, for example with a mark that new releases write and older readers ignore.
 - A local record in `.braid/pauses.json` tagged with a programme holds at most the braid it names. It never makes a hold over braids it doesn't name, and it holds nothing when its programme's plan is running, has no hold line, and the record is older than the braid's later work or the plan's last release; if that can't be told from what is stored, it holds only the braid it names. Its release still clears it.
-- The board sends no Hold and stops no thread for a programme hold older than 0180 that it takes over on upgrade, when that braid's thread is working and was never told of it. It names those braids to the PM once instead, with `braid release <n> --only` as the way to let one run. Holds made since 0180 behave as today.
 - A programme's release sends no go text for a braid that is Done or Dropped. A braid that was never started gets a text that says the hold is released and to start nothing until its PM's or the user's Start.
 
 ## Already decided
 
 - The user asked for this fix now (2026-12-21), in the fast lane, during the programme's full stop.
+- The user dropped the safety net for holds from before 0180 on 2026-12-21 (yellow-otter-y9h0), because only those holds need it. Accepted: work under a programme hold from before 0180 is told to hold, as under any hold, unless the braid was released.
 - No change to the plan format or to a skill file. If one seems needed, stop and tell the PM.
 
 ## Out of scope
@@ -37,7 +37,7 @@ Expected size: `src/braids/holdrecord.ts`, `src/braids/holds.ts`, `src/board/ste
 
 ## Plan
 
-Mark new releases (`leaves`), keep local tagged records to the braid they name, flag programme holds older than 0180, quiet the board's hold step for working untold braids, and filter the release's go texts.
+Mark new releases (`leaves`), keep local tagged records to the braid they name, flag programme holds older than 0180 for the release rule, and filter the release's go texts.
 
 ## Completion
 
@@ -45,8 +45,6 @@ Mark new releases (`leaves`), keep local tagged records to the braid they name, 
   Proof: tests with records of exactly the shape above, failing on the base commit and passing on the head.
 - [x] Fault 2: old local records hold no braid they don't name, and one release still clears them
   Proof: a test with a `.braid/pauses.json` of that shape, an empty `hold:` line and a braid added later; fails on the base, passes on the head.
-- [x] An upgrade stops no working thread, and the PM is told once which braids are concerned
-  Proof: a board test with a working worker under a hold from before 0180; a second refresh sends nothing.
 - [x] A release tells no Done or Dropped braid's thread, and tells a never started braid to start nothing
   Proof: a test of the texts sent on a release over a Working, a Planned and a Done braid.
 - [x] The behaviour of holds made since 0180 is unchanged

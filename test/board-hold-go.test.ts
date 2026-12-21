@@ -14,15 +14,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer }: any = await load("../dist/board/steerer.js");
+const { writeBranch }: any = await load("../dist/braids/gitbranch.js");
+const { REQUESTS }: any = await load("../dist/braids/requests.js");
+const { tagHold }: any = await load("./support/tagged-holds.ts");
 const { loadPauses, setPause }: any = await load("../dist/braids/pauses.js");
-const { holdBraid, goBraid, holdsAt, holdAll }: any = await load("../dist/braids/holds.js");
+const { holdBraid, goBraid, holdsAt }: any = await load("../dist/braids/holds.js");
 const { holdTargets, holdText, pmHoldText, goText, pmGoText }: any = await load("../dist/board/steer.js");
 const { holdingOf, holdingSum, holdOnCard, pauseView }: any = await load("../dist/board/pause.js");
 const { holdAction, goAction, limitReaches }: any = await load("../dist/board/holding.js");
 const { readPlans }: any = await load("../dist/board/plans.js");
-const { holdProgramme }: any = await load("../dist/board/switch.js");
-const { resumeHoldCommand, releaseCommand }: any = await load("../dist/commands/pauses.js");
-const { tagHold }: any = await load("./support/tagged-holds.ts");
+const { resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-hold-go-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -598,83 +599,12 @@ test("Go between a hold send's two tries: the second try's hold is followed by t
   assert.ok(rev.includes("Ho"), "the second try delivered the hold");
   assert.equal(rev.at(-1), "Go", "and the go text came after it");
 });
-test("0182: an upgrade stops no working thread of a hold from before 0180; the PM is told once which braids it concerns, and the hold still goes to an idle one", async () => {
+test("0182: a braid released before 0180, later than its programme's hold, gets no Hold from the board", async () => {
   const x = setup();
-  tagHold(x.root, "p", ["0061", "0062"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: NOW });
+  // 0061's hold file as an older braid wrote it: its own hold before the programme's (tagged records), its release after, unmarked.
+  const events = [[-180, "not yet"], [-60, null]].map(([min, words]) => ({ at: iso(min as number), hold: words === null ? null : { words, by: "coordinator", who: "user", thread: "", at: iso(min as number) } }));
+  writeBranch(x.root, REQUESTS, () => ({ files: new Map([["holds/0061.json", `${JSON.stringify({ braid: "0061", events })}\n`]]), message: "old hold" }));
+  tagHold(x.root, "p", ["0062"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: later(-120) });
   await x.tick();
-  assert.deepEqual(x.t3.sends.map((s) => s.thread).sort(), [CO2, PM].sort(), "0061 works: no Hold to its threads; 0062 idles: held as today");
-  const told = x.t3.sends.find((s) => s.thread === PM)?.input ?? "";
-  assert.match(told, /0061 is working and was never told of it.*braid release <n> --only/s);
-  assert.doesNotMatch(told, /0062 is working/);
-  await x.tick(later(1));
-  await x.tick(later(11));
-  assert.equal(x.t3.sends.length, 2, "nothing twice");
-});
-
-const NEW = { words: "stop everything", who: "user", waitsFor: null, thread: "", at: later(2) };
-for (const [what, again] of [
-  ["Hold all", (root: string) => holdAll(root, ["0061", "0062"], NEW)],
-  ["the programme held again with new words", (root: string) => holdProgramme(root, "p", NEW, { gh: noGh })],
-] as const) {
-  test(`0182: ${what} reaches the working threads of a braid the board had left untold`, async () => {
-    const x = setup();
-    tagHold(x.root, "p", ["0061"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: NOW });
-    await x.tick();
-    const to = () => x.t3.sends.map((s) => s.thread);
-    assert.ok(!to().includes(CO) && !to().includes(WORK), "left alone by the hold from before the upgrade");
-    again(x.root);
-    await x.tick(later(3));
-    for (const thread of [CO, WORK, REV]) {
-      assert.ok(to().includes(thread), `${thread} told`);
-      // Hold all joins the hold that is there, whose words the text quotes; new words are told as they are.
-      assert.match(x.t3.sends.find((s) => s.thread === thread)?.input ?? "", what === "Hold all" ? /^Hold from .*braid 0061 is held/ : /stop everything/);
-    }
-  });
-}
-
-test("0182: an old local record of a programme that isn't held stops nothing and says so to the PM, with a command that works", async () => {
-  const x = setup();
-  mkdirSync(join(x.root, ".braid"), { recursive: true });
-  writeFileSync(join(x.root, ".braid", "pauses.json"), JSON.stringify([{ braid: "0061", reason: "hold", words: "stop", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: PM, by: "pm", who: "pm", programme: "p", at: iso(-60) }]));
-  await x.tick();
-  await x.tick(later(1));
-  assert.deepEqual(x.t3.sends.map((s) => s.thread), [PM], "once, and nothing to the braid's threads");
-  const told = x.t3.sends[0]?.input ?? "";
-  assert.match(told, /programme pm\/p is not held by them.*To let one run: braid release <n>\.$/s);
-  assert.doesNotMatch(told, /reads held|--only/);
-  assert.match(await releaseCommand(x.root, ["61"], { t3: x.t3.run, now: later(2) }), /^0061 resumed: cleared /);
-  assert.deepEqual(await heldNow(x.root), []);
-});
-
-/** Programme p held from before the upgrade, 30 minutes on: 0061 works and was left untold, 0062 idled and was told. */
-async function untoldSetup() {
-  const x = setup();
-  tagHold(x.root, "p", ["0061", "0062"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: NOW });
-  await x.tick();
-  await x.tick(later(30));
-  const records = async (): Promise<any[]> => {
-    const holds = holdsAt(x.root, await readPlans(x.root), [], later(30));
-    return ["0061", "0062"].map((n) => holds.get(n));
-  };
-  return { ...x, records };
-}
-
-// The page's box draws nothing for a hold the board sends nothing for (`fromPlan`); `sent: null` alone reads "not sent yet".
-test("0182: the card of a braid left untold shows no Holding box", async () => {
-  const [quiet] = await (await untoldSetup()).records();
-  assert.equal(pauseView(quiet, later(30)).hold.holding.fromPlan, true);
-});
-
-test("0182: a braid left untold doesn't hide the programme card's progress of the braids that were told", async () => {
-  const sum = holdingSum((await (await untoldSetup()).records()).map(holdingOf));
-  assert.deepEqual([sum.fromPlan, sum.sent === null, sum.still.map((t: any) => t.thread)], [false, false, [CO2]]);
-});
-
-test("0182: a later Hold all shows a braid left untold in the box as usual", async () => {
-  const x = await untoldSetup();
-  holdAll(x.root, ["0061", "0062"], { words: "stop everything", who: "user", waitsFor: null, thread: "", at: later(31) });
-  assert.equal(holdingOf((await x.records())[0]).fromPlan, false, "not sent yet: true now, the board tells it at the next refresh");
-  await x.tick(later(32));
-  const holding = pauseView((await x.records())[0], later(32)).hold.holding;
-  assert.deepEqual([holding.fromPlan, holding.sent !== null, holding.still.map((t: any) => t.thread).sort()], [false, true, [CO, REV, WORK].sort()]);
+  assert.deepEqual(x.t3.sends.map((s) => s.thread), [CO2], "0062 is told; nothing to 0061's working threads");
 });
