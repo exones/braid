@@ -1,0 +1,11 @@
+{
+  "id": "0184",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-21T23:35:30.807Z",
+      "thread": "mcp:launch:9d47a3b0b9512b4a793d4e1ea4e1a4dec67dc7ed474c3e8aa548f66860198319",
+      "branch": "braid/0184-the-board-tidies-t3-threads-by-itself"
+    }
+  ]
+}
