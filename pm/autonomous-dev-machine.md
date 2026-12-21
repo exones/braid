@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183 (A calmer Questions panel): the user approves the plan, then mockups; nothing else starts until queued"
+next: "0183 (A calmer Questions panel): its planning PR merges, then the mockups for the user; nothing else starts until queued"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -994,3 +994,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: 0182 (Old hold records no longer stop running braids) merged on the user's word (snowy-monkey-ystx A) as 202ee729 and installed on both machines. No skill text changed. The install here first waited about 4 minutes for the board's own `trace collect` (tcb5).
 - 2026-12-21: tall-acorn-yebg answered by the user: A with remarks: P82 (A calmer Questions panel) planned and queued, an exception to the full stop. Snoozed ones collapsed but openable; all four parts ok; the user expects each request to say its programme, braid or strand. Checked: a request stores one item, and a PM's request stores only the programme; the braid is at most named in its text.
 - 2026-12-21: P82 is 0183 (A calmer Questions panel), three strands: A mockups, B the panel on the left with only active questions, C snooze, docs and one braid-pm paragraph. Plan request proud-panda-2unz forwarded to the user, whose design it is, with A recommended. 0096 (Question groups) should start after it.
+- 2026-12-21: proud-panda-2unz answered by the user: A, 0183's plan approved as recommended: a held programme's own questions fold too, and a braid waiting on a snoozed question frees its slot.
