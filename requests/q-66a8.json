@@ -1,0 +1,26 @@
+{
+  "code": "q-66a8",
+  "item": "0183/A",
+  "kind": "decision",
+  "text": "0183/A Mockups of the calmer Questions panel: approve the design, with 4 width choices",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0183 (A calmer Questions panel), strand 0183/A (Mockups). Here is the design of the calmer Questions panel, on invented test data, for your review before any code is written. Nothing is built yet.\n\n**The page** is mockups.html on branch braid/0183/A-mockups-a-calmer-questions-panel, with screenshots of its 8 frames in light and dark:\n1. The whole board at 1920 px: programmes, then questions, then lanes.\n2. The board at 1400 and 1280 px, with a table of measured widths.\n3. Dragging the panel's edge, also with the keys. It was tried in a browser: drag, arrows, Home and End, back to the first width, and the width kept after a reload.\n4. Not active, Snoozed and Decided, folded at the bottom and opened.\n5. The snooze menu for a question, a programme, a T3 approval and a merge request.\n6. The badges, and PM questions about a braid, a strand, a plan row and the programme alone.\n7. Cards around the panel: a snoozed question's card, a snoozed programme, a question back from its snooze.\n8. The phone's snooze button, its sheet and the folded groups.\n\n**The widths it proposes.** The panel is 480 px at first, 360 at its smallest, and up to 720 px if the lanes still fit. Each lane keeps at least 160 px. Both side panels stay open from a 1602 px window; below that, opening one folds the other. At 1280 px the lanes scroll sideways.\n\nI checked the page against the approved plan; one correction round fixed false badges, counts and lane names.\n\n**Approving** lets 0183/A's PR open (mockups only). Then 0183/B builds the panel to this design.",
+  "options": [
+    "Approve, all recommended",
+    "Approve with other choices",
+    "Change the design"
+  ],
+  "words": "salty blanket",
+  "by": "coordinator",
+  "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T21:29:07.283Z",
+      "by": "coordinator"
+    }
+  ]
+}
