@@ -12,7 +12,7 @@ Revised after the coordinator's review: no false "stops programme" (rule 10), co
 - **Widths:** programmes 320 px (rail 56), both read from `web/src/App.tsx`. Questions panel: smallest 360, first 480, largest 720, and never more than leaves the lanes their minimum. Lane minimum 160 px, folded lane 48 px, gap 10 px.
 - **Both side panels together** from 320 + 360 + 922 = **1602 px**, about where the old 1600 px rule was; below that opening one folds the other, as today. At 1400 the first width is cut to 422 px (Programmes a rail). At 1280 the lanes can't have 160 px each beside even the smallest panel (56 + 360 + 922 = 1338), so they scroll sideways; folding Held fits them. At 1920 the largest is 678 px (720 from a 1962 px window).
 - **Edge:** a hairline at rest; under the pointer it thickens, shows a grip and the tooltip with the keys; dragged it is solid with the width beside it. A `separator` with a value: Tab to it, ←/→ 16 px, Shift 64 px, Home smallest, End largest, **double-click or Enter back to 480**. The width is kept in local storage.
-- **Rows:** below 520 px of panel width a row takes two lines (code, kind, badge, age, snooze icon; then the question, two lines at most). The brief's "about 440" gave only 27 characters at the first width (480), so the page uses 520.
+- **Rows:** below 520 px of panel width a row takes two lines (code, kind, badge, age, snooze icon; then the question, two lines at most). The brief's "about 440" gave only 27 characters at the first width (480), so the page uses 520 (approved).
 - **Folded groups** at the bottom: Not active, Snoozed, Decided, each with its count. Not active rows say why (held by you or by its programme, queued at a place, not started); Snoozed rows say until when and have "Bring back"; a snoozed programme is one line with its questions below it.
 - **Snooze menu:** Tomorrow, In 3 days, Next week, Pick a date, each with its day at 09:00 (fixed sample date Mon 21 Dec 2026). The T3 approval says the agent keeps waiting and gets no message; the merge request says the PR stays open and nothing is merged (its asker is told, like any other).
 - **Badges** only when true. working-product's own question shows none while three of its braids run; "stops programme" appears only in frame 6's docs-refresh example, where nothing runs.
@@ -42,14 +42,16 @@ Revised after the coordinator's review: no false "stops programme" (rule 10), co
 | 18 a held programme's PM question in Not active | 4 (docs-refresh) |
 | 19 a braid waiting on a snoozed question takes no slot | 7 |
 
-## Open questions for the user
+## Decided by the user
 
-1. **Two-line rows below what width?** Recommended **A: 520 px**: at the first width (480) every row takes two lines, so a question shows in full (about 70 characters per line). B: keep 440 px: rows at 480 stay on one line and show only about 27 characters of the question.
-2. **First panel width.** Recommended **A: 480**. B: 560 (then at 1920 with Programmes open the lanes keep 160 px, but at 1400 the panel is cut to 422 px anyway).
-3. **Lane minimum.** Recommended **A: 160 px**; a card's name wraps to two lines at that width. B: 180 px, calmer cards, but both side panels then stay open only from 1702 px.
-4. **Back to the first width.** Recommended **A: double-click, or Enter on the edge**. B: also a "reset" button in the panel header.
+The user approved the design (request salty-blanket-66a8, 2026-12-21 23:30Z: "A. Approve, all recommended"). **0183/B builds from these values:**
 
-(The earlier question about where Decided sits is dropped: it is folded at the bottom today.)
+1. **Rows take two lines below 520 px of panel width.** Not chosen: keep 440 px (rows at 480 would show only about 27 characters).
+2. **The panel's first width is 480 px.** Not chosen: 560 px.
+3. **A lane's minimum width is 160 px.** Not chosen: 180 px (both side panels would then stay open only from 1702 px).
+4. **The first width comes back on a double-click or Enter on the edge; no reset button in the header.** Not chosen: an extra reset button.
+
+The rest of the design (smallest 360 and largest 720 px, programmes 320 px or a 56 px rail, both side panels open from 1602 px, Decided folded last) was approved as shown.
 
 ## Verified
 
@@ -96,7 +98,7 @@ Revised after the coordinator's review: no false "stops programme" (rule 10), co
 
 - The width check can fail: with the brief's 440 px breakpoint the first-width row showed "Should the export ship bef…", 27 characters on one line (seen in an earlier screenshot of this page), the reason for question 1.
 - Lane names, order and default-open lanes: `LANES_ORDER`, `SHORT_LABEL`, `OPEN_LANES` in `web/src/App.tsx` (read); `useOpenLanes` lets a lane's remembered choice win, so a user may have others folded.
-- `braid check`: `braids OK: 174 braids, 324 strands` (two warnings about other items, not this one).
+- `braid check`: `braids OK: 174 braids, 324 strands` (two warnings about other items, not this one); `braid check --changed origin/braid/0183-a-calmer-questions-panel`: the same line, no error.
 
 ## Assumed or not checked
 
@@ -114,4 +116,4 @@ no impact outside its own code (a page and screenshots under `braids/`).
 
 For later items: B builds the edge as a `separator` with the keys above and reads `OPEN_LANES` for the minimum. C builds the snooze menu text from frame 5.
 
-Needs the user: the design above, and the four open questions.
+Needs the user: none (the design and the four width choices are approved, above).

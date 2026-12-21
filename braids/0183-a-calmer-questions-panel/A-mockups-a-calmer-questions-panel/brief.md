@@ -50,15 +50,15 @@ Expected size: one self-contained HTML file of about 700 lines, plus `report.md`
 
 ## Completion
 
-- [ ] `mockups.html` shows frames 1 to 8, light and dark, and every rule 1 to 19 of the parent that can be seen is in a frame
+- [x] `mockups.html` shows frames 1 to 8, light and dark, and every rule 1 to 19 of the parent that can be seen is in a frame
   Proof: report.md lists each rule with its frame, or says why it can't be seen; screenshots of each frame in this folder.
-- [ ] The rows stay readable at the smallest panel width, and the lanes at their minimum
+- [x] The rows stay readable at the smallest panel width, and the lanes at their minimum
   Proof: report.md gives the widths measured in the page at 1280, 1400 and 1920 px; a row whose question shows fewer than about 25 characters fails.
-- [ ] The user has approved the design
+- [x] The user has approved the design
   Proof: the approval in the user's words, in this strand's log.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md says none: only files under `braids/` change.
-- [ ] `braid check` passes (the PR changes only `braids/`, so the full gate isn't needed)
+- [x] `braid check` passes (the PR changes only `braids/`, so the full gate isn't needed)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
