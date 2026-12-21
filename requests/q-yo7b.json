@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-21T00:38:55.774Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-21T00:39:28.714Z",
+      "by": "pm",
+      "text": "live check passed at 74bcb765, with a Needs You braid in it; since then only the braid's own notes changed · it changes the braid-pm skill, so the merge is yours · merge PR #630 at a19f6ebb"
     }
   ]
 }
