@@ -24,6 +24,25 @@
       "at": "2026-12-21T17:35:06.019Z",
       "by": "pm",
       "text": "live check passed on test projects · merge PR #631 at 255146a: the three faults are reproduced on main and gone here, new holds work as before; T3 was a stub, no real thread was stopped; small wording gaps noted as ideas, none blocking"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T19:55:51.172Z",
+      "by": "user",
+      "text": "A: merge it. The user asks: merge #631 at 255146ad68b23f5aa1fa535ef30ed32db06bae7c. The sprinter merges it."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T19:55:51.173Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T19:55:51.173Z",
+      "by": "board",
+      "text": "answer sent to the PM or coordinator thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
