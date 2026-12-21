@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-21T23:42:45.524Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T23:44:04.590Z",
+      "by": "user",
+      "text": "A: fast-lane fix now"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T23:44:04.592Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
