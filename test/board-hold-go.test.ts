@@ -645,3 +645,36 @@ test("0182: an old local record of a programme that isn't held stops nothing and
   assert.match(await releaseCommand(x.root, ["61"], { t3: x.t3.run, now: later(2) }), /^0061 resumed: cleared /);
   assert.deepEqual(await heldNow(x.root), []);
 });
+
+/** Programme p held from before the upgrade, 30 minutes on: 0061 works and was left untold, 0062 idled and was told. */
+async function untoldSetup() {
+  const x = setup();
+  tagHold(x.root, "p", ["0061", "0062"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: NOW });
+  await x.tick();
+  await x.tick(later(30));
+  const records = async (): Promise<any[]> => {
+    const holds = holdsAt(x.root, await readPlans(x.root), [], later(30));
+    return ["0061", "0062"].map((n) => holds.get(n));
+  };
+  return { ...x, records };
+}
+
+// The page's box draws nothing for a hold the board sends nothing for (`fromPlan`); `sent: null` alone reads "not sent yet".
+test("0182: the card of a braid left untold shows no Holding box", async () => {
+  const [quiet] = await (await untoldSetup()).records();
+  assert.equal(pauseView(quiet, later(30)).hold.holding.fromPlan, true);
+});
+
+test("0182: a braid left untold doesn't hide the programme card's progress of the braids that were told", async () => {
+  const sum = holdingSum((await (await untoldSetup()).records()).map(holdingOf));
+  assert.deepEqual([sum.fromPlan, sum.sent === null, sum.still.map((t: any) => t.thread)], [false, false, [CO2]]);
+});
+
+test("0182: a later Hold all shows a braid left untold in the box as usual", async () => {
+  const x = await untoldSetup();
+  holdAll(x.root, ["0061", "0062"], { words: "stop everything", who: "user", waitsFor: null, thread: "", at: later(31) });
+  assert.equal(holdingOf((await x.records())[0]).fromPlan, false, "not sent yet: true now, the board tells it at the next refresh");
+  await x.tick(later(32));
+  const holding = pauseView((await x.records())[0], later(32)).hold.holding;
+  assert.deepEqual([holding.fromPlan, holding.sent !== null, holding.still.map((t: any) => t.thread).sort()], [false, true, [CO, REV, WORK].sort()]);
+});

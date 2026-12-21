@@ -11,7 +11,7 @@ import { LANE_LABEL, ageText, cardMarks, leadOf, splitId, strandMarks, t3codeUrl
 import { closeMode, hashFor, metricsRoute, openMode, parseHash, programmeHash, pushedAfter, type Route } from "../../src/board/route.ts";
 import { filterSearch, parseFilter, parseProgramme, programmeSearch, resolveProject, toggleProject } from "../../src/board/filter.ts";
 import { DONE_PAGE, doneNewestFirst, stillAsks, type WaitsView } from "../../src/board/model.ts";
-import { askWho, clock as clockAt, holdOnCard, pauseBox, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
+import { askWho, clock as clockAt, holdOnCard, pauseBox, quietHold, resumeMode, resumeOnCard, usage, type PauseView } from "../../src/board/pause.ts";
 import { asksHow, ContinueButton, GoButton, GoSentLine, goSentOf, HoldButton, HoldingBox, LinesContext, ProgrammeBanners, SwitchMarks } from "./Hold.tsx";
 import { GroupContext, GroupHeading, groupsOf, headsOf, needsYouOrder, useFolded, workingOrder, type GroupScope } from "./Groups.tsx";
 import { HoldAllBanner, HoldAllButton } from "./HoldAll.tsx";
@@ -955,7 +955,7 @@ function BraidHoldGo({ braid }: { braid: TaggedCard }) {
     ["Reason", hold.words === null ? "the plan says held" : `“${hold.words}”`],
     ...(hold.waitsFor === null ? [] : [["Waits for", hold.waitsFor] as [string, ReactNode]]),
     ...(record.programme === undefined ? [] : [["Programme", `held with ${record.programme}: this Go releases ${braid.id} only`] as [string, ReactNode]]),
-    ["Sends to", record.heldAll !== undefined ? "nobody: Hold all still holds the braid" : `the coordinator${told > 0 ? ` and ${told} thread${told === 1 ? "" : "s"}` : ""}${hold.holding.pm || braid.programme !== null ? ", and the PM" : ""}: a go text`],
+    ["Sends to", record.heldAll !== undefined ? "nobody: Hold all still holds the braid" : quietHold(record) ? "the PM: a go text; this braid's threads were never told of the hold" : `the coordinator${told > 0 ? ` and ${told} thread${told === 1 ? "" : "s"}` : ""}${hold.holding.pm || braid.programme !== null ? ", and the PM" : ""}: a go text`],
     ["Then", record.heldAll !== undefined ? "this hold is cleared; Hold all still holds the braid, and no go text is sent" : `the hold record is cleared and the card returns to its lane${hold.holding.limit === null ? "" : `; the pause for ${hold.holding.limit} stays until its own resume`}`],
   ];
   return (

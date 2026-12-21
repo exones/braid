@@ -114,11 +114,17 @@ export interface Holding {
   readonly pm: boolean;
   /** The provider of a limit pause kept under the hold, which stays after Go; null for none. */
   readonly limit: string | null;
-  /** A hold read only from an older plan: there is no record, so the board sends nothing for it. */
+  /** The board sends nothing for this hold: read only from an older plan, or taken over on upgrade and left quiet (`quietHold`). */
   readonly fromPlan: boolean;
 }
 
 const threadOf = (t: PauseTarget): HoldingThread => ({ item: t.item, kind: t.kind, thread: t.thread, link: t.link ?? null });
+
+/**
+ * A hold from before the upgrade that the board took over while the braid worked (0182): no thread was told and none will be. Hold all,
+ * or the programme held again with other words, ends that.
+ */
+export const quietHold = (p: Pause): boolean => p.untold === true && p.old === true && p.replies === undefined && p.all === undefined && p.heldAll === undefined;
 
 /** A hold's holding progress, from its record: the targets the board told, its count, and the sends that failed. */
 export function holdingOf(p: Pause): Holding {
@@ -136,7 +142,7 @@ export function holdingOf(p: Pause): Holding {
     untold: targets.filter((t) => failed.has(t.thread)).map(threadOf),
     pm: targets.some((t) => t.kind === "pm" && !failed.has(t.thread)),
     limit: p.limit?.provider ?? null,
-    fromPlan: p.fromPlan === true,
+    fromPlan: p.fromPlan === true || quietHold(p),
   };
 }
 
