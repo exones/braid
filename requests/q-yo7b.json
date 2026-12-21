@@ -1,0 +1,23 @@
+{
+  "code": "q-yo7b",
+  "item": "0180",
+  "kind": "review",
+  "text": "review PR #630 at a19f6eb",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0180 (A programme hold is one switch, and Queued shows what can start), its final PR into main, #630.\nWhy it exists: one hold on a programme used to leave dozens of separately held braids, and nobody could tell which to release. Now a programme's hold is one line in its plan, released with one button. Queued shows as cards only the braids that can start, grouped by programme, and continuing one braid of a held programme asks how.\nChecked: both strands and this PR were reviewed with nothing blocking; CI is green on ubuntu and windows at this head; the PM's live check passed on scratch projects. Not checked live: the thread messages with T3 signed in, and the counts of Held replies, PRs and checks. The live check's answer doesn't name a Needs You braid, which the box's proof lists; the tests cover the lanes.\nTo know before merging: the braid-pm skill changes with this PR. A machine still on an older braid starts held braids with braid start, and reads a braid added after a Hold all, or a diverged plan, as free, so update every machine before holding with the new version. Seven small faults from the live check are in the inbox.\nThe merge finishes braid 0180. Running PMs and coordinators then need the news of the skill change.",
+  "words": "gentle castle",
+  "by": "coordinator",
+  "thread": "mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:630",
+  "pr": 630,
+  "head": "a19f6ebb5573017e4993fe1f39fcba1f4fcb3cd1",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T00:38:55.774Z",
+      "by": "coordinator"
+    }
+  ]
+}
