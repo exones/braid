@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183/A mockups run, then the user reviews them; nothing else starts until queued"
+next: "0183/A mockups wait for the user (salty-blanket-66a8); then 0183/B; brave-tractor-5pyl open"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -995,3 +995,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: P82 is 0183 (A calmer Questions panel), three strands: A mockups, B the panel on the left with only active questions, C snooze, docs and one braid-pm paragraph. Plan request proud-panda-2unz forwarded to the user, whose design it is, with A recommended. 0096 (Question groups) should start after it.
 - 2026-12-21: proud-panda-2unz answered by the user: A, 0183's plan approved as recommended: a held programme's own questions fold too, and a braid waiting on a snoozed question frees its slot.
 - 2026-12-21: proud-wagon-nol4 answered by the user: B: the PM settled the 26 T3 threads of finished braids (10 here, 16 in another project); 0088 (braid tidies up after itself in T3) stays paused, its strand C would do this by itself.
+- 2026-12-21: the user: snoozing planned braids' threads is a good idea. Checked on a throwaway thread that a message wakes a snoozed thread; the PM snoozed 13 planned coordinators (4 here, 9 in another project, pinned ones left). Asked brave-tractor-5pyl: a small code-only braid in which the board settles finished braids' threads and snoozes planned ones. 0183/A mockups forwarded as salty-blanket-66a8, A recommended.
