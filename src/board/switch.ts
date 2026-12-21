@@ -5,7 +5,7 @@
 // and a second try finishes it. "Only" writes the braid's release first and takes it out of the line after.
 import { loadKnownBraids } from "../braids/branches.js";
 import type { Braid } from "../braids/store.js";
-import { statusWord } from "../braids/brief.js";
+import { finished, statusWord } from "../braids/brief.js";
 import { checkHoldText, clearTagged, factsIn, heldItself, holdLine, holdsAt, holdsOf, letRun, markEnded, copiesOf, NO_TIME, openBraids, programmeHold, stillHeld, switchOver, type HoldInput, type SwitchHold } from "../braids/holds.js";
 import { readablePauses, type Pause } from "../braids/pauses.js";
 import { entryId, type Plan, type QueueEntry } from "../braids/plan.js";
@@ -84,7 +84,8 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
   const holds = holdsOf(records, [read], h.at, facts);
   const itself = (b: string): boolean => {
     const p = holds.get(b) ?? records.find((x) => x.braid === b);
-    return p !== undefined && heldItself(p);
+    // A local record of this programme is part of its hold, not a hold of the braid's own.
+    return p !== undefined && heldItself(p) && !(p.local === true && p.programme === slug);
   };
   const started = held === null && planRuns(read.plan) ? startedOf(root, open.filter((b) => !itself(b)), o.gh ?? runGh) : [];
   let placed: string[] = [];
@@ -112,7 +113,8 @@ export function holdProgramme(root: string, slug: string, h: HoldInput, o: { rea
 }
 
 export interface ReleasedProgramme {
-  readonly hold: SwitchHold;
+  /** Null when the programme wasn't held and only old local records of it were cleared. */
+  readonly hold: SwitchHold | null;
   /** The braids that are free now, each as it was held: with whom the board told. */
   readonly gone: readonly Pause[];
   /** The braids another hold still holds (Hold all). */
@@ -137,7 +139,9 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
   const facts = factsIn(root, open);
   const hold = programmeHold(slug, records, plans, facts, now);
   if (hold === null) {
-    return null;
+    // Local records of it (from before 0162/C) hold at most their own braids; this release still clears them.
+    const mine = [...holdsOf(records, plans, now, facts).values()].filter((p) => p.local === true && p.programme === slug);
+    return clearTagged(root, slug).length === 0 ? null : { hold: null, gone: mine, stays: [], line: [], pm: read?.plan?.thread ?? null };
   }
   const holds = holdsOf(records, plans, now, facts);
   const before = [...holds.values()].filter((p) => p.via === "programme" && p.programme === slug);
@@ -199,6 +203,22 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
     }),
     pm: read?.plan?.thread ?? null,
   };
+}
+
+/** Where these braids stand for a go text: `done` (Done or Dropped), or `unstarted` (never started). Others, and unread ones, are absent. */
+export function idleBraids(root: string, numbers: readonly string[], gh: GhRunner = runGh): ReadonlyMap<string, "done" | "unstarted"> {
+  const word = (s: Braid["brief"]["status"]): string => statusWord(s) ?? s;
+  try {
+    return new Map(
+      live(root, loadKnownBraids(root).filter((b) => numbers.includes(b.number)), gh).flatMap((b): [string, "done" | "unstarted"][] => {
+        const is = word(b.brief.status);
+        const unstarted = (is === "Planned" || is === "Outline") && !b.strands.some((s) => ["Done", "Working"].includes(word(s.brief.status)));
+        return finished(b.brief.status) ? [[b.number, "done"]] : unstarted ? [[b.number, "unstarted"]] : [];
+      }),
+    );
+  } catch {
+    return new Map();
+  }
 }
 
 /** What holds a braid besides a hold of its own: its programme, Hold all (since when), or both; null when neither does. */

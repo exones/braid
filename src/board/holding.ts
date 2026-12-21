@@ -9,14 +9,14 @@ import { finished } from "../braids/brief.js";
 import { livePm } from "./programme.js";
 import { UsageError } from "../commands/usage-error.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsOf, openBraids, stillHeld, type HoldInput } from "../braids/holds.js";
-import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "./switch.js";
+import { askWhich, holdProgramme, idleBraids, letOnly, releaseProgramme, switchesOver } from "./switch.js";
 import { knownPauses, reasonOf, type Pause, type PauseTarget } from "../braids/pauses.js";
 import { holderOf } from "./pause.js";
 import { deliver } from "./deliver.js";
 import type { BoardData } from "./model.js";
 import { markDone } from "../braids/sprinters.js";
 import { readPlans, readPlansSync, type PlanRead } from "./plans.js";
-import { backlogText, GO_HEAD, goLineText, goText, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
+import { backlogText, GO_HEAD, goLineText, goText, goUnstartedText, pmBacklogText, pmGoText, pmsOf, type PmThread } from "./steer.js";
 import { placeForGo, type GoPlace } from "../commands/queue.js";
 import type { GhRunner } from "./github.js";
 import { openRequest } from "../braids/requests.js";
@@ -190,7 +190,9 @@ const pmThreads = (data: BoardData | null): PmThread[] => (data?.programmes ?? [
 export async function sendGo(t3: T3Runner, root: string, released: readonly Pause[], programme: string | null, snapshot: T3 | undefined, data: BoardData | null, pmOfProgramme: string | null, stays: readonly string[] = [], held: ReadonlySet<string> = new Set(), gh?: GhRunner, backlog: false | { readonly who: "user" | null } = false, placed?: readonly GoPlace[]): Promise<GoReply> {
   // A braid another hold still holds (its programme's, Hold all's) stays held, so nobody is told they are free (0086/F).
   const holds = (p: Pause): boolean => held.has(p.braid);
-  const gone = released.filter((p) => !holds(p));
+  // A programme's release wakes only who has something to go on with (0182): nobody for a Done or Dropped braid.
+  const idle = programme === null || backlog ? new Map<string, "done" | "unstarted">() : idleBraids(root, released.map((p) => p.braid), gh);
+  const gone = released.filter((p) => !holds(p) && idle.get(p.braid) !== "done");
   const stillHeld = [...new Set([...stays, ...released.filter(holds).map((p) => p.braid)])];
   const told: Told[] = [];
   const failed: (Told & { reason: string })[] = [];
@@ -225,7 +227,8 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     const bad = new Set(p.replies?.failed ?? []);
     const coordinator = snapshot?.coordinators?.get(p.braid) ?? snapshot?.idleCoordinators?.get(p.braid);
     const threads: PauseTarget[] = [...(p.targets ?? []).filter((t) => t.kind !== "pm" && !bad.has(t.thread))];
-    if (coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
+    // A braid nobody was told of the hold (it kept working) has nothing to be told now.
+    if (p.replies?.untold !== true && coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
       threads.unshift({ thread: coordinator.id, kind: "coordinator", item: p.braid });
     }
     // A limit pause kept under the hold stays: only the threads its own resume reaches are told to wait for it; the others go on.
@@ -237,7 +240,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
         const at = { item: t.item, kind: t.kind, thread: t.thread };
         const limit = waits.has(t.thread) ? (p.limit?.provider ?? null) : null;
         // A braid back in the line: its coordinator starts nothing until the PM's continue; a held agent finishes its step (0171).
-        const words = backlog ? backlogText(p.braid, backlog.who) : place !== undefined && t.kind === "coordinator" && limit === null ? goLineText(p.braid, place, "user") : goText(t, p.braid, "user", limit);
+        const words = backlog ? backlogText(p.braid, backlog.who) : idle.get(p.braid) === "unstarted" && limit === null ? goUnstartedText(p.braid, "user") : place !== undefined && t.kind === "coordinator" && limit === null ? goLineText(p.braid, place, "user") : goText(t, p.braid, "user", limit);
         if (!(await send(at, words)) && t.kind !== "coordinator") {
           lost.push({ ...at, reason: failed[failed.length - 1]?.reason ?? "t3 failed" });
         }
@@ -312,7 +315,7 @@ export function goAction(root: string, t3: T3Runner, snapshot: () => T3 | undefi
         // The page asks which is meant ({ only } or { programme, first }); a plain Go never guesses (0180).
         throw new UsageError(`Go: ${askWhich(target.braid, over)}`);
       }
-      const gone = goBraid(root, target.braid);
+      const gone = goBraid(root, target.braid, plans);
       if (gone === null) {
         throw new UsageError(`Go: ${target.braid} is not held`);
       }

@@ -21,6 +21,7 @@ const { holdingOf, holdingSum, holdOnCard, pauseView }: any = await load("../dis
 const { holdAction, goAction, limitReaches }: any = await load("../dist/board/holding.js");
 const { readPlans }: any = await load("../dist/board/plans.js");
 const { resumeHoldCommand }: any = await load("../dist/commands/pauses.js");
+const { tagHold }: any = await load("./support/tagged-holds.ts");
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-hold-go-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -595,4 +596,16 @@ test("Go between a hold send's two tries: the second try's hold is followed by t
   const rev = x.t3.sends.filter((s) => s.thread === REV).map((s) => s.input.slice(0, 2));
   assert.ok(rev.includes("Ho"), "the second try delivered the hold");
   assert.equal(rev.at(-1), "Go", "and the go text came after it");
+});
+test("0182: an upgrade stops no working thread of a hold from before 0180; the PM is told once which braids it concerns, and the hold still goes to an idle one", async () => {
+  const x = setup();
+  tagHold(x.root, "p", ["0061", "0062"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: NOW });
+  await x.tick();
+  assert.deepEqual(x.t3.sends.map((s) => s.thread).sort(), [CO2, PM].sort(), "0061 works: no Hold to its threads; 0062 idles: held as today");
+  const told = x.t3.sends.find((s) => s.thread === PM)?.input ?? "";
+  assert.match(told, /0061 is working and was never told of it.*braid release <n> --only/s);
+  assert.doesNotMatch(told, /0062 is working/);
+  await x.tick(later(1));
+  await x.tick(later(11));
+  assert.equal(x.t3.sends.length, 2, "nothing twice");
 });

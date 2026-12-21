@@ -126,6 +126,16 @@ export function goText(t: Pick<PauseTarget, "kind" | "item">, braid: string, who
   return t.kind === "coordinator" ? `${head} Go on where you left off.` : `${head} Continue ${t.item} from your checkpoint.`;
 }
 
+/** The go text of a braid nobody had started: a release is no Start (0182). */
+export function goUnstartedText(braid: string, who: string | undefined): string {
+  return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. It was never started: start nothing for it until your PM's or the user's Start, and end your turn.`;
+}
+
+/** To the PM, once: the working braids of a programme's hold from before the upgrade, which nobody told and nothing stopped (0182). */
+export function pmUntoldText(braids: readonly string[], programme: string, words: string): string {
+  return `Hold taken over on upgrade: programme pm/${programme} reads held${words === "" ? "" : ` (${words})`} by a hold from before the upgrade. ${braids.length === 1 ? `Braid ${braids.join(", ")} is` : `Braids ${braids.join(", ")} are`} working and ${braids.length === 1 ? "was" : "were"} never told of it, so the board sent no Hold and stopped nothing. To let one run: braid release <n> --only.`;
+}
+
 /** Who sent it to the backlog, when that is known: `braid backlog` is run by a user or an agent (0170/D). */
 const backlogHead = (who: "user" | null): string => (who === null ? "Backlog:" : `Backlog from ${fromWho(who)}:`);
 

@@ -41,7 +41,7 @@ interface Lift {
 
 /** Releases the hold and sends the texts, as Go does; `backlog` words them for a braid that went to the backlog, and says who sent it there. */
 async function release(root: string, braid: string, lift: Lift, backlog: false | { readonly who: "user" | null }) {
-  const gone = goBraid(root, braid);
+  const gone = goBraid(root, braid, readPlansSync(root));
   if (gone === null) {
     throw new UsageError(`${braid} is not held any more; its place was written`);
   }

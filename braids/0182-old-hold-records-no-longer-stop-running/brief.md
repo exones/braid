@@ -35,17 +35,21 @@ Expected size: `src/braids/holdrecord.ts`, `src/braids/holds.ts`, `src/board/ste
 
 - Hold wording leftovers 0180 filed, `--help` on subcommands, a held mark in `braid list`.
 
+## Plan
+
+Mark new releases (`leaves`), keep local tagged records to the braid they name, flag programme holds older than 0180, quiet the board's hold step for working untold braids, and filter the release's go texts.
+
 ## Completion
 
-- [ ] Fault 1: the braid runs despite its programme's hold, and a release of an own hold made since 0180 still leaves the programme's hold on
+- [x] Fault 1: the braid runs despite its programme's hold, and a release of an own hold made since 0180 still leaves the programme's hold on
   Proof: tests with records of exactly the shape above, failing on the base commit and passing on the head.
-- [ ] Fault 2: old local records hold no braid they don't name, and one release still clears them
+- [x] Fault 2: old local records hold no braid they don't name, and one release still clears them
   Proof: a test with a `.braid/pauses.json` of that shape, an empty `hold:` line and a braid added later; fails on the base, passes on the head.
-- [ ] An upgrade stops no working thread, and the PM is told once which braids are concerned
+- [x] An upgrade stops no working thread, and the PM is told once which braids are concerned
   Proof: a board test with a working worker under a hold from before 0180; a second refresh sends nothing.
-- [ ] A release tells no Done or Dropped braid's thread, and tells a never started braid to start nothing
+- [x] A release tells no Done or Dropped braid's thread, and tells a never started braid to start nothing
   Proof: a test of the texts sent on a release over a Working, a Planned and a Done braid.
-- [ ] The behaviour of holds made since 0180 is unchanged
+- [x] The behaviour of holds made since 0180 is unchanged
   Proof: `test/holds.test.ts`, `test/hold-record.test.ts`, `test/programme-switch.test.ts` and the board's hold tests pass; any expectation changed is named with its reason in report.md.
-- [ ] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections
+- [x] The worker gate from BRAID.md passes, and report.md is written with the Impact, Verified and Assumed or not checked sections
   Proof: the gate's output with the test counts, in report.md.

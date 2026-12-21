@@ -397,7 +397,7 @@ async function releaseBraid(root: string, braid: string, only: boolean, options:
     gone = out.gone;
     said = `${braid} runs despite the hold: ${[...(out.programme === null ? [] : [`pm/${out.programme}`]), ...(out.all ? ["Hold all"] : [])].join(" and ")} stays held, until its next hold\n${out.next}`;
   } else {
-    const cleared = goBraid(root, braid);
+    const cleared = goBraid(root, braid, readPlansSync(root));
     const over = switchesOver(root, braid, readPlansSync(root), now);
     if (cleared === null) {
       if (over !== null) {

@@ -62,6 +62,8 @@ export interface Replies {
   readonly reason: string | null;
   /** A hold: the board is sending its texts right now, so not every thread is told yet (0086/F). */
   readonly sending?: boolean;
+  /** A programme's hold older than 0180 the board took over: its braid was working, so no thread was told or stopped (the PM was). */
+  readonly untold?: true;
 }
 
 /**
@@ -157,6 +159,8 @@ export interface Pause {
   readonly run?: string;
   /** In memory only: a programme's hold the board tells nobody of: a line the PM wrote by hand, or a plan that can't be read. */
   readonly fromPlan?: true;
+  /** In memory only: a programme's hold from before 0180 (tagged records, or a plan line that names no holder). */
+  readonly old?: true;
   /** In memory only: a hold kept in `.braid/pauses.json` from before 0162/C, not on the record branch; it stays there until released. */
   readonly local?: true;
 }
@@ -294,7 +298,7 @@ function readDelivery(root: string): Delivery {
 }
 
 /** The fields of a hold record that are public (on the record branch) or the view's own: the rest is the board's delivery state. */
-const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan", "via", "run"]);
+const NOT_DELIVERY: ReadonlySet<string> = new Set(["braid", "reason", "words", "provider", "window", "label", "usedPercent", "resetsAt", "resumeAt", "task", "thread", "by", "who", "waitsFor", "programme", "all", "heldAll", "at", "limit", "local", "fromPlan", "via", "run", "old"]);
 
 const deliveryOf = (p: Pause): Partial<Pause> => Object.fromEntries(Object.entries(p).filter(([k]) => !NOT_DELIVERY.has(k))) as Partial<Pause>;
 

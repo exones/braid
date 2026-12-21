@@ -18,6 +18,7 @@ const Store: any = await load("../../dist/braids/pauses.js");
 const Pauses: any = await load("../../dist/commands/pauses.js");
 const Q: any = await load("../../dist/commands/queue.js");
 const Start: any = await load("../../dist/commands/start.js");
+const Life: any = await load("../../dist/braids/lifecycle.js");
 const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
 const Rec: any = await load("../../dist/braids/requests.js");
@@ -467,7 +468,8 @@ test("upgrade: a braid whose tagged record was released on its own runs despite 
   // `braid resume 0012` of 0.2.0: the record goes, and the event says no more than that it is released.
   Store.editPauses(d.root, (list: any[]) => ({ next: list.filter((p) => p.braid !== "0012"), out: null }));
   const event = JSON.parse(d.w.show("braid-requests", "holds/0012.json")).events.at(-1);
-  assert.deepEqual(Object.keys(event).sort(), ["at", "hold"], "the old format");
+  // Since 0182 a release is marked (`leaves`); this one counts by its tagged hold either way.
+  assert.deepEqual(Object.keys(event).sort(), ["at", "hold", "leaves"]);
   put(d.root, "braids/0018-later/brief.md", brief("0018", "Planned"));
   d.edit((t) => t.replace("\nqueue:", "\n  - P9 | 0018 | Later | planned\nqueue:"));
   const others = [...OPEN.filter((n) => n !== "0012"), "0018"];
@@ -634,4 +636,85 @@ test("a release ends the hold lines of both copies it read: holdsOf, queue --tak
   // A later hold has a time of its own, and holds.
   holdDemo(d, H("again", 20));
   assert.deepEqual(d.held(at(21)), OPEN);
+});
+
+// 0182: hold records written before 0180 are read as they were meant.
+const Branch: any = await load("../../dist/braids/gitbranch.js");
+const DAY = (d: string): string => `2026-12-${d}T10:00:00.000Z`;
+/** A braid's hold file as an older braid wrote it: no mark on its releases. */
+const oldHoldFile = (root: string, braid: string, events: readonly [string, string | null][]): void => {
+  const file = { braid, events: events.map(([at, words]) => ({ at, hold: words === null ? null : { words, by: "coordinator", who: "user", thread: "", at } })) };
+  Branch.writeBranch(root, Rec.REQUESTS, () => ({ files: new Map([[`holds/${braid}.json`, `${JSON.stringify(file)}\n`]]), message: "old hold" }));
+};
+/** A `.braid/pauses.json` as a braid from before holds were on braid-requests left it. */
+const oldLocal = (root: string, braids: readonly string[]): void => {
+  const records = braids.map((braid) => ({ braid, reason: "hold", words: "stop", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: PM, by: "pm", who: "pm", programme: "demo", at: DAY("07") }));
+  mkdirSync(join(root, ".braid"), { recursive: true });
+  writeFileSync(join(root, ".braid", "pauses.json"), JSON.stringify(records));
+};
+const heldAll = (d: Demo): string[] => [...Holds.holdsAt(d.root, Plans.readPlansSync(d.root), OPEN, at(1)).keys()].sort();
+
+test("0182: a braid released before 0180, later than its programme's hold, runs despite it; a release of an own hold since leaves the programme's hold on", () => {
+  const d = demo();
+  // Its own hold on 12-17, the programme's (tagged records, which skip a held braid) on 12-18, its release on 12-20.
+  oldHoldFile(d.root, "0012", [[DAY("17"), "not yet"]]);
+  tagHold(d.root, "demo", OPEN, { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: new Date(DAY("18")) });
+  oldHoldFile(d.root, "0012", [[DAY("17"), "not yet"], [DAY("20"), null]]);
+  assert.deepEqual(d.held(), OPEN.filter((n) => n !== "0012"));
+  assert.equal(Holds.holdsAt(d.root, Plans.readPlansSync(d.root), OPEN, at(1)).has("0012"), false);
+
+  // A release before the programme's hold lets nothing run.
+  const early = demo();
+  oldHoldFile(early.root, "0012", [[DAY("17"), "not yet"], [DAY("17"), null]]);
+  tagHold(early.root, "demo", OPEN, { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: new Date(DAY("18")) });
+  assert.deepEqual(early.held(), OPEN);
+
+  // Since 0180, over a programme's hold of either age: the programme's hold stays on the braid.
+  for (const hold of [(x: Demo) => holdDemo(x), (x: Demo) => tagHold(x.root, "demo", OPEN.filter((n) => n !== "0016"), H())]) {
+    const now = demo();
+    Holds.holdBraid(now.root, "0016", H("mine"));
+    hold(now);
+    assert.ok(Holds.goBraid(now.root, "0016"));
+    assert.deepEqual(now.held(), OPEN);
+  }
+});
+
+test("0182: a local record from before 0162/C holds at most the braid it names, nothing once outdated, and one release clears it", async () => {
+  const d = demo();
+  oldLocal(d.root, ["0010", "0011"]);
+  put(d.root, "braids/0018-later/brief.md", brief("0018", "Planned"));
+  d.edit((t) => t.replace("\nqueue:", "\n  - P9 | 0018 | Later | planned\nqueue:"));
+  assert.deepEqual(heldAll(d), ["0010", "0011"], "not told to be free, so each holds its own braid and no other");
+  assert.deepEqual(d.held(), [], "no hold over the programme's braids");
+  assert.equal(Holds.programmeHold("demo", Store.loadPauses(d.root).pauses, Plans.readPlansSync(d.root), Holds.factsIn(d.root, OPEN), at(1)), null);
+  await Pauses.releaseCommand(d.root, ["--programme", "demo"], d.opts);
+  assert.deepEqual([heldAll(d), Store.loadPauses(d.root).pauses], [[], []]);
+
+  // One braid released alone clears its own.
+  oldLocal(d.root, ["0010", "0011"]);
+  await Pauses.releaseCommand(d.root, ["10"], d.opts);
+  assert.deepEqual(heldAll(d), ["0011"]);
+
+  // Outdated: the programme was let go after it, or the braid started since: it holds nothing.
+  oldLocal(d.root, ["0010", "0011"]);
+  Store.markResumed(d.root, ["programme:demo"], new Date(DAY("08")));
+  assert.deepEqual(heldAll(d), []);
+  const worked = demo();
+  oldLocal(worked.root, ["0010", "0011"]);
+  Life.recordEvent(worked.root, "0010", { kind: "started", at: DAY("09"), thread: null, branch: "braid/0010-b" });
+  assert.deepEqual(heldAll(worked), ["0011"]);
+});
+
+test("0182: a programme's release tells a Done braid's threads nothing and a never started braid to start nothing", async () => {
+  const d = demo(BRAIDS, planText().replace("| T 0017 | done", "| T 0017 | running"));
+  holdDemo(d);
+  const snapshot = { ...t3(true), idleCoordinators: new Map(["0011", "0012", "0017"].map((n) => [n, { id: `co-${n}`, link: null }])) };
+  await Holding.goAction(d.root, d.run, () => snapshot, () => at(5), d.gh)({ programme: "demo" }, async () => ({ braids: [], programmes: [{ slug: "demo", thread: PM, section: "working", braids: OPEN }] }));
+  const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
+  assert.equal(to("co-0017"), "", "Done: nothing");
+  assert.doesNotMatch(to(PM), /0017/);
+  assert.match(to("co-0012"), /never started: start nothing for it until your PM's or the user's Start/);
+  assert.doesNotMatch(to("co-0012"), /Go on|Finish the current step/);
+  assert.match(to("co-0010"), /hold is released/);
+  assert.doesNotMatch(to("co-0010"), /never started/);
 });
