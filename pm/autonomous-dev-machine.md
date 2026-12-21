@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183 (A calmer Questions panel): its planning PR merges, then the mockups for the user; nothing else starts until queued"
+next: "0183/A mockups run, then the user reviews them; nothing else starts until queued"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -92,7 +92,7 @@ rows:
   - P79 | 0177 | Context size on the board | planned
   - P80 | - | Metrics: how many braids to run at once | backlog
   - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | done
-  - P82 | 0183 | A calmer Questions panel | queued
+  - P82 | 0183 | A calmer Questions panel | running
 queue:
 ---
 # PM plan: Autonomous dev machine
