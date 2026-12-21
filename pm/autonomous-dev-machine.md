@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0182: drops its safety net, then review, live check, the user merges; nothing else starts until the user queues"
+next: "0182: the user merges PR #631, then installs on both machines; nothing else starts until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -987,3 +987,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: the user approved the plan of 0093 (giant-magnet-suci A, from the board). It stays Planned until the user queues it.
 - 2026-12-21: 0182 (PR #631 at 2155060f) still blocking after two fix rounds, both times a board view that misreads "held but not told", the state of its upgrade safety net. The PM asked the user: drop the net (recommended: only two holds from before 0180 are left, nothing works under them), one more round, or merge and fix later.
 - 2026-12-21: yellow-otter-y9h0 answered by the user: A. 0182 drops its upgrade safety net (change 3 and its Completion box); the three fixes stay. The sprinter removes it, then a fresh review and CI, a live check, and the user merges.
+- 2026-12-21: 0182 (PR #631 at 255146ad): review not blocking, CI green, live check passed on fixtures (T3 stubbed); snowy-monkey-ystx forwarded to the user. Wording gaps and a Hold all race noted as ideas.
