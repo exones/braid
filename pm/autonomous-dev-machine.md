@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0180: the user merges PR #630, then install on both machines; otherwise full stop until the user queues"
+next: "Full stop: nothing starts until the user queues; 0179 waits for T3 0.1.18 stable"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -91,7 +91,7 @@ rows:
   - P78 | 0176 | Codex's new default model and shared allowance | planned
   - P79 | 0177 | Context size on the board | planned
   - P80 | - | Metrics: how many braids to run at once | backlog
-  - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | running
+  - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | done
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -222,7 +222,7 @@ Order: the user's priorities, then dependencies and overlap. A row starts when i
 | P78 | **Codex's new default model and shared allowance.** Codex's default is now GPT-6.3 Astra and ChatGPT and Codex share one allowance: check the Codex model pin and that the limits panel reads the shared allowance right. A BRAID.md model change stays the user's. Scout idea gq91. | - | mcp:efcbb7ff-f913-41c4-870b-0e69cdb39ee4 | - | backlog |
 | P79 | **The real context size for Claude threads.** Claude Code hooks now get the model and the context window size: the board's size valve and the context-reset rule use the real size for Claude threads instead of an estimate. Scout idea 2026-12-17-gdop. | - | mcp:c158e51a-50f9-45ff-88e1-e70445660e10 | - | backlog |
 | P80 | **Metrics: how many braids to run at once.** Wall time per merged strand against braids running, and busywork per merged item (requests, messages, review rounds), so the PM's parallel limit comes from data (iv12's baseline). Scout idea 2026-12-17-nc3m. Also scout y6k8 (2026-12-20): measure the per-role effort pins (Opus 5.5 at medium matched Opus 5 at high with fewer tokens, per Anthropic) by replaying past strands. | - | - | - | backlog |
-| P81 | **A programme hold is one switch, and Queued shows what can start.** Holding a programme is one hold on the programme, nothing written on its braids; releasing puts everything back; Working braids finish their step and go to the front of the line; Held shows only braids held on their own; continuing one braid of a held programme asks (only it / release the programme, it first / cancel); Queued has a heading per programme line and folds held braids into one line. Mockups first. The user's go in chat, 2026-12-20. | 0180 | mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c | - | running |
+| P81 | **A programme hold is one switch, and Queued shows what can start.** Holding a programme is one hold on the programme, nothing written on its braids; releasing puts everything back; Working braids finish their step and go to the front of the line; Held shows only braids held on their own; continuing one braid of a held programme asks (only it / release the programme, it first / cancel); Queued has a heading per programme line and folds held braids into one line. Mockups first. The user's go in chat, 2026-12-20. | 0180 | mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c | - | done |
 
 Not in the programme: 0011 Reports and several agents (the user: "11 is aleady the case with PM, so I'm not sure we need it"); 0035 Delivery into main; T3 Issues (idea 2026-11-22-7zbv). Open with the user: inbox 2026-11-18-lpz8 (the whole ledger on its own branch).
 
@@ -979,3 +979,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: 0180 final PR #630 at 74bcb765 (review not blocking, CI green). Live check launched on that head (busy-kettle-xtey, 0180's first Completion box); the merge is the user's after it, with a braid-pm skill change. Main CI on 6de5d17e (0181) passed.
 - 2026-12-21: 0180 live check passed at 74bcb765 (busy-kettle-xtey A); seven small faults go to the inbox as leftovers; T3 signed in not checked live. Next: the handover, forwarded to the user.
 - 2026-12-21: 0180 handover gentle-castle-yo7b (PR #630 at a19f6ebb) forwarded to the user; only braids/ changed since the checked head. After the merge: install on both machines, skill news to running PMs and coordinators.
+- 2026-12-21: 0180 (A programme hold is one switch) done: the user merged PR #630 from the board (b6ed2986). Installed on both machines; here the first try failed (exit 126, a running braid command held the folder; idea tcb5), the second passed. The other project's 38 old holds read as one programme hold. Skill news sent to its three active PMs; held programmes reread at their Go.
