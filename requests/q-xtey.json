@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-21T00:18:44.923Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T00:35:43.562Z",
+      "by": "pm",
+      "text": "A. Passed at 74bcb765, tick the box. Evidence, on two scratch projects by CLI and board:\n- Hold: pm/<slug> went from 2 to 3 commits, braid-requests stayed at 2; every open braid held, a braid added later too; only the braid with its own hold in Held.\n- start (also --force), launch and queue --take refused or skipped every held braid; the other programme ran on.\n- Release: lanes and line as before, started braids whose step ended first, the braid with its own hold still held; a braid still busy stayed in Working.\n- 37 old tagged records written by the e3934c34 build read as one hold; one release cleared all 37. Hold all and Go all: the same one level up.\n- Not run live: T3 signed in (stopping threads before the text, the live child list), counting Held: replies, PRs and checks. The hold and go text reached one real thread once each, signed out. Name these in the report under \"Assumed or not checked\".\nSeven small faults, none blocking: put them in the inbox as leftovers, no fix in this PR.\n1. The Hold all form counts only started braids (\"5 to hold\", holds 12): holdAllView in src/board/holdall.ts.\n2. Under a programme hold and Hold all together, release <n> names only the programme commands.\n3. \"Continue <n> how?\" for a running braid lists it first for the PM; it stays in Working. \"The hold ends. the PM takes\" has a lower-case start.\n4. Once in six Go alls, three coordinators also got \"Queue: braid ... was put back\": a race in src/board/queuewake.ts.\n5. \"Only\" on a braid not started: the card reads \"Running despite the hold\", though nothing runs.\n6. Wording: --by user prints \"by coordinator\"; launch on a held started braid doesn't name the hold; \"pm/revamp and Hold all stays held\".\n7. Lanes are about 100 px wide at 1400 px with the Questions panel open; as before this change.",
+      "reason": "The live check passed at 74bcb765, because every step of the box held on scratch projects, instead of a fix round for seven small faults"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T00:35:43.564Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
