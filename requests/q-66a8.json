@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-21T21:29:07.283Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-21T21:29:59.272Z",
+      "by": "pm",
+      "text": "PM recommends A: the mockups carry every point of the approved plan; the PM read frames 1, 4 and 5 and found nothing wrong."
     }
   ]
 }
