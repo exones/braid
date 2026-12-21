@@ -1,0 +1,11 @@
+{
+  "id": "0183/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-21T20:34:33.299Z",
+      "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+      "branch": "braid/0183/A-mockups-a-calmer-questions-panel"
+    }
+  ]
+}
