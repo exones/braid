@@ -1,0 +1,26 @@
+{
+  "code": "q-yhcy",
+  "item": "0184",
+  "kind": "plan",
+  "text": "Approve the plan of 0184 (The board tidies T3 threads by itself)",
+  "context": "Project braid, programme autonomous-dev-machine, plan row P83. 0184 (The board tidies T3 threads by itself) is one tier L story: the running board, over its existing signed-in T3 session, settles every thread of a Done or Dropped braid and snoozes the coordinator of a Planned, Queued or Held braid; it never touches pinned threads, threads waiting for input, threads of a braid with a request open to the user, PM threads, live threads, or any thread not tied to a braid by its braid title or a braid record. It acts once per braid state, kept in a small local board file, so a thread the user un-settles or un-snoozes by hand is left alone. Probed at planning on a throwaway scratch thread: a message wakes a snoozed thread and also un-settles a settled one, so no un-snooze step is needed. It replaces 0088/C. Approval unblocks the planning merge; the braid then stays Planned until the PM's go. ask:data and ask:architecture are on it for the new local board file; this approval covers them.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "wild piano",
+  "by": "coordinator",
+  "thread": "mcp:launch:9d47a3b0b9512b4a793d4e1ea4e1a4dec67dc7ed474c3e8aa548f66860198319",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T23:33:03.202Z",
+      "by": "coordinator"
+    }
+  ]
+}
