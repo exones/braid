@@ -95,7 +95,6 @@ rows:
   - P82 | 0183 | A calmer Questions panel | running
   - P83 | 0184 | The board tidies T3 threads by itself | queued
 queue:
-  - P83 2026-12-21T23:28:57.519Z
 ---
 # PM plan: Autonomous dev machine
 
