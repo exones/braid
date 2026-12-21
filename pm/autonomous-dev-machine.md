@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183/A mockups wait for the user (salty-blanket-66a8); P83 planning, then queued"
+next: "0183/A merges into its braid branch, then 0183/B builds; P83 planning, then queued"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1000,3 +1000,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: proud-wagon-nol4 answered by the user: B: the PM settled the 26 T3 threads of finished braids (10 here, 16 in another project); 0088 (braid tidies up after itself in T3) stays paused, its strand C would do this by itself.
 - 2026-12-21: the user: snoozing planned braids' threads is a good idea. Checked on a throwaway thread that a message wakes a snoozed thread; the PM snoozed 13 planned coordinators (4 here, 9 in another project, pinned ones left). Asked brave-tractor-5pyl: a small code-only braid in which the board settles finished braids' threads and snoozes planned ones. 0183/A mockups forwarded as salty-blanket-66a8, A recommended.
 - 2026-12-22: brave-tractor-5pyl answered by the user: A. New row P83 (The board tidies T3 threads by itself), code only, replacing strand 0088/C; queued and a planning coordinator launched. Another exception to the full stop.
+- 2026-12-22: salty-blanket-66a8 answered by the user: A. 0183/A mockups approved with all recommended values (two-line rows below 520 px, first width 480 px, lanes at least 160 px, reset by double-click or Enter). 0183/B builds next.
