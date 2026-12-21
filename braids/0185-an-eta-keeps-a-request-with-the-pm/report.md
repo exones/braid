@@ -15,12 +15,12 @@ The card, Questions panel, programme panel, push and `userSees` all call `routeO
 ## Assumed or not checked
 
 - inferred: the 128 files the picker dropped don't read escalation timing; CI runs the full suite.
-- Skill sentence that now reads wrong (not changed): any braid-pm wording that says a request to the PM escalates after 20/60 minutes without mentioning an estimate; I did not search the skills' text.
+- Skill sentence that now reads wrong (not edited; the user's to change): `.agents/skills/braid-pm/SKILL.md:90` says the board moves a request to the user when the PM hasn't answered within 20 minutes (60 for a handover), with no mention of an estimate. `rg "20 minutes|60 for a handover|20/60" .agents/skills` finds no other.
 
 ## Impact
 
 - components: the board's PM routing: card, Questions panel, programme panel and push all follow `routeOf`.
-- docs: the escalation sentence in `docs/board.md`.
+- docs: the escalation sentence in `docs/board.md`, `docs/autonomy.md` and `docs/braids-format.md`.
 
 For later items: none.
 Needs the user: none.
