@@ -1,0 +1,23 @@
+[
+  {
+    "name": "t3_thread_organize",
+    "args": {
+      "threadId": "mcp:1d7d5e33-5501-4715-aaa0-5ac1c3bdd4eb",
+      "action": "settle"
+    }
+  },
+  {
+    "name": "t3_thread_organize",
+    "args": {
+      "threadId": "mcp:3c50cf1e-4e5e-45de-8f04-df6089d04f29",
+      "action": "settle"
+    }
+  },
+  {
+    "name": "t3_thread_organize",
+    "args": {
+      "threadId": "mcp:276a2f24-88fc-4342-a543-4ea9304ab127",
+      "action": "snooze"
+    }
+  }
+]

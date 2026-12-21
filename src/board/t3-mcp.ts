@@ -56,6 +56,9 @@ async function pages(client: McpClient, tool: string, field: string, args: Reado
 /** The live threads of every project, subagents included. */
 export const listLive = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, statuses: [...LIVE_STATUSES] });
 
+/** The unsettled threads of every project, subagents included: the tidy step's list (src/board/tidy.ts). */
+export const listUnsettled = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true, settled: false });
+
 /** Every thread of every project, subagents included, in any status. */
 export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });
 

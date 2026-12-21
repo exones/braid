@@ -776,7 +776,7 @@ Signed in (`access: auto`), each refresh reads T3 over the board's one MCP sessi
 - **The full list** (idle threads, idle coordinators, titles): the unsettled threads of the project (`settled: false`, subagents left out), at the first read, every 5 minutes and after a change under `braids/`. The settled threads are listed once, at the first read (and after a gap in the events); a thread that leaves the unsettled list is read once, so a settled one stays and an archived one goes.
 - **Caches:** T3's project id per served project, each thread's worktree and branch, and the full list between its reads.
 - **A failed thread's error** ([Why a thread failed](#why-a-thread-failed)) is one `t3_thread_read` of its newest activity, four at a time at most.
-- **Messages:** the texts the board sends (wakes, reminders, nudges, hand-off asks, pause and resume texts, Merge on request) still go through `t3 thread send`, signed in or not. Over MCP go the reads, the [stop](#stop-before-the-words) and the size valve's fresh-session restart (`t3_thread_send` with `freshContext: true`, [long threads](#long-threads)), which only MCP can do.
+- **Messages:** the texts the board sends (wakes, reminders, nudges, hand-off asks, pause and resume texts, Merge on request) still go through `t3 thread send`, signed in or not. Over MCP go the reads, the [stop](#stop-before-the-words), the [tidy step](#tidy-threads) and the size valve's fresh-session restart (`t3_thread_send` with `freshContext: true`, [long threads](#long-threads)), which only MCP can do.
 - **Falling back:** signed out, `access: cli`, a 401 (which signs the board out), T3 not answering, no T3 project at the main checkout or an unexpected answer: that refresh reads with the `t3` command line, as signed out, and the board says once on standard error why. The next signed-in read takes the lists and threads anew.
 
 ### Events
@@ -792,6 +792,18 @@ Signed in (`access: auto`), the board doesn't leave its texts waiting behind a b
 - **A 401 mid-refresh** signs the board out and the rest of that refresh goes by the command line. Signed out, or with `access: cli`, nothing is stopped: the pause and the hold send their texts only.
 - **Which board:** only the repository's [acting board](#one-acting-board) acts on a hold, and not with `--no-pause` or `--demo`. A plan's `hold:` line written by hand stops no thread (it still keeps the board from pausing or resuming the braid for a limit).
 - **After a hold:** the board's Go ([Hold and Go](#hold-and-go)) ends the hold and sends each thread its go text. `braid resume <number>` and `braid resume --programme <slug>` do the same from the CLI (0086/H).
+
+### Tidy threads
+
+Signed in (`access: auto`), the [acting board](#one-acting-board) tidies braid's own threads in T3's panel (0184, `src/board/tidy.ts`). At each full read (every 5 minutes, sooner when a braid's state changes) it lists the unsettled threads once (`t3_thread_list` with `allProjects`, `includeSubagents` and `settled: false`, shared by the projects of one refresh) and, per project it serves:
+
+- **Done or Dropped:** every thread of the braid is settled (`t3_thread_organize` `settle`): its coordinator, workers, reviewers, researchers, sprinters and the PM checkers that name it.
+- **Not started (Planned, not Backlog), Queued or Held:** the braid's coordinator is snoozed with no end date (`snooze`); its other threads are left. A braid held for a usage limit isn't Held for this; a braid held by its programme's hold or Hold all is.
+- **Working or Needs you:** nothing.
+
+A thread is a braid's by its title (`<emoji> <repo> <n>[/<X>] <role>: …` with this repository's name, as `braid title` and `braid launch` write it), by a record of `<n>` or one of its strands in `.braid/reviews.json`, or, for a PM checker (`🧭 <repo> pm check: …`), by its title naming `<n>`; a checker that names several braids is settled once all of them are Done. Nothing else is braid's: the user's own threads are never touched. Never touched either, whatever the braid's state: a pinned thread, one waiting for input or with a pending request, one whose braid has a request open to you, a PM thread, and a live thread (tried again at the next full read).
+
+The board never wakes or un-settles a thread. A message does both: the PM's go wakes a snoozed coordinator, and a message to a settled thread brings it back. The memory `.braid/t3-tidy.json` (thread, action, the braid state, when) makes the board act on a thread once per braid state, so a thread you un-settle or un-snooze by hand stays as you left it until its braid's state changes. A missing or unreadable file reads as empty (the board then acts once more at most per thread); entries are dropped after 90 days. When it acted, standard error says `<project>: tidied: settled 2, snoozed 1`; a refused call is said once and tried again at the next full read. Signed out, nothing is tidied, and the board says so once: T3's command line has no settle or snooze.
 
 ### The T3 button
 

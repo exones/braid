@@ -32,6 +32,7 @@ import { readGithubAsync, runGhAsync, type Github, type GhRunnerAsync } from "..
 import { coordinatorWarning, deriveBoard, mergeOf, toCard, toDetail, withUnblocks, type BoardData, type StartContext } from "../board/model.js";
 import { failureReader, type Failure } from "../board/failure.js";
 import { boardT3, type T3Hub } from "../board/t3-mcp.js";
+import { tidier } from "../board/tidy.js";
 import { readInputs, readStartContext } from "../board/inputs.js";
 
 export { readStartContext };
@@ -1607,7 +1608,7 @@ export async function runBoard(root: string, args: readonly string[], tailscale:
         flush: notices.flush,
         mcp: () => signedIn?.client() ?? null,
         live: () => hub.live(LIVE_FOR_STOP_MS),
-        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage })),
+        wake: steps(doneRecorder(), t3Requests(notices.run), waker(notices.run), reminder(notices.run), nudger(notices.run), queueWaker(notices.run), lineCoordinatorWaker(notices.run), autonomyWaker(notices.run), valve({ t3: notices.run, mcp: () => signedIn?.client() ?? null, limits: valveLimits, usage: boardUsage }), tidier({ mcp: () => signedIn?.client() ?? null })),
         ...(leases === null ? {} : { acting: leases }),
         ...(run.notifier === undefined
           ? {

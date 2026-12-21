@@ -73,21 +73,30 @@ Expected size: about 500 lines in 6 to 8 files, half of them tests.
 - Checkpoint refs (0088/D) and orphaned subagents of deleted parents (0088/E).
 - A setting to turn the step off.
 
+## Plan
+
+1. `src/board/tidy.ts`: the pure decision `tidyPlan(rows, facts)`: per T3 row, whose braid it is (a braid title of this repository's names, a `.braid/reviews.json` record of `<n>` or `<n>/<X>`, the board's coordinator map, a `🧭 <repo> pm check:` title naming `<n>`), the braid's state from its card (`Done`, `Dropped`, `Planned`, `Queued`, `Held`; none otherwise), and the never-touch rules (pinned, waiting for input or a pending request, a request open to the user, a PM thread, live). Out: `settle` or `snooze` with the state it was for.
+2. The memory `.braid/t3-tidy.json` (`{ "<thread>": { action, state, at } }`): read as empty when missing or broken; an action is skipped when its thread's entry has the same state; an entry whose braid is seen in another state (Working) is dropped, so a later Queued acts again; entries past 90 days are dropped.
+3. The step `tidier({ mcp, now?, log? })`, a board `Waker` beside the size valve: per project, at most once per `FULL_EVERY_MS` unless the braids' states changed; one `t3_thread_list {allProjects, includeSubagents, settled: false}` shared by the projects of one refresh; one `t3_thread_organize` per action, recorded after it succeeds; a refused call warned once; `tidied: settled n, snoozed m` on stderr when it acted; signed out, no call and one line.
+4. Tests (`test/board-tidy.test.ts`): the decision per case; the step with a fake client (once per state, a state change acts again, corrupt memory, signed out, refused).
+5. Docs: `docs/board.md` (what the board tidies and never touches), `docs/decisions.md` (why no un-snooze).
+6. Live run on scratch threads (Completion box 3), records in `run/`.
+
 ## Completion
 
-- [ ] The decision is right for each case: a Done or Dropped braid's coordinator, worker, reviewer, researcher, sprinter and checker threads are settled; a Not started, Queued or Held braid's coordinator is snoozed and its other threads are left; a Working braid's threads, a pinned thread, a thread waiting for input, a thread of a braid with a request open to the user, a PM thread, a live thread and a thread with no braid title or record are left alone
+- [x] The decision is right for each case: a Done or Dropped braid's coordinator, worker, reviewer, researcher, sprinter and checker threads are settled; a Not started, Queued or Held braid's coordinator is snoozed and its other threads are left; a Working braid's threads, a pinned thread, a thread waiting for input, a thread of a braid with a request open to the user, a PM thread, a live thread and a thread with no braid title or record are left alone
   Proof: unit tests of the decision function, one per case on realistic thread rows (the fields T3's list gives); each test fails when its rule is removed.
-- [ ] The board acts on a thread once per braid state: after a user un-settles or un-snoozes it, the board leaves it until the braid's state changes; a missing or broken memory file reads as empty
+- [x] The board acts on a thread once per braid state: after a user un-settles or un-snoozes it, the board leaves it until the braid's state changes; a missing or broken memory file reads as empty
   Proof: tests of the step with a fake MCP client: two full reads with the same states make one call per thread; a state change makes one more; a corrupt file loads as empty without throwing.
-- [ ] On the real T3, the step settles and snoozes as decided and a message wakes the snoozed coordinator
+- [x] On the real T3, the step settles and snoozes as decided and a message wakes the snoozed coordinator
   Proof: a live run of the built board's step against T3 limited to scratch threads made for it (`t3_thread_launch scratch: true`) titled as a fake braid's coordinator and worker, with a scratch braids folder giving one braid Done and one Queued: before and after rows of `t3_thread_list` for each thread in `run/`; then one `t3_thread_send` to the snoozed one shows `snoozed: false`. A readiness table (expected next to live) comes first. It fails if any thread outside the scratch set changes (list of the changed ids before and after). Scratch threads archived afterwards. No real braid's or the user's thread is touched.
-- [ ] Signed out, the step makes no T3 call and says once that it can't tidy
+- [x] Signed out, the step makes no T3 call and says once that it can't tidy
   Proof: a test with no MCP client.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (at least `docs/board.md`, and a `docs/decisions.md` entry), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (at least `docs/board.md`, and a `docs/decisions.md` entry), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy
