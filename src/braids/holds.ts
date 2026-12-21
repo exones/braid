@@ -10,6 +10,7 @@
 import type { Hold, Plan } from "./plan.js";
 import { rowOf, type PlanSource, type SprinterLink } from "./sprinters.js";
 import { editPauses, editResumed, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, resumedValue, toldIn, type Holder, type Pause, type ToldOf } from "./pauses.js";
+import { loadLifecycle } from "./lifecycle.js";
 import { HOLD_ALL, loadPublicHolds, pauseOfPublic, publicOf, UNREADABLE_RUN, type HoldsRead, type PublicHold } from "./holdrecord.js";
 import { localPrefixes, scrub } from "./cleanup-request.js";
 import { REQUESTS_BRANCH } from "./requests.js";
@@ -85,6 +86,10 @@ export interface HoldFacts {
   readonly ended: (slug: string) => Ended;
   /** When each braid was let run despite a switch that stays on (`HoldsRead.despite`). */
   readonly despite: HoldsRead["despite"];
+  /** When each braid's hold was last released by a release from before 0182 (`HoldsRead.freed`). */
+  readonly freed: HoldsRead["freed"];
+  /** When a braid (or a strand of it) last got a lifecycle event (ms), or 0: its later work. */
+  readonly worked: (braid: string) => number;
   /** Hold all, when it is on. */
   readonly all: HoldsRead["all"];
   /** What the board did on this machine for a switch's hold of a braid. */
@@ -93,12 +98,24 @@ export interface HoldFacts {
   readonly open: readonly string[];
 }
 
-export const NO_FACTS: HoldFacts = { released: none, ended: () => NOTHING, despite: new Map(), all: null, told: () => ({}), open: [] };
+export const NO_FACTS: HoldFacts = { released: none, ended: () => NOTHING, despite: new Map(), freed: new Map(), worked: () => 0, all: null, told: () => ({}), open: [] };
 
 /** The facts of a repository, for these open braids. */
-export function factsIn(root: string, open: readonly string[]): HoldFacts {
-  const { despite, all } = loadPublicHolds(root);
-  return { released: releasedIn(root), ended: (slug) => endedIn(root, slug), despite, all, told: toldIn(root), open };
+export function factsIn(root: string, open: readonly string[], lifecycle: typeof loadLifecycle = loadLifecycle): HoldFacts {
+  const { despite, freed, all } = loadPublicHolds(root);
+  // Read once, and only when an old local record asks: each read starts Git.
+  let last: Map<string, number> | null = null;
+  const worked = (braid: string): number => {
+    if (last === null) {
+      last = new Map();
+      for (const [id, l] of lifecycle(root)) {
+        const n = id.split("/")[0] ?? id;
+        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => Date.parse(e.at) || 0)));
+      }
+    }
+    return last.get(braid) ?? 0;
+  };
+  return { released: releasedIn(root), ended: (slug) => endedIn(root, slug), despite, freed, worked, all, told: toldIn(root), open };
 }
 
 /**
@@ -160,6 +177,8 @@ export interface SwitchHold {
   readonly line: boolean;
   /** Which run of the hold what the board did belongs to: its time, or a fixed word for one without a time (`state: held` with no `hold:`, an unreadable plan). */
   readonly run: string;
+  /** It is from before 0180: tagged records, or a plan line that names no holder; a release from before 0182 lets its braid run. */
+  readonly old: boolean;
   /** The braids it holds, before those with a hold of their own and those let run despite it. */
   readonly braids: readonly string[];
 }
@@ -170,6 +189,30 @@ export const NO_TIME = "no time";
 const holdsIt = (p: Pause): boolean => reasonOf(p) === "hold";
 /** A hold of the braid's own: no programme's and not Hold all's. */
 const ownHold = (p: Pause): boolean => holdsIt(p) && p.programme === undefined && p.all === undefined;
+
+/** A record of `.braid/pauses.json` tagged with a programme (from before 0162/C): it holds at most the braid it names. */
+const localTagged = (p: Pause): p is Pause & { readonly programme: string } => holdsIt(p) && p.local === true && p.programme !== undefined;
+
+/**
+ * Such a record holds nothing once its programme's plan runs with no hold line and the braid worked, or the programme or the braid was
+ * released, after it was written. When that can't be told it holds its braid.
+ */
+function outdated(p: Pause, plans: readonly PlanSource[], facts: HoldFacts): boolean {
+  if (!localTagged(p)) {
+    return false;
+  }
+  const read = plans.find((x) => x.slug === p.programme);
+  const copies = read === undefined ? [] : copiesOf(read);
+  if (read?.unknown != null || copies.length === 0 || !copies.every((c) => c.plan.state === "running" && c.plan.hold === null)) {
+    return false;
+  }
+  const releases = [...facts.despite.values()].map((by) => by.get(p.programme) ?? 0);
+  return Math.max(facts.worked(p.braid), facts.released(p.programme), facts.freed.get(p.braid) ?? 0, ...releases) > Date.parse(p.at);
+}
+
+/** The records that still say something: an outdated one goes, and a limit pause it kept stands in its place. */
+const current = (records: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts): Pause[] =>
+  records.flatMap((p) => (!outdated(p, plans, facts) ? [p] : p.limit === undefined ? [] : [p.limit]));
 
 /** The records among `pauses`: a list `holdsOf` already completed (the board's) gives back what it was read from. */
 function recordsOf(pauses: readonly Pause[]): Pause[] {
@@ -185,10 +228,12 @@ function recordsOf(pauses: readonly Pause[]): Pause[] {
   });
 }
 
-/** The hold of one programme, or null: its plan's line, the records tagged with it from before 0180, or that the plan can't be read. */
+/** The hold of one programme, or null: its plan's line, the records tagged with it from before 0180, or that the plan can't be read. `records`: without the outdated ones (`current`). */
 function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date): SwitchHold | null {
   const read = plans.find((p) => p.slug === slug);
-  const tagged = records.filter((p) => holdsIt(p) && p.programme === slug).sort((a, b) => a.at.localeCompare(b.at));
+  const all = records.filter((p) => holdsIt(p) && p.programme === slug).sort((a, b) => a.at.localeCompare(b.at));
+  // Records only this machine has never make the programme's hold: each holds its own braid (`holdsOf`).
+  const tagged = all.filter((p) => !localTagged(p));
   const first = tagged[0];
   // Each copy of the plan on its own (two, where the local and the remote copies diverged): held when either holds, as that copy says.
   const holding = (read === undefined ? [] : copiesOf(read)).find((c) => planHoldReads(slug, c.plan, facts, c.key))?.plan;
@@ -202,7 +247,9 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
   if (first === undefined && !line && (unknown === null || covers.length === 0)) {
     return null;
   }
-  const base = { slug, line, braids: [...new Set([...covers, ...tagged.map((p) => p.braid)])] };
+  const written = holding?.hold ?? null;
+  const old = !line ? first !== undefined : written === null || readHoldLine(written.words).who === null || (first !== undefined && first.at <= written.since);
+  const base = { slug, line, old, braids: [...new Set([...covers, ...all.map((p) => p.braid)])] };
   const since = holding === undefined ? null : (holding.hold?.since ?? now.toISOString());
   if (first !== undefined && (since === null || first.at <= since)) {
     return { ...base, since: first.at, run: first.at, words: first.words ?? null, who: first.who ?? (first.by === "board" ? "pm" : first.by), waitsFor: first.waitsFor ?? null, thread: first.thread, quiet: false, unknown: null };
@@ -216,18 +263,30 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
 }
 
 /** The hold of programme `slug` now, or null. */
-export const programmeHold = (slug: string, pauses: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date = new Date()): SwitchHold | null => holdOfProgramme(slug, recordsOf(pauses), plans, facts, now);
+export const programmeHold = (slug: string, pauses: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date = new Date()): SwitchHold | null => holdOfProgramme(slug, current(recordsOf(pauses), plans, facts), plans, facts, now);
 
 /** Whether `braid` was let run despite the switch `by` (a programme's slug, or `HOLD_ALL`) after it was turned on. */
 const runsDespite = (facts: HoldFacts, braid: string, by: string, since: string): boolean => (facts.despite.get(braid)?.get(by) ?? 0) > Date.parse(since);
 
+/** Whether `braid` runs despite this programme's hold: let so since it was turned on, or (a hold older than 0180) released since. */
+const runsDespiteHold = (facts: HoldFacts, braid: string, h: SwitchHold): boolean => runsDespite(facts, braid, h.slug, h.since) || (h.old && (facts.freed.get(braid) ?? 0) > Date.parse(h.since));
+
 /** The programme a braid runs despite the hold of, or `HOLD_ALL`, with when it was let; null for one that is held or under no switch. */
 export function despiteHold(braid: string, pauses: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date = new Date()): { readonly programme: string | null; readonly at: string } | null {
-  const records = recordsOf(pauses);
-  for (const slug of facts.despite.get(braid)?.keys() ?? []) {
-    const since = slug === HOLD_ALL ? facts.all?.hold.at : holdOfProgramme(slug, records, plans, facts, now)?.since;
-    if (since !== undefined && runsDespite(facts, braid, slug, since)) {
-      return { programme: slug === HOLD_ALL ? null : slug, at: new Date(facts.despite.get(braid)?.get(slug) ?? 0).toISOString() };
+  const records = current(recordsOf(pauses), plans, facts);
+  const freed = facts.freed.get(braid);
+  for (const slug of new Set([...(facts.despite.get(braid)?.keys() ?? []), ...(freed === undefined ? [] : plans.map((p) => p.slug))])) {
+    const at = facts.despite.get(braid)?.get(slug);
+    if (slug === HOLD_ALL) {
+      if (facts.all !== null && runsDespite(facts, braid, slug, facts.all.hold.at)) {
+        return { programme: null, at: new Date(at ?? 0).toISOString() };
+      }
+      continue;
+    }
+    const h = holdOfProgramme(slug, records, plans, facts, now);
+    // Freed alone counts only where the plan lists the braid.
+    if (h !== null && (at !== undefined || h.braids.includes(braid)) && runsDespiteHold(facts, braid, h)) {
+      return { programme: slug, at: new Date(at ?? freed ?? 0).toISOString() };
     }
   }
   return null;
@@ -238,15 +297,24 @@ export function despiteHold(braid: string, pauses: readonly Pause[], plans: read
  * over every open braid without a hold of its own that wasn't let run despite it. A limit pause of the braid stays under it (`limit`).
  */
 export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], now: Date = new Date(), facts: HoldFacts = NO_FACTS): Map<string, Pause> {
-  const records = recordsOf(pauses);
-  const out = new Map<string, Pause>(records.filter(ownHold).map((p) => [p.braid, p]));
+  const records = current(recordsOf(pauses), plans, facts);
+  const read = new Map<string, SwitchHold | null>();
+  const programmeOf = (slug: string): SwitchHold | null => {
+    if (!read.has(slug)) {
+      read.set(slug, holdOfProgramme(slug, records, plans, facts, now));
+    }
+    return read.get(slug) ?? null;
+  };
+  // A local record of a programme that isn't held is a hold of that braid alone.
+  const lone = records.filter((p) => localTagged(p) && programmeOf(p.programme) === null);
+  const out = new Map<string, Pause>([...records.filter(ownHold), ...lone].map((p) => [p.braid, p]));
   const recordOf = new Map(records.map((p) => [p.braid, p]));
   const under = (braid: string): Partial<Pause> => {
     const limit = limitUnder(recordOf.get(braid));
     return limit === undefined ? {} : { limit };
   };
   for (const slug of new Set([...plans.map((p) => p.slug), ...records.flatMap((p) => (holdsIt(p) && p.programme !== undefined ? [p.programme] : []))])) {
-    const h = holdOfProgramme(slug, records, plans, facts, now);
+    const h = programmeOf(slug);
     for (const braid of h?.braids ?? []) {
       if (h === null || out.has(braid)) {
         continue;
@@ -255,7 +323,7 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
       const says = { words: h.words, who: h.who, waitsFor: h.waitsFor, at: h.since };
       if (r !== undefined && holdsIt(r) && r.programme === slug) {
         out.set(braid, { ...r, ...says, via: "programme" });
-      } else if (!runsDespite(facts, braid, slug, h.since)) {
+      } else if (!runsDespiteHold(facts, braid, h)) {
         const p: Pause = { ...holdRecord(braid, { words: h.words ?? "", who: h.who, waitsFor: h.waitsFor, thread: h.thread, at: new Date(h.since) }, slug), ...says, via: "programme", run: h.run, ...(h.quiet ? { fromPlan: true as const } : {}), ...under(braid) };
         out.set(braid, { ...p, ...facts.told(p) });
       }
@@ -303,7 +371,8 @@ export function switchOver(braid: string, pauses: readonly Pause[], plans: reado
   const records = recordsOf(pauses);
   const own = records.find((p) => p.braid === braid && ownHold(p));
   const p = holdsOf(own === undefined ? records : records.filter((x) => x !== own), plans, now, facts.open.includes(braid) ? facts : { ...facts, open: [...facts.open, braid] }).get(braid);
-  return p ?? (own?.heldAll === undefined ? null : { ...own.heldAll, via: "all" });
+  // A hold of the braid alone (a local record) is no switch.
+  return (p !== undefined && (p.via !== undefined || p.heldAll !== undefined) ? p : undefined) ?? (own?.heldAll === undefined ? null : { ...own.heldAll, via: "all" });
 }
 
 /** `holdsOf` on the repository as it is now, for these open braids. */
@@ -324,6 +393,15 @@ export function pausedOrHeld(root: string, braid: string, plans: readonly PlanSo
 /** The pause records with every hold over them, by braid: what the board shows. A hold wins over a limit record: it outlives it (D90). */
 export function withHolds(plans: readonly PlanSource[], pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), facts: HoldFacts = NO_FACTS): Map<string, Pause> {
   const out = new Map(pauses);
+  for (const [braid, p] of pauses) {
+    if (outdated(p, plans, facts)) {
+      if (p.limit === undefined) {
+        out.delete(braid);
+      } else {
+        out.set(braid, p.limit);
+      }
+    }
+  }
   for (const [braid, hold] of holdsOf([...pauses.values()], plans, now, facts)) {
     out.set(braid, hold);
   }
@@ -527,11 +605,13 @@ function release(list: readonly Pause[], gone: readonly Pause[]): Pause[] {
 
 /**
  * Lifts a braid's own hold (`braid release <n>`, the board's card Go); null when it has none: a limit pause, its programme's hold and Hold
- * all are left alone. A limit pause the hold kept goes back in the same write.
+ * all are left alone. A limit pause the hold kept goes back in the same write. A local record tagged with a programme that isn't held
+ * (by these plans) is the braid's own.
  */
-export function goBraid(root: string, braid: string): Pause | null {
+export function goBraid(root: string, braid: string, plans: readonly PlanSource[] = []): Pause | null {
   return editPauses(root, (list) => {
-    const old = list.find((p) => p.braid === braid && ownHold(p));
+    const alone = (p: Pause): boolean => localTagged(p) && programmeHold(p.programme, list, plans, factsIn(root, [braid])) === null;
+    const old = list.find((p) => p.braid === braid && (ownHold(p) || alone(p)));
     return { next: old === undefined ? null : release(list, [old]), out: old ?? null };
   });
 }

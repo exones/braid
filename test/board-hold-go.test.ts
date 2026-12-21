@@ -14,6 +14,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { steerer }: any = await load("../dist/board/steerer.js");
+const { writeBranch }: any = await load("../dist/braids/gitbranch.js");
+const { REQUESTS }: any = await load("../dist/braids/requests.js");
+const { tagHold }: any = await load("./support/tagged-holds.ts");
 const { loadPauses, setPause }: any = await load("../dist/braids/pauses.js");
 const { holdBraid, goBraid, holdsAt }: any = await load("../dist/braids/holds.js");
 const { holdTargets, holdText, pmHoldText, goText, pmGoText }: any = await load("../dist/board/steer.js");
@@ -595,4 +598,13 @@ test("Go between a hold send's two tries: the second try's hold is followed by t
   const rev = x.t3.sends.filter((s) => s.thread === REV).map((s) => s.input.slice(0, 2));
   assert.ok(rev.includes("Ho"), "the second try delivered the hold");
   assert.equal(rev.at(-1), "Go", "and the go text came after it");
+});
+test("0182: a braid released before 0180, later than its programme's hold, gets no Hold from the board", async () => {
+  const x = setup();
+  // 0061's hold file as an older braid wrote it: its own hold before the programme's (tagged records), its release after, unmarked.
+  const events = [[-180, "not yet"], [-60, null]].map(([min, words]) => ({ at: iso(min as number), hold: words === null ? null : { words, by: "coordinator", who: "user", thread: "", at: iso(min as number) } }));
+  writeBranch(x.root, REQUESTS, () => ({ files: new Map([["holds/0061.json", `${JSON.stringify({ braid: "0061", events })}\n`]]), message: "old hold" }));
+  tagHold(x.root, "p", ["0062"], { words: "usage pause", who: "pm", waitsFor: null, thread: PM, at: later(-120) });
+  await x.tick();
+  assert.deepEqual(x.t3.sends.map((s) => s.thread), [CO2], "0062 is told; nothing to 0061's working threads");
 });

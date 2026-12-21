@@ -38,6 +38,11 @@ export interface HoldEvent {
   readonly despite?: string;
   /** The same for Hold all. */
   readonly despiteAll?: true;
+  /**
+   * A release written since 0182: it leaves every switch on. A release without it, older than 0180, also lets the braid run despite a
+   * programme's hold that is older too; older readers ignore the mark.
+   */
+  readonly leaves?: true;
 }
 
 export interface HoldFile {
@@ -92,7 +97,7 @@ export function parseHoldFile(path: string, text: string): HoldFile | null {
       return [];
     }
     if (e["hold"] === null) {
-      return [{ at: e["at"], hold: null, ...(typeof e["despite"] === "string" && e["despite"] !== "" ? { despite: e["despite"] } : {}), ...(e["despiteAll"] === true ? { despiteAll: true as const } : {}) }];
+      return [{ at: e["at"], hold: null, ...(typeof e["despite"] === "string" && e["despite"] !== "" ? { despite: e["despite"] } : {}), ...(e["despiteAll"] === true ? { despiteAll: true as const } : {}), ...(e["leaves"] === true ? { leaves: true as const } : {}) }];
     }
     const hold = holdOf(e["hold"]);
     return hold === null ? [] : [{ at: e["at"], hold }];
@@ -189,11 +194,13 @@ export interface HoldsRead {
   readonly note: string | null;
   /** When each braid was last let run despite a held programme (by slug) or Hold all (`HOLD_ALL`), in ms (0180). */
   readonly despite: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  /** When each braid's hold was last released by a release without the `leaves` mark (from before 0182), in ms. */
+  readonly freed: ReadonlyMap<string, number>;
   /** Hold all as its own file says it now, with the run it belongs to; null when it is off (0180). */
   readonly all: { readonly hold: PublicHold; readonly run: string } | null;
 }
 
-const NONE: HoldsRead = { holds: new Map(), runs: new Map(), note: null, despite: new Map(), all: null };
+const NONE: HoldsRead = { holds: new Map(), runs: new Map(), note: null, despite: new Map(), freed: new Map(), all: null };
 
 /** The run a damaged file's stand-in hold belongs to. */
 export const UNREADABLE_RUN = "unreadable";
@@ -233,11 +240,15 @@ function despiteOf(f: HoldFile): ReadonlyMap<string, number> {
   return out;
 }
 
+/** The last release of a hold written without the `leaves` mark, in ms; 0 when there is none. */
+const freedOf = (f: HoldFile): number => Math.max(0, ...f.events.flatMap((e, i) => (e.hold === null && e.leaves !== true && (f.events[i - 1]?.hold ?? null) !== null ? [Date.parse(e.at)] : [])));
+
 /** The holds a set of branch files say there are now, by braid; a file that can't be read or parsed holds its braid (`holds/all.json`: every braid). */
 function holdsIn(paths: readonly string[], texts: readonly (string | null | undefined)[]): HoldsRead {
   const holds = new Map<string, PublicHold>();
   const runs = new Map<string, string>();
   const despite = new Map<string, ReadonlyMap<string, number>>();
+  const freed = new Map<string, number>();
   let all: HoldsRead["all"] = null;
   paths.forEach((path, i) => {
     const braid = /^holds\/(\d{4}|all)\.json$/.exec(path)?.[1];
@@ -261,6 +272,9 @@ function holdsIn(paths: readonly string[], texts: readonly (string | null | unde
     if (free.size > 0) {
       despite.set(braid, free);
     }
+    if (freedOf(f) > 0) {
+      freed.set(braid, freedOf(f));
+    }
     const h = holdNow(f);
     const run = runOf(f);
     if (h !== null && run !== null) {
@@ -268,7 +282,7 @@ function holdsIn(paths: readonly string[], texts: readonly (string | null | unde
       runs.set(braid, run);
     }
   });
-  return { holds, runs, note: null, despite, all };
+  return { holds, runs, note: null, despite, freed, all };
 }
 
 const isHoldPath = (path: string): boolean => path.startsWith(`${HOLDS_FOLDER}/`);
@@ -374,7 +388,7 @@ export function holdChanges(view: BranchView, changes: ReadonlyMap<string, Publi
   const free = more.despite;
   if (free !== undefined) {
     const when = new Date(Math.max(Date.parse(at), free.after + 1)).toISOString();
-    append(free.braid, { at: when, hold: null, ...(free.programme === null ? {} : { despite: free.programme }), ...(free.all ? { despiteAll: true as const } : {}) });
+    append(free.braid, { at: when, hold: null, leaves: true, ...(free.programme === null ? {} : { despite: free.programme }), ...(free.all ? { despiteAll: true as const } : {}) });
   }
   for (const [braid, hold] of changes) {
     if (free?.braid === braid && hold === null) {
@@ -387,7 +401,7 @@ export function holdChanges(view: BranchView, changes: ReadonlyMap<string, Publi
     if ((text === null || old !== null) && samePublic(holdNow(old), hold)) {
       continue;
     }
-    files.set(path, serialiseHoldFile({ braid, events: [...(old?.events ?? []), { at, hold }] }));
+    files.set(path, serialiseHoldFile({ braid, events: [...(old?.events ?? []), { at, hold, ...(hold === null ? { leaves: true as const } : {}) }] }));
   }
   return files;
 }
