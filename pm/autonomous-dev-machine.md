@@ -5,7 +5,7 @@ goal: An autonomous agentic software development machine that the user plans wit
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
 limit: 2
 state: running
-hold: ""
+hold:
 
 next: "Full stop until the user queues; open: proud-basket-rjkl (fix 0180 upgrade faults); 0179 waits for T3 0.1.18"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
