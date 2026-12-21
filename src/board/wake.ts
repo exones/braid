@@ -24,7 +24,7 @@ import type { Status } from "../braids/brief.js";
 import { braidAt, braidAtAsync } from "../braids/branches.js";
 import { gitAsync } from "../braids/gitio.js";
 import { loadLifecycle, loadLifecycleAsync, withStatuses, type Lifecycle } from "../braids/lifecycle.js";
-import { holdsOf, openBraids, planHoldReads, releasedIn, withHolds, type Released } from "../braids/holds.js";
+import { factsIn, holdsOf, NO_FACTS, openBraids, programmeHold, withHolds, type HoldFacts } from "../braids/holds.js";
 import { knownPauses, type Pause } from "../braids/pauses.js";
 import type { PullRequest } from "./github.js";
 import { answerWoken, askerOf, cause, closing, conditionEnding, DISMISSED, endRequestAsync, handleOf, isT3Request, loadRecordAsync, markAnswerFailedAsync, markAnswerWokenAsync, outcomeOf, owed, programmeOf, READERS, REASONS, type Ending, type Reason, type Reader, type Request, type RequestEvent } from "../braids/requests.js";
@@ -114,23 +114,22 @@ export function answerWakeMessage(r: Pick<Request, "code" | "words">, e: Pick<Re
 }
 
 /**
- * Whether a request on a programme item (`pm/<slug>`) belongs to a held or paused programme: every braid of it still open is held
- * or paused, read through the one hold reader (`withHolds`, 0086/C), so an older plan's own hold counts while it still reads. With
- * no open braid (held before its first braid, or between braids) no record can hold it, so the plan's own hold counts while it reads.
+ * Whether a request on a programme item (`pm/<slug>`) belongs to a held or paused programme: its own hold is on (0180), or every braid
+ * of it still open is held or paused by itself.
  */
-export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[] | undefined, held: ReadonlyMap<string, Pause>, released?: Released): boolean {
+export function programmeHeld(r: Pick<Request, "id">, plans: readonly PlanRead[] | undefined, held: ReadonlyMap<string, Pause>, facts: HoldFacts = NO_FACTS): boolean {
   const slug = programmeOf(r.id);
   const read = slug === null ? undefined : plans?.find((p) => p.slug === slug);
   const plan = read?.plan;
   if (plan === undefined || plan === null) {
     return false;
   }
-  const open = openBraids(plan, read?.sprinters);
-  if (open.length === 0) {
-    return slug !== null && planHoldReads(slug, plan, released);
+  if (slug !== null && programmeHold(slug, [...held.values()], plans ?? [], facts) !== null) {
+    return true;
   }
-  const all = withHolds(plans ?? [], held, new Date(), released);
-  return open.every((braid) => all.has(braid));
+  const open = openBraids(plan, read?.sprinters);
+  const all = withHolds(plans ?? [], held, new Date(), facts);
+  return open.length > 0 && open.every((braid) => all.has(braid));
 }
 
 export interface WakeProject {
@@ -235,7 +234,7 @@ export async function pausedNow(root: string, r: Pick<Request, "id">): Promise<b
   if (records.some((p) => p.braid === braid)) {
     return true;
   }
-  return braid !== null && holdsOf(records, await readPlans(root).catch(() => []), new Date(), releasedIn(root)).has(braid);
+  return braid !== null && holdsOf(records, await readPlans(root).catch(() => []), new Date(), factsIn(root, [braid])).has(braid);
 }
 
 /** Why a wake isn't recorded yet while the notice gate holds it for the thread's window. */
@@ -369,7 +368,7 @@ export function waker(t3: T3Runner): Waker {
 
   return async ({ root, good }, at, warn) => {
     const held = good.sig.pauses ?? new Map();
-    const live = (r: Request): boolean => !held.has(askingBraid(r) ?? "") && !programmeHeld(r, good.sig.plans, held, good.sig.released);
+    const live = (r: Request): boolean => !held.has(askingBraid(r) ?? "") && !programmeHeld(r, good.sig.plans, held, good.sig.holdFacts);
     const archived = (r: Request): boolean => r.thread !== null && good.t3.states?.get(r.thread) === "archived";
     const record = (await loadRecordAsync(root)).requests;
     const open = record.filter((r) => r.state === "open" && live(r));

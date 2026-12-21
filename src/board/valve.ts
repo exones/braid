@@ -207,7 +207,7 @@ function coordinatorUnsafe(card: BraidCard, thread: string, t3: T3, sig: Signals
   if (agents.length > 0) {
     return `an agent of ${agents.map(([key]) => key).join(", ")} runs`;
   }
-  if (card.pause !== null) {
+  if (card.pause !== null || card.heldWith !== undefined) {
     return "the braid is paused or held";
   }
   if (sig.failures?.get(thread)?.kind === "limit") {

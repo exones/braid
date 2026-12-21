@@ -3,7 +3,7 @@
 // with `{ all: true }`; the server records and sends (src/board/holding.ts) and says how far it got (src/board/holdall.ts).
 import { useContext, useState } from "react";
 import { Dialog } from "radix-ui";
-import type { ProjectInfo } from "./api.ts";
+import type { ProjectInfo, TaggedProgramme } from "./api.ts";
 import { postAction } from "./api.ts";
 import { RefreshContext } from "./Close.tsx";
 import { Alert, IconButton, PauseIcon, PlayIcon, Shell, ThreadLink } from "./Hold.tsx";
@@ -24,7 +24,7 @@ const GoAllIcon = () => (
 );
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
-const time = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const time = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const CLOSE = "cursor-pointer rounded-md border border-slate-200 bg-white px-3 py-1 hover:border-blue-600 max-md:min-h-11";
 const PRIMARY = "flex cursor-pointer items-center gap-1.5 rounded-md border border-sky-600 bg-sky-600 px-3 py-1 font-semibold text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60 max-md:min-h-11";
 
@@ -83,10 +83,10 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setError(null); setOff(new Set()); }}>
-      <IconButton tip="Hold all: hold every working braid" tone="cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-600" label="Hold all">
+      <IconButton tip="Hold all: hold every open braid, one switch" tone="cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-blue-600" label="Hold all">
         <HoldAllIcon />
       </IconButton>
-      <Shell title="Hold all?" sub="Working threads of the ticked projects are told to stop, by code. A braid already held keeps its own hold and Hold all holds it too, but its threads already told get no new text. A braid held only by a plan has its threads told too, but the plan's hold stays: Go all doesn't release it.">
+      <Shell title="Hold all?" sub="One switch over every open braid of the ticked projects, braids added later too; working threads are told to stop, by code. Nothing is written on the braids: Go all ends it, and a programme's or a braid's own hold stays.">
         <label className="mt-1 block text-xs font-semibold" htmlFor="hold-all-words">Reason (required)</label>
         <input id="hold-all-words" autoFocus value={words} maxLength={500} onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} className="mt-1 w-full rounded-md border border-slate-200 px-2.5 py-1.5 focus:border-blue-600 focus:outline-none max-md:min-h-11" placeholder="e.g. T3 restarts at 15:00: stop writing" />
         <label className="mt-2.5 block text-xs font-semibold" htmlFor="hold-all-waits">Waits for (optional)</label>
@@ -115,21 +115,41 @@ export function HoldAllButton({ infos, onHeld }: { infos: readonly ProjectInfo[]
   );
 }
 
-/** Go all's button and its one confirmation: it releases only what Hold all held. */
-function GoAllButton({ infos }: { infos: readonly ProjectInfo[] }) {
+/**
+ * What Go all's confirmation says (0180, mockup 4): Hold all is one switch, so it is told by programme. What goes on (the programmes
+ * no hold of their own keeps, and the braids in no programme, as they were), what stays held (a programme's own hold, a braid's own
+ * hold, a limit), and who is told.
+ */
+export function goAllRows(infos: readonly ProjectInfo[], programmes: readonly TaggedProgramme[]): [string, string][] {
+  const { on } = holdAllOf(infos);
+  const several = on.length > 1;
+  const named = (slug: string, project: string) => (several ? `${project} · ${slug}` : slug);
+  const live = programmes.filter((p) => on.some((o) => o.info.name === p.project) && p.section !== null && p.section !== "finished");
+  const free = live.filter((p) => p.held === null).map((p) => named(p.slug, p.project));
+  const heldProgrammes = live.flatMap((p) => (p.held === null ? [] : [`${named(p.slug, p.project)}, since ${time(p.held.since)}${p.held.words === null ? "" : `: ${p.held.words}`}`]));
+  const own = on.flatMap(({ info, on: o }) => {
+    const ids = [...new Set([...o.also, ...(info.holdAll?.held ?? []).filter((b) => !o.braids.includes(b) && !o.planHeld.includes(b))])];
+    return ids.length === 0 ? [] : [`${ids.join(", ")}${several ? ` (${info.name})` : ""}, on ${ids.length === 1 ? "its" : "their"} own`];
+  });
+  const limited = on.flatMap(({ info, on: o }) => (o.limited.length === 0 ? [] : [`${o.limited.join(", ")}${several ? ` (${info.name})` : ""} waits for its limit`]));
+  const told = on.reduce((n, p) => n + p.on.told, 0);
+  const goesOn = [...free, "the braids in no programme"];
+  return [
+    ["Goes on", `${goesOn.length === 1 ? goesOn[0] : `${goesOn.slice(0, -1).join(", ")} and ${goesOn[goesOn.length - 1]}`}, as they were`],
+    ["Stays held", [...heldProgrammes, ...own, ...limited].join("; ") || "nothing else is held"],
+    ["Sends to", `${plural(told, "thread")}, their coordinators and PMs: a go text`],
+  ];
+}
+
+/** Go all's button and its one confirmation: it ends Hold all; every other hold stays. */
+function GoAllButton({ infos, programmes }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[] }) {
   const refresh = useContext(RefreshContext);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string[] | null>(null);
   const { on } = holdAllOf(infos);
   const names = on.map((p) => p.info.name);
-  const per = (f: (p: (typeof on)[number]) => string): string => on.map(f).filter((s) => s !== "").join("; ");
-  const stays = per(({ info, on: o }) => {
-    const also = [o.also.length === 0 ? "" : `${o.also.join(", ")} (${info.name}) by a hold given since`, o.planHeld.length === 0 ? "" : `${o.planHeld.join(", ")} (${info.name}) by the plan`].filter((s) => s !== "").join("; ");
-    const others = (info.holdAll?.held ?? []).filter((b) => !o.braids.includes(b) && !o.planHeld.includes(b));
-    return [also, others.length === 0 ? "" : `${others.join(", ")} (${info.name}), held before`, o.limited.length === 0 ? "" : `${o.limited.join(", ")} (${info.name}) waits for its limit`].filter((s) => s !== "").join("; ");
-  });
-  const told = on.reduce((n, p) => n + p.on.told, 0);
+  const first = on[0]?.on;
   const go = async () => {
     setBusy(true);
     const untold: string[] = [];
@@ -148,17 +168,17 @@ function GoAllButton({ infos }: { infos: readonly ProjectInfo[] }) {
   };
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { setOpen(o); setResult(null); }}>
-      <IconButton tip="Go all: release the holds Hold all made" tone="cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700" label="Go all">
+      <IconButton tip="Go all: end Hold all; every other hold stays" tone="cursor-pointer border-sky-600 bg-sky-600 text-white hover:bg-sky-700" label="Go all">
         <GoAllIcon />
       </IconButton>
-      <Shell title="Go all?" sub="Releases the holds Hold all made">
+      <Shell title="Go all?" sub={first === undefined ? "Ends Hold all." : `Hold all since ${time(first.since)}${first.words === null ? "" : `: “${first.words}”`}.`}>
         <dl className="grid grid-cols-[100px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
-          <dt className="text-slate-500">Releases</dt>
-          <dd className="break-words">{per(({ info, on: o }) => { const free = o.braids.filter((b) => !o.also.includes(b) && !o.planHeld.includes(b)); return free.length === 0 ? "" : `${free.join(", ")} (${info.name})`; }) || "nothing"}</dd>
-          <dt className="text-slate-500">Stays held</dt>
-          <dd className="break-words">{stays === "" ? "nothing else is held" : stays}</dd>
-          <dt className="text-slate-500">Sends to</dt>
-          <dd>{plural(told, "thread")}, their coordinators and PMs: a go text</dd>
+          {goAllRows(infos, programmes).map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-slate-500">{k}</dt>
+              <dd className="break-words">{v}</dd>
+            </div>
+          ))}
         </dl>
         {result !== null && <Alert>{result.join(" · ")}</Alert>}
         <div className="mt-4 flex justify-end gap-2">
@@ -194,7 +214,7 @@ function summaryOf(infos: readonly ProjectInfo[]) {
 const STATE: Record<string, string> = { held: "held", working: "still working", sending: "not all told", unknown: "unknown: T3 not read" };
 
 /** The progress view (frames 6c and 6d): per project, who was asked, who answered `Held:`, who still works and who couldn't be told. */
-function Progress({ infos, onClose }: { infos: readonly ProjectInfo[]; onClose: () => void }) {
+function Progress({ infos, programmes, onClose }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[]; onClose: () => void }) {
   const s = summaryOf(infos);
   const first = s.on[0]?.on;
   return (
@@ -213,7 +233,7 @@ function Progress({ infos, onClose }: { infos: readonly ProjectInfo[]; onClose: 
               <span className={`rounded px-1.5 text-[11.5px] font-semibold ${on.state === "held" ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-900"}`}>{STATE[on.state]}</span>
             </div>
             <div className="mt-0.5 text-xs text-slate-500">{on.braids.join(", ")}{info.readAt === null ? "" : ` · T3 read at ${time(info.readAt)}`}</div>
-            {on.planHeld.length > 0 && <div className="mt-1 text-xs">Held by the plan: {on.planHeld.join(", ")} (threads told; Go all doesn’t release it)</div>}
+            {on.planHeld.length > 0 && <div className="mt-1 text-xs">Held with their programme too: {on.planHeld.join(", ")} (Go all doesn’t release them)</div>}
             {on.still.length > 0 && <div className="mt-1">Still working: {on.still.map((t) => <ThreadLink key={t.thread} t={t} />)}</div>}
             {on.failed.length > 0 && <div className="mt-1">Not told (tried again at each refresh): {on.failed.map((t) => <ThreadLink key={t.thread} t={t} />)}</div>}
           </div>
@@ -224,7 +244,7 @@ function Progress({ infos, onClose }: { infos: readonly ProjectInfo[]; onClose: 
         {!s.all && s.on.length > 0 && <p className="text-xs text-slate-500">A busy thread gets the text at its next turn. The board checks T3 every 30 s; a background command runs on inside its thread until its turn ends.</p>}
         <div className="mt-4 flex justify-end gap-2">
           <Dialog.Close className={CLOSE}>Close</Dialog.Close>
-          {s.on.length > 0 && <GoAllButton infos={infos} />}
+          {s.on.length > 0 && <GoAllButton infos={infos} programmes={programmes} />}
         </div>
       </Shell>
     </Dialog.Root>
@@ -232,30 +252,30 @@ function Progress({ infos, onClose }: { infos: readonly ProjectInfo[]; onClose: 
 }
 
 /** The banner above the lanes while a Hold all is on (frame 6e), or while a hold file can't be read; Show opens the progress. */
-export function HoldAllBanner({ infos, open, setOpen }: { infos: readonly ProjectInfo[]; open: boolean; setOpen: (on: boolean) => void }) {
+export function HoldAllBanner({ infos, programmes, open, setOpen }: { infos: readonly ProjectInfo[]; programmes: readonly TaggedProgramme[]; open: boolean; setOpen: (on: boolean) => void }) {
   const s = summaryOf(infos);
   if (s.on.length === 0 && s.unreadable.length === 0) {
-    return open ? <Progress infos={infos} onClose={() => setOpen(false)} /> : null;
+    return open ? <Progress infos={infos} programmes={programmes} onClose={() => setOpen(false)} /> : null;
   }
   const tone = s.unreadable.length > 0 ? "border-red-300 bg-red-50 text-red-900" : s.all ? "border-green-300 bg-green-50 text-green-900" : "border-sky-300 bg-sky-50 text-sky-900";
-  const words = s.on[0]?.on.words ?? null;
+  const first = s.on[0]?.on;
+  const words = first?.words ?? null;
   return (
     <>
       <div role="status" aria-label="Hold all" className={`flex flex-wrap items-center gap-2 border-b px-5 py-2 text-[13px] ${tone}`}>
         {s.on.length > 0 && s.since !== null && (
           <span>
-            {s.all ? <b>✓ All held</b> : <b>⏸ Hold all</b>} since {time(s.since)}
-            {s.all
-              ? words === null ? "" : ` · ${words}`
-              : ` · ${s.answered} of ${plural(s.asked, "thread")} held, ${s.still} still working${s.failed === 0 ? "" : `, ${s.failed} not told`}`}
+            {s.all ? <b>✓ All held</b> : <b>⏸ Hold all</b>} since {time(s.since)}{first === undefined ? "" : ` by ${first.who}`}
+            {words === null ? "" : ` · “${words}”`}
+            {s.all ? "" : ` · ${s.answered} of ${plural(s.asked, "thread")} held, ${s.still} still stopping${s.failed === 0 ? "" : `, ${s.failed} not told`}`}
           </span>
         )}
         {s.unreadable.length > 0 && <span><b>⚠ Hold file unreadable</b> in {s.unreadable.map((i) => i.name).join(", ")}: what is held there is unknown, and nothing is released or sent.</span>}
         <span className="flex-1" />
         <button type="button" onClick={() => setOpen(true)} className={CLOSE}>Show</button>
-        {s.on.length > 0 && <GoAllButton infos={infos} />}
+        {s.on.length > 0 && <GoAllButton infos={infos} programmes={programmes} />}
       </div>
-      {open && <Progress infos={infos} onClose={() => setOpen(false)} />}
+      {open && <Progress infos={infos} programmes={programmes} onClose={() => setOpen(false)} />}
     </>
   );
 }

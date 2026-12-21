@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const fixtures = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { setPause, clearPause, loadPauses, pausesFile, readPausesFile } = await load("../dist/braids/pauses.js");
-const { pauseCommand, resumeCommand } = await load("../dist/commands/pauses.js");
+const { pauseCommand, resumeHoldCommand } = await load("../dist/commands/pauses.js");
 const pause = await load("../dist/board/pause.js");
 const model = await load("../dist/board/model.js");
 const marks = await load("../dist/board/marks.js");
@@ -139,14 +139,14 @@ test("braid pause is refused when the verdict isn't pause, unless --until is giv
   assert.throws(() => pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--window", "nope"], opts), /has no window nope/);
 });
 
-test("braid resume prints what it cleared and names the task to delete; a second resume changes nothing", () => {
+test("braid resume prints what it cleared and names the task to delete; a second resume changes nothing", async () => {
   const root = project();
   setPause(root, record());
-  const out = resumeCommand(root, ["0061"], opts);
+  const out = await resumeHoldCommand(root, ["0061"], opts);
   assert.match(out, /^0061 resumed: cleared Paused: claude_session_over Session 2% left, resumes /);
   assert.match(out, /delete it \(delete_scheduled_task\)/);
-  assert.equal(resumeCommand(root, ["0061"], opts), "0061 was not paused; nothing changed\n");
-  assert.throws(() => resumeCommand(root, [], opts), /usage: braid resume/);
+  assert.equal(await resumeHoldCommand(root, ["0061"], opts), "0061 was not paused; nothing changed\n");
+  await assert.rejects(resumeHoldCommand(root, [], opts), /usage: braid resume/);
 });
 
 test("the phase: paused until 15 min past resumeAt, then due, then over at 25 min; texts follow it", () => {

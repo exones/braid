@@ -359,8 +359,13 @@ function line(names: readonly string[], w: World, card: StrandCard | BraidCard, 
   const pause = letter === null && card.pause !== null && card.reason !== "stalled" ? [`    ${statusLine(card.pause, w.now)}`] : [];
   // A Working braid that waits on purpose (0145, the waits badge of 0162/D): what it waits for, since and until, in one line under the braid.
   const q = letter === null && "waitsOn" in card ? card.waitsOn : null;
-  const queue = q === null ? [] : q.reason === "line" ? [`    ↩ ${q.words ?? ""}${"queue" in card && card.queue !== null ? ` (place ${card.queue.place} of ${card.queue.of} in pm/${card.queue.programme})` : ""}`] : [`    ⏳ waits on ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
-  return [head, ...pause, ...queue, ...requestLines(w, card)];
+  const queue = q === null ? [] : q.reason === "hold" ? [`    ⏹ ${q.words ?? ""}`] : q.reason === "line" ? [`    ↩ ${q.words ?? ""}${"queue" in card && card.queue !== null ? ` (place ${card.queue.place} of ${card.queue.of} in pm/${card.queue.programme})` : ""}`] : [`    ⏳ waits on ${q.label} · since ${q.age}${q.until === null || q.reason !== "pm-go" ? "" : ` · until ${clock(q.until, w.now)}${q.passed ? " · passed" : ""}`}${q.words === null ? "" : ` · “${q.words}”`}`];
+  // The switch over it (0180): its programme's hold, or Hold all; or that it runs while that stays on.
+  const h = letter === null && "heldWith" in card ? card.heldWith : undefined;
+  const free = letter === null && "despite" in card ? card.despite : undefined;
+  const by = (slug: string | null): string => (slug === null ? "Hold all" : `pm/${slug}`);
+  const over = h !== undefined ? [`    ⏸ held with ${by(h.programme)} since ${clock(h.since, w.now)}${h.words === null ? "" : ` · “${h.words}”`}`] : free !== undefined ? [`    ▶ running despite the hold of ${by(free.programme)}`] : [];
+  return [head, ...pause, ...over, ...queue, ...requestLines(w, card)];
 }
 
 /**

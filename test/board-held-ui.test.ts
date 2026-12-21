@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// The Held card's moves, the Queued lane's stubs, and the phone's icon-only action buttons with their hints (0170/D).
+// The Held card's moves and the phone's icon-only action buttons with their hints (0170/D).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const web = fileURLToPath(new URL("../web", import.meta.url));
 const out = mkdtempSync(join(tmpdir(), "braid-held-ui-"));
@@ -54,7 +54,7 @@ test("a Held card has Queue and To backlog, unless the hold can't be lifted from
   assert.deepEqual(app.heldMoves(card()), { queue: true, backlog: true });
   assert.deepEqual(app.heldMoves(card({ programme: null })), { queue: false, backlog: true }, "no programme: no line");
   assert.deepEqual(app.heldMoves(card({ pause: pause({ limit: {} }) })), { queue: true, backlog: false }, "a limit pause waits under the hold");
-  for (const none of [card({ pause: pause({ heldAll: {} }) }), card({ pause: pause({}, true) }), card({ pause: { ...pause(), planStays: true } }), card({ lane: "Waiting" }), card({ pause: { ...pause(), hold: undefined } })]) {
+  for (const none of [card({ pause: pause({ heldAll: {} }) }), card({ lane: "Waiting" }), card({ pause: { ...pause(), hold: undefined } })]) {
     assert.deepEqual(app.heldMoves(none), { queue: false, backlog: false });
   }
   const html = wrap(h(app.MoveButtons, { braid: card() }));
@@ -90,19 +90,6 @@ test("Go and Hold on a card are icons with labels on every width", () => {
 });
 
 const line = (id: string, place: number, lane: string, more: object = {}) => card({ id, lane, pause: null, queue: { programme: "demo", place, of: 5, since: "2026-12-16T10:00:00Z" }, title: `T ${id}`, ...more });
-
-test("a line member in another lane is a stub at its place in Queued, before the card behind it, and not one for a row's card", () => {
-  const second = line("0002", 2, "Queued");
-  const braids = [line("0001", 1, "In Progress"), second, line("0004", 4, "Held"), line("0005", 5, "Queued", { queue: { programme: "demo", place: 5, of: 5, outside: true } })];
-  const stubs = app.lineStubs(braids, []);
-  assert.deepEqual(stubs.map((s: any) => s.id), ["0001", "0004"]);
-  assert.deepEqual(app.withStubs([second], stubs).map((x: any) => x.stub?.id ?? x.card.id), ["0001", "0002", "0004"]);
-  assert.deepEqual(app.lineStubs(braids, [{ id: "P1", project: "shop", queue: { programme: "demo", place: 1, of: 5 } }]).map((s: any) => s.id), ["0004"]);
-  const html = wrap(h(app.QueuedLane, { cards: [second], all: braids, stubs, render: (b: any) => h("div", null, `card ${b.id}`) }));
-  assert.ok(html.indexOf("in Working, joins here after this step") < html.indexOf("card 0002"), html);
-  assert.ok(html.indexOf("card 0002") < html.indexOf("in Held, keeps this place"), html);
-  assert.ok(!wrap(h(app.QueuedLane, { cards: [], all: braids, stubs, render: () => null })).includes("The line is empty"));
-});
 
 test("a Held card dragged into Queued asks for the drop place, counted without itself", () => {
   const cards = [line("0002", 2, "Queued"), line("0003", 3, "Queued")];

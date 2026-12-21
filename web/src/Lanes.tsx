@@ -11,6 +11,7 @@ import { Alert, Shell } from "./Hold.tsx";
 import { Hinted } from "./Hint.tsx";
 import { BackIcon, BacklogIcon, DropIcon, QueueIcon, UndoIcon, UnqueueIcon } from "./Icons.tsx";
 import { go } from "./App.tsx";
+import { GroupContext, GroupHeading, groupKey, groupsOf, lineHoldOf, useFolded, type GroupScope, type LineHold } from "./Groups.tsx";
 
 /* ---- the toast: what moved, or why nothing did ---- */
 
@@ -156,12 +157,12 @@ function DropButton({ project, id, title }: { project: string; id: string; title
 }
 
 /**
- * The moves a Held card offers (0170/D): Queue and To backlog lift its own hold. Neither for a hold only in a programme's plan or one
+ * The moves a Held card offers (0170/D): Queue and To backlog lift its own hold (its programme's stays). Neither for one
  * Hold all holds too; Queue only with a line to go into; To backlog not while a limit pause waits under the hold.
  */
 export function heldMoves(braid: TaggedCard): { readonly queue: boolean; readonly backlog: boolean } {
   const p = braid.pause;
-  if (braid.lane !== "Held" || p?.hold === undefined || p.hold.holding.fromPlan || p.planStays === true || p.record.heldAll !== undefined) {
+  if (braid.lane !== "Held" || p?.hold === undefined || p.record.heldAll !== undefined) {
     return { queue: false, backlog: false };
   }
   return { queue: braid.programme !== null && braid.status !== "Backlog", backlog: p.record.limit === undefined };
@@ -196,7 +197,7 @@ export interface RowItem {
   readonly id: string;
   readonly project: string;
   readonly programme: string;
-  readonly queue: { readonly programme: string; readonly place: number; readonly of: number };
+  readonly queue: { readonly programme: string; readonly place: number; readonly of: number; readonly outside?: true };
   readonly row: TaggedQueueRow;
 }
 /** A card of the Queued lane: a braid's, or a row's. */
@@ -206,7 +207,8 @@ export const isRowItem = (c: LineCard): c is RowItem => "row" in c;
 
 interface Drag {
   readonly card: LineCard;
-  readonly from: "planned" | "queued" | "held";
+  /** Where it was picked up: Not started's Planned, a card of the line, a braid held on its own in the line's fold (0180/B), or Held. */
+  readonly from: "planned" | "queued" | "fold" | "held";
 }
 const DragContext = createContext<{ readonly drag: Drag | null; readonly set: (d: Drag | null) => void }>({ drag: null, set: () => {} });
 
@@ -222,7 +224,7 @@ export function HeldDrag({ card, children }: { card: TaggedCard; children: React
   return held.queue || held.backlog ? <Draggable card={card} from="held">{children}</Draggable> : <>{children}</>;
 }
 
-/** A card that can be picked up: a Planned card (into Queued), a Queued one (within Queued, or back to Not started) and a Held one. */
+/** A card that can be picked up: a Planned card (into Queued), a Queued one (within its line, or back to Not started), a held one of a line's fold, and a Held one. */
 function Draggable({ card, from, children }: { card: LineCard; from: Drag["from"]; children: ReactNode }) {
   const { set } = useContext(DragContext);
   return (
@@ -243,19 +245,34 @@ function Draggable({ card, from, children }: { card: LineCard; from: Drag["from"
   );
 }
 
-const lineKey = (c: { readonly project: string; readonly queue: { readonly programme: string } | null }): string => `${c.project}/${c.queue?.programme ?? ""}`;
+/** The line a card stands in: its project and the programme of its place ("" for none). */
+export const lineKey = (c: { readonly project: string; readonly queue: { readonly programme: string } | null }): string => groupKey(c.project, c.queue?.programme ?? null);
+/** The line a dragged card goes to: its place's, else its programme's. */
+const lineOfDrag = (d: Drag): string => (d.from === "queued" || d.from === "fold" ? lineKey(d.card) : groupKey(d.card.project, d.card.programme));
 
 /** The whole line of a programme (held braids included), first in line first, the visible cards put in the new order and the others kept in their places. */
 export function newOrder(all: readonly LineCard[], key: string, visibleNew: readonly string[]): string[] {
-  const full = all.filter((c) => c.queue !== null && lineKey(c) === key).sort((a, b) => (a.queue?.place ?? 0) - (b.queue?.place ?? 0)).map((c) => c.id);
+  const full = all.filter((c) => c.queue !== null && c.queue.outside !== true && lineKey(c) === key).sort((a, b) => (a.queue?.place ?? 0) - (b.queue?.place ?? 0)).map((c) => c.id);
   const vis = new Set(visibleNew);
   let k = 0;
   return full.map((id) => (vis.has(id) ? (visibleNew[k++] ?? id) : id));
 }
 
-/** The index a pointer at `y` falls at among the lane's queued cards: before the first one whose middle is below it. */
-function indexAt(lane: HTMLElement, y: number): number {
-  const cards = [...lane.querySelectorAll<HTMLElement>("[data-qid]")];
+/** The whole line with `id` one place up (-1) or down (1): a held braid's ▲▼ on a phone; null at either end. */
+export function stepInLine(all: readonly LineCard[], key: string, id: string, by: -1 | 1): string[] | null {
+  const full = newOrder(all, key, []);
+  const i = full.indexOf(id);
+  const j = i + by;
+  if (i === -1 || j < 0 || j >= full.length) {
+    return null;
+  }
+  [full[i], full[j]] = [full[j] as string, full[i] as string];
+  return full;
+}
+
+/** The index a pointer at `y` falls at among the line's cards: before the first one whose middle is below it. */
+function indexAt(zone: HTMLElement, y: number): number {
+  const cards = [...zone.querySelectorAll<HTMLElement>("[data-qid]")];
   const i = cards.findIndex((c) => {
     const r = c.getBoundingClientRect();
     return y < r.top + r.height / 2;
@@ -263,9 +280,16 @@ function indexAt(lane: HTMLElement, y: number): number {
   return i === -1 ? cards.length : i;
 }
 
-/** What a drop in the Queued lane asks the server: `queue` at a place (from Not started) or `order` (inside the line); null when nothing would change. */
-export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: readonly LineCard[], index: number): { readonly verb: string; readonly name: string; readonly body: Record<string, unknown> } | null {
+/**
+ * What a drop in a line of the Queued lane asks the server: `queue` at a place (from Not started or Held) or `order` (inside the
+ * line, a held braid of its fold too); null when nothing would change, also for a card of another line (`line`, the zone's key):
+ * a drop onto another programme's line changes nothing.
+ */
+export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: readonly LineCard[], index: number, line?: string): { readonly verb: string; readonly name: string; readonly body: Record<string, unknown> } | null {
   const card = drag.card;
+  if (line !== undefined && lineOfDrag(drag) !== line) {
+    return null;
+  }
   if (drag.from === "held") {
     const held = card as TaggedCard;
     if (!heldMoves(held).queue) {
@@ -286,75 +310,100 @@ export function dropInQueued(drag: Drag, visible: readonly LineCard[], all: read
     return { verb: "Queue", name: "queue", body: { project: card.project, id: card.id, ...(next?.queue == null ? {} : { at: next.queue.place }) } };
   }
   const key = lineKey(card);
-  const mine = visible.filter((c) => lineKey(c) === key);
+  const mine = visible.filter((c) => lineKey(c) === key && c.queue !== null && c.queue.outside !== true);
   const without = mine.filter((c) => c.id !== card.id);
-  const before = visible.slice(0, index).filter((c) => lineKey(c) === key && c.id !== card.id).length;
+  const before = visible.slice(0, index).filter((c) => lineKey(c) === key && c.id !== card.id && c.queue !== null && c.queue.outside !== true).length;
   const moved = [...without.slice(0, before), card, ...without.slice(before)].map((c) => c.id);
-  if (moved.every((id, i) => id === mine[i]?.id)) {
+  if (moved.length === mine.length && moved.every((id, i) => id === mine[i]?.id)) {
     return null;
   }
   return { verb: "Order", name: "order", body: { project: card.project, order: newOrder(all, key, moved) } };
 }
 
-/** The line members another lane shows (0170/D), in line order; one a row's card stands for in Queued gets no stub. */
-export function lineStubs(braids: readonly TaggedCard[], rows: readonly RowItem[]): TaggedCard[] {
-  const taken = new Set(rows.map((r) => `${lineKey(r)}/${r.queue.place}`));
-  return braids
-    .filter((b) => b.lane !== "Queued" && b.lane !== "Done" && b.queue != null && b.queue.outside !== true && !taken.has(`${lineKey(b)}/${b.queue.place}`))
-    .sort((a, b) => (a.queue?.place ?? 0) - (b.queue?.place ?? 0));
-}
+const DROP_RING = "outline-2 -outline-offset-2 outline-dashed outline-blue-600 bg-blue-100/70";
+const UPDOWN = `${PLAIN} disabled:opacity-30 max-md:min-w-11`;
 
-/** The Queued lane in line order: each stub before the first card behind its place, the rest at the end. */
-export function withStubs<C extends LineCard>(cards: readonly C[], stubs: readonly TaggedCard[]): ({ readonly card: C; readonly index: number } | { readonly stub: TaggedCard })[] {
-  const left = [...stubs];
-  const out: ({ card: C; index: number } | { stub: TaggedCard })[] = [];
-  cards.forEach((card, index) => {
-    while (left.length > 0 && (left[0]?.queue?.place ?? 0) < (card.queue?.place ?? Number.MAX_SAFE_INTEGER)) {
-      out.push({ stub: left.shift() as TaggedCard });
+/** "1 held braid keeps a place", "3 held braids keep a place". */
+const keepWords = (n: number): string => (n === 1 ? "1 held braid keeps a place" : `${n} held braids keep a place`);
+
+/** Who holds a braid of the fold, and since when; or the limit it waits for. */
+const heldBy = (b: TaggedCard): string => (b.pause?.hold !== undefined ? `held by ${b.pause.hold.who} · ${b.pause.hold.since}` : b.heldByLimit !== null ? `paused for ${b.heldByLimit}` : "held");
+
+/**
+ * The braids of a line held on their own (0180, design point 7): one line, "N held braids keep a place · places 2, 4, 5", that opens
+ * to their full titles and reasons. Each row can be dragged to a new place in the line (▲▼ on a phone); it stays held.
+ */
+export function HeldFold({ members, all, line, initiallyOpen = false }: { members: readonly TaggedCard[]; all: readonly LineCard[]; line: string; initiallyOpen?: boolean }) {
+  const refresh = useContext(RefreshContext);
+  const [open, setOpen] = useState(initiallyOpen);
+  const places = members.map((m) => m.queue?.place ?? 0);
+  const id = `fold-${line.replaceAll(/[^\w-]/g, "_")}`;
+  const step = (m: TaggedCard, by: -1 | 1) => {
+    const order = stepInLine(all, line, m.id, by);
+    if (order !== null) {
+      void move("Order", "order", { project: m.project, order }, refresh);
     }
-    out.push({ card, index });
-  });
-  return [...out, ...left.map((stub) => ({ stub }))];
-}
-
-/** A line member shown in another lane: one slim line at its place, not counted in the lane; a click opens its card. */
-export function LineStub({ braid }: { braid: TaggedCard }) {
-  const where = braid.lane === "In Progress" ? "in Working, joins here after this step" : `in ${braid.lane === "Held" ? "Held" : "Needs you"}, keeps this place`;
+  };
+  const full = newOrder(all, line, []);
   return (
-    <button type="button" data-line-stub data-opens-details onClick={() => go(braid.id, "brief", braid.project)} title={`${braid.id} ${braid.title} · ${where}`} className="mb-2 flex w-full cursor-pointer flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border border-dashed border-slate-400 bg-transparent px-2 py-1 text-left text-[12px] text-slate-500 hover:border-blue-600 max-md:min-h-11">
-      <PlaceBadge place={braid.queue?.place ?? 0} of={braid.queue?.of ?? 0} />
-      <span className="flex-none">{braid.id}</span>
-      <span className="min-w-20 flex-1 truncate font-semibold text-slate-700">{braid.title}</span>
-      <span className="ml-auto text-[11px]">{where}</span>
-    </button>
+    <div data-fold={line} className="mb-2 rounded-lg border border-sky-200 bg-sky-50/70 px-2 py-1 text-[13px]">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="flex w-full cursor-pointer items-center gap-1.5 text-left text-sky-900 max-md:min-h-11">
+        <span aria-hidden className="text-[10px]">{open ? "▾" : "▸"}</span>
+        <span><b>{keepWords(members.length)}</b> · place{places.length === 1 ? "" : "s"} {places.join(", ")}</span>
+      </button>
+      {open && (
+        <ul id={id} aria-label={keepWords(members.length)} className="mt-1 list-none p-0">
+          {members.map((m) => (
+            <li key={`${m.project}/${m.id}`} className="mb-1.5">
+              <Draggable card={m} from="fold">
+                <div className="rounded-md border border-slate-200 bg-white p-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <PlaceBadge place={m.queue?.place ?? 0} of={m.queue?.of ?? 0} held />
+                    <button type="button" data-opens-details onClick={() => go(m.id, "brief", m.project)} className="cursor-pointer font-semibold text-slate-700 hover:underline">{m.id}</button>
+                    <span>{heldBy(m)}</span>
+                  </div>
+                  <div className="my-0.5 font-semibold">{m.title}</div>
+                  {m.pause?.hold?.words != null && <div className="text-xs break-words text-slate-500">“{m.pause.hold.words}”</div>}
+                  <div className="mt-1 flex justify-end gap-1.5 md:hidden">
+                    <button type="button" aria-label={`Move ${m.id} up`} disabled={full.indexOf(m.id) <= 0} onClick={() => step(m, -1)} className={UPDOWN}>▲</button>
+                    <button type="button" aria-label={`Move ${m.id} down`} disabled={full.indexOf(m.id) === full.length - 1} onClick={() => step(m, 1)} className={UPDOWN}>▼</button>
+                  </div>
+                </div>
+              </Draggable>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
-const DROP_RING = "outline-2 -outline-offset-2 outline-dashed outline-blue-600 bg-blue-100/70";
-
-/** The Queued lane's body: numbered cards in the order of the line, each draggable; the lane takes a card from Not started and reorders. */
-export function QueuedLane({ cards, all, render, stubs = [] }: { cards: readonly LineCard[]; all: readonly LineCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode; stubs?: readonly TaggedCard[] }) {
+/** One line's cards in the Queued lane: numbered in the order of the line, each draggable; it takes a card of its own line only. */
+function LineZone({ line, cards, all, render }: { line: string; cards: readonly LineCard[]; all: readonly LineCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode }) {
   const refresh = useContext(RefreshContext);
   const { drag, set } = useContext(DragContext);
   const [at, setAt] = useState<number | null>(null);
+  const mine = drag !== null && lineOfDrag(drag) === line;
   const over = (e: DragEvent<HTMLDivElement>) => {
-    if (drag === null) {
+    if (drag === null || !mine) {
       return;
     }
     e.preventDefault();
+    e.stopPropagation();
     e.dataTransfer.dropEffect = "move";
     setAt(indexAt(e.currentTarget, e.clientY));
   };
   const drop = (e: DragEvent<HTMLDivElement>) => {
+    if (drag === null || !mine) {
+      return;
+    }
     e.preventDefault();
+    e.stopPropagation();
     const index = at ?? cards.length;
     setAt(null);
     set(null);
-    if (drag === null) {
-      return;
-    }
     try {
-      const ask = dropInQueued(drag, cards, all, index);
+      const ask = dropInQueued(drag, cards, all, index, line);
       if (ask !== null) {
         void move(ask.verb, ask.name, ask.body as { project: string }, refresh);
       }
@@ -363,54 +412,165 @@ export function QueuedLane({ cards, all, render, stubs = [] }: { cards: readonly
     }
   };
   const up = (b: LineCard, by: -1 | 1) => {
-    const mine = cards.filter((c) => lineKey(c) === lineKey(b));
-    const k = mine.indexOf(b);
-    const next = mine[k + by];
+    const inLine = cards.filter((c) => lineKey(c) === lineKey(b));
+    const k = inLine.indexOf(b);
+    const next = inLine[k + by];
     if (next === undefined) {
       return;
     }
-    const moved = mine.map((c) => c.id);
+    const moved = inLine.map((c) => c.id);
     [moved[k], moved[k + by]] = [moved[k + by] as string, moved[k] as string];
     void move("Order", "order", { project: b.project, order: newOrder(all, lineKey(b), moved) }, refresh);
   };
   return (
-    <div onDragOver={over} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAt(null); }} onDrop={drop} className={`-m-1 min-h-24 rounded-lg p-1 ${drag !== null && at !== null ? DROP_RING : drag !== null ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}>
-      {cards.length === 0 && stubs.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
-      {withStubs(cards, stubs).map((item) => {
-        if ("stub" in item) {
-          return <LineStub key={`stub/${item.stub.project}/${item.stub.id}`} braid={item.stub} />;
-        }
-        const { card: b, index: i } = item;
-        return (
+    <div data-line={line} onDragOver={over} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAt(null); }} onDrop={drop} className={`-m-1 mb-1 min-h-6 rounded-lg p-1 ${drag !== null && mine && at !== null ? DROP_RING : drag !== null && mine ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}>
+      {cards.map((b, i) => (
         <div key={`${b.project}/${b.id}`}>
           {drag !== null && at === i && <div aria-hidden className="-mt-0.5 mb-1.5 h-1 rounded bg-blue-600" />}
-          <Draggable card={b} from="queued">
-            {render(
-              b,
-              <span className="contents md:hidden" onClick={(e) => e.stopPropagation()}>
-                <button type="button" aria-label={`Move ${b.id} up`} disabled={i === 0} onClick={() => up(b, -1)} className={`${PLAIN} disabled:opacity-30`}>▲</button>
-                <button type="button" aria-label={`Move ${b.id} down`} disabled={i === cards.length - 1} onClick={() => up(b, 1)} className={`${PLAIN} disabled:opacity-30`}>▼</button>
-              </span>,
-            )}
-          </Draggable>
+          {b.queue === null || b.queue.outside === true ? (
+            render(b, null)
+          ) : (
+            <Draggable card={b} from="queued">
+              {render(
+                b,
+                <span className="contents md:hidden" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" aria-label={`Move ${b.id} up`} disabled={i === 0} onClick={() => up(b, -1)} className={UPDOWN}>▲</button>
+                  <button type="button" aria-label={`Move ${b.id} down`} disabled={i === cards.length - 1} onClick={() => up(b, 1)} className={UPDOWN}>▼</button>
+                </span>,
+              )}
+            </Draggable>
+          )}
         </div>
-        );
-      })}
+      ))}
       {drag !== null && at !== null && at >= cards.length && cards.length > 0 && <div aria-hidden className="mb-1.5 h-1 rounded bg-blue-600" />}
     </div>
   );
 }
 
-/** The Not started lane's body: Planned on top (its cards can be dragged into Queued), Backlog below; a card dragged back from Queued is unqueued. */
-export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]; render: (b: TaggedCard) => ReactNode }) {
+/** A line of the Queued lane: its cards, the braids of it held on their own, the Working braids that join it, and what holds it. */
+export interface Line {
+  readonly key: string;
+  readonly project: string;
+  readonly programme: string | null;
+  readonly cards: readonly LineCard[];
+  readonly held: readonly TaggedCard[];
+  readonly joining: readonly TaggedCard[];
+  readonly hold: LineHold | null;
+}
+
+/** A Queued card's programme: its place's, else its own (a braid of no programme Hold all stopped waits under "no programme"). */
+const programmeOfLine = (c: LineCard): string | null => c.queue?.programme ?? c.programme ?? null;
+
+/**
+ * The Queued lane's lines (0180, design points 7 and 8): one per project and programme, its cards in line order. The braids of a
+ * line held on their own fold under it; a Working braid that stops for a hold names the place it joins. Every line that can start
+ * stands above every held line.
+ */
+export function linesOf(cards: readonly LineCard[], braids: readonly TaggedCard[], holds: Pick<GroupScope, "programmes" | "all">): Line[] {
+  const inLine = (b: TaggedCard): boolean => b.queue != null && b.queue.outside !== true;
+  const held = braids.filter((b) => b.lane === "Held" && inLine(b));
+  const joining = braids.filter((b) => b.lane === "In Progress" && b.heldWith !== undefined && inLine(b));
+  const keyed: { readonly item: LineCard; readonly kind: "card" | "held" | "joining" }[] = [...cards.map((item) => ({ item, kind: "card" as const })), ...held.map((item) => ({ item, kind: "held" as const })), ...joining.map((item) => ({ item, kind: "joining" as const }))];
+  const byPlace = <T extends LineCard>(list: readonly T[]): T[] => [...list].sort((a, b) => (a.queue?.place ?? Number.MAX_SAFE_INTEGER) - (b.queue?.place ?? Number.MAX_SAFE_INTEGER));
+  const lines = groupsOf(keyed.map((k) => ({ ...k, project: k.item.project })), (k) => programmeOfLine(k.item)).map((g): Line => ({
+    key: g.key,
+    project: g.project,
+    programme: g.programme,
+    cards: byPlace(g.items.filter((k) => k.kind === "card").map((k) => k.item)),
+    held: byPlace(g.items.filter((k) => k.kind === "held").map((k) => k.item as TaggedCard)),
+    joining: byPlace(g.items.filter((k) => k.kind === "joining").map((k) => k.item as TaggedCard)),
+    hold: lineHoldOf(holds, g.project, g.programme),
+  }));
+  return [...lines.filter((l) => l.hold === null), ...lines.filter((l) => l.hold !== null)];
+}
+
+/** "0229 joins at place 1 when its step ends" for the Working braids a hold sends back to the line. */
+const joinsWords = (joining: readonly TaggedCard[]): string | null => {
+  if (joining.length === 0) {
+    return null;
+  }
+  const first = joining[0]?.queue?.place ?? 1;
+  return joining.length === 1 ? `${joining[0]?.id} joins at place ${first} when its step ends` : `${joining.map((b) => b.id).join(", ")} join at places ${joining.map((b) => b.queue?.place ?? "").join(", ")} when their steps end`;
+};
+
+/**
+ * The Queued lane's body (0162, 0180/B): one heading per line, numbered from the real places; the braids held on their own folded
+ * under it; nothing of another lane as a stub. A Planned braid whose programme has no line here can be dropped anywhere in the lane.
+ */
+export function QueuedLane({ cards, all, braids, render }: { cards: readonly LineCard[]; all: readonly LineCard[]; braids: readonly TaggedCard[]; render: (b: LineCard, extra: ReactNode) => ReactNode }) {
   const refresh = useContext(RefreshContext);
+  const scope = useContext(GroupContext);
   const { drag, set } = useContext(DragContext);
+  const [isFolded, toggle] = useFolded("Queued");
   const [over, setOver] = useState(false);
+  const lines = linesOf(cards, braids, scope);
+  // A Planned braid of a programme with no line in this lane starts one: dropped anywhere outside the lines, at the end.
+  const fresh = drag?.from === "planned" && !lines.some((l) => l.key === lineOfDrag(drag));
+  return (
+    <div
+      onDragOver={(e) => { if (fresh) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const d = drag;
+        set(null);
+        if (d !== null && fresh) {
+          try {
+            const ask = dropInQueued(d, [], all, 0);
+            if (ask !== null) {
+              void move(ask.verb, ask.name, ask.body as { project: string }, refresh);
+            }
+          } catch (err) {
+            toast(`Queue: ${err instanceof Error ? err.message : String(err)}. The card is back where it was.`, true);
+          }
+        }
+      }}
+      className={`-m-1 min-h-24 rounded-lg p-1 ${over ? DROP_RING : fresh ? "outline-1 -outline-offset-2 outline-dashed outline-slate-400" : ""}`}
+    >
+      {lines.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-3 text-[13px] text-slate-500">The line is empty. Drag a Planned braid here, or press Queue on it.</div>}
+      {lines.map((l) => {
+        const folded = scope.heads !== "none" && isFolded(l.key);
+        const next = l.cards[0];
+        return (
+          <section key={l.key} aria-label={`${scope.heads === "project" ? `${l.project} · ` : ""}${l.programme ?? "no programme"}`}>
+            <GroupHeading project={l.project} programme={l.programme} count={l.cards.length} hold={l.hold} note={joinsWords(l.joining)} folded={folded} onToggle={() => toggle(l.key)} foldedNote={next === undefined || l.hold !== null ? null : `next in line: ${next.id}`} />
+            {!folded && l.held.length > 0 && <HeldFold members={l.held} all={all} line={l.key} />}
+            {!folded && <LineZone line={l.key} cards={l.cards} all={all} render={render} />}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Planned above Backlog, as one group of Not started shows them; empty sections only where no heading says what the group is. */
+function NotStartedBody({ cards, render, headed }: { cards: readonly TaggedCard[]; render: (b: TaggedCard) => ReactNode; headed: boolean }) {
   const planned = cards.filter((c) => c.section !== "Backlog");
   const backlog = cards.filter((c) => c.section === "Backlog");
   const heading = (text: string, n: number, hint: string) => (
-    <h4 className="mx-1 mt-1 mb-1.5 flex items-baseline gap-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"><span>{text}</span><span className="font-normal tracking-normal normal-case">{hint}</span><span className="ml-auto">{n}</span></h4>
+    <h4 className="mx-1 mt-1 mb-1.5 flex items-baseline gap-1.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"><span>{text}</span><span className="font-normal tracking-normal normal-case max-md:hidden">{hint}</span><span className="ml-auto">{n}</span></h4>
   );
+  return (
+    <>
+      {(!headed || planned.length > 0) && heading("Planned", planned.length, "approved, not in the line")}
+      {planned.map((b) => <Draggable key={`${b.project}/${b.id}`} card={b} from="planned">{render(b)}</Draggable>)}
+      {!headed && planned.length === 0 && <div className="mb-2 rounded-lg border border-dashed border-slate-300 p-2 text-[12.5px] text-slate-500">Nothing planned.</div>}
+      {(!headed || backlog.length > 0) && <div className={headed && planned.length === 0 ? "" : "mt-2 border-t border-slate-300/70 pt-1.5"}>{heading("Backlog", backlog.length, "ideas and outlines")}</div>}
+      {backlog.map((b) => <div key={`${b.project}/${b.id}`}>{render(b)}</div>)}
+      {!headed && backlog.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-2 text-[12.5px] text-slate-500">Nothing in the backlog.</div>}
+    </>
+  );
+}
+
+/** The Not started lane's body: one group per project and programme, Planned on top (its cards can be dragged into Queued), Backlog below; a card dragged back from Queued is unqueued. */
+export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]; render: (b: TaggedCard) => ReactNode }) {
+  const refresh = useContext(RefreshContext);
+  const scope = useContext(GroupContext);
+  const { drag, set } = useContext(DragContext);
+  const [over, setOver] = useState(false);
+  const [isFolded, toggle] = useFolded("To Do");
+  const headed = scope.heads !== "none";
   return (
     <div
       onDragOver={(e) => {
@@ -433,18 +593,26 @@ export function NotStartedLane({ cards, render }: { cards: readonly TaggedCard[]
       }}
       className={`-m-1 rounded-lg p-1 ${over ? DROP_RING : ""}`}
     >
-      {heading("Planned", planned.length, "approved, not in the line")}
-      {planned.map((b) => <Draggable key={`${b.project}/${b.id}`} card={b} from="planned">{render(b)}</Draggable>)}
-      {planned.length === 0 && <div className="mb-2 rounded-lg border border-dashed border-slate-300 p-2 text-[12.5px] text-slate-500">Nothing planned.</div>}
-      <div className="mt-2 border-t border-slate-300/70 pt-1.5">{heading("Backlog", backlog.length, "ideas and outlines")}</div>
-      {backlog.map((b) => <div key={`${b.project}/${b.id}`}>{render(b)}</div>)}
-      {backlog.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-2 text-[12.5px] text-slate-500">Nothing in the backlog.</div>}
+      {!headed ? (
+        <NotStartedBody cards={cards} render={render} headed={false} />
+      ) : (
+        groupsOf(cards, (c) => c.programme).map((g) => (
+          <section key={g.key} aria-label={`${scope.heads === "project" ? `${g.project} · ` : ""}${g.programme ?? "no programme"}`} className="mb-2">
+            <GroupHeading project={g.project} programme={g.programme} count={g.items.length} folded={isFolded(g.key)} onToggle={() => toggle(g.key)} />
+            {!isFolded(g.key) && <NotStartedBody cards={g.items} render={render} headed />}
+          </section>
+        ))
+      )}
+      {headed && cards.length === 0 && <div className="rounded-lg border border-dashed border-slate-300 p-2 text-[12.5px] text-slate-500">Nothing planned, nothing in the backlog.</div>}
     </div>
   );
 }
 
 /** The place of a Queued card in its programme's line: a round number, the next one in blue; "–" for a braid waiting outside it (0171). */
-export function PlaceBadge({ place, of, outside = false }: { place: number; of: number; outside?: boolean }) {
+export function PlaceBadge({ place, of, outside = false, held = false }: { place: number; of: number; outside?: boolean; held?: boolean }) {
+  if (held) {
+    return <span title={`Place ${place} of ${of}, kept while it is held`} className="inline-flex size-5 flex-none items-center justify-center rounded-full border border-slate-500 bg-white text-[11px] font-bold text-slate-700">{place}</span>;
+  }
   if (outside) {
     return <span title="Not in the line: it was waiting for the PM's go before the line held started braids" className="inline-flex size-5 flex-none items-center justify-center rounded-full border border-dashed border-slate-400 bg-white text-[11px] font-bold text-slate-500">–</span>;
   }

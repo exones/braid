@@ -1,0 +1,66 @@
+$ braid queue --programme demo
+exit 0
+pm/demo (Demo): 3 in the line
+  Place  Braid  Title   Since
+  1      0012   T 0012  -
+  2      0013   T 0013  -
+  3      0014   T 0014  -
+
+
+$ braid hold --programme demo "usage pause" --thread 9b3a8157-f696-4f45-8e45-f35a4a90cf9b
+exit 0
+demo held (“usage pause”): 0012, 0013, 0014, and every braid added later
+
+
+$ braid queue --programme demo
+exit 0
+pm/demo (Demo): 3 in the line
+  Place  Braid  Title   Since
+  1      0012   T 0012  -
+  2      0013   T 0013  -
+  3      0014   T 0014  -
+
+
+$ braid release 0013
+exit 1
+
+error: 0013 is held with its programme pm/demo (usage pause); nothing changed. Say which:
+  braid release 0013 --only   (only 0013 runs; pm/demo stays held)
+  braid release --programme demo --first 0013   (the programme's hold ends, 0013 goes first in its line)
+
+$ braid release 0013 --only
+exit 0
+0013 runs despite the hold: pm/demo stays held, until its next hold
+start 0013: send its coordinator "Go: start 0013 (T 0013); it runs despite the hold."
+sent the go text to 0 threads
+
+
+$ braid queue --take --programme demo
+exit 0
+
+skipped 0012: held with its programme (usage pause); it stays in the line
+skipped 0014: held with its programme (usage pause); it stays in the line
+nothing startable in the line of pm/demo (2 skipped); nothing taken
+
+$ braid hold --programme demo "usage pause" --thread 9b3a8157-f696-4f45-8e45-f35a4a90cf9b
+exit 0
+demo already held, unchanged: 0012, 0014, and every braid added later
+
+
+$ braid release --programme demo --first 0014
+exit 1
+
+error: no thread got the go text:
+demo released: 0012, 0014; a braid's own hold stays
+0012 is back in the queue at place 2 · 0014 is back in the queue at place 1
+sent the go text to 0 threads
+not told: 0012,0014 pm (9b3a8157-f696-4f45-8e45-f35a4a90cf9b): The thread was not found. Thread ids belong to one environment: for a thread on a linked one, find it with `t3_environment_links` and pass its `environmentId` to a tool that takes one.
+the board shows it as an FYI (giant-wagon-jcep)
+
+$ braid queue --programme demo
+exit 0
+pm/demo (Demo): 2 in the line
+  Place  Braid  Title   Since
+  1      0014   T 0014  -
+  2      0012   T 0012  -
+

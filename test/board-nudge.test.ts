@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { load, world } from "./support/done-fixtures.ts";
+import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Rec: any = await load("../../dist/braids/requests.js");
@@ -21,7 +22,7 @@ const programme: any = await load("../../dist/board/programme.js");
 const demo: any = await load("../../dist/board/demo.js");
 const { snapshotOf }: any = await load("../../dist/board/t3.js");
 const { planOf }: any = await load("../../dist/board/plans.js");
-const { withHolds, holdProgramme }: any = await load("../../dist/braids/holds.js");
+const { withHolds }: any = await load("../../dist/braids/holds.js");
 const { loadPauses }: any = await load("../../dist/braids/pauses.js");
 
 const CO7 = "c0007777-aaaa-4bbb-8ccc-333333333333";
@@ -358,7 +359,7 @@ test("0086/C: a programme's hold, recorded or still only in its plan, stops the 
     open(w.root, "0001/C", "waits?", { to: "0002", doneWhen: "braid:0002" });
     const plansOf = how === "plan" ? held("held", "2026-11-23T09:00:00Z wait for the account") : held("running");
     if (how === "record") {
-      holdProgramme(w.root, "p", ["0001"], { words: "wait for the account", who: "user", waitsFor: "the account", thread: PM, at: at(0) });
+      tagHold(w.root, "p", ["0001"], { words: "wait for the account", who: "user", waitsFor: "the account", thread: PM, at: at(0) });
     }
     const pauses = withHolds(plansOf, recorded(w.root), at(6));
     assert.equal(pauses.get("0001")?.reason, "hold", how);
@@ -370,8 +371,7 @@ test("0086/C: a programme's hold, recorded or still only in its plan, stops the 
     // Without the hold both go.
     const free = how === "record" ? new Map() : recorded(w.root);
     if (how === "record") {
-      const { goProgramme }: any = await load("../../dist/braids/holds.js");
-      assert.equal(goProgramme(w.root, "p").length, 1);
+      assert.equal(tagGo(w.root, "p").length, 1);
     }
     await waker(s.t3)({ root: w.root, good: wakeGood({ plans: held("running"), pauses: free }) }, at(6), warn);
     assert.equal(stateOf(w.root, code), "met", `${how}: woken after the go`);
@@ -381,7 +381,7 @@ test("0086/C: a programme's hold, recorded or still only in its plan, stops the 
 test("0086/C: a braid held by a programme's record is never nudged", async () => {
   const w = world();
   const s = sender();
-  holdProgramme(w.root, "p", ["0007"], { words: "freeze", who: "pm", waitsFor: null, thread: PM, at: at(0) });
+  tagHold(w.root, "p", ["0007"], { words: "freeze", who: "pm", waitsFor: null, thread: PM, at: at(0) });
   for (const m of [0, 10, 30]) {
     const sig0 = signals.readSignals(w.root, GH, at(m));
     const r = refresh(w.root, at(m), braided, T3({ pm: "idle" }), { plans: plans(), pauses: withHolds(plans(), sig0.pauses ?? new Map(), at(m)) });

@@ -5,7 +5,7 @@ import { parse, str } from "../commands/args.js";
 import { backlogCommand, recordHeldBacklog } from "../commands/moves.js";
 import { dropFromLine, queueHeld } from "../commands/queue.js";
 import { UsageError } from "../commands/usage-error.js";
-import { goBraid, holdsOf, planHeldOf, planStillHolds, releasedIn } from "../braids/holds.js";
+import { goBraid, holdsAt, stillHeld } from "../braids/holds.js";
 import type { Pause } from "../braids/pauses.js";
 import { recordsFor, sendGo } from "./holding.js";
 import { readPlansSync } from "./plans.js";
@@ -13,25 +13,21 @@ import type { BoardData } from "./model.js";
 import type { GhRunner } from "./github.js";
 import { readT3, runT3, type T3, type T3Runner } from "./t3.js";
 
-/** The hold of a braid that a board move can lift, or null when it isn't held; refused when another hold would keep it held. */
+/**
+ * The hold of its own that a board move can lift, or null: not held, or held only by a switch (its programme's hold, Hold all), which the
+ * move leaves on: the braid keeps its place or goes to the backlog as any other. Refused under Hold all and over a limit pause.
+ */
 export function liftable(root: string, braid: string, verb: string, toBacklog: boolean): Pause | null {
-  const records = recordsFor(root, verb);
-  const plans = readPlansSync(root);
-  const held = holdsOf(records, plans, new Date(), releasedIn(root)).get(braid);
-  if (held === undefined) {
+  recordsFor(root, verb);
+  const held = holdsAt(root, readPlansSync(root), [braid]).get(braid);
+  if (held === undefined || held.via !== undefined) {
     return null;
-  }
-  if (held.fromPlan === true) {
-    throw new UsageError(`${verb}: ${braid} is held by programme ${held.programme ?? ""}'s plan; release it with the programme's Go; nothing changed`);
   }
   if (held.heldAll !== undefined) {
     throw new UsageError(`${verb}: Hold all also holds ${braid}; Go all first; nothing changed`);
   }
   if (toBacklog && held.limit !== undefined) {
     throw new UsageError(`${verb}: ${braid} is also paused for a usage limit; resume it first (braid resume ${braid} --limit); nothing changed`);
-  }
-  if (planStillHolds(braid, records, plans, new Date(), releasedIn(root))) {
-    throw new UsageError(`${verb}: ${braid} is also held by its programme's plan; release it with the programme's Go; nothing changed`);
   }
   return held;
 }
@@ -49,8 +45,8 @@ async function release(root: string, braid: string, lift: Lift, backlog: false |
   if (gone === null) {
     throw new UsageError(`${braid} is not held any more; its place was written`);
   }
-  const byPlan = planHeldOf(recordsFor(root, "Go"), readPlansSync(root), new Date(), releasedIn(root));
-  return sendGo(lift.t3, root, [gone], null, lift.snapshot, lift.data, null, [], byPlan, lift.gh, backlog);
+  // Its programme may still hold it: then nobody is told to go.
+  return sendGo(lift.t3, root, [gone], null, lift.snapshot, lift.data, null, [], stillHeld(root, [gone], readPlansSync(root)), lift.gh, backlog);
 }
 
 /** Held card → Queue: into the line at `at` (or the end, or where it already is), then released. */

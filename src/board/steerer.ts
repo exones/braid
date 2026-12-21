@@ -21,11 +21,11 @@ import { join } from "node:path";
 import { percent } from "../braids/percent.js";
 import { providerKey, repoLease, type ActingBoard } from "./acting.js";
 import { DEFAULT_LIMITS, LimitsError, readLimits, readModelLines, readProvider, t3Home, type ModelLine, type ProviderReading } from "../braids/limits.js";
-import { holdsOf, planHeldOf, releasedIn } from "../braids/holds.js";
+import { factsIn, holdsOf } from "../braids/holds.js";
 import { planRuns } from "../braids/sprinters.js";
 import { primeHolds } from "../braids/holdrecord.js";
 import { readPlans } from "./plans.js";
-import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, reasonOf, resumedAt, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
+import { byBoard, claimPauses, clearPause, holderOf, knownPauses, loadPauses, patchPauses, patchTold, reasonOf, resumedAt, toldIn, type NoAnswer, type Pause, type PauseTarget, type Replies, type Stop } from "../braids/pauses.js";
 import { recordEventRow } from "../trace/events.js";
 import { deliver, DELIVER_TRIES } from "./deliver.js";
 import { limitReaches } from "./holding.js";
@@ -187,16 +187,22 @@ export function steerer(opts: SteererOptions): Steerer {
   /** Applies `change` to these records (the board's, or holds), each in its own project's file. */
   const patch = (held: readonly Held[], change: (p: Pause) => Pause): Pause[] => {
     const byRoot = new Map<string, { root: string; braids: string[]; hold: boolean }>();
+    // A hold with no record of its own (its programme's, Hold all's): what the board did for it is kept apart (0180).
+    const ofSwitch = new Map<string, Pause[]>();
     for (const h of held) {
+      if (h.pause.run !== undefined) {
+        ofSwitch.set(h.at.project.root, [...(ofSwitch.get(h.at.project.root) ?? []), h.pause]);
+        continue;
+      }
       const key = `${h.at.project.root}\n${isHold(h.pause) ? "hold" : "board"}`;
       const e = byRoot.get(key) ?? { root: h.at.project.root, braids: [], hold: isHold(h.pause) };
       e.braids.push(h.pause.braid);
       byRoot.set(key, e);
     }
-    return [...byRoot.values()].flatMap((e) => patchPauses(e.root, e.braids, change, e.hold ? isHold : byBoard));
+    return [...[...byRoot.values()].flatMap((e) => patchPauses(e.root, e.braids, change, e.hold ? isHold : byBoard)), ...[...ofSwitch].flatMap(([root, holds]) => patchTold(root, holds, change))];
   };
   /** The record as the file holds it now. */
-  const fresh = (h: Held): Held => ({ at: h.at, pause: loadPauses(h.at.project.root).pauses.find((p) => p.braid === h.pause.braid && kindOf(h.pause)(p)) ?? h.pause });
+  const fresh = (h: Held): Held => h.pause.run !== undefined ? { at: h.at, pause: { ...h.pause, ...toldIn(h.at.project.root)(h.pause) } } : ({ at: h.at, pause: loadPauses(h.at.project.root).pauses.find((p) => p.braid === h.pause.braid && kindOf(h.pause)(p)) ?? h.pause });
 
   /** Sends `text` to a thread through the one delivery seam (src/board/deliver.ts); whether it went through. */
   const send = async (root: string, thread: string, text: string): Promise<boolean> => {
@@ -289,13 +295,17 @@ export function steerer(opts: SteererOptions): Steerer {
 
   /** The holds of the repositories this board acts for. */
   const holdRecords = (seen: readonly Seen[], repos: ReadonlySet<string>): Held[] =>
-    seen.filter((s) => repos.has(s.project.root)).flatMap((s) => loadPauses(s.project.root).pauses.filter(isHold).map((pause) => ({ at: s, pause })));
+    seen.filter((s) => repos.has(s.project.root)).flatMap((s) => [...holdsHere(s).values()].filter((p) => p.fromPlan !== true).map((pause) => ({ at: s, pause })));
 
   /** Done (or Dropped) as the board reads it (a merged PR too), not only a stored Done. */
   const isDone = (s: Seen, b: Good["braids"][number]): boolean => {
     const c = s.good.board.braids.find((x) => x.id === b.number);
     return finished(b.brief.status) || (c !== undefined && finished(c.status));
   };
+
+  /** Every hold of a project through the one reader (0180): the braids' own, their programmes' and Hold all. */
+  const holdsHere = (s: Seen): Map<string, Pause> =>
+    holdsOf(loadPauses(s.project.root).pauses, s.good.sig.plans ?? [], now(), factsIn(s.project.root, s.good.braids.filter((b) => !isDone(s, b)).map((b) => b.number)));
 
   /** 0. A Done braid has nothing left to pause or resume (0074/H): its board record goes, with no send, so no PM is asked to resume it. */
   const clearDone = (seen: readonly Seen[], acts: (provider: string | null) => boolean): void => {
@@ -365,7 +375,7 @@ ${provider}`;
     // A limit record of a braid an older plan holds waits with the hold: a hold outlives a limit pause (D90, 0086/C).
     const all = seen.flatMap((s) => {
       const records = loadPauses(s.project.root).pauses;
-      const holds = holdsOf(records, s.good.sig.plans ?? [], at, releasedIn(s.project.root));
+      const holds = holdsHere(s);
       return records.filter((p) => reasonOf(p) === "limit" && p.provider !== null && acts(p.provider) && !holds.has(p.braid)).map((pause) => ({ at: s, pause }));
     });
     const go: { held: Held; why: string }[] = [];
@@ -476,7 +486,7 @@ ${c.pause.provider ?? ""}`;
         }
         // Any record leaves the braid alone; a hold set only in an older plan file holds it too (0086/C, yd2t).
         const stored = loadPauses(s.project.root).pauses;
-        const held = new Set([...stored.map((p) => p.braid), ...holdsOf(stored, s.good.sig.plans ?? [], at, releasedIn(s.project.root)).keys()]);
+        const held = new Set([...stored.map((p) => p.braid), ...holdsHere(s).keys()]);
         const pms: PmThread[] = s.good.board.programmes.flatMap((p) => (p.thread === null || !livePm(p) ? [] : [{ thread: p.thread, braids: p.braids }]));
         const w = overWindow(reading);
         const records = s.good.braids
@@ -582,13 +592,16 @@ ${c.pause.provider ?? ""}`;
     return pmsOf(p.braid, s.good.t3, pms, folder).map((t) => ({ ...t, item: p.braid }));
   };
 
+  /** The holds of these braids as they are now, the plans read again: after a Go no copy of a moment ago counts. */
+  const holdsNow = async (root: string, records: readonly Pause[], braids: readonly string[]): Promise<Map<string, Pause>> => holdsOf(records, await readPlans(root).catch(() => []), now(), factsIn(root, braids));
   /**
-   * Whether this hold is still recorded as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send.
+   * Whether this hold is still on as the board sent it (`sent`): a Go that cleared it, or a new hold, stops every further send.
    * An unreadable hold file is no Go (0086/F): the hold texts go on.
    */
-  const stillHeld = (root: string, braid: string, sent: string | null): boolean => {
+  const stillHeld = async (root: string, braid: string, sent: string | null): Promise<boolean> => {
     const { pauses } = knownPauses(root);
-    return pauses === null || pauses.some((q) => q.braid === braid && isHold(q) && (q.replies?.sent ?? null) === sent);
+    const p = pauses === null ? undefined : (await holdsNow(root, pauses, [braid])).get(braid);
+    return pauses === null || (p !== undefined && (p.replies?.sent ?? null) === sent);
   };
   /** The records a go text is decided on; null while the hold file is unreadable: then no go text goes (0086/F). */
   const known = (root: string): readonly Pause[] | null => {
@@ -599,8 +612,6 @@ ${c.pause.provider ?? ""}`;
     return pauses;
   };
 
-  /** The braids a plan holds with no record of their own: they are told no go (0086/F). */
-  const planHeld = async (root: string, records: readonly Pause[]): Promise<Set<string>> => planHeldOf(records, await readPlans(root).catch(() => []), now(), releasedIn(root));
   /**
    * One rule after every hold send (0086/E): when it returns, the record is read again; if the braid has no hold any more (a Go came
    * while the send ran, or between its two tries), the thread gets its go text, so a hold text that arrived after the Go is never the
@@ -610,7 +621,7 @@ ${c.pause.provider ?? ""}`;
   const goAfter = async (root: string, braid: string, t: PauseTarget): Promise<void> => {
     const all = known(root);
     const list = all?.filter((q) => q.braid === braid);
-    if (all === null || list === undefined || list.some(isHold) || (await planHeld(root, all)).has(braid)) {
+    if (all === null || list === undefined || (await holdsNow(root, all, [braid])).has(braid)) {
       return;
     }
     const limit = list.find((q) => reasonOf(q) === "limit");
@@ -633,8 +644,8 @@ ${c.pause.provider ?? ""}`;
     if (pauses === null) {
       return ok;
     }
-    const byPlan = await planHeld(root, pauses);
-    const released = braids.filter((b) => !byPlan.has(b) && !pauses.some((q) => q.braid === b && isHold(q)));
+    const holds = await holdsNow(root, pauses, braids);
+    const released = braids.filter((b) => !holds.has(b));
     if (released.length > 0) {
       const limited = released.flatMap((b) => {
         const l = pauses.find((q) => q.braid === b && reasonOf(q) === "limit");
@@ -720,7 +731,7 @@ ${c.pause.provider ?? ""}`;
         const stopped = new Set(fresh(held).pause.stop?.stopped ?? []);
         const failed: string[] = [];
         for (const x of targets) {
-          if (!stillHeld(root, p.braid, replies.sent)) {
+          if (!(await stillHeld(root, p.braid, replies.sent))) {
             break; // Go came: no hold text after it
           }
           if (!(await holdSend(root, p.braid, x, holdText(x, p.braid, words, stopped.has(x.thread))))) {
@@ -730,7 +741,7 @@ ${c.pause.provider ?? ""}`;
         if (failed.length > 0) {
           patch([held], (q) => (q.replies?.sent !== replies.sent ? q : { ...q, replies: { ...q.replies, failed: [...new Set([...q.replies.failed, ...failed])] } }));
         }
-        if (failed.length === targets.length && stillHeld(root, p.braid, replies.sent)) {
+        if (failed.length === targets.length && await stillHeld(root, p.braid, replies.sent)) {
           settleHolds([fresh(held)], new Map(), "every send failed");
         }
       } catch (error) {
@@ -742,7 +753,8 @@ ${c.pause.provider ?? ""}`;
     // Each PM: one text for its braids still held (a programme's hold names the programme). A failed send shows on each card.
     for (const e of pmTexts.values()) {
       const root = e.at.project.root;
-      const held = e.held.filter((h) => stillHeld(root, h.pause.braid, h.pause.replies?.sent ?? null));
+      const on = await Promise.all(e.held.map((h) => stillHeld(root, h.pause.braid, h.pause.replies?.sent ?? null)));
+      const held = e.held.filter((_, i) => on[i]);
       if (held.length === 0) {
         continue;
       }
@@ -803,7 +815,7 @@ ${c.pause.provider ?? ""}`;
           pmRetries.set(key, e);
           continue;
         }
-        if (!stillHeld(root, p.braid, r.sent)) {
+        if (!(await stillHeld(root, p.braid, r.sent))) {
           break;
         }
         inFlight.push(h);
@@ -821,7 +833,8 @@ ${c.pause.provider ?? ""}`;
     }
     for (const e of pmRetries.values()) {
       const root = e.at.project.root;
-      const held = e.held.filter((x) => stillHeld(root, x.h.pause.braid, x.sent));
+      const on = await Promise.all(e.held.map((x) => stillHeld(root, x.h.pause.braid, x.sent)));
+      const held = e.held.filter((_, i) => on[i]);
       if (held.length === 0) {
         continue;
       }

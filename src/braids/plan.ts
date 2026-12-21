@@ -376,6 +376,60 @@ export function setAutonomy(text: string, a: PlanAutonomy | null): string {
   return bom + all.join(eol);
 }
 
+/**
+ * The plan file's text with its `hold:` line set to `hold` (0180), or emptied when it is null, and then `state: held` (an older PM's way to
+ * say it) back to `running`. Only those lines change, or the line is added as the last of the front matter.
+ */
+export function setHold(text: string, hold: Hold | null): string {
+  const { all, eol, bom, end } = planLines(text);
+  const at = all.findIndex((l, i) => i > 0 && i < end && /^hold:/.test(l));
+  if (hold === null) {
+    const state = all.findIndex((l, i) => i > 0 && i < end && /^state:\s*["']?held["']?\s*$/.test(l));
+    if (state !== -1) {
+      all.splice(state, 1, "state: running");
+    }
+    if (at !== -1) {
+      all.splice(at, 1, "hold:");
+    }
+    return bom + all.join(eol);
+  }
+  const line = `hold: ${hold.since} ${hold.words}`;
+  if (at === -1) {
+    all.splice(end, 0, line);
+  } else {
+    all.splice(at, 1, line);
+  }
+  return bom + all.join(eol);
+}
+
+/**
+ * The braids a plan text that doesn't parse still names, for "unknown is held" (0180): its rows that aren't done or dropped and its queue;
+ * none when it says it is done or stopped; null when not even its rows can be found, so which braids it has isn't known.
+ */
+export function braidsNamed(text: string): string[] | null {
+  if (/^state:\s*["']?(?:done|stopped)\b/m.test(text)) {
+    return [];
+  }
+  if (!/^rows:/m.test(text) && !/^\s*-\s*["']?P\d+\s*\|/m.test(text)) {
+    return null;
+  }
+  const out = new Set<string>();
+  for (const line of text.split(/\r?\n/)) {
+    const row = /^\s*-\s*["']?P\d+\s*\|\s*(\d{4})\s*\|(.*)$/.exec(line);
+    if (row !== null) {
+      if (!/\|\s*(?:done|dropped|stopped)\s*["']?\s*$/.test(row[2] ?? "")) {
+        out.add(row[1] ?? "");
+      }
+      continue;
+    }
+    const item = /^\s+-\s*["']?(\d{4})(?:\s+\d{4}-\S+)?["']?\s*$/.exec(line);
+    if (item !== null) {
+      out.add(item[1] ?? "");
+    }
+  }
+  return [...out];
+}
+
 /** The plan file's text with `- <day>: <entry>` added as the last item of its `## Change log` section; the section is added at the end when it has none. */
 export function addChangeLog(text: string, day: string, entry: string): string {
   const { all, eol, bom, end } = planLines(text);

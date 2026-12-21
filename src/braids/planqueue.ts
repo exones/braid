@@ -3,10 +3,10 @@
 // lines, pushed at once through `writeBranch` (fetch, commit on the tip, push, redo on a moved tip). The PM keeps `pm/<slug>`
 // checked out in its own worktree, so the write goes on `origin/pm/<slug>` and leaves that branch and worktree alone; the plan
 // readers take the newer of the two (src/board/plans.ts), and the PM pulls before its next plan edit.
-import { gitAsync } from "./gitio.js";
+import { gitAsync, gitSync } from "./gitio.js";
 import { GitError } from "./numbers.js";
 import { lockedBranchAsync, writeBranch, writeBranchUnlockedAsync, type BranchChange, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
-import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setQueue, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
+import { addChangeLog, autonomyText, entryId, parsePlan, planPath, setAutonomy, setHold, setQueue, type Hold, type Plan, type PlanAutonomy, type QueueEntry } from "./plan.js";
 
 /** What the commit subject of a queue change the PM made itself ends with: the board wakes nobody for it (0162/H). */
 export const BY_PM = " (by the PM)";
@@ -16,6 +16,9 @@ export const BY_COORDINATOR = " (by the coordinator)";
 
 /** What the commit subject of a Go putting braids back in the line ends with (0171): the Go texts already tell the PM and the coordinator, so the board sends nothing for it. */
 export const BY_GO = " (by a Go)";
+
+/** What the commit subject of a programme's hold or release ends with (0180): its own texts tell everyone, so the line it changes wakes nobody. */
+export const BY_HOLD = " (by a hold)";
 
 /** The record-branch spec of a programme's plan branch: the plan file and its hand-offs live under `pm/`. */
 export function planBranch(slug: string): BranchSpec {
@@ -147,6 +150,51 @@ export async function autonomyOnOrigin(root: string, slug: string): Promise<stri
 export function editAutonomyAsync(root: string, slug: string, next: PlanAutonomy | null, by: "user" | "pm", now: Date): Promise<AutonomyWrite> {
   const w = autonomyWrite(slug, next, by, now);
   return lockedBranchAsync(root, w.spec, async () => w.result(await writeBranchUnlockedAsync(root, w.spec, w.apply, { checkedOut: "remote", mustPush: true })));
+}
+
+export interface HoldWrite extends WriteResult {
+  /** The plan before the change and after it. */
+  readonly before: Plan;
+  readonly plan: Plan;
+}
+
+/** One change of a programme's hold and its line together: what the plan becomes, and the commit's subject; `hold` undefined leaves the line as it is. */
+export type HoldOp = (plan: Plan) => { readonly hold?: Hold | null; readonly queue: readonly QueueEntry[]; readonly message: string };
+
+/**
+ * Holds or releases a programme (0180): the `hold:` line and the `queue:` in one commit on the tip of `pm/<slug>`, made again on a moved
+ * tip, so a reorder of the line at the same time is kept. With an `origin` the commit must reach it or nothing is written: a hold only
+ * this machine knows would hold nobody elsewhere. A change that leaves the plan as it was writes nothing.
+ */
+export function editHold(root: string, slug: string, op: HoldOp): HoldWrite {
+  const path = planPath(slug);
+  let plans: { readonly before: Plan; readonly plan: Plan } | null = null;
+  const result = writeBranch(
+    root,
+    { ...planBranch(slug), what: `the hold of pm/${slug}`, noun: "hold" },
+    (view) => {
+      const text = view.readMany([path])[0] ?? null;
+      if (text === null) {
+        throw new GitError(`pm/${slug} has no ${path}; nothing was changed`);
+      }
+      const before = parsePlan(text, path);
+      const next = op(before);
+      const same = next.queue.length === before.queue.length && next.queue.every((e, i) => entryId(e) === entryId(before.queue[i] as QueueEntry) && e.since === before.queue[i]?.since);
+      const held = next.hold === undefined ? text : setHold(text, next.hold);
+      const written = same ? held : setQueue(held, next.queue);
+      const plan = parsePlan(written, path);
+      if (next.hold != null && (plan.hold?.since !== next.hold.since || plan.hold.words !== next.hold.words)) {
+        throw new GitError(`pm/${slug}: the words of the hold can't be kept in the plan's one line; nothing was changed`);
+      }
+      plans = { before, plan };
+      return written === text ? { files: new Map(), message: "" } : { files: new Map([[path, written]]), message: `docs(pm): ${slug} ${next.message}${BY_HOLD}` };
+    },
+    { checkedOut: "remote", mustPush: gitSync(root, ["remote", "get-url", "origin"]).status === 0 },
+  );
+  if (plans === null) {
+    throw new GitError(`pm/${slug}: the hold was not changed`);
+  }
+  return { ...result, ...(plans as { readonly before: Plan; readonly plan: Plan }) };
 }
 
 /** The line moved to put `entry` at place `at` (1-based; past the end or undefined: last). */

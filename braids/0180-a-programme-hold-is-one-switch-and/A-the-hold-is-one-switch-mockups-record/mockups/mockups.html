@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>braid board mockups (0180/A): the hold is one switch</title>
+<style>
+/* Styled after the live board (Tailwind slate). Pictures on invented data: nothing here is built. #<scene> shows one scene; no hash shows all. */
+*{box-sizing:border-box}body{margin:0;background:#cbd5e1;color:#0f172a;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+.scene{padding:18px;width:max-content}.scene h1{font-size:19px;margin:0 0 2px}.intro{color:#334155;margin:0 0 14px;max-width:1100px}
+.row{display:flex;gap:18px;align-items:flex-start}
+.cap{font-size:13px;color:#334155;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-bottom:10px}.cap b{color:#0f172a}
+.desk{width:1860px;background:#f1f5f9;border:1px solid #94a3b8;border-radius:10px;overflow:hidden}
+.top{display:flex;gap:10px;align-items:center;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 18px;font-size:13px}.sp{flex:1}
+.top b.h{font-size:16px}
+.main{display:flex;align-items:stretch}
+.panel{width:290px;flex:none;background:#fff;border-right:1px solid #e2e8f0;padding:14px 12px}
+.panel h2{font-size:15px;margin:0 0 10px}.panel h4{font-size:12px;color:#64748b;text-transform:uppercase;margin:10px 2px 6px;font-weight:600;display:flex;justify-content:space-between}
+.pc{border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;background:#fff}.pc.held{border-color:#7dd3fc;background:#f0f9ff}
+.lanes{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px;align-items:start}
+.lane{background:#e2e8f0b3;border-radius:12px;padding:10px;min-width:0}
+.lane>h3{margin:2px 4px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#64748b;display:flex;gap:6px;align-items:center}.lane>h3 .n{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px;box-shadow:0 1px 2px #0f172a14;position:relative}
+.card.q{background:#f8fafc;border-color:#cbd5e1}
+.desk .card.drag:before,.deskf .card.drag:before,.deskf .hrow:before{content:"⋮⋮";position:absolute;left:-9px;top:9px;color:#94a3b8;letter-spacing:-3px;font-size:13px}
+.r{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.id{font-size:12.5px;color:#64748b}.id b{color:#0f172a}.mut{font-size:11.5px;color:#64748b}
+.badge{font-size:11px;padding:1px 7px;border-radius:99px;background:#e2e8f0;color:#475569}
+.t{font-weight:600;margin:4px 0;overflow-wrap:anywhere}
+.ptag{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:99px;border:1px solid #0d9488;color:#115e59;background:#fff}
+.bar{display:flex;gap:6px;align-items:center;font-size:12px;color:#64748b;margin-top:4px}.bar i{flex:1;height:6px;border-radius:4px;background:#e2e8f0;overflow:hidden}.bar s{display:block;height:100%;background:#16a34a}
+.line{font-size:12.5px;color:#475569;margin-top:4px}
+.box{margin-top:6px;font-size:12.5px;border-radius:6px;padding:5px 8px;border-left:3px solid}
+.box small{display:block;font-size:11.5px;margin-top:1px}
+.sky{background:#f0f9ff;color:#075985;border-color:#0284c7}.sky small{color:#0369a1}
+.grn{background:#f0fdf4;color:#166534;border-color:#16a34a}.grn small{color:#15803d}
+.amb{background:#fffbeb;color:#78350f;border-color:#f59e0b}.amb small{color:#92400e}
+.act{font-size:12.5px;color:#2563eb;margin-top:5px;display:flex;gap:7px;align-items:center}.act u{width:7px;height:7px;border-radius:50%;background:#2563eb;box-shadow:0 0 0 3px #bfdbfe}
+.btns{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
+.btn{font:inherit;font-size:12px;padding:2px 8px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#334155;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:24px}
+.btn svg{width:13px;height:13px}.ic{display:none}.btn.io .ic{display:inline-flex}
+.btn.pri{background:#0f172a;color:#fff;border-color:#0f172a}.btn.dng{color:#b91c1c;border-color:#fecaca}.btn.go{background:#0284c7;border-color:#0284c7;color:#fff;font-weight:600}.btn.goo{border-color:#0284c7;color:#075985;font-weight:600}.btn.off{opacity:.35}
+.desk .btns{gap:4px}.desk .card.q .btn{padding:2px 6px}
+.place{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#0f172a;color:#fff;font-size:11px;font-weight:700;flex:none}
+.place.next{background:#2563eb}.place.h{background:#fff;color:#075985;border:1px solid #0284c7}.place.none{background:#fff;color:#64748b;border:1px dashed #94a3b8}
+.ban{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;border-bottom:1px solid #7dd3fc;background:#f0f9ff;color:#0c4a6e;padding:8px 18px;font-size:13.5px}.ban .btn{font-size:13px;padding:3px 12px}
+.ban.all{background:#e0f2fe;border-color:#38bdf8}
+.gh{margin:0 0 8px;padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #cbd5e1;font-size:12.5px}.gh .r b{font-size:13px}.gh .n{margin-left:auto;color:#64748b}
+.gh.held{background:#e0f2fe;border-color:#7dd3fc;color:#075985}.gh small{display:block;font-size:11.5px;margin-top:2px}
+.grp+.grp{margin-top:16px}
+.more{text-align:center;font-size:12px;color:#64748b;padding:2px 0 4px}
+.keep{border:1px solid #bae6fd;background:#f0f9ff;border-radius:8px;margin-bottom:8px;font-size:12.5px;color:#075985;overflow:hidden}.keep>.k{padding:6px 8px;display:flex;gap:6px;align-items:baseline}
+.hrow{position:relative;background:#fff;border:1px solid #bae6fd;border-radius:6px;margin:0 8px 7px 12px;padding:6px 8px;color:#0f172a}.hrow .t{margin:2px 0}
+.lift{box-shadow:0 8px 20px #0f172a40;outline:2px solid #2563eb}
+.sec{display:flex;justify-content:space-between;font-size:11.5px;color:#64748b;text-transform:uppercase;font-weight:600;margin:4px 4px 6px}
+.done{font-size:12.5px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:6px}
+.dropline{height:4px;border-radius:3px;background:#2563eb;margin:0 0 6px}
+.dlg{width:480px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 14px 34px #0f172a40;font-size:14px}
+.dlg h2{font-size:16.5px;margin:0 0 2px}.dlg .sub{color:#64748b;margin:0 0 12px}
+.opt{border:1px solid #cbd5e1;border-radius:9px;padding:11px;margin-bottom:9px}.opt .btn,.dlg .foot .btn{font-size:14px;padding:4px 12px}.opt p{margin:6px 0 0;font-size:13px;color:#475569}
+.opt ol{list-style:none;margin:8px 0 0;padding:7px 9px;background:#f8fafc;border-radius:7px;font-size:13px}.opt li{display:flex;gap:7px;padding:2.5px 0;align-items:flex-start}.opt li .x{flex:1}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}
+.dl{display:grid;grid-template-columns:82px 1fr;gap:6px 12px;font-size:13.5px;margin:0}.dl dt{color:#64748b}.dl dd{margin:0}
+.shade{background:#64748b;border-radius:12px;padding:26px}
+.toast{background:#0f172a;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px;margin-top:10px}
+/* phone: 390 px wide, icons only on cards */
+.phone{width:390px;flex:none;background:#f1f5f9;border:1px solid #64748b;border-radius:18px;overflow:hidden}
+.ph{background:#fff;padding:11px 14px;font-weight:600;font-size:15px;border-bottom:1px solid #e2e8f0}
+.phone .ban{padding:9px 14px;flex-wrap:nowrap}.phone .ban .x{flex:1}.phone .ban .sp{display:none}.phone .ban .btn{min-height:44px;font-size:14px;padding:0 12px}
+.phone .ban.all{flex-wrap:wrap;justify-content:flex-end}.phone .ban.all .x{flex:1 0 100%}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #e2e8f0}.tabs div{flex:1;text-align:center;font-size:11px;color:#64748b;padding:5px 0 4px;border-bottom:3px solid transparent;white-space:nowrap}.tabs b{display:block;font-size:16px;color:#0f172a}.tabs .on{border-color:#f59e0b;color:#0f172a;font-weight:600}
+.phone .body{padding:14px}.phone .lane>h3{display:none}
+.phone .btn .w{display:none}.phone .btn .ic{display:inline-flex}
+.phone .card .btn,.phone .hrow .btn{min-width:44px;min-height:44px;padding:0}.phone .card .btn svg{width:20px;height:20px}.phone .card .btn.s svg,.phone .hrow .btn.s svg{width:15px;height:15px}
+.phone .ban .btn .w,.phone .dlg .btn .w{display:inline}.phone .ban .btn:not(.io) .ic,.phone .dlg .btn:not(.io) .ic{display:none}
+.phone .keep>.k{min-height:44px;align-items:center}
+.phone .t{font-size:15px}.phone .gh b{font-size:14px}
+.phone .shade{border-radius:0;padding:34px 12px}.phone .dlg{width:100%;padding:16px}.phone .dlg .btn{min-height:44px}.phone .opt .btn{width:100%;white-space:normal;line-height:1.3;padding:6px 10px}
+nav{padding:14px 18px 0}nav a{margin-right:14px;color:#1d4ed8}
+</style></head><body><div id="out"></div>
+<script>
+const svg=(d,f)=>`<svg viewBox="0 0 24 24" ${f?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${d}</svg>`;
+const I={play:svg('<path d="M7 4.5v15l13-7.5z"/>',1),pause:svg('<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',1),all:svg('<path d="M3 5v14l9-7z"/><path d="M13 5v14l9-7z"/>',1),
+queue:svg('<path d="M3 6h12M3 12h8M3 18h8M18 13v8M14 17h8"/>'),unq:svg('<path d="M3 6h12M3 12h8M3 18h8M14 17h8"/>'),backlog:svg('<path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4"/>'),drop:svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),ret:svg('<path d="M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3"/>'),plan:svg('<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>'),
+merge:svg('<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.500v9M6 8c1 3 5 4 9.500 4"/>'),answer:svg('<path d="M4 5h16v11H10l-5 4v-4H4z"/>'),up:svg('<path d="M12 5l8 14H4z"/>',1),down:svg('<path d="M12 19L4 5h16z"/>',1)};
+// A button: words on the desktop, its icon alone on a phone's card; `label` is what a screen reader says.
+const B=(w,ic,c,label)=>`<button type="button" class="btn ${c||''}" aria-label="${label||w}" title="${label||w}"><span class="ic">${I[ic]}</span><span class="w">${w}</span></button>`;
+const io=(ic,c,label)=>`<button type="button" class="btn io ${c||''}" aria-label="${label}" title="${label}"><span class="ic">${I[ic]}</span></button>`;
+const drop=B('Drop','drop','dng','Drop: stop this braid, with a reason'),hold=io('pause','s','Hold this braid on its own'),unq=B('Unqueue','unq','','Unqueue: take it out of the line');
+const cont=(n,started)=>B(started?'Continue…':'Start…','play','goo s',`${started?'Continue':'Start'} ${n}: its programme is held, so this asks how`);
+const num=n=>`<span class="id">${n.slice(0,2)}<b>${n.slice(2)}</b></span>`;
+const tag=p=>p?`<span class="ptag">🧭 ${p}</span>`:'';
+const bar=(d,t)=>`<div class="bar"><i><s style="width:${d/t*100}%"></s></i>${d}/${t}</div>`;
+const badge=(p,c)=>p===undefined?'':`<span class="place ${c||''}">${p}</span>`;
+const updown=(P,first,last)=>P?io('up','s'+(first?' off':''),'Move up in the line')+io('down','s'+(last?' off':''),'Move down in the line'):'';
+const card=o=>`<div class="card ${o.cls||''}"><div class="r">${badge(o.place,o.pc)}${num(o.id)}<span class="badge">tier:${o.tier||'M'}</span>${o.note?`<span class="mut">${o.note}</span>`:''}</div><div class="t">${o.t}</div>${tag(o.p)}${o.bar?bar(...o.bar):''}${o.body||''}<div class="btns">${o.btns||''}</div></div>`;
+const box=(c,h,s)=>`<div class="box ${c}">${h}${s?`<small>${s}</small>`:''}</div>`;
+const run=x=>`<div class="act"><u></u>${x}</div>`;
+const more=n=>`<div class="more">… ${n}</div>`;
+const COL={'Needs you':'#f59e0b',Working:'#2563eb',Queued:'#64748b',Held:'#0284c7','Not started':'#cbd5e1',Done:'#16a34a'};
+const lane=(n,c,b)=>`<div class="lane"><h3><span class="dot" style="background:${COL[n]}"></span>${n}<span class="n">${c} «</span></h3>${b}</div>`;
+const S='shop-revamp',M='mobile-app';
+
+/* ---- invented data ---- */
+const T={
+'0227':'Choose how long an abandoned basket is kept before we delete it',
+'0229':'Move the order history to the new database without losing the returns that are still open',
+'0231':'Rewrite the checkout address form so that it checks postcodes for every country we deliver to',
+'0233':'Let shoppers compare up to four products side by side, also on small screens',
+'0234':'Load product pictures only when they scroll into view',
+'0235':'Show the delivery date on the product page before the shopper signs in',
+'0236':'Fix the voucher that is taken off twice when the basket is changed in two tabs',
+'0237':'Gift cards: buy, redeem and show what is left',
+'0238':'Send a reminder when a saved product is back in stock, at most once a week per shopper',
+'0239':'Sort search results by rating',
+'0240':'Replace the payment page with the new provider’s hosted form, card and bank transfer',
+'0241':'Keep the basket when the shopper signs in on another device',
+'0243':'Printable packing slip with the return label',
+'0246':'Tell the warehouse about a cancelled order within a minute',
+'0252':'Customer accounts for companies with several buyers and one invoice',
+'0309':'Dark theme for the settings screens',
+'0312':'Keep drafts when the phone goes offline in the middle of writing',
+'0318':'Open a shared link straight in the app instead of the browser',
+'0320':'Larger text sizes without cut buttons on the sign-up screens',
+'0322':'Push messages grouped by conversation',
+'0323':'Sign in with a passkey instead of a password, with a way back when the phone is lost',
+'0325':'Widgets for the home screen: next appointment, unread messages and today’s weather',
+'0327':'Smaller download: load the map only when it is opened',
+'0330':'Show who is typing in a group',
+'0344':'Update the licence page'};
+const WHY='usage pause: the weekly limit is nearly used up';
+
+/* ---- cards; P = phone ---- */
+// The held programme's line: place 1 is 0229 (still stopping, in Working), place 6 is 0240 (held on its own).
+const line=(P,n=10)=>{const L=[['0231',2,[2,4]],['0233',3],['0234',4],['0235',5],['0237',7],['0238',8],['0239',9],['0241',10],['0243',11],['0246',12]];
+  return L.slice(0,n).map(([id,place,b],i)=>card({id,t:T[id],place,cls:'q drag',tier:b?'L':'M',bar:b,body:b?`<div class="line">Started ${b[0]}/${b[1]} · stopped for the hold at 14:26</div>`:id==='0246'?'<div class="line">New · added 15:02, after the hold</div>':'',btns:cont(id,!!b)+unq+drop+updown(P,i===0,i===9)+hold})).join('');};
+const keep=(rows,open,P)=>`<div class="keep"><div class="k"><span>${open?'▾':'▸'}</span><span><b>${rows.length} held braid${rows.length>1?'s keep a place':' keeps a place'}</b> · <span style="white-space:nowrap">${rows.length>1?'places':'place'} ${rows.map(r=>r[1]).join(', ')}</span></span></div>${open?rows.map(r=>`<div class="hrow ${r[3]||''}"><div class="r">${badge(r[1],'h')}${num(r[0])}<span class="mut">held by you · 11:05</span></div><div class="t">${T[r[0]]}</div><div class="mut">“${r[2]}”</div>${P?`<div class="btns">${updown(1)}</div>`:''}</div>`).join(''):''}</div>`;
+const gh=(name,n,held,sub)=>`<div class="gh ${held?'held':''}"><div class="r"><b>${name?`🧭 ${name}`:'No programme'}</b><span class="n">${n}</span></div>${held?`<div>⏸ held: ${held}</div>`:''}${sub?`<small>${sub}</small>`:''}</div>`;
+const mob=(P,places,off)=>Object.entries(places).map(([id,place],i,a)=>card({id,t:T[id],place,pc:place===1?'next':'',note:place===1?'next in line':'',cls:'q drag',btns:(off?'':B('Start','play','pri s','Start '+id))+unq+drop+updown(P,i===0,i===a.length-1)+hold})).join('');
+const K0240=p=>[['0240',p,'wait for the contract with the payment provider']];
+const JOIN='0229 joins at place 1 when its step ends';
+const queued=P=>`<div class="grp">${gh(M,2)}${mob(P,{'0318':1,'0320':2})}</div><div class="grp">${gh(S,10,'usage pause',JOIN)}${keep(K0240(6),0,P)}${line(P)}</div>`;
+const asks=all=>card({id:'0227',t:T['0227'],p:S,tier:'S',bar:[1,2],body:box('amb','❓ <b>Decide:</b> 30 days or 90 days?','asked 25 min ago · 0227/B waits for it')+box('sky',`⏸ ${all?'Hold all is on and '+S:S} is held: you can answer now, the work goes on after the release`),btns:B('Answer','answer','pri','Answer the question')+drop})
+ +card({id:'0309',t:T['0309'],p:M,body:box('grn','<b>Merge PR #41</b>','checks green · handed to you 12 min ago'),btns:B('Merge…','merge','pri','Merge PR #41')+drop});
+const working=()=>card({id:'0229',t:T['0229'],p:S,tier:'L',bar:[3,5],body:run('worker 0229/D running · 6 min')+box('sky','⏸ <b>Stopping for the hold</b>','finishes its current step, then waits first in the line of shop-revamp<br>1 of 2 threads answered'),btns:cont('0229',1)+drop+hold})
+ +card({id:'0236',t:T['0236'],p:S,bar:[1,2],body:run('worker 0236/B running · 14 min')+box('grn','▶ <b>Running despite the hold</b>','you chose “Only 0236” at 14:41 · the next hold of shop-revamp stops it too'),btns:drop+hold})
+ +card({id:'0312',t:T['0312'],p:M,bar:[1,3],body:run('worker 0312/B running · 22 min'),btns:B('Back to the queue','ret','','Back to the queue after this step')+drop+hold});
+const heldLane=(all,p=6)=>card({id:'0240',t:T['0240'],p:S,tier:'L',body:box('sky',`⏸ <b>Held by you</b> · since 11:05 · was Queued (place ${p})`,`“wait for the contract with the payment provider”<br>Its own hold: it stays when ${all?'Hold all or ':''}shop-revamp is released<br>Go: back to its place in the line`),btns:B('Queue','queue','pri','Queue: release its hold and put it in the line')+B('To backlog','backlog','','To backlog: release its hold and move it to Not started')+drop+io('play','go s','Go: release the hold of 0240')});
+const notStarted=`<div class="sec"><span>Planned</span><span>1</span></div>`+card({id:'0252',t:T['0252'],p:S,tier:'L',btns:B('Queue','queue','pri','Queue: put it in the line')+B('To backlog','backlog','','To backlog: move it to Backlog')+drop})+`<div class="sec"><span>Backlog</span><span>1</span></div>`+card({id:'0330',t:T['0330'],p:M,tier:'S',btns:B('Plan it','plan','pri')+drop});
+const done=[['0224','Search finds products by colour and size',S],['0225','New order confirmation mail',S],['0306','Faster start of the app on old phones',M]].map(d=>`<div class="done">${num(d[0])} ✓ <b>${d[1]}</b><div>${tag(d[2])}</div></div>`).join('');
+
+/* ---- banners, panel, frames ---- */
+const banS=`<div class="ban" role="status"><span class="x">⏸ <b>shop-revamp is held</b> since 14:20 by you · “${WHY}” · waits for the reset on Monday 09:00</span><span class="sp"></span>${B('Release','play','go io','Release shop-revamp')}</div>`;
+const banAll=`<div class="ban all" role="status"><span class="x">⏸ <b>Hold all</b> since 15:10 by you · “T3 restarts at 15:30” · 5 of 6 threads held, 1 still stopping</span><span class="sp"></span>${B('Show','plan','','Show the progress of Hold all')}${B('Go all','all','go io','Go all: release Hold all')}</div>`;
+const pcard=(n,g,d,t,l,held)=>`<div class="pc ${held?'held':''}"><b>🧭 ${n}</b><div class="mut">${g}</div>${bar(d,t)}<div class="line">${l}</div>${held?`<div class="line" style="color:#075985">⏸ ${held}</div>`:''}<div class="btns" style="justify-content:flex-start">${B('🧭 PM thread','plan','')}${held?'':'<span class="sp"></span>'+io('pause','','Hold '+n)}</div></div>`;
+const panel=all=>`<div class="panel"><h2>🧭 Programmes <span class="mut">2</span></h2>${all?'':`<h4><span>Working</span><span>1</span></h4>${pcard(M,'The app people open every day',6,14,'6/14 done · 1 running · 2 queued')}`}<h4><span>Held / paused</span><span>${all?2:1}</span></h4>${pcard(S,'A shop that sells on every screen',8,24,all?'8/24 done · 12 queued · 1 held':'8/24 done · 2 running · 10 queued · 1 held','Held since 14:20: usage pause')}${all?pcard(M,'The app people open every day',6,14,'6/14 done · 1 stopping · 2 queued','Hold all since 15:10'):''}</div>`;
+const desk=(bans,all,lanes)=>`<div class="desk"><div class="top"><b class="h">braid · attention board</b><span style="color:#64748b">Each braid sits in the lane where it needs you most.</span><span class="sp"></span><span class="badge">Inbox 2</span><span class="badge">Metrics</span>${all?'':B('Hold all','pause','io')}</div>${bans}<div class="main">${panel(all)}<div class="lanes">${lanes}</div></div></div>`;
+const tabsOf=(on,c)=>`<div class="tabs">${Object.keys(COL).map((n,i)=>`<div class="${n===on?'on':''}"><b>${c[i]}</b>${n}</div>`).join('')}</div>`;
+const phone=(on,c,ban,body)=>`<div class="phone"><div class="ph">braid</div>${ban}${tabsOf(on,c)}<div class="body"><div class="lane">${body}</div></div></div>`;
+const fr=(cap,x,w)=>`<div style="width:${w}px"><div class="cap">${cap}</div>${x}</div>`;
+
+/* ---- dialogs ---- */
+const li=(p,id,x,c)=>`<li>${badge(p,c)}<span class="x">${num(id)} ${T[id]}${x?` <span class="mut">· ${x}</span>`:''}</span></li>`;
+const ask=(verb,id,what,rows)=>`<div class="dlg" role="dialog" aria-label="${verb} ${id} how?"><h2>${verb} ${id} how?</h2><p class="sub">${T[id]} · ${what}<br>shop-revamp is held since 14:20: “${WHY}”.</p>
+<div class="opt">${B('Only '+id,'play','goo io')}<p>shop-revamp stays held. ${id} runs, marked “running despite the hold”, until the next hold.</p></div>
+<div class="opt">${B('Release shop-revamp, '+id+' first','play','go io')}<p>The hold ends. 0229, still running, just goes on; the PM takes the others in this order:</p><ol>${rows}<li><span class="mut">and 6 more in the same order · 0240 stays held on its own</span></li></ol></div>
+<div class="foot">${B('Cancel','drop')}</div></div>`;
+const dCont=ask('Continue','0231','started 2/4, place 2',li(1,'0231','this one','next')+li(2,'0233')+li(3,'0234')+li(4,'0235'));
+const dStart=ask('Start','0238','not started yet, place 8',li(1,'0238','this one','next')+li(2,'0231','started 2/4')+li(3,'0233')+li(4,'0234'));
+const dRel=`<div class="dlg" role="dialog" aria-label="Release shop-revamp?"><h2>Release shop-revamp?</h2><p class="sub">Held since 14:20: “${WHY}”.</p><dl class="dl"><dt>Goes on</dt><dd>0229, still running, stays in Working; then its line of 10 braids in the same order, 0231 first</dd><dt>Stays held</dt><dd>0240, on its own: “wait for the contract with the payment provider”</dd><dt>Sends to</dt><dd>the PM and 2 coordinators: a go text</dd></dl><div class="foot">${B('Cancel','drop')}${B('Release','play','go io')}</div></div>`;
+const dAll=`<div class="dlg" role="dialog" aria-label="Go all?"><h2>Go all?</h2><p class="sub">Hold all since 15:10: “T3 restarts at 15:30”.</p><dl class="dl"><dt>Goes on</dt><dd>mobile-app and the braids in no programme, as they were</dd><dt>Stays held</dt><dd>shop-revamp, since 14:20: usage pause<br>0240, on its own</dd><dt>Sends to</dt><dd>2 PMs and 3 coordinators: a go text</dd></dl><div class="foot">${B('Cancel','drop')}${B('Go all','all','go io')}</div></div>`;
+
+/* ---- the Queued lane's states ---- */
+const K3=lift=>[['0323',2,'wait for the security review'],['0325',4,'after the new design'],['0327',5,'not before the summer release',lift?'lift':'']];
+const M3={'0318':1,'0320':3,'0322':6};
+const q3=(P,open)=>`<div class="grp">${gh(M,3)}${keep(K3(),open,P)}${mob(P,M3)}</div><div class="grp">${gh(S,10,'usage pause',JOIN)}${keep(K0240(6),open,P)}${line(P,2)}${more('8 more cards')}</div>`;
+const dragging=()=>{const c=mob(0,M3).split('<div class="card');return `<div class="grp">${gh(M,3)}${keep(K3(1),1)}<div class="card${c[1]}<div class="dropline"></div><div class="card${c[2]}<div class="card${c[3]}</div>`;};
+const after=P=>`<div class="grp">${gh(M,2)}${more('2 cards, as before')}</div><div class="grp">${gh(S,11)}${keep(K0240(6),0)}${[['0229',1,[3,5]],['0231',2,[2,4]],['0233',3],['0234',4]].map(([id,place,b],i)=>card({id,t:T[id],place,pc:i?'':'next',note:i?'':'next in line',cls:'q drag',tier:b?'L':'M',bar:b,body:b?`<div class="line">Started ${b[0]}/${b[1]} · waits for the PM’s “continue”</div>`:'',btns:(b?'':B('Start','play','pri s','Start '+id))+unq+drop+updown(P,!i)+hold})).join('')}${more('7 more cards')}</div>`;
+
+/* ---- Hold all ---- */
+const aWork=card({id:'0312',t:T['0312'],p:M,bar:[1,3],body:run('worker 0312/B running · 23 min')+box('sky','⏸ <b>Stopping for Hold all</b>','finishes its current step, then waits first in the line of mobile-app<br>1 of 2 threads answered'),btns:drop+hold});
+const aLine=P=>[['0236',1,[1,2],'Hold all at 15:13'],['0229',2,[3,5],'the hold at 14:52'],['0231',3,[2,4],'the hold at 14:26'],['0233',4],['0234',5]].map(([id,place,b,w],i)=>card({id,t:T[id],place,cls:'q drag',tier:b&&i?'L':'M',bar:b,body:b?`<div class="line">Started ${b[0]}/${b[1]} · stopped for ${w}</div>`:'',btns:unq+drop+updown(P,!i)+hold})).join('')+more('7 more cards');
+const aQueued=P=>`<div class="grp">${gh(M,2,'Hold all','0312 joins at place 1 when its step ends')}${mob(P,{'0318':2,'0320':3},1)}</div><div class="grp">${gh('',1,'Hold all')}${card({id:'0344',t:T['0344'],place:'–',pc:'none',cls:'q',tier:'S',body:'<div class="line">Started · stopped for Hold all at 15:12 · goes on after Go all</div>',btns:drop+hold})}</div><div class="grp">${gh(S,12,'usage pause, and Hold all')}${keep(K0240(7),0)}${aLine(P)}</div>`;
+
+const C=[2,3,12,1,2,3],C3=[2,3,13,4,2,3],CA=[2,1,15,1,2,3];
+const SC={
+'desktop-1-held-programme':()=>`<h1>1 · A held programme across the six lanes</h1><p class="intro">shop-revamp is held once, at the programme: one banner, one Release. mobile-app runs on. Only 0240, held on its own, is in Held.</p>${desk(banS,0,lane('Needs you',2,asks())+lane('Working',3,working())+lane('Queued',12,queued(0))+lane('Held',1,heldLane())+lane('Not started',2,notStarted)+lane('Done',3,done))}`,
+'desktop-2-continue-how':()=>`<h1>2 · Continue how?</h1><p class="intro">Opens from Continue… or Start… on a braid of a held programme. Putting a braid into a held line doesn’t ask.</p><div class="row">${fr('<b>A · A started braid</b>, the first card of the held line.',`<div class="shade">${dCont}</div>`,532)}${fr('<b>B · A braid not started yet</b>, from further down the line.',`<div class="shade">${dStart}</div>`,532)}${fr('<b>C · Release</b> in the banner asks once, as Go does today.',`<div class="shade">${dRel}</div>`,532)}</div>`,
+'desktop-3-queued-lane':()=>`<h1>3 · The Queued lane: one heading per line, held braids folded</h1><p class="intro">Another moment of the same board: mobile-app also has three braids held on their own. A number is the braid’s place in its line; a missing number is a held braid’s.</p><div class="row">${fr('<b>A · Closed.</b> The braids held on their own are one line under the heading.',`<div class="deskf">${lane('Queued',13,q3(0,0))}</div>`,330)}${fr('<b>B · Open.</b> Full titles and reasons; each row can be dragged.',`<div class="deskf">${lane('Queued',13,q3(0,1))}</div>`,330)}${fr('<b>C · Dragging</b> held 0327 in front of 0320. It stays held and in the fold.',`<div class="deskf">${lane('Queued',13,dragging())}<div class="toast">0327 keeps place 3 of mobile-app now; it is still held</div></div>`,330)}${fr('<b>D · After Release</b>, given once 0229 had stopped too. Same order, started braids first.',`<div class="deskf">${lane('Queued',13,after(0))}</div>`,330)}</div>`,
+'desktop-4-hold-all':()=>`<h1>4 · Hold all on, over the programme’s own hold</h1><p class="intro">The same switch one level up, with one banner and Go all. No braid is marked as held on its own. Start and Continue are off until Go all, as today.</p>${desk(banAll+banS,1,lane('Needs you',2,asks(1))+lane('Working',1,aWork)+lane('Queued',15,aQueued(0))+lane('Held',1,heldLane(1,7))+lane('Not started',2,notStarted)+lane('Done',3,done))}<div style="height:16px"></div>${fr('<b>Go all</b> asks once; the programme’s own hold stays.',`<div class="shade">${dAll}</div>`,532)}`,
+'phone-1-held-programme':()=>`<h1>Phone 1 · The held programme, lane by lane</h1><p class="intro">Card buttons are icons, with labels for screen readers. The banner stays above every lane. Queued is the next picture.</p><div class="row">${phone('Needs you',C,banS,asks())}${phone('Working',C,banS,working())}${phone('Held',C,banS,heldLane())}${phone('Not started',C,banS,notStarted)}${phone('Done',C,banS,done)}</div>`,
+'phone-2-queued-whole-lane':()=>`<h1>Phone 2 · Queued, the whole lane</h1><div class="row">${phone('Queued',C,banS,queued(1))}</div>`,
+'phone-3-queued-folded-and-open':()=>`<h1>Phone 3 · Queued: held braids closed, open, and after Release</h1><p class="intro">▲▼ also move a held braid’s place. Right: Release was given once 0229 had stopped too.</p><div class="row">${phone('Queued',C3,banS,q3(1,0))}${phone('Queued',C3,banS,q3(1,1))}${phone('Queued',[2,2,13,1,2,3],'',after(1))}</div>`,
+'phone-4-dialogs':()=>`<h1>Phone 4 · Continue how?, Release, Go all</h1><div class="row">${[dCont,dStart,dRel,dAll].map(d=>`<div class="phone"><div class="shade">${d}</div></div>`).join('')}</div>`,
+'phone-5-hold-all':()=>`<h1>Phone 5 · Hold all on</h1><div class="row">${phone('Needs you',CA,banAll+banS,asks(1))}${phone('Working',CA,banAll+banS,aWork)}${phone('Queued',CA,banAll+banS,aQueued(1))}${phone('Held',CA,banAll+banS,heldLane(1,7))}</div>`};
+const show=()=>{const h=location.hash.slice(1),k=Object.keys(SC);document.getElementById('out').innerHTML=(SC[h]?'':`<nav>${k.map(n=>`<a href="#${n}">${n}</a>`).join('')}</nav>`)+(SC[h]?[h]:k).map(n=>`<section class="scene">${SC[n]()}</section>`).join('');};
+onhashchange=show;show();
+</script></body></html>

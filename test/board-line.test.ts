@@ -13,6 +13,7 @@ const Plan: any = await load("../../dist/braids/plan.js");
 const Rec: any = await load("../../dist/braids/requests.js");
 const Holds: any = await load("../../dist/braids/holds.js");
 const Holding: any = await load("../../dist/board/holding.js");
+const Switch: any = await load("../../dist/board/switch.js");
 const Plans: any = await load("../../dist/board/plans.js");
 const Moves: any = await load("../../dist/board/lane-moves.js");
 const Wake: any = await load("../../dist/board/queuewake.js");
@@ -126,11 +127,12 @@ test("Go of a braid held from Working puts it at the front, one commit; a braid 
 
 test("a programme's Go and Hold all's Go: started braids not in the line go to the front in one commit, a Planned one not in the line stays out", async () => {
   const p = programme();
-  Holds.holdProgramme(p.w.root, "demo", ["0001", "0003", "0004"], { words: "w", who: "user", waitsFor: null, thread: "", at: NOW });
   const before = p.commits();
+  Switch.holdProgramme(p.w.root, "demo", { words: "w", who: "user", waitsFor: null, thread: "", at: NOW }, { gh: p.w.opts.gh });
+  assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0004"], 1], "the hold puts the started ones at the front, in its one commit (0180); 0003 is not started: it stays out");
   await goAct(p, { programme: "demo" });
-  assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0004"], 1], "0003 is not started: it stays out");
-  assert.match(textTo(p, PM), /The queue of pm\/demo changed: 0001 is at place 1, 0004 is at place 2\./);
+  assert.deepEqual([p.queueOf(), p.commits() - before], [["0001", "0004"], 2], "nothing of them runs: they stay first");
+  assert.match(textTo(p, PM), /The queue of pm\/demo: 0001 keeps place 1, 0004 keeps place 2\./);
 
   Q.unqueueCommand(p.w.root, ["4"], p.opts);
   Holds.holdAll(p.w.root, ["0001", "0004"], { words: "w", who: "user", waitsFor: null, thread: "", at: NOW });
@@ -338,7 +340,7 @@ test("a sprinter's braid with no row in the running plan gets no Back to the que
 /** The board's Queue or To backlog of a Held card (0170/D): the same action the page calls, with `release`. */
 const heldAct = (p: ReturnType<typeof programme>, name: string, body: object) =>
   Moves.laneMoveActions(p.w.root, { gh: p.w.opts.gh }, { t3: p.run, snapshot: () => snapshot() })[name]({ release: true, ...body }, boardData);
-const heldNow = (p: ReturnType<typeof programme>): string[] => [...Holds.holdsAt(p.w.root, []).keys()];
+const heldNow = (p: ReturnType<typeof programme>): string[] => [...Holds.holdsAt(p.w.root, [], []).keys()];
 const statusOfBraid = (p: ReturnType<typeof programme>, id: string): string => Life.statusOf("Working", Life.loadLifecycle(p.w.root).get(id), null).status;
 
 test("Queue on a Held card releases the hold and puts the braid at the end of the line, not the front (0170/D)", async () => {
@@ -410,20 +412,21 @@ test("`braid backlog` of a held braid takes `--thread=<id>` as it takes `--threa
   }
 });
 
-test("a braid with its own hold that its programme's plan also holds is not moved off the hold: nothing changes (0170/D)", async () => {
-  const p = programme();
-  hold(p.w.root, "0001");
-  const pm = join(dirname(p.w.root), "pm-demo");
-  put(pm, "pm/demo.md", PLAN.replace("state: running", "state: running\nhold: 2026-12-16T11:00:00Z freeze"));
-  git(pm, "add", "-A");
-  git(pm, "commit", "-q", "-m", "docs(pm): demo held");
-  git(pm, "push", "-q");
-  const before = p.commits();
-  const why = /0001 is also held by its programme.s plan; release it with the programme.s Go; nothing changed/;
-  await assert.rejects(heldAct(p, "queue", { id: "0001" }), why);
-  await assert.rejects(heldAct(p, "backlog", { id: "0001" }), why);
-  await assert.rejects(HeldMoves.backlogAny(p.w.root, ["1"], { t3: p.run, gh: p.w.opts.gh }), why);
-  assert.deepEqual([p.commits(), statusOfBraid(p, "0001"), p.sends.length], [before, "Working", 0]);
+test("a braid with its own hold whose programme is also held: Queue and To backlog lift its own hold, and nobody is told to go (0170/D, 0180)", async () => {
+  const held = () => {
+    const p = programme();
+    hold(p.w.root, "0001");
+    Switch.holdProgramme(p.w.root, "demo", { words: "freeze", who: "user", waitsFor: null, thread: "", at: NOW }, { gh: p.w.opts.gh });
+    assert.deepEqual(p.queueOf(), ["0004"], "0001 keeps its own hold: the programme's hold doesn't put it in the line");
+    return p;
+  };
+  const via = async (p: ReturnType<typeof programme>) => Holds.holdsAt(p.w.root, await Plans.readPlans(p.w.root), [], NOW).get("0001")?.via;
+  let p = held();
+  await heldAct(p, "queue", { id: "0001" });
+  assert.deepEqual([p.queueOf(), await via(p), p.sends], [["0004", "0001"], "programme", []], "in the line, held with its programme");
+  p = held();
+  await heldAct(p, "backlog", { id: "0001" });
+  assert.deepEqual([p.queueOf(), statusOfBraid(p, "0001")], [["0004"], "Backlog"]);
 });
 
 test("To backlog that can't finish after the backlog is recorded says what was done and what failed (0170/D)", async () => {
