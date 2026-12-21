@@ -94,6 +94,7 @@ rows:
   - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | done
   - P82 | - | A calmer Questions panel | backlog
 queue:
+  - P82 2026-12-21T20:17:47.425Z
 ---
 # PM plan: Autonomous dev machine
 
