@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "Full stop: nothing starts until the user queues; 0179 waits for T3 0.1.18 stable"
+next: "Full stop until the user queues; open: proud-basket-rjkl (fix 0180 upgrade faults); 0179 waits for T3 0.1.18"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -980,3 +980,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: 0180 live check passed at 74bcb765 (busy-kettle-xtey A); seven small faults go to the inbox as leftovers; T3 signed in not checked live. Next: the handover, forwarded to the user.
 - 2026-12-21: 0180 handover gentle-castle-yo7b (PR #630 at a19f6ebb) forwarded to the user; only braids/ changed since the checked head. After the merge: install on both machines, skill news to running PMs and coordinators.
 - 2026-12-21: 0180 (A programme hold is one switch) done: the user merged PR #630 from the board (b6ed2986). Installed on both machines; here the first try failed (exit 126, a running braid command held the folder; idea tcb5), the second passed. The other project's 38 old holds read as one programme hold. Skill news sent to its three active PMs; held programmes reread at their Go.
+- 2026-12-21: main CI on b6ed2986 passed. Two upgrade faults of 0180 found after the install (idea uyrm): a running braid of another project was stopped (its release of an older own hold was not counted; its PM repaired it), and this programme reads as held since 12-07 from old local records. Fix now or in P74: asked the user, proud-basket-rjkl. The old hold here stays until the user answers; release it before the next queued start.
