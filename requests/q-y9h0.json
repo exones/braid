@@ -1,0 +1,25 @@
+{
+  "code": "q-y9h0",
+  "item": "0182",
+  "kind": "decision",
+  "text": "0182 (Old hold records no longer stop running braids) still has a blocking finding after two fix rounds: drop the part that causes it, or do one more round?",
+  "context": "Project braid, programme \"Autonomous dev machine\". 0182 (PR #631) fixes how braid reads hold records from before 0180 (a programme hold is one switch). The faults that did harm are fixed and tested: a released braid stays released, old records no longer hold other braids, and a release no longer wakes finished braids.\n\nWhat blocks is a fourth part, a safety net: when the board takes over a hold from before 0180, it leaves a working braid alone and tells only the PM. That made a new state, \"held but not told\", which every board view must know. Each of the two re-checks found one more view that shows it wrongly; the last one says \"Stopping for the hold\" for a braid nobody told to stop.\n\nThe net has almost nothing left to catch. It covers only holds from before 0180, both machines have been upgraded, and only two such programme holds remain, both with nothing working under them.\n\nA removes the net and the Completion box for it, which makes the PR smaller. The risk: if work started under one of those two old holds, the board would tell it to hold. B keeps the net, with a third round that may find another view. C accepts a wrong text on such a card for now.\n\nChecked: the PR's reviews and changes, and the hold lines of every programme in the three projects. Ubuntu CI passed; Windows was still running. Not checked live yet.",
+  "options": [
+    "A: drop the part that causes it and merge the rest after review and a live check (recommended)",
+    "B: one more fix round, keeping everything",
+    "C: merge with the wrong card text, fix it later"
+  ],
+  "words": "yellow otter",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T11:42:41.139Z",
+      "by": "pm"
+    }
+  ]
+}
