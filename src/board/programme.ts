@@ -157,7 +157,7 @@ const AFTER_NUDGE_PM = "Stalled after a nudge: the PM stopped and none of its br
 export const STALLED_TEXT = "Stalled: the PM stopped and none of its braids is working now";
 
 /** Whether something of a braid works right now (an agent, its coordinator, checks pending): what keeps its programme from stalling. */
-const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
+export const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
 
 /** Whether the PM is handling a request of this braid now (not one it forwarded to you). */
 const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwarded !== true && card.pm.fyi !== true;

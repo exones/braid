@@ -90,6 +90,26 @@ export const KIND_ORDER = ["decide", "do", "merge", FYI] as const;
 export const ASKERS = ["pm", "coordinator"] as const;
 export type Asker = (typeof ASKERS)[number];
 
+/** What a programme's request is about (0183/B): the braid or strand (null for a plan row with no braid yet), the row it was asked about, and the title of the one named. */
+export interface About {
+  readonly id: string | null;
+  readonly row: string | null;
+  readonly title: string;
+}
+
+/** Why a question is out of the list (0183/B, decision 8): its braid is held, queued or not started, and the line its row says. */
+export interface Inactive {
+  readonly why: "held" | "queued" | "not started";
+  readonly note: string;
+}
+
+/** The badges that are shown only when true (0183/B, decision 10). */
+export const BADGES = ["stops braid", "can't start", "stops programme"] as const;
+export type Badge = (typeof BADGES)[number];
+
+/** Whether a question is in the list and the counts: not in Not active. A question without the field (an older server) is. */
+export const isActive = (q: { readonly inactive?: Inactive | null }): boolean => q.inactive == null;
+
 /** Whom a request belongs to: its programme (a programme's own request, or a braid in one), its braid (null for a programme's own), and the title of whichever is named. */
 export interface Owner {
   readonly programme: string | null;
@@ -107,20 +127,22 @@ export interface Groupable extends Rankable {
   readonly t3: boolean;
   readonly age: string;
   readonly owner: Owner;
+  readonly asker: Asker;
+  readonly inactive?: Inactive | null;
 }
 
 /** Escalated requests and T3 approvals: pinned on top in every grouping. */
 export const isPinned = (q: { readonly escalated: string | null; readonly t3: boolean }): boolean => q.escalated !== null || q.t3;
 
-/** Who asked, read from the request's `who` line (`PM of …`, `coordinator of …`). */
-export const askerOf = (who: string): Asker => (who.startsWith("PM") ? "pm" : "coordinator");
+/** Who asked: the question's field, set where the request is read (0183/B, leftover 0v6n), never read from its text. */
+export const askerOf = (q: { readonly asker: Asker }): Asker => q.asker;
 
 /** `<project>/<slug>` and `<project>/<braid number>`: the values of the programme and braid filters, so equal slugs in two projects stay apart. */
 export const programmeKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.programme === null ? null : `${q.project}/${q.owner.programme}`);
 export const braidKey = (q: { readonly project: string; readonly owner: Owner }): string | null => (q.owner.braid === null ? null : `${q.project}/${q.owner.braid}`);
 
-/** The owner's code a row shows (0166/E): the braid (`0006`) or strand (`0004/B`) it belongs to, `PM` for a programme's own request. */
-export const ownerCode = (q: { readonly id: string; readonly programme: string | null }): string => (q.programme !== null ? "PM" : q.id);
+/** The owner's code a row shows (0166/E): the braid (`0006`) or strand (`0004/B`) it belongs to or is about, the plan row (`P82`) it is about, `PM` for a programme's own request. */
+export const ownerCode = (q: { readonly id: string; readonly programme: string | null; readonly about?: About | null }): string => (q.programme !== null ? (q.about?.id ?? q.about?.row ?? "PM") : q.id);
 
 /** Each filter is a set of accepted values; an empty set accepts everything. `search` matches code, text, who and owner title, case ignored. */
 export interface QuestionFilter {
@@ -147,16 +169,22 @@ export function filterQuestions<T extends Groupable>(questions: readonly T[], f:
       accepts(f.programmes, programmeKey(q)) &&
       accepts(f.braids, braidKey(q)) &&
       accepts(f.kinds, q.act) &&
-      accepts(f.askers, askerOf(q.who)) &&
+      accepts(f.askers, askerOf(q)) &&
       (needle === "" || [q.handle, q.text, q.who, q.owner.title].some((t) => t.toLowerCase().includes(needle))),
   );
 }
 
 /**
- * The one count of the Questions panel (0166/E): the requests the filter accepts, FYIs included. The header, the "x of N" line, the
- * collapsed rail and the phone's Requests tab all read it, so no two of them can disagree.
+ * The one count of the Questions panel (0166/E): the active requests the filter accepts, FYIs included; Not active ones are out of it
+ * (0183/B). The header, the "x of N" line, the collapsed rail and the phone's Requests tab all read it, so no two of them can disagree.
  */
-export const shownCount = <T extends Groupable>(questions: readonly T[], f: QuestionFilter): number => filterQuestions(questions, f).length;
+export const shownCount = <T extends Groupable>(questions: readonly T[], f: QuestionFilter): number => filterQuestions(questions.filter(isActive), f).length;
+
+/** The questions of the list and of the folded Not active group (0183/B), each in the panel's urgency order. */
+export function splitActive<T extends Rankable & { readonly inactive?: Inactive | null }>(questions: readonly T[]): { readonly active: T[]; readonly notActive: T[] } {
+  const all = rankQuestions(questions);
+  return { active: all.filter(isActive), notActive: all.filter((q) => !isActive(q)) };
+}
 
 /** The braids a filter names that have no open request among `questions`: the panel says so in a line of its own. */
 export const idleBraids = (questions: readonly { readonly project: string; readonly owner: Owner }[], f: QuestionFilter): string[] => f.braids.filter((b) => !questions.some((q) => braidKey(q) === b));
@@ -221,6 +249,16 @@ export function groupQuestions<T extends Groupable>(questions: readonly T[], by:
   return { pinned, groups };
 }
 
+/**
+ * The requests as the panel shows them, top to bottom (0183/B, leftover d1u8): the pinned ones, the groups that are open (`shut`
+ * holds the keys of the folded ones; a folded project hides its programmes and braids too), then Not active when it is unfolded.
+ * After an answer the next question is taken from this order only, so it never opens out of sight.
+ */
+export function visibleOrder<T>(grouped: { readonly pinned: readonly T[]; readonly groups: readonly QuestionGroup<T>[] }, shut: ReadonlySet<string>, notActive: readonly T[], notActiveOpen: boolean): T[] {
+  const open = (g: QuestionGroup<T>): T[] => (shut.has(g.key) ? [] : g.children.length > 0 ? g.children.flatMap(open) : [...g.items]);
+  return [...grouped.pinned, ...grouped.groups.flatMap(open), ...(notActiveOpen ? notActive : [])];
+}
+
 /** One kind's share of a card's open requests: the act word and how many. */
 export interface KindCount {
   readonly act: string;
@@ -246,7 +284,8 @@ export function countByKind(acts: readonly (string | undefined)[]): KindCount[] 
  * filtered panel always agree (FYIs, a finished programme's requests and a braid's own included).
  */
 export function ownerQuestions<T extends Groupable>(questions: readonly T[], owner: { readonly programme: string } | { readonly braid: string }): T[] {
-  return filterQuestions(questions, "programme" in owner ? { ...NO_FILTER, programmes: [owner.programme] } : { ...NO_FILTER, braids: [owner.braid] });
+  // A programme's chip leaves Not active out; a braid card's own chip still counts it (0183/B, decision 9).
+  return "programme" in owner ? filterQuestions(questions.filter(isActive), { ...NO_FILTER, programmes: [owner.programme] }) : filterQuestions(questions, { ...NO_FILTER, braids: [owner.braid] });
 }
 
 /** The chip's words: `❓ 3 · 2 decide · 1 do`; "" when there is none. */

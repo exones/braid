@@ -109,7 +109,14 @@ export interface Request {
   readonly events: readonly RequestEvent[];
   /** A queued record (`braid queue`, 0145): the braid waits on purpose for `for` (the PM's go), until `until` (ISO) or open-ended. Stored with `to: self`, so an older braid reads it as a timed wait: no user need, no reminder. */
   readonly queue?: Queue;
+  /** What a programme's request is about (`ask pm/<slug> --about`, 0183/B): a braid (`0004`), a strand (`0004/B`) or a plan row (`P82`); absent: the programme's own. An older braid drops it when it rewrites the file: the request then reads as the programme's own, shown. */
+  readonly about?: string;
+  /** The braid can't start without the answer (`ask --before-start`, 0183/B): it stays in the panel while the braid is queued, held or not started. */
+  readonly beforeStart?: true;
 }
+
+/** What `about` may name: a braid number, a strand of one, or a plan row (`P` and digits). */
+export const ABOUT = /^(?:\d{4}(?:\/[A-Z]{1,2})?|P\d+)$/;
 
 /** What a queued braid waits for: the PM's go (0135 adds more), and until when. */
 export interface Queue {
@@ -153,6 +160,8 @@ interface RecordFile {
   readonly eta: string | null;
   readonly events: readonly RequestEvent[];
   readonly queue?: Queue;
+  readonly about?: string;
+  readonly beforeStart?: true;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -178,6 +187,8 @@ function toFile(r: Request): RecordFile {
     eta: r.eta,
     events: r.events,
     ...(r.queue === undefined ? {} : { queue: r.queue }),
+    ...(r.about === undefined ? {} : { about: r.about }),
+    ...(r.beforeStart === true ? { beforeStart: true as const } : {}),
   };
 }
 
@@ -240,6 +251,9 @@ export function parseRecord(file: string, text: string): Request | RecordProblem
     state: final === undefined ? "open" : (FINAL[final.event] ?? "open"),
     events: list,
     ...queueOf(v["queue"], to),
+    // Read leniently (0183/B): a malformed `about` is left out and the request reads as the programme's own.
+    ...(typeof v["about"] === "string" && ABOUT.test(v["about"]) ? { about: v["about"] } : {}),
+    ...(v["beforeStart"] === true ? { beforeStart: true as const } : {}),
   };
 }
 
@@ -273,7 +287,9 @@ export function mergeRecord(path: string, ours: string, theirs: string): string 
     return seen.has(k) ? false : (seen.add(k), true);
   });
   events.sort((x, y) => x.at.localeCompare(y.at));
-  return serialise({ ...b, events });
+  // Fields fixed at opening that one side lost (an older braid's rewrite drops `about` and `beforeStart`) are taken from the other.
+  const kept = { ...(a.about === undefined ? {} : { about: a.about }), ...(a.beforeStart === true ? { beforeStart: true as const } : {}) };
+  return serialise({ ...kept, ...b, events });
 }
 
 /** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts) and the holds (src/braids/holdrecord.ts), with one lock, fetch and replay. */
