@@ -131,9 +131,16 @@ export function goUnstartedText(braid: string, who: string | undefined): string 
   return `${GO_HEAD}${fromWho(who)}: braid ${braid}'s hold is released. It was never started: start nothing for it until your PM's or the user's Start, and end your turn.`;
 }
 
-/** To the PM, once: the working braids of a programme's hold from before the upgrade, which nobody told and nothing stopped (0182). */
-export function pmUntoldText(braids: readonly string[], programme: string, words: string): string {
-  return `Hold taken over on upgrade: programme pm/${programme} reads held${words === "" ? "" : ` (${words})`} by a hold from before the upgrade. ${braids.length === 1 ? `Braid ${braids.join(", ")} is` : `Braids ${braids.join(", ")} are`} working and ${braids.length === 1 ? "was" : "were"} never told of it, so the board sent no Hold and stopped nothing. To let one run: braid release <n> --only.`;
+/**
+ * To the PM, once: the working braids under a hold from before the upgrade, which nobody told and nothing stopped (0182). `alone`: old
+ * records on this machine hold just these braids, and the programme is not held.
+ */
+export function pmUntoldText(braids: readonly string[], programme: string, words: string, alone: boolean): string {
+  const said = words === "" ? "" : ` (${words})`;
+  const who = `${braids.length === 1 ? `Braid ${braids.join(", ")} is` : `Braids ${braids.join(", ")} are`} working and ${braids.length === 1 ? "was" : "were"} never told of it, so the board sent no Hold and stopped nothing.`;
+  return alone
+    ? `Hold taken over on upgrade: old hold records on this machine${said} hold braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")}, each alone; programme pm/${programme} is not held by them. ${who} To let one run: braid release <n>.`
+    : `Hold taken over on upgrade: programme pm/${programme} reads held${said} by a hold from before the upgrade. ${who} To let one run: braid release <n> --only.`;
 }
 
 /** Who sent it to the backlog, when that is known: `braid backlog` is run by a user or an agent (0170/D). */
@@ -179,6 +186,9 @@ function lineNote(lines: readonly GoLine[]): string {
 /** The PM's one Go text for its braids released at once (and the programme). It needs no reply. */
 export function pmGoText(braids: readonly string[], programme: string | null, who: string | undefined, limited: readonly { readonly braid: string; readonly provider: string }[] = [], lines: readonly GoLine[] = []): string {
   const what = `${programme === null ? "" : `programme ${programme} and `}braid${braids.length === 1 ? "" : "s"} ${braids.join(", ")}`;
+  if (braids.length === 0) {
+    return `${GO_HEAD}${fromWho(who)}: programme ${programme ?? ""} is released from the hold; no braid of it had anything to go on with. No reply is needed.`;
+  }
   const stays = limited.map((l) => ` ${l.braid} stays paused for ${l.provider} until its resume.`).join("");
   return `${GO_HEAD}${fromWho(who)}: ${what} ${braids.length === 1 && programme === null ? "is" : "are"} released from the hold; the board has told their threads.${stays}${lineNote(lines)} Go on with them in your order. No reply is needed.`;
 }

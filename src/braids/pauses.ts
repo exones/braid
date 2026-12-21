@@ -62,8 +62,6 @@ export interface Replies {
   readonly reason: string | null;
   /** A hold: the board is sending its texts right now, so not every thread is told yet (0086/F). */
   readonly sending?: boolean;
-  /** A programme's hold older than 0180 the board took over: its braid was working, so no thread was told or stopped (the PM was). */
-  readonly untold?: true;
 }
 
 /**
@@ -159,8 +157,13 @@ export interface Pause {
   readonly run?: string;
   /** In memory only: a programme's hold the board tells nobody of: a line the PM wrote by hand, or a plan that can't be read. */
   readonly fromPlan?: true;
-  /** In memory only: a programme's hold from before 0180 (tagged records, or a plan line that names no holder). */
+  /** In memory only: a programme's hold from before 0180 (tagged records, or a plan line that names no holder), not held again since. */
   readonly old?: true;
+  /**
+   * The board took such a hold over while the braid worked and it was never told: no thread was told or stopped, its PM was. It keeps
+   * that hold alone quiet: Hold all, or the programme held again with other words, is told as usual.
+   */
+  readonly untold?: true;
   /** In memory only: a hold kept in `.braid/pauses.json` from before 0162/C, not on the record branch; it stays there until released. */
   readonly local?: true;
 }

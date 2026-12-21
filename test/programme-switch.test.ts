@@ -465,11 +465,12 @@ test("a hold's line keeps who held it and what it waits for in its words, and re
 test("upgrade: a braid whose tagged record was released on its own runs despite the hold; the others and one added later stay held, until the next hold", async () => {
   const d = demo();
   tagHold(d.root, "demo", OPEN, H());
-  // `braid resume 0012` of 0.2.0: the record goes, and the event says no more than that it is released.
-  Store.editPauses(d.root, (list: any[]) => ({ next: list.filter((p) => p.braid !== "0012"), out: null }));
+  // `braid resume 0012` of 0.2.0: the event says no more than that it is released, with no mark.
+  const held12 = JSON.parse(d.w.show("braid-requests", "holds/0012.json"));
+  held12.events.push({ at: at(1).toISOString(), hold: null });
+  Branch.writeBranch(d.root, Rec.REQUESTS, () => ({ files: new Map([["holds/0012.json", `${JSON.stringify(held12)}\n`]]), message: "old release" }));
   const event = JSON.parse(d.w.show("braid-requests", "holds/0012.json")).events.at(-1);
-  // Since 0182 a release is marked (`leaves`); this one counts by its tagged hold either way.
-  assert.deepEqual(Object.keys(event).sort(), ["at", "hold", "leaves"]);
+  assert.deepEqual(Object.keys(event).sort(), ["at", "hold"], "the old format");
   put(d.root, "braids/0018-later/brief.md", brief("0018", "Planned"));
   d.edit((t) => t.replace("\nqueue:", "\n  - P9 | 0018 | Later | planned\nqueue:"));
   const others = [...OPEN.filter((n) => n !== "0012"), "0018"];
@@ -708,13 +709,39 @@ test("0182: a local record from before 0162/C holds at most the braid it names, 
 test("0182: a programme's release tells a Done braid's threads nothing and a never started braid to start nothing", async () => {
   const d = demo(BRAIDS, planText().replace("| T 0017 | done", "| T 0017 | running"));
   holdDemo(d);
-  const snapshot = { ...t3(true), idleCoordinators: new Map(["0011", "0012", "0017"].map((n) => [n, { id: `co-${n}`, link: null }])) };
+  const base = t3(true);
+  const snapshot = { ...base, idleCoordinators: new Map(["0011", "0012", "0017"].map((n) => [n, { id: `co-${n}`, link: null }])) };
+  // The board had told a researcher of the never started braid to hold, too.
+  const hold = Holds.holdsAt(d.root, Plans.readPlansSync(d.root), OPEN, at(1)).get("0012");
+  Store.patchTold(d.root, [hold], (p: any) => ({ ...p, targets: [{ thread: "res-0012", kind: "researcher", item: "0012" }] }));
   await Holding.goAction(d.root, d.run, () => snapshot, () => at(5), d.gh)({ programme: "demo" }, async () => ({ braids: [], programmes: [{ slug: "demo", thread: PM, section: "working", braids: OPEN }] }));
   const to = (thread: string): string => d.sends.filter((s) => s.thread === thread).map((s) => s.input).join("\n");
   assert.equal(to("co-0017"), "", "Done: nothing");
   assert.doesNotMatch(to(PM), /0017/);
   assert.match(to("co-0012"), /never started: start nothing for it until your PM's or the user's Start/);
   assert.doesNotMatch(to("co-0012"), /Go on|Finish the current step/);
+  assert.match(to("res-0012"), /Continue 0012 from your checkpoint/);
+  assert.doesNotMatch(to("res-0012"), /never started/);
   assert.match(to("co-0010"), /hold is released/);
   assert.doesNotMatch(to("co-0010"), /never started/);
+});
+
+test("0182: a release where every braid is Done still tells the PM", async () => {
+  const d = demo(BRAIDS, planText({ "0017": "Done" }, []).replace("| T 0017 | done", "| T 0017 | running"));
+  holdDemo(d);
+  await Holding.goAction(d.root, d.run, () => t3(false), () => at(5), d.gh)({ programme: "demo" }, async () => ({ braids: [], programmes: [{ slug: "demo", thread: PM, section: "working", braids: ["0017"] }] }));
+  assert.deepEqual(d.sends.map((s) => s.thread), [PM]);
+  assert.match(d.sends[0]?.input ?? "", /programme demo is released from the hold; no braid of it had anything to go on with/);
+});
+
+test("0182: old local records read the lifecycle once per read of the holds, however many there are", () => {
+  const d = demo();
+  oldLocal(d.root, Array.from({ length: 25 }, (_, i) => String(100 + i).padStart(4, "0")));
+  let reads = 0;
+  const facts = Holds.factsIn(d.root, OPEN, (root: string) => {
+    reads += 1;
+    return Life.loadLifecycle(root);
+  });
+  assert.equal(Holds.holdsOf(Store.loadPauses(d.root).pauses, Plans.readPlansSync(d.root), at(1), facts).size, 25);
+  assert.equal(reads, 1);
 });

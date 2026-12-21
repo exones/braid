@@ -228,7 +228,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
     const coordinator = snapshot?.coordinators?.get(p.braid) ?? snapshot?.idleCoordinators?.get(p.braid);
     const threads: PauseTarget[] = [...(p.targets ?? []).filter((t) => t.kind !== "pm" && !bad.has(t.thread))];
     // A braid nobody was told of the hold (it kept working) has nothing to be told now.
-    if (p.replies?.untold !== true && coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
+    if ((p.untold !== true || p.replies !== undefined) && coordinator !== undefined && snapshot?.states?.get(coordinator.id) !== "archived" && !threads.some((t) => t.thread === coordinator.id)) {
       threads.unshift({ thread: coordinator.id, kind: "coordinator", item: p.braid });
     }
     // A limit pause kept under the hold stays: only the threads its own resume reaches are told to wait for it; the others go on.
@@ -240,7 +240,7 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
         const at = { item: t.item, kind: t.kind, thread: t.thread };
         const limit = waits.has(t.thread) ? (p.limit?.provider ?? null) : null;
         // A braid back in the line: its coordinator starts nothing until the PM's continue; a held agent finishes its step (0171).
-        const words = backlog ? backlogText(p.braid, backlog.who) : idle.get(p.braid) === "unstarted" && limit === null ? goUnstartedText(p.braid, "user") : place !== undefined && t.kind === "coordinator" && limit === null ? goLineText(p.braid, place, "user") : goText(t, p.braid, "user", limit);
+        const words = backlog ? backlogText(p.braid, backlog.who) : idle.get(p.braid) === "unstarted" && t.kind === "coordinator" && limit === null ? goUnstartedText(p.braid, "user") : place !== undefined && t.kind === "coordinator" && limit === null ? goLineText(p.braid, place, "user") : goText(t, p.braid, "user", limit);
         if (!(await send(at, words)) && t.kind !== "coordinator") {
           lost.push({ ...at, reason: failed[failed.length - 1]?.reason ?? "t3 failed" });
         }
@@ -264,10 +264,14 @@ export async function sendGo(t3: T3Runner, root: string, released: readonly Paus
       pms.set(pm, [...(pms.get(pm) ?? []), p.braid]);
     }
   }
+  // Every freed braid Done: its PM still hears of the release.
+  if (programme !== null && !backlog && pmOfProgramme !== null && gone.length === 0 && released.some((p) => !holds(p))) {
+    pms.set(pmOfProgramme, []);
+  }
   for (const [pm, braids] of pms) {
     const all = [...new Set(braids)].sort();
     const limited = gone.flatMap((p) => (all.includes(p.braid) && p.limit?.provider != null ? [{ braid: p.braid, provider: p.limit.provider }] : []));
-    await send({ item: braids.join(","), kind: "pm", thread: pm }, backlog ? pmBacklogText(all, backlog.who) : pmGoText(all, programme, "user", limited, line.filter((l) => all.includes(l.braid))));
+    await send({ item: braids.join(",") || `pm/${programme ?? ""}`, kind: "pm", thread: pm }, backlog ? pmBacklogText(all, backlog.who) : pmGoText(all, programme, "user", limited, line.filter((l) => all.includes(l.braid))));
   }
   const fyi = reportUnreached(root, { failed, viaCoordinator: via });
   const said = line.map((l) => (l.place === null ? `${l.braid} could not be put back in the queue: ${l.error ?? "unknown"}` : `${l.braid} is back in the queue at place ${l.place}`)).join(" · ");

@@ -101,10 +101,20 @@ export interface HoldFacts {
 export const NO_FACTS: HoldFacts = { released: none, ended: () => NOTHING, despite: new Map(), freed: new Map(), worked: () => 0, all: null, told: () => ({}), open: [] };
 
 /** The facts of a repository, for these open braids. */
-export function factsIn(root: string, open: readonly string[]): HoldFacts {
+export function factsIn(root: string, open: readonly string[], lifecycle: typeof loadLifecycle = loadLifecycle): HoldFacts {
   const { despite, freed, all } = loadPublicHolds(root);
-  const worked = (braid: string): number =>
-    Math.max(0, ...[...loadLifecycle(root)].flatMap(([id, l]) => (id === braid || id.startsWith(`${braid}/`) ? l.events.map((e) => Date.parse(e.at) || 0) : [])));
+  // Read once, and only when an old local record asks: each read starts Git.
+  let last: Map<string, number> | null = null;
+  const worked = (braid: string): number => {
+    if (last === null) {
+      last = new Map();
+      for (const [id, l] of lifecycle(root)) {
+        const n = id.split("/")[0] ?? id;
+        last.set(n, Math.max(last.get(n) ?? 0, ...l.events.map((e) => Date.parse(e.at) || 0)));
+      }
+    }
+    return last.get(braid) ?? 0;
+  };
   return { released: releasedIn(root), ended: (slug) => endedIn(root, slug), despite, freed, worked, all, told: toldIn(root), open };
 }
 
@@ -169,6 +179,8 @@ export interface SwitchHold {
   readonly run: string;
   /** It is from before 0180: tagged records, or a plan line that names no holder; a release from before 0182 lets its braid run. */
   readonly old: boolean;
+  /** Held again since 0180 with other words or by someone else, over tagged records: what it says is the plan's line. */
+  readonly reheld: boolean;
   /** The braids it holds, before those with a hold of their own and those let run despite it. */
   readonly braids: readonly string[];
 }
@@ -218,10 +230,10 @@ function recordsOf(pauses: readonly Pause[]): Pause[] {
   });
 }
 
-/** The hold of one programme, or null: its plan's line, the records tagged with it from before 0180, or that the plan can't be read. */
+/** The hold of one programme, or null: its plan's line, the records tagged with it from before 0180, or that the plan can't be read. `records`: without the outdated ones (`current`). */
 function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date): SwitchHold | null {
   const read = plans.find((p) => p.slug === slug);
-  const all = records.filter((p) => holdsIt(p) && p.programme === slug && !outdated(p, plans, facts)).sort((a, b) => a.at.localeCompare(b.at));
+  const all = records.filter((p) => holdsIt(p) && p.programme === slug).sort((a, b) => a.at.localeCompare(b.at));
   // Records only this machine has never make the programme's hold: each holds its own braid (`holdsOf`).
   const tagged = all.filter((p) => !localTagged(p));
   const first = tagged[0];
@@ -239,10 +251,13 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
   }
   const written = holding?.hold ?? null;
   const old = !line ? first !== undefined : written === null || readHoldLine(written.words).who === null || (first !== undefined && first.at <= written.since);
-  const base = { slug, line, old, braids: [...new Set([...covers, ...all.map((p) => p.braid)])] };
+  const said = written === null ? null : readHoldLine(written.words);
+  const reheld = first !== undefined && said !== null && said.who !== null && (said.words !== (first.words ?? "") || said.who !== (first.who ?? (first.by === "board" ? "pm" : first.by)));
+  const base = { slug, line, old, reheld, braids: [...new Set([...covers, ...all.map((p) => p.braid)])] };
   const since = holding === undefined ? null : (holding.hold?.since ?? now.toISOString());
   if (first !== undefined && (since === null || first.at <= since)) {
-    return { ...base, since: first.at, run: first.at, words: first.words ?? null, who: first.who ?? (first.by === "board" ? "pm" : first.by), waitsFor: first.waitsFor ?? null, thread: first.thread, quiet: false, unknown: null };
+    const own = { words: first.words ?? null, who: first.who ?? (first.by === "board" ? "pm" : first.by), waitsFor: first.waitsFor ?? null };
+    return { ...base, since: first.at, run: first.at, ...(reheld && said !== null && said.who !== null ? { words: said.words, who: said.who, waitsFor: said.waitsFor } : own), thread: first.thread, quiet: false, unknown: null };
   }
   if (since !== null && plan !== null && holding !== undefined) {
     const said = holding.hold === null ? null : readHoldLine(holding.hold.words);
@@ -253,7 +268,7 @@ function holdOfProgramme(slug: string, records: readonly Pause[], plans: readonl
 }
 
 /** The hold of programme `slug` now, or null. */
-export const programmeHold = (slug: string, pauses: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date = new Date()): SwitchHold | null => holdOfProgramme(slug, recordsOf(pauses), plans, facts, now);
+export const programmeHold = (slug: string, pauses: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date = new Date()): SwitchHold | null => holdOfProgramme(slug, current(recordsOf(pauses), plans, facts), plans, facts, now);
 
 /** Whether `braid` was let run despite the switch `by` (a programme's slug, or `HOLD_ALL`) after it was turned on. */
 const runsDespite = (facts: HoldFacts, braid: string, by: string, since: string): boolean => (facts.despite.get(braid)?.get(by) ?? 0) > Date.parse(since);
@@ -263,7 +278,7 @@ const runsDespiteHold = (facts: HoldFacts, braid: string, h: SwitchHold): boolea
 
 /** The programme a braid runs despite the hold of, or `HOLD_ALL`, with when it was let; null for one that is held or under no switch. */
 export function despiteHold(braid: string, pauses: readonly Pause[], plans: readonly PlanSource[], facts: HoldFacts, now: Date = new Date()): { readonly programme: string | null; readonly at: string } | null {
-  const records = recordsOf(pauses);
+  const records = current(recordsOf(pauses), plans, facts);
   const freed = facts.freed.get(braid);
   for (const slug of new Set([...(facts.despite.get(braid)?.keys() ?? []), ...(freed === undefined ? [] : plans.map((p) => p.slug))])) {
     const at = facts.despite.get(braid)?.get(slug);
@@ -288,8 +303,15 @@ export function despiteHold(braid: string, pauses: readonly Pause[], plans: read
  */
 export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], now: Date = new Date(), facts: HoldFacts = NO_FACTS): Map<string, Pause> {
   const records = current(recordsOf(pauses), plans, facts);
+  const read = new Map<string, SwitchHold | null>();
+  const programmeOf = (slug: string): SwitchHold | null => {
+    if (!read.has(slug)) {
+      read.set(slug, holdOfProgramme(slug, records, plans, facts, now));
+    }
+    return read.get(slug) ?? null;
+  };
   // A local record of a programme that isn't held is a hold of that braid alone.
-  const lone = records.filter((p) => localTagged(p) && holdOfProgramme(p.programme, records, plans, facts, now) === null).map((p): Pause => ({ ...p, old: true }));
+  const lone = records.filter((p) => localTagged(p) && programmeOf(p.programme) === null).map((p): Pause => ({ ...p, old: true }));
   const out = new Map<string, Pause>([...records.filter(ownHold), ...lone].map((p) => [p.braid, p]));
   const recordOf = new Map(records.map((p) => [p.braid, p]));
   const under = (braid: string): Partial<Pause> => {
@@ -297,14 +319,15 @@ export function holdsOf(pauses: readonly Pause[], plans: readonly PlanSource[], 
     return limit === undefined ? {} : { limit };
   };
   for (const slug of new Set([...plans.map((p) => p.slug), ...records.flatMap((p) => (holdsIt(p) && p.programme !== undefined ? [p.programme] : []))])) {
-    const h = holdOfProgramme(slug, records, plans, facts, now);
+    const h = programmeOf(slug);
     for (const braid of h?.braids ?? []) {
       if (h === null || out.has(braid)) {
         continue;
       }
       const r = recordOf.get(braid);
       const says = { words: h.words, who: h.who, waitsFor: h.waitsFor, at: h.since };
-      const old = h.old ? { old: true as const } : {};
+      // Held again since 0180, the board tells it as any new hold.
+      const old = h.old && !h.reheld ? { old: true as const } : {};
       if (r !== undefined && holdsIt(r) && r.programme === slug) {
         out.set(braid, { ...r, ...says, ...old, via: "programme" });
       } else if (!runsDespiteHold(facts, braid, h)) {
