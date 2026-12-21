@@ -1,0 +1,25 @@
+{
+  "code": "q-5pyl",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Should the board settle finished braids' threads and snooze those of planned braids by itself (a small code-only braid)?",
+  "context": "Project braid, programme \"Autonomous dev machine\". The user finds the thread panel in T3 crowded. The PM settled the threads of 26 finished braids and snoozed the coordinators of 13 planned ones by hand (2026-12-21). Checked on a throwaway thread: a message wakes a snoozed thread, so a go still reaches a snoozed coordinator.\n\nProposal: a small braid in which the running board does this by itself, through its existing T3 connection:\n- it settles a braid's threads (coordinator, workers, reviewers, checkers) once the braid is Done or Dropped;\n- it snoozes the coordinator of a Planned, Queued or Held braid, and the go wakes it;\n- it never touches pinned threads, threads with a question open for the user, PM threads or the user's own threads.\n\nIt is code only, with no skill change, and replaces strand 0088/C (braid settles the threads it finishes), which would have done the first point with skill text. The rest of 0088 stays paused.\n\nThe answer unblocks planning that braid; with A it is planned and queued.",
+  "options": [
+    "A: yes, plan it and queue it (recommended)",
+    "B: plan it only; I queue it later",
+    "C: no, the PM does it by hand when asked"
+  ],
+  "words": "brave tractor",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T21:25:51.043Z",
+      "by": "pm"
+    }
+  ]
+}
