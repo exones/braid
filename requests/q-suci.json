@@ -27,6 +27,24 @@
       "at": "2026-12-21T09:17:02.557Z",
       "by": "pm",
       "text": "PM recommends A. The user asked for this rule and cleanup on 2026-12-01, so the plan is theirs to approve. It changes three skill files. Approving starts nothing: under the full stop the braid waits until the user queues it."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T09:33:45.519Z",
+      "by": "user",
+      "text": "A. Approve"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T09:33:45.519Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T09:33:45.519Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
