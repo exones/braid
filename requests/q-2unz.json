@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-21T20:25:07.413Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-21T20:26:04.339Z",
+      "by": "pm",
+      "text": "PM recommends A: the plan carries every point of your answers, and you see the mockups before any code. Both open points: take the recommendation."
     }
   ]
 }
