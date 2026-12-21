@@ -1,0 +1,11 @@
+{
+  "id": "0182",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-21T09:13:54.620Z",
+      "thread": "thread:delegated-task:command%3Amcp%3A420cbb98-855f-477f-8926-5819eaf80c1b%3Adelegate-task%3Aa139ec5d-0055-4b64-b898-848bb44fe027",
+      "branch": "braid/0182-old-hold-records-no-longer-stop-running"
+    }
+  ]
+}
