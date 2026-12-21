@@ -79,186 +79,220 @@ table{border-collapse:collapse;margin:6px 20px;font-size:12px}th,td{border:1px s
 <div id="root"></div><div id="err"></div>
 <script>
 onerror=(m,u,l)=>{document.getElementById('err').textContent+=m+' @'+l+'; '};
-// ---- constants: the numbers the design proposes ---------------------------------------------------------
-const PROG=320, RAIL=56, QMIN=360, QFIRST=480, QMAX=720, LMIN=160, STRIP=48, GAP=10, LPAD=24;
-const need=(o,c)=>o*LMIN+c*STRIP+(o+c-1)*GAP+LPAD;            // width the lanes ask for
-const room=(win,prog)=>win-(prog?PROG:RAIL);                    // what is left of the window beside the programmes
-const maxQ=(win,prog,lm)=>Math.min(QMAX,room(win,prog)-lm);     // the largest panel that leaves the lanes their minimum
+// ---- constants: the numbers the design proposes (panel and lane widths); the lanes are those of web/src/App.tsx ---
+const PROG=320, RAIL=56, QMIN=360, QFIRST=480, QMAX=720, LMIN=160, STRIP=48, GAP=10, LPAD=24, WKEY='braid-questions-width';
+const LN=['Needs You','Working','Queued','Held','Not started','Done'];   // OPEN_LANES = all but Done (useOpenLanes)
+const OPEN5=LN.slice(0,5);
+const need=(o,c)=>o*LMIN+c*STRIP+(o+c-1)*GAP+LPAD;                // width the lanes ask for
+const LM5=need(5,1), LM6=need(6,0);
+const maxQ=(win,prog,lm)=>Math.min(QMAX,win-(prog?PROG:RAIL)-lm);  // largest panel that leaves the lanes their minimum
 const effQ=(win,prog,lm,w=QFIRST)=>Math.max(QMIN,Math.min(w,maxQ(win,prog,lm)));
-const LN=['Needs you','Working','Queued','Held','To do','Done'];
+const BOTH=PROG+QMIN+LM5;                                           // window from which both side panels stay open
 // ---- helpers --------------------------------------------------------------------------------------------
 const D0=new Date(2026,11,21,9,0), MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const day=n=>{const d=new Date(D0);d.setDate(d.getDate()+n);return `${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]}`};
 const e=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const ic={clock:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 5.5v3l2 1.2M3 2.5 5 1M13 2.5 11 1"/></svg>',
- back:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v3h3"/></svg>'};
+const ic={clock:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8.5" r="5.5"/><path d="M8 5.5v3l2 1.2M3 2.5 5 1M13 2.5 11 1"/></svg>'};
 const pj=p=>`<i class="pj ${p==='api'?'b':''}"></i>`;
 const snz=(hot,tip='Snooze…')=>`<button class="ib ${hot?'hot':''}" data-tip="${tip}" aria-label="${tip}">${ic.clock}</button>`;
 const bl=b=>!b?'':`<span class="bl ${/stops|can't/.test(b)?'st':''}">${b}</span>`;
+const ageT=m=>m>=1440?Math.floor(m/1440)+'d':m>=60?Math.floor(m/60)+'h':m+'m';
+// ---- the test data: ONE list; every count, "oldest" and chip below is derived from it ---------------------
+// st: a = in the list, n = Not active, s = snoozed. pg = programme, br = braid; neither braid nor programme set: not used.
+const WP='working-product', UNTIL1='Mon 28 Dec, 09:00', UNTIL2='Tue 22 Dec, 09:00', UNTIL3='Fri 25 Dec, 09:00';
+const DATA=[
+ {id:'esc',st:'a',proj:'demo',br:'0006',c:'0006',k:'decide',t:'Should the audit log keep failed sign-ins for a year?',m:180,esc:1,by:'coordinator · the PM did not answer for 3 h'},
+ {id:'t3',st:'a',proj:'demo',br:'0009',c:'0009/B',k:'T3',t:'A worker waits for your approval in T3',m:26,bl:'blocks 1',t3:1},
+ {id:'a1',st:'a',proj:'demo',pg:WP,c:'PM',k:'decide',t:'Should the export ship before billing?',m:12,by:'<b>PM</b> · working-product’s own question'},
+ {id:'a2',st:'a',proj:'demo',pg:WP,br:'0004',c:'0004/B',k:'decide',t:"Which rounding rule should refunds use, half-up or banker's?",m:35,bl:'blocks 3'},
+ {id:'a3',st:'a',proj:'demo',pg:WP,br:'0004',c:'0004/B',k:'decide',t:'Does a refund of a partly paid order go to the card or to credit?',m:20,bl:'blocks 1',by:'<b>PM</b> · about strand <b>0004/B</b> Refund rules'},
+ {id:'a4',st:'a',proj:'demo',pg:WP,c:'P82',k:'decide',t:'Order the snooze work before the phone changes?',m:5,by:'<b>PM</b> · about plan row <b>P82</b> · no braid yet'},
+ {id:'a5',st:'a',proj:'demo',pg:WP,br:'0004',c:'0004',k:'do',t:'Install the runner on the build machine',m:8,bl:'blocks 1',by:'<b>PM</b> · about braid <b>0004</b> Sample billing'},
+ {id:'plan',st:'a',proj:'demo',br:'0007',c:'0007',k:'decide',t:'Approve the plan: 3 strands, A to C',m:20,bl:"can't start"},
+ {id:'mg',st:'a',proj:'demo',br:'0003',c:'0003/C',k:'merge',t:'Merge PR #17: CSV export',m:180},
+ {id:'ap1',st:'a',proj:'api',pg:WP,br:'0005',c:'0005/A',k:'decide',t:'Keep the search index in memory or in a file?',m:9,bl:'blocks 2'},
+ {id:'ap2',st:'a',proj:'api',pg:WP,br:'0005',c:'0005/D',k:'decide',t:'Should search match accented letters (café finds cafe)?',m:24,bl:'blocks 1',by:'<b>PM</b> · about strand <b>0005/D</b> Accent folding'},
+ {id:'fy',st:'a',proj:'api',br:'0001',c:'0001',k:'FYI',t:'The rate-limit headers are live on the test site.',m:40},
+ {id:'n1',st:'n',proj:'demo',br:'0008',c:'0008',k:'decide',t:'Which email provider should the sample use?',m:2880,why:'<b>Held by you</b> since Fri 18 Dec'},
+ {id:'n2',st:'n',proj:'demo',pg:'docs-refresh',c:'PM',k:'decide',t:'Keep the drafts older than 60 days?',m:1440,by:'<b>PM</b> · docs-refresh’s own question',why:'<b>Held by its programme</b> docs-refresh (the programme’s hold)'},
+ {id:'n3',st:'n',proj:'demo',pg:WP,br:'0012',c:'0012',k:'decide',t:'Should the digest mail list refunds separately?',m:240,why:'<b>Queued</b>: place 2 of 4 in working-product, nothing runs yet'},
+ {id:'n4',st:'n',proj:'demo',pg:WP,br:'0010',c:'0010/A',k:'decide',t:'Use the new colour tokens for the alert banner?',m:360,by:'<b>PM</b> · about strand <b>0010/A</b>',why:'<b>Not started</b>: the braid is in Not started, no coordinator yet'},
+ {id:'s1',st:'s',proj:'demo',br:'0003',c:'0003/B',k:'decide',t:'Decide: approve the PDF layout',m:60,bl:'blocks 2',until:UNTIL1},
+ {id:'s2',st:'s',proj:'api',pg:WP,br:'0005',c:'0005/E',k:'decide',t:'Keep the spike’s benchmark scripts in the repository?',m:190,until:UNTIL2},
+ {id:'s3',st:'s',proj:'demo',pg:WP,br:'0002',c:'0002/B',k:'decide',t:'Should the search page remember its last query?',m:90,bl:'blocks 1',until:UNTIL1},
+ {id:'s4',st:'s',proj:'demo',pg:'inbox-sweep',c:'PM',k:'decide',t:'Which inbox ideas become braids first?',m:300,by:'<b>PM</b> · inbox-sweep’s own question',until:UNTIL3,cover:1},
+ {id:'s5',st:'s',proj:'demo',pg:'inbox-sweep',br:'0014',c:'0014',k:'decide',t:'Drop the idea about old drafts?',m:420,until:UNTIL3,cover:1},
+ {id:'s6',st:'s',proj:'demo',pg:'inbox-sweep',br:'0015',c:'0015',k:'decide',t:'Merge the two near-identical ideas?',m:500,until:UNTIL3,cover:1}];
+const BN={demo:{'0001':'Sample login flow','0002':'Sample search','0003':'Sample export','0004':'Sample billing','0006':'Sample audit log','0007':'Sample import','0008':'Sample emails','0009':'Sample reports','0010':'Sample themes','0011':'Sample sync','0012':'Sample digest','0013':'Sample alerts','0014':'Sample ideas','0015':'Sample ideas two','0016':'Sample docs','0018':'Sample export v2'},api:{'0001':'Rate limits','0005':'Search'}};
+const DEC=12;                                                       // answered requests, folded under Decided as today
+const sel=(st,f)=>DATA.filter(q=>q.st===st&&(!f||f(q)));
+const oldest=a=>a.reduce((x,q)=>Math.max(x,q.m),0);
+const kindsOf=a=>{const n={};a.forEach(q=>n[q.k]=(n[q.k]||0)+1);return Object.entries(n).map(([k,v])=>`${v} ${k}`).join(' · ')};
+// ---- pieces ---------------------------------------------------------------------------------------------
 function row(q,o={}){
-  const cls=q.k==='T3'?'t3':q.esc?'esc':q.k==='FYI'?'fyi':'';
-  const tip=q.k==='T3'?'Snooze… (the agent keeps waiting in T3)':q.k==='merge'?'Snooze… (the PR stays open)':'Snooze…';
-  return `<div class="rq ${cls} ${q.back?'back':''}"><div class="l1"><span class="code">${q.c}</span><span class="kd k-${q.k}">${q.k}</span><span class="ttl">${e(q.t)}</span>${q.esc?'<span class="bl st">escalated</span>':bl(q.bl)}${q.back?'<span class="bk">↺ back from snooze</span>':''}<span class="age">${q.age}</span>${o.noSnooze?'':snz(o.hot,tip)}</div>${q.by?`<div class="by">${q.by}</div>`:''}${q.why?`<div class="why">${q.why}</div>`:''}${o.extra||''}</div>`;
+  const cls=q.t3?'t3':q.esc?'esc':q.k==='FYI'?'fyi':'', back=o.back===q.id;
+  const tip=q.t3?'Snooze… (the agent keeps waiting in T3)':q.k==='merge'?'Snooze… (the PR stays open)':'Snooze…';
+  const why=q.st==='n'?q.why:q.st==='s'?(q.cover?`<b>Covered by the programme’s snooze</b> · until ${q.until}`:`<b>Until ${q.until}</b> · you snoozed it Mon 21 Dec`):'';
+  const bring=q.st==='s'?`<div style="padding:2px 0 3px"><span class="tb sn">Bring back</span></div>`:'';
+  return `<div class="rq ${cls} ${back?'back':''}"><div class="l1"><span class="code">${q.c}</span><span class="kd k-${q.k}">${q.k}</span><span class="ttl">${e(q.t)}</span>${q.esc?'<span class="bl st">escalated</span>':bl(q.bl)}${back?'<span class="bk">↺ back from snooze</span>':''}<span class="age">${ageT(q.m)}</span>${q.st==='s'||o.noSnooze?'':snz(o.hot,tip)}</div>${q.by?`<div class="by">${q.by}</div>`:''}${why?`<div class="why">${why}</div>`:''}${bring}${o.extra||''}</div>`;
 }
-const gc=(n,old)=>`<span class="gc"><b>${n}</b>${old?'oldest '+old:''}</span>`;
-const g1=(t,n,old,extra='')=>`<div class="g1"><span class="tw">▾</span>${extra}<span>${t}</span>${gc(n,old)}</div>`;
-const g2=(t,n,old,ind=true)=>`<div class="${ind?'':''}g2"><span class="tw">▾</span><span>${t}</span>${gc(n,old)}</div>`;
-// ---- the sample questions -------------------------------------------------------------------------------
-const Q={
- esc:{c:'0006',k:'decide',esc:1,t:'Should the audit log keep failed sign-ins for a year?',age:'3h',by:'coordinator · the PM did not answer for 3 h'},
- t3:{c:'0009/B',k:'T3',t:'A worker waits for your approval in T3',age:'26m',bl:'blocks 1'},
- pmProg:{c:'PM',k:'decide',t:'Should the export ship before billing?',age:'12m',bl:'stops programme',by:'<b>PM</b> · working-product’s own question'},
- b3:{c:'0004/B',k:'decide',t:"Which rounding rule should refunds use, half-up or banker's?",age:'35m',bl:'blocks 3'},
- pmStrand:{c:'0004/B',k:'decide',t:'Does a refund of a partly paid order go to the card or to credit?',age:'20m',bl:'blocks 1',by:'<b>PM</b> · about strand <b>0004/B</b> Refund rules'},
- pmBraid:{c:'0004',k:'do',t:'Install the runner on the build machine',age:'8m',bl:'blocks 1',by:'<b>PM</b> · about braid <b>0004</b> Sample billing'},
- pmRow:{c:'P82',k:'decide',t:'Order the snooze work before the phone changes?',age:'5m',by:'<b>PM</b> · about plan row <b>P82</b> · no braid yet'},
- plan:{c:'0007',k:'decide',t:'Approve the plan: 3 strands, A to C',age:'20m',bl:"can't start"},
- merge:{c:'0003/C',k:'merge',t:'Merge PR #17: CSV export',age:'3h'},
- api1:{c:'0005/A',k:'decide',t:'Keep the search index in memory or in a file?',age:'9m',bl:'blocks 2'},
- api2:{c:'0005/D',k:'decide',t:'Should search match accented letters (café finds cafe)?',age:'24m',bl:'blocks 1',by:'<b>PM</b> · about strand <b>0005/D</b> Accent folding'},
- fyi:{c:'0001',k:'FYI',t:'The rate-limit headers are live on the test site.',age:'40m'},
-};
-const heads=(n,o={})=>`<div class="ph"><b>Questions</b><span class="n">${n}</span><span class="mut hint">${o.sub||'4 not active · 3 snoozed'}</span><span class="sp"></span><button class="ib" data-tip="Collapse to the rail" aria-label="Collapse">«</button></div>
- <div class="gb"><span>Group by</span><span class="seg"><span class="on">owner</span><span>kind</span><span>urgency</span><span>none</span></span></div>`+(o.filters===false?'':`<div class="fl"><span class="fc">Project</span><span class="fc">Programme</span><span class="fc">Braid</span><span class="fc">Kind</span><span class="fc">Asked by</span></div>`);
-const folds=(open=[],o={})=>{
-  const f=(k,t,n,sub,body)=>open.includes(k)?`<div class="fold open"><span class="tw">▾</span>${t}${gc(n)}</div><div class="fbody">${body}</div>`:`<div class="fold"><span class="tw">▸</span>${t} <small>${sub}</small>${gc(n)}</div>`;
-  return f('na','Not active',4,'held, queued, not started',notActive())+f('sn','Snoozed',3,'until a day you chose',snoozed())+f('de','Decided',12,'answered',`<div class="skip">Answered requests, newest first, as today.</div>`);
-};
-const NA=[
- {c:'0008',k:'decide',t:'Which email provider should the sample use?',age:'2d',why:'<b>Held by you</b> since Fri 18 Dec'},
- {c:'PM',k:'decide',t:'Keep the inbox ideas older than 60 days?',age:'1d',by:'<b>PM</b> · inbox-sweep’s own question',why:'<b>Held by its programme</b> inbox-sweep (the programme’s hold)'},
- {c:'0012',k:'decide',t:'Should the digest mail list refunds separately?',age:'4h',why:'<b>Queued</b>: place 2 of 4 in working-product, nothing runs yet'},
- {c:'0010/A',k:'decide',t:'Use the new colour tokens for the alert banner?',age:'6h',by:'<b>PM</b> · about strand <b>0010/A</b>',why:'<b>Not started</b>: the braid is in To do, no coordinator yet'}];
-const notActive=()=>`<div class="skip">Out of the count. They come back by themselves when the braid runs. Still visible, not here: plan approvals, “before start” questions, a coordinator’s question on a braid it is still planning, T3 approvals, braids the board doesn’t know.</div>`+NA.map(q=>row(q)).join('');
-const snoozed=()=>`<div class="skip">Out of the count, the cards and the phone pushes until the day shown; the asker is told.</div>`+
- [{c:'0003/B',k:'decide',t:'Decide: approve the PDF layout',age:'1h',bl:'blocks 2',why:'<b>Until Mon 28 Dec, 09:00</b> · you snoozed it Mon 21 Dec',bring:1},
-  {c:'0005/E',k:'decide',t:'Keep the spike’s benchmark scripts in the repository?',age:'3h',why:'<b>Until Tue 22 Dec, 09:00</b> · you snoozed it Mon 21 Dec',bring:1}].map(q=>row(q,{noSnooze:1,extra:`<div style="padding:2px 0 3px"><span class="tb sn">${'Bring back'}</span></div>`})).join('')+
- `<div class="g2" style="margin-left:2px"><span>🧭 programme <b>inbox-sweep</b> snoozed until <b>Fri 25 Dec, 09:00</b></span><span class="sp"></span><span class="tb sn">Bring back</span></div><div class="skip" style="margin-left:2px">Covers its 3 questions now and any opened later. “Bring back” on a question below lifts that one only.</div>`+
- row({c:'0006',k:'decide',t:'Should the audit log keep failed sign-ins for a year?',age:'3h',why:'<b>Covered by the programme’s snooze</b> · until Fri 25 Dec, 09:00'},{noSnooze:1,extra:`<div style="padding:2px 0 3px"><span class="tb sn">Bring back</span></div>`});
-function listAll(o={}){ // the main list: two projects, braid and PM questions
-  return `<div class="pin"><div class="g1">📌 Pinned: escalated and T3 ${gc(2,'3h')}</div>${row(Q.esc)}${row(Q.t3)}</div>`+
-  g1('demo',8,'3h',pj('demo'))+
-  `<div class="ind">${g2('🧭 programme working-product',5,'35m')}<div class="ind">${row(Q.pmProg)}${row(Q.pmStrand)}${row(Q.b3)}${row(Q.pmRow)}${row(Q.pmBraid)}</div></div>`+
-  `<div class="ind">${g2('braid 0007 Sample import',1,'20m')}<div class="ind">${row(Q.plan)}</div></div><div class="ind">${g2('braid 0003 Sample export',1,'3h')}<div class="ind">${row(Q.merge)}</div></div>`+
-  g1('api',3,'40m',pj('api'))+`<div class="ind">${g2('🧭 programme working-product',2,'24m')}<div class="ind">${row(Q.api1)}${row(Q.api2)}</div></div><div class="ind">${g2('braid 0001 Rate limits',1,'40m')}<div class="ind">${row(Q.fyi)}</div></div>`;
+const gc=a=>`<span class="gc"><b>${a.length}</b>oldest ${ageT(oldest(a))}</span>`;
+const g1=(t,a,extra='')=>`<div class="g1"><span class="tw">▾</span>${extra}<span>${t}</span>${gc(a)}</div>`;
+const g2=(t,a)=>`<div class="g2"><span class="tw">▾</span><span>${t}</span>${gc(a)}</div>`;
+const newest=(a,b)=>a.m-b.m;
+function listAll(f,o={}){                                           // the main list, grouped by owner, from DATA
+  const A=sel('a',f), pin=A.filter(q=>q.esc||q.t3).sort((a,b)=>(b.esc?1:0)-(a.esc?1:0)||newest(a,b)), rest=A.filter(q=>!q.esc&&!q.t3);
+  let h=pin.length?`<div class="pin"><div class="g1">📌 Pinned: escalated and T3 ${gc(pin)}</div>${pin.map(q=>row(q,o)).join('')}</div>`:'';
+  for(const p of ['demo','api']){
+    const pq=rest.filter(q=>q.proj===p); if(!pq.length) continue; h+=g1(p,pq,pj(p));
+    const keys=[...new Set(pq.map(q=>q.pg?'P:'+q.pg:'B:'+q.br))];
+    for(const k of keys){
+      const gq=pq.filter(q=>(q.pg?'P:'+q.pg:'B:'+q.br)===k).sort((a,b)=>(o.back===b.id?1:0)-(o.back===a.id?1:0)||newest(a,b));
+      const lbl=k[0]==='P'?'🧭 programme '+k.slice(2):`braid ${k.slice(2)} ${BN[p][k.slice(2)]}`;
+      h+=`<div class="ind">${g2(lbl,gq)}<div class="ind">${gq.map(q=>row(q,o)).join('')}</div></div>`;
+    }
+  }
+  return h;
 }
-// ---- board builder (real widths; the panel's rows answer to the panel's width) ----------------------------
-const lcard=(c,t,tag,x='',need=0)=>`<div class="bc ${need?'need':''}"><div class="t"><span class="code">${c}</span><b>${t}</b><span class="tag">${tag}</span></div>${x}</div>`;
-const chip=(t,na)=>`<span class="cnt ${na?'na':''}">❓ ${t}</span>`;
+function heads(f,o={}){
+  const A=sel('a',f),na=sel('n',f).length,sn=sel('s',f).length,all=sel('a').length;
+  return `<div class="ph"><b>Questions</b><span class="n">${A.length}</span><span class="mut hint">${na} not active · ${sn} snoozed</span><span class="sp"></span><button class="ib" data-tip="Collapse to the rail" aria-label="Collapse">«</button></div>
+ <div class="gb"><span>Group by</span><span class="seg"><span class="on">owner</span><span>kind</span><span>urgency</span><span>none</span></span></div>`+(o.filters===false?'':`<div class="fl">${o.chip?`<span class="fc" style="background:var(--accbg);border-color:var(--accln);color:var(--accink);font-weight:600">Programme: demo/${WP} ✕</span>`:`<span class="fc">Project</span><span class="fc">Programme</span>`}<span class="fc">Braid</span><span class="fc">Kind</span><span class="fc">Asked by</span></div>${o.chip?`<div class="gb" style="margin:0 0 6px">${A.length} of ${all} requests · <a style="color:var(--acc)">Clear all</a></div>`:''}`);
+}
+function naBody(f){return `<div class="skip">Out of the count. They come back by themselves when the braid runs. Still visible, not here: plan approvals, “before start” questions, a coordinator’s question on a braid it is still planning, T3 approvals, braids the board doesn’t know.</div>`+sel('n',f).sort(newest).map(q=>row(q)).join('')}
+function snBody(f){
+  const S=sel('s',f),own=S.filter(q=>!q.cover),cov=S.filter(q=>q.cover);
+  return `<div class="skip">Out of the count, the cards and the phone pushes until the day shown; the asker is told.</div>`+own.map(q=>row(q)).join('')+
+   (cov.length?`<div class="g2" style="margin-left:2px"><span>🧭 programme <b>inbox-sweep</b> snoozed until <b>${UNTIL3}</b></span><span class="sp"></span><span class="tb sn">Bring back</span></div><div class="skip" style="margin-left:2px">Covers its ${cov.length} questions now and any opened later. “Bring back” on a question below lifts that one only.</div>`+cov.map(q=>row(q)).join(''):'');
+}
+function folds(open=[],f){
+  const na=sel('n',f),sn=sel('s',f);
+  const fd=(k,t,a,sub,body)=>open.includes(k)?`<div class="fold open"><span class="tw">▾</span>${t}<span class="gc"><b>${a}</b></span></div><div class="fbody">${body}</div>`:`<div class="fold"><span class="tw">▸</span>${t} <small>${sub}</small><span class="gc"><b>${a}</b></span></div>`;
+  return fd('na','Not active',na.length,'held, queued, not started',naBody(f))+fd('sn','Snoozed',sn.length,'until a day you chose',snBody(f))+fd('de','Decided',DEC,'answered',`<div class="skip">Answered requests, newest first, as today.</div>`);
+}
+// ---- cards ----------------------------------------------------------------------------------------------
+const chip=(a,txt)=>`<span class="cnt">❓ ${a.length} · ${txt||kindsOf(a)}</span>`;
+function bcard(proj,br,tag,x=''){
+  const a=sel('a',q=>q.proj===proj&&q.br===br),n=sel('n',q=>q.proj===proj&&q.br===br),s=sel('s',q=>q.proj===proj&&q.br===br);
+  const snb=s.length?`<span class="snb">${ic.clock} question snoozed until ${s[0].until.split(',')[0]}</span>${a.length?'':'<div class="sl">waits on it · takes no slot of its programme</div>'}`:'';
+  return `<div class="bc ${a.length?'need':''}"><div class="t">${pj(proj)}<span class="code">${br}</span><b>${BN[proj][br]}</b><span class="tag">${tag}</span></div>${a.length?chip(a):''}${n.length?`<span class="cnt na">❓ ${n.length} · not active</span>`:''}${snb}${x}</div>`;
+}
 const bar=p=>`<div class="pbar"><i style="width:${p}%"></i></div>`;
 function lanesFor(open,o={}){
-  const L={
-   'Needs you':lcard('0004','Sample billing','tier:S',chip('2 · decide · do'),1)+lcard('0003','Sample export','tier:M',chip('2 · decide · merge'),1)+lcard('0007','Sample import','tier:L',chip('1 · plan · can’t start'),1),
-   'Working':lcard('0001','Sample login flow','tier:L',bar(60))+lcard('0002','Sample search','tier:M',bar(35))+lcard('0009','Sample reports','tier:M',bar(80)),
-   'Queued':lcard('0012','Sample digest','tier:S','<div class="sl">place 2 of 4</div>')+lcard('0013','Sample alerts','tier:S','<div class="sl">place 3 of 4</div>'),
-   'Held':lcard('0008','Sample emails','tier:M','<div class="sl">held by you</div>'),
-   'To do':lcard('0010','Sample themes','tier:S')+lcard('0011','Sample export v2','tier:M'),
-   'Done':lcard('0000','Sample setup','tier:S')};
-  const cols=LN.filter(n=>open.includes(n)||o.strips!==false).map(n=>open.includes(n)?'minmax(160px,1fr)':'48px').join(' ');
-  return `<div class="lg" style="grid-template-columns:${cols}">`+LN.map(n=>open.includes(n)?`<div class="lane"><div class="lh">${n} · ${(o.over||{})[n]??(L[n].match(/class="bc/g)||[]).length}</div>${(o.cards||{})[n]??L[n]}</div>`:`<div class="lane strip">${n}</div>`).join('')+`</div>`;
+  const needs=[...new Map(sel('a').filter(q=>q.br).map(q=>[q.proj+q.br,[q.proj,q.br]])).values()];
+  const L={'Needs You':needs.map(([p,b])=>bcard(p,b,'tier:M')),
+   'Working':[bcard('demo','0001','tier:L',bar(60)),bcard('demo','0002','tier:M',bar(35)),bcard('demo','0011','tier:S',bar(80))],
+   'Queued':[bcard('demo','0012','tier:S','<div class="sl">place 2 of 4</div>'),bcard('demo','0013','tier:S','<div class="sl">place 3 of 4</div>')],
+   'Held':[bcard('demo','0008','tier:M','<div class="sl">held by you</div>'),bcard('demo','0016','tier:S','<div class="sl">held by programme docs-refresh</div>')],
+   'Not started':[bcard('demo','0010','tier:S'),bcard('demo','0018','tier:M')],'Done':[]};
+  const cols=LN.map(n=>open.includes(n)?'minmax(160px,1fr)':'48px').join(' ');
+  return `<div class="lg" style="grid-template-columns:${cols}">`+LN.map(n=>open.includes(n)?`<div class="lane"><div class="lh">${n} · ${L[n].length}</div>${L[n].join('')}</div>`:`<div class="lane strip">${n}${n==='Done'?' · 9':''}</div>`).join('')+`</div>`;
 }
-const progPanel=(o={})=>`<div class="ph"><b>Programmes</b></div><div class="sec">Needs you</div><div class="pc need"><div><span class="nm">working-product</span> <span class="tag">running · 3 of 6</span></div><div class="goal">A working product: export, billing, search</div>${chip('5 · decide · do · merge')}</div>${o.snoozed?`<div class="pc sn"><div><span class="nm">inbox-sweep</span> <span class="tag">held</span></div><div class="goal">Turn the inbox ideas into braids</div><span class="snb">${ic.clock} snoozed until Fri 25 Dec</span><div class="sl">its 3 questions are out of the counts</div></div>`:`<div class="pc"><div><span class="nm">inbox-sweep</span> <span class="tag">held</span></div><div class="goal">Turn the inbox ideas into braids</div>${chip('1 · decide')}</div>`}`;
+function progPanel(){
+  const wp=sel('a',q=>q.proj==='demo'&&q.pg===WP),ina=sel('s',q=>q.pg==='inbox-sweep'),dr=sel('n',q=>q.pg==='docs-refresh');
+  return `<div class="ph"><b>Programmes</b></div><div class="sec">demo · needs you</div><div class="pc need"><div><span class="nm">${WP}</span> <span class="tag">running · 3 of 6</span></div><div class="goal">A working product: export, billing, search</div>${chip(wp)}</div>
+  <div class="sec">demo · held</div><div class="pc"><div><span class="nm">docs-refresh</span> <span class="tag">held</span></div><div class="goal">Refresh the sample docs</div><span class="cnt na">❓ ${dr.length} · not active</span></div>
+  <div class="sec">demo · snoozed</div><div class="pc sn"><div><span class="nm">inbox-sweep</span> <span class="tag">held</span></div><div class="goal">Turn the inbox ideas into braids</div><span class="snb">${ic.clock} snoozed until ${UNTIL3.split(',')[0]}</span><div class="sl">its ${ina.length} questions are out of the lists, the counts and the pushes</div></div>`;
+}
 function board(o){
-  const {win,progOpen=false,qOpen=true,open=['Needs you','Working','Queued','To do'],h=700,live=0}=o;
-  const lm=need(open.length,LN.length-open.length), qw=effQ(win,progOpen,lm,o.qw);
-  const prog=progOpen?`<aside class="prog" style="width:${PROG}px">${o.prog||progPanel()}</aside>`:`<aside class="prog rail" style="width:${RAIL}px">Prog<br>rammes<br>»<br><span class="n">${o.pn||5}</span></aside>`;
+  const {win,progOpen=false,qOpen=true,open=OPEN5,h=0,live=0}=o;
+  const lm=need(open.length,LN.length-open.length), qw=effQ(win,progOpen,lm,o.qw), all=sel('a');
+  const prog=progOpen?`<aside class="prog" style="width:${PROG}px">${progPanel()}</aside>`:`<aside class="prog rail" style="width:${RAIL}px">Prog<br>rammes<br>»<br><span class="n">3</span></aside>`;
   const edge=qOpen?`<div class="edge ${o.edge||''}" role="separator" aria-orientation="vertical" aria-label="Questions panel width" aria-valuemin="${QMIN}" aria-valuemax="${maxQ(win,progOpen,lm)}" aria-valuenow="${qw}" tabindex="0"><i></i><span class="wtag">${qw} px</span><span class="hint"><b>Drag</b> to resize · <b>←/→</b> 16 px, with Shift 64 px · <b>Home</b> smallest · <b>End</b> largest · <b>double-click</b> or <b>Enter</b> back to ${QFIRST} px</span></div>`:'';
-  const q=qOpen?`<div class="qwrap" style="--qw:${qw}px"><div class="qp ${o.scroll?'scroll':''}">${o.panel}</div>${edge}</div>`:`<div class="qwrap rail" style="--qw:${RAIL}px">Questions<br>»<br><span class="n">${o.qn||10}</span></div>`;
-  return `<div class="zw" data-win="${win}"><div class="bd" style="width:${win}px;height:${h}px"><div class="bar0"><b>braid board</b><span class="mut">demo · api</span><span class="sp"></span><span class="mut">${win} px window</span></div><div class="board" style="flex:1;min-height:0" ${live?`data-live data-win="${win}" data-prog="${progOpen?PROG:RAIL}" data-lm="${lm}"`:''}>${prog}${q}<main class="lanes">${o.lanes||lanesFor(open,o)}</main></div></div></div>`;
+  const q=qOpen?`<div class="qwrap" style="--qw:${qw}px"><div class="qp ${o.scroll?'scroll':''}">${o.panel}</div>${edge}</div>`:`<div class="qwrap rail" style="--qw:${RAIL}px">Questions<br>»<br><span class="n">${all.length}</span></div>`;
+  return `<div class="zw" data-win="${win}"><div class="bd" style="width:${win}px;${h?`height:${h}px`:''}"><div class="bar0"><b>braid board</b><span class="mut">demo · api</span><span class="sp"></span><span class="mut">${win} px window</span></div><div class="board" style="flex:1;min-height:0" ${live?`data-live data-win="${win}" data-prog="${progOpen?PROG:RAIL}" data-lm="${lm}"`:''}>${prog}${q}<main class="lanes">${o.lanes||lanesFor(open)}</main></div></div></div>`;
 }
-const pane=(inner,w,h,o={})=>`<div class="zw" data-win="${w}"><div class="qwrap" style="--qw:${w}px;height:${h}px;border:0"><div class="qp ${o.scroll?'scroll':''}">${inner}</div>${o.edge?`<div class="edge hover"><i></i><span class="hint">Drag to resize</span></div>`:''}</div></div>`;
-const phone=(tab,inner,o={})=>`<div class="zw ph1" data-win="390"><div class="bd" style="height:${o.h||780}px;position:relative"><div class="bar0"><b>braid board</b><span class="sp"></span><span class="mut">phone</span></div><div class="tabs"><span class="${tab==='b'?'on':''}">Board</span><span class="${tab==='r'?'on':''}">Requests 10</span></div><div class="qp" style="flex:1;container-type:inline-size;padding:8px 10px">${inner}</div>${o.over||''}</div></div>`;
+const pane=(inner,w,h,o={})=>`<div class="zw" data-win="${w}"><div class="qwrap" style="--qw:${w}px;height:${h}px;border:0"><div class="qp">${inner}</div>${o.edge?`<div class="edge hover"><i></i><span class="hint">Drag to resize</span></div>`:''}</div></div>`;
+const phone=(inner,o={})=>`<div class="zw ph1" data-win="390"><div class="bd" style="height:${o.h||780}px;position:relative"><div class="bar0"><b>braid board</b><span class="sp"></span><span class="mut">phone</span></div><div class="tabs"><span>Board</span><span class="on">Requests ${sel('a').length}</span></div><div class="qp" style="flex:1;container-type:inline-size;padding:8px 10px">${inner}</div>${o.over||''}</div></div>`;
+const Q=Object.fromEntries(DATA.map(q=>[q.id,q]));
 // ---- the frames -----------------------------------------------------------------------------------------
 const F=[];
-F.push({id:'f1',t:'1 · The whole board at 1920 px',n:`<span class="new">new</span>The Questions panel sits <b>left of the lanes, right of the programmes</b>, and its right edge is the handle (grip shows on hover). Today it is a 624 px column on the right and the lanes get what is left. <span class="new">new</span>The list shows only what is yours to look at <b>now</b> (10); <b>Not active</b>, <b>Snoozed</b> and <b>Decided</b> are folded at the bottom with their counts. <span class="new">new</span>Each row has a clock icon (tooltip “Snooze…”); a PM row names what it is about. Two projects (demo, api); PM and coordinator questions mixed.`,
- h:()=>board({win:1920,progOpen:true,h:1380,panel:heads(10)+listAll()+folds()})});
-F.push({id:'f2',t:'2 · The same at 1400 px and 1280 px',n:`The 1600 px rule goes. Programmes (320 px, or a 56 px rail), the panel (<b>smallest ${QMIN}, first ${QFIRST}, largest ${QMAX} px</b>, never more than leaves the lanes their minimum) and the lanes (<b>${LMIN} px minimum</b> per open lane, a ${STRIP} px strip when folded, ${GAP} px gaps). Both side panels stay open when the window is at least <b>${PROG+QMIN+need(4,2)} px</b> (320 + 360 + four open lanes ${need(4,2)}); below that opening one folds the other, as today. A panel remembered wider is cut down to what fits; lanes scroll sideways only when open lanes × ${LMIN} px don’t fit. Measured widths are in the table under the frames.`,
- h:()=>`<div class="col"><div class="cp">1400 · Questions open, Programmes a rail (opening Programmes would fold Questions). 4 open lanes fit.</div>${board({win:1400,h:560,panel:heads(10)+listAll(),scroll:1,pn:5})}</div>
-  <div class="col"><div class="cp">1400 · the other way: Programmes open, Questions folded to its rail with the count.</div>${board({win:1400,progOpen:true,qOpen:false,h:560})}</div>
-  <div class="col"><div class="cp">1280 · panel first width cut to ${effQ(1280,false,need(4,2))} px so the 4 open lanes keep ${LMIN} px.</div>${board({win:1280,h:560,panel:heads(10)+listAll(),scroll:1})}</div>
-  <div class="col"><div class="cp">1280 · all 6 lanes open: they scroll sideways (scrollbar at the bottom); the panel can still shrink to ${QMIN} px.</div>${board({win:1280,h:560,qw:QMIN,open:LN,panel:heads(10)+listAll(),scroll:1})}</div>`+'<div id="mt"></div>'});
-F.push({id:'f3',t:'3 · The edge: rest, pointer, drag; smallest, first and largest width',n:`<span class="new">new</span>Drag the edge in the live board (bottom of this frame; it is real). The width is kept in this browser. <b>Keyboard:</b> Tab to the edge (it is a separator with a value), ←/→ 16 px, Shift+←/→ 64 px, Home smallest, End largest; <b>back to the first width (${QFIRST} px): double-click, or Enter</b>. The tooltip with these keys shows on hover and on keyboard focus. Rows are readable at ${QMIN} px: below ~520 px a row takes two lines, the question gets the full second line (two lines at most).`,
- h:()=>{const mk=(s,l,w)=>`<div class="col"><div class="cp">${l}</div><div class="ed"><div class="l">${row(Q.b3,{noSnooze:0})}<div class="mut" style="margin-top:6px">panel</div></div><div class="r">lanes</div><div class="edge ${s}"><i></i><span class="wtag">${w} px</span><span class="hint"><b>Drag</b> to resize · <b>double-click</b> back to ${QFIRST} px</span></div></div></div>`;
+const NA=sel('a').length;
+F.push({id:'f1',t:'1 · The whole board at 1920 px',n:`<span class="new">new</span>The Questions panel sits <b>left of the lanes, right of the programmes</b>, and its right edge is the handle (the grip shows on hover). Today it is a 624 px column on the right and the lanes get what is left. <span class="new">new</span>The list shows only what is yours to look at <b>now</b> (${NA}); <b>Not active</b>, <b>Snoozed</b> and <b>Decided</b> are folded at the bottom with their counts. <span class="new">new</span>Each row has a clock icon (tooltip “Snooze…”); a PM row names what it is about. Two projects (demo, api); PM and coordinator questions mixed. “stops programme” is not shown on working-product’s question: three of its braids run (Working). Lanes as on today’s board: Needs You, Working, Queued, Held, Not started, Done (folded).`,
+ h:()=>board({win:1920,progOpen:true,panel:heads()+listAll()+folds()})});
+F.push({id:'f2',t:'2 · The same at 1400 px and 1280 px',n:`The 1600 px rule goes. Programmes (${PROG} px, or a ${RAIL} px rail), the panel (<b>smallest ${QMIN}, first ${QFIRST}, largest ${QMAX} px</b>, never more than leaves the lanes their minimum) and the lanes (<b>${LMIN} px minimum</b> per open lane, a ${STRIP} px strip when folded, ${GAP} px gaps). With the default lanes (five open, Done folded) the lanes ask for <b>${LM5} px</b>, so both side panels stay open from <b>${BOTH} px</b> (${PROG} + ${QMIN} + ${LM5}), about where the old 1600 px rule was; below that opening one folds the other, as today. A remembered width is cut down to what fits; the lanes scroll sideways only when they can’t have ${LMIN} px each (at 1280 with the panel open, and with all six open). Measured widths are in the table under the frames.`,
+ h:()=>{const cap=(w,p,n)=>effQ(w,p,n);return `<div class="col"><div class="cp">1400 · Questions open (first width cut to ${cap(1400,false,LM5)} px so the 5 open lanes keep ${LMIN} px), Programmes a rail.</div>${board({win:1400,h:600,panel:heads()+listAll(),scroll:1})}</div>
+  <div class="col"><div class="cp">1400 · the other way: Programmes open, Questions folded to its rail with the count.</div>${board({win:1400,progOpen:true,qOpen:false,h:600})}</div>
+  <div class="col"><div class="cp">1280 · panel at its smallest (${QMIN} px); five lanes can’t have ${LMIN} px each, so they scroll sideways (scrollbar at the bottom). Folding Held fits them.</div>${board({win:1280,h:600,panel:heads()+listAll(),scroll:1})}</div>
+  <div class="col"><div class="cp">1280 · the other way: Programmes open, Questions a rail; lanes need ${LM5} px, have ${1280-PROG-RAIL}.</div>${board({win:1280,progOpen:true,qOpen:false,h:600})}</div>
+  <div class="col"><div class="cp">1400 · all six lanes open: they scroll sideways.</div>${board({win:1400,h:600,open:LN,panel:heads()+listAll(),scroll:1})}</div><div id="mt"></div>`}});
+F.push({id:'f3',t:'3 · The edge: rest, pointer, drag; smallest, first and largest width',n:`<span class="new">new</span>Drag the edge in the live board (bottom of this frame; it is real, and the width is kept in this browser). <b>Keyboard:</b> Tab to the edge (a separator with a value), ←/→ 16 px, Shift+←/→ 64 px, Home smallest, End largest; <b>back to the first width (${QFIRST} px): double-click, or Enter</b>. The tooltip with these keys shows on hover and on keyboard focus. Rows are readable at ${QMIN} px: below ~520 px a row takes two lines, the question gets the full second line (two lines at most).`,
+ h:()=>{const mk=(s,l,w)=>`<div class="col"><div class="cp">${l}</div><div class="ed"><div class="l">${row(Q.a2)}<div class="mut" style="margin-top:6px">panel</div></div><div class="r">lanes</div><div class="edge ${s}"><i></i><span class="wtag">${w} px</span><span class="hint"><b>Drag</b> to resize · <b>double-click</b> back to ${QFIRST} px</span></div></div></div>`;
+  const p=w=>heads(null,{filters:false})+listAll(null);
   return mk('','At rest: a hairline, the cursor is the normal one',QFIRST)+mk('hover','Under the pointer: the line thickens, a grip appears, the cursor becomes ↔, the tooltip shows',QFIRST)+mk('drag','While dragged: solid line, the grip, and the width beside it, live',512)+
-  `<div style="flex-basis:100%"></div><div class="col"><div class="cp">Smallest · ${QMIN} px</div>${pane(heads(10,{filters:false,sub:''})+row(Q.pmProg)+row(Q.b3)+row(Q.pmStrand)+row(Q.t3)+row(Q.api2),QMIN,420,{edge:1})}</div>
-   <div class="col"><div class="cp">First · ${QFIRST} px</div>${pane(heads(10,{filters:false})+row(Q.pmProg)+row(Q.b3)+row(Q.pmStrand)+row(Q.t3)+row(Q.api2),QFIRST,420,{edge:1})}</div>
-   <div class="col"><div class="cp">Largest · ${QMAX} px (at 1920 with Programmes open the lanes keep ${LMIN} px up to ${maxQ(1920,true,need(4,2))} px, so ${QMAX} is the cap)</div>${pane(heads(10,{filters:false})+row(Q.pmProg)+row(Q.b3)+row(Q.pmStrand)+row(Q.t3)+row(Q.api2),QMAX,420,{edge:1})}</div>
-   <div style="flex-basis:100%"></div><div class="col"><div class="cp"><b>Live:</b> drag the edge, or Tab to it and use the keys.</div>${board({win:1400,h:520,live:1,panel:heads(10)+listAll(),scroll:1})}</div>`}});
-F.push({id:'f4',t:'4 · The bottom of the panel: Not active, Snoozed, Decided',n:`<span class="new">new</span>Three folded groups, each with its count (state is remembered). <b>Not active</b> (rules 2, 8, 18): every row says why it is there: held by whom, queued at which place, not started. A held programme’s purely PM question is in it too. <b>Snoozed</b>: every row says until when and has “Bring back”; a snoozed programme shows as one line, with its questions under it. When a snooze ends the question returns at the top of its group marked “back from snooze”; if its braid still isn’t active it goes to Not active (rule 16). A question both snoozed and not active shows in Snoozed.`,
- h:()=>{const c=(l,fo)=>`<div class="col"><div class="cp">${l}</div>${pane('<div class="more">⋮ 10 questions above</div>'+folds(fo),QFIRST,fo.length?780:230)}</div>`;
-  return c('Folded (what the panel shows at rest)',[])+c('Not active unfolded',['na'])+c('Snoozed unfolded',['sn'])}});
-const snoozeMenu=(title,sub,ex,pick)=>`<div class="menu"><h4>Snooze “${title}” until…</h4><div class="it on">Tomorrow<span>${day(1)}, 09:00</span></div><div class="it">In 3 days<span>${day(4)}, 09:00</span></div><div class="it">Next week<span>${day(7)}, 09:00</span></div><div class="it">Pick a date…<span>${pick?'':'date and time'}</span></div>${pick?`<div class="pk"><span class="inp">${day(9)} 2026</span><span class="inp">09:00</span><span class="tb go">Snooze</span></div>`:''}<div class="ex i">${sub}</div>${ex?`<div class="ex">${ex}</div>`:''}</div>`;
-F.push({id:'f5',t:'5 · The snooze menu: question, programme, T3 approval, merge request',n:`<span class="new">new</span>Four fixed choices, each with the day it means (09:00 local; next week is the next Monday), plus a picked date with a time. The line under them says what the asker is told (rules 1, 12). <b>Programme</b> (rule 13): covers its questions now and any opened later. <b>T3 approval</b> (rule 14): the menu says, before the click, that the agent keeps sitting in T3. <b>Merge request</b>: nothing is merged and the request still closes by itself.`,
+  `<div style="flex-basis:100%"></div><div class="col"><div class="cp">Smallest · ${QMIN} px</div>${pane(p(),QMIN,520,{edge:1})}</div><div class="col"><div class="cp">First · ${QFIRST} px</div>${pane(p(),QFIRST,520,{edge:1})}</div>
+   <div class="col"><div class="cp">Largest · ${QMAX} px (it needs a window of ${QMAX+PROG+LM5} px with Programmes open; at 1920 the largest is ${maxQ(1920,true,LM5)} px)</div>${pane(p(),QMAX,520,{edge:1})}</div>
+   <div style="flex-basis:100%"></div><div class="col"><div class="cp"><b>Live:</b> 1920 px window, Programmes open; drag the edge, or Tab to it and use the keys.</div>${board({win:1920,progOpen:true,h:640,live:1,panel:heads()+listAll(),scroll:1})}</div>`}});
+F.push({id:'f4',t:'4 · The bottom of the panel: Not active, Snoozed, Decided',n:`<span class="new">new</span>Three folded groups, each with its count (state is remembered), counts from the same list as frame 1 (${sel('n').length} not active, ${sel('s').length} snoozed, ${DEC} decided). <b>Not active</b> (rules 2, 8, 18): every row says why it is there: held by whom, queued at which place, not started. A held programme’s purely PM question (docs-refresh) is in it too. <b>Snoozed</b>: every row says until when and has “Bring back”; a snoozed programme shows as one line with its questions under it. When a snooze ends the question returns at the top of its group marked “back from snooze”; if its braid still isn’t active it goes to Not active (rule 16). A question both snoozed and not active shows in Snoozed. Each question is in one place only.`,
+ h:()=>{const c=(l,fo,h)=>`<div class="col"><div class="cp">${l}</div>${pane(`<div class="more">⋮ ${NA} questions above</div>`+folds(fo),QFIRST,h)}</div>`;
+  return c('Folded (what the panel shows at rest)',[],230)+c('Not active unfolded',['na'],800)+c('Snoozed unfolded',['sn'],1100)}});
+const menu=(title,sub,ex,pick)=>`<div class="menu"><h4>Snooze “${title}” until…</h4><div class="it on">Tomorrow<span>${day(1)}, 09:00</span></div><div class="it">In 3 days<span>${day(4)}, 09:00</span></div><div class="it">Next week<span>${day(7)}, 09:00</span></div><div class="it">Pick a date…<span>${pick?'':'date and time'}</span></div>${pick?`<div class="pk"><span class="inp">${day(9)} 2026</span><span class="inp">09:00</span><span class="tb go">Snooze</span></div>`:''}<div class="ex i">${sub}</div>${ex?`<div class="ex">${ex}</div>`:''}</div>`;
+const wpN=sel('a',q=>q.proj==='demo'&&q.pg===WP).length;
+F.push({id:'f5',t:'5 · The snooze menu: question, programme, T3 approval, merge request',n:`<span class="new">new</span>Four fixed choices, each with the day it means (09:00 local; next week is the next Monday), plus a picked date with a time. The line under them says what the asker is told (rules 1, 12). <b>Programme</b> (rule 13): covers its questions now and any opened later. <b>T3 approval</b> (rule 14): the menu says, before the click, that the agent keeps sitting in T3 and gets no message. <b>Merge request</b>: nothing is merged, the PR stays open, its asker is told like any other.`,
  h:()=>{const c=(l,r,m)=>`<div class="col"><div class="cp">${l}</div><div class="zw qp" data-win="360" style="height:auto;background:var(--card);padding:10px;width:360px">${r}<div style="margin:4px 0 0 18px">${m}</div></div></div>`;
-  const told='The asker is told: “snoozed until Mon 28 Dec, 09:00: that is no answer.” Reminders and escalations stop; work that needs the answer waits.';
-  return c('A question',row(Q.b3,{hot:1}),snoozeMenu('Which rounding rule…','The asker is told it is snoozed until then: no reminders, nudges or escalations; work that needs the answer waits. It comes back by itself, at the top, marked “back from snooze”.'))+
-  c('A question, “Pick a date” open',row(Q.b3,{hot:1}),snoozeMenu('Which rounding rule…','Any day and time; the same text to the asker.','',1))+
-  c('A whole programme (button on its card)',`<div class="pc" style="margin:0"><div><span class="nm">inbox-sweep</span> <span class="tag">held</span></div><div class="goal">Turn the inbox ideas into braids</div><div style="display:flex;gap:6px;align-items:center">${chip('3 · decide')}<span class="sp"></span>${snz(1,'Snooze programme…')}</div></div>`,snoozeMenu('programme inbox-sweep','Covers its 3 questions now and any it opens later, until then. Bring back lifts one question alone. If a question is snoozed too, the later date counts. <b>braid ask</b> and <b>braid forward</b> tell the agent so.'))+
-  c('A T3 approval',row(Q.t3,{hot:1}),snoozeMenu('A worker waits for your approval','The thread’s long-turn mark and its push stop until then. No message goes to the agent: it can’t read one.','<b>The agent keeps waiting in T3.</b> Snoozing hides the question here; it does not answer it.'))+
-  c('A merge request',row(Q.merge,{hot:1}),snoozeMenu('Merge PR #17: CSV export','Nothing is merged. It closes as today when the PR is merged, closed or gets a new head.','<b>The PR stays open</b> and nobody is told anything.'))}});
-const T=(rows)=>rows.map(r=>`<tr>${r.map((c,i)=>`<td>${c}</td>`).join('')}</tr>`).join('');
-F.push({id:'f6',t:'6 · Badges, and a PM question about a braid, a strand, a plan row, or only the programme',n:`<span class="new">new</span>A badge shows only what is <b>true</b> (rule 10). A PM question names what it is about on a second line (rule 5); the panel’s braid filter and the folding follow it. Without an “about” the question is the programme’s own, always visible (rule 7).`,
+  return c('A question',row(Q.a2,{hot:1}),menu('Which rounding rule…','The asker is told it is snoozed until then: no reminders, nudges or escalations; work that needs the answer waits. It comes back by itself, at the top, marked “back from snooze”.'))+
+  c('A question, “Pick a date” open',row(Q.a2,{hot:1}),menu('Which rounding rule…','Any day and time; the same text to the asker.','',1))+
+  c('A whole programme (button on its card)',`<div class="pc" style="margin:0"><div><span class="nm">${WP}</span> <span class="tag">running · 3 of 6</span></div><div class="goal">A working product</div><div style="display:flex;gap:6px;align-items:center">${chip(sel('a',q=>q.proj==='demo'&&q.pg===WP))}<span class="sp"></span>${snz(1,'Snooze programme…')}</div></div>`,menu('programme '+WP,`Covers its ${wpN} questions in the list now and any it opens later, until then. “Bring back” lifts one question alone. If a question is snoozed too, the later date counts. <b>braid ask</b> and <b>braid forward</b> tell the agent so.`))+
+  c('A T3 approval',row(Q.t3,{hot:1}),menu('A worker waits for your approval','The thread’s long-turn mark and its push stop until then.','<b>The agent keeps waiting in T3 and gets no message</b> (it can’t read one). Snoozing hides the question here; it does not answer it.'))+
+  c('A merge request',row(Q.mg,{hot:1}),menu('Merge PR #17: CSV export','Its asker is told, like any other. It closes as today when the PR is merged, closed or gets a new head.','<b>The PR stays open; nothing is merged.</b>'))}});
+F.push({id:'f6',t:'6 · Badges, and a PM question about a braid, a strand, a plan row, or only the programme',n:`<span class="new">new</span>A badge shows only what is <b>true</b> (rule 10). A PM question names what it is about on a second line (rule 5); the panel’s braid filter and the folding follow it. Without an “about” the question is the programme’s own, always visible (rule 7). The last two rows show the programme case: with braids of the programme running there is no badge; “stops programme” only where nothing runs and nothing in its line can start.`,
  h:()=>{const r=(q,l)=>`<div class="col" style="width:480px"><div class="cp">${l}</div><div class="zw qp" data-win="480" style="height:auto;padding:8px;background:var(--card)">${row(q)}</div></div>`;
-  const b=(k,t,q)=>({...Q.b3,c:'0004',k:'decide',t,bl:k,by:''});
-  return r({...Q.b3,bl:'stops braid',c:'0006',t:'Decide: which spike option to build',by:'coordinator'},'“stops braid”: the braid is active, nothing of it runs and every item it still has waits on this request')+
-  r({...Q.plan},'“can’t start”: a plan or “before start” request of a braid that never started')+
-  r({...Q.pmProg},'“stops programme”: a programme question, not an FYI, while no braid of it runs and none in its line can start')+
-  r({...Q.b3},'“blocks 3”: what it blocks, when it is not one of the above')+
-  r({...Q.merge},'No badge: it blocks nothing (a merge, an FYI, a question on a Done item)')+
-  r({...Q.pmBraid},'PM question about a braid (code = the braid)')+r({...Q.pmStrand},'PM question about a strand (code = the strand)')+
-  r({...Q.pmRow},'PM question about a plan row with no braid yet; it follows the braid once it has one')+r({...Q.pmProg,bl:'',t:'Run the inbox sweep now, or after billing?'},'A purely PM question: no “about”, stays the programme’s, visible')+
-  `<div style="flex-basis:100%"></div><table><tr><th>Badge</th><th>Shown when</th><th>Colour</th></tr>${T([['stops braid','braid active, nothing of it runs, every item waits on this request','red'],['can’t start','plan or --before-start request of a braid that never started','red'],['stops programme','non-FYI programme question, no braid of it running, none can start','red'],['blocks N','otherwise, N items wait on it','amber'],['(none)','blocks nothing','–']])}</table>`}});
-F.push({id:'f7',t:'7 · Around the panel: cards and a question that is back',n:`<span class="new">new</span>The card of a snoozed question keeps the lane it would have without the question (Working here) and shows <b>“question snoozed until Mon 28 Dec”</b> (rule 15); a braid that waits only on a snoozed question takes no slot in its programme (rule 19). A snoozed programme’s card says so and its chip is gone (rule 13). A braid card’s own chip still counts a Not active question (“1 · not active”) and a click opens the panel on that braid with the group unfolded (rule 9). In the panel, a question whose snooze ended is first in its group, marked “back from snooze” (rule 12).`,
- h:()=>board({win:1400,h:760,progOpen:false,pn:5,open:['Needs you','Working','Queued','To do'],
-  lanes:lanesFor(['Needs you','Working','Queued','To do'],{cards:{
-   'Needs you':lcard('0003','Sample export','tier:M',chip('1 · decide'),1),
-   'Working':lcard('0004','Sample billing','tier:S',`<span class="snb">${ic.clock} question snoozed until Mon 28 Dec</span><div class="sl">waits on it · takes no slot of working-product</div>`)+lcard('0008','Sample emails','tier:M',`${chip('1 · not active',1)}<div class="sl">held by you</div>`)+lcard('0001','Sample login flow','tier:L',bar(60)),
-   'Queued':lcard('0012','Sample digest','tier:S',`${chip('1 · not active',1)}<div class="sl">place 2 of 4</div>`)}}),
-  panel:heads(8,{filters:false,sub:'1 not active · 4 snoozed'})+`<div class="ind">${g2('🧭 programme working-product',3,'35m')}<div class="ind">${row({...Q.b3,back:1,age:'35m'})}${row(Q.pmStrand)}${row(Q.pmProg)}</div></div><div class="ind">${g2('braid 0003 Sample export',1,'1h')}<div class="ind">${row({...Q.merge})}</div></div><div class="sec" style="margin-top:14px">In the programmes panel</div><div class="pc sn"><div><span class="nm">inbox-sweep</span> <span class="tag">held</span></div><span class="snb">${ic.clock} snoozed until Fri 25 Dec</span><div class="sl">its questions are out of the lists, the counts and the pushes</div></div>`+folds()})});
-const pr=(q,o)=>row(q,o);
-F.push({id:'f8',t:'8 · The phone: the snooze button, its sheet, the folded groups',n:`Only what this braid touches. <span class="new">new</span>On the phone the snooze action has its words: a full-width <b>Snooze</b> button (44 px high) in the opened row, beside the answers; it opens a bottom sheet with the same four choices (52 px rows). The folded groups are 48 px bars; tapping one unfolds it as on the desktop. The phone shows exactly what the desktop shows, from the same record.`,
- h:()=>phone('r',row(Q.b3,{noSnooze:1})+`<div class="rq" style="border-left-color:var(--acc)"><div class="l1"><span class="code">0004/B</span><span class="kd k-decide">decide</span><span class="bl">blocks 3</span><span class="age">35m</span></div><div class="ttl" style="white-space:normal;display:block;padding:2px">Which rounding rule should refunds use, half-up or banker's?</div><div style="font-size:12.5px;padding:4px 2px">Refunds are rounded to cents; invoices round half-up.</div><div class="pb"><b>A</b> Half-up, as the invoices do</div><div class="pb"><b>B</b> Banker's rounding</div><div class="pb">✎ Answer</div><div class="pb sn" style="border-color:var(--snink);color:var(--snink)">${ic.clock.replace('<svg','<svg width="18" height="18"')} Snooze…</div></div>`+row(Q.pmStrand,{noSnooze:0}))+
-  phone('r',row(Q.b3,{noSnooze:1})+row(Q.pmStrand),{over:`<div class="scrim"></div><div class="sheet"><div class="mut" style="margin:2px 0 6px">Snooze “Which rounding rule…” until</div><div class="it">Tomorrow<span>${day(1)}, 09:00</span></div><div class="it">In 3 days<span>${day(4)}, 09:00</span></div><div class="it">Next week<span>${day(7)}, 09:00</span></div><div class="it" style="border:0">Pick a date…<span>›</span></div><div class="pb" style="margin-top:8px">Cancel</div></div>`})+
-  phone('r',row(Q.merge,{noSnooze:0})+row(Q.fyi)+folds(['sn']))});
+  const ex={k:'decide',st:'a'};
+  return r({...ex,id:'x1',c:'0006',t:'Decide: which spike option to build',m:120,bl:'stops braid',by:'coordinator'},'“stops braid”: the braid is active, nothing of it runs and every item it still has waits on this request')+
+  r(Q.plan,'“can’t start”: a plan or “before start” request of a braid that never started')+
+  r({...Q.a2},'“blocks 3”: what it blocks, when it is not one of the others')+
+  r(Q.mg,'No badge: it blocks nothing (a merge, an FYI, a question on a Done item)')+
+  r(Q.a5,'PM question about a braid (code = the braid)')+r(Q.a3,'PM question about a strand (code = the strand)')+
+  r(Q.a4,'PM question about a plan row with no braid yet; it follows the braid once it has one')+r({...Q.a1,t:'Should the export ship before billing?'},'A purely PM question, no “about”: stays the programme’s and visible. No badge: 3 braids of working-product run')+
+  r({...ex,id:'x2',c:'PM',t:'Run the docs sweep now, or after the release?',m:75,bl:'stops programme',by:'<b>PM</b> · docs-refresh’s own question'},'“stops programme”: a programme question, not an FYI, while no braid of it runs and none in its line can start (example: nothing of docs-refresh runs)')+
+  `<div style="flex-basis:100%"></div><table><tr><th>Badge</th><th>Shown when</th><th>Colour</th></tr>${[['stops braid','braid active, nothing of it runs, every item waits on this request','red'],['can’t start','plan or --before-start request of a braid that never started','red'],['stops programme','non-FYI programme question, no braid of it running, none can start','red'],['blocks N','otherwise, N items wait on it','amber'],['(none)','blocks nothing, or the programme’s braids run','–']].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`}});
+const WPF=q=>q.proj==='demo'&&q.pg===WP;
+F.push({id:'f7',t:'7 · Around the panel: cards and a question that is back',n:`The panel is filtered to programme working-product (the chip on its card does this), so its ${sel('a',WPF).length} questions are “${sel('a',WPF).length} of ${NA}”; the groups below are filtered the same way. <span class="new">new</span>The card of a snoozed question keeps the lane it would have without the question (Working: Sample search) and shows <b>“question snoozed until Mon 28 Dec”</b> (rule 15); a braid that waits only on a snoozed question takes no slot in its programme (rule 19). <span class="new">new</span>The Programmes panel: inbox-sweep is snoozed and says so, with no count chip (rule 13). A card’s own chip still counts a Not active question (Held: Sample emails; Queued: Sample digest; Not started: Sample themes) and a click opens the panel on that braid with the group unfolded (rule 9). In the panel, a question whose snooze ended is first in its group, marked “back from snooze” (rule 12).`,
+ h:()=>board({win:1920,progOpen:true,panel:heads(WPF,{chip:1})+listAll(WPF,{back:'a2'})+folds([],WPF)})});
+F.push({id:'f8',t:'8 · The phone: the snooze button, its sheet, the folded groups',n:`Only what this braid touches. <span class="new">new</span>On the phone the snooze action has its words: a full-width <b>Snooze…</b> button (44 px high) in the opened row, beside the answers; it opens a bottom sheet with the same four choices (52 px rows). The folded groups are 48 px bars; tapping one unfolds it as on the desktop. The phone shows what the desktop shows, from the same record.`,
+ h:()=>{const q=Q.a2;
+  const opened=`<div class="rq" style="border-left-color:var(--acc)"><div class="l1"><span class="code">${q.c}</span><span class="kd k-decide">decide</span><span class="bl">${q.bl}</span><span class="age">${ageT(q.m)}</span></div><div class="ttl" style="white-space:normal;display:block;padding:2px">${e(q.t)}</div><div style="font-size:12.5px;padding:4px 2px">Refunds are rounded to cents; invoices round half-up.</div><div class="pb"><b>A</b> Half-up, as the invoices do</div><div class="pb"><b>B</b> Banker's rounding</div><div class="pb">✎ Answer</div><div class="pb" style="border-color:var(--snink);color:var(--snink)">${ic.clock.replace('<svg','<svg width="18" height="18"')} Snooze…</div></div>`;
+  return phone(opened+row(Q.a3)+row(Q.a5))+
+  phone(row(Q.a2)+row(Q.a3),{over:`<div class="scrim"></div><div class="sheet"><div class="mut" style="margin:2px 0 6px">Snooze “Which rounding rule…” until</div><div class="it">Tomorrow<span>${day(1)}, 09:00</span></div><div class="it">In 3 days<span>${day(4)}, 09:00</span></div><div class="it">Next week<span>${day(7)}, 09:00</span></div><div class="it" style="border:0">Pick a date…<span>›</span></div><div class="pb" style="margin-top:8px">Cancel</div></div>`})+
+  phone(`<div class="more">⋮ ${NA-2} questions above</div>`+row(Q.mg)+row(Q.fy)+folds(['sn']))}});
 // ---- render ---------------------------------------------------------------------------------------------
 const root=document.getElementById('root'), hash=location.hash.slice(1);
 if(/dark/.test(hash)) document.documentElement.classList.add('dark');
-root.innerHTML='<h1>A calmer Questions panel · design for approval</h1><p class="note">Light and dark (the button above; <code>#dark</code> in the address starts dark, <code>#f3</code> shows one frame). Frames are real size and shrink to fit the window; the Questions panel in them is real HTML at its real width. Nothing in <code>web/</code> or <code>src/</code> changes until the design is approved. The rule numbers are those of the parent brief “Already decided”.</p>'+F.map(f=>`<section id="${f.id}"><h2>${f.t}</h2><p class="note">${f.n}</p><div class="frame">${f.h()}</div></section>`).join('');
+root.innerHTML='<h1>A calmer Questions panel · design for approval</h1><p class="note">Light and dark (the button above; <code>#dark</code> in the address starts dark, <code>#f3</code> shows one frame). Frames are real size and shrink to fit the window; the Questions panel in them is real HTML at its real width. Every count is derived from one list of invented questions. Nothing in <code>web/</code> or <code>src/</code> changes until the design is approved. The rule numbers are those of the parent brief “Already decided”.</p>'+F.map(f=>`<section id="${f.id}"><h2>${f.t}</h2><p class="note">${f.n}</p><div class="frame">${f.h()}</div></section>`).join('');
 const one=/^f\d/.test(hash)?hash.split('-')[0]:null;
 if(one){document.querySelectorAll('section').forEach(x=>x.hidden=x.id!==one);document.querySelector('.cap').hidden=true;document.querySelector('h1').hidden=true;document.querySelector('h1+p').hidden=true}
 document.getElementById('th').onclick=()=>document.documentElement.classList.toggle('dark');
-// ---- fit frames to the window ---------------------------------------------------------------------------
 function fit(){document.querySelectorAll('.zw').forEach(z=>{const w=+z.dataset.win,z1=Math.min(1,(document.documentElement.clientWidth-44)/w);z.style.zoom=z1;z.dataset.z=z1})}
 fit();addEventListener('resize',fit);
-
-// ---- the live edge --------------------------------------------------------------------------------------
+// ---- the live edge (width kept in local storage, like the panels' other choices) --------------------------
 document.querySelectorAll('.board[data-live]').forEach(b=>{
   const edge=b.querySelector('.edge'),wrap=b.querySelector('.qwrap'),z=()=>+b.closest('.zw').dataset.z||1;
   const max=()=>Math.min(QMAX,+b.dataset.win-+b.dataset.prog-+b.dataset.lm); let cur=parseInt(wrap.style.getPropertyValue('--qw')),x0=0,w0=0,drag=false;
-  const set=w=>{cur=Math.max(QMIN,Math.min(max(),Math.round(w)));wrap.style.setProperty('--qw',cur+'px');edge.setAttribute('aria-valuenow',cur);edge.querySelector('.wtag').textContent=cur+' px'};
+  const set=(w,keep=true)=>{cur=Math.max(QMIN,Math.min(max(),Math.round(w)));wrap.style.setProperty('--qw',cur+'px');edge.setAttribute('aria-valuenow',cur);edge.querySelector('.wtag').textContent=cur+' px';if(keep){try{localStorage.setItem(WKEY,cur)}catch(x){}}};
+  try{const s=localStorage.getItem(WKEY);if(s)set(+s,false)}catch(x){}
   edge.onpointerdown=ev=>{drag=true;x0=ev.clientX;w0=cur;edge.setPointerCapture(ev.pointerId);edge.classList.add('drag');ev.preventDefault()};
   edge.onpointermove=ev=>{if(drag)set(w0+(ev.clientX-x0)/z())};
   edge.onpointerup=edge.onpointercancel=()=>{drag=false;edge.classList.remove('drag')};
   edge.ondblclick=()=>set(QFIRST);
   edge.onkeydown=ev=>{const s=ev.shiftKey?64:16;if(ev.key==='ArrowRight')set(cur+s);else if(ev.key==='ArrowLeft')set(cur-s);else if(ev.key==='Home')set(QMIN);else if(ev.key==='End')set(max());else if(ev.key==='Enter')set(QFIRST);else return;ev.preventDefault()};
 });
-// ---- measured in the page: every width of frame 2, read from real layout (not from the constants) --------
+// ---- measured in the page: every width, read from real layout (not from the constants) -------------------
 (function(){
   const host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
   const cv=document.createElement('canvas').getContext('2d');cv.font='600 13px system-ui, Segoe UI, sans-serif';
-  const sample=Q.b3.t, avg=cv.measureText(sample).width/sample.length;
-  const cases=[[1920,1,4,'first'],[1920,1,4,QMIN],[1920,1,4,QMAX],[1920,1,6,'first'],[1400,0,4,'first'],[1400,0,4,QMIN],[1400,0,6,'first'],[1400,1,4,'rail'],[1280,0,4,'first'],[1280,0,4,QMIN],[1280,0,6,QMIN],[1280,1,4,'rail']];
+  const sample=Q.a2.t, avg=cv.measureText(sample).width/sample.length;
+  const cases=[[1920,1,5,'first'],[1920,1,5,QMIN],[1920,1,5,QMAX],[1920,1,6,'first'],[1400,0,5,'first'],[1400,0,5,QMIN],[1400,0,6,'first'],[1400,1,5,'rail'],[1280,0,5,'first'],[1280,0,6,'first'],[1280,1,5,'rail'],[1280,1,6,'rail']];
   const rows=cases.map(([win,prog,n,qw])=>{
     const open=LN.slice(0,n), rail=qw==='rail';
-    host.innerHTML=board({win,progOpen:!!prog,qOpen:!rail,open,h:600,qw:qw==='first'?QFIRST:qw,panel:heads(10,{filters:false})+row(Q.b3),scroll:1});
+    host.innerHTML=board({win,progOpen:!!prog,qOpen:!rail,open,h:600,qw:qw==='first'?QFIRST:qw,panel:heads(null,{filters:false})+row(Q.a2),scroll:1});
     const q=host.querySelector('.qwrap'),l=host.querySelector('.lanes'),lane=host.querySelector('.lane:not(.strip)'),t=host.querySelector('.ttl'),two=t&&getComputedStyle(t).order==='9';
-    const lanesW=lane?lane.getBoundingClientRect().width:0,qwW=q.getBoundingClientRect().width,scroll=l.scrollWidth>l.clientWidth+1;
-    const chars=t?Math.floor(t.getBoundingClientRect().width/avg)*(two?2:1):0;
+    const lanesW=lane.getBoundingClientRect().width,qwW=Math.round(q.getBoundingClientRect().width),scroll=l.scrollWidth>l.clientWidth+1,per=t?Math.floor(t.getBoundingClientRect().width/avg):0,chars=per*(two?2:1);
     const ok=rail||(chars>=25&&lanesW>=LMIN-0.5);
-    return `<tr><td class="nu">${win}</td><td>${prog?'open '+PROG:'rail '+RAIL}</td><td>${rail?'rail '+RAIL:(qw==='first'?'first, ':qw===QMIN?'smallest, ':'largest, ')+Math.round(qwW)+' px'}</td><td class="nu">${n} open</td><td class="nu">${Math.round(lanesW)}</td><td>${scroll?'scrolls sideways':'fits'}</td><td>${rail?'–':chars+' ('+(two?'2 lines of ':'1 line, ')+Math.floor(t.getBoundingClientRect().width/avg)+')'}</td><td class="${ok?'ok':'no'}">${ok?'ok':'FAIL'}</td></tr>`;
+    return `<tr><td class="nu">${win}</td><td>${prog?'open '+PROG:'rail '+RAIL}</td><td>${rail?'rail '+RAIL:(qw==='first'?'asked first ':qw===QMIN?'asked smallest ':'asked largest ')+'→ '+qwW+' px'}</td><td class="nu">${n} open</td><td class="nu">${Math.round(lanesW)}</td><td>${scroll?'scroll sideways':'fit'}</td><td>${rail?'–':chars+' ('+(two?'2 lines of ':'1 line, ')+per+')'}</td><td class="${ok?'ok':'no'}">${ok?'ok':'FAIL'}</td></tr>`;
   });
   host.remove();
-  document.getElementById('mt').innerHTML=`<p class="note" style="margin-top:14px"><b>Measured in this page</b> (layout read from a real offscreen board at each width, rows with the same question: “${e(sample)}”, ${sample.length} characters). “Characters” is how many of them show (more than about 25 passes).</p><table><tr><th>Window</th><th>Programmes</th><th>Questions</th><th>Lanes</th><th>One open lane, px</th><th>Lanes</th><th>Question characters shown</th><th></th></tr>${rows.join('')}</table>`;
+  const mt=document.getElementById('mt');
+  if(mt) mt.innerHTML=`<p class="note" style="margin:14px 0 0;width:100%"><b>Measured in this page</b> (layout read from a real offscreen board at each width, rows with the same question: “${e(sample)}”, ${sample.length} characters). “Characters” is how many of them show (more than about 25 passes). A lane is one open lane’s width; “scroll sideways” means the lanes can’t all have ${LMIN} px.</p><table style="margin:6px 0"><tr><th>Window</th><th>Programmes</th><th>Questions</th><th>Lanes</th><th>One open lane, px</th><th>Lanes</th><th>Question characters shown</th><th></th></tr>${rows.join('')}</table>`;
 })();
 document.title='H'+document.documentElement.scrollHeight;
 </script></body></html>
