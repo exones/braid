@@ -24,6 +24,25 @@
       "at": "2026-12-21T00:39:28.714Z",
       "by": "pm",
       "text": "live check passed at 74bcb765, with a Needs You braid in it; since then only the braid's own notes changed · it changes the braid-pm skill, so the merge is yours · merge PR #630 at a19f6ebb"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T01:05:45.754Z",
+      "by": "user",
+      "text": "Merge #630 at a19f6ebb5573017e4993fe1f39fcba1f4fcb3cd1, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T01:05:45.756Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T01:05:45.756Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
