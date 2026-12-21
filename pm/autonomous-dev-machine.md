@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold: ""
 
-next: "0180: live check of the final PR #630, then the user merges; otherwise full stop until the user queues"
+next: "0180: the user merges PR #630, then install on both machines; otherwise full stop until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -978,3 +978,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: the user asked to merge #628; merged at 6de5d17e (0181 done). No product or skill change, so no install. Main CI on the merge to check at the next wake.
 - 2026-12-21: 0180 final PR #630 at 74bcb765 (review not blocking, CI green). Live check launched on that head (busy-kettle-xtey, 0180's first Completion box); the merge is the user's after it, with a braid-pm skill change. Main CI on 6de5d17e (0181) passed.
 - 2026-12-21: 0180 live check passed at 74bcb765 (busy-kettle-xtey A); seven small faults go to the inbox as leftovers; T3 signed in not checked live. Next: the handover, forwarded to the user.
+- 2026-12-21: 0180 handover gentle-castle-yo7b (PR #630 at a19f6ebb) forwarded to the user; only braids/ changed since the checked head. After the merge: install on both machines, skill news to running PMs and coordinators.
