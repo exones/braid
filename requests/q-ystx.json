@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-21T17:18:13.264Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-21T17:35:06.019Z",
+      "by": "pm",
+      "text": "live check passed on test projects · merge PR #631 at 255146a: the three faults are reproduced on main and gone here, new holds work as before; T3 was a stub, no real thread was stopped; small wording gaps noted as ideas, none blocking"
     }
   ]
 }
