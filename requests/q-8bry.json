@@ -1,0 +1,25 @@
+{
+  "code": "q-8bry",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "A PM's braid eta doesn't stop the board escalating its request to you: fix it now as a fast-lane story, or later?",
+  "context": "Project braid, programme \"Autonomous dev machine\". Another project's PM set `braid eta <handle> 10h` on a handover addressed to it (a merge held on purpose for a night window). The board still escalated it to the user after 60 minutes and pushed it to the phone at night.\nCause (read in the code): the board's routing of requests to the PM decides escalation from the request's age only (20 min for a question, 60 for a handover) and never reads the request's eta. So an eta stops reminders but not the escalation.\nProposed fix: while a request to the PM has an eta in the future, it stays with the PM; it escalates when the eta passes (or when the PM thread is gone, as today). One file plus tests, code only, no skill change. The user merges.\nIt is an exception to the full stop; the answer unblocks launching a sprinter for it.",
+  "options": [
+    "A: fast-lane fix now (recommended)",
+    "B: later, in P74 (the sweep)",
+    "C: no change"
+  ],
+  "words": "hungry penguin",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T23:42:45.524Z",
+      "by": "pm"
+    }
+  ]
+}
