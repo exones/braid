@@ -1,0 +1,11 @@
+{
+  "id": "0183/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-21T23:37:39.844Z",
+      "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+      "branch": "braid/0183/B-the-panel-on-the-left-with-only-the"
+    }
+  ]
+}
