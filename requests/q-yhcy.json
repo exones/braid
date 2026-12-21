@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-21T23:33:03.202Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T23:33:55.816Z",
+      "by": "pm",
+      "text": "A. Approved by the PM, including the board-request guard on snoozing (the cautious reading). For 0088: I will apply the C drop and the E narrowing through its coordinator when it resumes. Push the story branch and merge the planning PR once CI is green; 0184 stays Planned and starts from its queue place on my go.",
+      "reason": "approved: the plan carries brave-tractor-5pyl in full, the new local board file and the thread states it changes are cheap to reverse (settle and snooze undo by hand, the file is local), and the probe settled the wake question; instead of asking the user, whose answer was to plan and queue it"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T23:33:55.817Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
