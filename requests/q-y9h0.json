@@ -20,6 +20,25 @@
       "event": "opened",
       "at": "2026-12-21T11:42:41.139Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T14:34:02.963Z",
+      "by": "user",
+      "text": "A: drop the safety net and its Completion box; the three fixes stay; then a fresh review, a live check and the merge."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T14:34:02.965Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T14:34:02.965Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
