@@ -13,61 +13,71 @@ autonomy: free
 
 The user's words, the PM's scan and the history-rewrite analysis are in [background.md](background.md).
 
-braid is a public repository, and everything its agents write into it (briefs, logs, reports, `run/` files, mockups, screenshots, tests) is published. This story adds one rule to the skills, so personal or private data of the user, their machine and their network stays out of what agents publish, and cleans the current tree on `main` of what is already there. Programme pm/autonomous-dev-machine, plan row P44.
+braid is a public repository, and everything its agents write into it (briefs, logs, reports, `run/` files, hand-offs, mockups, screenshots, tests) is published. This story adds one rule to the skills, so personal or private data of the user, their machine and their network stays out of what agents publish, cleans the current tree on `main` of what is already there, and lets a test catch the commonest leak, the home folder path. Programme pm/autonomous-dev-machine, plan row P44.
 
-Expected size: about 15 lines in 3 skill files, plus one-word or one-phrase replacements in about 40 files under `braids/`, one file under `epics/reports/`, one docs mockup and two test files.
+The leak is still growing: files on `main` holding the home folder path went from 9 (2026-12-01) to 77 (2026-12-21, `b6ed2986f`), 55 of them raw run output of 0152.
+
+Expected size: about 15 lines in 3 skill files, about 30 lines in one test, and one-word or one-phrase replacements in about 82 files, nearly all under `braids/`.
 
 ## Start here
 
-- `.agents/skills/braid-reviewer/SKILL.md`: the blocking bar and what the reviewer reads.
-- `.agents/skills/braid-worker/SKILL.md` and `.agents/skills/braid/SKILL.md`: where a one-line pointer to the rule fits (the worker's evidence and writing rules; the coordinator's "Talking to the user", which already keeps requests free of local paths, user names and host names).
-- The identifiers on this machine, found by the worker itself and never written into anything it publishes: the hostname, the OS user name, `git config user.name` and `user.email`, `tailscale status` (this machine's and other devices' names, and their 100.64.0.0/10 addresses), the home folder path. Search the tree with each (`rg -i -l`), plus the private project and employer name, which is the provider name's suffix (`Claude_<Name>` in `BRAID.md`), in any case.
+- `.agents/skills/braid-reviewer/SKILL.md`: the list and the blocking bar.
+- `.agents/skills/braid-worker/SKILL.md` ("The log" already keeps out "personal paths and addresses", for log entries only) and `.agents/skills/braid/SKILL.md` ("Nothing local in a request", for requests only): where one line widens the rule to everything published.
+- `test/banned-words.test.ts` (0181): the check that keeps a client's name out, by hash.
+- The identifiers on this machine, found by the worker itself and never written into anything it publishes: the hostname, the OS user name, `git config user.name` and `user.email`, `tailscale status` (device names and 100.64.0.0/10 addresses), the home folder path. Search the tree with each, ignoring case. Some device names are ordinary words that the docs and mockups use for other reasons (a phone or computer model, a role): judge those hits by reading them.
 
 ## Change
 
-- `.agents/skills/braid-reviewer/SKILL.md`: the reviewer checks the PR's whole diff, including logs, reports, `run/` files, mockups and screenshots, for personal or private data: user names, real names, emails, machine and tailnet names, private addresses (tailnet and LAN IPs), local home paths, and private project or employer names. Any hit is Blocking (added to the blocking bar). Two or three lines at most.
-- `.agents/skills/braid-worker/SKILL.md` and `.agents/skills/braid/SKILL.md`: one short line each pointing to the same rule, so workers and coordinators keep such data out of what they write.
-- The tree on `main`: replace each hit with a neutral word so the sentence still reads ("the PC", "a phone", "the user", "~" for the home folder, "another project" for the private project or employer name):
+- `.agents/skills/braid-reviewer/SKILL.md`: the reviewer checks the PR's text and whole diff, including logs, reports, `run/` files, hand-offs, mockups and screenshots, for personal or private data: user names, real names, emails, machine and tailnet names, private addresses (tailnet and LAN IPs), local home paths, and a client's name or work details. Any hit is Blocking (added to the blocking bar). Two or three lines at most.
+- `.agents/skills/braid-worker/SKILL.md` and `.agents/skills/braid/SKILL.md`: one short line each pointing to the same rule, so workers and coordinators keep such data out of everything they commit or post, raw run output included.
+- `test/banned-words.test.ts`: also fail on a home folder path with this machine's user name, in any slash form (`C:\Users\<name>`, JSON-escaped `C:\\Users\\<name>`, `/c/Users/<name>`, `/home/<name>`). As for the banned words, the test holds only a SHA-256 of the name, so the made-up names in tests and docs pass; the name on its own isn't checked, because the public GitHub owner name contains it.
+- The tree on `main`: replace each hit with a neutral word so the sentence still reads ("the PC", "a phone", "the user", "~" for the home folder):
   - the machine name and the OS account in braid 0067's strand C (brief and report);
-  - a phone's tailnet address in braid 0084's strand C (log and report);
-  - local home paths in braid files (0065, 0067/C, 0071/G, 0074/H, 0079, 0083 brief and sources) and in `epics/reports/run-001-chinese-trainer.md`;
-  - the user's real name and the note about their work email in `epics/reports/run-001-chinese-trainer.md`;
-  - the private project name in `epics/braid/008-braid-backlog/epic.md` (three mentions; the PM's decision, see background.md);
-  - the private project and employer name (any case, alone or with a digit suffix as a project folder name) in about 27 braid files (0073, 0074, 0075, 0077, 0078, 0083, 0084, 0090 and others), in `docs/design/board-mockups/resume-now.html`, and in comments and test names of `test/board-no-false-stalls.test.ts` and `test/board-steer.test.ts` (wording only, no behaviour).
+  - tailnet addresses in braid 0084's strand C (log and report) and one file of 0168;
+  - home folder paths in braid files (0065, 0067, 0071, 0074, 0079, 0083, 0086, 0128, 0132, 0141, 0152, 0159, 0162) and in `epics/reports/run-001-chinese-trainer.md`. In `run/` files replace only the path, the same way in files compared with each other, and keep JSON and JSONL valid and line counts equal;
+  - the user's real name and the note about their work email in `epics/reports/run-001-chinese-trainer.md`.
 
 ## Already decided
 
 - The user: "add to reviewer skill: see that info generated by braid, tests, experiments etc. don't contain confidential info of the user, pc, network etc. of the user".
 - The user: the real name in `epics/reports/run-001-chinese-trainer.md` "has to be removed". `epics/` is otherwise read-only; this one edit is the user's request.
-- The user on the private project and employer name: "good find, I will rename the provider". The provider name that contains it (`Claude_<Name>`, in `BRAID.md`, `docs/`, `src/` and briefs) stays: the user renames the provider and changes `BRAID.md` themselves. Only the name standing alone, or as a project name, is replaced.
+- The user's other private project's name (also the provider name's suffix) stays. The first draft replaced it; on 2026-12-20 the user settled that it is fine, and that a client's name is not (0181 removed that one and guards it).
 - The GitHub owner name in repository URLs and the npm scope is public and stays, even where it contains the OS user name.
-- Already neutral, no change: documentation and test examples such as `pc.tail1234.ts.net`, `t3.example.ts.net`, and `100.64.0.x` in the tailnet code and its tests.
+- Already neutral, no change: documentation and test examples such as `pc.tail1234.ts.net`, `t3.example.ts.net`, `100.64.0.x`, and made-up user names in example paths.
 - Identifiers are described generically in the brief, log, report, PR text and board asks, which are public too. The search proof records counts per kind ("hostname: 0 hits"), never the identifier itself.
 - Git history is not rewritten; that is the user's separate decision.
-- Related to 0092 (Shorter skills, Outline, on `main`): it later shrinks the same three skills and may add a `braid check` for these patterns. This story only adds the short rule, and merges first; 0092 keeps the rule when it shrinks the skills.
+- Related to 0092 (Shorter skills: a small core, rules in code, a light path, Backlog on `main`): it later shrinks the same three skills. This story merges first; 0092 keeps the rule.
 
 ## Out of scope
 
 - `BRAID.md`, `AGENTS.md`, `CLAUDE.md`, and the provider name.
-- A code check (a pattern scan in `braid check`): 0092 or later.
-- `epics/` beyond `run-001` and `008`.
+- A check for the other kinds (hostnames, addresses, emails), and any check of the record branches: 0092 or later.
+- `epics/` beyond `run-001`.
+- The record branches (`braid-inbox`, `braid-requests`, `pm/<slug>`): the programme branch's plan files still hold a few hits; its PM owns them.
 - Rewriting Git history.
+
+## Failure modes
+
+- A replaced path breaks a run file that something parses: JSON and JSONL still parse, and no test or script reads the changed files, or it still passes.
+- The new check fails on made-up example paths, or misses the JSON-escaped form: both are test cases.
 
 ## Completion
 
-- [ ] The braid-reviewer skill makes personal or private data anywhere in the PR's diff (logs, reports, `run/` files, mockups and screenshots included) a Blocking finding, naming the kinds of data
+- [ ] The braid-reviewer skill makes personal or private data anywhere in the PR's text or diff (logs, reports, `run/` files, hand-offs, mockups and screenshots included) a Blocking finding, naming the kinds of data
   Proof: the diff of `.agents/skills/braid-reviewer/SKILL.md`; the blocking bar lists it.
 - [ ] The braid-worker and braid skills each have one short line pointing to that rule
   Proof: the diffs of both skill files, one line each.
-- [ ] No hit in the tree for any of this machine's identifiers (hostname, OS user name outside the public GitHub owner name, git user email and real name, tailnet device names and 100.64.0.0/10 addresses other than the neutral examples, the home folder path) or the private project and employer name outside the provider name
+- [ ] No hit in the tree for any of this machine's identifiers: hostname, OS user name outside the public GitHub owner name, git user email and real name, tailnet device names used as such, 100.64.0.0/10 addresses other than the neutral examples, the home folder path
   Proof: the search commands, written with placeholders, and their counts per kind in report.md's Verified section (counts only, no identifier), run on the PR head; the same search on `main` before the change gives a non-zero count for each kind listed under Change, which shows the search works.
-- [ ] Each replaced sentence still reads and keeps its meaning; tests change in wording only
-  Proof: the diff; the gate passes with the same test count as on `main`.
+- [ ] The test fails on a planted home folder path with this machine's user name in each slash form, passes on made-up names, and holds only a hash
+  Proof: its planted cases use a made-up name's hash; separately, it fails on `main`'s tree before the cleanup and passes after, both results in report.md.
+- [ ] Each replaced sentence still reads and keeps its meaning, and changed run files stay valid
+  Proof: the diff; changed JSON and JSONL files parse, and line counts per file are equal before and after (the command and its result in report.md).
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The gate command from BRAID.md passes
+- [ ] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Verified and Assumed or not checked sections
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Autonomy
