@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0182: the user decides how to end its review; nothing else starts until the user queues; 0179 waits for T3 0.1.18"
+next: "0182: drops its safety net, then review, live check, the user merges; nothing else starts until the user queues"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -986,3 +986,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: 0093 (Nothing personal in what agents publish), woken by the old hold's release, refreshed its plan; giant-magnet-suci forwarded to the user with A recommended (their own request of 2026-12-01, skill files). Approval is no start: 0093 waits for the queue. The machine name left this file. No other woken thread is working (T3 thread list).
 - 2026-12-21: the user approved the plan of 0093 (giant-magnet-suci A, from the board). It stays Planned until the user queues it.
 - 2026-12-21: 0182 (PR #631 at 2155060f) still blocking after two fix rounds, both times a board view that misreads "held but not told", the state of its upgrade safety net. The PM asked the user: drop the net (recommended: only two holds from before 0180 are left, nothing works under them), one more round, or merge and fix later.
+- 2026-12-21: yellow-otter-y9h0 answered by the user: A. 0182 drops its upgrade safety net (change 3 and its Completion box); the three fixes stay. The sprinter removes it, then a fresh review and CI, a live check, and the user merges.
