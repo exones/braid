@@ -92,7 +92,7 @@ rows:
   - P79 | 0177 | Context size on the board | planned
   - P80 | - | Metrics: how many braids to run at once | backlog
   - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | done
-  - P82 | - | A calmer Questions panel | backlog
+  - P82 | 0183 | A calmer Questions panel | queued
 queue:
   - P82 2026-12-21T20:17:47.425Z
 ---
