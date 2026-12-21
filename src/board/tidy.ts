@@ -4,7 +4,7 @@
 // - settles every thread of a braid whose card is Done or Dropped: coordinator, workers, reviewers, researchers, sprinters, checkers;
 // - snoozes, with no end date, the coordinator of a braid that is Not started (Planned), Queued or Held (not held for a usage limit).
 // A thread is a braid's by its title (`<emoji> <repo> <n>[/<X>] <role>: …`, this repository's names), by a `.braid/reviews.json`
-// record of `<n>` or a strand of it, or, for a PM checker (`🧭 <repo> pm check: …`), by its title naming `<n>`. Never touched: a
+// record of `<n>` or a strand of it (titled threads only in this project's T3 project), or, for a PM checker (`🧭 <repo> pm check: …`), by its title naming `<n>`. Never touched: a
 // pinned thread, one waiting for input or with a pending request, one whose braid has a request open to the user, a PM thread, a
 // live thread (tried again at the next full read), any thread that isn't braid's. The board never un-snoozes or un-settles: a
 // message to the thread does (measured at planning). The memory `.braid/t3-tidy.json` makes it act on a thread once per braid
@@ -17,7 +17,7 @@ import { parseThreadTitle, titleRepoName } from "../braids/title.js";
 import { repoNameOf } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
 import type { BoardData, BraidCard } from "./model.js";
-import { FULL_EVERY_MS, LIVE_STATUSES, listUnsettled } from "./t3-mcp.js";
+import { FULL_EVERY_MS, LIVE_STATUSES, listUnsettled, projectIdAt } from "./t3-mcp.js";
 import type { Json } from "./t3.js";
 import type { Waker } from "./wake.js";
 
@@ -41,6 +41,11 @@ export interface TidyInput {
   readonly records: readonly ReviewRecord[];
   /** Every programme's PM thread id. */
   readonly pms: ReadonlySet<string>;
+  /**
+   * T3's project id of this repository: a titled thread (or checker) of another project is not this project's, even when the other
+   * project has the same repository name. Absent: not checked (tests of the other rules).
+   */
+  readonly projectId?: string;
 }
 
 export interface TidyStep {
@@ -88,7 +93,8 @@ function ownersOf(row: Json, input: TidyInput): { readonly braids: readonly stri
   const thread = str(row["threadId"]);
   const title = str(row["title"]) ?? "";
   const parsed = parseThreadTitle(title);
-  if (parsed !== null && input.repos.has(parsed.repo)) {
+  const here = input.projectId === undefined || row["projectId"] === input.projectId;
+  if (parsed !== null && input.repos.has(parsed.repo) && here) {
     const braid = parsed.id.slice(0, 4);
     return { braids: [braid], coordinator: parsed.role === "coordinator" && parsed.id === braid };
   }
@@ -97,7 +103,7 @@ function ownersOf(row: Json, input: TidyInput): { readonly braids: readonly stri
     return { braids: [recorded.id.slice(0, 4)], coordinator: false };
   }
   const check = CHECK.exec(title);
-  if (check !== null && input.repos.has(check[1] ?? "")) {
+  if (check !== null && input.repos.has(check[1] ?? "") && here) {
     return { braids: [...new Set((check[2] ?? "").match(/\b\d{4}\b/g) ?? [])].filter((n) => input.braids.has(n)), coordinator: false };
   }
   return { braids: [], coordinator: false };
@@ -112,6 +118,9 @@ function untouchable(row: Json, input: TidyInput): boolean {
     (typeof pending === "number" && pending > 0) ||
     input.pms.has(str(row["threadId"]) ?? "") ||
     LIVE.has(str(row["status"]) ?? "") ||
+    // Work still under way though the status reads idle or completed: a background task or a wait on another thread.
+    (Array.isArray(row["pendingBackgroundTasks"]) && row["pendingBackgroundTasks"].length > 0) ||
+    row["blockedOnThreadWait"] === true ||
     row["archived"] === true
   );
 }
@@ -234,6 +243,8 @@ export function tidier(opts: TidyOptions): Waker {
   const log = opts.log ?? ((line: string) => void process.stderr.write(`braid board: ${line}\n`));
   const reposOf = opts.repos ?? ((root: string) => new Set([titleRepoName(root), repoNameOf(root) ?? basename(root)]));
   const last = new Map<string, { at: number; states: string }>();
+  /** T3's project id per served root, once found. */
+  const projects = new Map<string, string>();
   let shared: { at: number; list: Promise<Json[]> } | null = null;
   return async ({ root, good }, at, warn) => {
     const client = opts.mcp();
@@ -263,9 +274,23 @@ export function tidier(opts: TidyOptions): Waker {
       warn(`T3's thread list can't be read for tidying (${error instanceof Error ? error.message : String(error)}); trying again at the next full read`, "tidy list");
       return;
     }
+    let projectId = projects.get(root);
+    if (projectId === undefined) {
+      try {
+        projectId = (await projectIdAt(client, root)) ?? undefined;
+      } catch (error) {
+        warn(`T3's projects can't be read for tidying (${error instanceof Error ? error.message : String(error)}); trying again at the next full read`, "tidy projects");
+        return;
+      }
+      if (projectId === undefined) {
+        warn(`T3 has no project at ${mainCheckout(root)}: the board doesn't tidy its threads`, `tidy project ${root}`);
+        return;
+      }
+      projects.set(root, projectId);
+    }
     last.set(root, { at: at.getTime(), states });
     const pms = new Set(good.board.programmes.flatMap((p) => (p.thread === null ? [] : [p.thread])));
-    const { steps, seen } = tidyPlan(rows, { repos: reposOf(root), braids, records: loadReviews(root), pms });
+    const { steps, seen } = tidyPlan(rows, { repos: reposOf(root), braids, records: loadReviews(root), pms, projectId });
     const before = readTidy(root);
     const memory = pruned(before, seen, at);
     const count = { settle: 0, snooze: 0 };

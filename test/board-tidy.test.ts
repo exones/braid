@@ -125,6 +125,19 @@ test("a PM thread is left, whatever its title", () => {
   assert.deepEqual(plan([pm], input({ "0007": { state: "Done" } }, { pms: new Set(["pm-1"]) })), []);
 });
 
+test("a thread with a background task under way, or blocked on a thread wait, is left though its status reads idle", () => {
+  const task = { taskId: "t1", kind: "subagent", childThreadId: "c1" };
+  assert.deepEqual(plan([co("0007", { status: "completed", pendingBackgroundTasks: [task] })], input({ "0007": { state: "Done" } })), []);
+  assert.deepEqual(plan([co("0007", { blockedOnThreadWait: true })], input({ "0007": { state: "Queued" } })), []);
+});
+
+test("a titled thread or checker of another T3 project with the same repository name is left; a recorded one is still the braid's", () => {
+  const other = { projectId: "p2" };
+  const rows = [co("0007", other), child("0007", "worker", other), row("k1", `🧭 ${REPO} pm check: 0007 live`, other), row("r1", "Review PR #12", other), co("0008")];
+  const records = [{ id: "0007", thread: "r1", at: T0.toISOString() }];
+  assert.deepEqual(plan(rows, input({ "0007": { state: "Done" }, "0008": { state: "Done" } }, { records, projectId: "p1" })), ["settle r1", "settle co-0008"]);
+});
+
 for (const status of ["queued", "preparing", "starting", "running", "waiting"]) {
   test(`a live (${status}) thread is left`, () => {
     assert.deepEqual(plan([co("0007", { status })], input({ "0007": { state: "Done" } })), []);
@@ -154,6 +167,8 @@ test("tidyState reads the card: Done, Dropped, Planned (not Backlog), Queued, He
 
 interface Fake {
   rows: Record<string, unknown>[];
+  /** The workspace root of T3's project p1; none: T3 has no project there. */
+  root?: string | null;
   calls: { name: string; args: any }[];
   refuse?: boolean;
 }
@@ -165,6 +180,9 @@ function client(f: Fake): any {
       f.calls.push({ name, args });
       if (name === "t3_thread_list") {
         return { threads: f.rows, nextCursor: null };
+      }
+      if (name === "t3_project_list") {
+        return { projects: f.root == null ? [] : [{ id: "p1", workspaceRoot: f.root }], nextCursor: null };
       }
       if (f.refuse === true) {
         throw new Error("refused");
@@ -184,7 +202,7 @@ function step(f: Fake | null, logs: string[] = []): any {
 
 test("the step acts once per braid state: two full reads with the same states make one call per thread", async () => {
   const root = repo();
-  const f: Fake = { rows: [co("0007"), child("0007", "worker"), co("0008")], calls: [] };
+  const f: Fake = { rows: [co("0007"), child("0007", "worker"), co("0008")], calls: [], root };
   const logs: string[] = [];
   const s = step(f, logs);
   const cards = [card("0007", "Done"), card("0008", "Queued")];
@@ -202,7 +220,7 @@ test("the step acts once per braid state: two full reads with the same states ma
 
 test("a state change acts again: Queued, then Working, then Queued snoozes the coordinator a second time; Queued to Done settles it", async () => {
   const root = repo();
-  const f: Fake = { rows: [co("0008")], calls: [] };
+  const f: Fake = { rows: [co("0008")], calls: [], root };
   const s = step(f);
   await s({ root, good: good([card("0008", "Queued")]) }, T0, () => {});
   await s({ root, good: good([card("0008", "In Progress")]) }, at(1), () => {});
@@ -214,11 +232,11 @@ test("a state change acts again: Queued, then Working, then Queued snoozes the c
 
 test("between full reads, with the states unchanged, no list is read", async () => {
   const root = repo();
-  const f: Fake = { rows: [co("0007")], calls: [] };
+  const f: Fake = { rows: [co("0007")], calls: [], root };
   const s = step(f);
   await s({ root, good: good([card("0007", "In Progress")]) }, T0, () => {});
   await s({ root, good: good([card("0007", "In Progress")]) }, at(1), () => {});
-  assert.equal(f.calls.length, 1);
+  assert.deepEqual(f.calls.map((c) => c.name), ["t3_thread_list", "t3_project_list"]);
 });
 
 test("a missing or broken memory file reads as empty, without throwing", async () => {
@@ -230,7 +248,7 @@ test("a missing or broken memory file reads as empty, without throwing", async (
   writeFileSync(join(root, ".braid", "t3-tidy.json"), JSON.stringify({ a: { action: "archive", state: "Done", at: "x" }, b: { action: "settle", state: "Done", at: T0.toISOString() } }));
   assert.deepEqual(Object.keys(T.readTidy(root)), ["b"]);
   writeFileSync(join(root, ".braid", "t3-tidy.json"), "{ not json");
-  const f: Fake = { rows: [co("0007")], calls: [] };
+  const f: Fake = { rows: [co("0007")], calls: [], root };
   await step(f)({ root, good: good([card("0007", "Done")]) }, T0, () => {});
   assert.deepEqual(organize(f), ["settle co-0007"]);
 });
@@ -249,7 +267,7 @@ test("signed out, the step makes no T3 call and says once that it can't tidy", a
 
 test("a refused call is warned, not recorded, and tried again at the next full read", async () => {
   const root = repo();
-  const f: Fake = { rows: [co("0007")], calls: [], refuse: true };
+  const f: Fake = { rows: [co("0007")], calls: [], refuse: true, root };
   const warned: string[] = [];
   const s = step(f);
   await s({ root, good: good([card("0007", "Done")]) }, T0, (line: string) => void warned.push(line));
@@ -257,6 +275,15 @@ test("a refused call is warned, not recorded, and tried again at the next full r
   f.refuse = false;
   await s({ root, good: good([card("0007", "Done")]) }, at(6), () => {});
   assert.deepEqual(organize(f), ["settle co-0007", "settle co-0007"]);
+});
+
+test("with no T3 project at the main checkout, nothing is tidied and the board says so", async () => {
+  const root = repo();
+  const f: Fake = { rows: [co("0007")], calls: [], root: null };
+  const warned: string[] = [];
+  await step(f)({ root, good: good([card("0007", "Done")]) }, T0, (line: string) => void warned.push(line));
+  assert.deepEqual(organize(f), []);
+  assert.match(warned[0] ?? "", /T3 has no project at .*doesn't tidy its threads/);
 });
 
 test("memory entries past 90 days are dropped", () => {
