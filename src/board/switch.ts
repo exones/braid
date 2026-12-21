@@ -138,10 +138,15 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
   const open = read?.plan == null ? [] : openBraids(read.plan, read.sprinters);
   const facts = factsIn(root, open);
   const hold = programmeHold(slug, records, plans, facts, now);
+  // Of the braids this release frees, another hold (Hold all) may still hold some: they stay, and nobody is told they are free.
+  const split = (before: readonly Pause[]): Pick<ReleasedProgramme, "gone" | "stays"> => {
+    const still = stillHeld(root, before, readPlansSync(root), now);
+    return { gone: before.filter((p) => !still.has(p.braid)), stays: before.filter((p) => still.has(p.braid)).map((p) => p.braid) };
+  };
   if (hold === null) {
     // Local records of it (from before 0162/C) hold at most their own braids; this release still clears them.
     const mine = [...holdsOf(records, plans, now, facts).values()].filter((p) => p.local === true && p.programme === slug);
-    return clearTagged(root, slug).length === 0 ? null : { hold: null, gone: mine, stays: [], line: [], pm: read?.plan?.thread ?? null };
+    return clearTagged(root, slug).length === 0 ? null : { hold: null, ...split(mine), line: [], pm: read?.plan?.thread ?? null };
   }
   const holds = holdsOf(records, plans, now, facts);
   const before = [...holds.values()].filter((p) => p.via === "programme" && p.programme === slug);
@@ -191,15 +196,15 @@ export function releaseProgramme(root: string, slug: string, o: { readonly t3?: 
   const was = write?.before ?? null;
   // What this release read ends: every copy of the plan and its hold line, and the tip it cleared.
   markEnded(root, slug, [...(read === undefined ? [] : copiesOf(read)), ...(was === null ? [] : [{ plan: was }])]);
-  const still = stillHeld(root, before, readPlansSync(root), now);
+  const { gone, stays } = split(before);
   const queue = write?.plan.queue ?? [];
   return {
     hold,
-    gone: before.filter((p) => !still.has(p.braid)),
-    stays: before.filter((p) => still.has(p.braid)).map((p) => p.braid),
+    gone,
+    stays,
     line: before.flatMap((p): GoPlace[] => {
       const place = queue.findIndex((e) => e.braid === p.braid) + 1;
-      return place === 0 || still.has(p.braid) ? [] : [{ braid: p.braid, slug, place, moved: placed.has(p.braid) }];
+      return place === 0 || stays.includes(p.braid) ? [] : [{ braid: p.braid, slug, place, moved: placed.has(p.braid) }];
     }),
     pm: read?.plan?.thread ?? null,
   };

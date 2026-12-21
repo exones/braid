@@ -745,3 +745,39 @@ test("0182: old local records read the lifecycle once per read of the holds, how
   assert.equal(Holds.holdsOf(Store.loadPauses(d.root).pauses, Plans.readPlansSync(d.root), at(1), facts).size, 25);
   assert.equal(reads, 1);
 });
+
+test("0182: a programme's release of only old local records tells nobody to go on while Hold all is on", async () => {
+  for (const release of [
+    (d: Demo) => Pauses.releaseCommand(d.root, ["--programme", "demo"], d.opts),
+    (d: Demo) => Holding.goAction(d.root, d.run, () => t3(false), () => at(5), d.gh)({ programme: "demo" }, async () => ({ braids: [], programmes: [{ slug: "demo", thread: PM, section: "working", braids: OPEN }] })),
+  ]) {
+    const d = demo();
+    oldLocal(d.root, ["0010", "0011"]);
+    Holds.holdAll(d.root, OPEN, H());
+    await release(d);
+    assert.deepEqual(d.sends, [], "neither the coordinators nor the PM are told to go on");
+    assert.deepEqual(heldAll(d), OPEN);
+    assert.ok(!Store.loadPauses(d.root).pauses.some((p: any) => p.programme === "demo"), "the old records are cleared");
+  }
+});
+
+test("0182: a programme's release of old local records sends no go text to a braid that has a hold of its own", async () => {
+  const d = demo();
+  oldHoldFile(d.root, "0010", [[DAY("09"), "mine"]]);
+  oldLocal(d.root, ["0010", "0011"]);
+  await Holding.goAction(d.root, d.run, () => t3(false), () => at(5), d.gh)({ programme: "demo" }, async () => ({ braids: [], programmes: [{ slug: "demo", thread: PM, section: "working", braids: OPEN }] }));
+  assert.deepEqual(d.sends.map((s) => s.thread).sort(), [PM, "co-0011"].sort());
+  assert.doesNotMatch(d.sends.map((s) => s.input).join("\n"), /0010/);
+  assert.deepEqual(heldAll(d), ["0010"]);
+});
+
+test("0182: releasing a braid whose old local record holds nothing only clears the record", async () => {
+  const d = demo();
+  oldLocal(d.root, ["0010"]);
+  Life.recordEvent(d.root, "0010", { kind: "started", at: DAY("09"), thread: null, branch: "braid/0010-b" });
+  const line = (): unknown => Plans.readPlansSync(d.root).find((p: any) => p.slug === "demo").plan.queue;
+  const before = line();
+  const said = await Pauses.releaseCommand(d.root, ["10"], d.opts);
+  assert.match(said, /0010 was not held/);
+  assert.deepEqual([d.sends, line(), Store.loadPauses(d.root).pauses], [[], before, []]);
+});
