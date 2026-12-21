@@ -20,6 +20,19 @@
       "event": "opened",
       "at": "2026-12-21T20:13:08.534Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-21T20:17:16.428Z",
+      "by": "user",
+      "text": "A: plan it and queue it. The user added: snoozed questions sit in a collapsed group they can still open. All four parts are ok. And: most PM questions come from braids, so the board should know which programme, braid or strand a question is about."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-21T20:17:16.430Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
