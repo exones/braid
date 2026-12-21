@@ -7,7 +7,7 @@
 
 ## Completion
 
-- [ ] Holding a programme … releasing returns the lanes and the line order: **open**, waiting on the PM's live check on a scratch project (the box's proof). 0180/A's tests for it pass (its report, Verified).
+- [x] Holding a programme … releasing returns the lanes and the line order: the PM's live check passed at 74bcb765 (busy-kettle-xtey, A; Verified below), and 0180/A's tests for it pass (its report, Verified).
 - [x] No held braid starts because of the upgrade: 0180/A's upgrade table (`A-…/run/upgrade.md`), with the two limits below.
 - [x] The board matches the approved mockups, desktop and phone: 0180/B's screenshots and `B-…/run/mockup-comparison.md`; the mockups' Start button on Queued cards is left out by the PM's decision (fluffy-puppy-k3g2, A).
 - [x] The docs and the braid-pm skill say the same as the product: 0180/B's report lists each doc checked; the reviewer checked docs against code.
@@ -26,9 +26,18 @@
 - 0180/B: worker gate on 21 files, 276 of 276; keyboard and screen-reader check (`B-…/run/keyboard-check.md`); review not blocking at 09142a2c and re-check at 1a1a9295 (#629); CI green at 1a1a9295.
 - Braid branch CI green at 46a0e50 (`braid ci 0180`); later commits change only `braids/` or are 0180/B's merge, whose PR head passed CI.
 
+- The PM's live check at 74bcb765, on two scratch projects by CLI and board (busy-kettle-xtey, answer A in the braid's requests):
+  - Hold: `pm/<slug>` went from 2 to 3 commits and `braid-requests` stayed at 2; every open braid was held, one added later too; only the braid with its own hold was in Held.
+  - `braid start` (also `--force`), `braid launch` and `braid queue --take` refused or skipped every held braid; the other programme ran on.
+  - Release: the lanes and the line as before, started braids whose step had ended first; the braid with its own hold still held; a braid still busy stayed in Working.
+  - Upgrade: 37 old tagged records written by the e3934c34 build read as one hold, and one release cleared all 37.
+  - Hold all and Go all: the same, one level up.
+- 74bcb765 merges `main` (0181) in: re-check not blocking (https://github.com/exones/braid/pull/630#issuecomment-7896977143), CI green on both systems.
+
 ## Assumed or not checked
 
-- open: the first Completion box waits on the PM's live check on a scratch project.
+- not checked live: T3 signed in, that is stopping the threads before the text and the live list of child threads. The hold and go texts reached one real thread once each, signed out.
+- not checked live: counting the `Held:` replies, PRs and checks.
 - open: a release commit reverted by hand brings back the ended hold word for word, and it reads free on the machine that released until a new hold (D0180, accepted at 0180/A's review).
-- open: leftovers 2026-12-20-5g60 (release record tidy-ups), 2026-12-20-759f (the release dialog's preview is worked out on the page), 2026-12-20-9qef (`braid facts` reads "1,050" as 50).
-- assumed: on a real project with T3 signed in, the board tells and counts threads as the tests with a fake T3 show; the PM's live check covers it.
+- open: leftovers 2026-12-20-5g60 (release record tidy-ups), 2026-12-20-759f (the release dialog's preview is worked out on the page), 2026-12-20-9qef (`braid facts` reads "1,050" as 50); from the live check, none blocking: 2026-12-21-z3uv, -dlv0, -qrhj, -gbx9, -0f35, -ro45, -t9k6.
+- assumed: on a real project with T3 signed in, the board tells and counts threads as the tests with a fake T3 show; the live check covered only the part named above.
