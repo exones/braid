@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-21T09:16:02.000Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-21T09:17:02.557Z",
+      "by": "pm",
+      "text": "PM recommends A. The user asked for this rule and cleanup on 2026-12-01, so the plan is theirs to approve. It changes three skill files. Approving starts nothing: under the full stop the braid waits until the user queues it."
     }
   ]
 }
