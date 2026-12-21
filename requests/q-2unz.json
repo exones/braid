@@ -1,0 +1,26 @@
+{
+  "code": "q-2unz",
+  "item": "0183",
+  "kind": "plan",
+  "text": "0183 A calmer Questions panel: approve the plan (3 strands, mockups first)",
+  "context": "Project braid, programme autonomous-dev-machine, row P82. Braid 0183 makes the board's Questions panel calmer: it moves to the left, you set its width, and it shows only what you should look at now. This is its plan, built on your answers of 2026-12-21. Nothing has started.\n\n**Three strands, one after another**\n- 0183/A Mockups on test data. The worker stops there until you approve the design.\n- 0183/B The panel on the left with a dragged width; a folded \"Not active\" group for questions of held, queued and not started braids; a request says which braid, strand or plan row it is about; \"stops\" only when true.\n- 0183/C Snooze for a question or a whole programme, the same on PC and phone. Then the docs, and one paragraph of the braid-pm skill, which you merge.\n\n**How it will work**\n- A PM names the braid with a new `--about`. The board never guesses it from the text, so a question without it stays visible.\n- Snooze days start at 09:00. A snoozed programme also covers questions opened later.\n- A snoozed merge request stays open and unmerged. A snoozed T3 approval leaves its agent waiting, and the menu says so first.\n- Not active also means no phone push until the braid runs. Cards keep their lanes, as you decided in 0180 (A programme hold is one switch).\n- Lanes get a minimum width and scroll sideways when they don't fit.\n- Five open leftovers about this panel are fixed on the way.\n\n**Two points your answers didn't cover; approving takes the recommendation**\n1. A held programme's own PM questions, about no braid: fold them too (recommended), or keep them visible.\n2. A braid that waits on a snoozed question: it frees its slot so other work can start (recommended), or keeps it.\n\nChecked: the plan rests on reading today's code, not running it. Approving lets the planning PR merge into the braid's branch, not into `main`; the mockups start on the PM's go.",
+  "options": [
+    "Approve as recommended",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "proud panda",
+  "by": "coordinator",
+  "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T20:25:07.413Z",
+      "by": "coordinator"
+    }
+  ]
+}
