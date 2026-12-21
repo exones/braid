@@ -1,0 +1,13 @@
+record: started, done
+
+== GitHub answers
+braid status       | 0002  Done  Done  branch local  PR #7 merged  ci merged  thread -  A story
+braid list         | 0002  Done     A story
+braid check --plan | plan OK: pm/p, running, 1 row
+board card         | lane Done, status Done, read from main
+
+== GitHub unreadable
+braid status       | 0002  Done  Done  branch local  PR -  ci -  thread -  A story
+braid list         | 0002  Done     A story
+braid check --plan | plan OK: pm/p, running, 1 row
+board card         | lane Done, status Done, read from main

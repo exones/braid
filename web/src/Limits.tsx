@@ -1,8 +1,8 @@
 // The provider limits on the page (docs/board.md, "Provider limits"): the header chips, the phone strip and the limits panel.
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
-import { percent } from "../../src/braids/percent.ts";
-import { actingText, agentsText, badgeText, blindReason, chipNote, chipTitle, resetText, STATE_TONE, repliesLine } from "../../src/board/limits-view.ts";
+import { percent, thresholdText } from "../../src/braids/percent.ts";
+import { actingText, agentsText, badgeText, blindReason, chipNote, chipText, chipTitle, meterOf, resetText, STATE_TONE, repliesLine } from "../../src/board/limits-view.ts";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import type { LimitsView, ProviderView, WindowReading } from "./api.ts";
 
@@ -14,7 +14,7 @@ const TONE_CHIP = {
   dashed: "border-dashed border-slate-200 bg-white text-slate-500",
   orange: "border-2 border-orange-700 bg-orange-100 font-semibold text-orange-900",
 } as const;
-const TONE_FILL = { slate: "bg-slate-400", amber: "bg-amber-600", red: "bg-red-600", sky: "bg-sky-600", dashed: "bg-slate-400", orange: "bg-orange-600" } as const;
+const TONE_FILL = { slate: "bg-slate-400", amber: "bg-amber-600", red: "bg-red-600", sky: "bg-sky-600" } as const;
 const TONE_BADGE = {
   slate: "bg-green-100 text-green-800",
   amber: "bg-amber-100 text-amber-800",
@@ -24,32 +24,30 @@ const TONE_BADGE = {
   orange: "border border-orange-700 bg-orange-100 text-orange-900",
 } as const;
 
-type Tone = keyof typeof TONE_FILL;
-
-/** A bar of one window's usage, with its threshold as a tick; a window over its threshold is red, except on a paused chip, where the bars stay sky (the pause is handled). */
-function Track({ w, fill, height }: { w: WindowReading; fill: string; height: string }) {
+/** A bar of what is left of one window: full at the start, shrinking from right to left to the threshold tick. */
+function Track({ w, state, height }: { w: WindowReading; state: ProviderView["state"]; height: string }) {
+  const meter = meterOf(w, state);
   return (
-    <span className={`relative flex-1 rounded-sm bg-slate-200 ${height}`}>
-      <span className={`absolute inset-y-0 left-0 rounded-sm ${w.over && fill !== TONE_FILL.sky ? "bg-red-600" : fill}`} style={{ width: `${Math.min(100, w.usedPercent)}%` }} />
-      <span className="absolute -inset-y-0.5 w-0.5 rounded-sm bg-slate-700" style={{ left: `${w.threshold}%` }} />
+    <span className={`relative block rounded-sm bg-slate-200 ${height}`}>
+      <span data-meter={meter.tone} className={`absolute inset-y-0 left-0 rounded-sm ${TONE_FILL[meter.tone]}`} style={{ width: `${meter.share}%` }} />
+      <span className="absolute -inset-y-0.5 w-0.5 rounded-sm bg-slate-700" style={{ left: `${meter.tick}%` }} />
     </span>
   );
 }
 
-function Meter({ label, w, fill }: { label: string; w: WindowReading | null; fill: string }) {
-  if (w === null) {
-    return null;
-  }
+/** A window on a chip: `S 85%` with its bar under it. */
+function Meter({ label, w, state }: { label: string; w: WindowReading; state: ProviderView["state"] }) {
   return (
-    <span className="flex w-[54px] items-center gap-1 text-[10px] text-slate-500">
-      {label}
-      <Track w={w} fill={fill} height="h-[5px]" />
-      <span className="min-w-[26px] text-right tabular-nums">{percent(w.usedPercent)}%</span>
+    <span className="flex min-w-[40px] flex-col gap-0.5">
+      <span className="text-[11px] tabular-nums">
+        {label} {percent(w.leftPercent)}%
+      </span>
+      <Track w={w} state={state} height="h-[5px]" />
     </span>
   );
 }
 
-/** A provider's chip: its name, the Session and Weekly meters and what its state adds. It opens the limits panel. */
+/** A provider's chip: its name, what is left of Session and Weekly on one line and what its state adds. It opens the limits panel. */
 function Chip({ p, now, onOpen }: { p: ProviderView; now: Date; onOpen: () => void }) {
   const tone = STATE_TONE[p.state];
   const note = chipNote(p, now);
@@ -58,16 +56,17 @@ function Chip({ p, now, onOpen }: { p: ProviderView; now: Date; onOpen: () => vo
       type="button"
       onClick={onOpen}
       title={chipTitle(p, now)}
-      aria-label={`${p.instanceId}: ${note === "" ? p.state : note}. Open the limits`}
+      aria-label={`${p.instanceId}: ${[chipText(p), note === "" ? p.state : note].filter((s) => s !== "").join(", ")}. Open the limits`}
       data-limits-chip={p.state}
       className={`inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 text-xs max-md:min-h-11 max-md:px-3 ${TONE_CHIP[tone]}`}
     >
       {p.state === "blind" && <span aria-hidden="true">⚠</span>}
       <b>{p.instanceId}</b>
       {(p.session !== null || p.weekly !== null) && (
-        <span className="flex flex-col gap-0.5">
-          <Meter label="S" w={p.session} fill={TONE_FILL[tone]} />
-          <Meter label="W" w={p.weekly} fill={TONE_FILL[tone]} />
+        <span className="flex items-center gap-1.5">
+          {p.session !== null && <Meter label="S" w={p.session} state={p.state} />}
+          {p.session !== null && p.weekly !== null && <span aria-hidden="true">·</span>}
+          {p.weekly !== null && <Meter label="W" w={p.weekly} state={p.state} />}
         </span>
       )}
       {note !== "" && <span className="text-[11px]">{note}</span>}
@@ -90,15 +89,17 @@ export function LimitsStrip({ view, now, onOpen, lead }: { view: LimitsView | nu
   );
 }
 
-function WindowRow({ w, tone, now }: { w: WindowReading; tone: Tone; now: Date }) {
+function WindowRow({ w, state, now }: { w: WindowReading; state: ProviderView["state"]; now: Date }) {
   return (
     <div className="mt-1.5">
       <div className="grid grid-cols-[92px_1fr_40px] items-center gap-2 text-xs max-md:grid-cols-[84px_1fr_36px]">
         <span>{w.label}</span>
-        <Track w={w} fill={TONE_FILL[tone]} height="h-[7px]" />
-        <span className="text-right tabular-nums">{percent(w.usedPercent)}%</span>
+        <Track w={w} state={state} height="h-[7px]" />
+        <b className="text-right tabular-nums">{percent(w.leftPercent)}%</b>
       </div>
-      <div className="text-[11px] text-slate-500">of {w.threshold}% · {resetText(w.resetsAt, w.reset, now)}</div>
+      <div className="text-[11px] text-slate-500">
+        {percent(w.leftPercent)}% left · holds at {thresholdText(w.thresholdLeft)}% left · {resetText(w.resetsAt, w.reset, now)}
+      </div>
     </div>
   );
 }
@@ -114,7 +115,7 @@ function ProviderBlock({ p, now }: { p: ProviderView; now: Date }) {
         <span className="flex-1" />
         <span className="text-xs text-slate-500">{p.roles.length === 0 ? "used by a running agent" : p.roles.join(", ")}</span>
       </div>
-      {p.windows.map((w) => <WindowRow key={w.id} w={w} tone={tone} now={now} />)}
+      {p.windows.map((w) => <WindowRow key={w.id} w={w} state={p.state} now={now} />)}
       {p.state === "unmeasured" && <p className="mt-1.5 text-xs text-slate-600">T3 can’t read this provider’s usage; its agents are never paused for it.</p>}
       {p.state === "blind" && (
         <p data-blind="" className="mt-1.5 rounded-md border-l-[3px] border-orange-700 bg-orange-100 px-2 py-1 text-xs text-orange-900">
@@ -186,7 +187,7 @@ export function LimitsPanel({ view, now, onClose }: { view: LimitsView; now: Dat
             <Dialog.Close aria-label="Close the limits" title="Close (Esc)" className="flex size-7 items-center justify-center rounded-md border border-slate-200 bg-white hover:border-blue-600 max-md:size-11">✕</Dialog.Close>
           </div>
           <p className="mb-2 text-xs text-slate-500">
-            From <code className={code}>braid limits</code> at each refresh (read {readAge(new Date(view.readAt), now)}). Thresholds: session {view.limits.session}%, weekly {view.limits.weekly}%, buffer {view.limits.buffer} min (BRAID.md <code className={code}>limits</code>).
+            From <code className={code}>braid limits</code> at each refresh (read {readAge(new Date(view.readAt), now)}). Holds at: session {thresholdText(view.limits.sessionLeft)}% left, weekly {thresholdText(view.limits.weeklyLeft)}% left; buffer {view.limits.buffer} min (BRAID.md <code className={code}>limits</code>).
           </p>
           {view.note !== null && <p className="mb-2 rounded-md border-l-[3px] border-amber-500 bg-amber-50 px-2 py-1 text-xs text-amber-900">{view.note}</p>}
           {(actingText(view) ?? []).map((line) => (

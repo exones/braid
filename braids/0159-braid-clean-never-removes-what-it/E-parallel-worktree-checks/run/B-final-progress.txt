@@ -1,0 +1,51 @@
+4.14 still reading, 4 s
+8.68 still reading, 9 s
+12.97 still reading, 13 s
+17.40 still reading, 17 s
+21.75 still reading, 22 s
+26.13 still reading, 26 s
+29.08 checked C:/worktrees/everix4/t3-809dcc4b-9ca4c824992d4a3b
+32.12 checked C:/worktrees/everix4/t3-d87cdb6f-198dfcf7884385fe
+33.52 checked C:/worktrees/everix4/t3-0d820681-f116e2b3bbf4d349
+34.14 checked C:/worktrees/everix4/t3-5cbe1d8a-f9c96a8128a59dc1
+36.65 checked C:/worktrees/everix4/t3-b7c9b716-cb48d6ca76550d9f
+39.30 checked C:/worktrees/everix4/t3-9aef406e-e426ba2903ed4b20
+42.21 checked C:/worktrees/everix4/t3-b237cd2e-856089c9d8c191cb
+42.46 checked C:/worktrees/everix4/t3-e61173f4-66738ea6ca9b35b6
+46.71 still reading, 47 s
+48.36 checked C:/worktrees/everix4/t3-4a59b9ee-423c84ee12c95f2f
+49.89 checked C:/worktrees/everix4/t3-9c6482b6-f551c7ab5324da58
+52.62 checked C:/worktrees/everix4/t3-2b0033f1-1780553f18838099
+53.03 checked C:/worktrees/everix4/t3-052fc6ca-f52078c9fe1e4014
+54.80 checked C:/worktrees/everix4/t3-1b7a1351-20a71b71ea0cd7d3
+54.87 checked C:/worktrees/everix4/t3-2fac7bd4-29712b4c44c94c1f
+56.30 checked C:/worktrees/everix4/t3-29e826cd-d76eff8c88ea1f26
+57.20 checked C:/worktrees/everix4/t3-392e6036-cd57e14621031465
+70.12 still reading, 70 s
+70.12 checked C:/worktrees/everix4/t3-5b39360a-5d2680424943a339
+70.12 checked C:/worktrees/everix4/t3-8ab00076-0cf223fbba524c66
+70.12 checked C:/worktrees/everix4/t3-79b9fd49-a5e0d408253da932
+70.12 checked C:/worktrees/everix4/t3-6572fecf-1c505e4f472fd34a
+70.12 checked C:/worktrees/everix4/t3-a534ff09-ff3ecb482b04b23e
+70.24 reading done, the last checks are running
+71.17 checking C:/worktrees/everix4/t3-809dcc4b-9ca4c824992d4a3b
+71.71 checking C:/worktrees/everix4/t3-d87cdb6f-198dfcf7884385fe
+72.29 checking C:/worktrees/everix4/t3-0d820681-f116e2b3bbf4d349
+73.02 checking C:/worktrees/everix4/t3-5cbe1d8a-f9c96a8128a59dc1
+73.75 checking C:/worktrees/everix4/t3-b7c9b716-cb48d6ca76550d9f
+74.31 checking C:/worktrees/everix4/t3-9aef406e-e426ba2903ed4b20
+75.05 checking C:/worktrees/everix4/t3-e61173f4-66738ea6ca9b35b6
+76.18 checking C:/worktrees/everix4/t3-b237cd2e-856089c9d8c191cb
+76.72 checking C:/worktrees/everix4/t3-4a59b9ee-423c84ee12c95f2f
+77.22 checking C:/worktrees/everix4/t3-9c6482b6-f551c7ab5324da58
+77.74 checking C:/worktrees/everix4/t3-2b0033f1-1780553f18838099
+78.24 checking C:/worktrees/everix4/t3-052fc6ca-f52078c9fe1e4014
+78.72 checking C:/worktrees/everix4/t3-1b7a1351-20a71b71ea0cd7d3
+79.25 checking C:/worktrees/everix4/t3-2fac7bd4-29712b4c44c94c1f
+79.78 checking C:/worktrees/everix4/t3-29e826cd-d76eff8c88ea1f26
+80.26 checking C:/worktrees/everix4/t3-392e6036-cd57e14621031465
+80.74 checking C:/worktrees/everix4/t3-5b39360a-5d2680424943a339
+81.22 checking C:/worktrees/everix4/t3-8ab00076-0cf223fbba524c66
+81.93 checking C:/worktrees/everix4/t3-79b9fd49-a5e0d408253da932
+82.40 checking C:/worktrees/everix4/t3-a534ff09-ff3ecb482b04b23e
+82.88 checking C:/worktrees/everix4/t3-6572fecf-1c505e4f472fd34a

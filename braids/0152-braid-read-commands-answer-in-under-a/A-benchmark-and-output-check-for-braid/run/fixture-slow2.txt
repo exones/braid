@@ -1,0 +1,8 @@
+repo: <generated fixture, scale 1, seed 1> at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=2b61645e, A2=2b61645e; counted runs per variant: 3 (+0 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 25% busy, processes {"codex":2,"node":8,"claude":8,"pwsh":1}, free disk 443 GB; CPU per round: 28 23 10
+
+command | A median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | A2 vs A
+list | 85.7 s (85.7 s–103.8 s) n=3 | 93.5 s (90.2 s–108.7 s) n=3 | 1506 | 1 | 9% | (A/A)
+
+written: C:/Users/exon/.braid/artifacts/braid/0152/run/fixture-slow2.json

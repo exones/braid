@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";
+import { configureRepo } from "./support/git-setup.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const W: any = await load("../../dist/braids/words.js");
@@ -147,8 +148,7 @@ test("two clones opening requests at once never get the same words", async () =>
   const w = world();
   const other = join(scratch, `other-${Math.random().toString(36).slice(2)}`);
   git(scratch, "clone", "-q", git(w.root, "remote", "get-url", "origin"), other);
-  git(other, "config", "user.email", "o@example.com");
-  git(other, "config", "user.name", "o");
+  configureRepo(other, { user: ["o", "o@example.com"] });
   const script = join(scratch, "open-words.mjs");
   writeFileSync(
     script,
@@ -197,4 +197,8 @@ test("an old all-digit code still resolves by q-code, by name and, when no item 
   open("0001/A", "q-0002", "calm otter");
   assert.throws(() => Cmd.etaCommand(w.root, ["0002", "2h"]), /0002 is an item/);
   assert.match(Cmd.withdrawCommand(w.root, ["0002", "--why", "no"]), /^0002: no open request/);
+  // So does a number a request's own item has, though no braid does.
+  open("0001/A", "q-7777", "blue door");
+  open("7777", "q-abcd", "green hill");
+  assert.throws(() => Cmd.etaCommand(w.root, ["7777", "2h"]), /7777 is an item/);
 });

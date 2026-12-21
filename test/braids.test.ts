@@ -1,15 +1,18 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
-const fixture = fileURLToPath(new URL("./fixtures/braids-repo", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "braid-braids-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+// A copy outside this checkout: read in place, the CLI's git reads are this repository's, whose braids can then answer for the fixture's.
+const fixture = join(scratch, "braids-repo");
+cpSync(fileURLToPath(new URL("./fixtures/braids-repo", import.meta.url)), fixture, { recursive: true });
 
 function braid(cwd: string, ...args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", cwd });
@@ -36,12 +39,12 @@ test("list shows braids by number and strands in run order", () => {
   assert.equal(
     r.stdout,
     [
-      "0001  Done         Fresh start",
-      "0002  In Progress  Braids folder: the format",
-      "  0002/A  Done          1  Read braids",
-      "  0002/C  Outline       2  Logs and reports",
-      "  0002/B  To Do         3  Create and edit",
-      "0003  Outline      Read-only board",
+      "0001  Done     Fresh start",
+      "0002  Working  Braids folder: the format",
+      "  0002/A  Done      1  Read braids",
+      "  0002/C  Backlog   2  Logs and reports",
+      "  0002/B  Planned   3  Create and edit",
+      "0003  Backlog  Read-only board",
       "",
       "Inbox: 0 leftovers, 0 ideas",
       "",
@@ -63,7 +66,7 @@ test("view shows a braid with its fields, files, strands and brief", () => {
     [
       "0002  Braids folder: the format",
       "",
-      "Status: In Progress",
+      "Status: Working",
       "Labels: kind:story, tier:L",
       "Dependencies: 0001",
       "Order: none",
@@ -74,9 +77,9 @@ test("view shows a braid with its fields, files, strands and brief", () => {
       "  log-2026-11-14-user.md",
       "Related: none",
       "Strands:",
-      "  0002/A  Done          1  Read braids",
-      "  0002/C  Outline       2  Logs and reports",
-      "  0002/B  To Do         3  Create and edit  (needs 0002/A)",
+      "  0002/A  Done      1  Read braids",
+      "  0002/C  Backlog   2  Logs and reports",
+      "  0002/B  Planned   3  Create and edit  (needs 0002/A)",
       "",
       "## Goal",
       "",
@@ -157,14 +160,14 @@ test("CRLF briefs are read", () => {
   const root = repo({ "braids/0001-one/brief.md": good.replaceAll("\n", "\r\n") + "\r\n## Goal\r\n" });
   const r = braid(root, "list");
   assert.equal(r.stderr, "");
-  assert.equal(r.stdout, "0001  To Do        One\n\nInbox: 0 leftovers, 0 ideas\n");
+  assert.equal(r.stdout, "0001  Planned  One\n\nInbox: 0 leftovers, 0 ideas\n");
 });
 
 test("a brief with a UTF-8 BOM is read", () => {
   const root = repo({ "braids/0001-one/brief.md": `﻿${good}` });
   const r = braid(root, "list");
   assert.equal(r.stderr, "");
-  assert.equal(r.stdout, "0001  To Do        One\n\nInbox: 0 leftovers, 0 ideas\n");
+  assert.equal(r.stdout, "0001  Planned  One\n\nInbox: 0 leftovers, 0 ideas\n");
 });
 
 test("quoted list items keep escaped and doubled quotes and commas", () => {
@@ -192,11 +195,11 @@ test("strands without order run last, by letter", () => {
   assert.equal(
     r.stdout,
     [
-      "0001  To Do        One",
-      "  0001/C  To Do         1  SC",
-      "  0001/A  To Do         2  SA",
-      "  0001/B  To Do         -  SB",
-      "  0001/D  To Do         -  SD",
+      "0001  Planned  One",
+      "  0001/C  Planned   1  SC",
+      "  0001/A  Planned   2  SA",
+      "  0001/B  Planned   -  SB",
+      "  0001/D  Planned   -  SD",
       "",
       "Inbox: 0 leftovers, 0 ideas",
       "",
@@ -224,7 +227,7 @@ test("malformed braids give a clear error naming the file and exit 2", () => {
     [{ [brief]: "id: '0001'\n" }, `${brief}: line 1: expected front matter starting with ---`],
     [{ [brief]: "---\nid: '0001'\n" }, `${brief}: front matter is not closed with ---`],
     [{ [brief]: front("id: '0001'\ntitle: One") }, `${brief}: missing key: status`],
-    [{ [brief]: front("id: '0001'\ntitle: One\nstatus: Doing") }, `${brief}: line 4: status must be one of Outline, To Do, In Progress, Done; got: Doing`],
+    [{ [brief]: front("id: '0001'\ntitle: One\nstatus: Doing") }, `${brief}: line 4: status must be one of Backlog, Planned, Working, Done, Dropped (older briefs: Outline, To Do, In Progress); got: Doing`],
     [{ [brief]: front("id: '0002'\ntitle: One\nstatus: Done") }, `${brief}: line 2: id 0002 does not match its folder (expected 0001)`],
     [{ [brief]: front("id: '0001'\ntitle: One\nstatus: Done\nowner: me") }, `${brief}: line 5: unknown key: owner`],
     [{ [brief]: front("id: '0001'\ntitle: One\nstatus: Done\nlabels: a, b") }, `${brief}: line 5: labels must be a list, like [a, b]`],
@@ -278,8 +281,8 @@ test("view shows each strand's dependencies; list does not", () => {
   });
   const view = braid(root, "view", "1");
   assert.equal(view.stderr, "");
-  assert.match(view.stdout, /^ {2}0001\/A {2}To Do {9}- {2}SA$/m);
-  assert.match(view.stdout, /^ {2}0001\/B {2}To Do {9}- {2}SB {2}\(needs 0001\/A\)$/m);
-  assert.match(view.stdout, /^ {2}0001\/C {2}To Do {9}- {2}SC {2}\(needs 0001\/A, 0001\/B\)$/m);
+  assert.match(view.stdout, /^ {2}0001\/A {2}Planned {3}- {2}SA$/m);
+  assert.match(view.stdout, /^ {2}0001\/B {2}Planned {3}- {2}SB {2}\(needs 0001\/A\)$/m);
+  assert.match(view.stdout, /^ {2}0001\/C {2}Planned {3}- {2}SC {2}\(needs 0001\/A, 0001\/B\)$/m);
   assert.doesNotMatch(braid(root, "list").stdout, /needs/);
 });

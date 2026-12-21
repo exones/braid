@@ -2,7 +2,11 @@
 // It needs no GitHub, and covers items Done without a PR. A Done date never changes, so a found one is kept
 // for the life of the process, and a miss is kept per commit searched, so an item with no date doesn't run
 // `git log` on every refresh.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { catBatch, gitAsync, gitSync } from "../braids/gitio.js";
+import { KeptMap, OID } from "../braids/kept.js";
+import { commitByFiles, gitDirsByFiles } from "../braids/repo.js";
 import type { Source } from "../braids/store.js";
 
 /** Runs `git` in `root`; replaced in tests. */
@@ -16,8 +20,34 @@ const runGit: DoneGit = (root, args) => {
 // The date found, or null for no date, by root, commit searched and folder.
 const found = new Map<string, string | null>();
 
+// A date found through the whole-history read is also kept between read-only runs (src/braids/kept.ts): it is a function of the
+// commit searched and the folder. "" stands for "no date at that commit"; a failed read is not kept, and in a shallow repository only an answer that doesn't reach the cut-off history.
+const keptDates = new Map<string, KeptMap<string>>();
+const keptFor = (root: string): KeptMap<string> => {
+  let kept = keptDates.get(root);
+  if (kept === undefined) {
+    kept = new KeptMap<string>({ file: "done-cache.json", key: new RegExp(`^${OID.source.slice(1, -1)}\\|`), store: (v) => v, load: (s) => (typeof s === "string" && (s === "" || !Number.isNaN(Date.parse(s))) ? s : undefined), entries: 3000, bytes: 500_000 });
+    kept.attach(root);
+    keptDates.set(root, kept);
+  }
+  return kept;
+};
+const keptKey = (at: string, folder: string): string => `${at}|${folder}`;
+/** `exact`: the chain of versions ended at a version that isn't Done, inside the history Git has, so a shallow history can't change it. */
+const learn = (root: string, at: string, folder: string, iso: string | null, exact: boolean): void => {
+  found.set([root, at, folder].join("|"), iso);
+  const dirs = gitDirsByFiles(root);
+  if (dirs !== null && (exact || !existsSync(join(dirs.common, "shallow")))) {
+    keptFor(root).set(keptKey(at, folder), iso ?? "");
+  }
+};
+
 /** The commit HEAD is at in `root`; null when Git doesn't say. */
 export function headOf(root: string, run: DoneGit = runGit): string | null {
+  const byFiles = run === runGit ? commitByFiles(root, "HEAD") : null;
+  if (byFiles !== null) {
+    return byFiles;
+  }
   const r = run(root, ["rev-parse", "--verify", "-q", "HEAD"]);
   return r.status === 0 && /^[0-9a-f]{7,64}$/.test(r.stdout.trim()) ? r.stdout.trim() : null;
 }
@@ -93,6 +123,11 @@ export async function prefetchDoneDates(root: string, items: readonly { readonly
     if (at === null || found.has([root, at, folder].join("|"))) {
       continue;
     }
+    const known = keptFor(root).get(keptKey(at, folder));
+    if (known !== undefined) {
+      found.set([root, at, folder].join("|"), known === "" ? null : known);
+      continue;
+    }
     groups.set(at, (groups.get(at) ?? new Set()).add(folder));
   }
   await Promise.all([...groups].map(([at, folders]) => searchMany(root, at, [...folders])));
@@ -106,7 +141,7 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
     }
     return;
   }
-  const commits: { sha: string; when: string; changes: Map<string, Change> }[] = [];
+  const commits: { sha: string; when: string; changes: Map<string, Change>; removes: boolean }[] = [];
   for (const entry of log.stdout.split(ENTRY).slice(1)) {
     const [first = "", ...lines] = entry.split("\n");
     const [sha = "", when = ""] = first.split(FIELD);
@@ -118,18 +153,18 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
         changes.set(name, { kind: parts[0] ?? "", from: parts.length >= 3 ? (parts[1] ?? null) : null });
       }
     }
-    commits.push({ sha, when, changes });
+    commits.push({ sha, when, changes, removes: [...changes.values()].some((c) => /^[DR]/.test(c.kind)) });
   }
   // Each brief's chain of versions, newest first; it ends at the first commit that isn't an edit or a rename.
   const chains = folders.map((folder) => {
-    const chain: { sha: string; when: string; name: string; kind: string }[] = [];
+    const chain: { sha: string; when: string; name: string; kind: string; removes: boolean }[] = [];
     let name = `${folder}/brief.md`;
     for (const c of commits) {
       const change = c.changes.get(name);
       if (change === undefined) {
         continue;
       }
-      chain.push({ sha: c.sha, when: c.when, name, kind: change.kind });
+      chain.push({ sha: c.sha, when: c.when, name, kind: change.kind, removes: c.removes });
       if (!/^[MR]/.test(change.kind)) {
         break;
       }
@@ -145,7 +180,7 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
   for (const { folder, chain } of chains) {
     let date: string | null = null;
     let ended = false;
-    let last: { kind: string } | null = null;
+    let last: { kind: string; removes: boolean } | null = null;
     for (const v of chain) {
       const text = texts[i++] ?? null;
       if (!ended && text !== null && DONE_LINE.test(text)) {
@@ -156,14 +191,15 @@ async function searchMany(root: string, at: string, folders: readonly string[]):
       }
     }
     // The whole-history log pairs renames across all files, so a brief whose first version is Done may have been renamed from a
-    // file it didn't pair with; `--follow` of that one file decides (only these few items cost a `git log` of their own).
-    if (!ended && last?.kind === "A") {
+    // file it didn't pair with; `--follow` of that one file decides. Only a commit that also deleted or renamed a file can hold
+    // such a source (a copy ends the chain either way), so only those items cost a `git log` of their own.
+    if (!ended && last?.kind === "A" && last.removes) {
       unsure.push(folder);
       continue;
     }
-    found.set([root, at, folder].join("|"), isoOf(date));
+    learn(root, at, folder, isoOf(date), ended);
   }
-  await Promise.all(unsure.map(async (folder) => void found.set([root, at, folder].join("|"), await searchFollow(root, `${folder}/brief.md`, at))));
+  await Promise.all(unsure.map(async (folder) => learn(root, at, folder, await searchFollow(root, `${folder}/brief.md`, at), false)));
 }
 
 function isoOf(date: string | null): string | null {

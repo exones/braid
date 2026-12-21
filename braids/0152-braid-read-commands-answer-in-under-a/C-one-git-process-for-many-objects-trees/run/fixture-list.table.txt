@@ -1,0 +1,6 @@
+repo: C:\Users\exon\AppData\Local\Temp\tmp.lPlqY90ci1\fx\repo at 0dda2870; host: win32 10.0.26300, 24 cpus, node v26.13.0; git version 2.55.0.windows.3
+builds: A=c7a3de83, B=c7a3de83, A2=c7a3de83; counted runs per variant: 3 (+0 warm-up round); threshold 10%, same-bound ±5%
+machine at start: CPU 36% busy, processes {"codex":2,"node":12,"claude":8,"pwsh":1,"git":2}, free disk 372 GB; CPU per round: 29 32 40
+
+command | A median (min–max) n | B median (min–max) n | A2 median (min–max) n | git | gh | A/A noise | B vs A | A2 vs A
+list [slow command: stopped at 3 counted runs] | 139.3 s (133.8 s–156.1 s) n=3 | 2.56 s (2.16 s–2.97 s) n=3 | 149.7 s (106.3 s–190.7 s) n=3 | 1506 | 1 | n/a | faster (indicative: under 5 runs) 0.02x: ranges apart, 98% > threshold 10%, no A/A run | can't decide 1.07x: ranges touch

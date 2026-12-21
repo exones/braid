@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { decidedEntries } = await load("../dist/braids/decided.js");
@@ -28,8 +30,7 @@ function repo() {
     writeFileSync(join(root, path), text);
   };
   git(root, "init", "-q", "-b", "main");
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
+  configureRepo(root, { user: ["t", "t@example.com"] });
   put("braids/0001-alpha/brief.md", brief("0001"));
   put("braids/0001-alpha/A-first/brief.md", brief("0001/A"));
   put("braids/0001-alpha/B-second/brief.md", brief("0001/B"));

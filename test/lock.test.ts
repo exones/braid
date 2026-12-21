@@ -1,4 +1,5 @@
 // The lock writers take turns with (src/braids/state.ts, 0078/L): a live holder keeps it however long it takes; a dead one loses it.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -6,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-lock-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -17,6 +19,7 @@ const { locked, lockedAsync, takeOverStale, checkHeld } = (await import(stateUrl
   takeOverStale: (lock: string, staleMs?: number) => boolean;
   checkHeld: (name?: string) => void;
 };
+const { renameRetry } = (await import(stateUrl)) as { renameRetry: (from: string, to: string, rename?: (a: string, b: string) => void, pause?: (ms: number) => void) => void };
 const { writeBranch } = (await import(pathToFileURL(fileURLToPath(new URL("../dist/braids/gitbranch.js", import.meta.url))).href)) as {
   writeBranch: (root: string, b: object, change: () => { files: Map<string, string>; message: string }) => unknown;
 };
@@ -130,9 +133,7 @@ test("a branch write whose lock was taken over fails before it pushes or moves t
   };
   run(base, "init", "-q", "--bare", "remote.git");
   run(base, "init", "-q", "-b", "main", root);
-  run(root, "config", "user.email", "t@example.com");
-  run(root, "config", "user.name", "t");
-  run(root, "remote", "add", "origin", join(base, "remote.git"));
+  configureRepo(root, { user: ["t", "t@example.com"], origin: join(base, "remote.git") });
   run(root, "commit", "-q", "--allow-empty", "-m", "init");
   mkdirSync(join(root, ".braid"), { recursive: true });
   const spec = { branch: "data", folders: ["d"], lock: "data", what: "the data", noun: "entry" };
@@ -149,4 +150,19 @@ test("a branch write whose lock was taken over fails before it pushes or moves t
   assert.equal(spawnSync("git", ["rev-parse", "--verify", "-q", "refs/heads/data"], { cwd: root }).status, 1, "the local branch didn't move");
   assert.equal(run(join(base, "remote.git"), "branch", "--list", "data"), "", "nothing pushed");
   assert.equal(readFileSync(lock, "utf8"), "another writer");
+});
+
+test("a rename that fails for a moment (EPERM on Windows under load) is tried again; other errors and a lasting failure stand", () => {
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+  let calls = 0;
+  const pauses: number[] = [];
+  renameRetry("a", "b", () => { if (++calls < 4) throw fail("EPERM"); }, (ms) => pauses.push(ms));
+  assert.equal(calls, 4);
+  assert.equal(pauses.length, 3);
+  calls = 0;
+  assert.throws(() => renameRetry("a", "b", () => { calls++; throw fail("ENOENT"); }, () => {}), /ENOENT/);
+  assert.equal(calls, 1, "no retry for another error");
+  calls = 0;
+  assert.throws(() => renameRetry("a", "b", () => { calls++; throw fail("EBUSY"); }, () => {}), /EBUSY/);
+  assert.equal(calls, 10, "gives up after ten tries");
 });

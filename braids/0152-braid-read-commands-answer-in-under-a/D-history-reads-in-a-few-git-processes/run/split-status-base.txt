@@ -1,0 +1,4 @@
+t3 and gh on PATH: 26087 33942 29482 ms
+t3 off: 23694 31818 24500 ms
+gh off: 20562 14096 18434 ms
+t3 and gh off: 21935 15420 19506 ms

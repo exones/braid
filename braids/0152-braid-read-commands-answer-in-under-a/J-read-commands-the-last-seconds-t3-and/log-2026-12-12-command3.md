@@ -1,0 +1,23 @@
+## 2026-12-12 06:12Z
+
+Measured: causes 0152/I left inferred, this repository, base build 36431675, a spy over child processes (run/spy.mjs, run/spy-base-*.jsonl; machine loud, so single runs). `check`: 10 synchronous git starts take 0.66 to 1.07 s of 0.98 to 1.42 s total, so git starts are the cause (measured, not inferred). `requests`: `ls-remote` 0.5 to 1.4 s and `fetch` 0.6 to 1.05 s per run (also alone in five repeats, run/net.mjs-style loop: ls-remote 0.49 to 0.63 s, fetch 0.61 to 1.05 s) of 2.6 to 7.3 s total: the network split is about 1.4 to 2.1 s for the two, over 1 s alone. `status` warm GitHub: `t3 thread list` alone is 0.8 to 1.1 s and each `thread show` 0.45 to 0.65 s; a batched list cannot work (the list has no worktreePath, branch, pendingRequestCount or activeRunId, and itself costs 1 s), so a 30 s cache is the only way under 1 s for the T3 part.
+
+## 2026-12-12 06:12Z
+
+Tried: `%(ahead-behind:HEAD)` in the branch listing to drop the per-target `for-each-ref --merged` processes. It computes counts, not just reachability: on this repository (38 braid refs) the listing goes from 73 ms to 240 ms, which costs more than the one `--merged` start (60 to 90 ms) it would replace. Kept `--merged`; instead answers are kept between runs (a commit pair's ancestry never changes), see the ancestry cache.
+
+## 2026-12-12 07:55Z
+
+Decided: What to change, from the measured causes. (1) `status`: a 30 s cache of `thread list` and `thread show` in `.braid/t3-cache.json` around the T3 runner (src/board/t3cache.ts), `--fresh` asks T3; only `braid status` wraps its runner, so launch, clean and notify still ask T3. (2) `requests`: skip `ls-remote` and `fetch` when the last good fetch of `braid-requests` is under 30 s old (`.braid/fetch-cache.json`), `--fresh` fetches; cached like GitHub's answer rather than never fetching, so a request another machine made shows within 30 s and the record is never read stale beyond that. (3) The remaining git starts are facts about object ids, so a read-only run keeps them between runs (src/braids/kept.ts: ancestry pairs, a commit's braids/ listing, blob texts, Done dates); never stale, only read-only runs load or save. (4) braids/ is read ahead with parallel reads (primeWorkingTree); falls back to the disk for anything not read ahead. (5) list: one for-each-ref for both record branches' tips. Not done: combining autonomy's ls-tree calls (its trees are of different commits, so one process cannot read them: inferred from the trace).
+
+## 2026-12-12 07:55Z
+
+Measured: this repository, warm GitHub cache primed before each timed run, 7 runs per variant, interleaved in a seeded random order, A and A2 = 0152/I accepted (36431675), B = 6c01bf9d, CPU 3 to 34% per round (median 16%): medians A / A2 / B in seconds: check 1.21 / 1.19 / 0.37 faster; view 0.60 / 0.61 / 0.36 faster; autonomy 0.68 / 0.71 / 0.50 can't decide 0.73; requests 2.64 / 3.06 / 0.51 can't decide (A/A 16%, ranges touch: one B run 2.38 s); status 4.33 / 4.59 / 1.27 faster 0.29 (B range 0.94 to 3.72); list 0.84 / 0.73 / 0.51 can't decide; decisions 0.48 / 0.58 / 0.37; inbox 0.39 / 0.39 / 0.39 same; facts 1.30 / 1.31 / 1.36 same. Large fixture (450 braids, no T3, no GitHub remote): view 1.33 / 1.35 / 0.68; autonomy 1.06 / 1.18 / 0.70; list 1.23 / 1.29 / 0.82; check 0.56 / 0.54 / 0.31; requests 1.87 / 1.85 / 1.28 faster 0.69; status 2.41 / 2.49 / 1.23 faster 0.51; A/A spreads 1 to 14% (inbox 30%). Raw runs and CPU per round: run/fixture-1.json, run/repo-warm.json, run/repo-fresh.json. An earlier B (before the Done-date cache) gave the same shape: run/*-before-done-cache.*.
+
+## 2026-12-12 07:55Z
+
+Found: what is left over 1 s, measured with the spy (run/profile-after.txt, run/t3-starts.txt). `status` on this repository (warm: 0 `t3` starts against 7 before, `--fresh` 7): about 0.9 s of which five async git starts form a chain (rev-parse, `log -M` 0.2 s, cat-file) for the Done dates; this repository is a shallow clone and a Done date that reaches the cut-off is not kept (a deepened history could change it), so the `log -M` stays each run. On the fixture `status` and `requests` are 5 to 7 starts of 50 to 280 ms each plus one failing `gh` start of 0.15 to 0.28 s that only a fixture without a GitHub remote has. `facts` 1.3 s here is one `gh pr view` (0.8 s) and a `git fetch` (0.67 s) against GitHub: it decides, so it is never cached (0152/E). All `--fresh` reads stay 2.8 to 7 s: `gh pr list` alone is 2.3 to 3.3 s.
+
+## 2026-12-12 07:55Z
+
+Found: a test that sets the read-only run in-process left its temp folder: the cache save ran at process exit, after the test's cleanup, and recreated the folder (leak check: braid-readrun-*). The save now returns when the project folder is gone.

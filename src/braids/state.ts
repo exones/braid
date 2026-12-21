@@ -1,6 +1,6 @@
 // braid's local state in the main checkout's `.braid/` (found from any worktree), and the lock its writers take turns with.
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { mainCheckout } from "./repo.js";
@@ -13,6 +13,27 @@ export function ensureStateDir(dir: string): void {
   const ignore = join(dir, ".gitignore");
   if (!existsSync(ignore)) {
     writeFileSync(ignore, "*\n");
+  }
+}
+
+/** Renames `from` over `to`; on Windows the rename can fail for a moment (EPERM, EBUSY, EACCES) while a scanner or another process holds the target, so it is tried again a few times before the error stands. `rename` and `pause` are for tests. */
+export function renameRetry(
+  from: string,
+  to: string,
+  rename: (from: string, to: string) => void = renameSync,
+  pause: (ms: number) => void = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 9 || (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")) {
+        throw error;
+      }
+      pause(25 * (attempt + 1));
+    }
   }
 }
 

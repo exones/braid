@@ -1,0 +1,4 @@
+B {"n":5,"median":59.08,"min":40.91,"max":102.64,"gapMedian":4.74,"gapMin":4.28,"gapMax":4.93,"distinctOutputs":2,"loadMax":79}
+A {"n":5,"median":104.41,"min":78.99,"max":208.96,"gapMedian":4.69,"gapMin":4.27,"gapMax":4.84,"distinctOutputs":2,"loadMax":79}
+A2 {"n":5,"median":105.13,"min":78.7,"max":116.2,"gapMedian":4.76,"gapMin":4.4,"gapMax":7.65,"distinctOutputs":2,"loadMax":79}
+B/A 0.57 B/A2 0.56 A/A spread % 0.7

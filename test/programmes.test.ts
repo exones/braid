@@ -1,6 +1,7 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -13,7 +14,8 @@ const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { parsePlan }: any = await load("../dist/braids/plan.js");
 const { FormatError }: any = await load("../dist/braids/frontmatter.js");
-const { readPlans, planOf }: any = await load("../dist/board/plans.js");
+const { readPlans, readPlansSync, planOf }: any = await load("../dist/board/plans.js");
+const { withHolds, NO_FACTS }: any = await load("../dist/braids/holds.js");
 const model: any = await load("../dist/board/model.js");
 const signals: any = await load("../dist/board/signals.js");
 const programme: any = await load("../dist/board/programme.js");
@@ -90,6 +92,13 @@ test("braid check --plan accepts the template and names the line of an error", (
   const bad = spawnSync(process.execPath, [cli, "check", "--plan", "bad.md"], { cwd: root, encoding: "utf8" });
   assert.equal(bad.status, 2);
   assert.match(bad.stderr, /bad\.md: line 7: state is/);
+  assert.equal(good.stderr, "", "no hold, no warning");
+  // A hold: line the PM wrote by hand holds (0180): a warning naming the command that writes it and tells the threads, not an error.
+  writeFileSync(join(root, "held.md"), TEMPLATE.replace("state: running", "state: held").replace("hold:", "hold: 2026-11-22T16:30:00Z Please freeze work"));
+  const held = spawnSync(process.execPath, [cli, "check", "--plan", "held.md"], { cwd: root, encoding: "utf8" });
+  assert.equal(held.status, 0, held.stderr);
+  assert.match(held.stdout, /^plan OK: pm\/working-product, held/);
+  assert.match(held.stderr, /^warning: held\.md: .*braid (hold|pause) --programme working-product/);
 });
 
 test("readPlans reads each pm/* branch's plan, a local branch before origin's, and says why one can't be read", async () => {
@@ -131,15 +140,18 @@ test("readPlans reads each pm/* branch's plan, a local branch before origin's, a
   git("fetch", "-q", "origin");
   branch("pm/broken", "pm/broken.md", plan(["programme: broken", "title: B", "goal: G", "state: paused"]));
   branch("pm/empty", "pm/other.md", "x\n");
+  // A stale remote-tracking ref of a short PR branch: no plan on it either.
+  git("update-ref", "refs/remotes/origin/pm/stale-pr", "main");
   const read = await readPlans(root);
   assert.deepEqual(read.map((r: any) => [r.slug, r.branch, r.error]), [
     ["broken", "pm/broken", "line 5: state is running, held, done, stopped; got: paused"],
-    ["empty", "pm/empty", "no pm/empty.md on pm/empty"],
     ["remote-only", "origin/pm/remote-only", null],
     ["working-product", "pm/working-product", null],
   ]);
-  assert.equal(read[3].plan.limit, 5, "the local branch wins over origin's older copy");
-  assert.equal(read[3].plan.rows.length, 3);
+  assert.equal(read[2].plan.limit, 5, "the local branch wins over origin's older copy");
+  assert.equal(read[2].plan.rows.length, 3);
+  assert.deepEqual((await readPlans(root)).map((r: any) => r.slug), ["broken", "remote-only", "working-product"], "the second read, from the cache, leaves them out too");
+  assert.deepEqual(readPlansSync(root).map((r: any) => r.slug), ["broken", "remote-only", "working-product"], "the synchronous read leaves them out");
   assert.deepEqual(await readPlans(mkdtempSync(join(scratch, "nogit-"))), [], "no Git, no programmes");
   assert.match(planOf("x", "pm/x", plan(["programme: y", "title: T", "goal: G", "state: running"])).error, /programme is y, but the branch is pm\/x/);
 });
@@ -152,9 +164,10 @@ const gh = (): any => ({ status: { state: "ok" }, prs: new Map() });
 const read = (lines: string[] = []): any => planOf("working-product", "pm/working-product", plan(["programme: working-product", "title: W", "goal: G", `thread: ${PM}`, ...(lines.some((l) => l.startsWith("state:")) ? [] : ["state: running"]), ...lines, "rows:", "  - P1 | 0001 | One | running", "  - P2 | 0002 | Two | running"]));
 
 /** One programme read at `now` with a broke clock that starts from `seen`. */
-function one(opts: { cards?: any[]; t3?: any; lines?: string[]; seen?: Record<string, string>; requests?: any[]; pauses?: Map<string, any>; ghOk?: boolean } = {}): { p: any; seen: Record<string, string> } {
+function one(opts: { cards?: any[]; t3?: any; lines?: string[]; seen?: Record<string, string>; requests?: any[]; pauses?: Map<string, any>; ghOk?: boolean; released?: (slug: string) => number } = {}): { p: any; seen: Record<string, string> } {
   const clock = signals.brokeClock(opts.seen ?? {}, NOW);
-  const sig = { now: NOW, requests: new Map(), programmes: opts.requests ?? [], pauses: opts.pauses ?? new Map(), alarm: clock.alarm, nudged: clock.nudged };
+  const facts = { ...NO_FACTS, ...(opts.released === undefined ? {} : { released: opts.released }) };
+  const sig = { now: NOW, requests: new Map(), programmes: opts.requests ?? [], pauses: withHolds([read(opts.lines)], opts.pauses ?? new Map(), NOW, facts), alarm: clock.alarm, nudged: clock.nudged, holdFacts: facts };
   const alarms: unknown[] = [];
   const [p] = programme.toProgrammes("agento", [read(opts.lines)], opts.cards ?? [card("0001"), card("0002")], opts.t3 ?? t3("idle"), sig, { status: { state: opts.ghOk === false ? "unavailable" : "ok" } }, alarms);
   clock.settle(alarms);
@@ -204,6 +217,16 @@ test("an FYI the PM is handling reads FYI in the programme's list and status lin
   assert.match(p.status, /the PM is handling 0001 FYI \(5m\)$/);
 });
 
+test("the stall says none of its braids is working now (n6ai), and doesn't fire beside a braid's question to the user (kmi7)", () => {
+  assert.equal(one({ t3: t3(null), seen: long }).p.need.text, "Stalled: the PM stopped and none of its braids is working now");
+  const question = { kind: "question", text: "Two tabs or three?", verb: "asked", age: "5m", since: ago(5), key: null, pr: null, who: null, more: 0 };
+  const asking = [card("0001", { lane: "Waiting", need: question, asks: [question] }), card("0002")];
+  const beside = one({ cards: asking, t3: t3("idle"), seen: afterNudge() });
+  assert.deepEqual([beside.p.section, beside.p.need, beside.p.seen, beside.p.requests.length], ["needs", null, null, 1], "the question is the user's to answer: no stall, no nudge for the PM");
+  assert.equal(beside.seen[KEY], undefined, "the clock clears while the question is open");
+  assert.equal(one({ cards: [card("0001"), card("0002")], t3: t3("idle"), seen: afterNudge() }).p.need.kind, "stalled", "without the question the same programme still stalls");
+});
+
 test("a programme with neither its PM nor a braid running reads stalled after ten minutes, once, and clears when one runs", () => {
   const first = one();
   assert.equal(first.p.section, "working", "not yet: the clock starts");
@@ -212,7 +235,7 @@ test("a programme with neither its PM nor a braid running reads stalled after te
     const late = one({ t3: t3(pm), seen: afterNudge() });
     assert.equal(late.p.section, "needs", `PM ${pm}`);
     assert.equal(late.p.need.kind, "stalled");
-    assert.equal(late.p.need.text, "Stalled after a nudge: the PM stopped and none of its braids is running");
+    assert.equal(late.p.need.text, "Stalled after a nudge: the PM stopped and none of its braids is working now");
     assert.equal(late.p.need.link, LINK);
     assert.equal(late.p.need.since, afterNudge()[KEY], "the push key keeps its first sighting: pushed once");
   }
@@ -224,6 +247,22 @@ test("a programme with neither its PM nor a braid running reads stalled after te
   assert.equal(unknown.p.need, null, "T3 unread shows nothing");
   assert.equal(unknown.seen[KEY], long[KEY], "and neither starts nor stops the clock");
   assert.equal(one({ ghOk: false, seen: long }).seen[KEY], long[KEY]);
+});
+
+test("a programme held only by its plan leaves Held after Go, and shows held before it (0086/M)", () => {
+  const lines = ["state: held", "hold: 2026-11-22T11:00:00Z wait for the account"];
+  const before = one({ lines }).p;
+  assert.deepEqual([before.section, before.paused, before.resume], ["held", false, null], "before Go: held");
+  assert.match(before.status, /^On hold since \d\d:\d\d: “wait for the account”$/);
+  assert.deepEqual(before.held, { who: "the PM of working-product", since: "2026-11-22T11:00:00.000Z", words: "wait for the account", waitsFor: null, braids: ["0001", "0002"] }, "0142: its card has a hold, so it shows Go");
+  const after = one({ lines, released: () => Date.parse("2026-11-22T11:30:00Z") }).p;
+  assert.equal(after.section, "working", "after Go the plan's older hold no longer reads");
+  assert.doesNotMatch(after.status, /On hold/);
+  assert.equal(after.held, null, "after Go the card has no hold and no Go");
+  const plain = one({ lines: ["state: held", "hold:"], released: () => Date.parse("2026-11-22T11:30:00Z") }).p;
+  assert.equal(plain.section, "working", "state: held with no hold time: Go releases it too");
+  const again = one({ lines, released: () => Date.parse("2026-11-22T10:30:00Z") }).p;
+  assert.equal(again.section, "held", "a plan hold newer than the Go holds again");
 });
 
 test("a PM checker counts only for its own programme: by slug, by braid number, or as the project's only live programme", () => {
@@ -245,19 +284,19 @@ test("a PM checker counts only for its own programme: by slug, by braid number, 
 test("done, stopped and held programmes never stall; an open PM request shows instead of the stall", () => {
   for (const state of ["done", "stopped"]) {
     const { p, seen } = one({ lines: [`state: ${state}`], seen: long });
-    assert.equal(p.section, null, `${state} leaves the panel`);
+    assert.equal(p.section, state === "done" ? "finished" : null, `${state}: done is the Finished group, stopped leaves the panel`);
     assert.equal(p.need, null);
     assert.equal(seen[KEY], undefined);
   }
   const held = one({ lines: ["state: held", "hold: 2026-11-22T11:00:00Z wait for the account"], seen: long }).p;
-  assert.equal(held.section, "working");
+  assert.equal(held.section, "held");
   assert.equal(held.need, null);
   assert.match(held.status, /^On hold since \d\d:\d\d: “wait for the account”$/);
   const plainHeld = one({ lines: ["state: held", "hold:"], seen: long }).p;
-  assert.deepEqual([plainHeld.section, plainHeld.need], ["working", null], "state: held with no words");
+  assert.deepEqual([plainHeld.section, plainHeld.need], ["held", null], "state: held with no words");
   const pause = { braid: "0001", reason: "limit", provider: "Claude", window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: ago(-30), task: null, thread: PM, by: "pm", at: ago(5) };
-  const paused = one({ cards: [card("0001", { pause: {} }), card("0002", { pause: {} })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
-  assert.equal(paused.section, "working", "every open braid paused counts as held");
+  const paused = one({ cards: [card("0001", { pause: { record: {} } }), card("0002", { pause: { record: {} } })], pauses: new Map([["0001", pause], ["0002", { ...pause, braid: "0002" }]]), seen: long }).p;
+  assert.equal(paused.section, "held", "every open braid paused counts as held");
   assert.equal(paused.paused, true);
   assert.equal(paused.need, null);
   const asking = one({ requests: [{ id: "pm/working-product", kind: "question", by: "pm", text: "A or B?", at: ago(2), thread: PM }], seen: long });
@@ -274,9 +313,9 @@ test("an unreadable plan shows its line in the panel and the board still works",
   assert.deepEqual(board.braids, []);
 });
 
-test("a held plan holds its braids: they show paused (held by the PM), not stalled", () => {
+test("a held plan holds its braids: they wait in Queued, held with their programme (0180), not stalled", () => {
   const plans = [planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: I", "goal: G", "state: held", "hold: 2026-11-22T11:00:00Z wait for the account", "rows:", "  - P1 | 0001 | One | running", "  - P2 | 0002 | Two | done"]))];
-  const pauses = programme.heldPauses(plans, new Map());
+  const pauses = withHolds(plans, new Map());
   assert.deepEqual([...pauses.keys()], ["0001"], "a done row isn't held");
   assert.equal(pauses.get("0001").reason, "hold");
   assert.equal(pauses.get("0001").words, "wait for the account");
@@ -284,17 +323,17 @@ test("a held plan holds its braids: they show paused (held by the PM), not stall
   const sig = { now: NOW, requests: new Map(), alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm, plans, pauses };
   const board = model.toBoard("agento", [braid], gh(), t3("idle"), sig);
   const c = board.braids[0];
-  assert.equal(c.lane, "In Progress", "not stalled");
-  assert.equal(c.pause.text, "Held: “wait for the account”");
+  assert.equal(c.lane, "Queued", "not stalled, and not in Held: it has no hold of its own");
+  assert.deepEqual([c.pause, c.heldWith.by, c.heldWith.programme, c.heldWith.words, c.heldWith.stopping], [null, "programme", "ios-beta", "wait for the account", false]);
   assert.equal(c.programme, "ios-beta", "the 🧭 tag");
   assert.equal(board.programmes[0].hold.words, "wait for the account");
   // `state: held` with an empty hold holds the braids too, and the card says so.
   const bare = [planOf("ios-beta", "pm/ios-beta", plan(["programme: ios-beta", "title: I", "goal: G", "state: held", "hold:", "rows:", "  - P1 | 0001 | One | running"]))];
-  const barePauses = programme.heldPauses(bare, new Map(), NOW);
+  const barePauses = withHolds(bare, new Map(), NOW);
   assert.deepEqual([barePauses.get("0001").reason, barePauses.get("0001").words, barePauses.get("0001").at], ["hold", null, NOW.toISOString()]);
   const shown = model.toBoard("agento", [braid], gh(), t3("idle"), { ...sig, plans: bare, pauses: barePauses, alarm: signals.brokeClock({ "0001 stalled": ago(30) }, NOW).alarm });
-  assert.equal(shown.braids[0].lane, "In Progress", "not stalled");
-  assert.notEqual(shown.braids[0].pause, null, "paused");
+  assert.equal(shown.braids[0].lane, "Queued", "not stalled");
+  assert.equal(shown.braids[0].heldWith.programme, "ios-beta", "held");
   assert.equal(shown.programmes[0].status, "On hold: the plan says held");
 });
 
@@ -309,7 +348,7 @@ test("two projects with one slug stay apart: keys, the filter and the pushes", (
   assert.equal(filter.parseProgramme("?programme=nothing/x", ["app/working-product"], ["app"]), null);
   const [a] = message.pushesOf(board("app"));
   const [b] = message.pushesOf(board("api"));
-  assert.deepEqual([a.title, a.priority, a.tags, a.click], ["app working-product: Needs You", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
+  assert.deepEqual([a.title, a.priority, a.tags, a.thread], ["app working-product: Needs You", "high", ["hourglass"], "t3code://threads/env1/" + PM]);
   assert.notEqual(a.sequence, b.sequence);
 });
 
@@ -344,7 +383,107 @@ test("a PM ask next to a coordinator's handover: Needs You, with the review and 
   const c = model.toBoard("agento", [braid], github, t3("idle"), sig).braids[0];
   assert.equal(c.lane, "Waiting", "the PM's ask is the more urgent");
   assert.equal(c.need.text, "The PM asks you to: sign in to the test account", "the question is the card's line (D124)");
-  assert.deepEqual(c.asks.map((n: any) => n.kind), ["review", "action"], "the review stays beside it");
+  assert.deepEqual(c.asks.map((n: any) => n.kind), ["action", "review"], "the review stays beside it, the newer PM ask first");
   assert.equal(c.pmAsk.text, "The PM asks you to: sign in to the test account");
   assert.equal(c.merge?.reason, null, "Merge stays available");
+});
+
+test("an FYI never puts a programme in the needs section; a question beside it does (0149)", () => {
+  const fyi = { id: "pm/working-product", kind: "look", by: "pm", text: "the export is live", at: ago(2), thread: PM };
+  const own = one({ requests: [fyi], seen: long }).p;
+  assert.equal(own.section, "working", "the programme's own FYI");
+  assert.equal(own.need, null);
+  assert.equal(own.asks.length, 1, "still listed");
+  assert.equal(one({ requests: [fyi, { ...fyi, kind: "question", text: "A or B?" }], seen: long }).p.section, "needs", "a question beside it");
+  const stalled = one({ requests: [fyi], seen: afterNudge() }).p;
+  assert.deepEqual([stalled.section, stalled.need?.kind], ["needs", "stalled"], "an FYI alone doesn't hold the programme's stall");
+  assert.equal(one({ requests: [{ ...fyi, kind: "question", text: "A or B?" }], seen: afterNudge() }).p.need.kind, "question");
+  const need = (kind: string): any => ({ kind, text: "x", verb: "asked", age: "1m", since: ago(1), key: null, pr: null, who: null, more: 0 });
+  assert.equal(one({ cards: [card("0001", { asks: [need("look")] }), card("0002")], seen: long }).p.section, "working", "a braid's FYI");
+  assert.equal(one({ cards: [card("0001", { asks: [need("look"), need("question")] }), card("0002")], seen: long }).p.section, "needs", "a braid's FYI and a question");
+});
+
+test("readPlans: a local pm/ branch without a plan falls back to origin's copy; a failing batch read drops no slug (0178)", async () => {
+  const gitio: any = await load("../dist/braids/gitio.js");
+  const root = mkdtempSync(join(scratch, "fallback-"));
+  const git = (...args: string[]) => {
+    const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
+  };
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "t@example.com");
+  git("config", "user.name", "t");
+  writeFileSync(join(root, "README.md"), "x\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "init");
+  // origin/pm/both has the plan; the local pm/both (a different, unrelated commit) has none.
+  git("checkout", "-q", "-b", "pm/both", "main");
+  mkdirSync(join(root, "pm"), { recursive: true });
+  writeFileSync(join(root, "pm/both.md"), plan(["programme: both", "title: B", "goal: G", "state: running"]));
+  git("add", "-A");
+  git("commit", "-q", "-m", "plan");
+  git("update-ref", "refs/remotes/origin/pm/both", "HEAD");
+  git("checkout", "-q", "main");
+  // The local pm/both is a commit beside origin's (not an ancestor of it): it is the chosen ref, has no plan, and origin's copy is the fallback.
+  git("checkout", "-q", "-b", "side", "main");
+  git("commit", "-q", "--allow-empty", "-m", "side");
+  git("checkout", "-q", "main");
+  git("branch", "-q", "-f", "pm/both", "side");
+  git("branch", "-q", "pm/short-pr", "main");
+  rmSync(join(root, "pm"), { recursive: true, force: true });
+  const slugs = (reads: any[]) => reads.map((r: any) => [r.slug, r.branch, r.error === null]);
+  assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], "origin's copy when the local branch has no plan; the plan-less short-pr is no programme");
+  assert.deepEqual(slugs(readPlansSync(root)), [["both", "origin/pm/both", true]], "the same, read synchronously");
+  // The cache holds with a slug left out: no second cat-file.
+  let batches = 0;
+  gitio.delayGit((args: readonly string[]) => {
+    batches += args[0] === "cat-file" ? 1 : 0;
+  });
+  await readPlans(root);
+  gitio.delayGit(undefined);
+  assert.equal(batches, 0, "the second read comes from the cache");
+  // A batch read that fails keeps every slug (with its reason), and isn't cached.
+  git("update-ref", "refs/heads/pm/other", "main");
+  gitio.delayGit((args: readonly string[]) => {
+    if (args[0] === "cat-file") {
+      throw new Error("git is down");
+    }
+  });
+  const failed = await readPlans(root);
+  gitio.delayGit(undefined);
+  assert.deepEqual(failed.map((r: any) => [r.slug, r.error]), [["both", "no pm/both.md on pm/both"], ["other", "no pm/other.md on pm/other"], ["short-pr", "no pm/short-pr.md on pm/short-pr"]], "no slug dropped on a failed read");
+  assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], "the failure wasn't cached");
+
+  // A git that fails without throwing (non-zero exit: its object store is gone) is not "no plan": nothing is dropped, nothing cached.
+  const objects = join(root, ".git", "objects");
+  const away = `${objects}-away`;
+  const breakAt = (nth: number): { restore: () => void } => {
+    let seen = 0;
+    gitio.spyOnGit((args: readonly string[]) => {
+      if (args[0] === "cat-file" && ++seen === nth) {
+        renameSync(objects, away);
+      }
+    });
+    return { restore: () => { gitio.spyOnGit(undefined); if (existsSync(away)) renameSync(away, objects); } };
+  };
+  const names = (reads: any[]) => reads.map((r: any) => r.slug);
+  for (const nth of [1, 2]) {
+    // nth 1: the first batch read fails; 2: the fallback read of `both` on origin fails.
+    // A moved tip, so the cache of the last good read doesn't answer.
+    const tip = spawnSync("git", ["commit-tree", "-m", `tip ${nth}`, "main^{tree}"], { cwd: root, encoding: "utf8" }).stdout.trim();
+    git("update-ref", "refs/heads/pm/other", tip);
+    const asyncBreak = breakAt(nth);
+    let got: any[];
+    try { got = await readPlans(root); } finally { asyncBreak.restore(); }
+    // batch 2 fails only for `both` (the one with a fallback ref); the plan-less others were settled by batch 1.
+    const kept = nth === 1 ? ["both", "other", "short-pr"] : ["both"];
+    assert.deepEqual(names(got), kept, `async, batch ${nth} fails: no programme dropped`);
+    assert.equal(got[0].error, "no pm/both.md on pm/both", `async, batch ${nth}: both keeps its reason`);
+    const syncBreak = breakAt(nth);
+    let gotSync: any[];
+    try { gotSync = readPlansSync(root); } finally { syncBreak.restore(); }
+    assert.deepEqual(names(gotSync), kept, `sync, batch ${nth} fails: no programme dropped`);
+    assert.equal(gotSync[0].error, "no pm/both.md on pm/both", `sync, batch ${nth}: both keeps its reason`);
+    assert.deepEqual(slugs(await readPlans(root)), [["both", "origin/pm/both", true]], `batch ${nth}: the failed read wasn't cached`);
+  }
 });

@@ -1,0 +1,148 @@
+{
+ "runs": 5,
+ "order": [
+  {
+   "command": "status",
+   "round": 0,
+   "order": [
+    "B-warm",
+    "A2",
+    "B-fresh",
+    "A"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "order": [
+    "B-fresh",
+    "A2",
+    "A",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "order": [
+    "B-warm",
+    "B-fresh",
+    "A",
+    "A2"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "order": [
+    "A",
+    "A2",
+    "B-fresh",
+    "B-warm"
+   ]
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "order": [
+    "A",
+    "B-fresh",
+    "B-warm",
+    "A2"
+   ]
+  }
+ ],
+ "readiness": [
+  {
+   "command": "status",
+   "round": 0,
+   "cpuPercent": 48
+  },
+  {
+   "command": "status",
+   "round": 1,
+   "cpuPercent": 36
+  },
+  {
+   "command": "status",
+   "round": 2,
+   "cpuPercent": 44
+  },
+  {
+   "command": "status",
+   "round": 3,
+   "cpuPercent": 32
+  },
+  {
+   "command": "status",
+   "round": 4,
+   "cpuPercent": 47
+  }
+ ],
+ "commands": {
+  "status": {
+   "counts": {
+    "A": {
+     "git": 24,
+     "gh": 1
+    },
+    "A2": {
+     "git": 24,
+     "gh": 1
+    },
+    "B-fresh": {
+     "git": 24,
+     "gh": 2
+    },
+    "B-warm": {
+     "git": 24,
+     "gh": 0
+    }
+   },
+   "times": {
+    "A": [
+     14763,
+     23378,
+     16752,
+     16240,
+     15054
+    ],
+    "A2": [
+     24028,
+     16313,
+     17661,
+     17067,
+     15889
+    ],
+    "B-fresh": [
+     11733,
+     11639,
+     10500,
+     8577,
+     10213
+    ],
+    "B-warm": [
+     20890,
+     7149,
+     6832,
+     5593,
+     9425
+    ]
+   },
+   "codes": {
+    "A": [
+     0
+    ],
+    "A2": [
+     0
+    ],
+    "B-fresh": [
+     0
+    ],
+    "B-warm": [
+     0
+    ]
+   }
+  }
+ }
+}

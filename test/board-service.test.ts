@@ -1,6 +1,7 @@
 // `braid board service` (0067/B, D95): the Task Scheduler definition, the schtasks calls (a fake runner: no real task
 // is ever registered here), status, the Windows-only message, the service log and the stop with the console.
 // Every test runs in a scratch home.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -365,4 +366,15 @@ test("braid board --service writes its log, needs --port, and exits when its sta
   noPort.stderr.on("data", (d: Buffer) => (err += d.toString()));
   assert.equal(await new Promise((done) => noPort.on("exit", done)), 1);
   assert.match(err, /--service needs --port <n>/);
+});
+
+test("the service log is made owner-only before anything is written, and says so when it can't be", () => {
+  const logHome = join(scratch, "log-acl");
+  const protectedFiles: string[] = [];
+  svc.serviceLog(8765, "0.2.0", logHome, new Date("2026-11-23T03:00:00Z"), (file: string) => void protectedFiles.push(`${file} ${readFileSync(file, "utf8").length}`))();
+  assert.deepEqual(protectedFiles, [`${join(logHome, "board-8765.log")} 0`]);
+  svc.serviceLog(8765, "0.2.0", logHome, new Date("2026-11-23T03:00:00Z"), () => {
+    throw new Error("icacls refused");
+  })();
+  assert.match(readFileSync(join(logHome, "board-8765.log"), "utf8"), /braid board: this log isn't owner-only: icacls refused\n/);
 });

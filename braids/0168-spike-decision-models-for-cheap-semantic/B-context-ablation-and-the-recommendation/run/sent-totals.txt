@@ -1,0 +1,15 @@
+Sent manifests of 0168/B: every external call, per pass (the per-call lists are in each sent-manifest.json; no text, only case, level, context parts and redaction counts).
+
+pass | provider | model | calls | failed | billed input tokens | fee USD (price list) | contexts sha256
+smoke-1-failed | gemini-decisions | gemini-decision-2 | 1 | 1 | 0 | 0 | c90a9ade1f48caa0
+smoke | gemini-decisions | gemini-decision-2 | 1 | 0 | 667 | 0.0001 | c90a9ade1f48caa0
+P1 | gemini-decisions | gemini-decision-2 | 732 | 0 | 1996557 | 0.1997 | c90a9ade1f48caa0
+P2 | gemini-decisions | gemini-decision-2 | 732 | 0 | 1996557 | 0.1997 | c90a9ade1f48caa0
+P3 | gemini-decisions | gemini-decision-2 | 732 | 0 | 1996557 | 0.1997 | c90a9ade1f48caa0
+ufck-probe | gemini-decisions | gemini-decision-2 | 6 | 0 | 12440 | 0.0012 | c3353c836ddf27cf
+total | gemini-decisions only | gemini-decision-2 | 2204 | 1 | 6002778 | 0.6003 |
+
+smoke-1-failed: one call refused with HTTP 400; its entry was reconstructed after the review (run/reconstruct-smoke1.mjs, "reconstructed": true): the runner of that time did not record failed calls. NOTE.md there has the account written at the time.
+ufck-probe: the 6 contexts of O:q-ufck with "id-token: <secret>" put back to "id-token: write" (run/ufck-probe.mjs rebuilds them; the manifest's sha256 is of the file as first written with CRLF line endings, the rebuilt file has LF and the same six records). Its redaction counts are those of the original contexts.
+Fee ledger (run/fees.json): {"usd":0.6002778000000001,"calls":2203,"tokensIn":6002778}
+Redactions in what the smoke call and P1 to P3 sent: assignment 60, long-token 3966, win-path 123

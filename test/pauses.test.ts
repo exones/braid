@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const fixtures = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 const { setPause, clearPause, loadPauses, pausesFile, readPausesFile } = await load("../dist/braids/pauses.js");
-const { pauseCommand, resumeCommand } = await load("../dist/commands/pauses.js");
+const { pauseCommand, resumeHoldCommand } = await load("../dist/commands/pauses.js");
 const pause = await load("../dist/board/pause.js");
 const model = await load("../dist/board/model.js");
 const marks = await load("../dist/board/marks.js");
@@ -84,7 +85,7 @@ test("the store records, keeps the same pause unchanged, replaces another and cl
   assert.equal(readFileSync(join(root, ".braid", ".gitignore"), "utf8"), "*\n");
 });
 
-test("a damaged pauses file reads as no pauses with a note; bad records are left out; a pause rewrites it", () => {
+test("a damaged pauses file reads as no pauses with a note; bad records are left out; no pause overwrites it", () => {
   const root = project();
   const file = pausesFile(root);
   mkdirSync(dirname(file), { recursive: true });
@@ -99,19 +100,20 @@ test("a damaged pauses file reads as no pauses with a note; bad records are left
   assert.deepEqual(partly.pauses.map((p: { braid: string }) => p.braid), ["0061"]);
   assert.match(partly.note, /1 record not readable, left out/);
   writeFileSync(file, "garbage");
-  assert.equal(setPause(root, record()), "recorded");
-  assert.deepEqual(loadPauses(root), { pauses: [record()], note: null });
+  // 0086/F: writing over it would release every hold it held.
+  assert.throws(() => setPause(root, record()), /hold file is unreadable, so nothing changed/);
+  assert.equal(readFileSync(file, "utf8"), "garbage");
 });
 
 test("braid pause takes the window, usage and resume time from braid limits, and is idempotent", () => {
   const root = project();
   const out = pauseCommand(root, ["61", "--provider", "claude_session_over", "--thread", THREAD, "--task", "9c1e42"], opts);
-  assert.match(out, /^0061 paused: Paused: claude_session_over Session 98%, resumes /);
-  assert.match(out, /by coordinator 3194eef8 at .*, task 9c1e42/);
+  assert.match(out, /^0061 paused: Paused: claude_session_over Session 2% left, resumes /);
+  assert.match(out, /by coordinator 3194eef8-be42-44a2-a629-d671c5689e4d at .*, task 9c1e42/, "the whole thread id (0162/B)");
   const [p] = loadPauses(root).pauses;
   assert.deepEqual({ ...p }, record());
   assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--task", "9c1e42"], opts), /^0061 already paused, unchanged/);
-  assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--window", "seven_day"], opts), /^0061 pause updated: Paused: claude_session_over Weekly 29%/);
+  assert.match(pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--window", "seven_day"], opts), /^0061 pause updated: Paused: claude_session_over Weekly 71% left/);
   const weekly = loadPauses(root).pauses[0];
   assert.equal(weekly.resumeAt, "2026-11-26T06:05:00.000Z", "the picked window's reset plus the 5 min buffer");
   assert.equal(weekly.task, null);
@@ -137,14 +139,14 @@ test("braid pause is refused when the verdict isn't pause, unless --until is giv
   assert.throws(() => pauseCommand(root, ["0061", "--provider", "claude_session_over", "--thread", THREAD, "--window", "nope"], opts), /has no window nope/);
 });
 
-test("braid resume prints what it cleared and names the task to delete; a second resume changes nothing", () => {
+test("braid resume prints what it cleared and names the task to delete; a second resume changes nothing", async () => {
   const root = project();
   setPause(root, record());
-  const out = resumeCommand(root, ["0061"], opts);
-  assert.match(out, /^0061 resumed: cleared Paused: claude_session_over Session 98%, resumes /);
+  const out = await resumeHoldCommand(root, ["0061"], opts);
+  assert.match(out, /^0061 resumed: cleared Paused: claude_session_over Session 2% left, resumes /);
   assert.match(out, /delete it \(delete_scheduled_task\)/);
-  assert.equal(resumeCommand(root, ["0061"], opts), "0061 was not paused; nothing changed\n");
-  assert.throws(() => resumeCommand(root, [], opts), /usage: braid resume/);
+  assert.equal(await resumeHoldCommand(root, ["0061"], opts), "0061 was not paused; nothing changed\n");
+  await assert.rejects(resumeHoldCommand(root, [], opts), /usage: braid resume/);
 });
 
 test("the phase: paused until 15 min past resumeAt, then due, then over at 25 min; texts follow it", () => {
@@ -158,14 +160,14 @@ test("the phase: paused until 15 min past resumeAt, then due, then over at 25 mi
   const now = new Date(Date.parse(p.resumeAt) - 30 * 60_000);
   const paused = pause.pauseView({ ...p, at: new Date(now.getTime() - 18 * 60_000).toISOString() }, now);
   assert.equal(paused.state, "paused");
-  assert.equal(paused.text, `Paused: claude_session_over Session 98%, resumes ${hhmm(p.resumeAt)}`);
+  assert.equal(paused.text, `Paused: claude_session_over Session 2% left, resumes ${hhmm(p.resumeAt)}`);
   assert.equal(paused.note, "paused by the coordinator 18 min ago");
   const due = pause.pauseView(p, at(20));
   assert.equal(due.state, "due");
-  assert.equal(due.text, `Paused: claude_session_over Session 98%; resume was due at ${hhmm(p.resumeAt)}`);
+  assert.equal(due.text, `Paused: claude_session_over Session 2% left; resume was due at ${hhmm(p.resumeAt)}`);
   assert.equal(due.note, `reads Stalled at ${hhmm(pause.stalledSince(p))} unless it resumes`);
   assert.equal(pause.laneNote(due), "paused, resume was due");
-  assert.match(pause.statusLine(due, at(20)), /\(by coordinator 3194eef8, task 9c1e42\); reads Stalled at /);
+  assert.match(pause.statusLine(due, at(20)), /\(by coordinator 3194eef8-be42-44a2-a629-d671c5689e4d, task 9c1e42\); reads Stalled at /);
   const box = pause.pauseBox(paused, now);
   assert.match(box.head, /^Paused · since /);
   assert.match(box.text, /Resumes .*, with the 5 min buffer\.$/);
@@ -183,19 +185,19 @@ const LONG_AGO = "2026-11-21T10:00:00.000Z";
 const signals = (now: Date, pauses: Map<string, unknown> | undefined) => ({ now, requests: new Map(), alarm: (_id: string, _r: string, holds: boolean | null) => (holds === true ? LONG_AGO : null), pauses });
 const card = (now: Date, p = record({ braid: "0026" })) => model.toBoard("t", braids, gh, t3, signals(now, new Map([["0026", p]]))).braids[0];
 
-test("a paused braid isn't stalled: it stays Working with its pause until 25 min past its resume, then is stalled naming the pause", () => {
+test("a paused braid isn't stalled: it is Held with its pause until 25 min past its resume, then is stalled naming the pause", () => {
   const p = record({ braid: "0026" });
   const at = (min: number) => new Date(Date.parse(p.resumeAt) + min * 60_000);
   const none = model.toBoard("t", braids, gh, t3, signals(at(0), undefined)).braids[0];
   assert.equal(none.lane, "Waiting", "without a pause the same braid is stalled");
   assert.equal(none.pause, null);
   const paused = card(at(-30));
-  assert.equal(paused.lane, "In Progress");
+  assert.equal(paused.lane, "Held");
   assert.equal(paused.reason, null);
   assert.equal(paused.pause.state, "paused");
   assert.equal(paused.strands[0].pause.state, "paused");
   const due = card(at(20));
-  assert.equal(due.lane, "In Progress", "still not stalled while the resume is only overdue");
+  assert.equal(due.lane, "Held", "still not stalled while the resume is only overdue");
   assert.equal(due.pause.state, "due");
   const over = card(at(30));
   assert.equal(over.lane, "Waiting");

@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-wait-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -41,9 +43,7 @@ function world(braidsOnlyTip = false, merged = false) {
   };
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", join(base, "remote.git"));
+  configureRepo(root, { user: ["t", "t@example.com"], origin: join(base, "remote.git") });
   put("BRAID.md", `---\nmain: main\nci: [${NAMES.join(", ")}]\n---\n`);
   put("braids/0001-alpha/brief.md", brief("0001"));
   git(root, "add", "-A");
@@ -259,18 +259,21 @@ test("the braid in this checkout wins over another braid with the same number; e
 
 test("refuses a strand id, a bad timeout and an unknown braid", async () => {
   const w = world();
-  await assert.rejects(waitCommand(w.root, ["0001/A"], w.opts), /usage: braid wait <number>/);
+  await assert.rejects(waitCommand(w.root, ["0001/A"], w.opts), /usage: braid ci <number>/);
   await assert.rejects(waitCommand(w.root, ["1", "--timeout", "0"], w.opts), /--timeout needs a number of minutes above 0/);
   await assert.rejects(waitCommand(w.root, ["1", "--timeout", "soon"], w.opts), /--timeout needs a number of minutes above 0/);
   await assert.rejects(waitCommand(w.root, ["9"], w.opts), /no braid 0009/);
 });
 
-test("the CLI exits 2 on an error, so 1 always means a failed check", () => {
+test("the CLI exits 2 on an error, so 1 always means a failed check; braid wait without --for or --until is still the CI wait and names braid ci (0162/B)", () => {
   const w = world();
   const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
-  const r = spawnSync(process.execPath, [cli, "wait", "0001/A"], { cwd: w.root, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [cli, "ci", "0001/A"], { cwd: w.root, encoding: "utf8" });
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /^error: usage: braid wait <number>/);
+  assert.match(r.stderr, /^error: usage: braid ci <number>/);
+  const old = spawnSync(process.execPath, [cli, "wait", "0001/A"], { cwd: w.root, encoding: "utf8" });
+  assert.equal(old.status, 2);
+  assert.match(old.stderr, /^note: the CI wait is now braid ci 0001\/A; braid wait 0001\/A --for pm\|<braid> \| --until <time> is the mid-way wait\nerror: usage: braid ci <number>/);
 });
 
 test("a short call before any run appeared is still running (3), not no answer (2)", async () => {

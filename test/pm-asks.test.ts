@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -87,9 +88,11 @@ test("the store keys by item and asker: all stay open, each asker's closed on it
 });
 
 test("the board shows a PM request and the coordinator's on the same braid, both", () => {
-  const both = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)], [ask("0001", "decision", 4)]));
+  const both = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 4)], [ask("0001", "decision", 9)]));
   assert.equal(both.lane, "Waiting");
-  assert.equal(both.need.text, "a question text", "the coordinator's request is still the need");
+  assert.equal(both.need.text, "a question text", "the newer request, here the coordinator's, is the need");
+  const pmNewer = model.toCard(braidOf(false), gh(), t3(), sig([req("0001", "question", 9)], [ask("0001", "decision", 4)]));
+  assert.equal(pmNewer.need.text, "The PM asks you: a decision text", "the newest wins whoever asked");
   assert.equal(both.pmAsk.text, "The PM asks you: a decision text");
   assert.equal(both.pmAsk.by, "pm");
   const only = model.toCard(braidOf(false), gh(), t3(), sig([], [ask("0001", "decision", 4)]));
@@ -133,7 +136,7 @@ test("a PM request is pushed under its braid at high priority with the compass t
   assert.ok(coordinator !== undefined && pm !== undefined);
   assert.equal(pm.priority, "high");
   assert.deepEqual(pm.tags, ["compass"]);
-  assert.equal(pm.click, `t3code://threads/env1/${PM}`);
+  assert.equal(pm.thread, `t3code://threads/env1/${PM}`);
   assert.notEqual(pm.sequence, coordinator.sequence);
   assert.notEqual(pm.key, coordinator.key);
   // Only the PM's request: one push, not two.
@@ -178,7 +181,7 @@ state: running
   assert.equal(pushes[0].title, "agento working-product: the PM asks");
   assert.equal(pushes[0].priority, "high");
   assert.deepEqual(pushes[0].tags, ["compass"]);
-  assert.equal(pushes[0].click, `t3code://threads/env1/${PM}`);
+  assert.equal(pushes[0].thread, `t3code://threads/env1/${PM}`);
   // A second programme request leaves the first open; with it answered, the action reads "to:".
   const first = loadRequests(root)[0].code;
   askCommand(root, ["--context", "Why.", "pm/working-product", "protect main", "--kind", "action", "--thread", PM], opts);

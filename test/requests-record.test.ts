@@ -1,5 +1,6 @@
 // The request record on `braid-requests`: one file per request with a code and events that only grow,
 // written like the inbox (no checkout, pushed at once, a refused push redone, offline kept local).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -7,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-record-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -38,8 +40,7 @@ function world(n = 2): { origin: string; clones: string[] } {
   const clones = Array.from({ length: n }, (_, i) => {
     const dir = join(base, `c${i}`);
     git(base, "clone", "-q", origin, `c${i}`);
-    git(dir, "config", "user.email", `c${i}@example.com`);
-    git(dir, "config", "user.name", `c${i}`);
+    configureRepo(dir, { user: [`c${i}`, `c${i}@example.com`] });
     return dir;
   });
   return { origin, clones };
@@ -173,14 +174,14 @@ for (let i = 0; i < 3; i++) openRequest(root, { id: prefix + i, kind: "question"
   assert.equal(onOrigin(origin).length, 6);
 });
 
-test("offline, a request opens on the local branch and the next write pushes it; an offline change to a request the remote also changed keeps both events", () => {
+test("offline, a request opens on the local branch and the next braid write pushes it; an offline change to a request the remote also changed keeps both events", () => {
   const { origin, clones } = world(2);
   const [a, b] = clones as [string, string];
   const shared = R.openRequest(a, q("0001", { to: "pm", pm: "pm-thread-1234" })).code;
   git(b, "fetch", "-q", "origin", "+refs/heads/braid-requests:refs/remotes/origin/braid-requests");
   git(a, "remote", "set-url", "origin", join(scratch, "nowhere.git"));
   const offline = R.openRequest(a, q("0002"));
-  assert.match(offline.warning, /the request is on the local braid-requests branch and the next write pushes it/);
+  assert.match(offline.warning, /the request is committed to the local braid-requests branch only, and the next braid write pushes it/);
   assert.ok(R.loadRequests(a).some((r: any) => r.code === offline.code), "listed from the local branch");
   assert.ok(!onOrigin(origin).includes(`requests/${offline.code}.json`));
   // Offline, a answers the shared request; meanwhile b forwards it, online.
@@ -247,10 +248,10 @@ async function processes(fn: () => unknown): Promise<string[]> {
   return seen;
 }
 
-// If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it).
-const ONE_WRITE = ["fetch", "for-each-ref", "ls-tree", "cat-file", "var", "var", "config", "fast-import", "push", "update-ref"];
+// If this list grows, every writer holds the record's lock longer (0077/H; 17 processes before it; 0152/F: one `git var -l` for the identity and the encoding, one fetch).
+const ONE_WRITE = ["fetch", "for-each-ref", "ls-tree", "cat-file", "var", "fast-import", "push", "update-ref"];
 
-test("one write to the record starts ten git processes, with either driver", async () => {
+test("one write to the record starts eight git processes, with either driver", async () => {
   const root = world(1).clones[0] as string;
   R.openRequest(root, q("0001")); // the first write also finds the main checkout and has no branch yet
   assert.deepEqual(await processes(() => R.openRequest(root, q("0001", { at: "2026-11-23T11:00:00.000Z" }))), ONE_WRITE);

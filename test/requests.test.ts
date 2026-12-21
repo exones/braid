@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, utimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo } from "./support/git-setup.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "braid-requests-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
@@ -65,9 +67,7 @@ function world() {
   };
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", remote);
+  configureRepo(root, { user: ["t", "t@example.com"], origin: remote });
   put("BRAID.md", "---\nmain: main\nci: [verify]\n---\n");
   put("braids/0001-alpha/brief.md", brief("0001", "In Progress"));
   put("braids/0001-alpha/A-first/brief.md", brief("0001/A", "To Do"));
@@ -214,7 +214,10 @@ test("a review request is void after a merge, a close or a moved head", async ()
     assert.match((await requestsCommand(w.root, [], { gh: w.gh, now: w.clock })) as string, /^[a-z]+-[a-z]+-[a-z0-9]{4}  0001\/A  review  0m  blocks 0001\/A · merge {2}review PR #5/);
     change(w.pr);
     // A read closes nothing: the request stays open, marked, for the board's tick to record.
-    assert.match((await requestsCommand(w.root, [], { gh: w.gh, now: w.clock })) as string, /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001\/A {2}review {2}0m {2}(blocks [^·]+ · )?merge {2}condition holds: the board (wakes the asker|withdraws it) {2}review PR #5/);
+    // A merged PR makes the item Done, so nothing waits on the request any more. The list shares a GitHub read for a few seconds: read afresh.
+    resetGithubMemory();
+    const blocks = w.pr.state === "MERGED" ? "" : "blocks 0001\\/A · ";
+    assert.match((await requestsCommand(w.root, [], { gh: w.gh, now: w.clock })) as string, new RegExp(`^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001\\/A {2}review {2}0m {2}${blocks}merge {2}condition holds: the board (wakes the asker|withdraws it) {2}review PR #5`));
     assert.equal(loadRequests(w.root).length, 1, "still open");
     assert.equal(loadRecord(w.root).requests[0]?.events.length, 1, "no ending recorded");
     const ends = holding(loadRequests(w.root), () => ({ state: w.pr.state, headRefOid: w.pr.head }));
@@ -231,8 +234,10 @@ test("a review request stays when GitHub can't be read; a question never self-cl
   const out = (await requestsCommand(w.root, [], { gh: down, now: w.clock })) as string;
   assert.match(out, /0001\/A  review/);
   assert.match(out, /0001  decision/);
+  // Read afresh: the failed read is otherwise shared for a few seconds. The merge makes 0001/A Done, so the question blocks nothing.
+  resetGithubMemory();
   const lines = ((await requestsCommand(w.root, [], { gh: w.gh, now: w.clock })) as string).trim().split("\n");
-  assert.match(lines.find((l) => l.includes(" 0001  decision")) ?? "", /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001 {2}decision {2}0m {2}(blocks [^·]+ · )?decide {2}Decide\?$/, "a question never self-closes on a PR");
+  assert.match(lines.find((l) => l.includes(" 0001  decision")) ?? "", /^[a-z]+-[a-z]+-[a-z0-9]{4} {2}0001 {2}decision {2}0m {2}decide {2}Decide\?$/, "a question never self-closes on a PR");
   assert.match(lines.find((l) => l.includes(" 0001/A  review")) ?? "", /review .*condition holds/, "the merged review stays open for the board");
 });
 
@@ -366,8 +371,12 @@ test("the board's asynchronous wait outlasts a moving lock queue too", async () 
       rmSync(lock);
     }
   }, 250);
+  const began = Date.now();
   try {
     assert.equal(await lockedAsync(file, async () => holder, "q", undefined, 2_000), 12);
+    // It outwaited the 2 s wait; the upper bound only makes a pass that hung visible, far above what load adds.
+    const took = Date.now() - began;
+    assert.ok(took >= 2_000 && took < 120_000, `took ${took} ms`);
   } finally {
     clearInterval(timer);
   }

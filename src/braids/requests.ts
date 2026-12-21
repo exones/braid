@@ -2,10 +2,13 @@
 // `requests/<code>.json`, on the branch `braid-requests`, written by braid commands and the running board (its wake,
 // reminders and `answer` action) through the shared data branch code (src/braids/gitbranch.ts). Its fields are fixed when it opens; every later change is an
 // event appended to `events`, and its state is read from them. Nothing is ever deleted.
+import { finished, statusWord } from "./brief.js";
 import { randomBytes } from "node:crypto";
 import { FYI, kindWord } from "../board/question-list.js";
-import { catBatch, catBatchSync } from "./gitio.js";
-import { currentFiles, currentFilesAsync, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { catBatch } from "./gitio.js";
+import { compareIds } from "./letters.js";
+import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
+import { mergeHoldFile } from "./holdrecord.js";
 import { mergeLifecycle } from "./lifecycle.js";
 import { handleOf, pickWords, WORDS } from "./words.js";
 
@@ -60,6 +63,8 @@ export const REQUESTS_BRANCH = "braid-requests";
 const FOLDER = "requests";
 /** The items' lifecycle files on the same branch (src/braids/lifecycle.ts). */
 export const LIFECYCLE_FOLDER = "lifecycle";
+/** The folder of the hold records beside the requests (0162/C, src/braids/holdrecord.ts). */
+export const HOLDS_FOLDER = "holds";
 /** `q-` and four lowercase letters or digits; a new one has a letter (`newCode`), an older one may not. */
 export const CODE = /^q-[a-z0-9]{4,}$/;
 
@@ -96,13 +101,25 @@ export interface Request {
   readonly forwarded?: string;
   /** The PM's note with the forward. */
   readonly note?: string;
-  /** When it is done: `answered` (the default), `pr:<n>` merged, `braid:<number>` merged into main, `time:<iso>`. */
+  /** When it is done: `answered` (the default), `pr:<n>` merged, `braid:<number>` merged into main, `time:<iso>`, or `t3:<thread>[/<request>]` (T3 no longer shows the approval or question; the board closes it, 0086/K). */
   readonly doneWhen: string;
   /** The estimate (ISO): the newest `eta` event's, else the field; null until set. */
   readonly eta: string | null;
   readonly state: State;
   readonly events: readonly RequestEvent[];
+  /** A queued record (`braid queue`, 0145): the braid waits on purpose for `for` (the PM's go), until `until` (ISO) or open-ended. Stored with `to: self`, so an older braid reads it as a timed wait: no user need, no reminder. */
+  readonly queue?: Queue;
 }
+
+/** What a queued braid waits for: the PM's go (0135 adds more), and until when. */
+export interface Queue {
+  readonly for: "pm";
+  /** ISO; null: no until time. */
+  readonly until: string | null;
+}
+
+/** The "done when" of a queued record without an until time: no condition an older reader knows, so it stays open until lifted. */
+export const QUEUE_OPEN = "queued";
 
 /** What a caller gives to open a request; the rest comes from the record. */
 export type NewRequest = Omit<Request, "code" | "words" | "forwarded" | "note" | "doneWhen" | "eta" | "state" | "events"> & { readonly doneWhen?: string };
@@ -135,6 +152,7 @@ interface RecordFile {
   readonly head?: string;
   readonly eta: string | null;
   readonly events: readonly RequestEvent[];
+  readonly queue?: Queue;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -159,6 +177,7 @@ function toFile(r: Request): RecordFile {
     ...(r.head === undefined ? {} : { head: r.head }),
     eta: r.eta,
     events: r.events,
+    ...(r.queue === undefined ? {} : { queue: r.queue }),
   };
 }
 
@@ -220,7 +239,17 @@ export function parseRecord(file: string, text: string): Request | RecordProblem
     eta: list.findLast((e) => e.event === "eta")?.text ?? (typeof v["eta"] === "string" ? v["eta"] : null),
     state: final === undefined ? "open" : (FINAL[final.event] ?? "open"),
     events: list,
+    ...queueOf(v["queue"], to),
   };
+}
+
+/** A record's queue, read leniently: only on a record to `self`, for the PM, with an until time or none. */
+function queueOf(v: unknown, to: string | undefined): { readonly queue?: Queue } {
+  if (to !== SELF || !isObj(v) || v["for"] !== "pm") {
+    return {};
+  }
+  const until = typeof v["until"] === "string" && !Number.isNaN(Date.parse(v["until"])) ? v["until"] : null;
+  return { queue: { for: "pm", until } };
 }
 
 export const isRecordProblem = (r: Request | RecordProblem): r is RecordProblem => "message" in r;
@@ -247,14 +276,14 @@ export function mergeRecord(path: string, ours: string, theirs: string): string 
   return serialise({ ...b, events });
 }
 
-/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), with one lock, fetch and replay. */
+/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts) and the holds (src/braids/holdrecord.ts), with one lock, fetch and replay. */
 export const REQUESTS: BranchSpec = {
   branch: REQUESTS_BRANCH,
-  folders: [FOLDER, LIFECYCLE_FOLDER],
+  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER],
   lock: "requests",
   what: "the requests record",
   noun: "request",
-  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : mergeRecord(path, ours, theirs)),
+  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : mergeRecord(path, ours, theirs)),
 };
 
 /** A request's file on the record branch (the branch also holds `lifecycle/`). */
@@ -274,8 +303,14 @@ export const isWait = (r: Pick<Request, "to">): boolean => r.to !== undefined &&
 /** A timed wait (`braid ask <id> "<why>" --to self --done-when time:<iso>`): the asker waits on purpose until a time. */
 export const isTimedWait = (r: Pick<Request, "to">): boolean => r.to === SELF;
 
-/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait, a review a review. A question replaces nothing. */
-const replaces = (r: Request, next: Pick<Request, "to" | "kind">): boolean => (isWait(next) && r.to === next.to) || (next.kind === "review" && r.kind === "review");
+/** A queued record (`braid queue`, 0145): the braid waits on purpose for its PM's go. An older braid reads it as a timed wait. */
+export const isQueued = (r: Pick<Request, "to"> & { readonly queue?: Queue | undefined }): r is Pick<Request, "to"> & { readonly queue: Queue } => r.to === SELF && r.queue !== undefined;
+
+/** Whether a new request replaces an open one of its asker on its item: a wait a wait to the same braid, a timed wait a timed wait of the same thread (another thread's stays; a queued record replaces any), a review a review. A question replaces nothing. */
+const replaces = (r: Request, next: Pick<Request, "to" | "kind" | "thread">): boolean => (isWait(next) && r.to === next.to && (!isTimedWait(r) || r.thread === next.thread)) || (next.kind === "review" && r.kind === "review");
+
+/** A queued record replaces its asker's open queued records and timed waits on any item of the braid (0145). */
+const queueReplaces = (r: Request, next: NewRequest): boolean => isQueued(next) && isTimedWait(r) && askerOf(r) === askerOf(next) && r.id.slice(0, 4) === next.id.slice(0, 4);
 
 /** Every request and the files that can't be read, from texts by path. */
 function parseAll(texts: ReadonlyMap<string, string>): { requests: Request[]; problems: RecordProblem[] } {
@@ -326,8 +361,10 @@ export function loadRecord(root: string): { requests: Request[]; problems: Recor
   if (cached !== undefined && cached.key === key) {
     return cached.record;
   }
-  const files = [...currentFiles(root, REQUESTS, at)].filter(([path]) => isRequestPath(path));
-  const texts = catBatchSync(root, files.map(([, blob]) => blob));
+  const all = [...currentFiles(root, REQUESTS, at)];
+  const files = all.filter(([path]) => isRequestPath(path));
+  // The lifecycle files of the same branch are read next by `loadLifecycle` in most commands: one process for both.
+  const texts = readBlobs(root, files.map(([, blob]) => blob), all.filter(([path]) => !isRequestPath(path)).map(([, blob]) => blob));
   const record = parseAll(new Map(files.flatMap(([path], i) => (texts[i] === null || texts[i] === undefined ? [] : [[path, texts[i]] as const]))));
   records.set(root, { key, record });
   return record;
@@ -396,7 +433,7 @@ export function openRequest(root: string, request: NewRequest): { readonly code:
     const by = askerOf(request);
     const files = new Map<string, string>();
     const handle = handleOf({ code, ...(words === undefined ? {} : { words }) });
-    const old = all.filter((r) => r.state === "open" && same(r, request.id, by) && replaces(r, request));
+    const old = all.filter((r) => r.state === "open" && ((same(r, request.id, by) && replaces(r, request)) || queueReplaces(r, request)));
     replaced = old.map(handleOf);
     for (const r of old) {
       files.set(pathOf(r.code), serialise(withEvent(r, { event: "withdrawn", at: request.at, by, text: `replaced by ${handle}` })));
@@ -406,6 +443,50 @@ export function openRequest(root: string, request: NewRequest): { readonly code:
   });
   return { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), replaced, warning: result.warning };
 }
+
+/**
+ * `openRequest` for the board, opening only when no open request has the same "done when" (0086/K: a T3 approval or question
+ * is one request however many refreshes or board restarts see it). Checked inside the write, against the branch as it is then.
+ * Null: one is open already; nothing written.
+ */
+export async function openUniqueAsync(root: string, request: NewRequest & { readonly doneWhen: string }): Promise<{ readonly code: string; readonly handle: string; readonly warning: string | null } | null> {
+  let code = "";
+  let words: string | undefined;
+  let dup = false;
+  const result = await writeRecordAsync(root, (view) => {
+    const all = viewAll(view).requests;
+    dup = all.some((r) => r.state === "open" && r.doneWhen === request.doneWhen);
+    if (dup) {
+      return { files: new Map(), message: "" };
+    }
+    code = newCode((c) => view.has(pathOf(c)));
+    const open = takenWords(all);
+    words = pickWords(code, (w) => open.has(w));
+    return { files: new Map([[pathOf(code), serialise(newRecord({ ...request, code, ...(words === undefined ? {} : { words }) }))]]), message: `docs(requests): ${request.id} ${request.kind} ${code}` };
+  });
+  return dup ? null : { code, handle: handleOf({ code, ...(words === undefined ? {} : { words }) }), warning: result.warning };
+}
+
+/** A T3 "done when" (0086/K): `t3:<thread>` (the thread's pending approvals) or `t3:<thread>/<request id>` (one pending question). */
+export const T3_DONE = "t3:";
+
+/** The thread and, for a question, the request id of a T3 "done when"; null for any other. */
+export function t3DoneOf(doneWhen: string | undefined): { readonly thread: string; readonly request: string | null } | null {
+  if (typeof doneWhen !== "string" || !doneWhen.startsWith(T3_DONE)) {
+    return null;
+  }
+  const rest = doneWhen.slice(T3_DONE.length);
+  // A thread id has no slash (a UUID, or T3's percent-encoded delegated-task id); a request id may.
+  const slash = rest.indexOf("/");
+  const thread = slash < 0 ? rest : rest.slice(0, slash);
+  return thread === "" ? null : { thread, request: slash < 0 ? null : rest.slice(slash + 1) || null };
+}
+
+/** The "done when" of a thread's approvals, or of one of its questions. */
+export const t3Done = (thread: string, request?: string): string => `${T3_DONE}${thread}${request === undefined ? "" : `/${request}`}`;
+
+/** Whether a request is a T3 approval or question (0086/K): approved or answered in T3, never in braid. */
+export const isT3Request = (r: { readonly doneWhen?: string | undefined }): boolean => t3DoneOf(r.doneWhen) !== null;
 
 /** How a request ends: its final state, who ended it, and why or the answer. */
 export interface Ending {
@@ -479,6 +560,24 @@ export const acknowledgeEnding = (): Ending => ({ state: "answered", who: "user"
 const endEvent = (e: Ending, at: string): RequestEvent => ({ event: e.state, at: e.at ?? at, by: e.who, ...(e.text === undefined ? {} : { text: e.text }), ...(e.reason === undefined ? {} : { reason: e.reason }) });
 
 /**
+ * Replaces the context of the open request `code` in place (its code, handle and events stay): the cleanup request's list changed, the request did not.
+ * Nothing open under that code: no write.
+ */
+export function setContext(root: string, code: string, context: string): { readonly found: boolean; readonly warning: string | null } {
+  if (!loadRequests(root).some((r) => r.code === code)) {
+    return { found: false, warning: null };
+  }
+  const result = writeRecord(root, (view) => {
+    const files = new Map<string, string>();
+    for (const r of viewAll(view).requests.filter((x) => x.state === "open" && x.code === code)) {
+      files.set(pathOf(code), serialise({ ...r, context }));
+    }
+    return { files, message: `docs(requests): ${code} context updated` };
+  });
+  return { found: result.commit !== null, warning: result.warning };
+}
+
+/**
  * Closes the item's open request of this asker (without `by`: of both) with an event, never a delete; true
  * when there was one. `end` may depend on the request (a review is met, a question withdrawn). A request `keep` holds
  * true for stays open (`start` and `accept` keep those that are `awaited`).
@@ -498,6 +597,27 @@ export function closeRequest(root: string, id: string, by: Asker | undefined, en
     return { files, message: `docs(requests): ${id} closed` };
   });
   return { found: result.commit !== null, warning: result.warning };
+}
+
+/**
+ * Lifts the open queued records of braid `number` (on the braid or any of its items, 0145): each is met, by `who`, with
+ * `text` (`lifted by the PM`, `launched worker 0042/C`). Nothing open: no lock, no write. The handles lifted.
+ */
+export function liftQueue(root: string, number: string, who: Who, text: string, at: Date = new Date()): { readonly lifted: readonly string[]; readonly warning: string | null } {
+  const lifts = (r: Request): boolean => r.state === "open" && isQueued(r) && r.id.slice(0, 4) === number;
+  if (!loadRequests(root).some(lifts)) {
+    return { lifted: [], warning: null };
+  }
+  const lifted: string[] = [];
+  const result = writeRecord(root, (view) => {
+    const files = new Map<string, string>();
+    for (const r of viewAll(view).requests.filter(lifts)) {
+      lifted.push(handleOf(r));
+      files.set(pathOf(r.code), serialise(withEvent(r, { event: "met", at: at.toISOString(), by: who, text })));
+    }
+    return { files, message: `docs(requests): ${number} queue lifted` };
+  });
+  return { lifted, warning: result.warning };
 }
 
 /**
@@ -541,6 +661,31 @@ function endJob(code: string, end: Ending | ((r: Request) => Ending)): { change:
       return request === null ? null : { request, ended, warning: result.warning };
     },
   };
+}
+
+/** A request written already answered, in one write (0086/G: `braid programme close` with no question open). The code is picked inside the write. */
+function answeredJob(request: NewRequest, ending: Ending): { change: Change; outcome: (r: WriteResult) => { readonly code: string; readonly warning: string | null } } {
+  let code = "";
+  return {
+    change: (view) => {
+      code = newCode((c) => view.has(pathOf(c)));
+      const record = withEvent(newRecord({ ...request, code }), endEvent(ending, request.at));
+      return { files: new Map([[pathOf(code), serialise(record)]]), message: `docs(requests): ${request.id} ${request.kind} ${code} ${ending.state}` };
+    },
+    outcome: (result) => ({ code, warning: result.warning }),
+  };
+}
+
+/** Writes a request that is answered, withdrawn or met from the start, in one write. */
+export function recordEnded(root: string, request: NewRequest, ending: Ending): { readonly code: string; readonly warning: string | null } {
+  const job = answeredJob(request, ending);
+  return job.outcome(writeRecord(root, job.change));
+}
+
+/** `recordEnded` for the board: the same write, without blocking the process. */
+export async function recordEndedAsync(root: string, request: NewRequest, ending: Ending): Promise<{ readonly code: string; readonly warning: string | null }> {
+  const job = answeredJob(request, ending);
+  return job.outcome(await writeRecordAsync(root, job.change));
 }
 
 /** The event that closed a request, or null while it is open. */
@@ -711,7 +856,7 @@ export function forwardRequest(root: string, id: string, at: string, note: strin
 }
 
 /** The fields the PR checks read. */
-type PrFields = Pick<Request, "kind" | "head" | "pr"> & { readonly doneWhen?: string };
+type PrFields = Pick<Request, "kind" | "head" | "pr"> & { readonly doneWhen?: string; readonly to?: To | undefined; readonly queue?: Queue | undefined };
 
 /** The PR a request waits on: a `pr:<n>` "done when", else a review's PR. */
 export function conditionPr(request: PrFields): number | undefined {
@@ -747,8 +892,8 @@ export function voidEnding(request: PrFields, pr: NonNullable<PrNow>): Ending {
 export interface Conditions {
   /** What GitHub says of a PR; null when it can't be read. */
   readonly pr: (number: number) => PrNow;
-  /** Whether braid `number` is Done on the main branch on origin; null or absent when it can't be told. */
-  readonly braidDone?: (number: string) => boolean | null;
+  /** Whether braid `number` is Done on the main branch on origin, `"dropped"` when it was dropped (0162/A); null or absent when it can't be told. */
+  readonly braidDone?: (number: string) => boolean | "dropped" | null;
   /** The time a `time:` condition is compared with; the clock when absent. */
   readonly now?: Date;
 }
@@ -760,10 +905,14 @@ const conditionsOf = (check: Check): Conditions => (typeof check === "function" 
 
 /**
  * How an open request ends now, by its "done when": `pr:<n>` (and a review's PR) as `voidEnding` says when
- * the PR is void; `braid:<number>` met when that braid is Done on main; `time:<iso>` met once now is at or
+ * the PR is void; `braid:<number>` met when that braid is Done on main, or dropped; `time:<iso>` met once now is at or
  * after it. Null while it doesn't hold, can't be told, or the request waits for an answer.
  */
 export function conditionEnding(request: PrFields, check: Check): Ending | null {
+  // A queued record ends when it is lifted, never by its time: past its until the PM is reminded once (0145).
+  if (request.to !== undefined && isQueued({ to: request.to, queue: request.queue })) {
+    return null;
+  }
   const c = conditionsOf(check);
   const n = conditionPr(request);
   if (n !== undefined) {
@@ -772,7 +921,9 @@ export function conditionEnding(request: PrFields, check: Check): Ending | null 
   }
   const braid = /^braid:(\d{4})$/.exec(request.doneWhen ?? "")?.[1];
   if (braid !== undefined) {
-    return c.braidDone?.(braid) === true ? { state: "met", who: "board", text: `braid ${braid} merged into main` } : null;
+    // A wait on a braid that was dropped ends too, saying so: it will never merge (0162/A).
+    const done = c.braidDone?.(braid);
+    return done === true ? { state: "met", who: "board", text: `braid ${braid} merged into main` } : done === "dropped" ? { state: "met", who: "board", text: `braid ${braid} was dropped; it will not merge` } : null;
   }
   const time = /^time:(.+)$/.exec(request.doneWhen ?? "")?.[1];
   const due = time === undefined ? Number.NaN : Date.parse(time);
@@ -855,9 +1006,13 @@ export interface BraidFacts {
  * strands not Done (a story: the braid itself); plus every other braid with an open wait on the request's braid
  * (`to` its number, or `--done-when braid:<number>`) that isn't Done. A programme request has no item; a `look` unblocks nothing. Sorted, no duplicates.
  */
-export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly kind?: Kind }, braids: readonly BraidFacts[], requests: readonly Pick<Request, "code" | "id" | "to" | "doneWhen" | "state">[]): string[] {
+export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly kind?: Kind; readonly key?: string | undefined }, braids: readonly BraidFacts[], requests: readonly Pick<Request, "code" | "id" | "to" | "doneWhen" | "state">[]): string[] {
   // A look request or an FYI blocks nothing.
   if (request.kind === "look") {
+    return [];
+  }
+  // The cleanup request (`braid clean`) sits on a braid for the board's sake only; it holds up no work.
+  if (request.kind === "action" && request.key === "cleanup") {
     return [];
   }
   const items = new Map<string, { status: string; dependencies: readonly string[] }>();
@@ -872,7 +1027,10 @@ export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly ki
   if (number === undefined || braid === undefined) {
     return [];
   }
-  const live = (id: string): boolean => items.get(id)?.status !== "Done";
+  const live = (id: string): boolean => {
+    const s = statusWord(items.get(id)?.status ?? "");
+    return s === null || !finished(s);
+  };
   const seeds = request.id === number && braid.strands.length > 0 ? braid.strands.map((s) => `${number}/${s.letter}`) : [request.id];
   const found = new Set<string>();
   const queue = [...seeds, ...(request.id === number ? [number] : [])];
@@ -895,5 +1053,5 @@ export function unblocksOf(request: Pick<Request, "code" | "id"> & { readonly ki
       found.add(waiter);
     }
   }
-  return [...found].sort();
+  return [...found].sort(compareIds);
 }

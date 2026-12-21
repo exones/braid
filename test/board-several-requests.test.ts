@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -6,7 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// The board with several open requests on one item (0084/F, 0084/C): a card shows the oldest question, and none of the others is lost.
+// The board with several open requests on one item (0084/F, 0084/C): a card shows the newest question, and none of the others is lost.
 const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const model: any = await load("../dist/board/model.js");
@@ -31,7 +32,7 @@ const PLAN = plans.planOf("shop", "pm/shop", "---\nprogramme: shop\ntitle: Shop\
 const gh: any = { status: { state: "ok" }, prs: new Map([["0001", { number: 7, url: "https://example.test/7", state: "open", checks: "passing", base: "main", branch: "b", head: HEAD }]]) };
 const t3: any = { status: { state: "ok" }, threads: new Map(), states: new Map([["pm", "idle"]]), links: new Map() };
 
-/** The signals as `readSignals` makes them of these open requests, oldest first. */
+/** The signals as `readSignals` makes them of these open requests; the board orders them itself. */
 function signalsOf(open: any[], programme = false): any {
   const sorted = [...open].sort((a, b) => a.at.localeCompare(b.at));
   const byAsker = (pm: boolean) => new Map(sorted.filter((r) => (r.by === "pm") === pm).map((r) => [r.id, r]));
@@ -55,13 +56,13 @@ test("an escalated question is shown over a younger one still with the PM", () =
   assert.equal(b.braids[0].need.via, "timeout");
 });
 
-test("the Questions panel and the Requests tab list every open question; the card shows the oldest", () => {
+test("the Questions panel and the Requests tab list every open question; the card shows the newest", () => {
   const open = [req("0001", "question", 30), req("0001", "decision", 20), req("0001", "question", 10, { by: "pm" }), req("0001", "question", 5, { by: "pm" })];
   const b = boardOf(open);
   assert.deepEqual(b.questions.map((q: any) => q.code).sort(), open.map((r) => r.code).sort());
-  assert.equal(b.braids[0].need.code, open[0].code);
-  assert.equal(b.braids[0].pmAsk.code, open[2].code);
-  assert.deepEqual(b.braids[0].asks.map((n: any) => n.code), open.map((r) => r.code));
+  assert.equal(b.braids[0].need.code, open[3].code, "the newest question, the PM's included");
+  assert.equal(b.braids[0].pmAsk.code, open[3].code);
+  assert.deepEqual(b.braids[0].asks.map((n: any) => n.code), [open[3], open[2], open[1], open[0]].map((r) => r.code), "newest first, the PM's and the coordinator's together");
   const detail = model.toDetail({ read: () => null }, BRAIDS[0], BRAIDS[0], gh, t3, signalsOf(open));
   assert.deepEqual(detail.requests.open.map((r: any) => r.code).sort(), open.map((r) => r.code).sort());
 });
@@ -107,4 +108,66 @@ test("the signals hold every open question of an item, not only the newest", () 
   const sig = signals.readSignals(scratch, gh, NOW);
   assert.deepEqual(sig.open.map((r: any) => r.code), codes);
   assert.equal(sig.requests.get("0001").code, codes[2]);
+});
+
+test("a programme's own requests and the Questions panel list the newest first (D0128.1)", () => {
+  const open = [req("pm/shop", "decision", 40, { by: "pm" }), req("pm/shop", "question", 5, { by: "pm" }), req("pm/shop", "question", 20, { by: "pm" })];
+  const b = model.toBoard("shop", BRAIDS, gh, t3, { ...signalsOf([], true), programmes: open });
+  const newestFirst = [open[1], open[2], open[0]].map((r) => r.code);
+  assert.deepEqual(b.programmes[0].asks.map((n: any) => n.code), newestFirst);
+  assert.deepEqual(b.questions.map((q: any) => q.code), newestFirst);
+});
+
+// An FYI blocks nothing (0149, D0149.1): it never moves a card into Needs You; a question beside it still does.
+test("an item whose only open request is an FYI keeps its lane and shows the FYI as the card's quiet line", () => {
+  const cases: [string, any][] = [
+    ["the coordinator's", req("0001", "look", 5)],
+    ["the PM's own", req("0001", "look", 5, { by: "pm" })],
+    ["an escalated one", req("0001", "look", 30, { to: "pm", pm: "pm" })],
+  ];
+  for (const [what, fyi] of cases) {
+    const b = boardOf([fyi]);
+    const card = b.braids[0];
+    assert.equal(card.lane, "In Progress", what);
+    assert.equal(card.need, null, what);
+    assert.equal(card.reason, null, what);
+    assert.equal(card.pm?.fyi, true, what);
+    assert.ok(card.pm?.text.includes(fyi.text), what);
+    assert.deepEqual(card.asks.map((n: any) => n.code), [fyi.code], `${what}: still listed among the requests`);
+    assert.equal(b.braids.filter((c: any) => c.lane === "Waiting").length, 0, what);
+    assert.deepEqual(b.questions.map((q: any) => q.code), [fyi.code], `${what}: still in the Questions panel`);
+  }
+});
+
+test("a question beside an FYI is Needs You as before, and the FYI never is the headline", () => {
+  const fyi = req("0001", "look", 1);
+  const question = req("0001", "question", 10);
+  const b = boardOf([fyi, question]);
+  assert.equal(b.braids[0].lane, "Waiting");
+  assert.equal(b.braids[0].need.code, question.code, "the older question, not the newer FYI");
+  assert.equal(b.braids[0].pm, null);
+  const mixed = boardOf([fyi, req("0001", "question", 10, { by: "pm" })]);
+  assert.equal(mixed.braids[0].lane, "Waiting");
+});
+
+test("an FYI beside a handover leaves the item To Review", () => {
+  const b = boardOf([req("0001", "look", 1), req("0001", "review", 5, { pr: 7, head: HEAD })]);
+  assert.equal(b.braids[0].lane, "Waiting");
+  assert.equal(b.braids[0].need.kind, "review");
+});
+
+test("the Needs You count leaves FYIs out (0149)", async () => {
+  const list: any = await load("../dist/board/question-list.js");
+  const only = boardOf([req("0001", "look", 5)]);
+  assert.equal(list.needsYouCount(only.braids), 0);
+  assert.equal(list.needsYouCount(boardOf([req("0001", "look", 5), req("0001", "question", 9)]).braids), 1);
+});
+
+test("the FYI card line says FYI, and for the PM's own FYI says so, without \"asks you\" (0149)", () => {
+  const mine = req("0001", "look", 5);
+  assert.equal(boardOf([mine]).braids[0].pm.text, `FYI: ${mine.text}`);
+  const pm = req("0001", "look", 5, { by: "pm" });
+  assert.equal(boardOf([pm]).braids[0].pm.text, `FYI from the PM: ${pm.text}`);
+  const escalated = req("0001", "look", 30, { to: "pm", pm: "pm" });
+  assert.ok(boardOf([escalated]).braids[0].pm.text.startsWith(`FYI: ${escalated.text}`));
 });

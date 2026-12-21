@@ -1,6 +1,7 @@
 // The board's T3 sign-in (0080/D): `braid t3 login|logout|status|set` and the board's button, callback, state and pushes,
 // against a fake T3 on 127.0.0.1 and an in-memory secret store. Settings go to a temporary folder; the real HOME, APPDATA
 // and OS store are never read or written, and no test reaches a real T3.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request, type Server } from "node:http";

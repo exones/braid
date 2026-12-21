@@ -3,6 +3,7 @@
 // running for workers, reviewers, coordinators and the PM (the 0010/B case). A timed wait (`braid ask <id> "<why>" --to self
 // --done-when time:<iso>`) asks nobody: it shows quietly as "waiting until", is never pushed, keeps the item from reading
 // stalled until its time, and the board's time wake ends it; after that the stall reads as before (the 0012/B case).
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
@@ -165,7 +166,8 @@ test("0012/B: a timed wait shows quietly as waiting until its time, is never pus
   };
   for (const m of [0, 10, 14]) {
     const { sig, card } = await run(m);
-    assert.deepEqual([card.lane, card.reason, card.need], ["In Progress", null, null], `minute ${m}: no lane change, no need, so no push`);
+    assert.deepEqual([card.lane, card.reason, card.need], ["In Progress", null, null], `minute ${m}: Working with the waits badge until its time (0145), no need, so no push`);
+    assert.equal(card.waitsOn.reason, "time", `minute ${m}: the badge says a time`);
     assert.equal(sig.requests.has("0007"), false, "not a request to the user");
     assert.deepEqual(card.waits.map((r: any) => [r.to, r.doneWhen]), [["self", `time:${until.toISOString()}`]], "the card's quiet wait line");
     assert.equal(remindable(sig.waits[0]), false, "nobody to remind");

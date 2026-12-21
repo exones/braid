@@ -139,6 +139,24 @@ Describe 'Test-DocsGate.ps1' {
     Assert-Fails 'skill link leaves its folder in \.agents/skills/demo/SKILL\.md'
   }
 
+  It 'rejects a backticked path in a skill that the installed skills do not have' {
+    Add-RepoFile '.agents/skills/demo/SKILL.md' "# Demo`n`nSee ``docs/`` in the project and ``assets/t.md``.`n"
+    Assert-Passes
+    Add-RepoFile '.agents/skills/demo/SKILL.md' "# Demo`n`nThe format is in ``docs/braids-format.md``.`n"
+    Assert-Fails 'skill names a path outside the installed skills in .agents/skills/demo/SKILL.md: docs/braids-format.md'
+    Add-RepoFile '.agents/skills/demo/SKILL.md' "# Demo`n`nSee ``../../scripts/x.ps1``.`n"
+    Assert-Fails 'skill names a path outside the installed skills .*: ../../scripts/x.ps1'
+  }
+
+  It 'rejects a repository path inside a backticked command and a decision id' {
+    Add-RepoFile '.agents/skills/demo/SKILL.md' "# Demo`n`nRun ``braid check --changed <base>`` first.`n"
+    Assert-Passes
+    Add-RepoFile '.agents/skills/demo/SKILL.md' "# Demo`n`nRun ``pwsh -NoProfile -File scripts/Test-PlanDocs.ps1``.`n"
+    Assert-Fails 'skill names a path outside the installed skills in .agents/skills/demo/SKILL.md: scripts/Test-PlanDocs.ps1'
+    Add-RepoFile '.agents/skills/demo/SKILL.md' "# Demo`n`nA rule (D0113.1) holds.`n"
+    Assert-Fails 'skill names a decision id of this repository in .agents/skills/demo/SKILL.md: D0113.1'
+  }
+
   It 'lets braid skills link to each other only' {
     Add-RepoFile '.agents/skills/braid/references/shared.md' "# Shared`n"
     Add-RepoFile '.agents/skills/other/notes.md' "# Notes`n"

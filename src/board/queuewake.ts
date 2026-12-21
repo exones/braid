@@ -1,0 +1,197 @@
+// The board tells a programme's PM when the line changes (0162/H, docs/board.md "The queue wake"): at each refresh of a running
+// board, a braid newly in the line of `pm/<slug>` (or the line reordered) while the programme has a free slot gets the PM's thread one
+// short message, so a braid the user queues starts at once instead of at the PM's next wake. The memory is the last line the board saw
+// in this run: the first sight of a programme is the baseline, so a board start wakes nobody, and one change wakes once. A take, a
+// start or an unqueue only removes braids and wakes nobody; the PM's own change (its commit subject ends with `BY_PM`) wakes nobody;
+// no free slot, a held programme or an archived PM thread: nothing is sent and the change is kept as seen. As the wake: send first,
+// record after; a failed send is tried again at the next refresh. No board running: nothing is sent, and the PM reads the line at its next wake.
+import { gitAsync } from "../braids/gitio.js";
+import { BY_COORDINATOR, BY_GO, BY_HOLD, BY_PM } from "../braids/planqueue.js";
+import { entryId, type QueueEntry } from "../braids/plan.js";
+import { statusWord } from "../braids/brief.js";
+import { isQueued } from "../braids/requests.js";
+import { holdsAt, pausedOrHeld } from "../braids/holds.js";
+import { withStatuses } from "../braids/lifecycle.js";
+import { coordinatorLimited, startableWhy } from "../commands/queue.js";
+import type { T3Runner } from "./t3.js";
+import { safeText, type Waker } from "./wake.js";
+
+/** What changed in a line: the braids that joined it, and whether the braids that stayed changed their order. */
+export function lineChange(before: readonly string[], after: readonly string[]): { readonly added: readonly string[]; readonly reordered: boolean } {
+  const added = after.filter((b) => !before.includes(b));
+  const kept = (line: readonly string[], of: readonly string[]): string[] => line.filter((b) => of.includes(b));
+  const a = kept(before, after);
+  const b = kept(after, before);
+  return { added, reordered: a.some((x, i) => x !== b[i]) };
+}
+
+/**
+ * The one line the PM gets: what was queued where (or that the line was reordered), the braid now first, and that a slot is free.
+ * `why` says why an entry of the line can't start now (null: it can, as `braid queue --take` sees it): when the first one can't, the
+ * message names the first that can, or says that none can.
+ */
+export function queueMessage(slug: string, after: readonly string[], change: ReturnType<typeof lineChange>, why: (id: string) => string | null = () => null): string {
+  const first = after[0] ?? "";
+  const free = "a slot is free";
+  const blocked = first === "" ? null : why(first);
+  const next = after.find((id) => why(id) === null);
+  const stuck = blocked === null ? null : next === undefined ? `Nothing in the line can start now (${first}: ${blocked}).` : `First startable: ${next} (${first}: ${blocked}).`;
+  if (change.added.length === 1) {
+    const braid = change.added[0] ?? "";
+    return `Queue: ${braid} queued at place ${after.indexOf(braid) + 1} of pm/${slug}; ${free}.${stuck !== null ? ` ${stuck}` : first === braid ? "" : ` First in line: ${first}.`}`;
+  }
+  if (change.added.length > 1) {
+    return `Queue: ${change.added.join(", ")} queued in pm/${slug}; ${free}. ${stuck ?? `First in line: ${first}.`}`;
+  }
+  return stuck === null ? `Queue: the line of pm/${slug} was reordered; first in line: ${first}; ${free}.` : `Queue: the line of pm/${slug} was reordered; ${free}. ${stuck}`;
+}
+
+export function queueWaker(t3: T3Runner, limited: (root: string) => boolean = coordinatorLimited): Waker {
+  /** The last line seen per programme in this run. */
+  const seen = new Map<string, readonly string[]>();
+  return async ({ root, good }, _at, warn) => {
+    const cards = new Map(good.board.programmes.map((c) => [c.slug, c]));
+    for (const read of good.sig.plans ?? []) {
+      const plan = read.plan;
+      if (plan === null || plan.state === "done" || plan.state === "stopped") {
+        seen.delete(read.slug);
+        continue;
+      }
+      const after = plan.queue.map(entryId);
+      const before = seen.get(read.slug);
+      if (before === undefined) {
+        seen.set(read.slug, after);
+        continue;
+      }
+      const change = lineChange(before, after);
+      if (change.added.length === 0 && !change.reordered) {
+        seen.set(read.slug, after);
+        continue;
+      }
+      const card = cards.get(read.slug);
+      const thread = plan.thread;
+      const free = card !== undefined && card.limit !== null && card.running < card.limit && card.held === null && !card.paused;
+      const subject = (await gitAsync(root, ["log", "-1", "--format=%s", read.branch])).stdout.trim();
+      // A Go's own change wakes nobody: the Go told the PM (0171).
+      if (thread === null || !free || subject.endsWith(BY_PM) || subject.includes(BY_GO) || subject.endsWith(BY_HOLD) || good.t3.states?.get(thread) === "archived") {
+        seen.set(read.slug, after);
+        continue;
+      }
+      // The same checks as `braid queue --take`, over what this refresh read.
+      const braids = good.braids.map((b) => withStatuses(b, good.sig.lifecycle ?? new Map(), good.github.prs));
+      const check = startableWhy(braids, holdsAt(root, good.sig.plans ?? [], braids.map((b) => b.number)), limited(root));
+      const why = (id: string): string | null => {
+        const entry = plan.queue.find((e) => entryId(e) === id);
+        if (entry === undefined) {
+          return null;
+        }
+        const reason = entry.braid === null ? "not planned yet" : check.why(entry.braid, entry.row !== undefined);
+        // The reason without the braid's number and the hold's own words.
+        return reason === null ? null : safeText(reason.replace(/^\d{4} /, "").replace(/ ?[(:].*$/, ""));
+      };
+      const out = await t3(root, ["thread", "send", thread, queueMessage(read.slug, after, change, why)]);
+      if (out.queued === true) {
+        continue;
+      }
+      if (out.error !== undefined || out.status !== 0) {
+        const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
+        warn(`the queue wake of pm/${read.slug} failed (${why}); retrying at each refresh`, `queue wake ${read.slug}`);
+        continue;
+      }
+      seen.set(read.slug, after);
+    }
+  };
+}
+
+/** The one message a started braid's coordinator gets when someone else put it back in the line (0171, decision 9). */
+export function backToQueueMessage(braid: string, slug: string, place: number): string {
+  return `Queue: braid ${braid} was put back in the queue of pm/${slug} (place ${place}). Finish the current step to its PR (CI and review run), start nothing new, then end your turn. The PM's continue resumes you.`;
+}
+
+/** The subjects of the changes of `pm/<slug>` after `from`, newest first; only the tip's when `from` is unknown or gone. */
+async function subjectsSince(root: string, branch: string, from: string | null): Promise<string[]> {
+  if (from !== null) {
+    const out = await gitAsync(root, ["log", "--format=%s", `${from}..${branch}`]);
+    if (out.status === 0) {
+      return out.stdout.split("\n").filter((l) => l !== "");
+    }
+  }
+  return [(await gitAsync(root, ["log", "-1", "--format=%s", branch])).stdout.trim()];
+}
+
+/** Whether the change that put `entry` in the line was the braid's own coordinator's, the PM's or a Go's: none of them is told. */
+function ownMove(subjects: readonly string[], entry: QueueEntry, braid: string): boolean {
+  const names = [braid, ...(entry.row === undefined ? [] : [entry.row])];
+  const added = subjects.find((s) => names.some((n) => new RegExp(`queue ([^ ]*,)?${n}(,[^ ]*)? at\\b`).test(s))) ?? subjects[0] ?? "";
+  return added.includes(BY_COORDINATOR) || added.includes(BY_GO) || added.endsWith(BY_HOLD) || added.endsWith(BY_PM);
+}
+
+/**
+ * The coordinator's message (0171, decision 9): a started braid newly in the line by the user's own move gets one message. As the queue
+ * wake: the first sight of a programme is the baseline, a failed send is tried again, and with no board running the launch refusal holds.
+ */
+export function lineCoordinatorWaker(t3: T3Runner): Waker {
+  const seen = new Map<string, { readonly line: readonly string[]; readonly sha: string | null; readonly waited: ReadonlySet<string> }>();
+  /** Messages not sent yet, by programme and braid. */
+  const due = new Map<string, { readonly thread: string; readonly text: string; readonly slug: string; readonly braid: string }>();
+  return async ({ root, good }, _at, warn) => {
+    const cards = new Map(good.board.braids.map((c) => [c.id, c]));
+    for (const read of good.sig.plans ?? []) {
+      const plan = read.plan;
+      if (plan === null || plan.state === "done" || plan.state === "stopped") {
+        seen.delete(read.slug);
+        continue;
+      }
+      const after = plan.queue.map(entryId);
+      const sha = (await gitAsync(root, ["rev-parse", read.branch])).stdout.trim() || null;
+      const before = seen.get(read.slug);
+      // A braid waiting outside the line since before 0171 was already waiting when it is written into it: its place is no news.
+      const waited = new Set((good.sig.waits ?? []).filter((r) => isQueued(r) && r.state === "open").map((r) => r.id.slice(0, 4)));
+      seen.set(read.slug, { line: after, sha, waited });
+      if (before === undefined) {
+        continue;
+      }
+      const added = lineChange(before.line, after).added;
+      if (added.length === 0) {
+        continue;
+      }
+      const subjects = await subjectsSince(root, read.branch, before.sha);
+      for (const [i, entry] of plan.queue.entries()) {
+        const braid = entry.braid;
+        if (braid === null || !added.includes(entryId(entry))) {
+          continue;
+        }
+        const card = cards.get(braid);
+        const started = card !== undefined && ((statusWord(card.status) ?? card.status) === "Working" || card.done > 0);
+        const thread = (good.t3.coordinators?.get(braid) ?? good.t3.idleCoordinators?.get(braid))?.id;
+        if (!started || thread === undefined || waited.has(braid) || before.waited.has(braid) || good.t3.states?.get(thread) === "archived" || ownMove(subjects, entry, braid)) {
+          continue;
+        }
+        due.set(`${read.slug} ${braid}`, { thread, text: backToQueueMessage(braid, read.slug, i + 1), slug: read.slug, braid });
+      }
+    }
+    for (const [key, m] of due) {
+      // A send can wait some refreshes (the notice window, a failure): it goes only while it is still true. The text stays as first
+      // asked, so the notice window knows it again.
+      const plan = (good.sig.plans ?? []).find((r) => r.slug === m.slug)?.plan;
+      const card = cards.get(m.braid);
+      const status = card === undefined ? "" : (statusWord(card.status) ?? card.status);
+      const gone = plan !== undefined && (plan === null || plan.state === "done" || plan.state === "stopped" || !plan.queue.some((e) => e.braid === m.braid));
+      // A held or paused braid is told nothing: its Go says where it is.
+      if (gone || status === "Done" || status === "Dropped" || pausedOrHeld(root, m.braid, good.sig.plans ?? [])) {
+        due.delete(key);
+        continue;
+      }
+      const out = await t3(root, ["thread", "send", m.thread, m.text]);
+      if (out.queued === true) {
+        continue;
+      }
+      if (out.error !== undefined || out.status !== 0) {
+        const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
+        warn(`the message to the coordinator of ${key} failed (${why}); retrying at each refresh`, `line coordinator ${key}`);
+        continue;
+      }
+      due.delete(key);
+    }
+  };
+}

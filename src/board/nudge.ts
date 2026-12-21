@@ -58,6 +58,9 @@ export function nudger(t3: T3Runner): Waker {
         const names = group.map((n) => n.who).join(", ");
         if (!group.every((n) => sent.has(job.key(n.id)))) {
           const out = await t3(root, ["thread", "send", thread, job.message(group)]);
+          if (out.queued === true) {
+            continue;
+          }
           if (out.error !== undefined || out.status !== 0) {
             const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
             warn(`the ${job.what} of ${names} failed (${why}); retrying at each refresh`, `${job.what} ${names}`);

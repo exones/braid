@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0086/A mockups: lanes, holds, programmes, what is left</title>
+<style>
+:root{--page:#e8edf3;--board:#f1f5f9;--fg:#0f172a;--bg:#fff;--line:#e2e8f0;--soft:#f8fafc;--lane:#e2e8f0b3;--mut:#64748b;--ink:#334155;--chip:#e2e8f0;
+--amber:#fffbeb;--amberfg:#78350f;--amberline:#f59e0b;--red:#fef2f2;--redfg:#7f1d1d;--redline:#dc2626;--green:#f0fdf4;--greenline:#16a34a;--blue:#2563eb;--teal:#0f766e;
+--sky:#f0f9ff;--skyfg:#0c4a6e;--skyline:#0284c7;--violet:#f5f3ff;--violetfg:#4c1d95;--violetline:#7c3aed}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--page:#020617;--board:#0b1222;--fg:#e2e8f0;--bg:#0f172a;--line:#334155;--soft:#1e293b;--lane:#1e293bcc;--mut:#94a3b8;--ink:#cbd5e1;--chip:#334155;
+--amber:#33280c;--amberfg:#fde68a;--red:#3b1517;--redfg:#fecaca;--green:#0f2a1b;--blue:#60a5fa;--teal:#2dd4bf;--sky:#0c2740;--skyfg:#bae6fd;--skyline:#38bdf8;--violet:#251a45;--violetfg:#ddd6fe}}
+:root[data-theme=dark]{--page:#020617;--board:#0b1222;--fg:#e2e8f0;--bg:#0f172a;--line:#334155;--soft:#1e293b;--lane:#1e293bcc;--mut:#94a3b8;--ink:#cbd5e1;--chip:#334155;
+--amber:#33280c;--amberfg:#fde68a;--red:#3b1517;--redfg:#fecaca;--green:#0f2a1b;--blue:#60a5fa;--teal:#2dd4bf;--sky:#0c2740;--skyfg:#bae6fd;--skyline:#38bdf8;--violet:#251a45;--violetfg:#ddd6fe}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--page);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1{font-size:19px;margin:0 0 4px}
+h2{font-size:15px;margin:38px 0 4px}
+.intro,.note{color:var(--mut);max-width:110ch;font-size:13px;margin:0 0 10px}
+.note b,.intro b{color:var(--fg)}
+button{font:inherit;color:inherit}
+.theme{float:right;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:3px 10px;cursor:pointer}
+.fit{overflow:hidden}
+.screen{background:var(--board);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.top{display:flex;gap:10px;align-items:center;background:var(--bg);border-bottom:1px solid var(--line);padding:9px 18px;flex-wrap:wrap}
+.sp{flex:1}
+.mut{color:var(--mut);font-size:12px}
+.line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.row3{display:flex;align-items:stretch}
+.cols{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.col{width:300px;max-width:100%}
+.col.w{width:416px}
+.col.xw{width:640px}
+.col>h4{margin:0 0 6px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.col>p{color:var(--mut);font-size:12px;margin:6px 0}
+.rail{width:56px;flex:none;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0}
+.rail.r{border-right:0;border-left:1px solid var(--line)}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:13px;position:relative;cursor:pointer}
+.ib.sm{width:24px;height:24px;font-size:12px}
+.ib.go{background:var(--skyline);border-color:var(--skyline);color:#fff}
+.ib.merge{background:#7c3aed;border-color:#7c3aed;color:#fff}
+.ib.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.ib.hov{border-color:var(--blue)}
+.ib svg{width:12px;height:12px;fill:currentColor}
+.ib.wide svg{width:18px}
+.tip{background:#1e293b;color:#fff;border-radius:6px;padding:5px 9px;font-size:12px;box-shadow:0 2px 8px #0005;display:inline-block;max-width:100%}
+.tipr{display:flex;justify-content:flex-end;margin-top:5px}
+.badge{position:absolute;right:-6px;top:-6px;min-width:16px;height:16px;border-radius:9px;background:var(--amberline);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.lanes{flex:1;min-width:0;display:grid;gap:10px;padding:14px;align-items:start}
+.lane{background:var(--lane);border-radius:12px;padding:8px;min-width:0}
+.lane h3{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:2px 4px 8px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.lane h3 .fold-ic{font-size:11px;border:1px solid var(--line);border-radius:5px;background:var(--bg);padding:0 5px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--amberline);flex:none}
+.strip{background:var(--lane);border-radius:12px;min-height:190px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--mut)}
+.strip span.v{writing-mode:vertical-rl;letter-spacing:.04em}
+.sub{margin:10px 4px 6px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.sub:first-of-type{margin-top:0}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:8px;box-shadow:0 1px 2px #0000000d}
+.card.hl{border-color:var(--blue);box-shadow:0 0 0 2px #2563eb33}
+.card .t{font-weight:600;margin:3px 0}
+.id{font-size:12px;color:var(--mut)}
+.tag{font-size:11px;font-weight:600;border-radius:9px;padding:0 7px;background:var(--chip)}
+.tag.prog{background:transparent;border:1px solid var(--teal);color:var(--teal)}
+.ptag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:99px;padding:0 6px;font-size:11px;font-weight:600;background:var(--bg)}
+.ptag i{width:8px;height:8px;border-radius:50%}
+.prog-bar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.prog-bar .b{flex:1;height:6px;border-radius:4px;background:var(--chip);overflow:hidden}
+.prog-bar .b i{display:block;height:100%;background:var(--greenline)}
+.need{margin-top:6px;border-left:3px solid var(--amberline);background:var(--amber);color:var(--amberfg);border-radius:6px;padding:4px 6px;font-size:12.5px;line-height:1.35}
+.need.rev{border-color:var(--violetline);background:var(--violet);color:var(--violetfg)}
+.need.red{border-color:var(--redline);background:var(--red);color:var(--redfg)}
+.need small,.box small{display:block;color:var(--mut);font-size:11px}
+.box{margin-top:6px;border-left:3px solid var(--skyline);background:var(--sky);color:var(--skyfg);border-radius:6px;padding:4px 6px;font-size:12.5px;line-height:1.35}
+.box.warn{border-color:var(--amberline);background:var(--amber);color:var(--amberfg)}
+.box .who{font-weight:700}
+.box q{quotes:"“" "”"}
+.chip{display:inline-block;background:#0f172a;color:#fde68a;border-radius:4px;padding:0 6px;font:600 11.5px ui-monospace,Consolas,monospace;white-space:nowrap}
+:root[data-theme=dark] .chip{background:#020617}
+.act{font-size:10.5px;font-weight:700;text-transform:uppercase;border-radius:9px;padding:0 6px;background:#00000018}
+:root[data-theme=dark] .act{background:#ffffff1f}
+.link{display:inline-block;border:1px solid var(--line);background:var(--bg);color:var(--blue);border-radius:5px;padding:0 6px;font-size:11.5px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.sky{background:var(--skyline);border-color:var(--skyline);color:#fff}
+.btn.ack{border-color:var(--greenline);background:var(--green);color:var(--fg)}
+.btn.off{opacity:.55}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px;align-items:center}
+.heldm{font-size:10.5px;font-weight:700;text-transform:uppercase;border-radius:9px;padding:0 7px;background:var(--skyline);color:#fff;white-space:nowrap}
+.lt{font-size:10.5px;font-weight:700;text-transform:uppercase;border-radius:9px;padding:0 7px;background:var(--amberline);color:#fff;white-space:nowrap}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;font-size:10px;font-weight:800;color:#fff;background:var(--amberline)}
+.mark.sk{background:var(--skyline)}
+/* dialogs */
+.dlg{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 8px 28px #00000030;font-size:13px}
+.dlg h5{margin:0;font-size:15px}
+.dlg p{margin:4px 0 10px;color:var(--mut);font-size:12.5px}
+.dlg label{display:block;font-size:12px;font-weight:600;margin:8px 0 3px}
+.dlg .in{border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:6px 9px;min-height:32px}
+.dlg .in.on{border-color:var(--blue)}
+.dlg .in em{color:var(--mut);font-style:normal}
+.dlg .end{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.dlg .end .btn{font-size:13px;padding:3px 12px}
+.dlg dl{display:grid;grid-template-columns:100px 1fr;gap:5px 12px;margin:0;font-size:12.5px}
+.dlg dt{color:var(--mut)}.dlg dd{margin:0}
+.proj{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.proj:first-of-type{border-top:0}
+.chk{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1px solid var(--mut);border-radius:4px;font-size:11px;flex:none}
+.chk.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--skyline);background:var(--sky);color:var(--skyfg);border-radius:8px;padding:7px 12px;margin:10px 14px 0;font-size:13px}
+.banner.ok{border-color:var(--greenline);background:var(--green);color:var(--fg)}
+/* programmes panel */
+.panel{width:320px;flex:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.sech{display:flex;align-items:center;gap:6px;margin:12px 2px 6px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.sech .n{margin-left:auto}
+.fold{display:flex;align-items:center;gap:6px;width:100%;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-top:8px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);text-align:left;cursor:pointer}
+.fold .n{margin-left:auto}
+.pc{border:1px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:8px;background:var(--bg)}
+.pc.ask{border-color:#fbbf24}
+.pc .head{display:flex;align-items:center;gap:6px;font-weight:600}
+.pc .acts{justify-content:flex-start}
+/* Questions panel */
+.qp{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px}
+.sec{display:flex;align-items:center;gap:6px;margin:12px 2px 6px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.q{border:1px solid var(--line);border-left:3px solid var(--amberline);border-radius:8px;padding:7px 10px;margin-bottom:7px;background:var(--bg)}
+.q.held{border-left-color:var(--skyline)}
+.q.look{border-left-color:var(--mut)}
+.q .txt{margin:3px 0;font-weight:600;font-size:13.5px}
+.q .h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wait{margin-left:auto;font-size:11.5px;color:var(--mut);white-space:nowrap}
+.heldn{margin-top:4px;font-size:12px;color:var(--skyfg);background:var(--sky);border-radius:4px;padding:2px 8px}
+.opt{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px;margin-top:7px}
+.opt b{font-size:12px;border:1px solid var(--mut);border-radius:5px;padding:0 6px}
+.big{border:1px solid var(--blue);border-radius:12px;padding:14px 16px;margin-bottom:8px;background:var(--bg)}
+/* phone */
+.phone{width:390px;max-width:100%;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--board)}
+.phone .btn{min-height:44px;padding:0 14px;font-size:13px}
+.phone .ib{width:44px;height:44px;font-size:17px}
+.phone .ib svg{width:16px;height:16px}
+.switch{display:flex;margin:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--chip);padding:3px;gap:3px}
+.switch>span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:8px;font-weight:700;color:var(--mut)}
+.switch>span.on{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px #00000026}
+.count{min-width:20px;height:20px;border-radius:10px;background:var(--amberline);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+.picker{display:flex;align-items:center;gap:8px;margin:10px 14px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 14px;min-height:48px;font-weight:700}
+.picker small{margin-left:auto;font-weight:400;color:var(--mut)}
+.tabs{display:flex;background:var(--bg);border-block:1px solid var(--line)}
+.tabs span{flex:1;text-align:center;font-size:10.5px;color:var(--mut);padding:6px 0;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs b{display:block;color:var(--fg);font-size:15px}
+.tabs span.on{border-bottom-color:var(--amberline);color:var(--fg)}
+/* limits */
+.lim{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:3px 9px;font-size:12px;white-space:nowrap}
+.lim.near{border-color:#fcd34d;background:var(--amber)}
+.lim.over{border-color:#fca5a5;background:var(--red);color:var(--redfg)}
+.lim.paused{border-color:var(--skyline);background:var(--sky);color:var(--skyfg)}
+.lim.blind{border:2px solid #c2410c;background:var(--amber);font-weight:600}
+.lim.dashed{border-style:dashed;color:var(--mut)}
+.win{display:inline-flex;flex-direction:column;gap:2px;min-width:52px}
+.win span{font-size:11px;font-variant-numeric:tabular-nums}
+.track{display:block;position:relative;height:5px;border-radius:3px;background:var(--chip)}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#94a3b8}
+.track i.amber{background:#d97706}.track i.red{background:var(--redline)}.track i.sky{background:var(--skyline)}
+.track u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg)}
+.stack{display:inline-flex;flex-direction:column;gap:2px;font-size:10px;color:var(--mut)}
+.stack>span{display:flex;align-items:center;gap:4px;width:72px}
+.stack .track{flex:1}
+.wrow{display:grid;grid-template-columns:100px 1fr 62px;gap:8px;align-items:center;margin-top:7px;font-size:12px}
+.wrow .track{height:7px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;margin:0}
+.arrow{align-self:center;color:var(--mut);font-size:20px}
+</style>
+</head>
+<body>
+<button class="theme" id="theme" type="button" title="Switch light and dark">◐</button>
+<h1>0086/A mockups: lanes, holds, programmes and what is left</h1>
+<p class="intro">Test data only, drawn on today's board (with 0084's cards and Questions panel). Two projects, <b>sample</b> and <b>api</b>; three braids are not working: <b>0001</b> held by you for a T3 restart, <b>0005</b> held by the PM of programme <b>ios-beta</b>, <b>0025</b> paused for a provider limit. Buttons are icon-only with the words in the tooltip (drawn open where it matters); thread links stay as they are. The page follows your system theme; ◐ switches it. The board today is light only, so dark shows the design. Where the design is a choice, <b>report.md</b> lists the options; this page draws the recommended one.</p>
+
+<h2>1. Lanes at desktop width, two projects</h2>
+<p class="note"><b>New against today:</b> a <b>Held</b> lane between To Review and Working. Each held card says who held it, since when, why and what it waits for, with <b>Go</b> (▶). Deliberate holds and limit pauses are listed under their own small headings. The project row counts Held apart, so <b>Working counts only braids that work</b>: today these three would sit in Needs You or Working. The header gets <b>Hold all</b>. The programmes and Questions panels are drawn collapsed to their rails to fit.</p>
+<div class="fit" data-w="1560"><div class="screen" id="f1"></div></div>
+
+<h2>2. Every lane collapses and opens, as Done does today</h2>
+<p class="note"><b>New:</b> each lane header is a button (« in its corner, tooltip "Collapse Working"). A collapsed lane is a narrow strip with its dot, count and name; a click anywhere on it opens it. Needs You keeps its amber count when collapsed. The choice is remembered in this browser, per lane. Below: Working and To Do collapsed, Done opened (its rows and "Show more" as today). Opened by default: every lane except Done.</p>
+<div class="fit" data-w="1560"><div class="screen" id="f2"></div></div>
+
+<h2>3. Phone width (390 px): the lane tabs with Held</h2>
+<p class="note"><b>New:</b> six tabs, Held among them with its count. Collapsing is desktop only (the tabs already show one lane). Hold all sits in the header as on the desktop. Board | Requests, the project picker and the chips are as today.</p>
+<div class="cols">
+  <div class="col" style="width:390px"><h4>Held tab</h4><div class="phone" id="f3a"></div></div>
+  <div class="col" style="width:390px"><h4>Working tab: only braids that work</h4><div class="phone" id="f3b"></div></div>
+</div>
+
+<h2>4. Hold and Go on a braid's card</h2>
+<p class="note"><b>New:</b> a <b>Hold</b> button (⏸) on every braid that has a thread (Needs You, To Review, Working). It opens a small form. After Hold the card moves to Held at once; while threads still work it says so with their links. A busy thread gets the text at its next turn, so "still working" is a real state. "Held" counts each thread's own <code>Held:</code> reply. On a PM-run braid the PM is told too. <b>Go</b> (▶) asks once, then the card goes back to its lane.</p>
+<div class="cols">
+  <div class="col"><h4>4a. Working, with Hold</h4><div id="f4a"></div></div>
+  <div class="col w"><h4>4b. The form</h4><div id="f4b"></div></div>
+  <div class="col"><h4>4c. Holding (in Held)</h4><div id="f4c"></div></div>
+  <div class="col"><h4>4d. Held, with Go</h4><div id="f4d"></div></div>
+  <div class="col w"><h4>4e. Go: one confirmation</h4><div id="f4e"></div></div>
+  <div class="col"><h4>4f. After Go: back in Working</h4><div id="f4f"></div></div>
+</div>
+
+<h2>5. Hold and Go on a programme card</h2>
+<p class="note"><b>New:</b> a programme card has <b>Hold</b> and, once held, <b>Go</b>. Holding tells the PM and every working thread of its open braids by code. The open braids move to Held, each saying "held with working-product". Go releases the programme and the braids <i>this</i> hold stopped; a braid held on its own stays held.</p>
+<div class="cols">
+  <div class="col"><h4>5a. Working, with Hold</h4><div id="f5a"></div></div>
+  <div class="col w"><h4>5b. The form</h4><div id="f5b"></div></div>
+  <div class="col"><h4>5c. Held: card with Go</h4><div id="f5c"></div></div>
+  <div class="col xw"><h4>5d. Its open braids move to Held</h4><div id="f5d"></div></div>
+  <div class="col w"><h4>5e. Go: one confirmation</h4><div id="f5e"></div></div>
+</div>
+
+<h2>6. Hold all</h2>
+<p class="note"><b>New:</b> one button in the board header. The confirm asks for a reason and the projects it covers. Then a progress view per project: threads asked, those that answered <code>Held:</code>, those still working (with links). Delegated reviewers and researchers count as threads. <b>"All held" shows only when T3 shows no running thread of those braids</b>, whatever the replies say. While it is on, a banner stays above the lanes (it reopens the view), the board resumes and nudges nothing, and Start is off. <b>Go all</b> releases only the holds this Hold all made.</p>
+<div class="cols">
+  <div class="col"><h4>6a. The header button</h4><div id="f6a"></div></div>
+  <div class="col w"><h4>6b. The confirm</h4><div id="f6b"></div></div>
+  <div class="col xw"><h4>6c. Progress: still working</h4><div id="f6c"></div></div>
+  <div class="col xw"><h4>6d. All held</h4><div id="f6d"></div></div>
+  <div class="col xw"><h4>6e. The banner while it is on</h4><div id="f6e"></div></div>
+  <div class="col w"><h4>6f. Go all: one confirmation</h4><div id="f6f"></div></div>
+</div>
+
+<h2>7. The programmes panel</h2>
+<p class="note"><b>New:</b> groups <b>Needs you</b>, <b>Working</b>, <b>Held / paused</b> and <b>Finished</b>. Working, Held / paused and Finished are collapsed by default and say how many they hold (remembered in the browser). A programme whose rows are all done reads <b>"Finished? Close it"</b> with <b>Close</b> and <b>Not yet</b> (the PM's one question, so it sits under Needs you). A closed programme moves to Finished and says who closed it and when. Closing is yours alone.</p>
+<div class="cols">
+  <div class="col" style="width:320px"><h4>7a. As it opens</h4><div id="f7a"></div></div>
+  <div class="col" style="width:320px"><h4>7b. Every group opened</h4><div id="f7b"></div></div>
+  <div class="col" style="width:320px"><h4>7c. Just closed with the button</h4><div id="f7c"></div></div>
+</div>
+
+<h2>8. The Questions panel: a forwarded request on a held braid</h2>
+<p class="note"><b>New:</b> the PM forwarded a question about <b>0001</b>, which you hold. It shows in the list at its normal rank, marked <b>held</b>, with a line saying <b>no push</b> was sent for it. Answering records your answer now; the braid acts on it after Go. The same applies to a limit-paused braid (the mark reads <b>paused</b>). The held card shows the same box.</p>
+<div class="cols">
+  <div class="col w" style="width:624px"><h4>8a. The panel, as it opens</h4><div id="f8a"></div></div>
+  <div class="col w"><h4>8b. The held request opened</h4><div id="f8b"></div></div>
+</div>
+
+<h2>9. Provider chips and the limits panel, as what is left</h2>
+<p class="note"><b>New:</b> numbers say what is <b>left</b>: <b>S 85% · W 20%</b>. The bar starts full and shrinks from right to left; the tick is the share at which agents hold (here: session 3% left, weekly 5% left). Near = within 10 points of the tick. Today's bars fill up towards a "used" threshold. The words "unknown", "blind" and "not measured" are unchanged.</p>
+<div class="cols">
+  <div class="col xw"><h4>9a. Header chips (recommended: one line)</h4><div id="f9a"></div><div id="f9tip"></div></div>
+  <div class="col w"><h4>9b. Alternative: today's two rows</h4><div id="f9b"></div></div>
+  <div class="col w" style="width:520px"><h4>9c. The limits panel</h4><div id="f9c"></div></div>
+  <div class="col xw" style="width:720px"><h4>9d. <code>braid limits</code>, the same readings</h4><pre id="f9d"></pre></div>
+</div>
+
+<h2>10. Long turn (added by the user, 2026-11-28)</h2>
+<p class="note"><b>New:</b> a thread whose turn has run far longer than usual (a hung command, say) gets a <b>Long turn</b> mark: the braid moves to <b>Needs You</b> instead of counting as working, and the card names the thread, how long the turn has run and what usual is, with its link. The board only shows it: no push, nothing is interrupted, no buttons beyond the thread link. The mark goes when the turn ends. A held or paused braid is not flagged. The limits drawn (worker 45 min, coordinator 20 min) are an open question.</p>
+<div class="cols">
+  <div class="col"><h4>10a. Needs You, Details on</h4><div id="f10a"></div></div>
+  <div class="col"><h4>10b. Details off: an icon with a tooltip</h4><div id="f10b"></div></div>
+  <div class="col"><h4>10c. A coordinator's turn, on a braid with strands</h4><div id="f10c"></div></div>
+</div>
+
+<script>
+// ---------- test data and helpers ----------
+const $ = (id) => document.getElementById(id);
+const PCOL = { sample: "#4f46e5", api: "#0d9488" };
+const ptag = (p) => `<span class="ptag" style="color:${PCOL[p]}"><i style="background:${PCOL[p]}"></i>${p}</span>`;
+const chip = (h) => `<span class="chip" title="Copy ${h}">${h}</span>`;
+const link = (t) => `<span class="link">↗ ${t}</span>`;
+const act = (w) => `<span class="act">${w}</span>`;
+const SVG = {
+  pause: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',
+  holdAll: '<svg viewBox="0 0 36 24"><rect x="2" y="4" width="4" height="16"/><rect x="9" y="4" width="4" height="16"/><rect x="21" y="4" width="4" height="16"/><rect x="28" y="4" width="4" height="16"/></svg>',
+  goAll: '<svg viewBox="0 0 36 24"><path d="M3 4v16l13-8zM19 4v16l13-8z"/></svg>',
+};
+const ib = (icon, title, cls = "") => `<button class="ib sm ${cls}" type="button" title="${title}" aria-label="${title}">${icon}</button>`;
+const holdBtn = (cls = "") => ib(SVG.pause, "Hold: stop this braid's threads", cls);
+const goBtn = (title = "Go: release the hold") => ib(SVG.play, title, "go");
+const thread = (kind = "🔧", title = "Open thread") => ib(kind, title);
+const coord = () => ib("🧠", "Open the coordinator thread");
+const tip = (t) => `<div class="tipr"><span class="tip">${t}</span></div>`;
+const bar = (d, n) => `<div class="prog-bar"><span class="b"><i style="width:${(d / n) * 100}%"></i></span>${d}/${n}</div>`;
+const card = (o) => `<div class="card ${o.hl ? "hl" : ""}">
+  <div class="line"><span class="id">${o.id}</span>${o.tier ? `<span class="tag">${o.tier}</span>` : ""}${o.p ? ptag(o.p) : ""}${o.pr ? `<span class="link">PR #${o.pr}</span>` : ""}${o.marks || ""}<span class="sp"></span>${o.n ? '<span class="mut">▸ strands</span>' : ""}</div>
+  <div class="t">${o.title}</div>${o.prog ? `<div style="margin-bottom:4px"><span class="tag prog">🧭 ${o.prog}</span></div>` : ""}${o.n ? bar(o.d, o.n) : ""}${o.body || ""}
+  <div class="acts">${o.acts || ""}</div></div>`;
+const HM = '<span class="mark sk" title="Held">⏸</span>';
+const PM = '<span class="mark sk" title="Paused for a limit">⏱</span>';
+const Q = '<span class="mark" title="A question for you">?</span>';
+
+// A held box: who, since, why, waits for, and (while holding) the replies.
+const heldBox = (o) => `<div class="box"><span class="who">⏸ ${o.who}</span> · since ${o.since}<br><q>${o.why}</q>${o.waits ? `<small>waits for: ${o.waits}</small>` : ""}${o.extra ? `<small>${o.extra}</small>` : ""}</div>`;
+const U = { who: "Held by you from the board", since: "11:20", why: "Freeze for the T3 restart: nothing may write", waits: "the T3 restart", extra: "3 of 3 threads answered Held" };
+const P = { who: "Held by the PM of ios-beta", since: "09:05", why: "iOS beta waits until the App Store account is approved", waits: "the App Store account" };
+const limitBox = `<div class="box"><span class="who">⏱ Paused: Claude_Everix session</span>, resumes 13:55<small>by the board 36 min ago · 2 of 2 agents answered</small></div>`;
+const heldQ = `<div class="need"><span class="heldm">held</span> ${chip("calm-otter-7k2m")} <b>blocks 0001/C</b> · ${act("decide")}<br>From the PM: Keep the session in a cookie or in the database?<small>from strand 0001/B · asked 40 min ago · no push while held</small></div>`;
+
+const resumeNow = ib(SVG.play, "Resume now", "go");
+const C = {
+  billing: card({ id: "0004", p: "sample", title: "Sample billing", tier: "tier:S", marks: Q, n: 2, d: 0, body: `<div class="need">${chip("yellow-bear-5asx")} <b>blocks 0004/A</b> · ${act("decide")}<br>Which rounding rule should refunds use, half-up or banker's?<br>${link("Open asking thread")}<small>strand 0004/B · asked 35 min ago</small><div class="acts"><span class="btn">⊘ Dismiss</span></div></div>`, acts: holdBtn() + coord() }),
+  imp: card({ id: "0007", p: "sample", title: "Sample import", tier: "tier:M", n: 3, d: 0, body: `<div class="need">${chip("calm-finch-5p2d")} ${act("decide")}<br>Approve the plan: 3 strands, A to C?<small>braid, no strand involved · asked 20 min ago</small><div class="acts"><span class="btn">⊘ Dismiss</span></div></div>`, acts: holdBtn() + coord() }),
+  search: card({ id: "0005", p: "api", title: "Search", tier: "tier:M", marks: Q, n: 5, d: 1, body: `<div class="need red">${chip("brave-fox-9d3h")} <b>blocks 0005/B</b> · ${act("decide")}<br><b>Escalated to you:</b> Match accented letters (café finds cafe)?<small>strand 0005/D · asked 24 min ago</small><div class="acts"><span class="btn">⊘ Dismiss</span></div></div>`, acts: holdBtn() + coord() }),
+  cache: card({ id: "0010", p: "sample", title: "Sample cache", tier: "tier:S", pr: 19, body: `<div class="need rev"><b>PR #19</b> · checks passed: review it<small>asked 50 min ago</small><div class="acts"><span class="btn">⊘ Dismiss</span>${ib("⇥", "Merge: ask the coordinator", "merge")}</div></div>`, acts: holdBtn() + thread() + coord() }),
+  rotation: card({ id: "0002", p: "api", title: "Token rotation", tier: "tier:S", pr: 43, body: `<div class="need rev"><b>PR #43</b> · checks passed: review it<small>asked 50 min ago</small><div class="acts"><span class="btn">⊘ Dismiss</span>${ib("⇥", "Merge: ask the coordinator", "merge")}</div></div>`, acts: holdBtn() + coord() }),
+  login: card({ id: "0001", p: "sample", title: "Sample login flow", tier: "tier:L", marks: HM + Q, n: 3, d: 1, body: heldBox(U) + heldQ, acts: goBtn() + coord() }),
+  themes: card({ id: "0005", p: "sample", title: "Sample themes", tier: "tier:S", prog: "ios-beta", marks: HM, n: 2, d: 0, body: heldBox(P), acts: goBtn() + coord() }),
+  uploads: card({ id: "0025", p: "sample", title: "Sample uploads", tier: "tier:M", marks: PM, n: 3, d: 1, body: limitBox, acts: resumeNow + coord() }),
+  searchS: card({ id: "0002", p: "sample", title: "Sample search", tier: "tier:M", marks: '<span title="An agent works">🔧</span>', n: 2, d: 0, acts: holdBtn() + coord() }),
+  reports: card({ id: "0009", p: "sample", title: "Sample reports", tier: "tier:M", marks: '<span title="An agent works">🔧</span>', n: 3, d: 0, acts: holdBtn() + coord() }),
+  rate: card({ id: "0001", p: "api", title: "Rate limits per key", tier: "tier:M", marks: '<span title="An agent works">🔧</span>', n: 2, d: 1, acts: holdBtn() + coord() }),
+  notices: card({ id: "0011", p: "sample", title: "Sample notifications", tier: "tier:S", acts: ib(SVG.play, "Start: launch a coordinator", "blue") }),
+  trail: card({ id: "0013", p: "sample", title: "Sample audit trail", tier: "tier:M", acts: ib(SVG.play, "Start: launch a coordinator", "blue") }),
+  openapi: card({ id: "0003", p: "api", title: "OpenAPI docs", tier: "tier:S", acts: ib(SVG.play, "Start: launch a coordinator", "blue") }),
+};
+const HELD = `<div class="sub">On hold · 2</div>${C.login}${C.themes}<div class="sub">Paused for a limit · 1</div>${C.uploads}`;
+const DONE_ROWS = [["0008", "sample", "Sample mail", "Nov 28"], ["0004", "api", "Health check endpoint", "Nov 27"], ["0014", "sample", "Sample reports v2", "Nov 27"], ["0015", "sample", "Sample billing v2", "Nov 26"], ["0016", "sample", "Sample search v2", "Nov 25"], ["0017", "sample", "Sample login v2", "Nov 24"]]
+  .map(([id, p, t, d]) => `<div class="line" style="padding:5px 2px;border-bottom:1px solid var(--line);font-size:13px"><span class="dot" style="background:var(--greenline)"></span><span class="id">${id}</span>${ptag(p)}<span style="flex:1;min-width:90px">${t}</span><span class="mut">${d}</span></div>`).join("") + '<div class="btn" style="width:100%;justify-content:center;margin-top:8px">Show more (9)</div>';
+const LANES = [
+  { k: "needs", name: "Needs You", dot: "var(--amberline)", n: 3, html: C.billing + C.search + C.imp },
+  { k: "review", name: "To Review", dot: "#7c3aed", n: 2, html: C.cache + C.rotation },
+  { k: "held", name: "Held", dot: "var(--skyline)", n: 3, html: HELD },
+  { k: "work", name: "Working", dot: "var(--blue)", n: 3, html: C.searchS + C.reports + C.rate },
+  { k: "todo", name: "To Do", dot: "#94a3b8", n: 3, html: C.notices + C.trail + C.openapi },
+  { k: "done", name: "Done", dot: "var(--greenline)", n: 15, html: DONE_ROWS },
+];
+// `shut` names the collapsed lanes; `hov` draws a header's tooltip.
+const lanes = (shut, hov) => {
+  const cols = LANES.map((l) => shut.includes(l.k) ? "48px" : "minmax(0,1fr)").join(" ");
+  return `<div class="lanes" style="grid-template-columns:${cols}">` + LANES.map((l) => shut.includes(l.k)
+    ? `<div class="strip" title="Open ${l.name}"><span class="dot" style="background:${l.dot};margin:0"></span><span>${l.n}</span><span class="v">${l.name}</span></div>`
+    : `<div class="lane"><h3><span><span class="dot" style="background:${l.dot}"></span>${l.name}</span><span>${l.n} <span class="fold-ic" title="Collapse ${l.name}">«</span></span></h3>${hov === l.k ? tip(`Collapse ${l.name}`) : ""}${l.html}</div>`).join("") + "</div>";
+};
+
+const counts = (c) => c.map(([n, label, dot]) => `<span class="tag"><span class="dot" style="background:${dot}"></span><b>${n}</b> ${label}</span>`).join("");
+const projRow = (p, c) => `<div class="line" style="padding:3px 0"><span class="chk on">✓</span><b style="width:56px">${p}</b>${counts(c.map((n, i) => [n, ["needs you", "review", "held", "working", "to do", "done"][i], LANES[i].dot]))}<span class="sp"></span><span class="mut">✓ ready</span></div>`;
+const miniChips = () => `<span class="lim paused"><b>Claude_Everix</b>${win("S", 2, 3, "sky")}·${win("W", 28, 5, "sky")}<span>paused · resumes 13:55</span></span><span class="lim"><b>codex</b>${win("S", 85, 3)}·${win("W", 20, 5)}</span>`;
+const header = (holdAll) => `<div class="top"><b style="font-size:16px">braid · attention board</b><span class="sp"></span>${miniChips()}${holdAll}<span class="mut">📥 Inbox 7 · ☑ Details · refreshes every 30 s</span></div>`;
+const HOLD_ALL = ib(SVG.holdAll, "Hold all: hold every working braid", "wide");
+const projects = `<div class="top" style="display:block;padding:6px 18px"><div class="line" style="margin-bottom:3px"><b>Projects</b><span class="mut">2 of 2 shown</span></div>${projRow("sample", [2, 1, 3, 2, 2, 14])}${projRow("api", [1, 1, 0, 1, 1, 1])}</div>`;
+const railL = `<div class="rail"><span class="ib">»</span><span class="mut" style="font-size:10px">NEEDS</span><span class="ib" title="sample/working-product: the PM asks you">?</span><span class="ib" title="sample/launch-v1: finished? close it">?</span><span class="mut" style="font-size:10px">WORK</span><span class="ib">🧭</span></div>`;
+const railR = `<div class="rail r"><span class="ib">«</span><span class="ib" style="width:36px;height:36px;background:var(--amber);border-color:var(--amberline)">❓<span class="badge">6</span></span></div>`;
+const screen = (lanesHtml, banner = "") => header(HOLD_ALL) + projects + `<div class="row3">${railL}<div style="flex:1;min-width:0">${banner}${lanesHtml}</div>${railR}</div>`;
+// `win` is also used by the header chips (frame 9 defines the look). `left` and `at` are percents left.
+function win(label, left, at, tone = "", text = true) {
+  return `<span class="win">${text ? `<span>${label} ${left}%</span>` : ""}<span class="track"><i class="${tone}" style="width:${left}%"></i><u style="left:${at}%"></u></span></span>`;
+}
+
+$("f1").innerHTML = screen(lanes(["done"], ""));
+$("f2").innerHTML = screen(lanes(["work", "todo"], "needs"));
+
+// ---------- 3: phone ----------
+const phone = (tab, body) => `<div class="top" style="padding:8px 14px"><b>braid</b><span class="sp"></span>${ib(SVG.holdAll, "Hold all", "wide")}<span class="mut">Refresh</span></div>
+  <div class="line" style="padding:6px 14px;background:var(--bg);flex-wrap:nowrap;overflow:hidden">${miniChips()}</div>
+  <div class="picker">${ptag("sample")}${ptag("api")}<small>2 of 2 ▾</small></div>
+  <div class="switch"><span class="on">Board</span><span>Requests <span class="count">6</span></span></div>
+  <div class="tabs">${[["Needs you", 3], ["Review", 2], ["Held", 3], ["Working", 3], ["To Do", 3], ["Done", 15]].map(([n, c]) => `<span class="${n === tab ? "on" : ""}"><b>${c}</b>${n}</span>`).join("")}</div>
+  <div style="padding:10px 14px">${body}</div>`;
+$("f3a").innerHTML = phone("Held", HELD);
+$("f3b").innerHTML = phone("Working", C.searchS + C.reports + C.rate);
+
+// ---------- 4: hold a braid ----------
+const rep = (o) => card({ id: "0001", p: "sample", title: "Sample login flow", tier: "tier:L", n: 3, d: 1, ...o });
+$("f4a").innerHTML = rep({ marks: "<span>🔧</span>", acts: holdBtn("hov") + coord() }) + tip("Hold: stop this braid's threads");
+$("f4b").innerHTML = `<div class="dlg"><h5>Hold 0001?</h5><p>Sample login flow · sent to the coordinator and 2 working threads. A busy thread gets it at its next turn.</p>
+  <label>Reason (required)</label><div class="in on">Freeze for the T3 restart: nothing may write</div>
+  <label>Waits for (optional)</label><div class="in">the T3 restart</div>
+  <div class="end"><span class="btn">Cancel</span><span class="btn sky">⏸ Hold</span></div></div>`;
+$("f4c").innerHTML = rep({ marks: HM, body: heldBox({ ...U, since: "11:20", extra: "" }) + `<div class="box warn"><b>Holding:</b> 1 of 3 threads answered Held<br>Still working: ${link("0001/B worker")} ${link("coordinator")}<small>sent 2 min ago · a busy thread answers at its next turn</small></div>`, acts: goBtn() + coord() });
+$("f4d").innerHTML = rep({ marks: HM, body: heldBox(U), acts: goBtn("Go: release the hold") + coord() }) + tip("Go: release the hold");
+$("f4e").innerHTML = `<div class="dlg"><h5>Release 0001?</h5><p>Held by you since 11:20</p><dl><dt>Reason</dt><dd>Freeze for the T3 restart: nothing may write</dd><dt>Sends to</dt><dd>the coordinator and 2 threads, a go text</dd><dt>Then</dt><dd>the hold record is cleared and the card returns to its lane</dd></dl><div class="end"><span class="btn">Cancel</span><span class="btn sky">▶ Go</span></div></div>`;
+$("f4f").innerHTML = rep({ marks: "<span>🔧</span>", body: `<div class="box"><b>Go sent</b> at 12:04 to 3 threads<small>the line goes when a thread starts working</small></div>`, acts: holdBtn() + coord() });
+
+// ---------- 5: hold a programme ----------
+const pcard = (o) => `<div class="pc ${o.ask ? "ask" : ""}"><div class="head">${o.p ? ptag(o.p) : ""}<span>🧭 ${o.slug}</span><span class="sp"></span>${o.mark || ""}</div><div class="mut">${o.goal}</div>${o.body || ""}${o.bar ? bar(o.bar[0], o.bar[1]) : ""}${o.status ? `<div style="font-size:13px;margin-top:3px">${o.status}</div>` : ""}<div class="acts">${o.acts}</div></div>`;
+const pmBtns = (more = "") => `<span class="btn">🧭 PM thread</span>${ib("◎", "Only these: show only this programme's braids")}${ib("≡", "Plan: open the programme's details")}<span class="sp"></span>${more}`;
+const WP = { p: "sample", slug: "working-product", goal: "A working product: sign in, search, export and bill" };
+$("f5a").innerHTML = `<div class="panel">${pcard({ ...WP, bar: [1, 7], status: "3 running", acts: pmBtns(ib(SVG.pause, "Hold: stop the PM and its open braids", "hov")) })}</div>` + tip("Hold: stop the PM and its open braids");
+$("f5b").innerHTML = `<div class="dlg"><h5>Hold programme working-product?</h5><p>Sent to the PM and every working thread of its open braids: 0001, 0002 and 0009 (5 threads). Planned rows don't start.</p>
+  <label>Reason (required)</label><div class="in on">Wait for the pricing decision</div><label>Waits for (optional)</label><div class="in"><em>e.g. the T3 restart, the pricing call</em></div>
+  <div class="end"><span class="btn">Cancel</span><span class="btn sky">⏸ Hold</span></div></div>`;
+$("f5c").innerHTML = `<div class="panel">${pcard({ ...WP, mark: HM, bar: [1, 7], body: heldBox({ who: "Held by you from the board", since: "14:00", why: "Wait for the pricing decision", waits: "", extra: "3 of 5 threads answered Held" }) + `<div class="box warn">Still working: ${link("0009/A worker")} ${link("0002 coordinator")}</div>`, acts: pmBtns(goBtn("Go: release the programme and the braids it held")) })}</div>`;
+const mini = (id, title, text, marks = HM) => card({ id, p: "sample", title, prog: "working-product", marks, body: `<div class="box">⏸ Held with working-product<small>${text}</small></div>`, acts: goBtn("Go: release this braid only") + coord() });
+$("f5d").innerHTML = `<div class="lanes" style="grid-template-columns:1fr 48px;padding:0">
+  <div class="lane"><h3><span><span class="dot" style="background:var(--skyline)"></span>Held</span><span>3</span></h3><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${mini("0001", "Sample login flow", "all 2 threads answered")}${mini("0002", "Sample search", "1 of 2 answered")}${mini("0009", "Sample reports", "0 of 1 answered")}</div></div>
+  <div class="strip"><span class="dot" style="background:var(--blue);margin:0"></span><span>0</span><span class="v">Working</span></div></div>`;
+$("f5e").innerHTML = `<div class="dlg"><h5>Release working-product?</h5><p>Held by you since 14:00</p><dl><dt>Releases</dt><dd>the programme and 0001, 0002, 0009</dd><dt>Stays held</dt><dd>braids held on their own</dd><dt>Sends to</dt><dd>the PM and the held threads</dd></dl><div class="end"><span class="btn">Cancel</span><span class="btn sky">▶ Go</span></div></div>`;
+
+// ---------- 6: hold all ----------
+$("f6a").innerHTML = `<div class="top" style="border-radius:10px"><b>braid · attention board</b><span class="sp"></span>${ib(SVG.holdAll, "Hold all: hold every working braid", "wide hov")}</div>${tip("Hold all: hold every working braid")}`;
+const projLine = (on, p, text) => `<div class="proj"><span class="chk ${on ? "on" : ""}">${on ? "✓" : ""}</span>${ptag(p)}<span class="mut">${text}</span></div>`;
+$("f6b").innerHTML = `<div class="dlg"><h5>Hold all?</h5><p>Every working thread of the ticked projects is told to stop, by code. Braids already held keep their own hold.</p>
+  <label>Reason (required)</label><div class="in on">T3 restarts at 15:00: stop writing</div><label>Waits for (optional)</label><div class="in">the T3 restart</div>
+  <label>Projects</label>${projLine(true, "sample", "2 braids working · 6 threads · already held: 3")}${projLine(true, "api", "1 braid working · 2 threads")}
+  <div class="end"><span class="btn">Cancel</span><span class="btn sky">⏸ Hold all (8 threads)</span></div></div>`;
+const pr = (p, asked, held, still, state) => `<div class="proj">${ptag(p)}<span>${asked} threads asked · <b>${held} answered Held</b></span><span class="sp"></span>${state}${still ? `<div style="width:100%">Still working: ${still}</div>` : ""}</div>`;
+$("f6c").innerHTML = `<div class="dlg"><h5>Hold all: 6 of 8 threads held</h5><p>Since 14:41 by you · “T3 restarts at 15:00: stop writing” · waits for the T3 restart</p>
+  ${pr("sample", 6, 4, `${link("0002/B worker")} ${link("0009 coordinator")}`, '<span class="heldm" style="background:var(--amberline)">still working</span>')}
+  ${pr("api", 2, 2, "", '<span class="heldm">held</span>')}
+  <p style="margin-top:8px">A busy thread gets the text at its next turn. The board checks T3 every 30 s; background commands run on inside their thread until its turn ends.</p>
+  <div class="end"><span class="btn">Close</span><span class="btn sky">▶▶ Go all</span></div></div>`;
+$("f6d").innerHTML = `<div class="dlg" style="border-color:var(--greenline)"><h5>✓ All held</h5><p>8 of 8 threads answered Held and T3 shows none of these braids' threads running (14:46).</p>
+  ${pr("sample", 6, 6, "", '<span class="heldm">held</span>')}${pr("api", 2, 2, "", '<span class="heldm">held</span>')}
+  <div class="end"><span class="btn">Close</span><span class="btn sky">▶▶ Go all</span></div></div>`;
+$("f6e").innerHTML = `<div class="banner"><b>⏸ Hold all</b> since 14:41 · 6 of 8 threads held, 2 still working<span class="sp"></span><span class="btn">Show</span>${ib(SVG.goAll, "Go all: release the holds Hold all made", "go wide")}</div>
+  <div class="banner ok"><b>✓ All held</b> since 14:46 · T3 restarts at 15:00: stop writing<span class="sp"></span><span class="btn">Show</span>${ib(SVG.goAll, "Go all: release the holds Hold all made", "go wide")}</div>`;
+$("f6f").innerHTML = `<div class="dlg"><h5>Go all?</h5><p>Releases the holds this Hold all made</p><dl><dt>Releases</dt><dd>0002, 0009 (sample) and 0001 (api)</dd><dt>Stays held</dt><dd>0001 and 0005 (sample), held before; 0025 waits for its limit</dd><dt>Sends to</dt><dd>8 threads, a go text</dd></dl><div class="end"><span class="btn">Cancel</span><span class="btn sky">▶▶ Go all</span></div></div>`;
+
+// ---------- 7: programmes panel ----------
+const fold = (open, label, n) => `<button class="fold" type="button">${open ? "▾" : "▸"} ${label}<span class="n">${n}</span></button>`;
+const need = (h, text, extra = "") => `<div class="need">${chip(h)} ${act("decide")}<br>${text}${extra}</div>`;
+const needsCards = pcard({ ...WP, ask: true, mark: Q, bar: [1, 7], body: need("tiny-tractor-3i2b", "<b>The PM asks:</b> Should the export ship before billing?"), acts: pmBtns(ib(SVG.pause, "Hold")) })
+  + pcard({ p: "sample", slug: "launch-v1", goal: "The first public release", ask: true, mark: Q, bar: [2, 2], body: need("gold-seal-1m9x", "<b>Finished? Close it.</b> All 2 rows are done.", '<div class="acts"><span class="btn">Not yet</span><span class="btn pri">✓ Close</span></div>'), acts: pmBtns("") });
+const workingCards = pcard({ p: "api", slug: "working-product", goal: "The public API, limited and documented", bar: [1, 4], status: "1 running · next: OpenAPI docs", acts: pmBtns(ib(SVG.pause, "Hold")) });
+const heldCards = pcard({ p: "sample", slug: "ios-beta", goal: "An iOS beta on TestFlight", mark: HM, bar: [0, 2], body: heldBox({ who: "Held by its PM", since: "09:05", why: "wait until the App Store account is approved", waits: "" }), acts: pmBtns(goBtn()) })
+  + pcard({ p: "sample", slug: "billing-cleanup", goal: "Retire the old billing paths", mark: PM, bar: [1, 3], body: limitBox, acts: pmBtns(resumeNow) });
+const finished = pcard({ p: "sample", slug: "docs-refresh", goal: "The docs match the product", bar: [4, 4], body: '<div class="mut" style="margin-top:4px">✓ Closed by you · Nov 27, 18:04</div>', acts: `<span class="btn">🧭 PM thread</span>${ib("◎", "Only these")}${ib("≡", "Plan")}` })
+  + pcard({ p: "api", slug: "onboarding", goal: "A first-run guide", bar: [3, 3], body: '<div class="mut" style="margin-top:4px">✓ Marked done in its plan (before this change) · Nov 20</div>', acts: `${ib("≡", "Plan")}` });
+const needsHead = `<div class="line"><span>🧭</span><b style="font-size:15px">Programmes</b><span class="sp"></span><span class="ib sm">«</span></div><div class="sech"><span class="dot"></span>Needs you<span class="n">2</span></div>`;
+$("f7a").innerHTML = `<div class="panel">${needsHead}${needsCards}${fold(false, "Working", 1)}${fold(false, "Held / paused", 2)}${fold(false, "Finished", 2)}</div>`;
+$("f7b").innerHTML = `<div class="panel">${needsHead}<div class="mut">… the two above …</div>${fold(true, "Working", 1)}${workingCards}${fold(true, "Held / paused", 2)}${heldCards}${fold(true, "Finished", 2)}${finished}</div>`;
+$("f7c").innerHTML = `<div class="panel">${needsHead}<div class="mut">… working-product …</div><div class="box" style="border-color:var(--greenline);background:var(--green);color:var(--fg)">✓ Closed launch-v1<small>you, just now · recorded as your answer</small></div>${fold(false, "Working", 1)}${fold(false, "Held / paused", 2)}${fold(true, "Finished", 3)}${pcard({ p: "sample", slug: "launch-v1", goal: "The first public release", bar: [2, 2], body: '<div class="mut" style="margin-top:4px">✓ Closed by you · today 14:52</div>', acts: ib("≡", "Plan") })}</div>`;
+
+// ---------- 8: questions panel ----------
+const qrow = (o) => `<div class="q ${o.held ? "held" : ""} ${o.look ? "look" : ""}"><div class="h">${chip(o.h)}${o.held ? '<span class="heldm">⏸ held</span>' : ""}${o.esc ? '<span class="heldm" style="background:var(--redline)">⚠ escalated</span>' : ""}<span class="wait">${o.wait}</span></div>
+  <div class="txt">${o.text}</div><div class="line mut">${ptag(o.p)}<span>${o.who}</span></div><div style="font-size:12px"><b>${o.blocks}</b>${o.blocks ? " · " : ""}${act(o.act || "decide")}</div>${o.held ? '<div class="heldn">Held by you since 11:20 · no push was sent · the braid acts on your answer after Go</div>' : ""}${o.pr ? `<div class="line" style="margin-top:4px"><span class="link">PR #${o.pr} ↗</span>${ib("⇥", "Merge", "merge")}</div>` : ""}
+  <div class="acts">${o.look ? '<span class="btn ack">✓ Acknowledge</span>' : ""}<span class="btn">✎ Answer</span><span class="btn">⊘ Dismiss</span></div></div>`;
+const sec = (t, tone = "var(--amberline)") => `<div class="sec"><span class="dot" style="background:${tone}"></span>${t}</div>`;
+const HQ = { h: "calm-otter-7k2m", held: true, wait: "40 min", text: "Keep the session in a cookie or in the database?", p: "sample", who: "coordinator of 0001 Sample login flow, forwarded by the PM", blocks: "blocks 0001/C" };
+$("f8a").innerHTML = `<div class="qp"><div class="line"><span>❓</span><b style="font-size:15px">Questions</b><span class="mut">6</span><span class="sp"></span><span class="ib sm" title="Collapse the Questions panel">»</span></div>
+  ${sec("Escalated to you", "var(--redline)")}${qrow({ h: "brave-fox-9d3h", esc: true, wait: "24 min", text: "Match accented letters (café finds cafe)?", p: "api", who: "coordinator of 0005 Search", blocks: "blocks 0005/B" })}
+  ${sec("Stops a braid or programme")}${qrow({ h: "calm-finch-5p2d", wait: "20 min", text: "Approve the plan: 3 strands, A to C?", p: "sample", who: "coordinator of 0007 Sample import", blocks: "blocks 0007" })}
+  ${sec("Blocks one item")}${qrow(HQ)}${qrow({ h: "yellow-bear-5asx", wait: "35 min", text: "Which rounding rule should refunds use, half-up or banker's?", p: "sample", who: "coordinator of 0004 Sample billing", blocks: "blocks 0004/A" })}
+  ${qrow({ h: "amber-lynx-4qpm", wait: "50 min", text: "Merge PR #43: Token rotation (checks passed).", p: "api", who: "coordinator of 0002 Token rotation", blocks: "blocks 0002", act: "merge", pr: 43 })}
+  ${qrow({ h: "plain-wren-3t7d", wait: "50 min", text: "Merge PR #19: Sample cache (checks passed).", p: "sample", who: "coordinator of 0010 Sample cache", blocks: "blocks 0010", act: "merge", pr: 19 })}
+  <button class="fold" type="button">▸ FYI · 1</button><button class="fold" type="button">▸ Decided · 7</button></div>`;
+$("f8b").innerHTML = `<div class="qp"><div class="big"><div class="line">${chip(HQ.h)}<span class="heldm">⏸ held</span><span class="wait">40 min</span></div><div class="line mut" style="margin-top:5px">${ptag("sample")}<span>${HQ.who}</span></div>
+  <div class="heldn">Held by you since 11:20 for “Freeze for the T3 restart”. No push was sent. Your answer is recorded now; the braid acts on it after Go.</div>
+  <div style="font-size:15.5px;font-weight:650;margin:10px 0">${HQ.text}</div><button class="opt" type="button"><b>A</b><span>A cookie, signed</span></button><button class="opt" type="button"><b>B</b><span>The database, with an id in the cookie</span></button>
+  <div class="acts"><span class="btn">✎ Custom</span><span class="btn">⊘ Dismiss</span></div></div></div>`;
+
+// ---------- 9: what is left ----------
+const PROVIDERS = [
+  { id: "Claude_Everix", state: "paused", s: 2, w: 28, note: "paused · resumes 13:55", tone: "sky" },
+  { id: "codex", state: "ok", s: 85, w: 20 },
+  { id: "claude_max", state: "near", s: 11, w: 54, note: "", tone: "amber" },
+  { id: "codex_work", state: "over", s: 40, w: 4, note: "over", tone: "red" },
+];
+const limChip = (p, oneLine = true) => {
+  const cls = { paused: "paused", near: "near", over: "over" }[p.state] || "";
+  // Over and near colour only the window concerned.
+  const tone = (left, at) => (p.state === "paused" ? "sky" : left <= at ? "red" : left <= at + 10 ? "amber" : "");
+  const body = oneLine
+    ? `${win("S", p.s, 3, tone(p.s, 3))}<span>·</span>${win("W", p.w, 5, tone(p.w, 5))}`
+    : `<span class="stack">${[["S", p.s, 3], ["W", p.w, 5]].map(([l, v, at]) => `<span>${l}<span class="track"><i class="${tone(v, at)}" style="width:${v}%"></i><u style="left:${at}%"></u></span>${v}%</span>`).join("")}</span>`;
+  return `<span class="lim ${cls}"><b>${p.id}</b>${body}${p.note ? `<span>${p.note}</span>` : ""}</span>`;
+};
+const others = '<span class="lim dashed"><b>cursor</b><span>not measured</span></span><span class="lim blind">⚠ <b>gemini</b><span>blind since 09:12</span></span>';
+$("f9a").innerHTML = `<div class="line" style="gap:8px">${PROVIDERS.map((p) => limChip(p)).join("")}${others}</div>
+  <p class="mut">Left to right: paused (session 2% left, under the 3% tick), ok, near (session 11% left), over (weekly 4% left, under the 5% tick), not measured, blind.</p>`;
+$("f9tip").innerHTML = `<p class="mut">Hover on codex:</p><span class="tip">codex: 85% left of the session, holds at 3% left, resets 14:10<br>codex: 20% left of the week, holds at 5% left, resets Wed 07:00</span>`;
+$("f9b").innerHTML = `<div class="line" style="gap:8px">${PROVIDERS.slice(0, 2).map((p) => limChip(p, false)).join("")}</div><p>Same numbers, same shrinking bars, the layout the chips have today (more compact in width, taller).</p>`;
+const wrow = (label, left, at, reset, tone = "") => `<div class="wrow"><span>${label}</span><span class="track"><i class="${tone}" style="width:${left}%"></i><u style="left:${at}%"></u></span><b style="text-align:right">${left}%</b></div><div class="mut">${left}% left · holds at ${at}% left · ${reset}</div>`;
+const prov = (id, badge, badgeBg, roles, rows) => `<div style="border-top:1px solid var(--line);padding:9px 0"><div class="line"><b>${id}</b><span class="tag" style="background:${badgeBg}">${badge}</span><span class="sp"></span><span class="mut">${roles}</span></div>${rows}</div>`;
+$("f9c").innerHTML = `<div class="qp"><div class="line"><b style="font-size:15px">Provider limits</b><span class="sp"></span><span class="ib sm">✕</span></div>
+  <p class="mut">From <code>braid limits</code> at each refresh (read 20 s ago). Holds at: session 3% left, weekly 5% left; buffer 5 min (BRAID.md <code>limits</code>).</p>
+  ${prov("Claude_Everix", "paused · resumes 13:55", "var(--sky)", "coordinator, worker.story", wrow("Session", 2, 3, "resets 13:50 (in 20 min)", "sky") + wrow("Weekly", 28, 5, "resets Wed 07:00 (in 3 d)", "sky") + wrow("Weekly · Fable", 92, 5, "resets Wed 07:00 (in 3 d)", "sky"))}
+  ${prov("codex", "ok", "var(--green)", "worker.task", wrow("Session", 85, 3, "resets 14:10 (in 40 min)") + wrow("Weekly", 20, 5, "resets Wed 07:00 (in 3 d)"))}</div>`;
+$("f9d").textContent = `Claude_Everix  roles: coordinator, worker.story, researcher  models: claude-opus-5-5, claude-sonnet-5-5
+  checked 2026-11-29 13:30
+  Session (five_hour)              2% left   holds at  3% left   resets 2026-11-29 13:50   HOLDS
+  Weekly (seven_day)              28% left   holds at  5% left   resets 2026-12-02 07:00
+  Weekly · Fable (seven_day_fable) 92% left  holds at  5% left   resets 2026-12-02 07:00
+  verdict: pause: Session (five_hour) has 2% left, holds at 3% left; resume at 2026-11-29 13:55
+
+codex  roles: worker.task  models: gpt-6-luna
+  checked 2026-11-29 13:30
+  Session (five_hour)             85% left   holds at  3% left   resets 2026-11-29 14:10
+  Weekly (seven_day)              20% left   holds at  5% left   resets 2026-12-02 07:00
+  verdict: ok`;
+
+// ---------- 10: long turn ----------
+const LT = '<span class="lt">⏱ Long turn</span>';
+const ltBox = (who, took, usual, extra) => `<div class="need"><b>Long turn:</b> the ${who} has been on one turn for <b>${took}</b> (usual: up to ${usual})<br>${link("Open thread")}<small>${extra}</small></div>`;
+$("f10a").innerHTML = `<div class="lane"><h3><span><span class="dot"></span>Needs You</span><span>1</span></h3>${card({ id: "0001", p: "api", title: "Rate limits per key", tier: "tier:M", marks: LT, n: 2, d: 1, body: ltBox("0001/B worker", "1 h 12 min", "45 min", "started 12:18 · may be a hung command: open the thread"), acts: holdBtn() + thread() + coord() })}</div>`;
+$("f10b").innerHTML = `<div class="lane"><h3><span><span class="dot"></span>Needs You</span><span>1</span></h3>${card({ id: "0001", p: "api", title: "Rate limits per key", tier: "tier:M", marks: '<span class="mark" title="Long turn">⏱</span>', n: 2, d: 1, acts: holdBtn() + thread() + coord() })}</div>${tip("Long turn: the 0001/B worker, 1 h 12 min on one turn")}`;
+$("f10c").innerHTML = `<div class="lane"><h3><span><span class="dot"></span>Needs You</span><span>1</span></h3>${card({ id: "0009", p: "sample", title: "Sample reports", tier: "tier:M", marks: LT, n: 3, d: 0, body: ltBox("coordinator", "38 min", "20 min", "started 12:52 · braid, no strand involved"), acts: holdBtn() + coord() })}</div>`;
+
+// ---------- page ----------
+const fit = () => document.querySelectorAll(".fit").forEach((f) => {
+  const s = f.firstElementChild, w = Number(f.dataset.w);
+  s.style.width = w + "px";
+  s.style.zoom = Math.min(1, f.clientWidth / w);
+});
+addEventListener("resize", fit);
+fit();
+$("theme").onclick = () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+};
+</script>
+</body>
+</html>

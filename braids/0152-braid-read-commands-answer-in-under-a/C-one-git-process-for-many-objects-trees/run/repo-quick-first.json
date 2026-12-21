@@ -1,0 +1,1186 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-11T20:15:58.938Z",
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpus": 24,
+    "node": "v26.13.0",
+    "git": "git version 2.55.0.windows.3"
+  },
+  "repo": {
+    "path": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8",
+    "head": "c7a3de83eaca06f99c915aff3c3dea17303554e1",
+    "branches": {
+      "braid-inbox": "6332be7850098afd19283680f5ee9b823ddf5d27",
+      "braid-requests": "6ae0123ec5ca51d1a4a3e19a6911ba2ac34a4084",
+      "braid/0084-several-open-questions-per-item": "a0061f2248fa855f9ef3c320584d4dac3a3e8eb5",
+      "braid/0086-board-lanes-collapse-held-lane-hold-all": "86e2b2712a7986366460b731d985fb1e3795bebd",
+      "braid/0088-braid-tidies-up-after-itself-in-t3": "8556a07b5647775ae01b353dca7f8cc0ba2f48e2",
+      "braid/0088/A-braid-s-git-calls-start-no-fsmonitor": "19401eba690f6743d166401a6651077e13116097",
+      "braid/0089-braid-website-one-page-early-work": "ffe218d9fc599f43082b1f2d7f290414b4db9a8e",
+      "braid/0093-nothing-personal-in-what-agents-publish": "d36c103b43fc6241a23e3b863106d9c3ec657a65",
+      "braid/0116-worker-pre-pr-self-check": "7e2151e5929fee9aa6a97cb225ed1931a98b2dbd",
+      "braid/0117-worker-pre-pr-self-check": "b3e87269edfeb14898addb47e81160849f0ac567",
+      "braid/0132-metrics-what-the-work-costs-and-how-it": "f412aad690c69887deecd18d1cb1fea879ebab7c",
+      "braid/0135-work-at-the-pace-of-the-usage": "382bf64940624563117282d01d92e99e6454c6a5",
+      "braid/0152-braid-read-commands-answer-in-under-a": "c7a3de83eaca06f99c915aff3c3dea17303554e1",
+      "braid/0152/C-one-git-process-for-many-objects-trees": "c7a3de83eaca06f99c915aff3c3dea17303554e1",
+      "braid/0154-braid-clean-settles-the-usual-leftover": "2b7bf91f22d534c5f79c3d2b3ffd5d673599cba6",
+      "docs/outline-changes-know-their-impact": "ea7b935c1be8aaa94a78d2b2c9c6324347239f45",
+      "docs/outline-metrics": "67a49dc0f52f88c5285af6f3fc2e02c215e17193",
+      "docs/reviewer-blast-radius": "2b0ab7e33500a21b8b4fa66784503353b9d2954f",
+      "experiment/one-shot-fast-fixes": "1abd93498c98f6516a881d7b195de0fe37e60285",
+      "feat/request-context-required": "a18f97e4e31474868c809ad229486711904c902b",
+      "fix/board-service-restart": "c481453040612f3dcb702057b2bc7f8539c0f559",
+      "fix/limits-90": "b1b65fd1c7661b0baa23ffa213c4c2908ad1a161",
+      "fix/questions-panel-wider": "ee5afd23fa26c5d977a3f39fcb0d6c3e6c3a6f54",
+      "fix/skills-stale-request-lines": "d8c8e13c2c40505e8cf86ad13959707a6db9ae8e",
+      "fix/thread-id-check": "92b98c7bde1f988f3a92cb8702170ec4aa91ac86",
+      "main": "5f27c74109502c209fc26371735668c67997c609",
+      "plan/skills-diet-2": "305e492791002afc276ec4c4b7dd810271a265eb",
+      "pm/autonomous-dev-machine": "506018cdaa5d33ffbd0349d02cb012cc28aa46a9",
+      "pr-333": "b516ee6dd9a6c8b2035e8edb84544746ba0a0aee",
+      "t3/0078p-port-review": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/0082f-docs-code-review": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/0132h-docs-consistency-review": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/03d868e2": "f1590d9888de4e387cdebd91b3cd461b0b322928",
+      "t3/09bc5241": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/0b7a9c04": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/1881e347": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/1b1bd892": "f09933e05f87fa64e1cb36ae74711dd5d8f627f9",
+      "t3/1b7ad388": "a4ba6692f80c1e2cf622cff6c7cd4a110bb49f2f",
+      "t3/1e03aec0": "9d9d8723c77f750dcac0ba7475ca38357220e81c",
+      "t3/22d5528c": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/360c8c44": "617e4841b50e17ea25bd7b15e3edf4b9decb99b3",
+      "t3/39c63838": "b625430f59c60038c0b4576e1479a545c2a94e27",
+      "t3/3d867803": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/41801fd8": "cf8af7011b043452b12fa84c884d1d0ae141b02e",
+      "t3/41831ed3": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/41b4b1fc": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/55225cc4": "1c335c0b6ac676d51657fafbb10562c55b9d3c5d",
+      "t3/5857d92f": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/5aa9b919": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/643d0a89": "f09933e05f87fa64e1cb36ae74711dd5d8f627f9",
+      "t3/65beaa40": "6f6cab98a8773c2836e44424a1faba60cace32d3",
+      "t3/70e3f34e": "6f6cab98a8773c2836e44424a1faba60cace32d3",
+      "t3/72272d6e": "02d4d136c4a6e82566739b4b3feaaf757cf24ac6",
+      "t3/8941f01d": "c6bb25fe03e401fba6861ed5a1f74444de5f8ff2",
+      "t3/947e33b6": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/95a4a777": "f8f52da1fcb8b6300772374ee12e1fd4418cff45",
+      "t3/95c9ef12": "897e2c2e5793ff51ad746a9c02b24786b18e0f89",
+      "t3/97da2e89": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/9f8c4525": "e3d674c22da358a61ddfaf25e749caace40f7ca6",
+      "t3/a29ba2d9": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/acknowledge-dismiss-board-mockups": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/acting-lease-crash-recovery": "467863af0e2d1cbd3f03223783e34872263fa000",
+      "t3/age-folding-exact-budgets": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/agents-running-log-evidence": "a177224e5f282ae2b600c8a3bceb8fbaabadcaf1",
+      "t3/antigravity-gemini-get-braid": "e9b5ddafabbb35cf3a07569c2455e7b5f23c2487",
+      "t3/b12b2996": "181e9c791ee4bd066e552008b369ef7aa228efa4",
+      "t3/b25ed8bd": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/b33f694c": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/b4098103": "f09933e05f87fa64e1cb36ae74711dd5d8f627f9",
+      "t3/b6d588df": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/ba8e4ba0": "a177224e5f282ae2b600c8a3bceb8fbaabadcaf1",
+      "t3/background-work-counts-only-while-it": "26640807be749a62b06ca6b8e82b334e576ecd19",
+      "t3/baf298e4": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/baselines-and-control-view": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/bdfae4d7": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/benchmark-and-output-check": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/board-hears-t3-events": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/board-knows-sprinter-model": "0fdfde76865e2fb28957ab2c1447c5744ed7d55c",
+      "t3/board-pushes-leftover-fixes": "1c335c0b6ac676d51657fafbb10562c55b9d3c5d",
+      "t3/board-stops-asking-t3-finished": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/board-update-safety-review": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/board-warn-low-claude-waits": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/braid-0086-final-review": "b92dc47a01e19c2e28b2f488a15b8e6ff1d6e21b",
+      "t3/braid-0120-pr-review": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/braid-0124-pr-review": "34a0757ce8e66b7074977b8e3c488eef1dc59116",
+      "t3/braid-check-asks-every-report-for-its": "0fdfde76865e2fb28957ab2c1447c5744ed7d55c",
+      "t3/braid-check-shared-cutoff": "942f8e42a8d414cb822f3468fc2a19d9d4024905",
+      "t3/braid-clean-unread-skip": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/braid-experimenter-skill": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/braid-new-skips-unmerged-numbers": "fc8d94651ada73d9772838f948ef20f7ddc7fda5",
+      "t3/braid-review-refuses-another-thread": "cf8af7011b043452b12fa84c884d1d0ae141b02e",
+      "t3/braid-usage-reads-t3": "8e13079c484965d120abecb4aa3646f055795ea2",
+      "t3/braid-usage-shows-heavy-sessions": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/build-and-test-prose": "c18ba5b3d0e11c2a9d8426c122680844749444ec",
+      "t3/build-test-prose-in-braid-md": "ce5cda606213cdd1fc504c89430e70a171369fac",
+      "t3/c427bfc4": "617e4841b50e17ea25bd7b15e3edf4b9decb99b3",
+      "t3/c61d2a58": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/c78dfea4": "b92dc47a01e19c2e28b2f488a15b8e6ff1d6e21b",
+      "t3/cd01f952": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/checks-in-code-logs-evidence": "b625430f59c60038c0b4576e1479a545c2a94e27",
+      "t3/clean-reads-large-repositories": "8e10bd61cf1d19c7e9dc6d432e6812f7e5606402",
+      "t3/clean-removes-worktrees-with-submodules": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/clean-settles-usual-leftover": "5f27c74109502c209fc26371735668c67997c609",
+      "t3/cleanup-request-opens-on-kept": "6f6cab98a8773c2836e44424a1faba60cace32d3",
+      "t3/cli-async-dynamic-imports": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/coordinators-show-their-launcher": "7899ddcf2acddb7dc8aeb8d7e019b5404e4c4449",
+      "t3/d0133-1-braid-pm-skill-wording": "2b11ec9513017b38916bc576f28cce78f86be103",
+      "t3/d56a9b0b": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/dafbd1c5": "6486d02b9f8c7436952db416de4f5a90479b06f2",
+      "t3/dbb48718": "80778e0a7ea7f132223181b209a64f1ca29ef27e",
+      "t3/decisions-docs-history-split": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/decisions-md-current-rules-and-history": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/derive-stall-rule": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/docs-board-lanes-held-hold": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/docs-board-t3-signin": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/docs-braid-clean-behavior": "6f6cab98a8773c2836e44424a1faba60cace32d3",
+      "t3/docs-braid-experimenter": "f8d246dbf306effa595ce1055cabb05811c55a65",
+      "t3/docs-impact-box-exception": "dd725a7e50d5d3e458634ce8fe453f635b74bbb8",
+      "t3/docs-leftovers-d101-d121": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/docs-lighter-local-gates-a-step-runs": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/docs-metrics-work-costs": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/docs-only-ci-recipe": "c37bf39961b1eab68b8f6a95eca560573ba338d2",
+      "t3/docs-several-open-questions-per-item": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/docs-the-questions-panel": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/docs-workers-as-t3-subagents": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/e014a6d7": "53efaed39d3458707d52d14df1973f99a3287f00",
+      "t3/events-limit-snapshots-share": "f8f52da1fcb8b6300772374ee12e1fd4418cff45",
+      "t3/every-braid-worktree-in-one-folder": "9c11c09c35c7014736dba9a59248a841872a617b",
+      "t3/f4f08cfc": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/fast-lane-coordinator-cap": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/fewer-git-processes-test-fixtures": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/final-pr-doc-fixes": "69886dde8f95541711ee776e95616895efb9a6e0",
+      "t3/finishing-a-programme": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/fix-shared-research-child-records": "cf8af7011b043452b12fa84c884d1d0ae141b02e",
+      "t3/fresh-board-recovers-with-many": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/fresh-coordinator-sessions-at-every": "95929379f9d01558d32a04f87411de003cfa2a7d",
+      "t3/fyi-doesnt-move-card-needs": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/fyi-not-needs-you": "c647c04bf1a8c091232ed936c230c94724f069de",
+      "t3/fyi-ui-screenshots": "a5a4e29683f2e552d7e3d4107723f2dbf2449de8",
+      "t3/git-calls-no-fsmonitor": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/github-pages-workflow-not-switched-on": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/gitio-trace-budget-determinism": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/handoffs-fresh-session-can-find": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/hold-all": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/hold-and-go-on-cards-and-programmes": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/hold-and-resume-reach-every-thread": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/launch-cap-done-gaps": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/live-check-braid-experimenter": "fc90f7bd4de845995a9a9fb7e5df49543100cffd",
+      "t3/live-check-unreadable-briefs": "a3c521b1276ca890ce4a6bb466c15de1d16fe356",
+      "t3/loadtree-unreadable-briefs-review": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/lock-crash-recovery-review": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/measure-the-board-under-load": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/merge-main-into-braid": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/merge-main-into-braid-1": "397b2431acbcff4cfbbce422d589206211aef193",
+      "t3/merge-main-into-braid-branch": "397b2431acbcff4cfbbce422d589206211aef193",
+      "t3/messages-from-closed-requests": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/metrics-page-opens-ten-times-faster": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/mockup-design-directions": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/mockups-open-questions-per-item": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/mockups-the-questions-panel": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/never-lose-work-review": "5f27c74109502c209fc26371735668c67997c609",
+      "t3/no-repause-fresh-reading-tests": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/one-bad-brief-doesnt-stop": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/one-bad-brief-no-longer-blanks-project": "a3c521b1276ca890ce4a6bb466c15de1d16fe356",
+      "t3/one-git-process-many-objects": "5f27c74109502c209fc26371735668c67997c609",
+      "t3/one-hold-record": "cbade3def840cadf2acd6348a9aa59998a6bdc68",
+      "t3/one-shot-fast-fixes": "f09933e05f87fa64e1cb36ae74711dd5d8f627f9",
+      "t3/origin-reponame-windows-privacy": "fc90f7bd4de845995a9a9fb7e5df49543100cffd",
+      "t3/pause-hold-crash-recovery": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/plan-only-prs-docs-ci": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/pm-context-reset-braid-md": "7fbd2619806eaa275de17619895d6f9dfd465c1d",
+      "t3/pm-threads-count-toward-their-programme": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/pr-wait-block-until-ahead": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/programme-held-by-plan-go-on": "0fdfde76865e2fb28957ab2c1447c5744ed7d55c",
+      "t3/question-gaps-after-0072-handles-marks": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/questions-panel-newest-first": "cede7c1f4b8746856a9122482537c8e37ea1284c",
+      "t3/questions-panel-on-the-board": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/questions-panel-wider": "a5a4e29683f2e552d7e3d4107723f2dbf2449de8",
+      "t3/questions-say-what-they-unblock": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/quiet-resumes-staggered-no-wakes": "b660c9bab0b0ff91bc2658c96c813e866629c356",
+      "t3/quieter-nudges-and-reminders": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/re-checks-review-only-delta": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/recheck-0060-merge-conflicts": "cf8af7011b043452b12fa84c884d1d0ae141b02e",
+      "t3/recheck-0080-merge-review": "c369711c016f5dde245dc693e3a3e2c164207821",
+      "t3/recheck-0084g-docs-closing": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/recheck-0084j-review-suggestions": "a5a4e29683f2e552d7e3d4107723f2dbf2449de8",
+      "t3/recheck-0086j-push-wording": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/recheck-0089-a-review": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/recheck-0104-valve-fix": "98a567305a364bfb2036d38f6b00701485710347",
+      "t3/recheck-0104-valve-fix-1": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/recheck-0106-shared-skills": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/recheck-0107-fix-round-2": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/recheck-0107-usage-review": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/recheck-0117-worker-self-check": "c6bb25fe03e401fba6861ed5a1f74444de5f8ff2",
+      "t3/recheck-0118-single-strand-story": "97eb8e8353d006ff98f899b21cacf89ed0c18828",
+      "t3/recheck-0132e-fix-round": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/recheck-391-questions-compat": "c369711c016f5dde245dc693e3a3e2c164207821",
+      "t3/recheck-accept-start-docs": "a5a4e29683f2e552d7e3d4107723f2dbf2449de8",
+      "t3/recheck-answer-action-t3-read": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/recheck-board-action-log": "69886dde8f95541711ee776e95616895efb9a6e0",
+      "t3/recheck-board-mcp-read-docs": "dd725a7e50d5d3e458634ce8fe453f635b74bbb8",
+      "t3/recheck-board-reconnect-silence": "1c335c0b6ac676d51657fafbb10562c55b9d3c5d",
+      "t3/recheck-brief-completion-boxes": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/recheck-d84-decision-note": "c369711c016f5dde245dc693e3a3e2c164207821",
+      "t3/recheck-fyi-needs-you": "c647c04bf1a8c091232ed936c230c94724f069de",
+      "t3/recheck-held-lane-review": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/recheck-noop-event-docs": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/recheck-pages-workflow-review": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/recheck-pr-342-gate": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/recheck-pr-402-board-docs": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/recheck-pr-461-merge-docs": "c18ba5b3d0e11c2a9d8426c122680844749444ec",
+      "t3/recheck-report-cli-docs": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/recheck-research-child-clean": "cf8af7011b043452b12fa84c884d1d0ae141b02e",
+      "t3/recheck-reviewer-blast-radius": "f09933e05f87fa64e1cb36ae74711dd5d8f627f9",
+      "t3/recheck-small-skill-rules": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/recheck-taken-ids-wording": "fc8d94651ada73d9772838f948ef20f7ddc7fda5",
+      "t3/recheck-valve-first-attempt": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/recheck-wrapup-coordinator-list": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/rechecks-review-only-delta": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/rename-fast-lane-role-to-sprinter": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/request-codes-contain-letter": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/request-codes-never-look-like-braid": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/request-context-required": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/requests-always-reach-their-reader": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/requests-carry-context-and-likely": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/reread-braid-skills-after-a-compaction": "ed145b7a3e6cae2dcc273436c168b88476b3a556",
+      "t3/reread-skills-after-compaction": "ed145b7a3e6cae2dcc273436c168b88476b3a556",
+      "t3/research-how-to-compare-runs": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/review-0060-d-docs": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-0072-0074-merge": "f3879dda85667dc7ccd80b04a578a2a873cd354b",
+      "t3/review-0072-docs-strand": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/review-0072-final-pr": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/review-0072g-words-handle": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-0074a-completion-ticks": "15da4fd2e3da9ec31ace1fec039c04f192aa1b75",
+      "t3/review-0074c-recovery": "467863af0e2d1cbd3f03223783e34872263fa000",
+      "t3/review-0074c-recovery-1": "467863af0e2d1cbd3f03223783e34872263fa000",
+      "t3/review-0075c-derivation": "923e5dc9b30fb9274582d171cf3116becd523f33",
+      "t3/review-0075c-derivation-purity": "a3a48b83273ed0c87cc27f0eb1099d39453ed7d6",
+      "t3/review-0075d-skills-docs": "21d982ddc75a58574c78fea6884b6b400eadac5d",
+      "t3/review-0077-docs-strand": "cf8af7011b043452b12fa84c884d1d0ae141b02e",
+      "t3/review-0077-main-merge": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/review-0078-docs-strand": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/review-0078-m-merge": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/review-0078-o-port": "1c335c0b6ac676d51657fafbb10562c55b9d3c5d",
+      "t3/review-0078q-main-merge": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/review-0080-final-pr": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/review-0080c-failures-read": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/review-0080d-security": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/review-0080f-mcp-t3-read": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/review-0082a-mockups": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/review-0082c-fix-round": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/review-0082c-look-kind": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/review-0082d-answer-security": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/review-0084-g": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/review-0084-i-merge": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/review-0084-j-merge": "a5a4e29683f2e552d7e3d4107723f2dbf2449de8",
+      "t3/review-0084-l-merge": "69886dde8f95541711ee776e95616895efb9a6e0",
+      "t3/review-0084c-open-questions": "1c335c0b6ac676d51657fafbb10562c55b9d3c5d",
+      "t3/review-0084e-main-merge": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/review-0084f-open-requests": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/review-0084k-look-wording": "69886dde8f95541711ee776e95616895efb9a6e0",
+      "t3/review-0085d-clean-docs": "6f6cab98a8773c2836e44424a1faba60cace32d3",
+      "t3/review-0086-j-pr-423": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-0086-main-merge": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/review-0086-plan-hold": "b92dc47a01e19c2e28b2f488a15b8e6ff1d6e21b",
+      "t3/review-0086a-mockups": "f5dc0e6c450a67c983f73353aa1cab6bb73ffb03",
+      "t3/review-0086f-hold-all-fixes": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-0086h-resume-docs": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/review-0087-d-merge": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/review-0087-impact-brief": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/review-0087c-shared-fixtures": "78ae4d5ca8b4ba6bd0339c3f65ef4aad8c553a07",
+      "t3/review-0087d-braid-gate": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/review-0087d-pr-463": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/review-0089a-skeleton": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-0089b-website-mockups": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-0090-running-log": "a177224e5f282ae2b600c8a3bceb8fbaabadcaf1",
+      "t3/review-0090-running-log-1": "a177224e5f282ae2b600c8a3bceb8fbaabadcaf1",
+      "t3/review-0090-running-log-2": "d55452e51b82c3b2a087c4fb06fa6d76328d9eb3",
+      "t3/review-0091-proof-line-checks": "b625430f59c60038c0b4576e1479a545c2a94e27",
+      "t3/review-0104g-valve-ask": "98a567305a364bfb2036d38f6b00701485710347",
+      "t3/review-0105-shared-skills": "b2c9b56f931b7a086372bd5f52495749cb139741",
+      "t3/review-0105-timeout-skills": "b2c9b56f931b7a086372bd5f52495749cb139741",
+      "t3/review-0106-unique-handoffs": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/review-0107-heavy-sessions": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/review-0108-quiet-resumes": "b660c9bab0b0ff91bc2658c96c813e866629c356",
+      "t3/review-0108-quiet-resumes-1": "b660c9bab0b0ff91bc2658c96c813e866629c356",
+      "t3/review-0110-t3-usage": "8e13079c484965d120abecb4aa3646f055795ea2",
+      "t3/review-0114-docs-ci": "07220090fe4148f8082c24ad333ceea761d1e8ec",
+      "t3/review-0119-skills-self-contained": "f1590d9888de4e387cdebd91b3cd461b0b322928",
+      "t3/review-0120-merge-resolution": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/review-0121-worker-skill": "c18ba5b3d0e11c2a9d8426c122680844749444ec",
+      "t3/review-0122-recheck-skill-wording": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/review-0124c-agents-docs": "34a0757ce8e66b7074977b8e3c488eef1dc59116",
+      "t3/review-0132-trace-off": "f8f52da1fcb8b6300772374ee12e1fd4418cff45",
+      "t3/review-0132b-braid-stats": "9c11c09c35c7014736dba9a59248a841872a617b",
+      "t3/review-0132f-views-caching": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/review-0132g-experiment": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/review-0132h-fix-recheck": "a92cff2b817d3e895d39329e4d2960da1c9dafe0",
+      "t3/review-0132k-closed-request-events": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/review-0133-pr-486-recheck": "2b11ec9513017b38916bc576f28cce78f86be103",
+      "t3/review-0138-skill-naming": "9c11c09c35c7014736dba9a59248a841872a617b",
+      "t3/review-0141-price-cache": "dd725a7e50d5d3e458634ce8fe453f635b74bbb8",
+      "t3/review-0141-warm-open-gating": "80778e0a7ea7f132223181b209a64f1ca29ef27e",
+      "t3/review-0142-programme-held": "0fdfde76865e2fb28957ab2c1447c5744ed7d55c",
+      "t3/review-0143-signed-in-show": "0fdfde76865e2fb28957ab2c1447c5744ed7d55c",
+      "t3/review-0145-shared-lanes": "e3d674c22da358a61ddfaf25e749caace40f7ca6",
+      "t3/review-0147-fixture-failurereason": "8e10bd61cf1d19c7e9dc6d432e6812f7e5606402",
+      "t3/review-all-digit-request-codes": "a17855e17ffb9535caa2649d7b54ea5afddb1732",
+      "t3/review-ask-prsof-fallback": "467863af0e2d1cbd3f03223783e34872263fa000",
+      "t3/review-async-tree-read": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-autonomy-preset-from-base": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/review-braid-0060": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-braid-0082": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/review-braid-0084": "69886dde8f95541711ee776e95616895efb9a6e0",
+      "t3/review-braid-pm-wake-skills": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/review-cleanup-request-privacy": "6f6cab98a8773c2836e44424a1faba60cace32d3",
+      "t3/review-cli-clean-docs": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/review-cli-main-test-isolation": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/review-collect-double-count": "9c11c09c35c7014736dba9a59248a841872a617b",
+      "t3/review-done-open-requests": "094511191aca6e60385ea32674c877cc5a9cbfa8",
+      "t3/review-empty-braid-stall": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-exit-code-contract": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/review-finished-thread-memory": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/review-fyi-needs-you": "c647c04bf1a8c091232ed936c230c94724f069de",
+      "t3/review-git-pin-test-imports": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/review-git-spawn-cache": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-hold-all-plan-holds": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-hold-go-after-send": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-hold-go-limit": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-load-braids-strict": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/review-loader-skipped-list": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/review-lock-token-exclusivity": "daf7e9a3ab9f521d87c5a872e44b4e01c9b6aca7",
+      "t3/review-ntfy-shrink-cft5": "1c335c0b6ac676d51657fafbb10562c55b9d3c5d",
+      "t3/review-openrequest-replace-rule": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/review-pm-context-reset": "7fbd2619806eaa275de17619895d6f9dfd465c1d",
+      "t3/review-pr-420-thread-id": "f5dc0e6c450a67c983f73353aa1cab6bb73ffb03",
+      "t3/review-pr-466-verify-depth": "3f29380ac25c57fc5301697d6292d4972f68c522",
+      "t3/review-pr-478-skill-consistency": "f8d246dbf306effa595ce1055cabb05811c55a65",
+      "t3/review-programme-close-record": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/review-programmeheld-hold-resume": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/review-quick-gate-affected-tests": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/review-quick-gate-affected-tests-1": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/review-removed-compat-paths": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/review-reset-unreadable-warnings": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/review-resume-provider-pause": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-shared-test-support": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/review-sprinter-rename": "4ef87e965c8f209cbee17df05207ed72b5dfd2e7",
+      "t3/review-starts-alongside-ci": "2f82993ce87155092e4c26b22a6327cdae7482a8",
+      "t3/review-starts-alongside-ci-1": "2f82993ce87155092e4c26b22a6327cdae7482a8",
+      "t3/review-starts-alongside-ci-2": "2f82993ce87155092e4c26b22a6327cdae7482a8",
+      "t3/review-startup-timing-readiness": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/review-stats-no-trace-db": "9c11c09c35c7014736dba9a59248a841872a617b",
+      "t3/review-t3-client-errors": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-t3-usage-reads": "242ef5412db8629c061c483df70f1f66c7d2b071",
+      "t3/review-timeout-memory-recovery": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/review-trace-database-safety": "191000907193da9547a7d7d029acceb2fa75aba3",
+      "t3/review-trace-db-privacy": "fc90f7bd4de845995a9a9fb7e5df49543100cffd",
+      "t3/review-unblocks-of": "467863af0e2d1cbd3f03223783e34872263fa000",
+      "t3/review-unbounded-lock-wait": "90c3d68136754b54990f9e9900a554d70c907bd8",
+      "t3/review-worker-gate-scripts": "3f29380ac25c57fc5301697d6292d4972f68c522",
+      "t3/review-working-timed-wait": "21d982ddc75a58574c78fea6884b6b400eadac5d",
+      "t3/several-open-questions-on-the-record": "910cc2a1e0e74c24dd585baab9d59280b242f000",
+      "t3/shim-sweep-carry-over-once": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/ship-0084-a-to-main-early": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/single-strand-braid-as-story": "97eb8e8353d006ff98f899b21cacf89ed0c18828",
+      "t3/site-lead-only-braid-has": "f60dfc89cda2e8a67964cf721d8962ef5fc8893d",
+      "t3/size-valve-mark-long-threads-hand-over": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/skeleton-structure-copy-storyboards": "f5dc0e6c450a67c983f73353aa1cab6bb73ffb03",
+      "t3/skills-fast-lane-ci-wait-handover": "f8d246dbf306effa595ce1055cabb05811c55a65",
+      "t3/skills-holds-that-hold-finishing": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/skip-unreadable-strand-reload": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/small-skill-rules": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/small-skill-rules-1": "5c382021a5335c9dc0dc8a72e7f268b1462fab40",
+      "t3/startup-floor-load-only-command": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/strand-ids-aa-zz": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/strand-ids-past-z-to-zz": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/strand-parked-behind-sibling": "57e32159440a09c96bcb73063f34d3e64e812baa",
+      "t3/t3-donewhen-readonly-review": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/t3-request-churn-review": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/test-0087-lighter-local-gates": "474f9728451b473dd90baac57d7f4a591cacbc6f",
+      "t3/test-0104-live-checks": "98a567305a364bfb2036d38f6b00701485710347",
+      "t3/test-clean-skip-unreadable": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/test-faster-metrics-page": "80778e0a7ea7f132223181b209a64f1ca29ef27e",
+      "t3/test-multi-open-questions": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/test-picker-suggests-worker": "3f29380ac25c57fc5301697d6292d4972f68c522",
+      "t3/test-picker-worker-decides": "3f29380ac25c57fc5301697d6292d4972f68c522",
+      "t3/test-repos-cleanup-pinned": "c66cdb7f7e003961eaffb4384fa8fc1b6d60a9c1",
+      "t3/test-several-open-questions": "69886dde8f95541711ee776e95616895efb9a6e0",
+      "t3/tests-that-touch-neither-repository": "764eb9d5691d4398a0c6c40c36f8f45992e94439",
+      "t3/the-board-page-recovers-its-live-updates": "c369711c016f5dde245dc693e3a3e2c164207821",
+      "t3/the-metrics-in-braid-stats": "0136250057808b14019ee4e506da92cc4dcbc211",
+      "t3/thread-folder-data-loss-guard": "53efaed39d3458707d52d14df1973f99a3287f00",
+      "t3/thread-id-check": "f5dc0e6c450a67c983f73353aa1cab6bb73ffb03",
+      "t3/tracing-on-the-setting-the-trace": "2b11ec9513017b38916bc576f28cce78f86be103",
+      "t3/two-letter-strand-ids": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/two-letter-strand-patterns": "ba64e6979905a0a438678e7e5e3e1e6f8b5e6cc2",
+      "t3/unreadable-brief-other-braids": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/unreadable-briefs-store": "7c3c6bcd94faf0d98b621535c8529b9ae1a00827",
+      "t3/unreadable-shared-loader-review": "a3c521b1276ca890ce4a6bb466c15de1d16fe356",
+      "t3/until-inclusivity-compare-review": "b59feb1998fab09e6d1c74060d9f56068bbd0b35",
+      "t3/updating-braid-restarts-the-board-safely": "55ae6cfcdd5754ceab012183983349fe4e99edaf",
+      "t3/usage-heavy-sessions": "b921c8f4d2521f946ef8bfd3dc7ee075cb8a6cde",
+      "t3/usage-reads-t3-temporary": "19e1728d2f48747cb4995a2943dddc569b5e0712",
+      "t3/valve-keep-ask-baseline": "98a567305a364bfb2036d38f6b00701485710347",
+      "t3/valve-read-handoff-baseline-before": "98a567305a364bfb2036d38f6b00701485710347",
+      "t3/verify-clean-skip-unreadable": "fa17b5af55ef5c3cd7faf76de9625796e68e0950",
+      "t3/workers-keep-command-output-out-of-reports": "71d091b42869f1381f31536c779b673216b2c776",
+      "worktree-agent-a88671519d96b09b1": "a177224e5f282ae2b600c8a3bceb8fbaabadcaf1",
+      "origin/braid-inbox": "6332be7850098afd19283680f5ee9b823ddf5d27",
+      "origin/braid-requests": "6ae0123ec5ca51d1a4a3e19a6911ba2ac34a4084",
+      "origin/main": "5f27c74109502c209fc26371735668c67997c609"
+    }
+  },
+  "settings": {
+    "runs": 5,
+    "warmup": 1,
+    "slowAfterS": 20,
+    "slowRuns": 3,
+    "timeoutS": 900,
+    "isolatedHome": false,
+    "threshold": 0.1,
+    "bound": 0.05,
+    "braid": "0152",
+    "pr": "456"
+  },
+  "builds": {
+    "A": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    },
+    "B": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\new\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    },
+    "A2": {
+      "cli": "C:\\worktrees\\agento\\t3-0af6243c-35ba65019c9f1cc8\\braids\\0152-braid-read-commands-answer-in-under-a\\C-one-git-process-for-many-objects-trees\\temp\\base\\dist\\cli.js",
+      "version": "braid 0.2.0",
+      "commit": "c7a3de83"
+    }
+  },
+  "readiness": {
+    "start": {
+      "cpuBusyPct": 17,
+      "processes": {
+        "codex": 2,
+        "node": 7,
+        "claude": 9
+      },
+      "freeDiskGb": 369,
+      "loadavg": [
+        0,
+        0,
+        0
+      ]
+    },
+    "rounds": [
+      {
+        "round": 0,
+        "cpuBusyPct": 26,
+        "counted": false,
+        "quietChecks": 0
+      },
+      {
+        "round": 1,
+        "cpuBusyPct": 41,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 2,
+        "cpuBusyPct": 31,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 3,
+        "cpuBusyPct": 33,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 4,
+        "cpuBusyPct": 19,
+        "counted": true,
+        "quietChecks": 0
+      },
+      {
+        "round": 5,
+        "cpuBusyPct": 53,
+        "counted": true,
+        "quietChecks": 0
+      }
+    ],
+    "end": {
+      "cpuBusyPct": 48,
+      "processes": {
+        "codex": 2,
+        "node": 22,
+        "claude": 8,
+        "pwsh": 2,
+        "git": 3
+      }
+    }
+  },
+  "order": [
+    {
+      "round": 0,
+      "command": "check",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "view",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 0,
+      "command": "requests",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "check",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "view",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "autonomy",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 1,
+      "command": "requests",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "check",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "view",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 2,
+      "command": "requests",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "check",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 3,
+      "command": "requests",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "check",
+      "variants": [
+        "A",
+        "B",
+        "A2"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "view",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "autonomy",
+      "variants": [
+        "B",
+        "A",
+        "A2"
+      ]
+    },
+    {
+      "round": 4,
+      "command": "requests",
+      "variants": [
+        "B",
+        "A2",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "check",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "view",
+      "variants": [
+        "A2",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "autonomy",
+      "variants": [
+        "A2",
+        "A",
+        "B"
+      ]
+    },
+    {
+      "round": 5,
+      "command": "requests",
+      "variants": [
+        "A",
+        "A2",
+        "B"
+      ]
+    }
+  ],
+  "commands": {
+    "check": {
+      "args": [
+        "check"
+      ],
+      "processes": {
+        "A": {
+          "git": 27,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 2,
+            "git for-each-ref --merged=8556a07b5647775ae01b353dca7f8cc0ba2f48e2": 1,
+            "git for-each-ref --merged=ffe218d9fc599f43082b1f2d7f290414b4db9a8e": 1,
+            "git ls-tree -r": 17,
+            "git cat-file --batch": 2
+          }
+        },
+        "B": {
+          "git": 13,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 2,
+            "git for-each-ref --merged=8556a07b5647775ae01b353dca7f8cc0ba2f48e2": 1,
+            "git for-each-ref --merged=ffe218d9fc599f43082b1f2d7f290414b4db9a8e": 1,
+            "git rev-parse 8556a07b5647775ae01b353dca7f8cc0ba2f48e2^{tree}": 1,
+            "git diff-tree --stdin": 1,
+            "git cat-file --batch": 2,
+            "git ls-tree -r": 1
+          }
+        },
+        "A2": {
+          "git": 27,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 2,
+            "git for-each-ref --merged=8556a07b5647775ae01b353dca7f8cc0ba2f48e2": 1,
+            "git for-each-ref --merged=ffe218d9fc599f43082b1f2d7f290414b4db9a8e": 1,
+            "git ls-tree -r": 17,
+            "git cat-file --batch": 2
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          4998,
+          2650,
+          3028,
+          2967,
+          7726
+        ],
+        "B": [
+          3777,
+          1883,
+          2112,
+          3648,
+          4201
+        ],
+        "A2": [
+          5538,
+          2732,
+          2993,
+          7673,
+          7504
+        ]
+      },
+      "warmups": {
+        "A": [
+          4399
+        ],
+        "B": [
+          2170
+        ],
+        "A2": [
+          3553
+        ]
+      },
+      "exits": {
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "view": {
+      "args": [
+        "view",
+        "0152"
+      ],
+      "processes": {
+        "A": {
+          "git": 6,
+          "gh": 1,
+          "byKind": {
+            "git rev-parse --verify": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 1,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "B": {
+          "git": 6,
+          "gh": 1,
+          "byKind": {
+            "git rev-parse --verify": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 1,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        },
+        "A2": {
+          "git": 6,
+          "gh": 1,
+          "byKind": {
+            "git rev-parse --verify": 1,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 1,
+            "gh pr list": 1,
+            "git for-each-ref --format=%(refname)": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          3435,
+          3313,
+          3281,
+          5440,
+          4663
+        ],
+        "B": [
+          3327,
+          3233,
+          3834,
+          5538,
+          4710
+        ],
+        "A2": [
+          3654,
+          3309,
+          3296,
+          5417,
+          5896
+        ]
+      },
+      "warmups": {
+        "A": [
+          3517
+        ],
+        "B": [
+          3824
+        ],
+        "A2": [
+          3531
+        ]
+      },
+      "exits": {
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "autonomy": {
+      "args": [
+        "autonomy",
+        "0152"
+      ],
+      "processes": {
+        "A": {
+          "git": 7,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 3,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 1,
+            "git ls-tree -r": 1,
+            "git ls-tree -z": 1
+          }
+        },
+        "B": {
+          "git": 9,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 3,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 1,
+            "git ls-tree -r": 1,
+            "git cat-file --batch": 2,
+            "git ls-tree -z": 1
+          }
+        },
+        "A2": {
+          "git": 7,
+          "gh": 0,
+          "byKind": {
+            "git rev-parse --verify": 3,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 1,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 1,
+            "git ls-tree -r": 1,
+            "git ls-tree -z": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          1028,
+          1287,
+          1385,
+          1978,
+          3989
+        ],
+        "B": [
+          1193,
+          1243,
+          1893,
+          3687,
+          3068
+        ],
+        "A2": [
+          1135,
+          1051,
+          1140,
+          2086,
+          2810
+        ]
+      },
+      "warmups": {
+        "A": [
+          1183
+        ],
+        "B": [
+          1401
+        ],
+        "A2": [
+          1260
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    },
+    "requests": {
+      "args": [
+        "requests"
+      ],
+      "processes": {
+        "A": {
+          "git": 37,
+          "gh": 1,
+          "byKind": {
+            "git remote get-url": 1,
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 3,
+            "git ls-tree -r": 19,
+            "git cat-file --batch": 4,
+            "gh pr list": 1,
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 2,
+            "git for-each-ref --merged=8556a07b5647775ae01b353dca7f8cc0ba2f48e2": 1,
+            "git for-each-ref --merged=ffe218d9fc599f43082b1f2d7f290414b4db9a8e": 1
+          }
+        },
+        "B": {
+          "git": 23,
+          "gh": 1,
+          "byKind": {
+            "git remote get-url": 1,
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 3,
+            "git ls-tree -r": 3,
+            "git cat-file --batch": 4,
+            "gh pr list": 1,
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 2,
+            "git for-each-ref --merged=8556a07b5647775ae01b353dca7f8cc0ba2f48e2": 1,
+            "git for-each-ref --merged=ffe218d9fc599f43082b1f2d7f290414b4db9a8e": 1,
+            "git rev-parse 8556a07b5647775ae01b353dca7f8cc0ba2f48e2^{tree}": 1,
+            "git diff-tree --stdin": 1
+          }
+        },
+        "A2": {
+          "git": 37,
+          "gh": 1,
+          "byKind": {
+            "git remote get-url": 1,
+            "git ls-remote --exit-code": 1,
+            "git fetch --quiet": 1,
+            "git for-each-ref --format=%(refname)": 3,
+            "git ls-tree -r": 19,
+            "git cat-file --batch": 4,
+            "gh pr list": 1,
+            "git rev-parse --verify": 2,
+            "git for-each-ref --format=%(refname)%00%(objectname)%00%(committerdate:unix)": 2,
+            "git for-each-ref --merged=c7a3de83eaca06f99c915aff3c3dea17303554e1": 2,
+            "git for-each-ref --merged=8556a07b5647775ae01b353dca7f8cc0ba2f48e2": 1,
+            "git for-each-ref --merged=ffe218d9fc599f43082b1f2d7f290414b4db9a8e": 1
+          }
+        }
+      },
+      "runs": {
+        "A": [
+          15072,
+          12788,
+          15517,
+          18671,
+          25061
+        ],
+        "B": [
+          12031,
+          11798,
+          13444,
+          15649,
+          17212
+        ],
+        "A2": [
+          13647,
+          12826,
+          16789,
+          22559,
+          21246
+        ]
+      },
+      "warmups": {
+        "A": [
+          14048
+        ],
+        "B": [
+          11181
+        ],
+        "A2": [
+          12839
+        ]
+      },
+      "exits": {
+        "A2": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "A": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "B": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "stoppedEarly": false
+    }
+  },
+  "finishedAt": "2026-12-11T20:24:53.277Z"
+}

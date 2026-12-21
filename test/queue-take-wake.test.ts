@@ -1,0 +1,227 @@
+// 0162/H: `braid queue --take` skips held and blocked braids, and the board's queue wake tells the PM when the line changes while a slot is free.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { git, load, world } from "./support/done-fixtures.ts";
+import { tagGo, tagHold } from "./support/tagged-holds.ts";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const Q: any = await load("../../dist/commands/queue.js");
+const Holds: any = await load("../../dist/braids/holds.js");
+const Qw: any = await load("../../dist/board/queuewake.js");
+const Plan: any = await load("../../dist/braids/plan.js");
+const Plans: any = await load("../../dist/board/plans.js");
+const Branches: any = await load("../../dist/braids/branches.js");
+const Pause: any = await load("../../dist/board/pause.js");
+
+const PM = "9b3a8157-f696-4f45-8e45-f35a4a90cf9b";
+const T0 = new Date("2026-12-15T10:00:00.000Z");
+
+const PLAN = [
+  "---",
+  "programme: demo",
+  "title: Demo",
+  "goal: A demo programme",
+  `thread: ${PM}`,
+  "limit: 2",
+  "state: running",
+  "hold:",
+  "next: P2 after P1",
+  "digest: 10:00 · 1 running",
+  "rows:",
+  "  - P1 | 0001 | Alpha | running",
+  "  - P2 | 0003 | Gamma | planned",
+  "  - P3 | 0004 | Delta | planned",
+  "---",
+  "",
+  "# Demo",
+  "",
+].join("\n");
+
+const put = (dir: string, path: string, text: string): void => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+};
+const brief = (id: string, status: string) => `---\nid: '${id}'\ntitle: "T ${id}"\nstatus: ${status}\nlabels: []\ndependencies: []\n---\n\n## Goal\n\nx\n`;
+
+/** The fixture world plus Planned braids 0003, 0004 (rows of pm/demo) and 0005 (no programme), and pm/demo checked out in the PM's worktree. */
+function programme() {
+  const w = world();
+  for (const [n, slug] of [["0003", "gamma"], ["0004", "delta"], ["0005", "eps"]] as const) {
+    put(w.root, `braids/${n}-${slug}/brief.md`, brief(n, "Planned"));
+  }
+  git(w.root, "add", "-A");
+  git(w.root, "commit", "-q", "-m", "more braids");
+  const pm = join(dirname(w.root), "pm-demo");
+  git(w.root, "worktree", "add", "-q", "-b", "pm/demo", pm, "origin/main");
+  put(pm, "pm/demo.md", PLAN);
+  git(pm, "add", "-A");
+  git(pm, "commit", "-q", "-m", "docs(pm): demo plan");
+  git(pm, "push", "-q", "-u", "origin", "pm/demo");
+  const opts = { gh: w.opts.gh, now: () => T0, env: {} };
+  const remoteFile = (): string => w.show("pm/demo", "pm/demo.md");
+  const queueOf = (): string[] => Plan.parsePlan(remoteFile(), "pm/demo.md").queue.map((e: any) => e.braid);
+  const tip = (): string => git(w.root, "--git-dir", w.remote, "rev-parse", "pm/demo").trim();
+  /** The last commit on the remote: its subject, the files it changes, and its changed lines. */
+  const last = () => ({
+    subject: git(w.root, "--git-dir", w.remote, "log", "-1", "--format=%s", "pm/demo").trim(),
+    files: git(w.root, "--git-dir", w.remote, "diff", "--name-only", "pm/demo~1", "pm/demo").trim().split("\n"),
+    changed: git(w.root, "--git-dir", w.remote, "diff", "-U0", "pm/demo~1", "pm/demo", "--", "pm/demo.md")
+      .split("\n")
+      .filter((l) => /^[-+](?![-+]{2})/.test(l)),
+  });
+  return { w, pm, opts, remoteFile, queueOf, tip, last };
+}
+
+/** Every changed line is the queue key or one of its items. */
+const onlyQueueLines = (changed: readonly string[]): boolean => changed.length > 0 && changed.every((l) => /^[-+](queue:|  - \d{4}( \S+)?)$/.test(l));
+
+const HOLD = (words: string) => ({ words, who: "user", waitsFor: null, thread: "", at: T0 });
+/** Queues 0003, 0004 (in that order) through the command, as the user would. */
+const queued = () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  return p;
+};
+const take = (p: ReturnType<typeof programme>, opts: object = {}) => Q.queueCommand(p.w.root, ["--take"], { ...p.opts, limited: () => false, ...opts });
+
+test("--take skips a braid with its own hold, names it and leaves the line in order (0162/H)", () => {
+  const p = queued();
+  Holds.holdBraid(p.w.root, "0003", HOLD("freeze"));
+  const out = take(p);
+  assert.equal(out.stdout, "0004\n");
+  assert.match(out.stderr, /^skipped 0003: held \(freeze\); it stays in the line\ntook 0004 from the line of pm\/demo \(\w+\); 1 left; if it isn't started, put it back: braid queue 0004 --at 1\n/);
+  assert.deepEqual(p.queueOf(), ["0003"], "the held braid stays, where it was");
+  assert.ok(onlyQueueLines(p.last().changed), "the take changes only queue lines");
+});
+
+test("--take skips a braid held by a record of its programme from before 0180 and with it the whole line, and a coordinator limit hold; nothing when nothing can start", () => {
+  const p = queued();
+  tagHold(p.w.root, "demo", ["0003"], HOLD("wait for the account"));
+  const out = take(p);
+  assert.equal(out.stdout, "", "the one tagged record is the programme's hold: 0004 is held too (0180)");
+  assert.match(out.stderr, /skipped 0003: held[^\n]*wait for the account/);
+  assert.deepEqual(p.queueOf(), ["0003", "0004"]);
+  tagGo(p.w.root, "demo");
+  Holds.holdBraid(p.w.root, "0003", HOLD("freeze"));
+  const before = p.tip();
+  const limited = take(p, { limited: () => true });
+  assert.deepEqual([limited.stdout, p.queueOf(), p.tip()], ["", ["0003", "0004"], before]);
+  assert.match(limited.stderr, /skipped 0003: held[^\n]*\nskipped 0004: the coordinator's provider is paused for a limit; it stays in the line\nnothing startable in the line of pm\/demo \(2 skipped\); nothing taken\n$/);
+});
+
+test("--take skips a braid blocked by a dependency on a braid not Done, and takes the next", () => {
+  const p = queued();
+  put(p.w.root, "braids/0003-gamma/brief.md", brief("0003", "Planned").replace("dependencies: []", "dependencies: ['0001']"));
+  git(p.w.root, "add", "-A");
+  git(p.w.root, "commit", "-q", "-m", "0003 depends on 0001");
+  const out = take(p);
+  assert.equal(out.stdout, "0004\n");
+  assert.match(out.stderr, /skipped 0003: blocked by 0001; it stays in the line\n/);
+  assert.deepEqual(p.queueOf(), ["0003"]);
+});
+
+test("--take on the first startable braid works as before and an empty line still says so", () => {
+  const p = queued();
+  assert.equal(take(p).stdout, "0003\n");
+  assert.equal(take(p).stdout, "0004\n");
+  assert.deepEqual([take(p).stdout, take(p).stderr], ["", "the line of pm/demo is empty; nothing taken\n"]);
+});
+
+test("the PM's own change ends its commit subject with (by the PM); a user's does not", () => {
+  const p = programme();
+  Q.queueCommand(p.w.root, ["3"], { ...p.opts, env: { T3CODE_THREAD_ID: PM } });
+  assert.equal(p.last().subject, "docs(pm): demo queue 0003 at 1 (by the PM)");
+  Q.queueCommand(p.w.root, ["4"], { ...p.opts, env: { T3CODE_THREAD_ID: "c0001111-aaaa-4bbb-8ccc-333333333333" } });
+  assert.equal(p.last().subject, "docs(pm): demo queue 0004 at 2");
+});
+
+/** A board refresh as the queue wake sees it: the plans as read, the programme card, T3's thread states. */
+async function refresh(p: ReturnType<typeof programme>, wake: any, card: object = {}) {
+  const good = { board: { programmes: [{ slug: "demo", limit: 2, running: 1, held: null, paused: false, ...card }] }, sig: { plans: await Plans.readPlans(p.w.root) }, t3: { states: new Map() }, braids: Branches.loadKnownBraids(p.w.root), github: { prs: new Map() } };
+  await wake({ root: p.w.root, good }, T0, () => undefined);
+}
+function runner() {
+  const sent: string[][] = [];
+  let fail = false;
+  const run = async (_root: string, args: string[]) => {
+    if (fail) {
+      return { status: 1, stdout: "", stderr: "t3 down" };
+    }
+    sent.push(args);
+    return { status: 0, stdout: "", stderr: "" };
+  };
+  return { run, sent, failing: (v: boolean) => (fail = v) };
+}
+
+test("the queue wake sends the PM one message per change while a slot is free, none at the first sight, for removals, the PM's own change or without a free slot", async () => {
+  const p = programme();
+  const t = runner();
+  const wake = Qw.queueWaker(t.run);
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 0, "first sight is the baseline");
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  await refresh(p, wake);
+  assert.deepEqual(t.sent, [["thread", "send", PM, "Queue: 0003 queued at place 1 of pm/demo; a slot is free."]]);
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 1, "one change wakes once");
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  await refresh(p, wake, { running: 2 });
+  assert.equal(t.sent.length, 1, "no free slot: none");
+  Q.queueCommand(p.w.root, ["--take"], p.opts);
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 1, "a take only removes");
+  Q.queueCommand(p.w.root, ["3", "--at", "1"], { ...p.opts, env: { T3CODE_THREAD_ID: PM } });
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 1, "the PM's own change wakes nobody");
+  Q.queueCommand(p.w.root, ["--order", "4,3"], p.opts);
+  await refresh(p, wake);
+  assert.equal(t.sent.at(-1)?.[3], "Queue: the line of pm/demo was reordered; first in line: 0004; a slot is free.");
+});
+
+test("a failed queue wake is tried again at the next refresh, and sent once", async () => {
+  const p = programme();
+  const t = runner();
+  const wake = Qw.queueWaker(t.run);
+  await refresh(p, wake);
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  t.failing(true);
+  await refresh(p, wake);
+  t.failing(false);
+  await refresh(p, wake);
+  await refresh(p, wake);
+  assert.equal(t.sent.length, 1);
+});
+
+test("the queue wake doesn't name a held braid as first: it names the first that can start, or says none can (0170/D)", async () => {
+  const p = programme();
+  const t = runner();
+  const wake = Qw.queueWaker(t.run, () => false);
+  await refresh(p, wake);
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  await refresh(p, wake);
+  Holds.holdBraid(p.w.root, "0003", HOLD("freeze"));
+  Q.queueCommand(p.w.root, ["4"], p.opts);
+  await refresh(p, wake);
+  assert.equal(t.sent.at(-1)?.[3], "Queue: 0004 queued at place 2 of pm/demo; a slot is free. First startable: 0004 (0003: held).");
+  Holds.holdBraid(p.w.root, "0004", HOLD("freeze"));
+  Q.queueCommand(p.w.root, ["--order", "4,3"], p.opts);
+  await refresh(p, wake);
+  assert.equal(t.sent.at(-1)?.[3], "Queue: the line of pm/demo was reordered; a slot is free. Nothing in the line can start now (0004: held).");
+});
+
+test("braid status says the board set a hold that records no thread, without an empty thread (0170/D)", () => {
+  const record = Holds.holdRecord("0003", HOLD("freeze"));
+  const view = { record, text: "Held by you since 10:00", state: "paused", phase: "paused" };
+  assert.match(Pause.statusLine(view, T0), /^Held by you since 10:00 \(set on the board at \d\d:\d\d\)$/);
+  const box = Pause.pauseBox(view, T0);
+  assert.doesNotMatch(box.foot, /thread/);
+});
+
+test("lineChange and queueMessage name what was queued and what is first", () => {
+  assert.deepEqual(Qw.lineChange(["0003"], ["0004", "0003"]), { added: ["0004"], reordered: false });
+  assert.deepEqual(Qw.lineChange(["0003", "0004"], ["0004", "0003"]), { added: [], reordered: true });
+  assert.equal(Qw.queueMessage("demo", ["0003", "0004"], { added: ["0004"], reordered: false }), "Queue: 0004 queued at place 2 of pm/demo; a slot is free. First in line: 0003.");
+});

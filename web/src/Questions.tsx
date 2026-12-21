@@ -3,7 +3,8 @@
 // full screen, and the board is the other tab (0084/C).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
-import { OUTCOME_LABEL, RANK_LABEL, nextAfter, outcomeText, splitQuestions, type Rank } from "../../src/board/question-list.ts";
+import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, idleBraids, ownerCode, shownCount, splitQuestions, type QuestionGroup } from "../../src/board/question-list.ts";
+import { Controls, useQuestionView } from "./QuestionControls.tsx";
 import { CLOSED_PAGE } from "../../src/board/record.ts";
 import type { TaggedDecided, TaggedQuestion } from "../../src/board/combined.ts";
 import { ANSWER_MAX } from "./api.ts";
@@ -11,6 +12,8 @@ import { CloseButton, SendLine, Sending, Undelivered, useRequestSend } from "./C
 import { submit } from "./sends.ts";
 import { openedAfter, sendKey, type After, type Closed } from "../../src/board/sends.ts";
 import { Md } from "./Md.tsx";
+import { t3codeUrl } from "../../src/board/marks.ts";
+import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme } from "./App.tsx";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
@@ -54,6 +57,7 @@ function Head({ q, children }: { q: TaggedQuestion; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <CodeChip code={q.handle} />
+      {q.held !== null && <Mark tone="bg-sky-600">⏸ {q.held.as}</Mark>}
       {q.escalated !== null && <Mark tone="bg-red-600">⚠ escalated</Mark>}
       <span className="ml-auto whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
       {children}
@@ -68,6 +72,11 @@ function Who({ q }: { q: { readonly project: string; readonly who: string } }) {
       <span>{q.who}</span>
     </div>
   );
+}
+
+/** A request on a held or paused braid: who holds it, whether it pushed, and when the answer is acted on. */
+function HeldNote({ q }: { q: TaggedQuestion }) {
+  return q.held === null ? null : <div className="mt-1 rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-900">{q.held.note}</div>;
 }
 
 /** What answering unblocks: `blocks 0072/B · decide`; a programme's own request stops its programme. */
@@ -111,26 +120,66 @@ const AnswerButton = ({ onClick, disabled = false }: { onClick: () => void; disa
   </button>
 );
 
-function Row({ q, onOpen, onClose }: { q: TaggedQuestion; onOpen: () => void; onClose: Close }) {
-  const { send, at, disabled, done, sending } = useRequestSend(q.project, q.handle);
-  const tone = q.rank === "look" ? "border-l-slate-400 bg-white" : q.escalated !== null ? "border-red-600 bg-red-50" : "border-l-amber-500 bg-white";
+/** The one action of a T3 approval or question (0086/K): open its thread in T3, where the user approves or answers it. */
+export function OpenInT3({ link }: { link: string | null }) {
+  const app = link === null ? null : t3codeUrl(link);
+  return app === null ? (
+    <span className="text-[11.5px] text-slate-500">Approve or answer it in T3 (the thread's link isn't known)</span>
+  ) : (
+    <a href={app} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-blue-600 bg-white px-2 py-0.5 text-xs font-semibold text-blue-700 no-underline hover:bg-blue-50 max-md:min-h-11 max-md:px-3.5 max-md:text-[13px]">
+      {OPEN_IN_T3}
+    </a>
+  );
+}
+
+const KIND_TONE: Readonly<Record<string, string>> = { decide: "bg-amber-600", do: "bg-violet-600", merge: "bg-green-600", [FYI]: "bg-slate-500", t3: "bg-sky-700" };
+
+/** What a request blocks, in the one badge a line carries: `stops braid`, `stops programme`, `blocks 3`; nothing when it blocks nothing. */
+function BlocksBadge({ q }: { q: TaggedQuestion }) {
+  if (q.rank === "stops") {
+    return <span className="flex-none whitespace-nowrap rounded bg-red-100 px-1.5 text-[11px] text-red-800">{q.programme !== null ? "stops programme" : "stops braid"}</span>;
+  }
+  return q.blocks.length === 0 ? null : <span className="flex-none whitespace-nowrap rounded bg-amber-100 px-1.5 text-[11px] text-amber-900">blocks {q.blocks.length}</span>;
+}
+
+/** A request on one line (0166/A): code, kind, title, what it blocks and its age; a click opens it. A pinned one also says whose it is. */
+function Line({ q, onOpen, pinned }: { q: TaggedQuestion; onOpen: () => void; pinned: boolean }) {
+  const tone = q.escalated !== null ? "border-l-red-600" : q.t3 ? "border-l-sky-700" : q.rank === "look" ? "border-l-slate-400" : "border-l-amber-500";
+  const kind = q.t3 ? "T3" : kindWord(q.kind === "look" ? "look" : q.act);
   return (
-    <div data-question={q.handle} onClick={onOpen} className={`mb-1.5 cursor-pointer rounded-lg border border-l-[3px] border-slate-200 px-2.5 py-1.5 hover:border-blue-600 ${tone}`}>
-      <Head q={q} />
-      <button type="button" aria-expanded={false} className="my-0.5 block w-full cursor-pointer text-left text-[13.5px] font-semibold">{q.text}</button>
-      <Who q={q} />
-      <Blocks q={q} />
-      <MergeLine q={q} />
-      <div className="mt-1.5 flex flex-wrap justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-        {!done && (
-          <>
-            {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={disabled} sending={sending("ack")} onClose={() => onClose("ack")} />}
-            <AnswerButton onClick={onOpen} disabled={disabled} />
-            <CloseButton close="dismiss" handle={q.handle} disabled={disabled} sending={sending("dismiss")} onClose={() => onClose("dismiss")} />
-          </>
-        )}
-        <SendLine send={send} at={at} />
+    <div
+      role="button"
+      tabIndex={0}
+      aria-expanded={false}
+      data-question={q.handle}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      className={`mb-1 cursor-pointer rounded-md border border-l-[3px] border-slate-200 bg-white px-2 py-1 hover:border-blue-600 max-md:px-2.5 max-md:py-2 ${tone}`}
+    >
+      <div className="flex items-start gap-1.5">
+        <span aria-hidden className="mt-1 flex-none text-[10px] text-slate-400">▸</span>
+        <span data-owner-code className="mt-px flex-none whitespace-nowrap rounded bg-slate-200 px-1.5 font-mono text-[11px] font-semibold text-slate-700">{ownerCode(q)}</span>
+        <span className={`flex-none rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${KIND_TONE[q.t3 ? "t3" : q.act] ?? "bg-slate-500"}`}>{kind}</span>
+        {q.held !== null && <span className="flex-none text-[11px]" title={q.held.note}>⏸</span>}
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold max-md:line-clamp-2 max-md:whitespace-normal">{q.text}</span>
+        <span className="max-md:hidden"><BlocksBadge q={q} /></span>
+        <span className="flex-none whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
       </div>
+      <div className="ml-4 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500 md:hidden empty:hidden">
+        <BlocksBadge q={q} />
+      </div>
+      {pinned && (
+        <div className="ml-4 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500">
+          {q.escalated !== null && <span className="font-semibold text-red-700">⚠ escalated</span>}
+          <ProjectTag name={q.project} />
+          <span>{q.owner.programme !== null ? `programme ${q.owner.programme}` : `braid ${q.owner.braid ?? ""} ${q.owner.title}`}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -180,6 +229,7 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
       <div className="mt-1.5"><Who q={q} /></div>
       <Blocks q={q} />
       {q.escalated !== null && <div className="text-[11.5px] text-red-800">{q.escalated}.</div>}
+      <HeldNote q={q} />
       {q.context !== null && (
         <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
           <button type="button" aria-expanded={context} onClick={() => setContext(!context)} className="block w-full cursor-pointer text-left text-[11.5px] font-bold uppercase tracking-wide text-slate-500 max-md:min-h-11">
@@ -191,7 +241,9 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
       <div className="my-3 break-words text-[15.5px] font-semibold leading-snug">{q.text}</div>
       {q.note !== null && <div className="mb-2 text-xs text-slate-500">The PM's note: {q.note}</div>}
       <MergeLine q={q} />
-      {done ? null : field ? (
+      {q.t3 ? (
+        <div className="mt-2"><OpenInT3 link={q.link} /></div>
+      ) : done ? null : field ? (
         <form onSubmit={send} className="mt-2 flex items-center gap-1.5">
           <input
             aria-label="Your answer"
@@ -226,7 +278,7 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
           </div>
         )
       )}
-      {!done && (
+      {!done && !q.t3 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {q.kind === "look" && <CloseButton close="ack" handle={q.handle} disabled={busy} sending={sending("ack")} onClose={() => onDone("ack")} />}
           {q.kind === "look" && !field && <AnswerButton onClick={() => setCustom(true)} disabled={busy} />}
@@ -237,7 +289,7 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
       )}
       <SendLine send={pending} at={at} />
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <AskingLink link={q.link} />
+        {!q.t3 && <AskingLink link={q.link} />}
         {q.context === null && <ItemLink q={q} />}
       </div>
     </div>
@@ -270,11 +322,9 @@ function DecidedRow({ d }: { d: TaggedDecided }) {
   );
 }
 
-/** The panel's content and the answering: what is open; what each send does is kept by request (web/src/sends.ts). */
-function useAnswering(questions: readonly TaggedQuestion[], refresh: () => void) {
+/** The panel's content and the answering: what is open; what each send does is kept by request (web/src/sends.ts). `order` is the keys as shown. */
+function useAnswering(questions: readonly TaggedQuestion[], order: readonly string[], refresh: () => void) {
   const [opened, setOpened] = useState<string | null>(null);
-  const [looksOpen, setLooksOpen] = useState(false);
-  const split = splitQuestions(questions);
   const open = (key: string | null) => setOpened(key);
   const [after, setAfter] = useState<After | null>(null);
   const listed = new Set(questions.map(keyOf));
@@ -286,7 +336,6 @@ function useAnswering(questions: readonly TaggedQuestion[], refresh: () => void)
   const go = async (q: TaggedQuestion, press: string, label: string, text?: string) => {
     const key = keyOf(q);
     // The order as shown when the answer was given: the next question is the one under it.
-    const order = [...split.ranked, ...(looksOpen ? split.looks : [])].map(keyOf);
     if (await submit(q.project, q.handle, press, label, refresh, text)) {
       setAfter({ key, next: nextAfter(order, key) });
     }
@@ -297,41 +346,76 @@ function useAnswering(questions: readonly TaggedQuestion[], refresh: () => void)
     return option !== undefined ? go(q, text, `${text} · ${option}`) : go(q, "text", text.trim(), text);
   };
   const close = (q: TaggedQuestion, how: "ack" | "dismiss") => go(q, how, how === "ack" ? "Acknowledge" : "Dismiss");
-  return { ...split, opened, open, looksOpen, setLooksOpen, send, close };
+  return { opened, open, send, close };
 }
 
 type Answering = ReturnType<typeof useAnswering>;
 
-function List({ a, decided }: { a: Answering; decided: readonly TaggedDecided[] }) {
+/** The requests as the panel shows them, top to bottom: the keys, for "the next one opens after an answer". */
+const shownOrder = (g: { readonly pinned: readonly TaggedQuestion[]; readonly groups: readonly QuestionGroup<TaggedQuestion>[] }): string[] =>
+  [...g.pinned, ...g.groups.flatMap((x) => (x.children.length > 0 ? x.children.flatMap((c) => c.items) : x.items))].map(keyOf);
+
+function GroupHeader({ g, level, open, onToggle }: { g: QuestionGroup<TaggedQuestion>; level: 1 | 2; open: boolean; onToggle: () => void }) {
+  const kind = g.of === "kind";
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className={`flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-0.5 py-1 text-left max-md:min-h-11 ${level === 1 ? "mt-2 border-b border-slate-200 text-[13px] font-bold" : "mt-1.5 text-[12.5px] font-semibold text-slate-700"}`}
+    >
+      <span aria-hidden className="w-3 text-[10px] text-slate-400">{open ? "▾" : "▸"}</span>
+      {g.of === "project" && <ProjectTag name={g.label} />}
+      {g.of === "programme" && <span aria-hidden>🧭</span>}
+      {kind && <span className={`rounded-full px-1.5 text-[10.5px] font-bold uppercase text-white ${KIND_TONE[g.label] ?? "bg-slate-500"}`}>{g.label}</span>}
+      {g.of !== "project" && !kind && <span className="min-w-0 truncate">{g.label}</span>}
+      {kind && <span className="font-normal text-slate-500">{KIND_HINT[g.label] ?? ""}</span>}
+      <span className="ml-auto flex-none whitespace-nowrap text-[11.5px] font-normal text-slate-500">
+        <b className="mr-1 rounded-full bg-slate-100 px-1.5 text-slate-800">{g.items.length}</b>oldest {waitText(g.oldest)}
+      </span>
+    </button>
+  );
+}
+
+const KIND_HINT: Readonly<Record<string, string>> = { decide: "a choice only you can make", do: "something only you can do", merge: "a PR waits for your merge", [FYI]: "for your information, nothing blocked" };
+
+function List({ a, grouped, decided, filtered, idle, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
   const [decidedOpen, setDecidedOpen] = useState(false);
   const [shown, setShown] = useState(CLOSED_PAGE);
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) => setShut((now) => (now.has(key) ? new Set([...now].filter((k) => k !== key)) : new Set([...now, key])));
   // Each question acts in its own project (Merge reads it from the context).
-  const item = (q: TaggedQuestion) => (
+  const item = (q: TaggedQuestion, pinned: boolean) => (
     <ProjectContext key={keyOf(q)} value={q.project}>
-      {a.opened === keyOf(q) ? <Opened q={q} onSend={(text) => void a.send(q, text)} onClose={() => a.open(null)} onDone={(how) => void a.close(q, how)} /> : <Row q={q} onOpen={() => a.open(keyOf(q))} onClose={(how) => void a.close(q, how)} />}
+      {a.opened === keyOf(q) ? <Opened q={q} onSend={(text) => void a.send(q, text)} onClose={() => a.open(null)} onDone={(how) => void a.close(q, how)} /> : <Line q={q} pinned={pinned} onOpen={() => a.open(keyOf(q))} />}
     </ProjectContext>
   );
-  const heading = (rank: Rank) => (
-    <h3 className="mx-0.5 mb-1.5 mt-3 flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wide text-slate-500">
-      <span className={`size-2 rounded-full ${rank === "escalated" ? "bg-red-600" : "bg-amber-500"}`} />
-      {RANK_LABEL[rank]}
-    </h3>
+  const section = (g: QuestionGroup<TaggedQuestion>, level: 1 | 2) => (
+    <div key={g.key} className={level === 2 ? "ml-2.5" : ""}>
+      <GroupHeader g={g} level={level} open={!shut.has(g.key)} onToggle={() => toggle(g.key)} />
+      {!shut.has(g.key) && (g.children.length > 0 ? g.children.map((c) => section(c, 2)) : <div className={level === 2 ? "ml-2.5" : ""}>{g.items.map((q) => item(q, false))}</div>)}
+    </div>
   );
+  // A filter naming a braid with no open request already has its own line (Controls): no second "nothing matches".
+  const empty = grouped.pinned.length === 0 && grouped.groups.length === 0 && !(filtered && idle);
   return (
     <>
-      {a.ranked.length === 0 && <p className="mx-0.5 mt-3 text-xs text-slate-500">No open questions.</p>}
-      {a.ranked.map((q, i) => (
-        <div key={keyOf(q)}>
-          {a.ranked[i - 1]?.rank !== q.rank && heading(q.rank)}
-          {item(q)}
-        </div>
-      ))}
-      {a.looks.length > 0 && (
-        <>
-          <Fold open={a.looksOpen} onClick={() => a.setLooksOpen(!a.looksOpen)}>{RANK_LABEL.look} · {a.looks.length}</Fold>
-          {a.looksOpen && a.looks.map(item)}
-        </>
+      {empty && (
+        <p className="mx-0.5 mt-3 text-xs text-slate-500">
+          {filtered ? "No open request matches." : "No open questions."}
+          {filtered && <button type="button" onClick={clear} className="ml-2 cursor-pointer border-0 bg-transparent p-0 text-blue-700 hover:underline">Clear all</button>}
+        </p>
       )}
+      {grouped.pinned.length > 0 && (
+        <div className="mb-1 rounded-lg border border-red-200 bg-red-50 px-1.5 pb-0.5 pt-1">
+          <div className="flex items-center gap-1.5 px-0.5 pb-1 text-xs font-bold text-red-800">
+            <span aria-hidden>📌</span> Pinned: escalated and T3
+            <span className="ml-auto text-[11.5px] font-normal text-slate-500"><b className="mr-1 rounded-full bg-white px-1.5 text-slate-800">{grouped.pinned.length}</b></span>
+          </div>
+          {grouped.pinned.map((q) => item(q, true))}
+        </div>
+      )}
+      {grouped.groups.map((g) => section(g, 1))}
       {decided.length > 0 && (
         <>
           <Fold open={decidedOpen} onClick={() => setDecidedOpen(!decidedOpen)}>Decided · {decided.length}{decidedOpen ? " · newest first" : ""}</Fold>
@@ -352,10 +436,14 @@ function List({ a, decided }: { a: Answering; decided: readonly TaggedDecided[] 
  * left out) and an escalation mark. On a phone it is the Requests tab (`phone`), with no rail and no collapsing.
  */
 export function QuestionsPanel({ questions, decided, open, setOpen, refresh, phone }: { questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean }) {
-  const a = useAnswering(questions, refresh);
-  const count = a.ranked.length;
-  const escalated = a.ranked.filter((q) => q.rank === "escalated").length;
-  const tip = `${count} open question${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}`;
+  const control = useQuestionView(questions);
+  const shown = filterQuestions(questions, control.view.filter);
+  const grouped = groupQuestions(shown, control.by);
+  const a = useAnswering(shown, shownOrder(grouped), refresh);
+  const open_ = splitQuestions(questions).ranked;
+  const count = shownCount(questions, control.view.filter);
+  const escalated = open_.filter((q) => q.rank === "escalated").length;
+  const tip = `${count} request${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}`;
   return (
     <>
       {!open && (
@@ -387,7 +475,8 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
             <span className="flex-1" />
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>»</IconButton></span>
           </div>
-          <List a={a} decided={decided} />
+          <Controls control={control} questions={questions} shown={count} />
+          <List a={a} grouped={grouped} decided={decided} filtered={isFiltered(control.view.filter)} idle={idleBraids(questions, control.view.filter).length > 0} clear={control.clear} />
         </aside>
       </div>
     </>

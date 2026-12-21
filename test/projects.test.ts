@@ -1,5 +1,6 @@
 // braid projects add|remove|list: run as `node dist/cli.js` (never the installed shim, which fails when
 // LOCALAPPDATA points elsewhere) with every home folder in a temporary folder, never the real ~/.braid.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";

@@ -1,0 +1,120 @@
+Coordination ratio (PM + coordinators per unit of worker usage)
+  (effective usage of pm and coordinator threads over worker threads; other roles are not in either side)
+          pm  coordinators  workers  ratio
+all  135.26M       158.65M  116.35M  2.53x
+
+Cache hit rate (cache read tokens over all input tokens)
+  (per-call rows only: cache_read / (input + cache_read + cache writes); 50 T3 per-turn rows are left out)
+     calls  input tokens  hit rate
+all   9963         1.96G     97.6%
+
+Cold re-reads (a context re-written after a gap past the cache TTL)
+  (gap > TTL (5 min, or 1 h when the call wrote the 1 h tier) and cache writes over 50k tokens; share = their effective usage over the group's; 50 T3 per-turn rows are left out)
+     calls  cold re-reads  their usage  share of usage
+all   9963             96       60.12M           13.0%
+
+Context tax (cost per call against context size)
+  (per-call rows with a known context size (more than 0), by size bucket; the grouping --by is not applied; 50 T3 per-turn rows are left out)
+               calls  effective  per call
+under 50k         79      2.00M       25k
+50k to 100k     2102     57.39M       27k
+100k to 200k    4169    152.25M       37k
+200k to 400k    2707    163.79M       61k
+400k and over    901     87.01M       97k
+
+Cost per merged strand, by tier
+  (effective usage of calls tied to the strand (all time up to the range end), over strands whose PR merged in the range; braid-level coordinator and PM usage is not split across strands)
+   strands  effective   mean  median
+L        9     37.92M  4.21M   3.22M
+M       10     25.07M  2.51M   2.18M
+S       12     16.98M  1.41M   1.22M
+
+Cost per review and review yield
+  (a review is a reviewer thread with calls in the range; its cost is its effective usage; yield (blocking findings) is counted only where the review record holds a count: none does, so every review is "unknown yield")
+     reviews  effective  per review  blocking findings
+all      102     55.97M        549k      unknown (102)
+
+Fix rounds (reviews of an item after its first)
+  (per item, reviewer threads with calls in the range minus one; reviewer threads tied to no item are not counted)
+     items reviewed  reviews  fix rounds  per item
+all              49      102          53     1.08x
+
+Live-check failures
+  (no source)
+  no data: nothing in the trace tables records the result of a live check (a worker's or the PM's); a failed check is only visible as a later fix round
+
+Communication between agents (messages and wake cost)
+  (one row per message between agent threads; wake cost = effective usage of the run the message woke (the receiver's calls until that run ends), priced with the receiver's model; a run woken by two messages is counted under each)
+                            messages  woken calls  wake cost  per message
+coordinator -> worker            140         2861    116.18M         836k
+pm -> coordinator                213         1224     74.56M         350k
+coordinator -> reviewer           95         1132     53.26M         561k
+coordinator -> pm                174          488     30.40M         175k
+pm -> unknown                     74          619     22.77M         465k
+pm -> pm                          79          267     15.39M         195k
+pm -> checker                     17          457     13.08M         769k
+coordinator -> coordinator         9           14      5.74M         638k
+unknown -> pm                     27           85      5.36M         199k
+pm -> reviewer                    11          148      3.56M         323k
+pm -> sprinter                    11          102      2.68M         244k
+sprinter -> reviewer               8            8      2.52M         315k
+pm -> researcher                   3           48      2.14M         713k
+sprinter -> worker                 8           92      1.57M         196k
+checker -> pm                      5           10       867k         173k
+reviewer -> pm                     2            6       492k         246k
+pm -> worker                       1           16       471k         471k
+worker -> pm                       1            8       156k         156k
+reviewer -> unknown                5            -          -            -
+worker -> unknown                 12            -          -            -
+coordinator -> unknown             2            0          0            0
+pm -> user                         3            -          -            -
+  coordinator -> worker: wake cost known for 139 of 140 messages; per message is over those
+  pm -> unknown: wake cost known for 49 of 74 messages; per message is over those
+  reviewer -> unknown: no data: the run each message woke is unknown (no receiver thread)
+  worker -> unknown: no data: the run each message woke is unknown (no receiver thread)
+  pm -> user: no data: the run each message woke is unknown (no receiver thread)
+
+Share of PM and coordinator usage spent reacting to messages
+  (wake cost of messages received by the role over that role's effective usage in the range)
+             messages in  wake cost  own usage  share
+pm                   288     52.67M    135.26M  38.9%
+coordinator          222     80.30M    158.65M  50.6%
+both                 510    132.97M    293.91M  45.2%
+
+PM answers against forwards to the user
+  (events of kind answer and forward (a braid command); share = forwards over answers + forwards)
+  no data: no answer or forward events in this range (they are recorded by a braid with the 0132/D hooks installed)
+
+Flow times
+  (launch to PR and PR to merge: lifecycle and GitHub (as `braid times`), items whose PR opened or merged in the range; waiting on the user: ask to answer; CI wait: the ci-wait commands' durations; held: hold to resume (events, kept by a braid with the 0132/D hooks))
+                      n  median   mean  total
+launch to PR         51     12m  2h58m   6d7h
+PR to merge          51     43m  1h53m   4d0h
+waiting on the user   -       -      -      -
+CI wait               -       -      -      -
+held                  -       -      -      -
+  waiting on the user: no data: no such events in this range (recorded by a braid with the 0132/D hooks installed)
+  CI wait: no data: no such events in this range (recorded by a braid with the 0132/D hooks installed)
+  held: no data: no such events in this range (recorded by a braid with the 0132/D hooks installed)
+
+Hand-off effect (context and cost per call, before and after a reset)
+  (the 20 per-call rows before and after each fresh-session or compaction event of its thread, pooled by kind; an event with no call on one side is counted but has nothing to compare)
+  no data: no fresh-session or compaction event with a thread in this range
+
+Idle-wake cost (calls after a gap past the cache TTL)
+  (gap > TTL (5 min, or 1 h when the call wrote the 1 h tier); by role unless --by is given; 50 T3 per-turn rows are left out)
+             calls  after idle  their usage  share of usage
+coordinator   2773          64       42.65M           26.9%
+pm            2537          29       13.16M            9.7%
+worker        2941          13        5.18M            4.5%
+reviewer      1105           0            0            0.0%
+checker        430           0            0            0.0%
+researcher      16           0            0            0.0%
+sprinter       161           0            0            0.0%
+
+Burn rate against the weekly pace
+  (latest snapshot of each weekly window at or before the range end: % used over the share of the week elapsed at that snapshot (1.00x = exactly on pace); projection = % used / share elapsed, at the window's reset)
+                               % used  % of week gone   burn  projected at reset    snapshot (UTC)
+Claude_Everix seven_day         40.0%           39.3%  1.02x              101.9%  2026-12-05T23:56
+Claude_Everix seven_day_fable    0.0%           39.3%  0.00x                0.0%  2026-12-05T23:56
+codex secondary                 28.0%           38.2%  0.73x               73.3%  2026-12-05T23:55

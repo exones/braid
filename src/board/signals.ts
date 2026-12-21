@@ -1,6 +1,7 @@
 // What the lanes need besides GitHub and T3: the open requests (read through src/braids/requests.ts from the local refs, never
 // written here; the wake step writes them), the paused braids (src/braids/pauses.ts, read only) and the broke alarms' clock: when each condition was first seen, kept in `.braid/broke.json`
 // of the main checkout, so `braid status`, the board and a restart agree.
+import { primeHolds } from "../braids/holdrecord.js";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Github } from "./github.js";
@@ -11,7 +12,10 @@ import { BROKE_MS, type Alarm, type BrokeReason, type NudgeTarget, type Signals 
 import { loadLifecycle, loadLifecycleAsync, type Lifecycle } from "../braids/lifecycle.js";
 import { askerOf, conditionEnding, ensureStateDir, loadRecord, loadRecordAsync, mainCheckout, programmeOf, type PrNow, type Request } from "../braids/requests.js";
 import { toBraid } from "./record.js";
+import { factsIn, type HoldFacts } from "../braids/holds.js";
+import { lastActivity } from "../braids/stale.js";
 import { loadPauses, type Pause } from "../braids/pauses.js";
+import { loadLongRuns, type LongRun } from "../braids/longruns.js";
 
 export interface ReadSignals extends Signals {
   /** The stalls whose ten minutes ran out and that weren't nudged yet (the board's step nudges them), and those still stalled ten minutes after the nudge with a PM to tell. */
@@ -51,16 +55,22 @@ export function ended(r: Request, now: Date, pr: (number: number) => PrNow): Req
 /** A stall due a nudge or an escalation: its alarm id (the clock's key is `<id> stalled`) and where it goes. */
 export type Nudge = NudgeTarget & { readonly id: string };
 
+const TURN_KEEP_MS = 7 * 24 * 60 * 60_000;
+
 /** The clock's keys beside a stall's first-seen time: when it was nudged, and when the PM was told it went on. */
 export const nudgedKey = (id: string): string => `${id} stalled nudged`;
 export const escalatedKey = (id: string): string => `${id} stalled escalated`;
+/** What the programme looked like when it was nudged (`Alarm.state`). */
+const stateKey = (id: string): string => `${id} stalled state`;
+/** Set when a nudged programme's stall ended with nothing changed (a PM turn): it doesn't show again until the programme changes. */
+const quietKey = (id: string): string => `${id} stalled quiet`;
 
 /**
  * The first-seen times of the broke conditions, in memory. `alarm` only reads them (what an alarm shows now); `settle` is the step after a
  * derivation: it starts, keeps or drops the times for the conditions the derivation saw, and notes the nudges and escalations now due.
  * `changed` says when the times should be written. A nudgeable stall also keeps its nudged and escalated times here.
  */
-export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { alarm: Signals["alarm"]; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Nudge[]; escalate: () => readonly Nudge[]; seen: () => Record<string, string>; changed: () => boolean } {
+export function brokeClock(initial: Readonly<Record<string, string>>, now: Date): { turnSeen: (thread: string, run: string) => string | null; alarm: Signals["alarm"]; settle: (alarms: readonly Alarm[]) => void; nudged: (id: string) => boolean; due: () => readonly Nudge[]; escalate: () => readonly Nudge[]; seen: () => Record<string, string>; changed: () => boolean } {
   const seen: Record<string, string> = { ...initial };
   const due: Nudge[] = [];
   const escalate: Nudge[] = [];
@@ -69,36 +79,82 @@ export function brokeClock(initial: Readonly<Record<string, string>>, now: Date)
   /** How far an alarm has come: not held ten minutes (off), a nudgeable stall waiting for its nudge (due) or for ten minutes after it (wait), or shown. */
   const stage = (id: string, reason: BrokeReason, holds: boolean | null, nudge?: NudgeTarget): "off" | "due" | "wait" | "shown" => {
     const since = seen[`${id} ${reason}`];
-    if (holds !== true || since === undefined || ago(since) < BROKE_MS) {
+    if (holds !== true || since === undefined || ago(since) < BROKE_MS || (reason === "stalled" && quietKey(id) in seen)) {
       return "off";
     }
     const nudgedAt = reason === "stalled" ? seen[nudgedKey(id)] : undefined;
     return nudge === undefined || reason !== "stalled" ? "shown" : nudgedAt === undefined ? "due" : ago(nudgedAt) < BROKE_MS ? "wait" : "shown";
   };
   const alarm: Signals["alarm"] = (id, reason, holds, nudge) => (stage(id, reason, holds, nudge) === "shown" ? (seen[`${id} ${reason}`] ?? null) : null);
+  // A turn's first sighting is `<thread> turn`: `<run> <ISO>`, replaced by the thread's next run.
+  const turnSeen = (thread: string, run: string): string | null => {
+    const [was, at] = seen[`${thread} turn`]?.split(" ") ?? [];
+    return was === run ? (at ?? null) : null;
+  };
+  const sawTurn = (thread: string, run: string): void => {
+    if (turnSeen(thread, run) !== null) {
+      return;
+    }
+    // A week-old sighting is of a turn long over.
+    for (const [k, v] of Object.entries(seen)) {
+      if (k.endsWith(" turn") && ago(v.split(" ")[1] ?? "") > TURN_KEEP_MS) {
+        delete seen[k];
+      }
+    }
+    seen[`${thread} turn`] = `${run} ${now.toISOString()}`;
+    dirty = true;
+  };
   const settle = (alarms: readonly Alarm[]): void => {
-    for (const { id, reason, holds, nudge } of alarms) {
+    for (const { id, reason, holds, nudge, run, state } of alarms) {
+      if (reason === "turn") {
+        sawTurn(id, run ?? "");
+        continue;
+      }
       const key = `${id} ${reason}`;
-      if (holds === false) {
-        for (const k of reason === "stalled" ? [key, nudgedKey(id), escalatedKey(id)] : [key]) {
+      const drop = (...keys: string[]): void => {
+        for (const k of keys) {
           if (k in seen) {
             delete seen[k];
             dirty = true;
           }
         }
+      };
+      const keep = (k: string, value: string): void => {
+        if (seen[k] !== value) {
+          seen[k] = value;
+          dirty = true;
+        }
+      };
+      // A nudged programme that changed since is nudged again, its ten minutes counted anew.
+      if (state !== undefined && nudgedKey(id) in seen) {
+        if (stateKey(id) in seen && seen[stateKey(id)] !== state) {
+          drop(key, nudgedKey(id), escalatedKey(id), stateKey(id), quietKey(id));
+        } else {
+          keep(stateKey(id), state);
+        }
+      }
+      if (holds === false) {
+        // With a state, the nudge's memory outlives the stall's end: a PM turn alone re-arms neither the nudge nor the stall.
+        if (state !== undefined && nudgedKey(id) in seen) {
+          keep(quietKey(id), "yes");
+        }
+        drop(...(reason === "stalled" && state === undefined ? [key, nudgedKey(id), escalatedKey(id)] : [key]));
       } else if (holds === true && !(key in seen)) {
         seen[key] = now.toISOString();
         dirty = true;
       }
       const at = stage(id, reason, holds, nudge);
       if (at === "due") {
+        if (state !== undefined) {
+          keep(stateKey(id), state);
+        }
         due.push({ ...nudge as NudgeTarget, id });
       } else if (at === "shown" && nudge?.pm != null && !(escalatedKey(id) in seen)) {
         escalate.push({ ...nudge, id });
       }
     }
   };
-  return { alarm, settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, escalate: () => escalate, seen: () => seen, changed: () => dirty };
+  return { turnSeen, alarm, settle, nudged: (id) => nudgedKey(id) in seen, due: () => due, escalate: () => escalate, seen: () => seen, changed: () => dirty };
 }
 
 function brokeFile(root: string): string {
@@ -149,6 +205,8 @@ export async function readSignalsAsync(root: string, github: Github, now: Date =
   let loaded: Loaded | null = null;
   try {
     loaded = { record: await loadRecordAsync(root), lifecycle: await loadLifecycleAsync(root) };
+    // The holds on the same record (0162/C): read here without blocking, so the view below starts no process.
+    await primeHolds(root);
   } catch {
     // not a repository: no requests, and no place to keep the alarms' clock
   }
@@ -168,6 +226,8 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
   let pauses: readonly Pause[] = [];
   let pausesNote: string | null = null;
   let lifecycle: ReadonlyMap<string, Lifecycle> = new Map();
+  let longRuns: ReadonlyMap<string, LongRun> = new Map();
+  let holdFacts: HoldFacts | undefined;
   if (loaded !== null) {
     try {
       // A request whose PR just merged or closed, or whose time came, is closed for the board now; the board's wake step (src/board/wake.ts) records it.
@@ -179,7 +239,9 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
       requests = open.filter((r) => !toBraid(r));
       lifecycle = loaded.lifecycle;
       file = brokeFile(root);
+      longRuns = loadLongRuns(root);
       ({ pauses, note: pausesNote } = loadPauses(root));
+      holdFacts = factsIn(root, []);
     } catch {
       // no place to keep the alarms' clock
     }
@@ -196,9 +258,13 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     closed,
     pauses: new Map(pauses.map((p) => [p.braid, p])),
     pausesNote,
+    ...(holdFacts === undefined ? {} : { holdFacts }),
     lifecycle,
     alarm: clock.alarm,
+    turnSeen: clock.turnSeen,
+    longRuns,
     nudged: clock.nudged,
+    lastActivity: (braid) => lastActivity(root, braid, lifecycle),
     nudges: { due: clock.due, escalate: clock.escalate },
     doneAt: (folder, source) => {
       head ??= headOf(root) ?? "";

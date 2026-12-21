@@ -26,7 +26,7 @@ name: CI
 # a story's PR run tests its branch, and the final PR into main runs everything (D71, 0073/A).
 # A push to main that only changes epics/ (past records) or braids/ (briefs and logs) skips CI. Pull requests always start the job, so the
 # `verify` checks report on every head, but the "Decide fast path" step lets a braids-only update pass in
-# seconds (D58): when the whole PR diff is under braids/ or epics/, or when the commits since the previous
+# seconds (D58) and runs only a docs check (D0112.1, scripts/Test-PlanDocs.ps1): when the whole PR diff is under braids/ or epics/, or when the commits since the previous
 # head (github.event.before) are, and that previous head has a successful check run with this job's name.
 # Any error while deciding runs the full suite. checks: read is for that check-run lookup.
 on:
@@ -112,6 +112,33 @@ jobs:
             Write-Output "Full suite: could not decide ($($_.Exception.Message))."
           }
           "skip=$skip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # The fast path still checks the plan itself: braid check and the relative links of the changed
+      # Markdown files (D0112.1). Setup-node and npm ci are the same as below; only tsc builds the CLI.
+      - name: Setup Node.js 26 (docs check)
+        if: steps.fast.outputs.skip == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          check-latest: true
+          cache: npm
+
+      - name: Install dependencies (docs check)
+        if: steps.fast.outputs.skip == 'true'
+        shell: pwsh
+        run: npm ci
+
+      - name: Docs check
+        if: steps.fast.outputs.skip == 'true'
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          npx tsc -p tsconfig.build.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File scripts/Test-PlanDocs.ps1 -Base $env:BASE_SHA -Head $env:HEAD_SHA
+          exit $LASTEXITCODE
 
       - name: Require PowerShell 7.6
         if: steps.fast.outputs.skip != 'true'

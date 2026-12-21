@@ -146,12 +146,12 @@ Describe 'Install-Skills.ps1' {
     @(Get-ChildItem -LiteralPath $script:TargetB -Force | ForEach-Object Name | Sort-Object) | Should -Be @('braid', 'braid-demo')
   }
 
-  It 'installs this repository''s braid, braid-idea, braid-pm, braid-researcher, braid-reviewer and braid-worker and removes them once they leave the ref' {
+  It 'installs this repository''s braid, braid-experimenter, braid-idea, braid-pm, braid-researcher, braid-reviewer and braid-worker and removes them once they leave the ref' {
     $real = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     $result = Invoke-Install -Root $real -Extra @('-Ref', 'HEAD')
     $result.Code | Should -Be 0 -Because $result.Text
     foreach ($root in @($script:TargetA, $script:TargetB)) {
-      @(Get-ChildItem -LiteralPath $root -Force | ForEach-Object Name | Sort-Object) | Should -Be @('braid', 'braid-idea', 'braid-pm', 'braid-researcher', 'braid-reviewer', 'braid-worker')
+      @(Get-ChildItem -LiteralPath $root -Force | ForEach-Object Name | Sort-Object) | Should -Be @('braid', 'braid-experimenter', 'braid-idea', 'braid-pm', 'braid-researcher', 'braid-reviewer', 'braid-worker')
       Get-Installed $root 'braid-reviewer/SKILL.md' | Should -Match '(?m)^name: braid-reviewer$'
       Test-Path -LiteralPath (Join-Path $root 'braid-reviewer/.braid-install.json') -PathType Leaf | Should -BeTrue
       # One stop-cases.md, in braid; the other two skills link to it and the link resolves where they are installed.
@@ -165,6 +165,10 @@ Describe 'Install-Skills.ps1' {
       Get-Installed $root 'braid-researcher/SKILL.md' | Should -Match '(?m)^name: braid-researcher$'
       Get-Installed $root 'braid-worker/SKILL.md' | Should -Match ([regex]::Escape('](../braid-researcher/SKILL.md)'))
       Test-Path -LiteralPath (Join-Path $root 'braid-worker/../braid-researcher/SKILL.md') -PathType Leaf | Should -BeTrue
+      # braid-worker points experiment items to braid-experimenter, whose citations resolve in its own references.
+      Get-Installed $root 'braid-worker/SKILL.md' | Should -Match ([regex]::Escape('](../braid-experimenter/SKILL.md)'))
+      Get-Installed $root 'braid-experimenter/SKILL.md' | Should -Match '(?m)^name: braid-experimenter$'
+      Test-Path -LiteralPath (Join-Path $root 'braid-experimenter/references/sources.md') -PathType Leaf | Should -BeTrue
       # braid-idea links to braid's setup reference, which resolves where it is installed.
       Get-Installed $root 'braid-idea/SKILL.md' | Should -Match '(?m)^name: braid-idea$'
       Get-Installed $root 'braid-idea/SKILL.md' | Should -Match ([regex]::Escape('](../braid/references/setup.md)'))
@@ -198,6 +202,30 @@ Describe 'Install-Skills.ps1' {
     Get-Installed $script:TargetA 'braid-demo/SKILL.md' | Should -Be "v2`n"
     (Get-Installed $script:TargetA 'braid-demo/.braid-install.json' | ConvertFrom-Json).commit | Should -Be $newest
     (& git -C $script:Repo rev-parse main).Trim() | Should -Be $script:First
+  }
+
+  It 'lists the Antigravity and Gemini CLI folders among the default targets, under the home, without installing' {
+    $fakeHome = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+    New-Item -ItemType Directory -Force -Path $fakeHome | Out-Null
+    $oldProfile = $env:USERPROFILE; $oldHome = $env:HOME
+    try {
+      $env:USERPROFILE = $fakeHome; $env:HOME = $fakeHome
+      # -ListTargets only prints and exits. A script without it fails at parameter
+      # binding, before any code runs, so this can never install into a real home.
+      $lines = @(& pwsh -NoProfile -File $script:Installer -ListTargets 2>&1 | ForEach-Object { "$_" })
+      $code = $LASTEXITCODE
+    } finally {
+      $env:USERPROFILE = $oldProfile; $env:HOME = $oldHome
+    }
+    $code | Should -Be 0 -Because ($lines -join "`n")
+    $home_ = [System.IO.Path]::GetFullPath($fakeHome)
+    foreach ($line in $lines) {
+      $line.StartsWith($home_) | Should -BeTrue -Because "$line is outside the temp home"
+    }
+    $expected = @('.cursor/skills', '.codex/skills', '.claude/skills', '.braid/skills', '.gemini/config/skills', '.gemini/antigravity/skills', '.gemini/skills') |
+      ForEach-Object { [System.IO.Path]::GetFullPath((Join-Path $fakeHome $_)) }
+    @($lines | Sort-Object) | Should -Be @($expected | Sort-Object)
+    foreach ($path in $expected) { Test-Path -LiteralPath $path | Should -BeFalse -Because "$path was created" }
   }
 
   It 'with -Ref origin/main fetches first and installs the remote head, not a stale origin/main' {
