@@ -1,0 +1,25 @@
+{
+  "code": "q-nol4",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "The crowded T3 thread panel: settle the 26 threads of finished braids now, and queue 0088 (braid tidies up after itself in T3) so it stays tidy?",
+  "context": "Project braid, programme \"Autonomous dev machine\". The user finds the thread panel in T3 too crowded (2026-12-21).\n\nCounted on 2026-12-21 in the two main projects: 80 threads are open in the panel (not settled). 31 of them are coordinators and workers of braids that are Done. The rest are PMs, running braids, and braids that are planned, queued or paused.\n\nSettling moves a thread out of the active list. Nothing is deleted, and it can be undone.\n\n26 of the 31 can be settled now: the other five are pinned by the user or still have an open question to the user.\n\nThe lasting fix is already planned: 0088 (braid tidies up after itself in T3), strand 0088/C, settles each worker's, reviewer's and coordinator's thread when its braid closes. 0088 has been paused since the end of November. It changes skill text, so the user merges it.\n\nThe answer unblocks the clean-up now and, with A, queueing 0088.",
+  "options": [
+    "A: both (recommended)",
+    "B: only settle the 26 now",
+    "C: leave it as it is"
+  ],
+  "words": "proud wagon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T20:56:10.011Z",
+      "by": "pm"
+    }
+  ]
+}
