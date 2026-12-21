@@ -1,0 +1,24 @@
+{
+  "code": "q-rjkl",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fix the two upgrade faults of 0180 (a programme hold is one switch) now, in the fast lane, or in the next sweep?",
+  "context": "Project braid, programme \"Autonomous dev machine\". 0180 (a programme hold is one switch) merged and was installed on 2026-12-21. Since then two faults showed in how it reads hold records from before the upgrade.\n\n1. A running braid was stopped. In another project, one braid had been released from its own older hold while its programme stayed held. The new version did not count that release, so the board told its coordinator and worker to stop. About an hour of work was lost; that project's PM has let the braid continue. No other working braid was stopped.\n2. This programme reads as held since 2026-12-07, though it isn't. Old records on one machine now count as a hold over every open braid. Nothing is lost, because nothing here is running, but a queued braid would not start until the hold is released.\n\nThe fix: count such a release, stop old records from spreading to other braids, and never tell a working thread to stop because of an upgrade. One small PR with tests, a live check, then your merge.\n\nWhy you are asked: you said nothing new starts until you queue it. A starts this one fix and nothing else. B leaves the faults until the sweep; the known cases are repaired or have a one-command release.",
+  "options": [
+    "A: fix now in the fast lane, one small PR (recommended)",
+    "B: put it in the sweep P74"
+  ],
+  "words": "proud basket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-21T02:23:35.767Z",
+      "by": "pm"
+    }
+  ]
+}
