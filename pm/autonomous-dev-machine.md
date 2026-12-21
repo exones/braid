@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183/A merges into its braid branch, then 0183/B builds; P83 planning, then queued"
+next: "0183/B builds; 0184 merges its planning PR, then waits at queue place 1 for a free slot"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -93,7 +93,7 @@ rows:
   - P80 | - | Metrics: how many braids to run at once | backlog
   - P81 | 0180 | A programme hold is one switch, and Queued shows what can start | done
   - P82 | 0183 | A calmer Questions panel | running
-  - P83 | - | The board tidies T3 threads by itself | backlog
+  - P83 | 0184 | The board tidies T3 threads by itself | queued
 queue:
   - P83 2026-12-21T23:28:57.519Z
 ---
@@ -227,7 +227,7 @@ Order: the user's priorities, then dependencies and overlap. A row starts when i
 | P80 | **Metrics: how many braids to run at once.** Wall time per merged strand against braids running, and busywork per merged item (requests, messages, review rounds), so the PM's parallel limit comes from data (iv12's baseline). Scout idea 2026-12-17-nc3m. Also scout y6k8 (2026-12-20): measure the per-role effort pins (Opus 5.5 at medium matched Opus 5 at high with fewer tokens, per Anthropic) by replaying past strands. | - | - | - | backlog |
 | P81 | **A programme hold is one switch, and Queued shows what can start.** Holding a programme is one hold on the programme, nothing written on its braids; releasing puts everything back; Working braids finish their step and go to the front of the line; Held shows only braids held on their own; continuing one braid of a held programme asks (only it / release the programme, it first / cancel); Queued has a heading per programme line and folds held braids into one line. Mockups first. The user's go in chat, 2026-12-20. | 0180 | mcp:ebc1eca7-9107-47fd-9d28-4d0f7009fd6c | - | done |
 | P82 | **A calmer Questions panel.** Snooze a question or a programme until a time (snoozed ones in a collapsed group that opens); questions of held, queued and not started braids folded and out of the count; each request says which braid or strand it is about, PM requests too; the panel left of the lanes, next to the programmes, with a width the user drags; "stops programme" only when true. Mockups first. Leftovers t9k6, d1u8, zlyc, 0v6n, gxg6; idea clzb. | 0183 | mcp:62be30af-0735-4327-89e4-09a15b5fdbc3 | - | planning |
-| P83 | **The board tidies T3 threads by itself.** Code only, no skill change; replaces strand 0088/C. The running board, through its existing T3 connection: settles a braid's threads (coordinator, workers, reviewers, checkers, sprinters) once the braid is Done or Dropped; snoozes the coordinator of a Planned, Queued or Held braid (a message, such as the go, wakes a snoozed thread: checked 2026-12-21); never touches pinned threads, threads with a question open for the user, PM threads or the user's own threads. The user, brave-tractor-5pyl A (2026-12-22): plan it and queue it. Related: 0088 (paused; its B and C), 0183 (board, merges first where they overlap), 0179. | - | mcp:launch:9d47a3b0b9512b4a793d4e1ea4e1a4dec67dc7ed474c3e8aa548f66860198319 | - | backlog |
+| P83 | **The board tidies T3 threads by itself.** Code only, no skill change; replaces strand 0088/C. The running board, through its existing T3 connection: settles a braid's threads (coordinator, workers, reviewers, checkers, sprinters) once the braid is Done or Dropped; snoozes the coordinator of a Planned, Queued or Held braid (a message, such as the go, wakes a snoozed thread: checked 2026-12-21); never touches pinned threads, threads with a question open for the user, PM threads or the user's own threads. The user, brave-tractor-5pyl A (2026-12-22): plan it and queue it. Related: 0088 (paused; its B and C), 0183 (board, merges first where they overlap), 0179. On 0088's resume: drop 0088/C (replaced by 0184), narrow 0088/E to settled subagents whose parent is deleted. | 0184 | mcp:launch:9d47a3b0b9512b4a793d4e1ea4e1a4dec67dc7ed474c3e8aa548f66860198319 | - | queued |
 
 Not in the programme: 0011 Reports and several agents (the user: "11 is aleady the case with PM, so I'm not sure we need it"); 0035 Delivery into main; T3 Issues (idea 2026-11-22-7zbv). Open with the user: inbox 2026-11-18-lpz8 (the whole ledger on its own branch).
 
@@ -1001,3 +1001,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-21: the user: snoozing planned braids' threads is a good idea. Checked on a throwaway thread that a message wakes a snoozed thread; the PM snoozed 13 planned coordinators (4 here, 9 in another project, pinned ones left). Asked brave-tractor-5pyl: a small code-only braid in which the board settles finished braids' threads and snoozes planned ones. 0183/A mockups forwarded as salty-blanket-66a8, A recommended.
 - 2026-12-22: brave-tractor-5pyl answered by the user: A. New row P83 (The board tidies T3 threads by itself), code only, replacing strand 0088/C; queued and a planning coordinator launched. Another exception to the full stop.
 - 2026-12-22: salty-blanket-66a8 answered by the user: A. 0183/A mockups approved with all recommended values (two-line rows below 520 px, first width 480 px, lanes at least 160 px, reset by double-click or Enter). 0183/B builds next.
+- 2026-12-22: P83 is 0184 (The board tidies T3 threads by itself), one tier L story. Plan wild-piano-yhcy approved by the PM: cheap to reverse (a local board file; settle and snooze undo by hand), the user's answer was to plan and queue it; snoozing also waits while a request is open to the user. Probed: a message wakes a snoozed thread and un-settles a settled one, so the board acts once per braid state. For 0088 on resume: C dropped, E narrowed.
