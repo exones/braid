@@ -30,6 +30,7 @@ Expected size: 4 entries, about 9 h of work by triage.md's estimates.
 ## Already decided
 
 - Starts: After 0097 (The board never waits on git or t3) has its early PR (0097/A and 0097/B) in main: the code under test arrives with it.
+- The user approved the switch (`ask:security`, lazy-garden-2ap5, 2026-12-22): "A. Yes, build the switch". The approval covers what the request says: one documented setting that gives a scratch setup its own entry or turns T3 off for it; without it nothing changes; the sign-in stays only in the secret store, never in the setting; tests use a stand-in store and a stand-in T3. Anything beyond that is a new `security` question.
 - See the parent brief: the triage is settled. An entry that turns out bigger than about half a day, already fixed, or a change to decided behaviour is not fixed here: the report says so with why.
 - Tier L: it touches where a secret is looked up. Failure modes, each with a regression test: the switch unset (exactly today's behaviour and entry); the switch set (no read, write or delete of the real entry, no `t3` process, no MCP call); `braid t3 logout` in a scratch home (the real entry stays).
 - The token still lives only in the OS secret store, with no file or environment fallback (D123): the environment names the entry or turns T3 off, and never carries a token.
