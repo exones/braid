@@ -24,7 +24,7 @@ Method: braid-researcher for sources; braid-experimenter for the measurements (t
 - `src/braids/requests.ts`, `src/inbox/branch.ts`, `src/board/programme.ts`: the record branches as a store: audit trail, sharing between machines, conflicts.
 - `src/trace/db.ts`: braid's existing SQLite use: library, schema, how it is opened.
 - `docs/decisions.md`: any earlier decision on storage, git as the audit trail, or no runtime dependencies.
-- The 0188/B report once it is on the braid branch: what teams would need from a shared store. If B isn't merged yet, D names the team needs it assumes, marked `assumed:`.
+- `braids/0188-release-readiness-what-users-will-hit/B-teams-on-one-project/report.md` (merged): the collision table, F1 and F2, and what a shared store would need.
 
 ## Change
 
@@ -50,6 +50,8 @@ Method: braid-researcher for sources; braid-experimenter for the measurements (t
   Proof: each pain cites a measurement, a file:line, or an observed failure (for example stray temp files, lock waits in trace data), else it is under `## Assumed or not checked`.
 - [ ] Two to four options with trade-offs (speed, sync and offline, git as the audit trail, install and runtime dependencies, migration of existing data, what teams from 0188/B need), and a recommendation with follow-up braids sized and ordered
   Proof: question: which store, if any, pays for itself. Candidates: the options. Deciding finding: the measured costs above against each option's expected gain, with the expected gain marked `inferred:` unless a run/ benchmark shows it.
+- [ ] The team setup (the user, 2026-12-22, via the PM): each person runs their own T3 and board on their own machine, all on one GitHub repository. For each of 0188/B's collisions (numbering, holds, whose questions, ownership, who is working on what, plus B's rows on acting boards, pacing and notifications), report.md says whether a database, local or shared, solves it, compared with B's git-only steps F1 and F2 and their cost, and answers plainly whether a database helps this setup
+  Proof: a table, one row per B collision: solved by F1/F2 (git only), by a local database, by a shared database, or not at all, each with the cost (install, hosting, sync, offline, audit trail) and the evidence (B's report row, file:line or a source id).
 - [ ] Docs from BRAID.md `docs`: none edited (research only)
   Proof: the PR's diff touches only this strand's folder.
 - [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims

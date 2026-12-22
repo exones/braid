@@ -39,6 +39,8 @@ Each strand: verified evidence with sources (file:line, measurements, docs links
   Proof: `braid status 0188` shows 0188/A to 0188/D Done; each strand folder has report.md and sources.md.
 - [ ] The braid's report.md gives the user a short summary across all four: the top hiccups, the team, tracker and database recommendations, and the follow-up braids in a proposed order
   Proof: report.md in the final PR; each line traces to a strand report.
+- [ ] For teams (each person with their own T3 and board, on one repository), the summary compares three ways (git only, as 0188/B; GitHub issues as the shared store, as 0188/C; a database, as 0188/D) per collision and by cost, and makes one recommendation
+  Proof: a comparison table in report.md, each cell tracing to the B, C or D report.
 
 ## Autonomy
 
