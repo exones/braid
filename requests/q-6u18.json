@@ -1,0 +1,26 @@
+{
+  "code": "q-6u18",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Teams on one project: which way, and do we queue claimed numbers and fresh holds first?",
+  "context": "Project braid, programme Autonomous dev machine. Research braid 0188 (Release readiness) compared how 2 to 5 people, each with their own T3 and board, could share one GitHub repository. Final PR #657, report.md section 2.\nWhat breaks today: two people can get the same braid number, every question goes to \"the user\", and Hold all stops everyone.\nTwo small fixes come first in the leanings: F1 claims braid numbers and strand letters on the shared record (about M), F2 reads holds after a fetch (S; it also helps one person on two machines).\nA: plan F1 and F2 only, and pick the family later. Recommended: F2 serves every family, and F1 serves all but a store that hands out numbers itself.\nB: Git-first: F1 and F2, then owners and requests per person, all recorded in Git. No new service; several builds in sequence.\nC: Minimum: F2, then owners derived from each person's T3. Fewest builds; duplicate numbers stay possible.\nD: Store-first: F2, then wait for a hosted database or GitHub issues to hold owners and requests. Least built in Git; needs an account and a network.\nThe answer unblocks planning only; nothing starts until it is queued.",
+  "options": [
+    "A: F1 and F2 now, choose the family later",
+    "B: Git-first, all of it",
+    "C: Minimum",
+    "D: Store-first"
+  ],
+  "words": "jolly tiger",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T17:52:20.876Z",
+      "by": "pm"
+    }
+  ]
+}
