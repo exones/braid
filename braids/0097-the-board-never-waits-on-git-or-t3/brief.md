@@ -28,7 +28,8 @@ Expected size: about 1,500 lines over 5 strands and docs.
 - 0097/B, braid clean ends in seconds: idea sbie.
 - 0097/C, braid ask and the request writes start fewer git processes.
 - 0097/D, the board's event loop never blocks: leftovers jni7, 5phl, zqfe, d1zk.
-- 0097/E, the board answers at once after a start and on a refused action.
+- 0097/G, braid clean says what it is doing and stops a stuck step: leftover 5rby.
+- 0097/E, the board answers at once after a start and on a refused action: leftover z7y0.
 - 0097/F, docs.
 
 ## Already decided

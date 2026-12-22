@@ -26,6 +26,8 @@ Expected size: about 300 lines in 5 files.
 - `/api/projects` and `/api/all` answer with the snapshots they have, and a project still on its first read says so, instead of awaiting it; `/` never waits on a feed.
 - An action first checks what the board's last snapshot already knows (the request is answered, the PR isn't open) and refuses at once; the full check still runs when the snapshot can't decide.
 - The `answer` action's wake goes over the sign-in when signed in (as 0097/A does for the CLI) and doesn't hold the reply once the answer is recorded, if the page doesn't need the wake's result to show (check what it shows from `woken` and `wake`).
+- The synchronous git calls left in the request writes that actions run become asynchronous (0097/D's report.md lists them; 0097/C held those files).
+- `braid backlog` and the board's held moves (`src/board/held-moves.ts`) read T3 through `readSnapshot` with the default sign-in, like the other commands (leftover z7y0).
 - Shared: the board's action endpoints (`/api/action/*`), used by the page.
 
 ## Already decided
@@ -46,6 +48,8 @@ Expected size: about 300 lines in 5 files.
   Proof: tests with a snapshot that decides; live, the same two refusals timed against an isolated board under load, against background.md's 32 s and 45 s.
 - [ ] An accepted `answer` takes at most half of today's time on the same load
   Proof: the step timings before and after in report.md, five answers each side on an isolated board with its own scratch record branch, the same load band (readiness table); today's 22 to 27 s is the reference, the before side is re-measured.
+- [ ] `braid backlog` reads T3 over the sign-in when signed in, and no action runs a synchronous git call
+  Proof: a test through the backlog command with no runner given sees the signed-in read; a test with `spyOnGit` over `answer`, `merge` and `order` finds no synchronous call; both fail on main.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
 - [ ] The worker gate from BRAID.md passes
