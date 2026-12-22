@@ -38,19 +38,27 @@ Method: braid-researcher. Start from B's report and sources; add sources only wh
 
 - Building anything; judging GitHub issues or a database as stores (C, D).
 
+## Plan
+
+1. Frame (decision, sub-questions per concern, candidate designs, assumptions) at the top of report.md.
+2. Per concern, a table of designs: pros, cons, size and what it touches, fragility (offline, conflicts, one person behind), cost to run, and how it keeps requests per person. Evidence: B's rows and R1, braid's code at this strand's base (file:line), and outside sources only where a design rests on how other tools do it (ownership, routing, away cover, identity in Git).
+3. Ownership defined once (who owns, hand-over, owner away) as its own concern, and a per-person-requests table across all designs, starting from today's routing (`src/board/pm.ts` `routeOf`, `src/braids/requests.ts` `To`). Note: `src/board/route.ts` is the board's URL routing, not question routing.
+4. Mixes and orderings, with F1 and F2 placed; a leaning only if labelled.
+5. sources.md (B's sources referenced as B-S<n>, new ones from S1), gate `braid check --changed`, report sections. No scratch run unless a claim needs one.
+
 ## Completion
 
-- [ ] For each concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing), the possible designs (at least two per concern where two exist), each with: pros; cons; how complex it is to build (rough size S/M/L and what it touches); how fragile it is (failure modes, offline use, conflicts, what breaks when one person is behind); and what it costs the user to run
+- [x] For each concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing), the possible designs (at least two per concern where two exist), each with: pros; cons; how complex it is to build (rough size S/M/L and what it touches); how fragile it is (failure modes, offline use, conflicts, what breaks when one person is behind); and what it costs the user to run
   Proof: one section or table per concern in report.md; each pro, con and fragility cites a B row, file:line, a run note or a source id, else it is marked `inferred:` and listed under Assumed or not checked.
-- [ ] Per design, how it keeps requests per person (a braid's questions go to its owner), with ownership defined (who owns a braid, how it changes hands, what happens when the owner is away)
+- [x] Per design, how it keeps requests per person (a braid's questions go to its owner), with ownership defined (who owns a braid, how it changes hands, what happens when the owner is away)
   Proof: a row or column per design for this constraint, citing the code that routes questions today (`src/board/route.ts`, `src/braids/requests.ts`) and what each design changes.
-- [ ] Mixes and orderings: which designs combine, which first steps keep later options open, with B's F1 and F2 placed among them; nothing recommended as settled, a leaning labelled as one
+- [x] Mixes and orderings: which designs combine, which first steps keep later options open, with B's F1 and F2 placed among them; nothing recommended as settled, a leaning labelled as one
   Proof: the list in report.md, each item tracing to the concern sections.
-- [ ] Docs from BRAID.md `docs`: none edited (research only)
+- [x] Docs from BRAID.md `docs`: none edited (research only)
   Proof: the PR's diff touches only this strand's folder.
-- [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids or B's rows for its claims
+- [x] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids or B's rows for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
+- [x] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
