@@ -19,6 +19,10 @@ Expected size: 12 leftovers, about 5.6 h by triage.md's estimates.
 - `braid inbox show <id>` for each: the full text, source and links (once taken, `braid inbox --all` finds them).
 
 
+## Plan
+
+One fix and test per leftover, grouped commits, docs, the gate, one PR.
+
 ## Change
 
 - The files each leftover names. One commit per leftover or per group of related ones, its message naming the leftover ids.
@@ -35,13 +39,13 @@ Expected size: 12 leftovers, about 5.6 h by triage.md's estimates.
 
 ## Completion
 
-- [ ] Each leftover assigned to 0187/C is fixed, or the report says why not and where it goes
+- [x] Each leftover assigned to 0187/C is fixed, or the report says why not and where it goes
   Proof: report.md maps every assigned id to its commit, or to its reason and new verdict; the count (12) matches triage.md.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code for the behaviour fixes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
