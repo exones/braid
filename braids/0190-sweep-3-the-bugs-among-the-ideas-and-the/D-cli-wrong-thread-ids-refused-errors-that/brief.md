@@ -28,6 +28,14 @@ Expected size: 5 entries, about 3.5 h of work by triage.md's estimates.
 - One commit per entry or per group of related ones, its message naming the ids.
 - Shared: `THREAD_FLAGS` (src/commands/thread-flags.ts), read by src/cli.ts and src/commands/thread-check.ts.
 
+## Plan
+
+- deos: add the other commands that take `--thread` to `THREAD_FLAGS`; `log` warns instead of refusing.
+- l7dw(1): the CLI's last catch prints the error's message; the stack with `BRAID_STACK`; exit 5 stays.
+- cs7q: `Verify.ps1` fails when `-Tests` names no file.
+- t7k8, zs5e: fix 0188's sources.md and report.md.
+- Tests red on the old code first, then the docs.
+
 ## Already decided
 
 - Starts: At once.
