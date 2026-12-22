@@ -35,11 +35,11 @@ Each strand: verified evidence with sources (file:line, measurements, docs links
 
 ## Completion
 
-- [ ] The strand reports are merged into the braid branch, each with sourced findings and sized follow-up braids
+- [x] The strand reports are merged into the braid branch, each with sourced findings and sized follow-up braids
   Proof: `braid status 0188` shows 0188/A to 0188/E Done; each strand folder has report.md and sources.md.
-- [ ] The braid's report.md gives the user a short summary across all strands: the top hiccups, the options for teams, trackers and a database, and the follow-up braids per option
+- [x] The braid's report.md gives the user a short summary across all strands: the top hiccups, the options for teams, trackers and a database, and the follow-up braids per option
   Proof: report.md in the final PR; each line traces to a strand report.
-- [ ] For teams (each person with their own T3 and board, on one repository), one side-by-side comparison of git only (0188/B, 0188/E), GitHub issues (0188/C), a database (0188/D) and mixes, per concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing) with pros, cons, build size, fragility and running cost, and how each keeps requests per person. Laid out for the user's decision: a leaning, if any, is labelled as a leaning, not a decision
+- [x] For teams (each person with their own T3 and board, on one repository), one side-by-side comparison of git only (0188/B, 0188/E), GitHub issues (0188/C), a database (0188/D) and mixes, per concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing) with pros, cons, build size, fragility and running cost, and how each keeps requests per person. Laid out for the user's decision: a leaning, if any, is labelled as a leaning, not a decision
   Proof: a comparison table in report.md, each cell tracing to the B, C, D or E report.
 
 ## Autonomy
