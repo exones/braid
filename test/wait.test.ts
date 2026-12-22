@@ -346,6 +346,18 @@ test("a cancelled run whose newer commit is long past the start limit fails at o
   assert.equal(f.code, 3, "a push of a minute ago may still start its run");
 });
 
+test("green on a branch with an open PR names the PR and braid pr wait --head, since the answer may not be about its head (6qg2)", async () => {
+  const w = world();
+  w.answers.set(w.code, [NAMES.map((n) => done(n, "success"))]);
+  const prHead = "f".repeat(40);
+  const gh = (r: string, args: readonly string[]) => (args[0] === "pr" ? { status: 0, stdout: JSON.stringify([{ number: 9, headRefOid: prHead }]), stderr: "" } : w.opts.gh(r, args));
+  const r = await waitCommand(w.root, ["1"], { ...w.opts, gh });
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, new RegExp(`^green at [0-9a-f]{7} on braid/0001-alpha[^\\n]*\\nnote: braid/0001-alpha has an open PR #9 at fffffff.*braid pr wait 9 --head ${prHead}\\n$`));
+  const plain = await waitCommand(w.root, ["1"], w.opts);
+  assert.doesNotMatch(plain.stdout, /note:/, "no open PR, no note");
+});
+
 test("a failed read of the newer commit never lets the older commit's cancelled run fail the wait", async () => {
   const w = world(true);
   w.answers.set(w.code, [NAMES.map(cancelled)]);
