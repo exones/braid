@@ -1,0 +1,306 @@
+// Run artifacts and NuGet caches (0088/H). Agents keep screenshots, logs and scratch under `~/.braid/artifacts/<repo>/<braid number>…`, and .NET
+// gates keep package caches under `~/.braid/nuget`; nothing removed them (46 GB and 7.5 GB on 2026-12-22). Their sizes are read here for
+// `braid doctor` and the board, and the whole-project `braid clean` prunes a finished braid's artifacts: an entry whose name starts with the
+// number of a braid that reads Done or Dropped, whose folder's last commit is older than `ARTIFACT_KEEP_DAYS` (that commit is at or after the
+// status change, so the age is never overstated), keeping every file a text file under `braids/` cites. NuGet caches are only measured.
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, type Dirent } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { finished } from "./brief.js";
+import { gitSync } from "./gitio.js";
+import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, type SizeAsk, type Sized } from "./sizes.js";
+import type { Braid } from "./store.js";
+
+/** A finished braid's artifacts stay this many days after the last commit to its folder. */
+export const ARTIFACT_KEEP_DAYS = 14;
+
+export const artifactsDir = (home: string): string => join(home, "artifacts");
+export const nugetDir = (home: string): string => join(home, "nuget");
+
+const list = (dir: string): Dirent[] => {
+  try {
+    return readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+};
+
+/** The entries of `~/.braid/artifacts/<repo>/`: an item's folder, or a file. */
+export const projectUnits = (home: string, repo: string): string[] => list(join(artifactsDir(home), repo)).map((e) => join(e.parentPath, e.name));
+
+/** Every entry measured for the machine's total: the children of each top-level folder, and each top-level file. */
+export function machineUnits(home: string): string[] {
+  const out: string[] = [];
+  for (const e of list(artifactsDir(home))) {
+    const p = join(e.parentPath, e.name);
+    if (e.isDirectory()) {
+      out.push(...list(p).map((c) => join(c.parentPath, c.name)));
+    } else {
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+export const nugetUnits = (home: string): string[] => list(nugetDir(home)).map((e) => join(e.parentPath, e.name));
+
+/** What to measure for a project's storage lines, most wanted first: its leftover folders, its artifacts, the NuGet caches, the other artifacts. */
+export function storageAsks(home: string, repo: string, leftovers: readonly string[]): SizeAsk[] {
+  const own = projectUnits(home, repo);
+  const mine = new Set(own);
+  return [
+    ...leftovers.map((path) => ({ path, maxAgeMs: CHECKOUT_AGE_MS })),
+    ...own.map((path) => ({ path, maxAgeMs: STORE_AGE_MS })),
+    ...nugetUnits(home).map((path) => ({ path, maxAgeMs: STORE_AGE_MS })),
+    ...machineUnits(home).filter((p) => !mine.has(p)).map((path) => ({ path, maxAgeMs: STORE_AGE_MS })),
+  ];
+}
+
+/** A size known in part: the bytes measured, and how many entries are not measured yet. */
+export interface Measured {
+  readonly bytes: number;
+  readonly unmeasured: number;
+}
+
+export interface Storage {
+  /** `~/.braid/artifacts/<repo>`. */
+  readonly project: Measured;
+  /** Its largest entries, biggest first (at most 3). */
+  readonly largest: readonly { readonly name: string; readonly bytes: number }[];
+  /** All of `~/.braid/artifacts`. */
+  readonly machine: Measured;
+  /** `~/.braid/nuget`. */
+  readonly nuget: Measured;
+}
+
+export function storageOf(home: string, repo: string, sizes: ReadonlyMap<string, Sized>): Storage {
+  const own = projectUnits(home, repo);
+  const largest = own
+    .flatMap((p) => {
+      const s = sizes.get(p);
+      return s === undefined ? [] : [{ name: p.split(/[\\/]/).at(-1) ?? p, bytes: s.bytes }];
+    })
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, 3);
+  return { project: total(own, sizes), largest, machine: total(machineUnits(home), sizes), nuget: total(nugetUnits(home), sizes) };
+}
+
+/** The braid number an entry's name starts with (`0083`, `0083-notes.txt`, `0010-A`); null for any other name. */
+export const numberOf = (name: string): string | null => /^(\d{4})(?!\d)/.exec(name)?.[1] ?? null;
+
+/** The paths under `artifacts/<repo>/` that text files under `braids/` name, with forward slashes; a cited folder keeps all it holds. */
+export function citedPaths(root: string, repo: string): string[] {
+  const esc = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|]+)`, process.platform === "win32" ? "gi" : "g");
+  const out = new Set<string>();
+  const stack = [join(root, "braids")];
+  while (stack.length > 0) {
+    for (const e of list(stack.pop() as string)) {
+      const p = join(e.parentPath, e.name);
+      if (e.isDirectory()) {
+        if (e.name !== "temp" && e.name !== "node_modules") {
+          stack.push(p);
+        }
+        continue;
+      }
+      let text: string;
+      try {
+        if (statSync(p).size > 4 * 1024 * 1024) {
+          continue;
+        }
+        text = readFileSync(p, "utf8").replace(/\\/g, "/");
+      } catch {
+        continue;
+      }
+      for (const m of text.matchAll(pattern)) {
+        const cited = (m[1] ?? "").replace(/[.,;:!?]+$/, "").replace(/\/+$/, "");
+        if (cited !== "") {
+          out.add(process.platform === "win32" ? cited.toLowerCase() : cited);
+        }
+      }
+    }
+  }
+  return [...out];
+}
+
+/** Whether `rel` (an entry's path under `artifacts/<repo>/`, forward slashes) is cited or lies in a cited folder. */
+export function isCited(rel: string, cited: readonly string[]): boolean {
+  const r = process.platform === "win32" ? rel.toLowerCase() : rel;
+  return cited.some((c) => r === c || r.startsWith(`${c}/`));
+}
+
+/** The files under `path` (itself, for a file), with forward-slash paths relative to `base`. */
+function filesUnder(base: string, path: string): string[] {
+  const rel = (p: string) => relative(base, p).split(sep).join("/");
+  let st;
+  try {
+    st = statSync(path);
+  } catch {
+    return [];
+  }
+  if (!st.isDirectory()) {
+    return [rel(path)];
+  }
+  const out: string[] = [];
+  const stack = [path];
+  while (stack.length > 0) {
+    for (const e of list(stack.pop() as string)) {
+      const p = join(e.parentPath, e.name);
+      if (e.isDirectory()) {
+        stack.push(p);
+      } else {
+        out.push(rel(p));
+      }
+    }
+  }
+  return out;
+}
+
+/** The commit time (ms) of the last commit to the braid's folder; null when git can't say (then the entry stays). */
+export type FolderAge = (root: string, folder: string) => number | null;
+
+export const lastCommitTo: FolderAge = (root, folder) => {
+  const r = gitSync(root, ["log", "-1", "--format=%ct", "--", folder]);
+  const s = Number(r.stdout.trim());
+  return r.status === 0 && r.stdout.trim() !== "" && Number.isFinite(s) ? s * 1000 : null;
+};
+
+export interface PruneResult {
+  readonly lines: string[];
+  readonly removed: number;
+  readonly kept: number;
+  /** The bytes freed (or that would be), as far as measured. */
+  readonly bytes: number;
+}
+
+export interface PruneOptions {
+  readonly home: string;
+  readonly repo: string;
+  readonly braids: readonly Braid[];
+  readonly yes: boolean;
+  readonly now: number;
+  readonly sizes: ReadonlyMap<string, Sized>;
+  readonly keepDays?: number;
+  readonly age?: FolderAge;
+}
+
+/**
+ * Prunes `~/.braid/artifacts/<repo>/`: each entry of a finished braid past its days goes, but for the files a text under `braids/` cites, which
+ * stay with their folders. An entry of a braid this project doesn't have, of a braid still going, of one finished lately, or whose age git can't
+ * tell, stays without a line. A dry run unless `yes`.
+ */
+export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
+  const base = join(artifactsDir(o.home), o.repo);
+  const lines: string[] = [];
+  let removed = 0;
+  let kept = 0;
+  let bytes = 0;
+  if (!existsSync(base)) {
+    return { lines, removed, kept, bytes };
+  }
+  const days = o.keepDays ?? ARTIFACT_KEEP_DAYS;
+  const age = o.age ?? lastCommitTo;
+  const byNumber = new Map(o.braids.map((b) => [b.number, b]));
+  let cited: string[] | undefined;
+  const ages = new Map<string, number | null>();
+  for (const unit of projectUnits(o.home, o.repo)) {
+    const name = unit.split(/[\\/]/).at(-1) ?? unit;
+    const n = numberOf(name);
+    const braid = n === null ? undefined : byNumber.get(n);
+    if (braid === undefined || !finished(braid.brief.status)) {
+      continue;
+    }
+    if (!ages.has(braid.number)) {
+      ages.set(braid.number, age(root, braid.folder));
+    }
+    const last = ages.get(braid.number) ?? null;
+    if (last === null || o.now - last < days * 86_400_000) {
+      continue;
+    }
+    cited ??= citedPaths(root, o.repo);
+    const files = filesUnder(base, unit);
+    const keep = files.filter((f) => isCited(f, cited as string[]));
+    const size = o.sizes.get(unit)?.bytes;
+    const what = `artifacts ${unit} (${braid.number} ${braid.brief.status}, last changed ${Math.floor((o.now - last) / 86_400_000)} days ago${keep.length === 0 && size !== undefined ? `, ${humanBytes(size)}` : ""})`;
+    if (keep.length === files.length && files.length > 0) {
+      lines.push(`keep ${what}: every file in it is cited under braids/`);
+      kept += 1;
+      continue;
+    }
+    if (!o.yes) {
+      lines.push(`would remove ${what}${keep.length === 0 ? "" : `; keeps ${keep.length} cited file${keep.length === 1 ? "" : "s"}`}`);
+      removed += 1;
+      bytes += keep.length === 0 ? (size ?? 0) : 0;
+      continue;
+    }
+    const why = keep.length === 0 ? removeAll(unit) : removeExcept(base, unit, files, keep);
+    if (why === null) {
+      lines.push(`removed ${what}${keep.length === 0 ? "" : `; kept ${keep.length} cited file${keep.length === 1 ? "" : "s"}`}`);
+      removed += 1;
+      bytes += keep.length === 0 ? (size ?? 0) : 0;
+    } else {
+      lines.push(`keep ${what}: ${why}`);
+      kept += 1;
+    }
+  }
+  return { lines, removed, kept, bytes };
+}
+
+function removeAll(path: string): string | null {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 500 });
+  } catch (error) {
+    return `can't remove it (${error instanceof Error ? error.message.split(/\r?\n/)[0] : String(error)})`;
+  }
+  return existsSync(path) ? "can't remove it (still there)" : null;
+}
+
+/** Removes the files of `unit` that aren't kept, then its folders left empty; null when that went, else why not. */
+function removeExcept(base: string, unit: string, files: readonly string[], keep: readonly string[]): string | null {
+  const kept = new Set(keep);
+  let failed = 0;
+  for (const f of files) {
+    if (kept.has(f)) {
+      continue;
+    }
+    try {
+      rmSync(join(base, ...f.split("/")), { force: true, maxRetries: 2, retryDelay: 500 });
+    } catch {
+      failed += 1;
+    }
+  }
+  pruneEmpty(unit);
+  return failed === 0 ? null : `${failed} file${failed === 1 ? "" : "s"} couldn't be removed`;
+}
+
+/** Removes the empty folders under `dir`, deepest first (`dir` itself stays: it holds the kept files). */
+function pruneEmpty(dir: string): boolean {
+  let empty = true;
+  for (const e of list(dir)) {
+    const p = join(e.parentPath, e.name);
+    if (e.isDirectory() && pruneEmpty(p)) {
+      try {
+        rmSync(p, { recursive: true });
+      } catch {
+        empty = false;
+      }
+    } else {
+      empty = false;
+    }
+  }
+  return empty;
+}
+
+/** As `human` in cleanup-request, kept here so this module needs no record code. */
+export function humanBytes(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let v = bytes;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${i === 0 || v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}
+
+/** `12 GB`, or `at least 12 GB (3 not measured yet)`. */
+export const partialText = (p: Measured): string => (p.unmeasured === 0 ? humanBytes(p.bytes) : `at least ${humanBytes(p.bytes)} (${p.unmeasured} not measured yet)`);

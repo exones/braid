@@ -35,6 +35,26 @@ Nothing told anyone that checkouts were piling up until drive C: had 0.4 GB free
 
 - Removing checkouts (0088/G); pruning NuGet caches; a size cap per item. Other doctor checks from P18 (path rules, `cleanup:` field).
 
+## Plan
+
+- **What clean kept** (`src/commands/clean.ts`): every worktree clean marks kept, and every orphan it keeps, now carries its reason and item. A whole-project run with `--yes` (the user's, and the board's hourly sweep) writes them to `.braid/leftovers.json` in the main checkout, with the worktree folders it looked in and the sizes below. A dry run writes no record: it hands the same report to its caller (`braid doctor --clean`).
+- **Sizes** (new `src/braids/sizes.ts`): the size walk is cached in `~/.braid/sizes.json` (taken from leftover 2026-12-22-9zyf). Each entry is a folder, its bytes and when they were measured. A run measures the stalest entries first, until its time budget runs out: a folder walk already started finishes, and the rest keep their older size or show as not measured yet. Measured on this machine: a walk of `~/.braid/artifacts` (340,928 files, 34 GB) took 556 s cold, so no run measures everything at once. Checkouts are re-measured after 6 hours; artifact and NuGet entries after 24. Units: each leftover folder, each entry of `~/.braid/artifacts/<repo>/` (an item's folder or file), each other top-level entry of `~/.braid/artifacts` and its children, and each entry of `~/.braid/nuget`. Only the CLI hands clean `~/.braid` (as only `runBoard` adds the notifier), so in-process tests never walk or write the real one.
+- **Free space** (new `src/braids/disk.ts`): `fs.promises.statfs` per folder (the main checkout, the braid worktree folder, the folders T3 makes checkouts in), grouped by drive (`stat().dev`), with a time limit. The threshold is the larger of 10 GB and 5 % of the drive. BRAID.md `disk-low:` (`20 GB` or `8%`) replaces it.
+- **`braid doctor [--json] [--clean]`** (new `src/commands/doctor.ts`): read-only. For this project, or each project in `~/.braid/projects.json` when the folder is listed, it shows:
+  - the leftovers from the last `.braid/leftovers.json` (with its age), or, with `--clean`, from a dry run of the whole-project `braid clean` made now: path, item, why kept and size, and their total;
+  - free space per drive, and a warning line below the threshold that names `braid clean --yes`;
+  - `~/.braid/artifacts` per project with its largest items, and its machine total;
+  - `~/.braid/nuget`'s total, shown and never pruned.
+- **The board** (new `src/board/disk.ts`, fed into `warnings` in `repoSources`): the board's read takes the last result at once and never waits. A refresh runs in the background at most once every 5 minutes: it reads `.braid/leftovers.json` and statfs, without walking a folder, and gives up after 20 s. It adds two amber notes: the leftover line (count, size, artifacts and NuGet totals, pointing at `braid doctor`) when there are leftovers, and the low-disk warning naming the drive, its free space and `braid clean --yes`.
+- **Artifact prune** (new `src/braids/artifacts.ts`, a step of the whole-project clean): entries of `~/.braid/artifacts/<repo>/` whose name starts with a braid number. Such an entry goes when:
+  - the braid reads Done or Dropped;
+  - the last commit to its folder is more than 14 days old (`git log -1 -- braids/<folder>`; that commit is at or after the status change, so the age is never overstated);
+  - none of its files is cited by a text file in the braid's folder (briefs, reports, logs, sources of the braid and its strands, as `artifacts/<repo>/<path>`; a cited folder keeps all of its contents).
+
+  Cited files stay and the rest of the entry goes. Lines read `would remove artifacts …` and `kept … (cited)`, with a count line `artifacts: <n> removed (<size>), <m> kept`. It is a dry run without `--yes`.
+- Tests: `test/doctor.test.ts` (scratch repos, a faked free-space reading above and below the threshold, `--json`), `test/board-disk.test.ts` (the warnings with a fake reading; a reading that never ends: the board still answers at once), `test/artifacts-prune.test.ts` (a cited file kept, an open or recent braid kept, each guard removed fails its test), and the leftover record in a clean test.
+- Docs: `docs/cli.md` (doctor, clean's artifact step), `docs/board.md` (a "Disk and leftovers" section), `docs/roadmap.md` (P18: doctor's disk check built), `docs/braids-format.md` (the `disk-low:` key, `.braid/leftovers.json`), `src/cli.ts` help.
+
 ## Completion
 
 - [ ] `braid doctor` lists leftover checkouts with sizes and the free space, and warns below the threshold

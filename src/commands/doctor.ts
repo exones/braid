@@ -1,0 +1,178 @@
+// `braid doctor [--json] [--clean] [--all]` (0088/H, roadmap P18): what braid has left on this machine and whether the disk can take more.
+// Read-only: it removes nothing and names the command that would. Per project: the folders the last whole-project `braid clean --yes` kept
+// (`.braid/leftovers.json`; with `--clean`, a dry run of it made now), with why, item and size; the free space of each drive holding the main
+// checkout or a worktree folder, with a warning below the threshold (BRAID.md `disk-low:`, else the larger of 10 GB and 5 %); the size of the
+// project's `~/.braid/artifacts/<repo>` with its largest items, of all of `~/.braid/artifacts`, and of `~/.braid/nuget` (shown, never pruned).
+// Sizes come from the cache in `~/.braid/sizes.json`, the stalest measured within a budget.
+import { basename, dirname } from "node:path";
+import { partialText, storageAsks, storageOf, humanBytes, type Storage } from "../braids/artifacts.js";
+import { isLow, limitOf, lowDiskLine, readDrives, readThreshold, statfsReader, type DriveRead, type FreeReader } from "../braids/disk.js";
+import { gitSync } from "../braids/gitio.js";
+import { readLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
+import { mainCheckoutOf, repoNameOf } from "../braids/repo.js";
+import { measure } from "../braids/sizes.js";
+import { agentsDir } from "../braids/worktree-folders.js";
+import { braidHome } from "../notify/config.js";
+import { readProjects, samePath } from "../projects/list.js";
+import { UsageError } from "./usage-error.js";
+
+/** How long doctor may spend starting size walks; the rest show as not measured yet. */
+export const DOCTOR_SIZE_BUDGET_MS = 30_000;
+
+export interface DoctorDeps {
+  readonly home?: string;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly free?: FreeReader;
+  readonly now?: () => Date;
+  /** The dry run `--clean` makes; `braid clean`'s own unless given (tests). */
+  readonly clean?: (root: string, home: string) => Promise<CleanReport | null>;
+  readonly progress?: (line: string) => void;
+}
+
+interface DriveOut {
+  readonly name: string;
+  readonly free?: number;
+  readonly size?: number;
+  readonly limit?: number;
+  readonly low?: boolean;
+  readonly failed?: string;
+}
+
+interface ProjectOut {
+  readonly name: string;
+  readonly root: string;
+  /** Where the leftovers come from: the record of the last `--yes` run, a dry run made now, or none. */
+  readonly source: "record" | "dry run" | null;
+  readonly at: string | null;
+  readonly leftovers: readonly Leftover[];
+  readonly total: { readonly bytes: number; readonly unmeasured: number };
+  readonly drives: readonly DriveOut[];
+  readonly storage: Storage;
+  readonly warnings: readonly string[];
+}
+
+const USAGE = "usage: braid doctor [--json] [--clean] [--all]  (read-only; --clean makes a dry run of braid clean first, which takes minutes; --all: every project in ~/.braid/projects.json)";
+
+/** The projects to look at: the one holding `cwd`, or every listed one (`--all`, or outside any repository). */
+function projectsOf(cwd: string, all: boolean, home: string): { name: string; root: string }[] {
+  const main = mainCheckoutOf(cwd);
+  let listed: { name: string; path: string }[] = [];
+  try {
+    listed = readProjects(home);
+  } catch (error) {
+    if (all || main === null) {
+      throw new UsageError(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (!all && main !== null) {
+    return [{ name: listed.find((p) => samePath(p.path, main))?.name ?? basename(main), root: main }];
+  }
+  if (listed.length === 0) {
+    throw new UsageError("not in a repository, and ~/.braid/projects.json lists no project (braid projects add)");
+  }
+  return listed.map((p) => ({ name: p.name, root: p.path }));
+}
+
+/** The folders holding this project's worktrees: the parent folder of each worktree git lists. */
+function worktreeParents(root: string): string[] {
+  const r = gitSync(root, ["worktree", "list", "--porcelain"]);
+  if (r.status !== 0) {
+    return [];
+  }
+  return [...r.stdout.matchAll(/^worktree (.+)$/gm)].map((m) => dirname((m[1] ?? "").trim())).filter((p) => p !== "");
+}
+
+const ago = (from: string, now: Date): string => {
+  const min = Math.max(0, Math.round((now.getTime() - Date.parse(from)) / 60_000));
+  return min < 60 ? `${min} minute${min === 1 ? "" : "s"} ago` : min < 48 * 60 ? `${Math.round(min / 60)} hours ago` : `${Math.round(min / 1440)} days ago`;
+};
+
+async function oneProject(p: { name: string; root: string }, clean: boolean, home: string, deps: DoctorDeps): Promise<ProjectOut> {
+  let report: CleanReport | null = null;
+  let source: ProjectOut["source"] = null;
+  if (clean) {
+    deps.progress?.(`${p.name}: running braid clean as a dry run (minutes)`);
+    report = await (deps.clean ?? dryClean)(p.root, home);
+    source = report === null ? null : "dry run";
+  }
+  if (report === null) {
+    report = readLeftovers(p.root);
+    source = report === null ? null : "record";
+  }
+  const repo = repoNameOf(p.root) ?? basename(p.root);
+  const folders = report?.folders ?? [];
+  deps.progress?.(`${p.name}: measuring sizes (cached in ~/.braid/sizes.json)`);
+  const sizes = measure(storageAsks(home, repo, folders.filter((f) => f.bytes === undefined).map((f) => f.path)), { home, budgetMs: DOCTOR_SIZE_BUDGET_MS });
+  const leftovers = folders.map((f) => {
+    const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
+    return s === undefined ? f : { ...f, bytes: s.bytes };
+  });
+  const total = { bytes: leftovers.reduce((n, f) => n + (f.bytes ?? 0), 0), unmeasured: leftovers.filter((f) => f.bytes === undefined).length };
+  const { threshold, error } = readThreshold(p.root);
+  const reads = await readDrives([p.root, agentsDir(p.root, deps.env ?? process.env, home), ...(report?.homes ?? []), ...worktreeParents(p.root)], deps.free ?? statfsReader);
+  const warnings: string[] = error === undefined ? [] : [error];
+  const drives = reads.map((d: DriveRead): DriveOut => {
+    if ("failed" in d) {
+      warnings.push(`drive ${d.name} can't be read: ${d.failed}`);
+      return { name: d.name, failed: d.failed };
+    }
+    const low = isLow(d, threshold);
+    if (low) {
+      warnings.push(lowDiskLine(d, threshold));
+    }
+    return { name: d.name, free: d.free, size: d.size, limit: limitOf(threshold, d.size), low };
+  });
+  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, drives, storage: storageOf(home, repo, sizes), warnings };
+}
+
+/** A dry run of the whole-project `braid clean`: what it would keep. Null when it fails (said on progress). */
+async function dryClean(root: string, home: string): Promise<CleanReport | null> {
+  const { cleanCommand } = await import("./clean.js");
+  let got: CleanReport | null = null;
+  await cleanCommand(root, [], { home, report: (r) => (got = r) });
+  return got;
+}
+
+function text(projects: readonly ProjectOut[], now: Date): string {
+  const out: string[] = [];
+  for (const p of projects) {
+    out.push(`${p.name} (${p.root})`);
+    const from = p.source === "record" ? `as braid clean --yes left them ${ago(p.at ?? "", now)}` : p.source === "dry run" ? "from a dry run of braid clean just now" : "";
+    if (p.source === null) {
+      out.push("  leftovers: no braid clean --yes recorded yet: braid doctor --clean makes a dry run now (minutes), or the board's hourly sweep records one");
+    } else if (p.leftovers.length === 0) {
+      out.push(`  leftovers: none (${from})`);
+    } else {
+      out.push(`  leftovers: ${p.leftovers.length} folder${p.leftovers.length === 1 ? "" : "s"} kept, ${partialText(p.total)} (${from})`);
+      for (const f of [...p.leftovers].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1))) {
+        out.push(`    ${f.path}  ${f.item ?? (f.orphan ? "orphan" : "-")}  ${f.bytes === undefined ? "size not measured yet" : humanBytes(f.bytes)}  ${f.why}`);
+      }
+    }
+    for (const d of p.drives) {
+      out.push(d.failed !== undefined ? `  disk ${d.name}: can't be read (${d.failed})` : `  disk ${d.name}: ${humanBytes(d.free ?? 0)} free of ${humanBytes(d.size ?? 0)}${d.low === true ? `, LOW (below ${humanBytes(d.limit ?? 0)})` : ""}`);
+    }
+    const s = p.storage;
+    const largest = s.largest.length === 0 ? "" : ` (largest: ${s.largest.map((l) => `${l.name} ${humanBytes(l.bytes)}`).join(", ")})`;
+    out.push(`  artifacts: this project ${partialText(s.project)}${largest}; all of ~/.braid/artifacts ${partialText(s.machine)}`);
+    out.push(`  NuGet caches (~/.braid/nuget): ${partialText(s.nuget)}, shown only, never pruned`);
+    for (const w of p.warnings) {
+      out.push(`  warning: ${w}`);
+    }
+  }
+  out.push("Nothing was removed: braid clean shows what would go (a dry run), braid clean --yes removes it.");
+  return `${out.join("\n")}\n`;
+}
+
+export async function doctorCommand(cwd: string, args: readonly string[], deps: DoctorDeps = {}): Promise<string> {
+  const unknown = args.filter((a) => a !== "--json" && a !== "--clean" && a !== "--all");
+  if (unknown.length > 0) {
+    throw new UsageError(USAGE);
+  }
+  const home = deps.home ?? braidHome();
+  const now = (deps.now ?? (() => new Date()))();
+  const projects: ProjectOut[] = [];
+  for (const p of projectsOf(cwd, args.includes("--all"), home)) {
+    projects.push(await oneProject(p, args.includes("--clean"), home, deps));
+  }
+  return args.includes("--json") ? `${JSON.stringify({ at: now.toISOString(), projects }, null, 2)}\n` : text(projects, now);
+}

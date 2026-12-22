@@ -36,6 +36,9 @@ import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
 import { commonDir, orphanCandidates, orphanKept, orphanTooNew, originTrees, removeOrphan, type Home } from "../braids/leftovers.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
+import { humanBytes, pruneArtifacts, storageAsks, storageOf, type Storage } from "../braids/artifacts.js";
+import { writeLeftovers, type CleanReport, type Leftover } from "../braids/leftover-record.js";
+import { measure } from "../braids/sizes.js";
 
 /** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
 let progress: (line: string) => void = () => undefined;
@@ -201,14 +204,22 @@ interface Out {
   readonly said: Map<string, "removed" | "kept">;
   /** By normalised path: a kept worktree only the user can settle (work in it, or a folder git won't remove), the line that names it, and its item. */
   readonly needs: Map<string, { readonly path: string; readonly why: string; readonly line: number; readonly item: string | null; readonly size?: number }>;
+  /** By normalised path: each folder kept, with why and its item (0088/H: `.braid/leftovers.json`, `braid doctor`). */
+  readonly kept: Map<string, Leftover>;
   /** The orphan folders (0088/G) the run removed (or would) and kept: they are no worktrees, so they get their own count. */
   readonly orphans: { removed: number; kept: number };
   /** Whether a `t3-create-` lock on this folder may be lifted: T3 was read and no live thread owns the folder. Set once the live list is read; until then, no. */
   unlockable: (path: string) => boolean;
 }
 
-function mark(out: Out, path: string, what: "removed" | "kept"): void {
-  out.said.set(norm(path), what);
+function mark(out: Out, path: string, what: "removed" | "kept", why = "kept", item: string | null = null): void {
+  const k = norm(path);
+  out.said.set(k, what);
+  if (what === "kept") {
+    out.kept.set(k, { path, item, why, orphan: false });
+  } else {
+    out.kept.delete(k);
+  }
 }
 
 /** The worktree the line just pushed names stays because of `why`, which only the user can settle (0085/C). */
@@ -405,7 +416,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
       if (tree !== undefined) {
-        mark(out, tree.path, "kept");
+        mark(out, tree.path, "kept", skip);
         need(out, tree.path, fromGit ? skip : null, null);
       }
     } else if (!yes) {
@@ -418,7 +429,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
         const r = removeWorktree(root, tree.path, [], out.unlockable(tree.path));
         if (!r.removed) {
           lines.push(`skip ${what}: ${r.why}`);
-          mark(out, tree.path, "kept");
+          mark(out, tree.path, "kept", r.why);
           need(out, tree.path, r.why, null);
           continue;
         }
@@ -447,9 +458,9 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
 async function reviewThreads(root: string, yes: boolean, id: string, end: string, head: string | undefined, mergedAt: string | undefined, now: Date, t3Ok: boolean, run: T3Runner, listed: readonly Worktree[], held: Held, others: Others, out: Out, again?: T3Runner): Promise<void> {
   const lines = out.lines;
   /** Marks the worktree a line names, when it names one. */
-  const named = (folder: string | null | undefined, what: "removed" | "kept") => {
+  const named = (folder: string | null | undefined, what: "removed" | "kept", why?: string) => {
     if (folder != null && listed.some((t) => norm(t.path) === norm(folder))) {
-      mark(out, folder, what);
+      mark(out, folder, what, why, id);
     }
   };
   const records = loadReviews(root).filter((r) => r.id === id);
@@ -465,7 +476,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     }
     if (!t3Ok) {
       lines.push(`skip ${label}: T3 could not be read, so its checkout is kept`);
-      named(r.folder, "kept");
+      named(r.folder, "kept", "T3 could not be read, so a thread in it can't be ruled out");
       continue;
     }
     let where = await shown(run, root, r.thread);
@@ -541,13 +552,13 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     }
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
-      named(folder ?? kept?.folder, "kept");
+      named(folder ?? kept?.folder, "kept", folder === null ? kept?.why : skip);
       if (fromGit && folder !== null) {
         need(out, tree?.path ?? folder, skip, id);
       }
       continue;
     }
-    named(kept?.folder, "kept");
+    named(kept?.folder, "kept", kept?.why);
     const branchHeld = branch === null ? null : held(null, branch, r.thread);
     let note = branchHeld === null ? "" : `; kept branch ${branch}: ${branchHeld}`;
     if (!yes) {
@@ -559,7 +570,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
       const rm = removeWorktree(root, tree.path, safeHeads, out.unlockable(tree.path));
       if (!rm.removed) {
         lines.push(`skip ${what}: ${rm.why}`);
-        named(folder, "kept");
+        named(folder, "kept", rm.why);
         need(out, tree.path, rm.why, id);
         continue;
       }
@@ -656,7 +667,19 @@ function worldOf(first: Awaited<ReturnType<typeof read>>, number: string, braids
   return { ...first, braid, card };
 }
 
-export async function cleanCommand(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
+/**
+ * What the whole-project run takes beyond the readers (0088/H): `home` is `~/.braid`, handed in only by the CLI (as only `runBoard` adds the
+ * notifier), so a run without it measures no size and prunes no artifact; `report` gets what the run kept, a dry run's too.
+ */
+export interface CleanExtras {
+  readonly home?: string;
+  readonly report?: (r: CleanReport) => void;
+}
+
+/** How long a run may spend starting size walks: the board's sweep (`--yes`) more, a dry run less. A walk started finishes. */
+export const SIZE_BUDGET_MS = { yes: 120_000, dry: 30_000 } as const;
+
+export async function cleanCommand(root: string, args: readonly string[], src: Sources & CleanExtras & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void; readonly pool?: number; /** The pool's worker module; a test hands in one that fails. */ readonly poolWorker?: URL; /** The command line sets it: a worker thread says "still reading" while the main thread is blocked in git calls. */ readonly beatThread?: boolean } = {}, env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): Promise<string> {
   const yes = args.includes("--yes");
   normMemo = yes ? null : new Map();
   showMemo = yes ? null : new Map();
@@ -723,7 +746,7 @@ export async function cleanCommand(root: string, args: readonly string[], src: S
   }
 }
 
-async function cleanRun(root: string, args: readonly string[], src: Sources & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date, planOnly: boolean, seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {}): Promise<string> {
+async function cleanRun(root: string, args: readonly string[], src: Sources & CleanExtras & { readonly live?: LiveCheckouts; readonly progress?: (line: string) => void }, env: NodeJS.ProcessEnv, now: () => Date, planOnly: boolean, seed: { first?: Awaited<ReturnType<typeof read>> | undefined } = {}): Promise<string> {
   const yes = args.includes("--yes");
   const sizes = args.includes("--sizes");
   const ids = args.filter((a) => a !== "--yes" && a !== "--sizes");
@@ -757,7 +780,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   progress("listing the worktrees");
   const listed = worktrees(root);
   const here = norm(root);
-  const out: Out = { lines: [], said: new Map(), needs: new Map(), orphans: { removed: 0, kept: 0 }, unlockable: () => false };
+  const out: Out = { lines: [], said: new Map(), needs: new Map(), kept: new Map(), orphans: { removed: 0, kept: 0 }, unlockable: () => false };
   const lines = out.lines;
   for (const e of unreadable) {
     lines.push(`skip ${e.file.replace(/\/brief\.md$/, "")}: can't read ${e.file}: ${e.message}; its worktrees and branches are kept`);
@@ -862,7 +885,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
             need(out, rev.path, r.why, item.id);
           }
         }
-        mark(out, rev.path, (lines.at(-1) ?? "").startsWith("skip") ? "kept" : "removed");
+        const revLine = lines.at(-1) ?? "";
+        mark(out, rev.path, revLine.startsWith("skip") ? "kept" : "removed", revLine.startsWith(`skip ${what}: `) ? revLine.slice(`skip ${what}: `.length) : undefined, item.id);
       }
       // A strand merges into its braid branch (and with it into main); a braid or story into main.
       const bases = item.letter === null || braidBranch === undefined ? [main] : [local(braidBranch), main];
@@ -906,7 +930,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
         if (skip !== null) {
           lines.push(`skip ${what}: ${skip}`);
           if (tree !== undefined) {
-            mark(out, tree.path, "kept");
+            mark(out, tree.path, "kept", skip, item.id);
             need(out, tree.path, fromGit ? skip : null, item.id);
           }
           continue;
@@ -922,7 +946,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
           const r = removeWorktree(root, tree.path, [], out.unlockable(tree.path));
           if (!r.removed) {
             lines.push(`skip ${what}: ${r.why}`);
-            mark(out, tree.path, "kept");
+            mark(out, tree.path, "kept", r.why, item.id);
             need(out, tree.path, r.why, item.id);
             continue;
           }
@@ -957,6 +981,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
       await orphans(root, yes, c, out);
     }
   }
+  const extra = only === null && !planOnly ? finish(root, yes, out, live, src, [...homes], now()) : "";
   const asked = only === null && !planOnly ? ask(root, out, live, yes, now(), sizes, age) : "";
   const removed = [...out.said.values()].filter((v) => v === "removed").length;
   const kept = out.said.size - removed;
@@ -964,7 +989,45 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   const o = out.orphans;
   const orphanCount = o.removed + o.kept === 0 ? "" : `orphan folders: ${o.removed} ${yes ? "removed" : "would be removed"}, ${o.kept} kept\n`;
   const head = lines.length === 0 ? "nothing to clean\n" : `${lines.join("\n")}\n`;
-  return `${head}${count}${orphanCount}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
+  return `${head}${count}${orphanCount}${extra}${asked}${yes || lines.length === 0 ? "" : "dry run: run again with --yes to do it\n"}${notes}`;
+}
+
+/**
+ * The end of a whole-project run (0088/H): with `~/.braid`, the kept folders', artifacts' and NuGet caches' sizes (cached, within a budget) and
+ * the artifact prune, whose lines join the run's; then the report of what was kept, to the caller and, with `--yes`, to `.braid/leftovers.json`.
+ * Returns the count lines.
+ */
+function finish(root: string, yes: boolean, out: Out, braids: readonly Braid[], src: CleanExtras, homes: readonly string[], at: Date): string {
+  let folders: Leftover[] = [...out.kept.values()];
+  let storage: Storage | undefined;
+  let artifacts: CleanReport["artifacts"];
+  let lines = "";
+  if (src.home !== undefined) {
+    const repo = repoName(root);
+    progress("measuring sizes (leftover folders, artifacts, NuGet caches)");
+    const sizes = measure(storageAsks(src.home, repo, folders.filter((f) => f.bytes === undefined).map((f) => f.path)), { home: src.home, budgetMs: yes ? SIZE_BUDGET_MS.yes : SIZE_BUDGET_MS.dry });
+    folders = folders.map((f) => {
+      const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
+      return s === undefined ? f : { ...f, bytes: s.bytes };
+    });
+    const pruned = pruneArtifacts(root, { home: src.home, repo, braids, yes, now: at.getTime(), sizes });
+    out.lines.push(...pruned.lines);
+    artifacts = { removed: pruned.removed, kept: pruned.kept, bytes: pruned.bytes };
+    storage = storageOf(src.home, repo, sizes);
+    if (pruned.removed + pruned.kept > 0) {
+      lines = `artifacts: ${pruned.removed} ${yes ? "removed" : "would be removed"}${pruned.bytes > 0 ? ` (${humanBytes(pruned.bytes)})` : ""}, ${pruned.kept} kept\n`;
+    }
+  }
+  const report: CleanReport = { at: at.toISOString(), folders, homes, ...(storage === undefined ? {} : { storage }), ...(artifacts === undefined ? {} : { artifacts }) };
+  src.report?.(report);
+  if (yes) {
+    try {
+      writeLeftovers(root, report);
+    } catch (error) {
+      lines += `note: .braid/leftovers.json can't be written (${error instanceof Error ? error.message : String(error)}); braid doctor and the board show the last one\n`;
+    }
+  }
+  return lines;
 }
 
 /**
@@ -1096,7 +1159,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       mark(out, t.path, "removed");
     } else {
       out.lines.push(`keep ${what}: ${why}`);
-      mark(out, t.path, "kept");
+      mark(out, t.path, "kept", why);
       need(out, t.path, asks ? why : null, null);
     }
   }
@@ -1149,6 +1212,7 @@ async function orphans(root: string, yes: boolean, c: RestContext, out: Out): Pr
       const size = asks ? folderSize(o.path) : undefined;
       out.lines.push(`keep ${what}${size === undefined ? "" : ` (${human(size)})`}: ${why}`);
       out.orphans.kept += 1;
+      out.kept.set(norm(o.path), { path: o.path, item: null, why, orphan: true, ...(size === undefined ? {} : { bytes: size }) });
       need(out, o.path, asks ? why : null, null, size);
     }
   }
