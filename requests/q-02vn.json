@@ -1,0 +1,26 @@
+{
+  "code": "q-02vn",
+  "item": "0135",
+  "kind": "plan",
+  "text": "Approve 0135's whole plan (5 strands, about 2,800 lines) before 0135/A starts?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). The user answered Q1-Q5 (muddy-cloud-11oy A) but wants to see the whole plan before anything is built. Plan: A engine in shadow (L, ~1,050 lines), B pace on the board with mockups first (M, ~600), C the gate that queues launches (L, ~900), D the PM and skills use room instead of a fixed limit (L, ~250, skill change), E docs (S). Shadow first: nothing waits until the user runs braid pace on. The full outline is in the PM's chat. Unblocks: 0135/A.",
+  "options": [
+    "Approve the whole plan",
+    "Change something",
+    "Smaller first step"
+  ],
+  "words": "salty rabbit",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T15:46:04.983Z",
+      "by": "pm",
+      "beforeStart": true
+    }
+  ]
+}
