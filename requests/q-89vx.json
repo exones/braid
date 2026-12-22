@@ -1,0 +1,24 @@
+{
+  "code": "q-89vx",
+  "item": "0190",
+  "kind": "decision",
+  "text": "0190/H (Scratch runs never touch the real T3 or its sign-in): approve a switch that keeps test runs away from your T3 sign-in?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers), strand 0190/H.\nThe problem: braid can sign in to T3 and keeps that sign-in in the operating system's secret store. There is one entry for the whole user account, so a test run or a trial board uses the same entry as the real one. From the code, signing out in a trial setup would delete the real sign-in (read, not run).\nWhat it adds: one documented setting that gives a trial setup its own entry, or turns T3 off for it. Without the setting nothing changes. The sign-in itself still lives only in the secret store; the setting never carries it.\nHow it is proven: tests with a stand-in secret store and a stand-in T3 only; the real entry is never touched.\nWhy you are asked: anything about where a secret is looked up is always your decision under the autonomy setting (steady).\nWhat the answer unblocks: this strand, which starts after the early PR of 0097 (The board never waits on git or t3). The other strands of the sweep don't wait for it.\nThe PM recommends yes.",
+  "options": [
+    "Yes, build the switch",
+    "No, leave it out of the sweep"
+  ],
+  "words": "sticky kettle",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T20:31:30.189Z",
+      "by": "pm"
+    }
+  ]
+}
