@@ -1,0 +1,26 @@
+{
+  "code": "q-0sbb",
+  "item": "0193/B",
+  "kind": "decision",
+  "text": "May 0193/B (braid merges the way the repository allows) use a throwaway private GitHub repository?",
+  "context": "Project braid, programme autonomous-dev-machine. Braid 0193 teaches braid to merge in repositories that allow only squash merges. Every repository on the user's account allows all merge ways, so nothing there can show that today's merge fails and the new one works.\n\nAsked: may the worker of 0193/B create one private repository on the user's GitHub account, set to squash merges only, with invented content, and merge a few test PRs in it with braid? braid's own repository and its settings are not touched. The sign-in on this machine can't delete repositories, so the user deletes it afterwards (one click in its settings).\n\nWith No, the behaviour is tested only against a simulated GitHub, and the proof box \"merges in a squash-only repository\" stays open with that reason. This blocks only 0193/B, which starts after two other braids are in main, so there is no hurry.",
+  "options": [
+    "Yes, one private repository",
+    "No, tests only"
+  ],
+  "words": "thirsty ladder",
+  "key": "outward",
+  "by": "coordinator",
+  "thread": "mcp:c2a05f55-c4f3-44e6-9f2b-eb6237a0e5af",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:28:05.232Z",
+      "by": "coordinator"
+    }
+  ]
+}
