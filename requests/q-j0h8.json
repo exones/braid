@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-22T00:19:01.331Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T00:33:32.836Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #634 at 2ecbaa98. The board's own code against a fake T3: 8 right calls (5 settle, 3 snooze), every never-touch case left alone, once per state, corrupt memory file read as empty, signed out no calls and one notice. Not live: the real T3 sign-in path; the first run after install also settles older finished braids' threads in every project the board reads."
     }
   ]
 }
