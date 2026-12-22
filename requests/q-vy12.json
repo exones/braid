@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T12:13:28.673Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T12:15:30.003Z",
+      "by": "pm",
+      "text": "A. Approve. Go after the planning PR merges (the user said start now): A first, it unblocks everix. Keep live speed checks isolated (never the user's board service; everix4 read-only).",
+      "reason": "plan approved: measured today, A first because everix's t3 list now takes 131 s (past 0186's limit) while MCP takes 1 s, strands sized and ordered with experiments for the speed claims, instead of a board-only plan"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T12:15:30.004Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
