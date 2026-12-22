@@ -1,0 +1,11 @@
+{
+  "id": "0088/C",
+  "events": [
+    {
+      "kind": "dropped",
+      "at": "2026-12-22T11:41:14.157Z",
+      "why": "Replaced by 0184 (The board tidies T3 threads by itself), merged 2026-12-22 as 4c2536a: the board settles a Done or Dropped braid's threads and snoozes the coordinators of Planned, Queued and Held braids. Decided by the PM as the user's proxy.",
+      "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb"
+    }
+  ]
+}
