@@ -36,6 +36,12 @@ Expected size: about 250 lines in 5 files.
 
 - The board's action endpoints themselves (0097/E); git calls outside the request commands.
 
+## Plan
+
+1. Measure main per command (`run/measure.ps1`: fresh clone per case, local bare remote, `GIT_TRACE2_EVENT` file counts), then read each command's argv list.
+2. Cut what the write doesn't need: maintenance (gitio's `-c` list), the braid lookup on the branches when the checkout has the item, the second fetch of `answer`/`withdraw`/`eta` for a full handle, reads after the write.
+3. Pin with a `spyOnGit` test, run the chosen gate, measure main and the branch three times each.
+
 ## Completion
 
 - [ ] `braid ask` starts at most 18 git processes (36 today); `answer`, `withdraw` and `handover` at most half of what they start on main
