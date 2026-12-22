@@ -28,6 +28,12 @@ Expected size: about 900 lines in 10 files.
 - The one ranked list of programmes across all projects, set by the user on the board as 0135/B's approved mockups show (and with `braid pace rank <project>/<slug> …`), a new programme at the bottom; stored where 0135/F's findings and the re-plan put it; `braid pace` lists the queue with each item's place and wait.
 - The board's card and panel: "queued · pace · Nth in line · waiting …" as 0135/B's mockups; a queued braid isn't stalled or nudged.
 - The decision log: queued, reserved, woken, granted, expired, skipped-held rows.
+- From the spike (the braid's S7, S8; 0135/F cases 3, 7, 8, 9, 10, 14):
+  - The launch's checks: limits (exit 3), then holds and 0171's line refusal, then the pace (exit 4).
+  - A queue entry follows its braid's fresh session after a hand-off. A wake T3 refuses drops the entry and tells the coordinator or the PM. An item whose reservation expired twice goes behind the next one, keeping its wait.
+  - Time under a provider-limit pause doesn't count toward `max-wait`. `served-by-age` is logged. An item waiting twice `max-wait`, and finishing work waiting on one provider longer than `max-wait` (Q2), shows in Needs You.
+  - The order (Q3): finishing first everywhere, then the programme's rank, then continuing before starting inside a programme, then the braid's place in its programme and the strand's order.
+  - The rank (Q5): a `rank:` number in each programme's plan file on `pm/<slug>`, written by the board's ranking control through the plan's existing writer; a programme without one ranks after those with one, in the order first seen.
 - Shared: `braid launch`'s exit codes (a new 4, documented), the stall and nudge rules.
 
 ## Already decided
@@ -45,7 +51,7 @@ Expected size: about 900 lines in 10 files.
 
 - [ ] With the gate on, a launch with no free slot is queued with exit 4 and no side effect, and with a reservation it launches
   Proof: launch tests: queued (exit 4, no branch, the queue entry), reserved (normal output), no `--thread` (grant and warning), gate off and shadow (unchanged).
-- [ ] The board ranks the queue by stage, programme rank, plan row and strand order, and an item past the maximum wait goes first
+- [ ] The board ranks the queue by finishing first, then programme rank, then continuing before starting, then the braid's place and strand order (Q3), and an item past the maximum wait goes first
   Proof: ranking tests on a fixed queue, one per key; an aging test on a fake clock where a lowest-rank item under constant contention is granted within the maximum wait plus one free slot, failing without aging.
 - [ ] A held braid's queued item is never granted, and is back at its place with its wait when the hold lifts; the scheduler writes no hold
   Proof: tests with a hold set and lifted mid-queue; a test that `.braid/pauses.json` is untouched by every scheduler path.

@@ -11,7 +11,7 @@ order: 10
 
 The scheduler's engine, gating nothing yet: braid computes the pace of every provider window, keeps a number of work slots per provider account that follows the pace, and at every `braid launch` says what it would decide, logging each decision. The user (through 0135/B and the early PR) watches it before any launch waits. Braid 0135's "Decided at planning" items 1 to 8, 15 and 17 are this strand's design.
 
-Expected size: about 900 lines in 10 files.
+Expected size: about 1,050 lines in 10 files (the spike's changes add about 150).
 
 ## Start here
 
@@ -30,6 +30,7 @@ Expected size: about 900 lines in 10 files.
 - The acting board's tick: for each provider it holds the lease of, count the slotted agents in use, run the controller (at most one move per period), drop reservations whose thread is seen working or that expired, write the state and the log rows.
 - `braid launch`: after the limits check, for a worker or reviewer, ask the scheduler: in `shadow`, print one line (`pace: would grant` or `pace: would queue: 3 of 3 slots in use`) and log it, then go on as today; record a reservation on grant so two launches in the same minute can't both take the last slot. The `--child` record ties the reservation to its thread.
 - The decision log: a table in 0132's trace database by a numbered migration (schema 2, adding a table and changing none of v1's; the user decided it 2026-12-05); written only when tracing is on, `braid pace log` saying so when it is off.
+- From the spike (the braid's S1 to S6, S11; 0135/F cases 1, 2, 5, 6, 13 to 15, 17 to 19): the `aim` and `pace-stale` settings; a move only on a new reading; decay to in use + 1; no move while paused, restart from in use after a resume; a passed reset read as a new window and `reading-drop` logged; a short window counted only when over pace; a reservation ended by an idle asking thread, with `granted` and `child-recorded` rows; the in-use count's time in `pace.json` and `in-use unknown` on a launch; `braid pace` showing the reading's age, the project whose threshold sets the aim (Q4: or the machine-wide pace threshold), and with tracing on the unslotted share; the machine setting `floor 0|1` (Q1).
 - Shared: `src/braids/limits.ts` readings (used by `braid limits`, the board's pause and `braid launch`): the window length is added, nothing else changes; `src/commands/launch.ts` (every role's launch).
 
 ## Already decided
@@ -46,8 +47,10 @@ Expected size: about 900 lines in 10 files.
 
 ## Completion
 
-- [ ] The pace of a window and a provider is computed as the braid decided (gap in points against the threshold, the tighter window wins, a window with no reset or length has no pace)
+- [ ] The pace of a window and a provider is computed as the braid decided (gap in points against the aim, the threshold minus 5 by default; the tighter window wins, a window with no reset or length has no pace)
   Proof: unit tests on fixed readings: today's measured numbers (Claude_Everix weekly 33% used, reset 2026-12-10 06:00Z, 10080 min, at 2026-12-05 10:23Z gives a gap of about −5), a session window tighter than its weekly, a scoped window (`seven_day_fable`) ignored for other models, a window without `resetsAt`; each fails if the threshold scaling or the tighter-window rule is removed.
+- [ ] The spike's hard cases hold: a passed reset reads as a new window; a reading that drops 70 points with the same reset is logged and moves the slots once at most; one stale reading held for an hour makes one move, not four; slots decay overnight to in use + 1; a paused provider's slots don't move and restart from in use; a short window only slows; `floor 0` lets a machine's slots reach 0 (Q1)
+  Proof: controller tests on a fake clock, one per case, each failing when its rule is removed; and 0135/F's replay script (its `run/` folder) rerun against the built controller on the recorded history, the slot trace in report.md next to the spike's.
 - [ ] The controller moves the slots as decided: +1 under, +2 wildly under, none in the dead band, −1 over, to 1 considerably over, floor 1, never more than one above use, at most one move per period
   Proof: controller tests on a fake clock, one per rule, plus a 24-hour simulated run (a reading every 30 s, a usage curve that starts over pace and falls under) whose slot trace never violates floor, one-spare or period, and settles in the dead band.
 - [ ] `braid pace` and `braid pace off|shadow|on` work on the user's machine; in `shadow` every `braid launch` of a worker or reviewer prints and logs its would-be verdict and otherwise behaves exactly as before

@@ -25,6 +25,7 @@ Expected size: about 250 lines in 8 files (a command and skill text).
 - `braid pace room [--role coordinator]`: exit 0 and one line ("room: 2 slots free on Claude_Everix, nothing queued") or exit 4 and why ("no room: 3 of 3 slots in use, 2 queued; the next free slot goes to 0137/B"); in `shadow` it answers the same and logs it, with `off` it always says room.
 - braid-pm: start a ready braid when `braid pace room` says room, in the plan's order; the plan's `limit`, when the user set one, is a cap on top; drop the default of 2. On no room, end the turn; the board's wake or the next coordinator report brings the PM back.
 - braid: in "Launch a subagent", exit 4 means queued for pace: say so in one line, end the turn, and on the board's `Wake: … has a slot` run the same `braid launch` again; never retry in a loop. In `references/limits.md`, the pace beside the threshold pause. In `references/fast-lane.md`, a sprinter's queued worker the same way.
+- From the spike (the braid's S9, S10; 0135/F case 11): `braid pace room` counts a braid started in the last hour with no worker yet as holding a slot of its worker's provider; the skills say the PM reads the programme's slots (0171) first, then room; the two waits are named "waiting for the PM" and "waiting for a slot".
 - Shared: the skills every coordinator, PM and sprinter reads.
 
 ## Already decided

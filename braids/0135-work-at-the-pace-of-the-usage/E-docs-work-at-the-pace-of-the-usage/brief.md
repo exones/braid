@@ -23,6 +23,8 @@ Expected size: about 200 lines in 8 files.
 - Read everything the braid changed, from its first strand, and bring the docs in BRAID.md `docs` up to date as a whole: README and getting started (one paragraph on the pace), `docs/cli.md` (`braid pace`, `braid pace room`, `braid pace rank`, `braid launch` exit 4), `docs/board.md` (the pace bar, the queue, queued vs held), `docs/autonomy.md` if a preset text names the fixed limit, `docs/decisions.md` (the braid's decisions with their reasons), `docs/roadmap.md` (status; 0115's place), `docs/braids-format.md` (`pace.json`), the help text.
 - `braids/0115-the-board-paces-work-to-the-weekly-usage/brief.md`: record 0115 as superseded by 0135 (the user, 2026-12-05): a first line under its Goal naming 0135 and what of 0115 stays out (narrower changes when over pace; per-braid spend is 0132/E's), and its status as the braid format allows for an outline that will not be run (check `docs/braids-format.md`; if it has no such status, keep `Outline` with that line and say so in report.md); the roadmap row of 0115 says the same.
 
+- From the spike (0135/F cases 8, 13, 17, 19): the `aim`, `pace-stale` and `floor` settings (Q1); the `monthly` kind takes the `session` threshold; antigravity's windows without a reset have no pace; the two waits' words; where the programme rank lives (Q5).
+
 ## Already decided
 
 - The decisions are the braid's "Already decided"; this strand records them, it changes no behaviour.
