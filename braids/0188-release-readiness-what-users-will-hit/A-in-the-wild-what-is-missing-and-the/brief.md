@@ -61,3 +61,13 @@ Method: braid-researcher. Look at about 25 sources: braid's own docs and install
   Proof: its output in report.md's Verified section.
 - [ ] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Frame: the decision is what 0100, 0101 and 0102 must contain (and what new braids are needed) before a stranger can use braid. Sub-questions: (1) does the install path in the README work on a clean profile, and what does it fail with; (2) what does the first run of each core command do without T3, without a board, without a GitHub remote; (3) what does this machine's setup hide; (4) which release gaps are open. Candidates per step: works as documented / works with an undocumented step / fails.
+
+1. Desk walk: README, getting-started, npm-distribution, package.json, Install-Skills.ps1, Install-NodeToolchain.ps1, board.md (token, ports, service, Tailscale), BRAID.md template, the braid skill's setup checks, src/t3 and src/t3mcp (what braid assumes about T3), the 0100/0101/0102/0093 briefs. Findings cite file:line.
+2. Windows walk on this machine (scratch profile under the temp folder, a path with a space): HOME, USERPROFILE, APPDATA, LOCALAPPDATA, XDG_* and npm prefix/cache pointed there; PATH built from the node binary folder only, so the user's installed braid, Volta shims and board are not reachable. The installer is walked by its steps (clone from GitHub, npm ci, build, pack, npm install -g into the scratch prefix) and by `Install-Skills.ps1 -SkipCli -Target <scratch>`, never the full script: its board-service stop would reach the real scheduled task. Known bad case: no Node on PATH, and an older Node, recorded as seen. Then the first run in a scratch repository (no remote, then a non-GitHub remote): --help, list, new, check, status, limits, t3 login up to the prompt, board --demo briefly. Commands and outputs go to run/ notes; scratch state is deleted after.
+3. Linux and macOS: desk walks marked inferred:, from the code and sources (no container unless the PM allows one).
+4. Web sources (~25): T3 Code and provider install and sign-in docs, Node.js 26 per OS, three to five comparable CLIs' first-run docs (licence, security notes, doctor command), via a braid-researcher subagent; each read source in sources.md.
+5. report.md: ranked hiccups table, hidden-setup list, release-gaps list (0102's items checked), follow-up braids in run order, docs found wrong or missing for outsiders, Impact, Verified, Assumed or not checked. Gate: braid check --changed.
