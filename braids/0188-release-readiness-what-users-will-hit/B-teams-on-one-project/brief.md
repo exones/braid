@@ -52,17 +52,17 @@ Method: braid-researcher. Look at about 15 sources: braid's own code for every s
 
 ## Completion
 
-- [ ] The collision table: for each shared thing (numbering of new braids and strands, `braid-requests`, `braid-inbox`, `pm/<slug>`, locks, holds, the board's questions and whose PM answers, notifications, usage pacing, checkouts, merges into main, skills versions): what happens today with two people, severity, and the evidence
+- [x] The collision table: for each shared thing (numbering of new braids and strands, `braid-requests`, `braid-inbox`, `pm/<slug>`, locks, holds, the board's questions and whose PM answers, notifications, usage pacing, checkouts, merges into main, skills versions): what happens today with two people, severity, and the evidence
   Proof: question: which shared things break with two users. Candidates per row: safe / races but recovers / silent loss or wrong result / hard failure. Deciding finding: a run/ note from the two-clone simulation (both pick a number at once; both push a record branch at once) for the rows it can show, else file:line, marked `inferred:`. Known bad case the simulation must catch: two `braid new` on two clones from the same `main` (expected: the same number; the note shows what happened).
-- [ ] What a team mode needs (identity of who asked and who answers, ownership, permissions, shared versus personal state), and two to four options with trade-offs (cost, what changes for a single user, migration of existing data)
+- [x] What a team mode needs (identity of who asked and who answers, ownership, permissions, shared versus personal state), and two to four options with trade-offs (cost, what changes for a single user, migration of existing data)
   Proof: each option in report.md cites the rows it fixes and the code it changes (file:line or module).
-- [ ] The recommendation and the smallest useful first step, with proposed follow-up braids (title, goal, size, order), and what B needs from a store (input for 0188/D)
+- [x] The recommendation and the smallest useful first step, with proposed follow-up braids (title, goal, size, order), and what B needs from a store (input for 0188/D)
   Proof: the list in report.md; each item traces to a table row.
-- [ ] Docs from BRAID.md `docs`: none edited (research only); report.md names the single-user assumptions it found in docs
+- [x] Docs from BRAID.md `docs`: none edited (research only); report.md names the single-user assumptions it found in docs
   Proof: the PR's diff touches only this strand's folder.
-- [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
+- [x] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
