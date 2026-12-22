@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanCommand, git, load, repo, src, startCommand } from "./support/start-fixtures.ts";
+import { cleanCommand, git, load, repo, scratch, src, startCommand } from "./support/start-fixtures.ts";
 
 // 0154: `braid clean --yes` settles the usual leftovers itself: gate scratch (`temp/`), an empty file, a T3 creation lock, a folder still held.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -255,10 +255,124 @@ test("a clean stopped part-way through a delete is finished by the next run; wha
   assert.ok(existsSync(a), "a dry run removes nothing");
   const out = await cleanCommand(r.root, ["0001", "--yes"], src(prs), r.env);
   assert.match(out, /removed 0001\/A/);
-  assert.match(out, /skip 0001\/B: .*half deleted and still holds changed or untracked files/);
+  assert.match(out, /skip 0001\/B: .*half deleted and holds uncommitted or untracked files/);
   assert.equal(existsSync(a), false);
   assert.ok(existsSync(join(b, "notes.md")));
   assert.doesNotMatch(git(r.root, "worktree", "list"), /0001-A/);
   assert.doesNotMatch(git(r.root, "branch", "--list"), /braid\/0001\/A-/);
   assert.match(git(r.root, "branch", "--list"), /braid\/0001\/B-/);
+});
+
+/** Two merged strands of a repository with `code.txt` committed, their worktrees `a` and `b`. */
+async function twoMerged() {
+  const r = repo();
+  git(r.root, "checkout", "-q", "braid/0001-alpha");
+  writeFileSync(join(r.root, "code.txt"), "committed");
+  git(r.root, "add", "code.txt");
+  git(r.root, "commit", "-q", "-m", "files");
+  git(r.root, "checkout", "-q", "main");
+  for (const l of ["A", "B"]) {
+    await startCommand(r.root, [`0001/${l}`, "--force"], src(), r.env);
+  }
+  git(r.root, "merge", "-q", "--no-ff", "-m", "merge braid", "braid/0001-alpha");
+  const prs = [merged(5, "braid/0001/A-first"), merged(6, "braid/0001/B-second-one")];
+  return { ...r, prs, a: join(r.wt, "proj", "0001-A"), b: join(r.wt, "proj", "0001-B") };
+}
+
+test("a half-deleted worktree under a lock other than T3's keeps its folder, record, lock and branch (0097/B)", async () => {
+  const w = await twoMerged();
+  git(w.root, "worktree", "lock", "--reason", "on a USB disk", w.a);
+  rmSync(join(w.a, ".git"));
+  const out = await cleanCommand(w.root, ["0001/A", "--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*its worktree is locked \(on a USB disk\)/);
+  assert.ok(existsSync(join(w.a, "code.txt")));
+  assert.match(git(w.root, "worktree", "list", "--porcelain"), /0001-A\r?\n[\s\S]*?locked on a USB disk/);
+  assert.match(git(w.root, "branch", "--list", "braid/0001/A-first"), /A-first/);
+});
+
+/** `what` is done to a half-deleted worktree `a`; clean must keep it and name `named`. */
+async function keeps(what: (w: Awaited<ReturnType<typeof twoMerged>>) => void, named: RegExp) {
+  const w = await twoMerged();
+  what(w);
+  rmSync(join(w.a, ".git"));
+  const out = await cleanCommand(w.root, ["0001/A", "--yes"], src(w.prs), w.env);
+  assert.match(out, named);
+  assert.ok(existsSync(w.a));
+  assert.match(git(w.root, "worktree", "list"), /0001-A/);
+  assert.match(git(w.root, "branch", "--list", "braid/0001/A-first"), /A-first/);
+  return out;
+}
+
+const holds = (files: string) => new RegExp(`skip 0001/A: .*half deleted and holds uncommitted or untracked files: ${files}`);
+
+test("a half-deleted folder keeps modified and staged files, whatever git's config or index flags hide (0097/B)", async () => {
+  await keeps((w) => writeFileSync(join(w.a, "code.txt"), "changed"), holds("code\\.txt"));
+  await keeps((w) => {
+    writeFileSync(join(w.a, "code.txt"), "staged");
+    git(w.a, "add", "code.txt");
+  }, holds("code\\.txt"));
+  for (const flag of ["--assume-unchanged", "--skip-worktree"]) {
+    await keeps((w) => {
+      git(w.a, "update-index", flag, "code.txt");
+      writeFileSync(join(w.a, "code.txt"), "hidden change");
+    }, holds("code\\.txt"));
+  }
+  await keeps((w) => {
+    git(w.root, "config", "core.ignoreStat", "true");
+    git(w.a, "update-index", "--really-refresh");
+    writeFileSync(join(w.a, "code.txt"), "hidden by ignoreStat");
+  }, holds("code\\.txt"));
+});
+
+test("a half-deleted folder keeps untracked files that are not ignored, though config hides them; temp/ and empty files too (0097/B)", async () => {
+  const config = join(scratch, "global-gitconfig");
+  const ignore = join(scratch, "global-ignore");
+  writeFileSync(ignore, "notes.md\n");
+  writeFileSync(config, `[core]\n\texcludesFile = ${ignore.replaceAll("\\", "/")}\n[status]\n\tshowUntrackedFiles = no\n`);
+  const saved = process.env["GIT_CONFIG_GLOBAL"];
+  process.env["GIT_CONFIG_GLOBAL"] = config;
+  try {
+    await keeps((w) => writeFileSync(join(w.a, "notes.md"), "keep me"), holds("notes\\.md"));
+  } finally {
+    if (saved === undefined) {
+      delete process.env["GIT_CONFIG_GLOBAL"];
+    } else {
+      process.env["GIT_CONFIG_GLOBAL"] = saved;
+    }
+  }
+  await keeps((w) => {
+    mkdirSync(join(w.a, "temp"));
+    writeFileSync(join(w.a, "temp", "gate.txt"), "x");
+    writeFileSync(join(w.a, "empty"), "");
+  }, holds("empty, temp/gate\\.txt"));
+  const out = await keeps((w) => {
+    for (let i = 1; i <= 7; i++) {
+      writeFileSync(join(w.a, `f${i}.txt`), "x");
+    }
+  }, holds("f1\\.txt, f2\\.txt, f3\\.txt, f4\\.txt, f5\\.txt, … \\(7 in all\\)"));
+  assert.doesNotMatch(out, /f6\.txt/);
+});
+
+test("untracked files are seen whatever status.showUntrackedFiles says, in a whole and in a half-deleted worktree (0097/B)", async () => {
+  const w = await twoMerged();
+  git(w.root, "config", "status.showUntrackedFiles", "no");
+  for (const dir of [w.a, w.b]) {
+    writeFileSync(join(dir, "notes.md"), "keep me");
+  }
+  rmSync(join(w.b, ".git"));
+  const out = await cleanCommand(w.root, ["0001", "--yes"], src(w.prs), w.env);
+  assert.match(out, /skip 0001\/A: .*uncommitted changes or untracked files/);
+  assert.match(out, /skip 0001\/B: .*holds uncommitted or untracked files/);
+  assert.ok(existsSync(join(w.a, "notes.md")) && existsSync(join(w.b, "notes.md")));
+});
+
+test("the prune for a folder that is gone leaves a half-deleted folder its record (0097/B)", async () => {
+  const w = await twoMerged();
+  rmSync(w.a, { recursive: true, force: true });
+  rmSync(join(w.b, ".git"));
+  writeFileSync(join(w.b, "notes.md"), "keep me");
+  const out = await cleanCommand(w.root, ["0001", "--yes"], src(w.prs), w.env);
+  assert.match(out, /removed 0001\/A/);
+  assert.match(out, /skip 0001\/B: .*half deleted and holds uncommitted or untracked files/);
+  assert.match(git(w.root, "worktree", "list"), /0001-B/);
 });

@@ -10,7 +10,12 @@ Review of bdec9cfd: only T3's `thread_not_found` means "no such thread" now; any
    - `git worktree list/status/rev-list/...`: `gitSync` with no timeout (`src/commands/clean.ts` `git`, `src/braids/remove-worktree.ts` `git`; `src/braids/gitio.ts` passes one only when asked). `gh` calls have `CALL_TIMEOUT_MS` (`src/board/github.ts`); the record push of `recordDone` (`src/braids/gitbranch.ts`, `git push`) has none.
    - `free()` rename probe (`clean.ts`), `git worktree remove --force` and its one retry after 1.5 s (`removeWorktree`), the new half-deleted delete (`rmSync`, 3 retries), `git worktree prune` (`clean.ts`, folder already gone), local branch delete (`deleteBranchAt`: `update-ref -d`; `git branch -d`/`-D` for a record's branch): none limited. Clean deletes no remote branch.
    - Progress: `removing <path>` before each removal and `still reading, N s` from a worker thread every 4 s of silence (stderr). A caller that captures stderr sees nothing until it ends. Which step hung there was not measured.
-2. Did a second `braid clean <n> --yes` finish the job? **No before this PR; yes now** for a folder left without `.git` whose record still names it and holds only committed or ignored files: folder, record and local branch go (`halfDeletedUnsafe`, `removeWorktree`; test in `test/clean-leftovers.test.ts`). Kept: changed or untracked files, submodules. Not covered: a stopped delete that left `.git` shows deletions as uncommitted changes, so it stays; a record already pruned (`git worktree prune`, `git gc`) leaves an untied folder nothing may delete.
+2. Did a second `braid clean <n> --yes` finish the job? **No before this PR.** Now yes for a folder left without `.git` whose record still names it and holds only committed or ignored files: folder, record and local branch go (`halfDeletedUnsafe`, `removeWorktree`; `test/clean-leftovers.test.ts`). Kept: uncommitted or untracked files (named), submodules, a lock. Not covered:
+   - when `git worktree remove` fails on a held file, git has already dropped the record, so a second run can't finish that one (0097/G, braid clean says what it is doing and stops a stuck step, deletes `.git` first and the record last);
+   - a stopped delete that left `.git` shows deletions as uncommitted changes, so it stays;
+   - a record already pruned (`git worktree prune`, `git gc`) leaves an untied folder nothing may delete.
+
+Review of bc3df9ff: a half-deleted folder under a lock other than T3's creation lock is kept; every `git status` of a worktree and its submodules passes `--untracked-files=all`, so `status.showUntrackedFiles=no` no longer hides files from the removal; `clean` no longer runs `git worktree prune`, which dropped the records of other half-deleted folders, and drops only the record of the folder that is gone (`dropGoneRecord`; skipping the prune, as suggested, would have left a removed worktree's branch "checked out"). On the half-deleted path nothing is disposable (also `temp/` and empty files), and config and index flags can't hide a change: the user's `core.excludesFile` is replaced, `core.ignoreStat`, `core.fsmonitor`, `core.untrackedCache` are off, `assume-unchanged` and `skip-worktree` are cleared in a copy of the index. `.git/info/exclude` and the folder's own `.gitignore` files still count as ignoring.
 
 Validation: two new tests in `test/clean-item.test.ts` (a fake MCP client that counts its calls, a counting `t3` runner); the quick gate.
 
@@ -20,24 +25,30 @@ Test picker: the suggestion was 121 of 175 files (`coordinate.ts` and `clean.ts`
 
 Open (from the PM's case, to file): give clean's git steps and the delete a time limit with a line saying which step hit it, and print progress before each git step; treat a `.git`-still-there half delete (deletions only, clean started the removal) by writing a removal marker before removing.
 
+Open (seen, not changed): on a whole worktree, `assume-unchanged` or `skip-worktree` can hide a modification from `git status` and `git worktree remove --force` (as before this PR). Names of kept files appear in clean's line and so in the public cleanup request (scrubbed of user names and home folder).
+
 Open: the first dry run of the whole `braid clean` (no item) is unchanged: it still reads the whole project. Not changed: `held-moves` still reads with the command line.
 
 Decisions: signed in, `readItem` waits for the sign-in read before it starts the blocking GitHub and git reads, because the read only runs when the event loop does and a minute of blocked loop used up its budget; the cost is the T3 time (about 6 s) in series.
 For later items: the fallback (command line) read of the others' old records is still one `thread show` each when there is no sign-in; a list-based filter over the CLI's own `thread list` would spare them.
-Needs the user: none
+Needs the user: **open, not decided** (the PM is asking): whether `braid clean` may delete a half-deleted folder, ignored files included, as it does when it removes a whole worktree. The PR doesn't merge before the answer.
 
 ## Impact
 
 - components: `readItem` (used by `clean`, `accept`, `done`-style reads of one braid; found with `rg readItem src`) now takes the sign-in when there is one, as the other commands do since 0097/A; `readSnapshot` has a new optional `fallbackReviews`; `src/t3/read.ts` has the new `signedShowRunner`; callers that pass their own runner and no `signIn` behave as before (tests).
-- components: `removeWorktree`/`worktreeKept` (callers: clean, sweeps, `rg "worktreeKept|removeWorktree" src`) no longer run `git worktree prune` after a removal; git removes the record itself.
+- components: `removeWorktree`/`worktreeKept` (callers: clean, sweeps, `rg "worktreeKept|removeWorktree" src`) no longer run `git worktree prune` after a removal, nor does `clean` for a folder already gone (`dropGoneRecord`); all their `git status` calls list every untracked file.
 - docs: `docs/cli.md` (`braid clean <number>`, the half-deleted row).
 - install: none.
 - upgrade: none; no stored data or format changes.
 
 ## Verified
 
-- Gate: `npm run verify` (the picker's suggestion) after the last code change: 1634 tests, 1634 pass, 0 fail (`~/.braid/artifacts/agento/0097/gate-b4.log`).
+- Gate: GATELINE
 - Half-deleted worktree: `test/clean-leftovers.test.ts`, "a clean stopped part-way through a delete is finished by the next run": dry run removes nothing; `--yes` removes the folder, record and branch; the folder with an untracked file stays.
+- A locked half-deleted worktree is not touched: folder, record, lock and local branch are there afterwards: "a half-deleted worktree under a lock other than T3's…".
+- A half-deleted folder with uncommitted or untracked files is kept and they are named: "keeps modified and staged files, whatever git's config or index flags hide" (modified, staged, `--assume-unchanged`, `--skip-worktree`, `core.ignoreStat`) and "keeps untracked files that are not ignored…" (a user config with `core.excludesFile` ignoring the file and `status.showUntrackedFiles=no`; `temp/` and an empty file; seven files: five named and "(7 in all)").
+- `status.showUntrackedFiles=no` in a whole and a half-deleted worktree: "untracked files are seen whatever…".
+- A folder that is gone loses only its own record: "the prune for a folder that is gone leaves a half-deleted folder its record".
 - Only the item's records and their parents are read, over the sign-in, with no `t3` call: `test/clean-item.test.ts`, "signed in reads only the item's records…": reads `coord`, `rev1`, `rev2`; six old records of braid 0002 get no read. Its control, the same run without the sign-in, asks the command line about all six old records (the old walk).
 - After the limit no T3 call starts, the run ends and keeps the checkouts: the test "after the T3 limit starts no T3 call…" (limit 100 ms, a runner and a sign-in that never answer; 0 command-line calls and no MCP call after the limit, "T3 could not be read", nothing removed).
 - Timing, the big other project (log entries Measured 2026-12-22 and Found), a dry run of a finished item, signed in, CPU load 100 %, 188 records in `.braid/reviews.json`, each run once, nothing removed:
