@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0185 waits for CI, then live check; 0183/B builds; the line is empty"
+next: "user merges 0185 (#635, polite-basket-hubv); 0183/B merges into its branch, then 0183/C"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1006,3 +1006,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: the user: 0179 also probes whether a parent can watch a PR for its child (watch_pull_request takes a threadId); sent to 0179's coordinator for its brief, it starts nothing. 0184 (#634 at 2ecbaa98) ready: live check running.
 - 2026-12-22: 0184 live check passed (board code against a fake T3: 5 settles, 3 snoozes, every never-touch case, once per state, corrupt memory, signed out). sleepy-anchor-j0h8 forwarded to the user to merge #634 at 2ecbaa98. The checker's setup made two read-only calls to the real T3 through the keyring; idea qg04.
 - 2026-12-22: the user merged 0184 (#634) from the board as 4c2536a; installed on both machines. The board's first tidy: dctl-studio snoozed 4, here settled 1. Before it, on the user's word, the PM snoozed 18 coordinators of held, queued and planned braids by hand (3 here, 15 in the other project) and settled 2 finished ones; 0028 and 0010 skipped (questions open). Main CI on 4c2536a running.
+- 2026-12-22: muddy-forest-tcz2 (0183/B data: two optional fields on the opened event, old braids keep them) approved by the PM. 0185 (#635 at b9c12791) live check passed on a scratch board; polite-basket-hubv forwarded to the user. Ideas ruls (show the eta on the card), doy9 (braid-pm line 90 wording, the user's).
