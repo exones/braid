@@ -97,7 +97,7 @@ rows:
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
-  - P87 | - | An accepted change stays accepted, and squash merges work | backlog
+  - P87 | 0193 | An accepted change stays accepted, and squash merges work | planned
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | planned
   - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
@@ -1085,3 +1085,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: P88 is braid 0191 (Braid numbers never clash, and the record branch is braid-records). PM approved the plan (shiny-acorn-iyj5 A). golden-wagon-eaxf (how the record branch moves; also the new reserved event and the name in skills and AGENTS.md) forwarded to the user, PM recommends A. Code after 0097/C and 0093 are in main.
 - 2026-12-23: PM: 0097/C goes into main early (in the A+B early PR if ready, else a second one), because 0093/B, 0191, P89 and 0190/I wait for it.
 - 2026-12-23: 0192 (Agents share the machine) Planned at ae6cba398 and queued on the user's word (silly-river-5s8y). Take it and send the Go once 0093/A is in main, not before.
+- 2026-12-23: P87 is braid 0193 (An accepted change stays accepted, and squash merges work); PM approved the plan (silly-ladder-q00p A): A after 0187 is in main, B after 0190/E, C skills (the user merges), D docs. thirsty-ladder-0sbb (one throwaway private squash-only repository on the user's account, for the proof) forwarded to the user, PM recommends A. Three planners took number 0191 at once tonight: a live case for 0191.
