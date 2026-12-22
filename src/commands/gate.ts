@@ -4,6 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { constants } from "node:os";
 import { basename, join } from "node:path";
+import { noFsmonitorEnv } from "../braids/gitio.js";
 import { repoNameOf } from "../braids/repo.js";
 import { takeOverStale } from "../braids/state.js";
 import { braidHome } from "../notify/config.js";
@@ -180,7 +181,7 @@ function terminate(pid: number): void {
  */
 function execute(command: string, root: string): Promise<number> {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, { cwd: root, shell: true, stdio: "inherit" });
+    const child = spawn(command, { cwd: root, shell: true, stdio: "inherit", env: noFsmonitorEnv() });
     const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"];
     const onSignal = (signal: NodeJS.Signals): void => {
       if (signal === "SIGTERM" && child.pid !== undefined) {
