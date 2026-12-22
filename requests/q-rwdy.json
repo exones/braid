@@ -1,0 +1,25 @@
+{
+  "code": "q-rwdy",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "dctl-studio's CI can't run: install PowerShell 7 machine-wide, or merge its settings PR #114 without CI?",
+  "context": "Project dctl-studio, asked by the PM of braid's programme Autonomous dev machine. PR #114 sets agents to hold at 2% left and moves the models to Opus 5.6 and Sonnet 5.6. The user approved the merge once its check is green.\nThe check fails before any test, on \"pwsh: command not found\". CI there runs on the user's own PC under a separate limited account. PowerShell 7 is now installed only as a Store app for the user's own account, which that account can't use; it needs the machine-wide installer. The last CI run on main was 2026-11-26, so every PR there would fail now, not only this one.\nA: installing needs administrator rights, so only the user can do it. It repairs CI for the whole project. Recommended.\nB: #114 changes only BRAID.md, which no test in that project covers as far as the PM knows (not checked).\nC: nothing runs in dctl-studio now, so the old settings do no harm meanwhile.",
+  "options": [
+    "A: I install it and restart the runner; the PM reruns CI and merges",
+    "B: merge #114 without CI (settings file only)",
+    "C: leave #114 until dctl-studio is worked on again"
+  ],
+  "words": "rainy ribbon",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T19:03:35.185Z",
+      "by": "pm"
+    }
+  ]
+}
