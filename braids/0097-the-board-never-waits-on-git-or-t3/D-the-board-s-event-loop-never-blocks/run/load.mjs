@@ -63,12 +63,15 @@ for (let n = 1; n <= Number(gates); n++) {
   gate(n);
 }
 // The queue of ready threads tells loads apart where the CPU is full on both sides.
-const perf = spawn("typeperf", ["\\System\\Processor Queue Length", "\\Memory\\Available MBytes", "-si", "15"], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+const perf = spawn("typeperf", ["\\System\\Processor Queue Length", "\\Memory\\Available MBytes", "-si", "15"], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
 let queue = null;
 let memory = null;
+let said = "";
 perf.stdout.on("data", (d) => {
-  const m = /^"[^"]*","([\d.]+)","([\d.]+)"/m.exec(String(d).trim());
-  if (m !== null) {
+  // A row comes in pieces: read the last whole one.
+  said = `${said}${String(d)}`.slice(-400);
+  const m = [...said.matchAll(/"[^"]*","([\d.]+)","([\d.]+)"/g)].at(-1);
+  if (m !== undefined) {
     queue = Math.round(Number(m[1]));
     memory = Math.round(Number(m[2]));
   }
@@ -76,14 +79,15 @@ perf.stdout.on("data", (d) => {
 await sleep(20_000);
 const env = { ...process.env, MEASURE_AFTER_MS: String(Number(settle) * 60_000), ...(block === undefined ? {} : { PROBE_BLOCK_MS: block }) };
 const log = openSync(file("board.log"), "a");
-const board = spawn(process.execPath, [join(here, "board.mjs"), join(work, side, "dist"), join(work, "template"), "18911", file("board.jsonl")], { env, windowsHide: true, stdio: ["ignore", log, log] });
+// BOARD_ARGS: Node arguments of a diagnostic run (a profiler to load); no measured run has any.
+const board = spawn(process.execPath, [...(process.env.BOARD_ARGS ?? "").split(" ").filter(Boolean), join(here, "board.mjs"), join(work, side, "dist"), join(work, "template"), "18911", file("board.jsonl")], { env, windowsHide: true, stdio: ["ignore", log, log] });
 const probe = spawn(process.execPath, [join(here, "probe.mjs"), "18911", file("board.jsonl"), file("probe.jsonl"), String(Number(settle) + Number(measured))], { windowsHide: true, stdio: "ignore" });
 const done = new Promise((r) => probe.on("exit", r));
 let boardExit = null;
-board.on("exit", (code) => (boardExit = code));
+const died = new Promise((r) => board.on("exit", (code) => r((boardExit = code ?? 1))));
 const sampler = setInterval(() => say({ cpu: cpu(), queue, memory, gates: alive.size, freeGb: free(), board: boardExit === null ? "up" : `exit ${boardExit}` }), 15_000);
 // A probe that never ends is stopped, so the run ends inside its one call.
-await Promise.race([done, sleep((Number(settle) + Number(measured) + 5) * 60_000)]);
+await Promise.race([done, died, sleep((Number(settle) + Number(measured) + 5) * 60_000)]);
 clearInterval(sampler);
 over = true;
 say({ end: label, gatesFinished: ended.length, codes: ended.map((e) => e.code) });

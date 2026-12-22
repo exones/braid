@@ -96,11 +96,19 @@ export function defaultWebDir(): string {
 
 interface Reply {
   readonly status: number;
-  readonly body: string;
+  readonly body: string | Buffer;
 }
 
 function json(status: number, body: unknown): Reply {
   return { status, body: JSON.stringify(body) };
+}
+
+/** The bytes of answers asked for again unchanged, by the value they say: turning megabytes into JSON holds the event loop, so it is done once per value (0097/D). */
+const written = new WeakMap<object, Buffer>();
+function bytesOf(value: object): Buffer {
+  const bytes = written.get(value) ?? Buffer.from(JSON.stringify(value));
+  written.set(value, bytes);
+  return bytes;
 }
 
 /** Where the board gets its data: the repository, `gh` and `t3`, or the built-in samples. */
@@ -827,7 +835,7 @@ async function loggedAction(req: IncomingMessage, res: ServerResponse, url: URL,
   });
   try {
     const out = await postAction(req, url, listener, pick);
-    const why = out.status === 200 ? "" : `: ${String((JSON.parse(out.body) as { error?: unknown }).error ?? "")}`;
+    const why = out.status === 200 ? "" : `: ${String((JSON.parse(String(out.body)) as { error?: unknown }).error ?? "")}`;
     log(`${out.status === 200 ? "done" : `refused ${out.status}`} ${after()}${why}`);
     return out;
   } catch (error) {
@@ -1130,6 +1138,19 @@ export function startBoardWith(
   };
   setTimeout(warm, 0).unref();
   const held = async (name: string, f: Feed): Promise<Held> => ({ name, repo: f.src.repo, board: f.good()?.board, readAt: f.readAt(), failure: f.failure(), problems: f.good() === undefined ? ((await f.src.readiness?.(null)) ?? []) : [] });
+  /** The cards, programmes and questions of `/api/all` as last combined, for the projects and the snapshots they came from: they change only with a refresh, and each open page asks for them. */
+  let combined: { readonly of: readonly unknown[]; readonly rest: object }[] = [];
+  const combinedOf = (all: readonly Held[]): object => {
+    const of = all.flatMap((h) => [h.name, h.board]);
+    const had = combined.find((c) => c.of.length === of.length && c.of.every((x, i) => x === of[i]));
+    if (had !== undefined) {
+      return had.rest;
+    }
+    const { projects: _projects, remote: _remote, missing: _missing, ...rest } = combine(all, false);
+    // A few selections of projects at once; one whose snapshot was replaced goes with the next ones.
+    combined = [{ of, rest }, ...combined].slice(0, 4);
+    return rest;
+  };
   /** Answers `/api/board`, `/api/item`, `/api/all` and `/api/projects` from the snapshots: nothing is read from GitHub or T3 here. */
   const answer = async (url: URL, remote: boolean): Promise<Reply> => {
     const fresh = url.searchParams.get("fresh") === "1";
@@ -1145,15 +1166,19 @@ export function startBoardWith(
       await Promise.all(chosen.map(([, f]) => f.ready(fresh)));
       const now = Date.now();
       const all = await Promise.all(chosen.map(([n, f]) => held(n, f)));
-      return url.pathname === "/api/all"
-        ? json(200, { ...combine(all, remote, (asked ?? []).filter((n) => !feeds.has(n)), now), t3SignIn: signin?.view() ?? null })
-        : json(200, { remote, projects: all.map((h) => projectInfo(h, now)) });
+      const own = { remote, projects: all.map((h) => projectInfo(h, now)) };
+      if (url.pathname === "/api/projects") {
+        return json(200, own);
+      }
+      // One object of two: what is of this moment, and the kept bytes of the rest without their opening brace.
+      const head = JSON.stringify({ ...own, missing: (asked ?? []).filter((n) => !feeds.has(n)), t3SignIn: signin?.view() ?? null });
+      return { status: 200, body: Buffer.concat([Buffer.from(`${head.slice(0, -1)},`), bytesOf(combinedOf(all)).subarray(1)]) };
     }
     if (url.pathname === "/api/metrics" || url.pathname === "/api/metrics/drill" || url.pathname === "/api/metrics/trace" || url.pathname === "/api/metrics/control") {
       // Read-only: the trace database's own file; the page's item facts (strands merged) come from the checkout and GitHub at most every 5 minutes. A page's answer is kept 20 s (the page asks every 30 s and again on each filter): it is seconds of reading.
       const days = Number(url.searchParams.get("days") ?? "7");
       const programme = url.searchParams.get("programme");
-      return json(200, kept(answerKey(url.pathname, url.searchParams), fresh, () => {
+      const view: unknown = kept<unknown>(answerKey(url.pathname, url.searchParams), fresh, () => {
         if (url.pathname === "/api/metrics/control") {
           return metricsControl(url.searchParams.get("baseline"));
         }
@@ -1164,7 +1189,8 @@ export function startBoardWith(
           return metricsDrill(programme, days, url.searchParams.get("group"), url.searchParams.get("provider"));
         }
         return metricsView(programme, days, undefined, undefined, { provider: url.searchParams.get("provider"), compare: url.searchParams.get("compare") === "1" });
-      }));
+      });
+      return typeof view === "object" && view !== null ? { status: 200, body: bytesOf(view) } : json(200, view);
     }
     if (url.pathname !== "/api/board" && url.pathname !== "/api/item") {
       return json(404, { error: "no such endpoint" });

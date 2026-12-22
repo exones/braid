@@ -67,4 +67,8 @@ const trace = JSON.parse(readFileSync(join(real, "trace.json"), "utf8"));
 const db = new DatabaseSync(trace.path, { readOnly: true });
 db.exec(`VACUUM INTO '${join(out, "home", ".braid", "trace.sqlite").replaceAll("'", "''")}'`);
 db.close();
+// The real database is of a newer schema (2) than both builds read (1); it only adds a table (pace_decisions) neither knows. The copy says 1.
+const copy = new DatabaseSync(join(out, "home", ".braid", "trace.sqlite"));
+copy.exec("UPDATE meta SET value = '1' WHERE key = 'schema_version'");
+copy.close();
 writeFileSync(join(out, "home", ".braid", "trace.json"), JSON.stringify({ ...trace, path: join(out, "home", ".braid", "trace.sqlite") }));
