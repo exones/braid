@@ -99,7 +99,7 @@ rows:
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
   - P87 | 0193 | An accepted change stays accepted, and squash merges work | queued
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | queued
-  - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | planned
+  - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | running
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
 queue:
   - 0192 2026-12-22T23:24:21.580Z
@@ -1093,3 +1093,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: 0191 (Braid numbers never clash) Planned (#670) and queued behind 0192. Its Go needs: golden-wagon-eaxf answered, 0097/C and 0093 in main.
 - 2026-12-23: PM: funny-blanket-ay2d (0097/D, load proof) B: three gates as approved, measured when the PC is quiet; the PM tells its coordinator when (latest 2026-12-24, back at two braids). 0097/B at 9ee8e4029: both delete bugs fixed, one text change, then re-check.
 - 2026-12-23: 0193 (An accepted change stays accepted) Planned (#671) and queued third. Its Go needs 0187 in main (strand A); strand B also 0190/E in main and thirsty-ladder-0sbb answered.
+- 2026-12-23 00:55: 0194 (Answers can be changed) Planned (#672), queued first as the only one that can start, taken and started: mockups only (0194/A). 0187: G, D, E merged into its braid branch; F docs, then the final PR; H (#669, a data case) follows for the user. After 0187's install: watch that Install-Skills stops the old board and its children by itself (tested with mocks only).
