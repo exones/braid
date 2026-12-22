@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183/B and 0184 build; 0183 merges first where they overlap; the line is empty"
+next: "user merges 0184 (#634, sleepy-anchor-j0h8); 0185 waits for CI; 0183/B builds"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1004,3 +1004,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: 0184 Planned (a story, no planning PR, branch at 1d332145); taken from the line (now empty) and started with the PM's go beside 0183, which merges first where files overlap.
 - 2026-12-22: the other project's PM: an eta on its handover didn't stop the board escalating it to the user at night (routeOf in src/board/pm.ts reads only age). hungry-penguin-8bry answered by the user: A: fast-lane story 0185 (An eta keeps a request with the PM), sprinter launched; the user merges. Another exception to the full stop.
 - 2026-12-22: the user: 0179 also probes whether a parent can watch a PR for its child (watch_pull_request takes a threadId); sent to 0179's coordinator for its brief, it starts nothing. 0184 (#634 at 2ecbaa98) ready: live check running.
+- 2026-12-22: 0184 live check passed (board code against a fake T3: 5 settles, 3 snoozes, every never-touch case, once per state, corrupt memory, signed out). sleepy-anchor-j0h8 forwarded to the user to merge #634 at 2ecbaa98. The checker's setup made two read-only calls to the real T3 through the keyring; idea qg04.
