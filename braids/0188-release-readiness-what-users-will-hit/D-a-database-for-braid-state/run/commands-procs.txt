@@ -1,0 +1,15 @@
+gitprocs	requests	warm	14
+gitprocs	requests	cold	22
+gitprocs	check	warm	8
+gitprocs	check	cold	17
+gitprocs	list	warm	5
+gitprocs	list	cold	6
+gitprocs	status	warm	17
+gitprocs	status	cold	18
+cache folder after the runs: 7.5M
+2	.gitignore
+10147	ancestry-cache.json
+4497541	blob-cache.json
+7294	done-cache.json
+74	fetch-cache.json
+3320311	tree-cache.json
