@@ -5,12 +5,16 @@
 //   - `flush` (end of each refresh, or a short timer for a send outside a refresh) sends each thread's queued notices as ONE message,
 //     one line each, when the thread had no board message in the last window; with the window open the queue is dropped: the
 //     senders ask again at the next refresh, since nothing was recorded (the record is the queue);
-//   - after the combined send, each of its notices is remembered as delivered for a while: the sender that asks again (and records
-//     its mark) is answered "sent" without a second message. One whose combined send FAILED is answered with that failure on its
+//   - right after the combined send, each of its notices whose sender gave a `sent` callback has it called, so the sender records its
+//     mark at once and a board that stops before the next refresh doesn't send it again (0190/B). Each notice is also remembered as
+//     delivered for a while: a sender that asks again is answered "sent" without a second message. One whose combined send FAILED is answered with that failure on its
 //     next ask (status and stderr as T3 gave them), so its own failure handling runs (the resume's `failedSince` and push, the
 //     wake's "answer not delivered"); the ask after that queues again: the retry at each refresh;
 //   - `direct` (the page's own answer and Retry, a user's click) sends at once, outside the window, and counts as the thread's last
-//     message.
+//     message; the same notice waiting in the queue is taken out, and one being sent right now is waited for, not sent twice;
+//   - a thread T3 says doesn't exist (`threadGone`) is given up after GONE_TRIES failed sends: one line in the log says who wasn't told
+//     what, and until the board restarts its notices are answered with that failure without a send. A `direct` send that goes through
+//     ends that. Any other failure is retried for as long as its sender asks.
 // Other T3 calls pass through. One flush runs at a time.
 import type { T3Result, T3Runner } from "./t3.js";
 
@@ -19,9 +23,24 @@ export const NOTICE_WINDOW_MS = 2 * 60_000;
 const REMEMBER_MS = 10 * 60_000;
 const QUEUED: T3Result = { status: 1, stdout: "", stderr: "queued: the thread's notice window", queued: true };
 
+/** How many sends to a thread T3 says doesn't exist are tried before the gate gives it up. */
+export const GONE_TRIES = 3;
+
+/**
+ * A `T3Runner` that may also be told what to do once a queued send went out: `sent` is called right after it. A runner that sends at
+ * once (every other `T3Runner`) ignores it, so the sender still acts on a successful result itself.
+ */
+export type NoticeRunner = (root: string, args: readonly string[], input?: string, sent?: () => Promise<void>) => Promise<T3Result>;
+
+/**
+ * Whether T3 says the thread a send went to doesn't exist: "The thread was not found." or "Thread <id> was not found.". Not "The
+ * calling thread was not found" (the sender's own) nor "… was not found in project …" (the thread may be another project's).
+ */
+export const threadGone = (r: Pick<T3Result, "stdout" | "stderr">): boolean => /(?<!calling )\bthread( \S+)? was not found(?! in project)/i.test(`${r.stderr}\n${r.stdout}`);
+
 export interface NoticeGate {
   /** The runner the notice senders use. */
-  readonly run: T3Runner;
+  readonly run: NoticeRunner;
   /** A send that doesn't wait for the window (the user's click): sent now, answered with T3's own result. */
   readonly direct: T3Runner;
   /** Sends what is queued, one message per thread whose window is closed. */
@@ -40,6 +59,9 @@ export interface NoticeOptions {
 /** What identifies a notice: its text without a percentage (the resume ask embeds the usage reading, which moves between two refreshes). */
 const identity = (text: string): string => text.replace(/\b\d+(?:\.\d+)?%/g, "#%");
 
+/** The start of a notice, for the log: it names the request or braid it is about. */
+const short = (text: string): string => (text.length > 100 ? `${text.slice(0, 100)}…` : text);
+
 /** The thread and text of a `thread send`, else null. */
 function sendOf(args: readonly string[], input: string | undefined): { thread: string; text: string } | null {
   if (args[0] !== "thread" || args[1] !== "send" || args[2] === undefined) {
@@ -52,11 +74,16 @@ function sendOf(args: readonly string[], input: string | undefined): { thread: s
 export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
   const windowMs = o.windowMs ?? NOTICE_WINDOW_MS;
   const clock = o.now ?? (() => new Date());
-  const queue = new Map<string, { root: string; texts: Set<string> }>();
+  const queue = new Map<string, { root: string; texts: Map<string, (() => Promise<void>) | undefined> }>();
   const lastSent = new Map<string, number>();
   const delivered = new Map<string, number>();
   /** Notices of a combined send that failed, by key: the failure their sender is told at its next ask. */
   const failed = new Map<string, { until: number; result: T3Result }>();
+  /** Failed sends per thread T3 said doesn't exist; and, once given up, that failure. */
+  const missing = new Map<string, number>();
+  const gone = new Map<string, T3Result>();
+  /** The notices of the combined send under way, by key. */
+  const flying = new Set<string>();
   let chain: Promise<void> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -70,44 +97,93 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
     }
     const jobs = [...queue];
     queue.clear();
+    const marks: Promise<void>[] = [];
     for (const [thread, e] of jobs) {
       const last = lastSent.get(thread);
       if (last !== undefined && at.getTime() - last < windowMs) {
         continue;
       }
-      const texts = [...e.texts];
+      const texts = [...e.texts.keys()];
+      if (texts.length === 0) {
+        continue;
+      }
+      for (const text of texts) {
+        flying.add(`${thread}\n${identity(text)}`);
+      }
       let result: T3Result;
       try {
         result = await t3(e.root, ["thread", "send", thread, "-"], texts.join("\n"));
       } catch (error) {
         result = { status: 1, stdout: "", stderr: error instanceof Error ? error.message : String(error) };
       }
+      for (const text of texts) {
+        flying.delete(`${thread}\n${identity(text)}`);
+      }
       if (result.error !== undefined || result.status !== 0) {
-        o.warn?.(`a notice to ${thread.slice(0, 8)} failed (${(result.stderr.trim().split("\n")[0] ?? "") || result.error?.message || "t3 failed"}); retrying at each refresh`);
+        const why = (result.stderr.trim().split("\n")[0] ?? "") || result.error?.message || "t3 failed";
+        const tries = threadGone(result) ? (missing.get(thread) ?? 0) + 1 : 0;
+        if (tries > 0) {
+          missing.set(thread, tries);
+        }
+        if (tries >= GONE_TRIES) {
+          gone.set(thread, result);
+          o.warn?.(`gave up on the thread ${thread} after ${tries} tries (${why}); it wasn't told: ${texts.map(short).join(" | ")}`);
+        } else {
+          o.warn?.(`a notice to ${thread.slice(0, 8)} failed (${why}); retrying at each refresh`);
+        }
         for (const text of texts) {
           failed.set(`${thread}\n${identity(text)}`, { until: at.getTime() + REMEMBER_MS, result });
         }
         continue;
       }
       lastSent.set(thread, at.getTime());
+      missing.delete(thread);
       for (const text of texts) {
         delivered.set(`${thread}\n${identity(text)}`, at.getTime() + REMEMBER_MS);
       }
+      // The marks are written while the next threads are sent to: a slow write holds no other thread's notices.
+      marks.push(
+        (async () => {
+          for (const sent of e.texts.values()) {
+            try {
+              await sent?.();
+            } catch (error) {
+              o.warn?.(`a delivered notice to ${thread.slice(0, 8)} couldn't be recorded yet (${error instanceof Error ? error.message : String(error)})`);
+            }
+          }
+        })(),
+      );
     }
+    await Promise.all(marks);
   };
   /** One flush at a time: the end-of-refresh flush and the fallback timer never send to one thread together. */
   const flush = (at: Date): Promise<void> => (chain = chain.then(() => doFlush(at)));
 
   const direct: T3Runner = async (root, args, input) => {
-    const r = await t3(root, args, input);
     const s = sendOf(args, input);
+    if (s !== null) {
+      const key = `${s.thread}\n${identity(s.text)}`;
+      const texts = queue.get(s.thread)?.texts;
+      for (const text of [...(texts?.keys() ?? [])].filter((t) => identity(t) === identity(s.text))) {
+        texts?.delete(text);
+      }
+      if (flying.has(key)) {
+        await chain;
+        if (delivered.has(key)) {
+          return { status: 0, stdout: "", stderr: "" };
+        }
+      }
+    }
+    const r = await t3(root, args, input);
     if (s !== null && r.error === undefined && r.status === 0) {
       lastSent.set(s.thread, clock().getTime());
+      missing.delete(s.thread);
+      gone.delete(s.thread);
     }
     return r;
   };
 
-  const run: T3Runner = async (root, args, input) => {
+  const run: NoticeRunner = async (root, args, input, sent) => {
     const s = sendOf(args, input);
     if (s === null) {
       return t3(root, args, input);
@@ -121,8 +197,12 @@ export function noticeGate(t3: T3Runner, o: NoticeOptions = {}): NoticeGate {
       failed.delete(key);
       return lost.result;
     }
-    const e = queue.get(s.thread) ?? { root, texts: new Set<string>() };
-    e.texts.add(s.text);
+    const lostThread = gone.get(s.thread);
+    if (lostThread !== undefined) {
+      return lostThread;
+    }
+    const e = queue.get(s.thread) ?? { root, texts: new Map<string, (() => Promise<void>) | undefined>() };
+    e.texts.set(s.text, sent);
     queue.set(s.thread, e);
     if (timer === null && (o.flushAfterMs ?? 1500) > 0) {
       timer = setTimeout(() => {
