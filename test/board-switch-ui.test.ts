@@ -212,6 +212,16 @@ test("continue how?: Only sends { braid, only }, Release … first sends { progr
   assert.ok(html.indexOf("<b>0233</b>") < html.indexOf("<b>0231</b>") && html.indexOf("<b>0231</b>") < html.indexOf("<b>0246</b>"), "0233 first, then the line in order");
   assert.match(html, /0240 stays held on its own/);
   assert.match(html, /aria-label="The line of revamp after the release"/);
+  assert.match(html, /may run, marked “may run despite the hold”/);
+  // A running braid (stopping in Working) just goes on: it is not in the PM's list.
+  const run = renderToStaticMarkup(app.ContinueChoices({ braid: braids.find((b: any) => b.id === "0229"), slug: "revamp", braids, rows: [], busy: false, send: () => {}, cancel: null }));
+  assert.match(run, /The hold ends\. 0229, still running, just goes on; the PM takes the others in this order:/);
+  assert.match(run, /runs, marked “running despite the hold”/);
+  assert.doesNotMatch(run, /this one|<b>0229<\/b> /);
+  // Nothing running: the sentence starts with a capital.
+  const idle = braids.filter((b: any) => b.id !== "0229");
+  const none = renderToStaticMarkup(app.ContinueChoices({ braid: idle.find((b: any) => b.id === "0233"), slug: "revamp", braids: idle, rows: [], busy: false, send: () => {}, cancel: null }));
+  assert.match(none, /The hold ends\. The PM takes the others in this order:/);
 });
 
 test("continue how? is asked only under a programme's own hold, in Queued or stopping in Working; adding a braid to a held line doesn't ask", () => {

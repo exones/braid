@@ -365,20 +365,22 @@ const CHOICE = "mt-2 rounded-lg border border-slate-200 p-2.5";
  */
 export function ContinueChoices({ braid, slug, braids, rows, busy, send, cancel }: { braid: TaggedCard; slug: string; braids: readonly TaggedCard[]; rows: readonly RowItem[]; busy: boolean; send: (body: object) => void; cancel: ReactNode }) {
   const { running, own, line } = lineOfProgramme(braids, rows, braid.project, slug);
-  const order = [braid, ...line.filter((c) => c.id !== braid.id)];
+  // A running braid stays in Working: the PM takes it from no line.
+  const runs = braid.lane === "In Progress";
+  const order = [...(runs ? [] : [braid]), ...line.filter((c) => c.id !== braid.id)];
   const shown = order.slice(0, 4);
   const more = order.length - shown.length;
   const bodies = continueBodies(braid, slug);
-  const others = running.filter((b) => b.id !== braid.id).map((b) => b.id);
+  const going = (runs ? [braid, ...running.filter((b) => b.id !== braid.id)] : running).map((b) => b.id);
   return (
     <>
       <div className={CHOICE}>
         <button type="button" disabled={busy} onClick={() => send(bodies.only)} className={`${WIDE} cursor-pointer border-sky-600 bg-white text-sky-800 hover:bg-sky-50`}><PlayIcon /> Only {braid.id}</button>
-        <p className="mt-1.5 text-[13px] text-slate-600">{slug} stays held. {braid.id} runs, marked “running despite the hold”, until the next hold.</p>
+        <p className="mt-1.5 text-[13px] text-slate-600">{slug} stays held. {braid.id} {runs ? "runs, marked “running" : "may run, marked “may run"} despite the hold”, until the next hold.</p>
       </div>
       <div className={CHOICE}>
         <button type="button" disabled={busy} onClick={() => send(bodies.first)} className={`${WIDE} cursor-pointer ${SKY}`}><PlayIcon /> Release {slug}, {braid.id} first</button>
-        <p className="mt-1.5 text-[13px] text-slate-600">The hold ends.{others.length === 0 ? "" : ` ${others.join(", ")}, still running, just go${others.length === 1 ? "es" : ""} on;`} the PM takes the others in this order:</p>
+        <p className="mt-1.5 text-[13px] text-slate-600">The hold ends.{going.length === 0 ? " The" : ` ${going.join(", ")}, still running, just go${going.length === 1 ? "es" : ""} on; the`} PM takes {order.length === 0 ? "nothing else: its line is empty." : "the others in this order:"}</p>
         <ol aria-label={`The line of ${slug} after the release`} className="mt-1.5 list-none rounded-md bg-slate-50 p-2 text-[13px]">
           {shown.map((c, i) => (
             <li key={c.id} className="mb-1 flex gap-2">
