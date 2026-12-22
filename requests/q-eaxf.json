@@ -23,6 +23,12 @@
       "event": "opened",
       "at": "2026-12-22T23:16:49.110Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T23:20:54.379Z",
+      "by": "pm",
+      "text": "Recommend A: nothing is copied or deleted, going back is one push, and moving the inbox can come later. A also covers two related things: each new braid number is recorded on this branch as one small public line (the number, the folder name, the thread), and the new name goes into four skill files and AGENTS.md, which you merge."
     }
   ]
 }
