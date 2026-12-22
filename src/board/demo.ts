@@ -307,7 +307,7 @@ export function demoShown(now: Date = new Date()): ReadSignals {
   // Snoozes (0183/C): a question of 0002 snoozed to next Monday (its card keeps its lane and says so), a merge request and a T3
   // approval snoozed to tomorrow, the programme release-notes snoozed with its PM's question, and a question of 0006 back from a
   // snooze that ended ten minutes ago.
-  const snoozedQ = newRecord({ id: "0002/B", kind: "question", text: "Should the search page remember its last query?", at: at(60), thread: "demo-coordinator", code: "q-f007", words: "still meadow" });
+  const snoozedQ = newRecord({ id: "0002/A", kind: "question", text: "Should the search page remember its last query?", at: at(60), thread: "demo-coordinator", code: "q-f007", words: "still meadow" });
   const snoozedMerge = newRecord({ id: "0035", kind: "review", text: "review PR #23 at 0000023", pr: 23, head: demoHead(23), at: at(70), thread: "demo-co-0035", code: "q-f008", words: "paper lantern" });
   const snoozedT3 = newRecord({ id: "0002/C", kind: "action", text: "A reviewer waits for your approval in T3", context: `**Who:** braid 0002 Sample search · reviewer of 0002/C\n\nOpen the thread in T3 ↗: approve or answer it there; braid never approves.`, at: at(15), thread: "demo-7", code: "q-f009", words: "copper finch", doneWhen: "t3:demo-7" });
   const notes = newRecord({ id: "pm/release-notes", kind: "decision", text: "Write the release notes per braid, or one page per release?", at: at(100), thread: "demo-pm-6", code: "q-f010", words: "velvet comet", by: "pm", options: ["Per braid", "One page per release"] });

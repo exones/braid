@@ -249,8 +249,9 @@ export function pushesOf(board: BoardData): Push[] {
   const out: Push[] = [];
   const merges = new Map<string, { link: string | null; items: Forward[] }>();
   const running = new Set((board.programmes ?? []).filter(livePm).map((p) => p.slug));
-  // A question in Not active (0183/B) or snoozed (0183/C) pushes nothing: its key leaves the sent ones, so its return pushes once.
-  const quiet = new Set((board.questions ?? []).flatMap((q) => (q.inactive == null && q.snoozed == null ? [] : [q.code])));
+  // A question in Not active (0183/B) pushes nothing: its key leaves the sent ones, so its return pushes once. A snoozed one (0183/C)
+  // is in no card's or programme's needs at all, so it pushes nothing either, and its return pushes once the same way.
+  const quiet = new Set((board.questions ?? []).flatMap((q) => (q.inactive == null ? [] : [q.code])));
   // A programme's own pushes: the PM's request on it, else its stall; what the PM forwarded from its braids. Done and stopped ones push nothing.
   for (const p of board.programmes ?? []) {
     if (!livePm(p)) {
