@@ -212,6 +212,21 @@ test("the coordinator of a started braid put back by the user gets one message; 
   assert.deepEqual(p.sends.map((s) => s.thread), ["co-0004"]);
 });
 
+test("a Go that lands between the board's read of the plan and its look at the branch puts nobody \"back in the queue\" (gbx9)", async () => {
+  const p = programme();
+  const waker = Wake.lineCoordinatorWaker(p.run);
+  hold(p.w.root, "0004");
+  Q.queueCommand(p.w.root, ["3"], p.opts);
+  // The plan read before the Go; the waker runs after it, as it does after the other wakers' sends.
+  const stale = await seen(p);
+  await goAct(p, { braid: "0004" });
+  Q.unqueueCommand(p.w.root, ["3"], p.opts);
+  p.sends.length = 0;
+  await waker(stale, NOW, () => {});
+  await waker(await seen(p), NOW, () => {});
+  assert.deepEqual(p.sends, []);
+});
+
 test("a row with no braid is a card of its own at its place; the board's order moves it, and writes a braid waiting outside the line into the line", async () => {
   const p = programme();
   Q.queueCommand(p.w.root, ["3"], p.opts);
