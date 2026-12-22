@@ -543,11 +543,18 @@ test("braid start refuses a held braid with --force too, and names the way past 
     await assert.rejects(Start.startCommand(d.root, ["0012", "--force", ...more], startSrc(d), {}), /0012 is held with its programme pm\/demo \(usage pause\); nothing was started, with --force or without: braid release 0012 --only, or braid release --programme demo --first 0012$/);
     await assert.rejects(Start.startCommand(d.root, ["0016", "--force", ...more], startSrc(d), {}), /0016 is held \(its own reason\); nothing was started, with --force or without: braid release 0016$/);
   }
-  // A worker launch of a held braid standing in the line names the hold, not only the line (0187/C, ro45).
-  await assert.rejects(Launch.launchCommand(d.root, ["0012", "--role", "worker", "--thread", PM], { gh: d.gh }), /0012 is held with its programme pm\/demo \(usage pause\); nothing was started/);
   assert.equal(d.refs(), refs);
   Holds.holdAll(d.root, ["0002"], H("restart"));
   await assert.rejects(Start.startCommand(d.root, ["0002", "--force"], startSrc(d), {}), /0002 is held by Hold all \(restart\); nothing was started, with --force or without: braid release 0002 --only, or braid release --all$/);
+});
+
+test("a worker launch of a held, started braid in the line names the hold, not only the line (0187/C, ro45)", async () => {
+  const d = demo(BRAIDS, planText(BRAIDS, ["0010", "0012"]));
+  const launch = () => Launch.launchCommand(d.root, ["0010", "--role", "worker", "--thread", PM], { gh: d.gh });
+  await assert.rejects(launch(), /0010 has started and stands in the line of pm\/demo/, "without a hold the line's refusal applies");
+  holdDemo(d);
+  assert.ok(d.queue().includes("0010"), "still in the line under the hold");
+  await assert.rejects(launch(), /0010 is held with its programme pm\/demo \(usage pause\); nothing was started/);
 });
 
 test("diverged copies, one with a hold: line and the other only state: held, after a Go of a braid older than 0180: held", () => {
