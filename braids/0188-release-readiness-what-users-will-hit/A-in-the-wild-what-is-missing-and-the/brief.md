@@ -45,19 +45,29 @@ Method: braid-researcher. Look at about 25 sources: braid's own docs and install
 
 ## Completion
 
-- [ ] report.md answers the question: a ranked hiccups table (step, what the stranger sees, likelihood, blocking or not, what we can do, size S/M/L, the braid it feeds), covering install, first run, BRAID.md and skills setup, T3 and provider sign-in, GitHub, the board (token, ports, service), the first braid, the first PM programme, limits, failure and recovery
+- [x] report.md answers the question: a ranked hiccups table (step, what the stranger sees, likelihood, blocking or not, what we can do, size S/M/L, the braid it feeds), covering install, first run, BRAID.md and skills setup, T3 and provider sign-in, GitHub, the board (token, ports, service), the first braid, the first PM programme, limits, failure and recovery
   Proof: question: which steps fail or confuse a stranger. Candidates per step: works as documented / works with an undocumented step / fails. Deciding finding per row: the walk's run/ note (command and output) for walked steps; for unwalked steps (macOS, real sign-ins) the row is marked `inferred:` with the source it rests on. A known bad case the walk must catch: install with no Node 26 on PATH (expected: a clear refusal or a confusing error, recorded as seen).
-- [ ] The hidden-setup list: what this machine's setup hides (Volta, the board service, keyring, T3 versions, PowerShell 7, paths with spaces, non-GitHub remotes, monorepos, private forks, no T3 at all, Codex or Cursor only), each with what breaks and the evidence (file:line or a run)
+- [x] The hidden-setup list: what this machine's setup hides (Volta, the board service, keyring, T3 versions, PowerShell 7, paths with spaces, non-GitHub remotes, monorepos, private forks, no T3 at all, Codex or Cursor only), each with what breaks and the evidence (file:line or a run)
   Proof: each entry cites code (file:line) or a run/ note; entries without either are under `## Assumed or not checked`.
-- [ ] The release-gaps list: licence, security notes on the board token and remote access, privacy of the public record branches, telemetry, support, docs for outsiders, plus what 0102 lists, each open or closed with evidence and sized
+- [x] The release-gaps list: licence, security notes on the board token and remote access, privacy of the public record branches, telemetry, support, docs for outsiders, plus what 0102 lists, each open or closed with evidence and sized
   Proof: each gap cites the file that shows it open or closed, or a source id.
-- [ ] Proposed follow-up braids: title, one-line goal, size, the braid it extends (0100, 0101, 0102 or new), in the order to run them
+- [x] Proposed follow-up braids: title, one-line goal, size, the braid it extends (0100, 0101, 0102 or new), in the order to run them
   Proof: the list in report.md; each item traces to rows above.
-- [ ] Docs from BRAID.md `docs`: none edited (research only); report.md lists the docs it found wrong or missing for outsiders as findings
+- [x] Docs from BRAID.md `docs`: none edited (research only); report.md lists the docs it found wrong or missing for outsiders as findings
   Proof: the PR's diff touches only this strand's folder; report.md has the list.
-- [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
+- [x] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+Frame: the decision is what 0100, 0101 and 0102 must contain (and what new braids are needed) before a stranger can use braid. Sub-questions: (1) does the install path in the README work on a clean profile, and what does it fail with; (2) what does the first run of each core command do without T3, without a board, without a GitHub remote; (3) what does this machine's setup hide; (4) which release gaps are open. Candidates per step: works as documented / works with an undocumented step / fails.
+
+1. Desk walk: README, getting-started, npm-distribution, package.json, Install-Skills.ps1, Install-NodeToolchain.ps1, board.md (token, ports, service, Tailscale), BRAID.md template, the braid skill's setup checks, src/t3 and src/t3mcp (what braid assumes about T3), the 0100/0101/0102/0093 briefs. Findings cite file:line.
+2. Windows walk on this machine (scratch profile under the temp folder, a path with a space): HOME, USERPROFILE, APPDATA, LOCALAPPDATA, XDG_* and npm prefix/cache pointed there; PATH built from the node binary folder only, so the user's installed braid, Volta shims and board are not reachable. The installer is walked by its steps (clone from GitHub, npm ci, build, pack, npm install -g into the scratch prefix) and by `Install-Skills.ps1 -SkipCli -Target <scratch>`, never the full script: its board-service stop would reach the real scheduled task. Known bad case: no Node on PATH, and an older Node, recorded as seen. Then the first run in a scratch repository (no remote, then a non-GitHub remote): --help, list, new, check, status, limits, t3 login up to the prompt, board --demo briefly. Commands and outputs go to run/ notes; scratch state is deleted after.
+3. Linux and macOS: desk walks marked inferred:, from the code and sources (no container unless the PM allows one).
+4. Web sources (~25): T3 Code and provider install and sign-in docs, Node.js 26 per OS, three to five comparable CLIs' first-run docs (licence, security notes, doctor command), via a braid-researcher subagent; each read source in sources.md.
+5. report.md: ranked hiccups table, hidden-setup list, release-gaps list (0102's items checked), follow-up braids in run order, docs found wrong or missing for outsiders, Impact, Verified, Assumed or not checked. Gate: braid check --changed.
