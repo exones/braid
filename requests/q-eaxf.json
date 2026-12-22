@@ -1,0 +1,28 @@
+{
+  "code": "q-eaxf",
+  "item": "0191",
+  "kind": "decision",
+  "text": "0191 (Braid numbers never clash, and the record branch is braid-records): how should the shared record branch move from braid-requests to braid-records?",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P88. braid keeps its shared records (requests and answers, holds, snoozes, when items started and finished) on a Git branch called braid-requests. The name braid-records was agreed on 2026-12-15. This decides how existing projects get there. It is a question for the user because it concerns stored data. Nothing is built yet.\n\nThe order of steps (option A)\n1. You update braid on a machine. Nothing moves yet; braid reads the old branch.\n2. The first command or board action there that writes a record creates braid-records, starting from the last commit of braid-requests. Nothing is copied or rewritten: the new branch contains the old one's whole history.\n3. From then on updated braids write only braid-records. They still look at the old branch, and anything new on it is merged in at the next write, event by event.\n4. The old branch stays. It is deleted only when you say so, after every machine is updated.\n\nA write in flight at that moment\n- Two updated machines move at once: the second is refused by the server and redone on top of the first.\n- An old braid still running on the same machine: both take the same lock, so they take turns.\n- The board, an agent or a second machine still on the old version: what it writes on the old branch counts at once for updated machines and is merged in. braid warns that a machine still writes there. The limit: until it is updated, that machine doesn't see answers and holds written on the new branch.\n- Something written offline: merged in when that machine writes next.\n\nHow to go back\nOne Git push brings the old branch up to the new one; then install the earlier version. It then sees everything, also what was written after the move.\n\nWhat was checked: the Git steps (two creators at once, a late write merged in, the way back) were run on 2026-12-23 in throwaway repositories. The braid code itself is not written; its tests must show that no event is lost with several writers at once.\n\nThe options\nA. As above. Simplest: Git's history is the only state. Recommended.\nB. Also keep writing everything to the old branch, so a machine not yet updated sees all of it. Costs a second branch in every write, and a later step to stop it. Only worth it if a machine must stay on the old version for days.\nC. A, and the idea inbox (branch braid-inbox) moves into braid-records as a folder. One branch and one fetch instead of two, but a second and harder move: the two branches share no history, so late writes need translating. It can also be done later on its own.\n\nUnblocks: 0191/B (The record branch moves to braid-records by itself) and the docs after it.",
+  "options": [
+    "Move by itself, old branch kept",
+    "Same, and mirror to the old branch",
+    "Same as A, and move the inbox in",
+    "Change something"
+  ],
+  "words": "golden wagon",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:d14896e2-2dc7-4b6b-be38-3e44233ce16f",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:16:49.110Z",
+      "by": "coordinator"
+    }
+  ]
+}
