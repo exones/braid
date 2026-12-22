@@ -1,0 +1,26 @@
+{
+  "code": "q-9gdt",
+  "item": "0187/C",
+  "kind": "decision",
+  "text": "Accept the new log-naming rule in decision D35?",
+  "context": "Project braid, programme Autonomous dev machine, braid 0187 (Sweep #2: the small unowned fixes), strand C (CLI wording and small records), PR #659.\nEach agent thread writes its own log file in an item's folder, named by a short form of the thread's id. Decision D35 in docs/decisions.md says that short form is the first 8 letters or digits after the id's last colon. Two threads with similar ids can then share one log file; the review reproduced it.\nThe new rule: an id that ends in a full UUID keeps its first 8 characters, so most file names look as before; any other id gets a hash of the whole id. Existing log files keep their names and are still read.\nWhy asked: the steady preset asks before contradicting a recorded decision.\nChecked: tests cover both collisions; the re-check confirmed that existing logs are still found and read. A running thread whose id is not a full UUID starts a new file after the change.\nThe answer unblocks merging C into the braid branch, then the docs strand F and the final PR.",
+  "options": [
+    "Yes, change D35",
+    "No, keep the old rule"
+  ],
+  "words": "round violin",
+  "key": "architecture",
+  "by": "coordinator",
+  "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T21:56:39.093Z",
+      "by": "coordinator"
+    }
+  ]
+}
