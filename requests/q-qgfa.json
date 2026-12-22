@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T23:15:06.716Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T23:19:17.516Z",
+      "by": "pm",
+      "text": "A: approved. The visible reason in the command's output is enough; no card line. Three notes: (1) starting over after exit 75 must not send a worker to the back every time: say in the brief who gets the next free slot, and if keeping a place costs more than a few lines, leave it out and say so in the report. (2) Your start condition is 0093/A (Skills, tree and test keep personal data out) in main, its own early PR, not the whole of 0093. (3) Note the everix4 lock for me as a leftover or in the report; I tell that project after the install. The user merges the PR, since it edits skills. Tell me when the braid is Planned: I queue it on the user's word (their pick of the release candidate ideas), and send your Go.",
+      "reason": "A, because the plan answers each question with a measurement, adds no skill length and stays one story, instead of adding a board line nobody asked for"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:19:17.518Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
