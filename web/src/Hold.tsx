@@ -381,24 +381,26 @@ export function ContinueChoices({ braid, slug, braids, rows, busy, send, cancel 
       <div className={CHOICE}>
         <button type="button" disabled={busy} onClick={() => send(bodies.first)} className={`${WIDE} cursor-pointer ${SKY}`}><PlayIcon /> Release {slug}, {braid.id} first</button>
         <p className="mt-1.5 text-[13px] text-slate-600">The hold ends.{going.length === 0 ? " The" : ` ${going.join(", ")}, still running, just go${going.length === 1 ? "es" : ""} on; the`} PM takes {order.length === 0 ? "nothing else: its line is empty." : "the others in this order:"}</p>
-        <ol aria-label={`The line of ${slug} after the release`} className="mt-1.5 list-none rounded-md bg-slate-50 p-2 text-[13px]">
-          {shown.map((c, i) => (
-            <li key={c.id} className="mb-1 flex gap-2">
-              <span className={`inline-flex size-5 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white ${i === 0 ? "bg-blue-600" : "bg-slate-900"}`}>{i + 1}</span>
-              <span>
-                <b>{c.id}</b> {isRowItem(c) ? c.row.title : c.title}
-                {c === braid ? <small className="text-slate-500"> · this one</small> : !isRowItem(c) && started(c) && c.total > 0 ? <small className="text-slate-500"> · started {c.done}/{c.total}</small> : null}
-              </span>
-            </li>
-          ))}
-          {(more > 0 || own.length > 0) && (
-            <li className="text-xs text-slate-500">
-              {more > 0 ? `and ${more} more in the same order` : ""}
-              {more > 0 && own.length > 0 ? " · " : ""}
-              {own.length > 0 ? `${own.map((b) => b.id).join(", ")} stay${own.length === 1 ? "s" : ""} held on ${own.length === 1 ? "its" : "their"} own` : ""}
-            </li>
-          )}
-        </ol>
+        {(shown.length > 0 || own.length > 0) && (
+          <ol aria-label={`The line of ${slug} after the release`} className="mt-1.5 list-none rounded-md bg-slate-50 p-2 text-[13px]">
+            {shown.map((c, i) => (
+              <li key={c.id} className="mb-1 flex gap-2">
+                <span className={`inline-flex size-5 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white ${i === 0 ? "bg-blue-600" : "bg-slate-900"}`}>{i + 1}</span>
+                <span>
+                  <b>{c.id}</b> {isRowItem(c) ? c.row.title : c.title}
+                  {c === braid ? <small className="text-slate-500"> · this one</small> : !isRowItem(c) && started(c) && c.total > 0 ? <small className="text-slate-500"> · started {c.done}/{c.total}</small> : null}
+                </span>
+              </li>
+            ))}
+            {(more > 0 || own.length > 0) && (
+              <li className="text-xs text-slate-500">
+                {more > 0 ? `and ${more} more in the same order` : ""}
+                {more > 0 && own.length > 0 ? " · " : ""}
+                {own.length > 0 ? `${own.map((b) => b.id).join(", ")} stay${own.length === 1 ? "s" : ""} held on ${own.length === 1 ? "its" : "their"} own` : ""}
+              </li>
+            )}
+          </ol>
+        )}
       </div>
       <div className="mt-4 flex justify-end">{cancel}</div>
     </>

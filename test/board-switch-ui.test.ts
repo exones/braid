@@ -217,6 +217,10 @@ test("continue how?: Only sends { braid, only }, Release … first sends { progr
   const run = renderToStaticMarkup(app.ContinueChoices({ braid: braids.find((b: any) => b.id === "0229"), slug: "revamp", braids, rows: [], busy: false, send: () => {}, cancel: null }));
   assert.match(run, /The hold ends\. 0229, still running, just goes on; the PM takes the others in this order:/);
   assert.match(run, /runs, marked “running despite the hold”/);
+  // A running braid with no line behind it: no empty list.
+  const only = renderToStaticMarkup(app.ContinueChoices({ braid: braids.find((b: any) => b.id === "0229"), slug: "revamp", braids: [braids.find((b: any) => b.id === "0229")], rows: [], busy: false, send: () => {}, cancel: null }));
+  assert.match(only, /the PM takes nothing else: its line is empty\./);
+  assert.doesNotMatch(only, /<ol/);
   assert.doesNotMatch(run, /this one|<b>0229<\/b> /);
   // Nothing running: the sentence starts with a capital.
   const idle = braids.filter((b: any) => b.id !== "0229");
