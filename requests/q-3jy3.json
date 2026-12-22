@@ -1,0 +1,27 @@
+{
+  "code": "q-3jy3",
+  "item": "0183/C",
+  "kind": "question",
+  "text": "0183/C Snooze: keep snoozes in their own files next to the requests (nothing moves), or inside the request?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0183 (A calmer Questions panel), strand 0183/C (Snooze a question or a programme). PR #637 goes into the braid branch. The user asked how snooze is stored before deciding (noisy-camel-xlte). This explains it and asks again.\n\nHow snooze is stored:\n- Nothing is moved. The question's request file stays where it is, in requests/<code>.json, unchanged.\n- A snooze adds a small second file next to it on the same braid-requests branch: snoozes/<code>.json for one question, snoozes/pm-<slug>.json for a whole programme.\n- That file is a list of events:\n  - \"snoozed by the user until <time>\";\n  - \"brought back by the user\";\n  - \"the asker was told\", so that a restarted board doesn't tell it twice.\n- Whether a question is snoozed is read from that file and the clock. Snoozing again or bringing it back adds an event; nothing is deleted.\n- The board joins the two files when it reads.\n- This follows plan decision 11, approved with the plan (proud-panda-2unz).\n\nWhy not a record inside the request (what you expected):\n1. Older braid versions still run in other projects and threads. When an older braid finds an event kind it doesn't know in a request, such as a new \"snoozed\" event, it rejects the whole request: that question would vanish from the older board and commands. A separate file is ignored by an older braid, which then simply shows the question unsnoozed. That is safe.\n2. A programme snooze belongs to no single request. It covers all the programme's questions, later ones too, so it needs its own record anyway.\n3. The board writes the \"asker was told\" events, and those never touch the request itself.\n\nIt could still live inside the request, as the two new fields of 0183/B (about, beforeStart) do. Those sit as extra fields on the existing \"opened\" event, which older braids keep. A snooze would have to be stored the same way, as extra fields on an existing event kind such as \"reminded\". That works, but it misuses an event for something it isn't. Programme snoozes would still need their own file, so there would be two places instead of one.\n\nAnswer:\nA. Keep the snoozes/ files (recommended): merge 0183/C as it is.\nB. Store a question's snooze inside its request (as extra fields on an existing event); programme snoozes stay in their own file. The worker reworks 0183/C, then a re-review.\nC. Stop here.",
+  "options": [
+    "Keep the snoozes/ files",
+    "Inside the request",
+    "Stop here"
+  ],
+  "words": "sleepy zebra",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T10:22:56.275Z",
+      "by": "coordinator"
+    }
+  ]
+}
