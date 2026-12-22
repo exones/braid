@@ -1,7 +1,7 @@
 ---
 id: '0190'
 title: "Sweep #3: the bugs among the ideas, and the last leftovers"
-status: Planned
+status: Working
 labels: ["kind:goal"]
 dependencies: []
 related: ['0187', '0097', '0088', '0135', '0102']
