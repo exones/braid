@@ -8,7 +8,7 @@
 - **Recorded on the record branch:** a person on each record, an owner record per braid. This is B's path, and it needs an identity first.
 - **Handed to a store:** C's GitHub issues or D's database.
 
-The user's constraint, **requests are per person**, needs two things whatever the family. Each braid has a known owner, and `routeOf` stops treating "not the PM" as "the user" (`pm.ts:68-69` [S2]). Every design below says how it does both. One step keeps every later option open: an identity (a GitHub login) and an owner per braid, both resolved behind one reader. It is a **leaning, not a recommendation**. Confidence in the basis: high for what the designs change, which rests on code read at this base and on B's measured rows. Medium for sizes and fragility, which are inferred unless a row or source is cited. No design was built or run.
+The user's constraint, **requests are per person**, needs two things whatever the family. Each braid has a known owner, and `routeOf` stops treating "not the PM" as "the user" (`pm.ts:65-69` [S2]). Every design below says how it does both. The leaning, **not a recommendation**, is to start with an identity (a GitHub login) and an owner per braid, both resolved behind one reader. inferred: that first step closes off no later option (see "Mixes and orderings"). Confidence in the basis: high for what the designs change, which rests on code read at this base and on B's measured rows. Medium for sizes and fragility, which are inferred unless a row or source is cited. No design was built or run.
 
 ## Frame
 
@@ -33,7 +33,7 @@ The user's constraint, **requests are per person**, needs two things whatever th
 | **I2 Git author** (`user.email` of record commits) | Free: every record commit has it today (B row 5) | Emails are personal data on a public branch; differs per machine | none | inferred: a person on two machines with two emails is two people | none |
 | **I3 git-bug-style identities in Git** (S7) | Works offline, no forge | A second identity system beside GitHub's | M | inferred: identities to merge when someone sets up twice | One setup per person |
 
-I2 is listed for completeness. Its personal-data problem rules it out on a public branch (memory rule: requests are public). (c) plugs in here: a store authenticates its own users (B's store list, "Identity").
+I2 is listed for completeness. Its personal-data problem rules it out on a public branch (inferred: `braid-requests` is pushed to the public `origin`, so its records are public, as B's "What a team mode needs" says; an email there is personal data). (c) plugs in here: a store authenticates its own users (B's store list, "Identity").
 
 ## Concern 1: ownership
 
@@ -70,6 +70,10 @@ Who owns a braid, how it changes hands, and what happens when the owner is away.
 | **Q4 Store routes** (C: the issue assignee gets the comment; D: query "open, asked of X") | The store's assignee or query (B-S25: "automatically subscribed to issues that are assigned to you") | Notifications and routing come with the store | Needs C or D; the board then reads two sources during migration | (c) | (c) | (c) |
 
 **Answering someone else's question.** Anyone can still answer one on purpose. Q2 and Q3 record `by: <login>`, and the board's "answer for <owner>" is an explicit act, not the default view. Today nothing stops it, and the record says "the user" (B row 5, measured).
+
+**Forwarded requests and braid-to-braid waits.** `routeOf` also returns "the user" for a forwarded request (`pm.ts:65-66`) and for a request `to: <braid number>` (`pm.ts:68-69`) [S2]. They need different handling:
+- **Forwarded** (the PM passed it to the user, `requests.ts:230` writes `to: user`). Q1: it is mine when the PM's thread (`pm`, `requests.ts:103` [S1]) is in my T3, since the forwarding PM is mine. Q2: `braid forward` writes `to: user:<login>` with the programme's owner. Q3: read-time routing to the owner of the request's braid, or of its programme for a PM-run braid (`throughPm`, `pm.ts:44-45`).
+- **To another braid** (a wait, `isWait` `requests.ts:315`): the Questions panel already leaves waits out (`questions.ts:215`), and reminders go to the addressed braid's coordinator in the local T3, else its PM (`waits.ts:55-63`). So no person sees them today. In Q1, only the board whose T3 runs the addressed coordinator reminds it (the same as T1). In Q2 and Q3, the wait stays addressed to the braid, not a person, and its escalation, when a reminder finds no coordinator, goes to that braid's owner rather than to whoever's board looks. inferred: from `waits.ts:55-63`, not run.
 
 **PM requests.** In every design, `--to pm` stays. The difference is the PM's escalation target: today it is "the user". It becomes the programme's owner, or a backup under A2. In Q1 to Q3, `pmGone` is only judged for PM threads this board's T3 can know.
 
@@ -153,7 +157,7 @@ Each item traces to the sections above. Nothing here is settled.
   - The first-creation retry in `gitbranch.ts`, part of B's F1 (B row 3).
   - T4 and R2, which are B's F5.
   - All of them are single-user fixes as well (B's "One user on two machines").
-- **Identity (I1) unlocks every recorded design** (O2, O3, Q2, Q3, N3, H2/H3, T2) and is what C's assignees and D's users key on anyway. Doing it early forecloses nothing (inferred from the tables).
+- **Identity (I1) unlocks every recorded design** (O2, O3, Q2, Q3, N3, H2/H3, T2) and is what C's assignees and D's users key on anyway. inferred from the tables: doing it early closes off no later design.
 - **One owner reader, many back ends:** read ownership through one function that tries O3 (or O4 later), then O2, then O1. Q3, H2, T3 and P1 then work unchanged whichever store wins. That is how B's option 1 "can be taken over" by option 4. inferred from the routing being "derived at each read" [S2].
 - **Combinations that fit:**
   - O3 + Q3 + A2 + T1 + T3 + P1 + H2: B's option 1, completed with away cover.
@@ -169,7 +173,7 @@ Each item traces to the sections above. Nothing here is settled.
   - **Git-first** (B's path): H1 → N2 → I1 + O3 → Q3 + T1 + T3 → H2 → P1 + A2 → T4/R2.
   - **Minimum**: H1 → O1 + Q1 + T1 → docs (N1's rules, B's F7). It has the fewest builds and leaves B rows 1, 5 (audit) and 16 open.
   - **Store-first**: H1 → I1 → wait for C or D → O4 + Q4 + N6 + H5 + T5 + P4. It builds the least on Git and blocks on C or D.
-- **Leaning (labelled as a leaning, not a recommendation):** I1 and a single owner reader first, then O3 + Q3. This is the only path where the user's constraint holds across a hand-over (the per-person table), and whatever store wins later sits behind the reader.
+- **Leaning (labelled as a leaning, not a recommendation):** I1 and a single owner reader first, then O3 + Q3. Among the Git-only designs, this is the only pair where the user's constraint holds across a hand-over (the per-person table; O4 + Q4 holds too, but it needs C or D). inferred: whatever store wins later can sit behind the same reader.
 
 ## Against, unknowns, searched
 
@@ -213,7 +217,9 @@ Needs the user: none for this strand. For the braid's summary, the user's choice
 ## Assumed or not checked
 
 - inferred: every size (S/M/L), from the files each design touches; nothing was built.
-- inferred: the fragility notes marked `inferred:` in the tables (O1, O2, O3 offline, Q1 to Q3, N2's gaps, N3, N4, H1 to H3, T1, T2, T4, P1, P2, R3).
+- inferred: the fragility notes marked `inferred:` in the tables (I1, I2, I3, O1, O2, O3 offline, Q1 to Q3, N2's gaps, N3, N4, H1 to H3, T1, T2, T4, P1, P2, R3), and N5's uncited "low once done".
+- inferred: how Q1 to Q3 treat forwarded requests and braid-to-braid waits (from `pm.ts:44-69`, `requests.ts:230, 315`, `questions.ts:215`, `waits.ts:55-63`; not run).
+- inferred: that `braid-requests` is public because it is pushed to the public `origin` (I2's exclusion).
 - inferred: that on public ntfy the topic name is the access (P2); the ntfy docs were not read.
 - inferred: that an older braid reading `to: user:<login>` treats it as the user's (from `pm.ts:68-69`); not run, and no older version needs support.
 - inferred: that a claim file (N2) can be dropped later without harm, so F1 doesn't foreclose N6.
