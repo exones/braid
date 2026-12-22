@@ -121,8 +121,8 @@ const notStarted = (card: BraidCard): boolean => card.status === "Planned" || ca
 /**
  * Why a request is out of the panel's list (0183/B, decision 8), or null. It applies to the braid the request belongs to or is about:
  * held (its own hold, its programme's or Hold all, read through the one reader of holds as `sig.pauses`), in its programme's line, or never
- * started. A plan, a `--before-start` request, a T3 approval, a coordinator's question on a braid it is still planning, and any request whose
- * braid the board doesn't know stay. A programme's own question goes when its programme is held (decision 18).
+ * started. A braid paused for a usage limit, a plan, a `--before-start` request, a T3 approval, a coordinator's question on a braid it is still planning, and any request whose
+ * braid the board doesn't know stay. A programme's own question, or one about a plan row with no braid yet, goes when its programme is held (decision 18).
  */
 function inactiveOf(r: Request, braid: string | null, card: BraidCard | undefined, programme: Programme | undefined, sig: Signals): Inactive | null {
   if (isT3Request(r) || r.kind === "plan" || r.beforeStart === true) {
@@ -137,6 +137,10 @@ function inactiveOf(r: Request, braid: string | null, card: BraidCard | undefine
   const pause = sig.pauses?.get(braid);
   if (pause !== undefined && reasonOf(pause) === "hold") {
     return { why: "held", note: pause.via === "programme" ? `Held by its programme ${pause.programme ?? ""}`.trim() : pause.via === "all" ? "Held by Hold all" : heldLead(pause, sig.now) };
+  }
+  // A limit pause is no hold (decision 8): its questions stay, also when the braid is in its programme's line.
+  if (pause !== undefined) {
+    return null;
   }
   if (card.queue !== null) {
     return { why: "queued", note: card.queue.outside === true ? `Queued: waits for the PM's go in ${card.queue.programme}` : `Queued: place ${card.queue.place} of ${card.queue.of} in ${card.queue.programme}` };

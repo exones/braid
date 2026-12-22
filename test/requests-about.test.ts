@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { git, load, world } from "./support/done-fixtures.ts";
 
 // 0183/B: a programme's request says what it is about (`braid ask pm/<slug> --about`), and any request may say the braid can't
-// start without it (`--before-start`). Both are optional fields of the request's file that older braids ignore.
+// start without it (`--before-start`). Both ride on the request's `opened` event, which an older braid keeps whole when it rewrites the file.
 
 const Cmd: any = await load("../../dist/commands/requests.js");
 const Rec: any = await load("../../dist/braids/requests.js");
@@ -22,10 +22,10 @@ const NEW = {
   to: "user",
   doneWhen: "answered",
   eta: null,
-  events: [{ event: "opened", at: "2026-12-21T10:00:00.000Z", by: "pm" }],
-  about: "0004/B",
-  beforeStart: true,
+  events: [{ event: "opened", at: "2026-12-21T10:00:00.000Z", by: "pm", about: "0004/B", beforeStart: true }],
 };
+/** The same request with `opened` carrying other values (`undefined` leaves a field out). */
+const withOpened = (fields: Record<string, unknown>) => ({ ...NEW, events: [{ event: "opened", at: "2026-12-21T10:00:00.000Z", by: "pm", ...fields }] });
 /** The field list `toFile` wrote before 0183/B: what an older braid writes back when it adds an event. */
 const OLDER_FIELDS = ["code", "item", "kind", "text", "context", "options", "words", "key", "by", "thread", "to", "pm", "doneWhen", "pr", "head", "eta", "events", "queue"];
 const olderRewrite = (file: Record<string, unknown>, event: object): string =>
@@ -35,25 +35,26 @@ test("about and beforeStart round-trip on the record, and are written only when 
   const read = Rec.parseRecord(FILE, JSON.stringify(NEW));
   assert.deepEqual([read.about, read.beforeStart], ["0004/B", true]);
   const written = JSON.parse(Rec.mergeRecord(FILE, JSON.stringify(NEW), JSON.stringify(NEW)));
-  assert.deepEqual([written.about, written.beforeStart], ["0004/B", true]);
-  const plain = Rec.parseRecord(FILE, JSON.stringify({ ...NEW, about: undefined, beforeStart: undefined }));
+  assert.deepEqual([written.events[0].about, written.events[0].beforeStart], ["0004/B", true]);
+  assert.ok(!("about" in written) && !("beforeStart" in written), "not top-level fields: an older braid would drop those");
+  const plain = Rec.parseRecord(FILE, JSON.stringify(withOpened({})));
   assert.ok(!("about" in plain) && !("beforeStart" in plain), "no empty fields on a record without them");
   for (const row of ["0004", "P82", "0004/AB"]) {
-    assert.equal(Rec.parseRecord(FILE, JSON.stringify({ ...NEW, about: row })).about, row);
+    assert.equal(Rec.parseRecord(FILE, JSON.stringify(withOpened({ about: row }))).about, row);
   }
 });
 
-test("an older braid's rewrite drops about: the request still parses, and reads as the programme's own", () => {
+test("an older braid's rewrite keeps about and beforeStart: they ride on the opened event, which it writes back whole", () => {
   const rewritten = olderRewrite(NEW, { event: "reminded", at: "2026-12-21T11:00:00.000Z", by: "board", text: "nudged" });
   const read = Rec.parseRecord(FILE, rewritten);
   assert.equal(read.state, "open");
   assert.equal(read.events.length, 2);
-  assert.ok(!("about" in read) && !("beforeStart" in read));
+  assert.deepEqual([read.about, read.beforeStart], ["0004/B", true]);
 });
 
 test("a malformed about or beforeStart is left out; the request is kept", () => {
   for (const about of ["4", "0004/b", "P", "p12", "0004 ", 12, null, ["0004"]]) {
-    const read = Rec.parseRecord(FILE, JSON.stringify({ ...NEW, about, beforeStart: "yes" }));
+    const read = Rec.parseRecord(FILE, JSON.stringify(withOpened({ about, beforeStart: "yes" })));
     assert.equal(read.code, "q-ab12", String(about));
     assert.ok(!("about" in read) && !("beforeStart" in read), String(about));
   }
@@ -61,7 +62,7 @@ test("a malformed about or beforeStart is left out; the request is kept", () => 
 
 test("two events written on two clones and replayed: about and beforeStart survive mergeRecord, whichever side lost them", () => {
   const ours = JSON.stringify({ ...NEW, events: [...NEW.events, { event: "eta", at: "2026-12-21T10:30:00.000Z", by: "pm", text: "2026-12-22T09:00:00.000Z" }] });
-  // The remote's copy was rewritten by an older braid: its fields lack both.
+  // The remote's copy was rewritten by an older braid: only its field list, the events as they were.
   const theirs = olderRewrite(NEW, { event: "reminded", at: "2026-12-21T10:20:00.000Z", by: "board", text: "nudged" });
   for (const [a, b] of [[ours, theirs], [theirs, ours]] as const) {
     const merged = Rec.parseRecord(FILE, Rec.mergeRecord(FILE, a, b));

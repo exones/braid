@@ -14,7 +14,7 @@ const holds: any = await load("../dist/braids/holds.js");
 const filter: any = await load("../dist/board/filter.js");
 const widths: any = await load("../dist/board/widths.js");
 const message: any = await load("../dist/notify/message.js");
-const { newRecord }: any = await load("../dist/braids/requests.js");
+const { newRecord, parseRecord }: any = await load("../dist/braids/requests.js");
 
 const NOW = new Date("2026-12-21T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -40,15 +40,18 @@ const BRAIDS = [
   braid("0016", "To Do"), // idle's only braid
   braid("0017", "In Progress"), // in the held programme
   braid("0018", "In Progress"), // paused for a usage limit
+  braid("0019", "In Progress"), // paused for a usage limit and in lim's line
 ];
 const plan = (slug: string, lines: string[]) => plans.planOf(slug, `pm/${slug}`, ["---", `programme: ${slug}`, `title: ${slug}`, "goal: g", ...lines, "---", ""].join("\n"));
 const RUN = plan("run", ["state: running", "limit: 2", "rows:", "  - P1 | 0010 | Ten | running", "  - P2 | 0011 | Eleven | planned", "  - P3 | 0012 | Twelve | queued", "  - P4 | - | Later | planned", "  - P5 | 0014 | Fourteen | running", "queue:", "  - 0012"]);
 const IDLE = plan("idle", ["state: running", "rows:", "  - P1 | 0016 | Sixteen | planned"]);
-const HELD = plan("held", ["state: held", `hold: ${ago(30)} wait for the release`, "rows:", "  - P1 | 0017 | Seventeen | running"]);
+const HELD = plan("held", ["state: held", `hold: ${ago(30)} wait for the release`, "rows:", "  - P1 | 0017 | Seventeen | running", "  - P2 | - | Later | planned"]);
+const LIM = plan("lim", ["state: running", "rows:", "  - P1 | 0019 | Nineteen | queued", "queue:", "  - 0019"]);
 const HOLD = { words: "freeze", who: "user", waitsFor: null, thread: "thread-0013-abcdef", at: new Date(ago(20)) };
 const OWN = new Map([
   ["0013", holds.holdRecord("0013", HOLD)],
   ["0018", { ...holds.holdRecord("0018", HOLD), reason: "limit", provider: "Claude", resumeAt: ago(-60) }],
+  ["0019", { ...holds.holdRecord("0019", HOLD), reason: "limit", provider: "Claude", resumeAt: ago(-60) }],
 ]);
 
 const gh: any = { status: { state: "ok" }, prs: new Map() };
@@ -82,6 +85,8 @@ const CASES: [string, any, string | null][] = [
   ["a PM's question about a braid never started", req("pm/run", "question", { by: "pm", about: "0011" }), "not started"],
   ["a PM's own question on a braid never started", req("0011", "decision", { by: "pm" }), "not started"],
   ["a held programme's own question (decision 18)", req("pm/held", "question", { by: "pm" }), "held"],
+  // Decision 18 on purpose: a question about a row with no braid yet is the PM's own about its plan, so it goes with the programme's hold.
+  ["a held programme's question about a row with no braid yet (decision 18)", req("pm/held", "question", { by: "pm", about: "P2" }), "held"],
   ["a PM's question about a row whose braid is queued", req("pm/run", "question", { by: "pm", about: "P3" }), "queued"],
   ["stays: a plan request of a queued braid", req("0012", "plan"), null],
   ["stays: --before-start on a queued braid", req("0012", "question", { beforeStart: true }), null],
@@ -108,6 +113,29 @@ test("Not active holds exactly the questions of decision 8, and says why", () =>
   assert.match(only(CASES[0]?.[1]).inactive.note, /^Held by you since/);
   assert.equal(only(CASES[1]?.[1]).inactive.note, "Held by its programme held");
   assert.equal(only(CASES[2]?.[1]).inactive.note, "Queued: place 1 of 1 in run");
+});
+
+test("a braid paused for a usage limit stays active though it is also in its programme's line (a limit pause is no hold, decision 8)", () => {
+  const programmes = [RUN, IDLE, HELD, LIM];
+  const plainQueued = only(req("0019", "question"), { programmes, braids: BRAIDS });
+  assert.equal(plainQueued.inactive, null, "the limit pause wins over the line");
+  assert.equal(only(req("pm/lim", "question", { by: "pm", about: "0019" }), { programmes }).inactive, null, "a PM's question about it too");
+});
+
+test("a --before-start question still shows after an older braid rewrote its record (it keeps every event whole)", () => {
+  // As this braid writes it: the opened event carries beforeStart and about.
+  const file = { code: "q-old1", item: "0012", kind: "question", text: "Which rule first?", by: "coordinator", thread: null, to: "user", doneWhen: "answered", eta: null, events: [{ event: "opened", at: ago(10), by: "coordinator", beforeStart: true }] };
+  const pmFile = { ...file, code: "q-old2", item: "pm/run", by: "pm", events: [{ event: "opened", at: ago(10), by: "pm", about: "0012", beforeStart: true }] };
+  // What an older braid's toFile writes back when it adds a reminder: only the fields it knows, the events as they were.
+  const OLDER = ["code", "item", "kind", "text", "context", "options", "words", "key", "by", "thread", "to", "pm", "doneWhen", "pr", "head", "eta", "events", "queue"];
+  const rewrite = (f: Record<string, unknown>) => JSON.stringify(Object.fromEntries([...OLDER.flatMap((k) => (k in f ? [[k, f[k]]] : [])), ["events", [...(f["events"] as object[]), { event: "reminded", at: ago(5), by: "board", text: "nudged" }]]]));
+  for (const f of [file, pmFile]) {
+    const r = parseRecord(`requests/${f.code}.json`, rewrite(f));
+    assert.equal(r.beforeStart, true, f.code);
+    const q = only(r);
+    assert.equal(q.inactive, null, `${f.code}: shown while its braid is queued`);
+    assert.equal(q.badge, "can't start", f.code);
+  }
 });
 
 test("Not active is out of every count: header, rail and phone tab read shownCount; a programme's chip too, a braid's chip keeps it", () => {

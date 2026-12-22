@@ -524,7 +524,9 @@ A question whose braid can't do anything with an answer now is **Not active** (d
 - held, by its own hold, its programme's or Hold all (a limit pause is not a hold: those questions stay);
 - queued, waiting for its place or for the PM's go;
 - not started (Planned or Backlog) and the question is the PM's or the programme's;
-- or, for a programme's own question, its programme is held (D0183.6).
+- or, for a programme's own question or one about a plan row with no braid yet, its programme is held (D0183.6).
+
+A braid paused for a usage limit keeps its questions active, also when it is in its programme's line: a limit pause is no hold.
 
 These stay active whatever the braid's state: a plan to approve, a question asked with `--before-start`, a coordinator's question on a braid it is still planning, a T3 approval, and a question on a braid the board doesn't know. When the braid runs again its questions come back into the list and the counts by themselves, and push once ([Notifications](#notifications)). The group opens by itself when the panel is filtered to one braid (a card's chip); otherwise it is folded and the choice is kept (local storage `braid-questions-not-active`). A braid card whose questions are all Not active keeps its lane and its chip, which reads `❓ 2 · not active`; a click opens the panel filtered to the braid with the group open (`src/board/questions.ts`, `inactiveOf`).
 
@@ -540,7 +542,7 @@ Otherwise a question shows `blocks N` for the items it blocks, or nothing.
 
 ### What a programme's request is about
 
-`braid ask pm/<slug> … --about <braid>|<strand>|<row>` records what a programme's question is about: a braid (`0004`), a strand (`0004/B`) or a row of the programme's plan (`P12`); nothing is read from the question's text (D0183.3). A row is read again at each refresh, so once the plan gives the row a braid the question follows it. The about decides the row's code, its line under the question ("PM · about strand 0004/B Limit headers", "PM · about plan row P5 · no braid yet"), the Braid filter, the owner group (the braid's), the badge and Not active. A request without `--about` is the programme's own: shown as `PM` with "PM · working-product's own question", and it stays in the list while the programme runs.
+`braid ask pm/<slug> … --about <braid>|<strand>|<row>` records what a programme's question is about: a braid (`0004`), a strand (`0004/B`) or a row of the programme's plan (`P12`); nothing is read from the question's text (D0183.3). A row is read again at each refresh, so once the plan gives the row a braid the question follows it. It is stored on the request's `opened` event, so an older braid that rewrites the record keeps it. The about decides the row's code, its line under the question ("PM · about strand 0004/B Limit headers", "PM · about plan row P5 · no braid yet"), the Braid filter, the owner group (the braid's), the badge and Not active. A request without `--about` is the programme's own: shown as `PM` with "PM · working-product's own question", and it stays in the list while the programme runs.
 
 ### Several open requests on one item
 

@@ -56,6 +56,9 @@ export interface RequestEvent {
   readonly text?: string;
   /** The PM's reason, when the PM answered for the user (filled by 0070/B); an estimate's why; an escalation's cause. */
   readonly reason?: string;
+  /** On the `opened` event only (0183/B): what a programme's request is about and whether the braid can't start without it. They ride on the event because an older braid keeps every event whole when it rewrites the file, while it drops top-level fields it doesn't know. */
+  readonly about?: string;
+  readonly beforeStart?: true;
 }
 
 /** The record's branch. */
@@ -109,7 +112,7 @@ export interface Request {
   readonly events: readonly RequestEvent[];
   /** A queued record (`braid queue`, 0145): the braid waits on purpose for `for` (the PM's go), until `until` (ISO) or open-ended. Stored with `to: self`, so an older braid reads it as a timed wait: no user need, no reminder. */
   readonly queue?: Queue;
-  /** What a programme's request is about (`ask pm/<slug> --about`, 0183/B): a braid (`0004`), a strand (`0004/B`) or a plan row (`P82`); absent: the programme's own. An older braid drops it when it rewrites the file: the request then reads as the programme's own, shown. */
+  /** What a programme's request is about (`ask pm/<slug> --about`, 0183/B): a braid (`0004`), a strand (`0004/B`) or a plan row (`P82`); absent: the programme's own. Read from the `opened` event, which an older braid's rewrite keeps whole. */
   readonly about?: string;
   /** The braid can't start without the answer (`ask --before-start`, 0183/B): it stays in the panel while the braid is queued, held or not started. */
   readonly beforeStart?: true;
@@ -160,8 +163,6 @@ interface RecordFile {
   readonly eta: string | null;
   readonly events: readonly RequestEvent[];
   readonly queue?: Queue;
-  readonly about?: string;
-  readonly beforeStart?: true;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -187,8 +188,6 @@ function toFile(r: Request): RecordFile {
     eta: r.eta,
     events: r.events,
     ...(r.queue === undefined ? {} : { queue: r.queue }),
-    ...(r.about === undefined ? {} : { about: r.about }),
-    ...(r.beforeStart === true ? { beforeStart: true as const } : {}),
   };
 }
 
@@ -251,9 +250,9 @@ export function parseRecord(file: string, text: string): Request | RecordProblem
     state: final === undefined ? "open" : (FINAL[final.event] ?? "open"),
     events: list,
     ...queueOf(v["queue"], to),
-    // Read leniently (0183/B): a malformed `about` is left out and the request reads as the programme's own.
-    ...(typeof v["about"] === "string" && ABOUT.test(v["about"]) ? { about: v["about"] } : {}),
-    ...(v["beforeStart"] === true ? { beforeStart: true as const } : {}),
+    // From the opened event, read leniently (0183/B): a malformed `about` is left out and the request reads as the programme's own.
+    ...(typeof opened.about === "string" && ABOUT.test(opened.about) ? { about: opened.about } : {}),
+    ...(opened.beforeStart === true ? { beforeStart: true as const } : {}),
   };
 }
 
@@ -287,9 +286,7 @@ export function mergeRecord(path: string, ours: string, theirs: string): string 
     return seen.has(k) ? false : (seen.add(k), true);
   });
   events.sort((x, y) => x.at.localeCompare(y.at));
-  // Fields fixed at opening that one side lost (an older braid's rewrite drops `about` and `beforeStart`) are taken from the other.
-  const kept = { ...(a.about === undefined ? {} : { about: a.about }), ...(a.beforeStart === true ? { beforeStart: true as const } : {}) };
-  return serialise({ ...kept, ...b, events });
+  return serialise({ ...b, events });
 }
 
 /** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts) and the holds (src/braids/holdrecord.ts), with one lock, fetch and replay. */
@@ -422,7 +419,7 @@ async function writeRecordAsync(root: string, change: (view: BranchView) => { fi
 /** An open request with its `opened` event, as `openRequest` writes it; `code` given or empty, `words` when given. Also for demos and tests. */
 export function newRecord(request: NewRequest & { readonly code?: string; readonly words?: string }): Request {
   const { doneWhen, code, words, ...fields } = request;
-  return { ...fields, code: code ?? "", ...(words === undefined ? {} : { words }), doneWhen: doneWhen ?? (request.pr === undefined ? "answered" : `pr:${request.pr}`), eta: null, state: "open", events: [{ event: "opened", at: request.at, by: askerOf(request) }] };
+  return { ...fields, code: code ?? "", ...(words === undefined ? {} : { words }), doneWhen: doneWhen ?? (request.pr === undefined ? "answered" : `pr:${request.pr}`), eta: null, state: "open", events: [{ event: "opened", at: request.at, by: askerOf(request), ...(request.about === undefined ? {} : { about: request.about }), ...(request.beforeStart === true ? { beforeStart: true as const } : {}) }] };
 }
 
 const withEvent = (r: Request, e: RequestEvent): Request => ({ ...r, events: [...r.events, e] });
