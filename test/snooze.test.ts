@@ -4,7 +4,7 @@
 // The board tells each asker once, over a failed send and a restart; `braid snooze` and the board's action refuse what isn't one.
 process.env.TZ = "Europe/Berlin";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { git, load, scratch, world } from "./support/done-fixtures.ts";

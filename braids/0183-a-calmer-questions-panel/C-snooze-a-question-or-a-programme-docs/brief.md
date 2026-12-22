@@ -71,23 +71,23 @@ Expected size: about 900 lines in 18 files, tests and docs included.
 
 ## Completion
 
-- [ ] A question and a programme can be snoozed to tomorrow, 3 days, next week or a picked date, and brought back, from the desktop, the phone and the CLI
+- [x] A question and a programme can be snoozed to tomorrow, 3 days, next week or a picked date, and brought back, from the desktop, the phone and the CLI
   Proof: action and CLI tests, with the dates computed over a weekend and a clock change; desktop and phone screenshots of the demo board.
-- [ ] While snoozed it is in no list, count, card need or push, and takes no slot; at its time it is back everywhere, with one push
+- [x] While snoozed it is in no list, count, card need or push, and takes no slot; at its time it is back everywhere, with one push
   Proof: one test that moves the clock over the end and checks every reader (panel, rail, phone tab, chips, needs, slots, pushes); removing the snooze check from any one reader fails it.
-- [ ] Two devices agree
+- [x] Two devices agree
   Proof: a run with two boards on two clones of one test repository, never the user's own: a snooze and a lift on one show on the other after its refresh; the log holds both readings.
-- [ ] The asker is told once, in the words above, and reminders, nudges, stalls and escalations stop until the date
+- [x] The asker is told once, in the words above, and reminders, nudges, stalls and escalations stop until the date
   Proof: wake, remind, nudge and programme tests with a fake T3 that counts sends, over a failed send and a restart.
-- [ ] Each failure mode above has its regression test
+- [x] Each failure mode above has its regression test
   Proof: report.md maps each to its test's name.
-- [ ] Docs from BRAID.md `docs` that this braid makes untrue, from its first strand on, are updated as a whole
+- [x] Docs from BRAID.md `docs` that this braid makes untrue, from its first strand on, are updated as a whole
   Proof: report.md lists each doc checked as updated or unchanged; a search for "right of the lanes", "624" and "1600" in the current docs finds only history.
-- [ ] The braid-pm skill holds the text above and nothing else in the skills changed
+- [x] The braid-pm skill holds the text above and nothing else in the skills changed
   Proof: the diff of `.agents/skills/` in report.md.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 ## Plan
