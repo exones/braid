@@ -1,0 +1,11 @@
+{
+  "id": "0188/D",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T14:59:43.051Z",
+      "thread": "mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8",
+      "branch": "braid/0188/D-a-database-for-braid-state"
+    }
+  ]
+}
