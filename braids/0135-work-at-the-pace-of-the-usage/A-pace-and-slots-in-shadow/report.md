@@ -51,7 +51,7 @@ This is braid 0135's first step, as its brief decided (S1 to S11, Q1 to Q5, and 
 
 ## Docs
 
-- Updated: `docs/cli.md` (the `limits` row and `limits set`, a `pace` row, and new "Machine thresholds" and "Pace" sections), `docs/getting-started.md` (the `limits` keys are seeds), `docs/board.md` (several projects resume on the one machine threshold; the pace tick), `docs/braids-format.md` (`limits.json` and `pace.json`), `README.md` (one machine threshold; "Working at the pace of the usage"), `docs/decisions.md` (D0135.1 machine-wide thresholds, D0135.2 pace in shadow).
+- Updated: `docs/cli.md` (the `limits` row and `limits set`, a `pace` row, and new "Machine thresholds" and "Pace" sections), `docs/getting-started.md` (the `limits` keys are seeds), `docs/board.md` (several projects resume on the one machine threshold; the pace tick), `docs/braids-format.md` (`limits.json` and `pace.json`), `README.md` (one machine threshold; "Working at the pace of the usage"), `docs/decisions.md` (D0135.1 machine-wide thresholds, D0135.2 pace in shadow), `docs/development.md` (every test file imports the git pin first; the pin's scratch home).
 - Unchanged: `BRAID.md`, which is the user's to edit. braid's own `weekly: 3% left` stays as the seed.
 
 ## Review and CI
@@ -60,6 +60,8 @@ This is braid 0135's first step, as its brief decided (S1 to S11, Q1 to Q5, and 
 - Review, blocking: tests read the real `~/.braid`. The first fix (a helper imported by 18 files, with a guard on known entry points) missed four files and left 18 `braid-home-*` folders, which failed the leak check in CI on e5ffaed9; my rerun had called `node --test` directly, without that check. The scratch home in the git pin replaces both the helper and the guard.
 - Coordinator: `seedOf`'s comment called the fewest percent left the earliest hold; it is the latest. Corrected, with a test that a project that sets no key doesn't pull the seed to the default.
 - Review, non-blocking: (a) comments say why the valve and the steerer's resume gap keep plain `readLimits`: those keys stay per project. (b) The `stage` field notes that later strands fill it; it is empty in shadow. (c) Skipping the lock in `paceTick` once `limits.json` exists: left as it is, because the locked re-read is cheap and keeps the seeding race safe.
+- Re-check of 760db4f7 (CI green), blocking: `docs/development.md` still said only tests that make temp dirs or run git import the pin. Updated, with the scratch home. This round changes docs only.
+- Left as it is: `test/board-address.test.ts` takes its "real ~/.braid" from `homedir()`, which is now the pin's scratch home, so its last check no longer looks at the real folder. `userInfo().homedir` would, but needs the import changed too, more than the one line this round allowed.
 
 ## Open
 
@@ -97,4 +99,4 @@ Needs the user: none
 - not checked: the board's pace tick on the real board. It is wired only for real runs and was tested through `paceTick`, not on a running board, so the seed has not been written on this machine yet.
 - not checked: `braid pace off|shadow|on` against the real `~/.braid`, which would write the user's `pace.json`. The mode switch is covered by tests on a temporary home.
 - inferred: two boards racing for the lease while a launch writes is covered by the existing acting-lease tests together with the locked `pace.json` writes. No single test runs all three.
-- not checked locally: the test files outside those 70 with the scratch home from the pin. CI runs them.
+- not checked locally: the test files outside those 70 with the scratch home from the pin. CI ran them all green on Ubuntu and Windows at 760db4f7.
