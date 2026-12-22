@@ -40,6 +40,10 @@ interface Thread {
   archived?: boolean;
   deleted?: boolean;
   run?: string;
+  /** The status of a question or approval it asked. */
+  request?: string;
+  /** The status of a command it ran. */
+  command?: string;
 }
 
 /** A settled subagent of the deleted thread `gone`: the one thing the board archives. */
@@ -50,6 +54,10 @@ function store(threads: Thread[], file = join(mkdtempSync(join(scratch, "s-")), 
   const db = new DatabaseSync(file);
   db.exec("CREATE TABLE orchestration_v2_projection_threads (thread_id TEXT PRIMARY KEY, project_id TEXT, created_at TEXT, archived_at TEXT, deleted_at TEXT, payload_json TEXT)");
   db.exec("CREATE TABLE orchestration_v2_projection_runs (run_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT)");
+  db.exec("CREATE TABLE orchestration_v2_projection_runtime_requests (runtime_request_id TEXT PRIMARY KEY, thread_id TEXT, status TEXT)");
+  db.exec("CREATE TABLE orchestration_v2_projection_turn_items (turn_item_id TEXT PRIMARY KEY, thread_id TEXT, type TEXT, status TEXT)");
+  const ask = db.prepare("INSERT INTO orchestration_v2_projection_runtime_requests VALUES (?, ?, ?)");
+  const item = db.prepare("INSERT INTO orchestration_v2_projection_turn_items VALUES (?, ?, ?, ?)");
   const add = db.prepare("INSERT INTO orchestration_v2_projection_threads VALUES (?, ?, ?, ?, ?, ?)");
   const run = db.prepare("INSERT INTO orchestration_v2_projection_runs VALUES (?, ?, ?)");
   let n = 0;
@@ -57,6 +65,8 @@ function store(threads: Thread[], file = join(mkdtempSync(join(scratch, "s-")), 
     const payload = { lineage: { parentThreadId: t.parent ?? null, relationshipToParent: t.rel ?? null }, settledOverride: t.settled ?? null, pinnedAt: t.pinned ?? null };
     add.run(t.id, t.project ?? "p1", at(n++).toISOString(), t.archived === true ? T0.toISOString() : null, t.deleted === true ? T0.toISOString() : null, JSON.stringify(payload));
     run.run(`run-${t.id}`, t.id, t.run ?? "completed");
+    ask.run(`ask-${t.id}`, t.id, t.request ?? "resolved");
+    item.run(`cmd-${t.id}`, t.id, "command_execution", t.command ?? "completed");
   }
   db.close();
   return file;
@@ -66,6 +76,10 @@ const found = (threads: Thread[]): string[] => O.orphanSubagents(store(threads),
 
 test("a settled, unarchived subagent whose parent is deleted is found, oldest first", () => {
   assert.deepEqual(found([orphan("b"), orphan("a")]), ["b", "a"]);
+});
+
+test("an answered question and a finished command don't hold a subagent back", () => {
+  assert.deepEqual(found([orphan("a", { request: "cancelled", command: "failed" })]), ["a"]);
 });
 
 const NEVER: [string, Thread][] = [
@@ -80,6 +94,8 @@ const NEVER: [string, Thread][] = [
   ["a deleted one", orphan("x", { deleted: true })],
   ["a pinned one", orphan("x", { pinned: T0.toISOString() })],
   ["another project's", orphan("x", { project: "p2" })],
+  ["one with an open question or approval", orphan("x", { request: "pending" })],
+  ...["pending", "running", "waiting"].map((status): [string, Thread] => [`one with a background command still ${status}`, orphan("x", { command: status })]),
   ...["queued", "preparing", "starting", "running", "waiting"].map((status): [string, Thread] => [`one with a ${status} run`, orphan("x", { run: status })]),
 ];
 for (const [name, thread] of NEVER) {
@@ -288,6 +304,17 @@ test("a changed schema: nothing to do, naming the table or column", async () => 
   other.exec("DROP TABLE orchestration_v2_projection_runs");
   other.close();
   await nothingToDo(dropped, /has no table orchestration_v2_projection_runs/);
+  for (const [sql, why] of [
+    ["DROP TABLE orchestration_v2_projection_runtime_requests", /has no table orchestration_v2_projection_runtime_requests/],
+    ["DROP TABLE orchestration_v2_projection_turn_items", /has no table orchestration_v2_projection_turn_items/],
+    ["ALTER TABLE orchestration_v2_projection_turn_items RENAME COLUMN type TO kind", /has no column type/],
+  ] as const) {
+    const changed = store(many(1));
+    const conn = new DatabaseSync(changed);
+    conn.exec(sql);
+    conn.close();
+    await nothingToDo(changed, why);
+  }
 });
 
 test("the store is read-only: only a SELECT runs, and even one that writes fails", () => {
