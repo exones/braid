@@ -27,7 +27,7 @@ Each strand: verified evidence with sources (file:line, measurements, docs links
 
 ## Already decided
 
-- Four spike strands, 0188/A to 0188/D, each tier M, research only, each a PR of `braids/` only into the braid branch. They are independent: the PM allows up to two at once (A with B first, then C with D), which this braid uses only when the machine allows; otherwise one at a time in that order. D reads B's report if it has merged, else marks team needs `assumed:`.
+- Four spike strands, 0188/A to 0188/D, plus 0188/E (Teams: the options per concern, added 2026-12-22, see the log), each tier M, research only, each a PR of `braids/` only into the braid branch. They are independent: the PM allows up to two at once (A with B first, then C with D), which this braid uses only when the machine allows; otherwise one at a time in that order. D reads B's report if it has merged, else marks team needs `assumed:`.
 - No docs strand: the user's brief says docs/ and the roadmap are not edited before the user decides, so nothing changes in `docs`. The follow-ups each strand proposes carry their own docs boxes.
 - The short summary across all four is the braid's `report.md`, written by the coordinator at Finish from the four strand reports.
 - Machine load (PM, 2026-12-22): the disk on C: is nearly full; no container or VM until the PM confirms room, then one at a time; clean-machine walks stay light.
@@ -35,12 +35,12 @@ Each strand: verified evidence with sources (file:line, measurements, docs links
 
 ## Completion
 
-- [ ] The four strand reports are merged into the braid branch, each with sourced findings and sized follow-up braids
-  Proof: `braid status 0188` shows 0188/A to 0188/D Done; each strand folder has report.md and sources.md.
-- [ ] The braid's report.md gives the user a short summary across all four: the top hiccups, the team, tracker and database recommendations, and the follow-up braids in a proposed order
+- [ ] The strand reports are merged into the braid branch, each with sourced findings and sized follow-up braids
+  Proof: `braid status 0188` shows 0188/A to 0188/E Done; each strand folder has report.md and sources.md.
+- [ ] The braid's report.md gives the user a short summary across all strands: the top hiccups, the options for teams, trackers and a database, and the follow-up braids per option
   Proof: report.md in the final PR; each line traces to a strand report.
-- [ ] For teams (each person with their own T3 and board, on one repository), the summary compares three ways (git only, as 0188/B; GitHub issues as the shared store, as 0188/C; a database, as 0188/D) per collision and by cost, and makes one recommendation
-  Proof: a comparison table in report.md, each cell tracing to the B, C or D report.
+- [ ] For teams (each person with their own T3 and board, on one repository), one side-by-side comparison of git only (0188/B, 0188/E), GitHub issues (0188/C), a database (0188/D) and mixes, per concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing) with pros, cons, build size, fragility and running cost, and how each keeps requests per person. Laid out for the user's decision: a leaning, if any, is labelled as a leaning, not a decision
+  Proof: a comparison table in report.md, each cell tracing to the B, C, D or E report.
 
 ## Autonomy
 
