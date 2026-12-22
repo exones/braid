@@ -123,7 +123,7 @@ export function target(w: World, letter: string | null): { branch: string; slug:
 
 export async function startCommand(root: string, args: readonly string[], src: Sources = {}, env: NodeJS.ProcessEnv = process.env): Promise<string> {
   const { number, letter, force, thread, branchOnly } = parse(args);
-  const w = await read(root, number, "start", src);
+  const w = await read(root, number, "start", { ...src, braidOf: number });
   const t = target(w, letter);
   const id = letter === null ? number : `${number}/${letter}`;
   if (branchOnly) {

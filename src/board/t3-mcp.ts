@@ -65,6 +65,9 @@ export async function projectIdAt(client: McpClient, root: string): Promise<stri
   return str((await pages(client, "t3_project_list", "projects", {})).find((p) => normPath(str(p["workspaceRoot"]) ?? "") === folder)?.["id"]);
 }
 
+/** One project's own threads (no subagents), the settled ones or the unsettled ones (0097/A: the CLI's signed-in read). */
+export const listProject = (client: McpClient, projectId: string, settled: boolean): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { projectId, includeSubagents: false, settled });
+
 /** Every thread of every project, subagents included, in any status. */
 export const listEvery = (client: McpClient): Promise<Json[]> => pages(client, "t3_thread_list", "threads", { allProjects: true, includeSubagents: true });
 

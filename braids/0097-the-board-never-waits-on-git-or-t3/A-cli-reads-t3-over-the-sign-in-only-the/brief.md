@@ -44,15 +44,23 @@ Expected size: about 350 lines in 7 files.
 
 ## Completion
 
-- [ ] Signed in, `braid accept`, `next`, `start` and `status` in this repository read T3 in under 10 s on the busy machine, where the CLI read took 50 s; the same commands work signed out through the CLI
+- [x] Signed in, `braid accept`, `next`, `start` and `status` in this repository read T3 in under 10 s on the busy machine, where the CLI read took 50 s; the same commands work signed out through the CLI
   Proof: a readiness table (signed in or not, CPU load, the project's thread count) and each command's wall time, signed in, in this repository and, read-only (`braid status`, `braid next` without starting), in the big other project (131 s list today); a test with a fake MCP client shows the CLI runner is not called when signed in, and is called when the client fails.
-- [ ] `next`, `start`, `launch` and `drop` read only the item's threads
+- [x] `next`, `start`, `launch` and `drop` read only the item's threads
   Proof: a test counts the thread reads for a project with threads of other items and shows only the item's are read; it fails with the project-wide read.
-- [ ] After the limit no T3 call starts, and the refusal names the part that didn't finish
+- [x] After the limit no T3 call starts, and the refusal names the part that didn't finish
   Proof: a test with a runner that never answers counts the calls started after the limit (0), and checks the reason for a stalled list, stalled shows and stalled PR checks; it fails without the cancel.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. `src/t3/read.ts`: `readSnapshot` = one signed-in snapshot read built on `snapshotOf` (live list, the project's own list, a `t3_thread_read` only for a thread that works); null on `access: cli`, signed out, refused, unanswered or cancelled, then `readT3` with the `t3` command line as before. Its own 20 s budget, every MCP call checks the signal first.
+2. A cancel signal through `T3Options`, the `T3Runner` (execFile `signal`), the MCP client and `cachedT3`; `withinLimit` aborts at the limit, so nothing starts after it.
+3. `T3Tally` gains the PR-check step and `listed` is set when the list answers, so the refusal names the list, the PR checks or the shows (f9y0).
+4. Scope: `only` may be a braid and its strands; `next`, `start`, `launch`, `drop` read only their braid's threads (sqmn); the pause commands and `status` use the signed-in read, project-wide.
+5. Tests in `test/t3-cli-signed-read.test.ts`; docs `docs/cli.md`, `docs/board.md`; pruw comment on `readItem`.
