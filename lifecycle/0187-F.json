@@ -1,0 +1,11 @@
+{
+  "id": "0187/F",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T23:42:37.855Z",
+      "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+      "branch": "braid/0187/F-docs-sweep-2-the-small-unowned-fixes"
+    }
+  ]
+}
