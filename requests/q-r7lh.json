@@ -21,6 +21,12 @@
       "event": "opened",
       "at": "2026-12-22T16:08:59.474Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T16:09:55.156Z",
+      "by": "pm",
+      "text": "PM recommends A: the path only repeats the public author name, and a rewrite can't remove it from GitHub anyway"
     }
   ]
 }
