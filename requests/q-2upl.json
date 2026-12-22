@@ -1,0 +1,26 @@
+{
+  "code": "q-2upl",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "A database for braid state: only the small file fixes, or also a spike?",
+  "context": "Project braid, programme Autonomous dev machine. Research braid 0188 (Release readiness) asked whether braid's state should move from files and Git to a database. Final PR #657, report.md section 4.\nMeasured: writes to the shared record are slow (median 22 s for ask, 16 s for answer) and reads take 4 to 15 s, but most of that isn't caused by files. The machine was busy, so comparisons between options read \"can't decide\".\nA: plan the small fixes only: safe writes for two state files (a bug today) and a look at where the write time goes. Recommended: Git stays the truth, and braid 0097 (The board never waits on git or t3) is already working on the slowness.\nB: A, plus a spike that measures a local SQLite index on a quiet machine.\nC: B, plus a spike on a hosted store with a free account. It removes team races, but needs an account, a network and a new dependency.\nD: nothing now.\nThe answer unblocks planning only; nothing starts until it is queued.",
+  "options": [
+    "A: small file fixes only",
+    "B: A plus a local index spike",
+    "C: B plus a hosted store spike",
+    "D: nothing now"
+  ],
+  "words": "proud button",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T17:53:51.428Z",
+      "by": "pm"
+    }
+  ]
+}
