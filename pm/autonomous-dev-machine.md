@@ -98,7 +98,7 @@ rows:
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
   - P87 | - | An accepted change stays accepted, and squash merges work | backlog
-  - P88 | - | Braid numbers never clash, and the record branch gets its lasting name | backlog
+  - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | planned
   - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | planned
 queue:
@@ -1081,3 +1081,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23: the user answered quick-donkey-11bs A (0187/G keeps its cache file) and fluffy-pickle-rm5w merge (0088/E, #661 at 554e0f72). 0187/C merged into its braid branch (#659, f5191eea). Observed: the suggested local test set for a hub change (148 of 177 files) didn't finish in 60 minutes with many agents running; workers there pick explicit sets, CI runs all. Still open with the user: lazy-garden-2ap5 (0190/H).
 - 2026-12-23: PM: funny-anchor-bsee A: 0093/B (Public record text is refused when it names private details, idea bii6) boxes approved; it starts after 0097/C is in main. 0093/A (Skills, tree and test keep personal data out) running, its own early PR, merged by the user (skills).
 - 2026-12-23: P90 is braid 0192 (Agents share the machine: gates wait for a slot, no stray kills); PM approved its plan (silly-panda-qgfa A): one story, tier L, starts once 0093/A is in main; the user merges it (skills). After its install, tell the everix project it can drop its own gate lock.
+- 2026-12-23: P88 is braid 0191 (Braid numbers never clash, and the record branch is braid-records). PM approved the plan (shiny-acorn-iyj5 A). golden-wagon-eaxf (how the record branch moves; also the new reserved event and the name in skills and AGENTS.md) forwarded to the user, PM recommends A. Code after 0097/C and 0093 are in main.
