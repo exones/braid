@@ -9,14 +9,14 @@ order: 60
 
 ## Goal
 
-Bring the docs up to date with everything 0187 changed (strands A to E), and fix the three doc leftovers triage.md assigns to 0187/F: docs/agents-md.md still saying AGENTS.md keeps main the user's under a PM (6dz5), D118 still describing the old Questions panel (kopr), and point 3 of the 0183 live-check minor findings (q6sn). One PR into the braid branch `braid/0187-sweep-2-the-small-unowned-fixes`.
+Bring the docs up to date with everything 0187 changed (strands A to E and G; H carries its own docs), and fix the three doc leftovers triage.md assigns to 0187/F: docs/agents-md.md still saying AGENTS.md keeps main the user's under a PM (6dz5), D118 still describing the old Questions panel (kopr), and point 3 of the 0183 live-check minor findings (q6sn). One PR into the braid branch `braid/0187-sweep-2-the-small-unowned-fixes`.
 
 Expected size: 3 leftovers plus the docs pass, a few hours.
 
 ## Start here
 
 - `braids/0187-sweep-2-the-small-unowned-fixes/triage.md`: the rows `keep → 0187/F`.
-- Each strand's report.md (A to E): what changed, and the docs each one already checked.
+- Each strand's report.md (A to E and G): what changed, and the docs each one already checked.
 - `BRAID.md` `docs`: the public and internal docs to check.
 
 ## Change
@@ -29,6 +29,7 @@ Expected size: 3 leftovers plus the docs pass, a few hours.
 
 ## Out of scope
 
+- 0187/H (what `braid clean` deletes, not merged, the user decides): its docs, D0159.1 included, are in its own PR #669.
 - Code changes; rewording decisions beyond what the strands made untrue (cnhf, shortening decisions.md, is proposed to the PM, not done here).
 
 ## Completion
