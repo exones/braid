@@ -1,0 +1,26 @@
+{
+  "code": "q-r7lh",
+  "item": "0188/D",
+  "kind": "decision",
+  "text": "Commit 81152911 on PR #653 pushed a local temp path with the user name: keep the history or rewrite the strand branch?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0188 (Release readiness), strand 0188/D (A database for braid state): a research report, PR #653 into the braid branch. Its review at 34fe0299 found nothing blocking, and a wording fix round is running.\nThe worker's first push (commit 81152911) had a temporary folder path containing the local user name in a run/ evidence file. The next commit removed it; at the head no path or user name is left in the strand. The old commit stays in the PR's history, and a merge commit (this repository's merge style) keeps it in the braid branch and later in main. The user name equals the public Git author name already on every commit.\nOptions:\nA. Keep the history: merge as usual. Nothing new is exposed beyond the author name, but the path stays in the public history.\nB. Rewrite the strand branch before the merge: the worker squashes its commits and force-pushes the PR branch, which only it writes. The path leaves the branch history, but GitHub keeps the old commit reachable by its id from the PR's timeline, so it is not fully removed.\nData and privacy cases go to the user under the steady preset, so the merge of 0188/D waits on this answer. The answer unblocks D's merge, and then the braid's Finish.",
+  "options": [
+    "Keep the history (merge as is)",
+    "Rewrite the strand branch first"
+  ],
+  "words": "little dolphin",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T16:08:59.474Z",
+      "by": "coordinator"
+    }
+  ]
+}
