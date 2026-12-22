@@ -3,7 +3,7 @@ programme: autonomous-dev-machine
 title: Autonomous dev machine
 goal: An autonomous agentic software development machine that the user plans with and then leaves to work
 thread: 9b3a8157-f696-45de-ac39-f35a4a90cf9b
-limit: 6
+limit: 8
 state: running
 hold:
 
@@ -97,6 +97,10 @@ rows:
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
+  - P87 | - | An accepted change stays accepted, and squash merges work | backlog
+  - P88 | - | Braid numbers never clash, and the record branch gets its lasting name | backlog
+  - P89 | - | Answers can be changed, and the board restarts sessions itself | backlog
+  - P90 | - | Agents share the machine: no foreign kills, test runs wait their turn | backlog
 queue:
   - 0093 2026-12-22T22:51:36.297Z
 ---
@@ -234,6 +238,10 @@ Order: the user's priorities, then dependencies and overlap. A row starts when i
 | P84 | **Release readiness: what users will hit, teams, external tasks, a database.** The user, 2026-12-22: a thorough analysis of what's missing for people to use braid in real environments, a rundown of the first hiccups and what to do about them; separate research on teams (each person with own braids and T3 on one project) and external tasks (GitHub issues, Jira; probably its own story); research on what a database (local or not) would improve. Research only: four spike strands with reports and sized follow-ups; feeds 0102 and 0101. | 0188 | mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8 | - | done |
 | P85 | **Safer state files, and what a local index would gain.** The user, 2026-12-22 (proud-button-2upl B, from 0188/D): the small file fixes (safe writes of broke.json and notified.json, where a record write's time goes) plus a spike that measures a local SQLite index on a quiet machine. Git stays the truth; no hosted store. Building the index is a later decision. | 0189 | - | after 0097 (The board never waits on git or t3) | backlog |
 | P86 | **Sweep #3: the bugs among the ideas, and the last leftovers.** The user, 2026-12-22: "As we have crazy amount of usage today and tomorrow, use it to sweep the hell out of the leftovers + sort the best ideas and propose to me (you know we are moving to release candidate)". Triage of all open inbox entries (185 ideas, 30 leftovers) against main and the running braids; the proven bugs fixed in parallel strands; the real ideas sorted for the release candidate and proposed to the user, none built. | - | - | shares files with 0187, 0097, 0088 | backlog |
+| P87 | **An accepted change stays accepted, and squash merges work.** z4it (accept can squash-merge where a project allows only that), ljzt with qqg2, uwsl, 1nbt, wkvr (hand-off notes no longer move an accepted PR's head), cae2 (a pause checkpoint doesn't withdraw an open handover). | - | - | shares src/commands/done.ts with 0190/E and 0187 | backlog |
+| P88 | **Braid numbers never clash, and the record branch gets its lasting name.** jwpf (numbers reserved on origin; 0188 reproduced the clash), sezv (braid-requests becomes braid-records, existing data moved). | - | - | after 0097/C (requests.ts, gitio.ts) | backlog |
+| P89 | **Answers can be changed, and the board restarts sessions itself.** sa3c and ov41 (change an answer after a misclick), or4x(1) (a refused answer still reaches the asking agent), ke3w and 2hlm(2) (fresh sessions the PM missed; cancel one no longer needed). | - | - | after 0190/B (wake.ts, notices.ts) | backlog |
+| P90 | **Agents share the machine: no foreign kills, test runs wait their turn.** ocb7 (one skill line), e80b with h85f(1) (workers' gates take a machine slot). | - | - | skill lines: the user merges them | backlog |
 
 Not in the programme: 0011 Reports and several agents (the user: "11 is aleady the case with PM, so I'm not sure we need it"); 0035 Delivery into main; T3 Issues (idea 2026-11-22-7zbv). Open with the user: inbox 2026-11-18-lpz8 (the whole ledger on its own branch).
 
@@ -1069,3 +1077,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: PM: round-violin-9gdt (0187/C, log file names, D35) A: the user's decision (one writer per log file) stays, only the naming detail changes. 0187/H (clean lets go of a folder only finished records hold) split off for the user; 0187/G waits for quick-donkey-11bs.
 - 2026-12-22 22:39Z: the user answered lazy-forest-nsjl A: braid clean may finish a half-deleted worktree, ignored files included (0097/B, #656); passed to its coordinator. 22:41Z: funny-table-edaa A: the pace mockups (0135/B) approved as drawn.
 - 2026-12-22 22:40Z: the user answered green-kitten-3dtt A: 0135/A (#655) gets its docs-only round, then merges into the braid branch if the re-check is clean; passed on, 0135/B builds after it.
+- 2026-12-22: the user: "Silver river A but don't take #7" (silly-river-5s8y): the release candidate ideas 1 to 6 and 8 to 10 are built, 7 (5mdn, ncxm) not. 0093 (Nothing personal in what agents publish) queued on that word, with bii6 (Refuse private details in requests) added to it; the other eight became rows P87 to P90. Limit 6 to 8 until 2026-12-24 07:00 (0089 waits on a slot without working), then 2.
