@@ -137,7 +137,7 @@ Needs the user: none for this strand. For the braid's summary, the user's decisi
 - A second push of one `pm/<slug>` is refused: `run/two-clones.txt` case 8.
 - The simulation caught the known bad case (same number from two clones), so it can fail: case 1.
 - The gate: `braid check --changed origin/braid/0188-release-readiness-what-users-will-hit` exit 0, "braids OK: 178 braids, 328 strands" (plus the standing warning about the shipped preset `free`, not from this change).
-- The diff touches only this strand's folder: `git diff --stat origin/braid/0188-release-readiness-what-users-will-hit` in the PR.
+- The diff touches only this strand's folder: `git diff --stat origin/braid/0188-release-readiness-what-users-will-hit...HEAD`: 6 files, all in this folder (brief.md, the log, report.md, sources.md, run/two-clones.sh, run/two-clones.txt).
 
 ## Assumed or not checked
 
