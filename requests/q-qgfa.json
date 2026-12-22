@@ -1,0 +1,26 @@
+{
+  "code": "q-qgfa",
+  "item": "0192",
+  "kind": "plan",
+  "text": "Approve the plan of 0192 (Agents share the machine: gates wait for a slot, no stray kills)",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P90 (for the release candidate). This is the approval of a plan for one story, braid 0192 (Agents share the machine: gates wait for a slot, no stray kills).\n\nWhy it exists: twice an agent stopped processes that weren't its own, once about 70 across projects, and test suites started together have held the CPU at 100%. The user asked for both fixes (silly-river-5s8y, numbers 5 and 8).\n\nWhat it builds: every worker's gate runs through `braid gate`, at most two at once on a machine; the skills hold one rule, \"stop only a process you started, by its id\"; no skill file gets longer. Three gaps in `braid gate` are closed first: a killed `braid gate` gives its slot away while its tests still run; it takes no arguments, so a worker with its own test list can't use it; its wait has no end, which clashes with an agent's 30-minute command limit (new: exit 75 after 10 minutes, run it again).\n\nChecked: the kill cases were measured with a scratch project; the rest was read in code. Two slots stay the default. That two also suit smaller computers is assumed, not measured. A waiting worker reads Working on the board, not stalled; the reason for the wait is in the command's output, not on the card.\n\nOrder: it starts after braid 0093 (Nothing personal in what agents publish) merges, because both edit the same skills. It changes skills, so the user merges its PR into main.\n\nThe answer unblocks: pushing the story's branch, then its worker once 0093 is merged and the PM gives the go.",
+  "options": [
+    "A: Approve",
+    "B: Change something",
+    "C: Show me the briefs"
+  ],
+  "words": "silly panda",
+  "by": "coordinator",
+  "thread": "mcp:a6cef0d4-0063-4005-9b00-40f3a1ce05a6",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:15:06.716Z",
+      "by": "coordinator"
+    }
+  ]
+}
