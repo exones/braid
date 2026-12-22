@@ -41,7 +41,7 @@ export interface Github {
   readonly planHeads?: ReadonlyMap<string, string>;
   /** A PR list came back full (`LIMIT` rows), so a PR can have left it (0187/G). */
   readonly full?: boolean;
-  /** The age of an answer this read accepted (`readPrStates`); absent for a read that decides something or the board's. */
+  /** The age of an answer this read accepted (`braid list`, `view`, `status`); absent for a read that decides something or the board's. */
   readonly cacheMs?: number;
   /** Open planning PRs (head `plan/<slug>`, base `braid/<number>-<slug>`) by the braid number of the base. Never the braid's own PR, so they are not in `prs`. */
   readonly planning?: ReadonlyMap<string, PullRequest>;

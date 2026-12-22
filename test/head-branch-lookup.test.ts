@@ -127,3 +127,31 @@ test("a miss is remembered across CLI runs for ten minutes", () => {
   writeFileSync(file, readFileSync(file, "utf8").replace(/"at":\d+/, `"at":${Date.now() - 11 * 60_000}`));
   assert.equal(run(), "1", "an old miss is asked again");
 });
+
+test("braid status remembers a missed lookup for the next run", () => {
+  const w = twoStarted();
+  mkdirSync(join(w.root, ".braid"), { recursive: true });
+  const dist = (name: string) => new URL(`../dist/${name}`, import.meta.url).href;
+  const script = `
+    const { setReadRun } = await import(${JSON.stringify(dist("braids/gitio.js"))});
+    const { statusCommand } = await import(${JSON.stringify(dist("commands/coordinate.js"))});
+    setReadRun();
+    let lookups = 0;
+    const filler = Array.from({ length: 500 }, (_, i) => ({ number: 2000 + i, url: "u", state: "MERGED", headRefName: "feature/" + i }));
+    const gh = (_r, a) => {
+      if (a[1] !== "list") return { status: 1, stdout: "", stderr: "no" };
+      if (a.includes("--head")) lookups++;
+      const rows = a.includes("--head") || a[a.indexOf("--state") + 1] === "open" ? [] : filler;
+      return { status: 0, stdout: JSON.stringify(rows), stderr: "" };
+    };
+    const t3 = async () => ({ status: 1, stdout: "", stderr: "t3 is not running" });
+    await statusCommand(process.argv[1], ["0001"], { gh, t3, githubCacheMs: 30_000 });
+    process.stdout.write(String(lookups));`;
+  const run = () => {
+    const r = spawnSync(process.execPath, ["--input-type=module", "-e", script, w.root], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  };
+  assert.equal(run(), "2", "both started items are asked");
+  assert.equal(run(), "0", "the second run reads the misses from .braid");
+});
