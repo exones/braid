@@ -1,9 +1,9 @@
 ---
 id: '0088/F'
 title: "Docs: braid tidies up after itself in T3"
-status: To Do
+status: Planned
 labels: ["kind:task", "tier:S"]
-dependencies: ['0088/A', '0088/D', '0088/E', '0088/G', '0088/H']
+dependencies: ['0088/A', '0088/D', '0088/E', '0088/G', '0088/H', '0088/I']
 order: 60
 ---
 
