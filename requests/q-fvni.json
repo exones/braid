@@ -16,6 +16,19 @@
       "event": "opened",
       "at": "2026-12-22T15:20:07.512Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T15:26:23.436Z",
+      "by": "pm",
+      "text": "Done: a fresh coordinator session took 0188 over from the hand-off 2026-12-22T1520Z-after-E-review."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T15:26:23.438Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
