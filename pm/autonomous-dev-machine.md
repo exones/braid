@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0183/C (#637) waits for the user on noisy-camel-xlte (data); then the final PR; doy9 waits for the user"
+next: "0186 sprinter fixes the slow T3 read in braid accept; 0183/C waits for the user on noisy-camel-xlte"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -447,6 +447,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-16 — The user answered orange-window-3a7y: 'Merge, install both here and on solandsh'. Relayed; 0162's coordinator merged #592 at a3e5bd8 into main (4d53fd8). P68 · 0162 Done. braid 0.2.0 and skills installed here from 4d53fd8, board restarted; solandsh install delegated. Skill news sent to 0168's coordinator and the other project's PM. New braid-pm rule: braids start only from the user's queue; planning takes no slot. P70's coordinator launched to plan (mcp:launch:b0e6ab7d4fc9ac42bd6d67242f2de5aacdc6eaca8f92956e399bb3dec2b1d872); it stays Planned until the user queues it.
 - 2026-12-16 — solandsh: braid 0.2.0 and skills installed from 4d53fd8 (checkout moved 57e3215 to 4d53fd8, clean main), script exit 0. No board task is installed there (none before); not added. The other project's PM told.
 - 2026-12-22: 0183/B merged into its branch; 0183/C's data request noisy-camel-xlte (new snoozes/ folder on braid-requests) forwarded to the user, PM recommends A; steady asks the user for data and new storage.
+- 2026-12-22: user answered calm-otter-ta7h A: fast lane 0186 (braid accept waits for a slow T3 thread list) launched as a sprinter; blocks strand merges in another project.
 - 2026-12-16 — P70 is 0169: one tier S story (chip replaces the card's request lines, Next clamped, check --plan warns over 120, leftover cruc folded in; bq82 left). Plan lucky-candle-1rck forwarded to the user with the PM's A: it builds on the user's mockups and moves the Merge button off the card. Stays Planned until the user queues it.
 - 2026-12-16 10:30Z — The user asked whether the count chip was already delivered: on programme cards yes (0166); 0169 adds it to braid cards; offered to drop it. PM hand-off written (2026-12-16T1030Z-after-0162; thread at 15,855 items); fresh session.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
