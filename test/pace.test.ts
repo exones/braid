@@ -240,9 +240,12 @@ test("two launches at once never both take the last slot", async () => {
   paceAt(home, { Claude_Everix: { slots: 3, inUse: 2, inUseAt: now.toISOString(), reservations: [] } });
   // Two processes ask at once for the last slot.
   const script = `const L = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL("../dist/pace/launch.js", import.meta.url))).href)});
-process.stdout.write(L.askPace({ provider: "Claude_Everix", role: "worker", item: process.argv[1], thread: "t", project: "p", now: new Date(${JSON.stringify(now.toISOString())}), home: ${JSON.stringify(home)}, alive: () => true }));`;
+process.stdout.write(L.askPace({ provider: "Claude_Everix", role: "worker", item: process.argv[2], thread: "t", project: "p", now: new Date(${JSON.stringify(now.toISOString())}), home: ${JSON.stringify(home)}, alive: () => true }));`;
+  // A script file, not `-e` with --input-type=module: the lock's refresher worker would inherit that flag and fail.
+  const file = join(home, "ask.mjs");
+  writeFileSync(file, script);
   const run = (item: string) => new Promise<string>((done) => {
-    const p = spawn(process.execPath, ["--input-type=module", "-e", script, item], { stdio: ["ignore", "pipe", "inherit"] });
+    const p = spawn(process.execPath, [file, item], { stdio: ["ignore", "pipe", "inherit"] });
     let out = "";
     p.stdout.on("data", (d) => (out += String(d)));
     p.on("close", () => done(out));
@@ -339,6 +342,7 @@ test("braid pace shows the windows, the slots and the reading's age; off|shadow|
   assert.match(out, /Claude_Everix {2}no pace: .*; reading 90 min old, frozen/, "past pace-stale the reading is frozen");
   assert.match(out, /slots 2, in use 1, reserved 0, free 1/);
   assert.match(out, /thresholds \(this machine\): session holds at 10% left/);
+  assert.match(out, /the aim is the machine's threshold minus 5 points: session 85% used/, "the aim line shows the aim, not the threshold");
   cacheAt(caches, at, 50, "2026-12-25T12:00:00.000Z", new Date(at.getTime() - 3 * MIN));
   const live = paceCommand(root, [], { home, caches, now: at, alive: () => true }).stdout;
   assert.match(live, /gap −1\.7 \(on; set by seven_day\); reading 3 min old/);

@@ -239,7 +239,7 @@ export function sourceText(s: ThresholdSource): string {
     return "the default (limits.json unreadable)";
   }
   const what = s.from === null ? "the default" : s.from === "set" ? "braid limits set" : `seeded from ${s.from}`;
-  return s.kind === "file" ? `${what}, in limits.json` : `${what} (not yet written: the acting board writes it)`;
+  return s.kind === "file" ? `${what}, in limits.json` : `${what}; not yet written, the acting board writes it`;
 }
 
 /** One note per project whose own key differs from the machine value: it is ignored. */

@@ -111,8 +111,9 @@ function providerText(v: ProviderView, now: Date): string {
   return lines.join("\n");
 }
 
-function aimSource(machine: MachineLimits): string {
-  return `the aim is the machine's threshold minus the aim points: session ${thresholdText(100 - machine.sessionLeft)}% used, weekly ${thresholdText(100 - machine.weeklyLeft)}% used`;
+function aimSource(machine: MachineLimits, aim: number): string {
+  const at = (left: number) => thresholdText(Math.max(1, 100 - left - aim));
+  return `the aim is the machine's threshold minus ${thresholdText(aim)} points: session ${at(machine.sessionLeft)}% used, weekly ${at(machine.weeklyLeft)}% used`;
 }
 
 function status(root: string, json: boolean, opts: PaceOptions, home: string, now: Date): Said {
@@ -133,7 +134,7 @@ function status(root: string, json: boolean, opts: PaceOptions, home: string, no
   if (json) {
     return { stdout: `${JSON.stringify({ mode: pace.mode, settings: pace.settings, thresholds: { sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, source: machine.source }, providers: list }, null, 2)}\n`, stderr: "" };
   }
-  const head = [`pace ${MODE_TEXT[pace.mode]}`, `settings: ${settingsText(pace.settings)}`, ...thresholdLines(machine, []), aimSource(machine)];
+  const head = [`pace ${MODE_TEXT[pace.mode]}`, `settings: ${settingsText(pace.settings)}`, ...thresholdLines(machine, []), aimSource(machine, pace.settings.aim)];
   return { stdout: `${[head.join("\n"), ...list.map((v) => providerText(v, now))].join("\n\n")}\n`, stderr: "" };
 }
 

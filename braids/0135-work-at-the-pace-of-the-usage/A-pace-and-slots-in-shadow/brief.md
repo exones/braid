@@ -62,25 +62,25 @@ Expected size: about 1,200 lines in 12 files (the spike's changes add about 150,
 
 ## Completion
 
-- [ ] The pace of a window and a provider is computed as the braid decided (gap in points against the aim, the threshold minus 5 by default; the tighter window wins, a window with no reset or length has no pace)
+- [x] The pace of a window and a provider is computed as the braid decided (gap in points against the aim, the threshold minus 5 by default; the tighter window wins, a window with no reset or length has no pace)
   Proof: unit tests on fixed readings: today's measured numbers (Claude_Everix weekly 33% used, reset 2026-12-10 06:00Z, 10080 min, at 2026-12-05 10:23Z gives a gap of about −5), a session window tighter than its weekly, a scoped window (`seven_day_fable`) ignored for other models, a window without `resetsAt`; each fails if the threshold scaling or the tighter-window rule is removed.
-- [ ] The thresholds are one machine-wide setting: seeded once from the lowest `session` and `weekly` among the machine's projects, then the only value the pace, `braid limits` and the board's pause read; a later `BRAID.md` key edit is ignored with one note; `braid limits set` changes it; a `BRAID.md` with either form still loads
+- [x] The thresholds are one machine-wide setting: seeded once from the lowest `session` and `weekly` among the machine's projects, then the only value the pace, `braid limits` and the board's pause read; a later `BRAID.md` key edit is ignored with one note; `braid limits set` changes it; a `BRAID.md` with either form still loads
   Proof: tests on a temporary home with two projects (`3% left` and `10% left`: seeded 3% left; the second project's board pauses at 3% left; editing one project's key changes nothing and prints the note; a corrupt `limits.json` is reported, not rewritten, and falls back to the defaults); `braid check` clean on a `BRAID.md` with each form; `braid limits` in two projects on the user's machine in report.md showing the same thresholds.
-- [ ] The spike's hard cases hold: a passed reset reads as a new window; a reading that drops 70 points with the same reset is logged and moves the slots once at most; one stale reading held for an hour makes one move, not four; slots decay overnight to in use + 1; a paused provider's slots don't move and restart from in use; a short window only slows; `floor 0` lets a machine's slots reach 0 (Q1)
+- [x] The spike's hard cases hold: a passed reset reads as a new window; a reading that drops 70 points with the same reset is logged and moves the slots once at most; one stale reading held for an hour makes one move, not four; slots decay overnight to in use + 1; a paused provider's slots don't move and restart from in use; a short window only slows; `floor 0` lets a machine's slots reach 0 (Q1)
   Proof: controller tests on a fake clock, one per case, each failing when its rule is removed; and 0135/F's replay script (its `run/` folder) rerun against the built controller on the recorded history, the slot trace in report.md next to the spike's.
-- [ ] The controller moves the slots as decided: +1 under, +2 wildly under, none in the dead band, −1 over, to 1 considerably over, floor 1, never more than one above use, at most one move per period
+- [x] The controller moves the slots as decided: +1 under, +2 wildly under, none in the dead band, −1 over, to 1 considerably over, floor 1, never more than one above use, at most one move per period
   Proof: controller tests on a fake clock, one per rule, plus a 24-hour simulated run (a reading every 30 s, a usage curve that starts over pace and falls under) whose slot trace never violates floor, one-spare or period, and settles in the dead band.
-- [ ] `braid pace` and `braid pace off|shadow|on` work on the user's machine; in `shadow` every `braid launch` of a worker or reviewer prints and logs its would-be verdict and otherwise behaves exactly as before
+- [x] `braid pace` and `braid pace off|shadow|on` work on the user's machine; in `shadow` every `braid launch` of a worker or reviewer prints and logs its would-be verdict and otherwise behaves exactly as before
   Proof: the gate's launch tests unchanged and passing; a new test that shadow adds one line and the same JSON; `braid pace` output on the user's real caches in report.md next to `braid limits` at the same minute.
-- [ ] Two launches at once never both take the last slot; with no acting board or an unreadable `pace.json` a launch grants and says so
+- [x] Two launches at once never both take the last slot; with no acting board or an unreadable `pace.json` a launch grants and says so
   Proof: a test with two launches racing on one state file (one gets the slot, one the would-queue line); a test with a stale lease; a test with a corrupt `pace.json` (reported, not rewritten).
-- [ ] The decision log (a table added to the trace database by migration 2) holds a row per slot move and per launch verdict, with only numbers, ids, roles and labels
+- [x] The decision log (a table added to the trace database by migration 2) holds a row per slot move and per launch verdict, with only numbers, ids, roles and labels
   Proof: log tests per verdict; the trace database's column allow-list test extended to the new table (or the chosen file's equivalent) fails on a free-text column.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 Failure modes the tests cover (tier L): a corrupt or newer-version `pace.json` or `limits.json`; two commands seeding `limits.json` at once (one write wins, both read the same values); two boards racing for the lease while a launch writes; a reading that jumps back to 0 at a reset (slots must not jump); a T3 snapshot that fails (the in-use count is unknown: no move that tick); clock skew between `resetsAt` and now (elapsed clamped to 0..1).

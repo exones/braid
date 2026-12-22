@@ -104,8 +104,11 @@ test("two commands seeding at once: one write wins, both read the same values", 
   const h = home({ a, b });
   const url = pathToFileURL(fileURLToPath(new URL("../dist/braids/machine-limits.js", import.meta.url))).href;
   const script = `const M = await import(${JSON.stringify(url)}); const m = M.ensureMachineLimits(${JSON.stringify(h)}, null); process.stdout.write(JSON.stringify([m.weeklyLeft, m.sessionLeft]));`;
+  // A script file, not `-e` with --input-type=module: the lock's refresher worker would inherit that flag and fail.
+  const file = join(h, "seed.mjs");
+  writeFileSync(file, script);
   const run = () => new Promise<string>((done) => {
-    const p = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
+    const p = spawn(process.execPath, [file], { stdio: ["ignore", "pipe", "inherit"] });
     let out = "";
     p.stdout.on("data", (d) => (out += String(d)));
     p.on("close", () => done(out));
