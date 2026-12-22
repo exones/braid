@@ -54,15 +54,15 @@ On 2026-12-22 drive C: filled to 0.4 GB free: worker checkouts piled up, 149 fol
 
 ## Completion
 
-- [ ] The whole-project `braid clean` finds and, with `--yes`, removes the checkouts of Dropped items and closed PRs, orphan folders proved empty of work, and checkouts kept earlier for a slow T3; and keeps every dirty, unpushed, locked or in-use one
+- [x] The whole-project `braid clean` finds and, with `--yes`, removes the checkouts of Dropped items and closed PRs, orphan folders proved empty of work, and checkouts kept earlier for a slow T3; and keeps every dirty, unpushed, locked or in-use one
   Proof: new tests on scratch repositories, one per kind and one per "keep" case; each keep test fails when its guard is removed.
-- [ ] The acting board runs the sweep by itself at the stated interval, signed in, and does nothing T3 must rule out when signed out
+- [x] The acting board runs the sweep by itself at the stated interval, signed in, and does nothing T3 must rule out when signed out
   Proof: tests with a fake clock and a fake T3 client.
-- [ ] Dry run on this machine's real projects (agento and everix4, read-only): what it would remove and keep, with sizes, in report.md; nothing applied
+- [x] Dry run on this machine's real projects (agento and everix4, read-only): what it would remove and keep, with sizes, in report.md; nothing applied
   Proof: the dry run's counts and a sample of its lines under report.md's Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
