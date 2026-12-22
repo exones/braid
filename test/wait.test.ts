@@ -333,17 +333,24 @@ test("a cancelled run whose newer commit never starts a run fails after the star
   assert.ok(w.minutes() >= 5);
 });
 
-test("a cancelled run whose newer commit is long past the start limit fails at once, even in a short call (kncv)", async () => {
+test("a cancelled run whose end is long past the start limit fails at once, even in a short call (kncv)", async () => {
+  const base = Date.now() + 30 * 60_000;
+  const cancelledAt = (n: string, at: number) => ({ ...cancelled(n), completed_at: new Date(at).toISOString() }) as Run;
   const w = world(true);
-  w.answers.set(w.code, [NAMES.map(cancelled)]);
-  let clock = Date.now() + 30 * 60_000;
-  const opts = { gh: w.opts.gh, now: () => clock, sleep: async (ms: number) => void (clock += ms) };
-  const r = await waitCommand(w.root, ["1", "--once"], opts);
+  w.answers.set(w.code, [NAMES.map((n) => cancelledAt(n, base - 20 * 60_000))]);
+  const r = await waitCommand(w.root, ["1", "--once"], { gh: w.opts.gh, now: () => base, sleep: w.opts.sleep });
   assert.equal(r.code, 1, r.stdout);
   const fresh = world(true);
-  fresh.answers.set(fresh.code, [NAMES.map(cancelled)]);
-  const f = await waitCommand(fresh.root, ["1", "--once"], { gh: fresh.opts.gh, now: () => Date.now(), sleep: fresh.opts.sleep });
-  assert.equal(f.code, 3, "a push of a minute ago may still start its run");
+  fresh.answers.set(fresh.code, [NAMES.map((n) => cancelledAt(n, base - 60_000))]);
+  const f = await waitCommand(fresh.root, ["1", "--once"], { gh: fresh.opts.gh, now: () => base, sleep: fresh.opts.sleep });
+  assert.equal(f.code, 3, "cancelled a minute ago: the newer run may still start");
+});
+
+test("an old commit with no run yet is still waited for: the limit counts from the call, not the commit time (kncv review)", async () => {
+  const w = world();
+  let clock = Date.now() + 30 * 60_000; // the tip commit was made 30 minutes ago, then pushed just now
+  const r = await waitCommand(w.root, ["1", "--once"], { gh: w.opts.gh, now: () => clock, sleep: async (ms: number) => void (clock += ms) });
+  assert.equal(r.code, 3, r.stdout);
 });
 
 test("green on a branch with an open PR names the PR and braid pr wait --head, since the answer may not be about its head (6qg2)", async () => {

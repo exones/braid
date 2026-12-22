@@ -11,7 +11,7 @@ All nine leftovers triage.md assigns to 0187/A are fixed. Each has its own commi
 - **jzu6**: `check --plan` gives the "record it with braid drop" advice only when the braid's not-Done state is known (not offline).
 - **to3q**: ran `braid edit 0084/F --status Done`; the record now has `done` (PR 388) and `braid check` no longer warns.
 - **6qg2**: a green `braid ci` answer on a branch with an open PR adds a `note:` naming the PR and `braid pr wait <n> --head <sha>`, unless the answering commit is the PR's head. D71 is unchanged.
-- **kncv**: the "no run" limit counts from the tip commit's time (at most start + 5 minutes), so a short call after a cancel answers 1 or 2 instead of 3 forever.
+- **kncv**: the wait for a newer run after a cancel ends 5 minutes after the cancelled run's own end time (`completed_at`), at most 5 minutes after the call's start, so a short call long after a cancel answers 1 instead of 3 forever. "No run at all" still counts from the call, never from a commit's time (a commit's time isn't its push time; review of 7974791).
 - **fzoz**: part (1): a finished run with a zero `startedAt` counts as the oldest, a queued or running one still as the newest. Part (2): the grace test now asserts the wait answers at once for a check started 10 minutes ago and waits at least 90 s for one started 30 s ago. Part (3) is dropped, as triage says.
 
 ## Docs
@@ -20,7 +20,7 @@ docs/cli.md updated (`braid ci` start limit and open-PR note, `strand new` warni
 
 ## Verified
 
-- Each fix fails before and passes after: `test/github-old-open.test.ts` (8hr9), `test/head-branch-lookup.test.ts` (y0sm, 3 cases, 3 red on old code), `test/lifecycle.test.ts` (mipi, 6 pass 1 fail on old code), the l9nz and jzu6 cases in `test/done-record.test.ts`, `test/wait.test.ts` (kncv, 6qg2; 26 pass 1 fail on old code), `test/pr-wait.test.ts` (fzoz, 22 pass 1 fail on old code).
+- Each fix fails before and passes after: `test/github-old-open.test.ts` (8hr9), `test/head-branch-lookup.test.ts` (y0sm, 3 cases, 3 red on old code), `test/lifecycle.test.ts` (mipi, 6 pass 1 fail on old code), the l9nz and jzu6 cases in `test/done-record.test.ts`, `test/wait.test.ts` (kncv: 2 tests, both red on 7974791; 6qg2), `test/pr-wait.test.ts` (fzoz, 22 pass 1 fail on old code).
 - The gate: `npm run verify -- -Tests <22 files>` exit 0: docs-gate passed, typecheck passed, 229 tests, 229 pass, 0 fail (about 17 minutes).
 - to3q: `git show origin/braid-requests:lifecycle/0084-F.json` holds `started` and `done` (pr 388); `braid check` prints no 0084/F line.
 - Test picker: it suggested every test because `test/support/done-fixtures.ts` is shared. I ran an explicit set instead: github, accepted-prs, lifecycle, done, wait, pr-wait and board tests reaching them, plus cli, programme-close and the request-wait tests. The fixture change only adds a `--head` branch to its fake `gh pr list`.

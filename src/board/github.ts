@@ -267,9 +267,6 @@ function readFresh(root: string, run: GhRunner, cacheMs?: number): Github {
   if (typeof fetched !== "string" && vanished(mem, fetched)) {
     fetched = list(run, root, "all", cacheMs);
   }
-  if (typeof fetched !== "string" && fetched.length >= LIMIT) {
-    fetched = withOpen(fetched, parsed(cachedGh(run, root, listArgs("open"), cacheMs)));
-  }
   return assemble(root, mem, fetched);
 }
 

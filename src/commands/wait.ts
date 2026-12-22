@@ -138,10 +138,7 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
   const now = opts.now ?? Date.now;
   const start = now();
   const until = start + minutes * 60_000;
-  // kncv (0187/A): the start limit counts from the tip commit's time, not from this call, so a short call (--once,
-  // --timeout 0.25) made long after the cancel gives up on "no run" instead of answering 3 forever.
-  const tipAt = Number(git(root, ["log", "-1", "--format=%ct", found.skipped[0] ?? sha]).stdout.trim()) * 1000;
-  const noRunUntil = Math.min(start + START_MS, Number.isFinite(tipAt) && tipAt > 0 ? tipAt + START_MS : Infinity);
+  const noRunUntil = start + START_MS;
   /** The last state GitHub gave; a failed or empty read never replaces a seen run. */
   let last: { name: string; result: Result; sha: string }[] | null = null;
   let unread = false;
@@ -196,7 +193,10 @@ export async function waitCommand(root: string, args: readonly string[], opts: W
           continue;
         }
         // Cancelled with a newer commit above it: that commit may still start its run, within the start limit.
-        const result: Result = blind ? "pending" : r === "cancelled" ? (i > 0 && now() < noRunUntil ? "pending" : "failing") : r;
+        // kncv (0187/A): the wait for the newer run ends 5 minutes after the cancel (the run's own end time), not after this call's start, so a call long after the cancel answers at once; a commit's own time says nothing of its push.
+        const cancelEnd = r === "cancelled" ? Date.parse((rollup.find((x) => x.name === n)?.completedAt ?? rollup.find((x) => x.name === n)?.startedAt) ?? "") : Number.NaN;
+        const cutoff = Number.isNaN(cancelEnd) ? noRunUntil : Math.min(noRunUntil, cancelEnd + START_MS);
+        const result: Result = blind ? "pending" : r === "cancelled" ? (i > 0 && now() < cutoff ? "pending" : "failing") : r;
         return { name: n, result, sha: c };
       }
       return { name: n, result: "missing" as Result, sha };
