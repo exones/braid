@@ -7,12 +7,14 @@ import { dirname, join } from "node:path";
 import type { Storage } from "./artifacts.js";
 import { ensureStateDir, mainCheckout, renameRetry } from "./state.js";
 
-/** A folder clean kept: a worktree of a finished or unrecorded thing, or an orphan folder. */
+/** A folder clean kept: a worktree of a finished, unrecorded or still running thing, or an orphan folder. */
 export interface Leftover {
   readonly path: string;
   readonly item: string | null;
   readonly why: string;
   readonly orphan: boolean;
+  /** Kept because its work goes on (a thread holds it, its item isn't finished): in use, not a leftover. */
+  readonly active?: boolean;
   /** Its size, when measured. */
   readonly bytes?: number;
 }

@@ -46,6 +46,8 @@ interface ProjectOut {
   readonly at: string | null;
   readonly leftovers: readonly Leftover[];
   readonly total: { readonly bytes: number; readonly unmeasured: number };
+  /** The folders clean kept because their work goes on: not leftovers, shown as one count for the disk. */
+  readonly inUse: { readonly count: number; readonly bytes: number; readonly unmeasured: number };
   readonly drives: readonly DriveOut[];
   readonly storage: Storage;
   readonly warnings: readonly string[];
@@ -103,11 +105,15 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
   const folders = report?.folders ?? [];
   deps.progress?.(`${p.name}: measuring sizes (cached in ~/.braid/sizes.json)`);
   const sizes = measure(storageAsks(home, repo, folders.filter((f) => f.bytes === undefined).map((f) => f.path)), { home, budgetMs: DOCTOR_SIZE_BUDGET_MS });
-  const leftovers = folders.map((f) => {
+  const sized = folders.map((f) => {
     const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
     return s === undefined ? f : { ...f, bytes: s.bytes };
   });
-  const total = { bytes: leftovers.reduce((n, f) => n + (f.bytes ?? 0), 0), unmeasured: leftovers.filter((f) => f.bytes === undefined).length };
+  const sum = (fs: readonly Leftover[]) => ({ bytes: fs.reduce((n, f) => n + (f.bytes ?? 0), 0), unmeasured: fs.filter((f) => f.bytes === undefined).length });
+  const leftovers = sized.filter((f) => f.active !== true);
+  const going = sized.filter((f) => f.active === true);
+  const total = sum(leftovers);
+  const inUse = { count: going.length, ...sum(going) };
   const { threshold, error } = readThreshold(p.root);
   const reads = await readDrives([p.root, agentsDir(p.root, deps.env ?? process.env, home), ...(report?.homes ?? []), ...worktreeParents(p.root)], deps.free ?? statfsReader);
   const warnings: string[] = error === undefined ? [] : [error];
@@ -122,7 +128,7 @@ async function oneProject(p: { name: string; root: string }, clean: boolean, hom
     }
     return { name: d.name, free: d.free, size: d.size, limit: limitOf(threshold, d.size), low };
   });
-  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, drives, storage: storageOf(home, repo, sizes), warnings };
+  return { name: p.name, root: p.root, source, at: report?.at ?? null, leftovers, total, inUse, drives, storage: storageOf(home, repo, sizes), warnings };
 }
 
 /** A dry run of the whole-project `braid clean`: what it would keep. Null when it fails (said on progress). */
@@ -147,6 +153,9 @@ function text(projects: readonly ProjectOut[], now: Date): string {
       for (const f of [...p.leftovers].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1))) {
         out.push(`    ${f.path}  ${f.item ?? (f.orphan ? "orphan" : "-")}  ${f.bytes === undefined ? "size not measured yet" : humanBytes(f.bytes)}  ${f.why}`);
       }
+    }
+    if (p.inUse.count > 0) {
+      out.push(`  in use: ${p.inUse.count} checkout${p.inUse.count === 1 ? "" : "s"} of work still going on, ${partialText(p.inUse)} (not leftovers; they go once their work is merged)`);
     }
     for (const d of p.drives) {
       out.push(d.failed !== undefined ? `  disk ${d.name}: can't be read (${d.failed})` : `  disk ${d.name}: ${humanBytes(d.free ?? 0)} free of ${humanBytes(d.size ?? 0)}${d.low === true ? `, LOW (below ${humanBytes(d.limit ?? 0)})` : ""}`);

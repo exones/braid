@@ -17,6 +17,7 @@ const record = {
   folders: [
     { path: "/w/a", item: "0001/B", why: "work in it", orphan: false, bytes: 2 * GB },
     { path: "/w/b", item: null, why: "no .git link", orphan: true },
+    { path: "/w/c", item: "0002", why: "its item 0002 isn't finished (Working)", orphan: false, active: true, bytes: 9 * GB },
   ],
   storage: { project: { bytes: 3 * GB, unmeasured: 0 }, largest: [], machine: { bytes: 30 * GB, unmeasured: 2 }, nuget: { bytes: 7 * GB, unmeasured: 0 } },
 };
@@ -24,7 +25,7 @@ const threshold = { bytes: 10 * GB, share: 0.05 };
 
 test("the leftover line names the count, the size, the artifacts and NuGet totals; the warning names the low drive and braid clean --yes", () => {
   const lines = B.diskLines({ leftovers: record, drives: [drive(20 * GB)], threshold });
-  assert.equal(lines.length, 2);
+  assert.equal(lines.length, 2, "a checkout of work still going on is no leftover");
   assert.equal(lines[0], "Leftovers: braid clean kept 2 folders, at least 2.0 GB (1 not measured yet), at its last run; artifacts: this project 3.0 GB, all at least 30.0 GB (2 not measured yet); NuGet caches 7.0 GB. braid doctor lists them with why");
   assert.match(lines[1], /^drive C:\\ is low on space: 20.0 GB free of 500 GB, below 25.0 GB\. braid clean --yes removes what braid left behind/);
   assert.deepEqual(B.diskLines({ leftovers: { ...record, folders: [] }, drives: [drive(200 * GB)], threshold }), [], "nothing kept and room on the disk: no line");

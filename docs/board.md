@@ -867,6 +867,15 @@ The board never wakes or un-settles a thread. A message does both: the PM's go w
 
 Signed in (`access: auto`), the [acting board](#one-acting-board) runs the whole-project `braid clean --yes` by itself for each project it acts for (0088/G, `src/board/sweep.ts`): at most once an hour, counted from the start of the project's last sweep, which `.braid/clean-sweep.json` keeps so a restarted board doesn't sweep again at once. The sweep is a child process the board never waits for: the wake step only starts it, one sweep at a time over every project, and stops it after 30 minutes. When it ends, standard error says `<project>: cleaned: removed <n>, kept <m>` (its worktree and orphan folder counts summed), or `<project>: clean sweep failed (<why>); trying again in an hour`. What it removes and keeps, and the cleanup request it keeps current, are [braid clean](cli.md#braid-clean)'s. Signed out it starts nothing, and the board says so once: the checkouts T3 must rule out a thread in would all be kept, so the sweep waits for the sign-in.
 
+### Disk and leftovers
+
+Every board shows two amber notes under the header, among the [warnings](#claude-wait-settings), when they apply (0088/H, `src/board/disk.ts`):
+
+- **Leftovers**, when the last whole-project `braid clean --yes` kept folders that are not in use (`.braid/leftovers.json`, which the [clean sweep](#clean-sweep) writes every hour): `Leftovers: braid clean kept <n> folders, <size>, at its last run; artifacts: this project <size>, all <size>; NuGet caches <size>. braid doctor lists them with why`. A checkout kept because its work goes on doesn't count.
+- **Low disk**, for each drive holding the main checkout, the braid worktree folder or a folder the record names whose free space is below the threshold (the larger of 10 GB and 5 % of the drive, or BRAID.md `disk-low:`): `drive <name> is low on space: <free> free of <size>, below <limit>. braid clean --yes removes what braid left behind; braid doctor lists what stays`, with the artifact and NuGet totals when there is no leftover line.
+
+The board reads them at most once every 5 minutes, in the background: a board read takes the last notes at once and never waits for the disk. A reading reads the record and asks each drive for its free space; it walks no folder (the sizes are the sweep's and [braid doctor](cli.md#braid-doctor)'s). One that hasn't finished after 20 s is given up, and the board keeps its last notes. A reading that hangs (a drive that doesn't answer) holds back the next until it ends, so hung readings never pile up. Before the first sweep there is no leftover note; the low-disk note needs no sweep.
+
 ### The T3 button
 
 Top right, after the provider chips, behind a thin divider (on the phone, first in the chip strip, 44 px): a "T3" monogram with a state dot, icon only, the words in its tooltip.

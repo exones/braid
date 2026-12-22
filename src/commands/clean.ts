@@ -212,11 +212,11 @@ interface Out {
   unlockable: (path: string) => boolean;
 }
 
-function mark(out: Out, path: string, what: "removed" | "kept", why = "kept", item: string | null = null): void {
+function mark(out: Out, path: string, what: "removed" | "kept", why = "kept", item: string | null = null, active = false): void {
   const k = norm(path);
   out.said.set(k, what);
   if (what === "kept") {
-    out.kept.set(k, { path, item, why, orphan: false });
+    out.kept.set(k, { path, item, why, orphan: false, ...(active ? { active: true } : {}) });
   } else {
     out.kept.delete(k);
   }
@@ -458,9 +458,9 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
 async function reviewThreads(root: string, yes: boolean, id: string, end: string, head: string | undefined, mergedAt: string | undefined, now: Date, t3Ok: boolean, run: T3Runner, listed: readonly Worktree[], held: Held, others: Others, out: Out, again?: T3Runner): Promise<void> {
   const lines = out.lines;
   /** Marks the worktree a line names, when it names one. */
-  const named = (folder: string | null | undefined, what: "removed" | "kept", why?: string) => {
+  const named = (folder: string | null | undefined, what: "removed" | "kept", why?: string, active = false) => {
     if (folder != null && listed.some((t) => norm(t.path) === norm(folder))) {
-      mark(out, folder, what, why, id);
+      mark(out, folder, what, why, id, active);
     }
   };
   const records = loadReviews(root).filter((r) => r.id === id);
@@ -552,13 +552,13 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     }
     if (skip !== null) {
       lines.push(`skip ${what}: ${skip}`);
-      named(folder ?? kept?.folder, "kept", folder === null ? kept?.why : skip);
+      named(folder ?? kept?.folder, "kept", folder === null ? kept?.why : skip, skip === "still running" || folder === null);
       if (fromGit && folder !== null) {
         need(out, tree?.path ?? folder, skip, id);
       }
       continue;
     }
-    named(kept?.folder, "kept", kept?.why);
+    named(kept?.folder, "kept", kept?.why, true);
     const branchHeld = branch === null ? null : held(null, branch, r.thread);
     let note = branchHeld === null ? "" : `; kept branch ${branch}: ${branchHeld}`;
     if (!yes) {
@@ -930,7 +930,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         if (skip !== null) {
           lines.push(`skip ${what}: ${skip}`);
           if (tree !== undefined) {
-            mark(out, tree.path, "kept", skip, item.id);
+            mark(out, tree.path, "kept", skip, item.id, live !== null);
             need(out, tree.path, fromGit ? skip : null, item.id);
           }
           continue;
@@ -1115,7 +1115,11 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
     }
     const record = records.find((r) => r.folder !== undefined && norm(r.folder) === norm(t.path));
     const recorded = record === undefined ? null : `the checkout of ${childRole(record)} thread ${record.thread} of ${record.id}, whose PR is not merged`;
-    let why = c.held(t.path, t.branch) ?? recorded ?? itemWhy(t, c);
+    const heldBy = c.held(t.path, t.branch);
+    const ofItem = itemWhy(t, c);
+    let why = heldBy ?? recorded ?? ofItem;
+    // Kept because its work goes on (0088/H): a thread holds it, a record or an unfinished item names it, or T3 lists or runs a thread in it. Not a leftover.
+    let active = heldBy !== null || recorded !== null || (ofItem !== null && /isn't finished|planning PR is not merged/.test(ofItem));
     let asks = false;
     const t3 = why === null && isT3Checkout(t.path, c.homes);
     if (why === null && !existsSync(t.path)) {
@@ -1125,6 +1129,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       // A folder T3 lists for any thread of this project, running or not (an idle coordinator's), is that thread's whatever its work says (0159/B).
       const listedBy = (c.first?.t3.checkouts ?? []).find((l) => norm(l.folder) === norm(t.path));
       why = listedBy === undefined ? t3Kept(root, t, c, live) : `T3 lists it as the checkout of thread ${listedBy.id}`;
+      active ||= listedBy !== undefined || why?.startsWith("live thread ") === true;
       asks = why === "its HEAD is on no remote branch";
       if (why === null && !yes) {
         why = worktreeKept(root, t.path);
@@ -1159,7 +1164,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       mark(out, t.path, "removed");
     } else {
       out.lines.push(`keep ${what}: ${why}`);
-      mark(out, t.path, "kept", why);
+      mark(out, t.path, "kept", why, null, active);
       need(out, t.path, asks ? why : null, null);
     }
   }

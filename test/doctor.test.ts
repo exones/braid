@@ -83,12 +83,21 @@ test("--json gives the same facts; with no record doctor says how to get one; --
   const h = braidHome();
   const none = await D.doctorCommand(r.root, [], { home: h, env: r.env, free: fakeFree(200 * GB), now: () => NOW });
   assert.match(none, /leftovers: no braid clean --yes recorded yet: braid doctor --clean/);
-  const report = { at: NOW.toISOString(), folders: [{ path: join(r.wt, "x"), item: "0001/B", why: "work in it", orphan: false, bytes: 3 * GB }], homes: [] };
+  const report = {
+    at: NOW.toISOString(),
+    folders: [
+      { path: join(r.wt, "x"), item: "0001/B", why: "work in it", orphan: false, bytes: 3 * GB },
+      { path: join(r.wt, "y"), item: "0001/C", why: "its item 0001/C isn't finished (Working)", orphan: false, active: true, bytes: 1 * GB },
+    ],
+    homes: [],
+  };
   const j = JSON.parse(await D.doctorCommand(r.root, ["--json", "--clean"], { home: h, env: r.env, free: fakeFree(20 * GB), now: () => NOW, clean: async () => report }));
   const p = j.projects[0];
   assert.equal(p.source, "dry run");
   assert.equal(p.leftovers[0].item, "0001/B");
   assert.equal(p.total.bytes, 3 * GB);
+  assert.equal(p.leftovers.length, 1, "a checkout of work still going on is no leftover");
+  assert.deepEqual(p.inUse, { count: 1, bytes: 1 * GB, unmeasured: 0 });
   assert.equal(p.drives[0].low, true);
   assert.equal(p.drives[0].free, 20 * GB);
   assert.equal(R.readLeftovers(r.root), null, "doctor writes no record");

@@ -34,7 +34,7 @@ export function diskLines(r: DiskReading): string[] {
   const out: string[] = [];
   const s = r.leftovers?.storage;
   const stores = s === undefined ? "" : `; artifacts: this project ${partialText(s.project)}, all ${partialText(s.machine)}; NuGet caches ${partialText(s.nuget)}`;
-  const kept = r.leftovers?.folders ?? [];
+  const kept = (r.leftovers?.folders ?? []).filter((f) => f.active !== true);
   if (kept.length > 0) {
     const bytes = kept.reduce((n, f) => n + (f.bytes ?? 0), 0);
     const unmeasured = kept.filter((f) => f.bytes === undefined).length;
