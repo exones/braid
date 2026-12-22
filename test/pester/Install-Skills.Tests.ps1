@@ -502,6 +502,8 @@ Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Obj
         @{ Id = 904; ParentId = 1; CommandLine = "node `"$cli`" clean --yes" }
         @{ Id = 905; ParentId = 1; CommandLine = 'node /src/braid/dist/cli.js board' }
         @{ Id = 906; ParentId = 1; CommandLine = "node $cli board service status" }
+        @{ Id = 908; ParentId = 1; CommandLine = "claude -p `"run node $cli board and read it`"" }
+        @{ Id = 909; ParentId = 1; CommandLine = "node other.js $cli board" }
       )
       $env:STUB_PROCESSES = Join-Path $TestDrive 'processes.json'
       $processes | ConvertTo-Json | Set-Content -LiteralPath $env:STUB_PROCESSES
@@ -509,10 +511,28 @@ Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Obj
       $result.Code | Should -Be 0 -Because $result.Text
       $result.Text | Should -Match 'stopped the board processes left running: 901, 902, 903'
       $result.Text | Should -Match 'braid commands still run after 0s, installing anyway: process 904: .*clean --yes.*process 906:'
-      $result.Text | Should -Not -Match 'process 905'
+      $result.Text | Should -Not -Match 'process 90[589]'
       $log = @(Get-Content -LiteralPath $script:StubLog)
       @($log | Where-Object { $_ -match '^stop ' }) | Should -Be @('stop 901', 'stop 902', 'stop 903')
       [array]::IndexOf($log, 'stop 903') | Should -BeLessThan ([array]::IndexOf($log, @($log | Where-Object { $_ -match '^npm install -g' })[0]))
+    }
+
+    It 'finds the installed braid as npm''s braid.cmd starts it, with a doubled separator' {
+      $bin = Join-Path $TestDrive 'npm prefix'
+      New-Item -ItemType Directory -Force -Path $bin | Out-Null
+      Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
+      # cmd-shim writes "%dp0%\node_modules\...", and %~dp0 ends in a separator.
+      $cli = [System.IO.Path]::GetFullPath($bin) + '\\node_modules\@exones\braid\dist\cli.js'
+      $env:STUB_PROCESSES = Join-Path $TestDrive 'doubled.json'
+      @(
+        @{ Id = 911; ParentId = 1; CommandLine = "`"C:\Program Files\nodejs\node.exe`"  `"$cli`" board --service" }
+        @{ Id = 912; ParentId = 1; CommandLine = "`"node`"  `"$cli`" wait 0001" }
+        @{ Id = 913; ParentId = 1; CommandLine = "`"cmd.exe`" /C node $cli board --service" }
+      ) | ConvertTo-Json | Set-Content -LiteralPath $env:STUB_PROCESSES
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
+      $result.Code | Should -Be 0 -Because $result.Text
+      $result.Text | Should -Match 'stopped the board processes left running: 911, 913'
+      $result.Text | Should -Match 'braid commands still run after 0s, installing anyway: process 912:'
     }
 
     It 'tries npm install -g again after a failure and then succeeds' {

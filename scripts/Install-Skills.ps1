@@ -158,18 +158,24 @@ function Get-InstalledCli {
   $tail = 'node_modules/@exones/braid/dist/cli.js'
   $image = Join-Path $up 'tools/image/packages/@exones/braid'
   return @((Join-Path $bin $tail), (Join-Path $up "lib/$tail"), (Join-Path $image $tail), (Join-Path $image "lib/$tail")) |
-    ForEach-Object { [System.IO.Path]::GetFullPath($_).Replace('\', '/') }
+    ForEach-Object { [System.IO.Path]::GetFullPath($_) -replace '[\\/]+', '/' }
 }
 
 # The processes that run the installed cli.js, each with whether it serves the board.
+# Runs of separators count as one (npm's braid.cmd makes `npm\\node_modules`). The path
+# counts only as node's script, with nothing before it but the node or cmd launcher:
+# a command line that only mentions it is another process.
 function Get-BraidProcess {
   param([string[]]$Cli, [object[]]$Table)
+  $cmd = '(?:(?:"(?:[^"]*/)?cmd(?:\.exe)?"|(?:[^\s"]*/)?cmd(?:\.exe)?)(?:\s+/[a-z])+\s+"*)?'
+  $node = '(?:"(?:[^"]*/)?node(?:\.exe)?"|(?:[^\s"]*/)?node(?:\.exe)?)'
+  $launcher = "^\s*$cmd$node(?:\s+--[^\s`"]+)*\s+`"?`$"
   foreach ($process in $Table) {
     if ($process.Id -eq $PID) { continue }
-    $line = ([string]$process.CommandLine).Replace('\', '/')
+    $line = ([string]$process.CommandLine) -replace '[\\/]+', '/'
     foreach ($path in $Cli) {
       $at = $line.IndexOf($path, [System.StringComparison]::OrdinalIgnoreCase)
-      if ($at -lt 0) { continue }
+      if ($at -lt 0 -or $line.Substring(0, $at) -notmatch $launcher) { continue }
       $rest = $line.Substring($at + $path.Length)
       [pscustomobject]@{ Id = $process.Id; CommandLine = [string]$process.CommandLine; Board = ($rest -match '^["'']?\s+board(\s+(?!service\b)|["'']?\s*$)') }
       break
