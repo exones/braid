@@ -1031,3 +1031,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: the user answered tidy-river-5td9: merge #652 (0088/G) at e2be7fca; the coordinator has the answer and goes on to 0088/H.
 - 2026-12-22: 0088/G merged into its braid branch (#652, e2be7fca); 0088/H (doctor and the board show leftovers and low disk, artifact totals and prune) running.
 - 2026-12-22: 0187/B merged into its braid branch (#654, 5a55a1a6); 0187/C (CLI wording and small records) running. New leftovers zxzn, 3iaq, oqqt.
+- 2026-12-22 16:45Z: C: at 30 GB free (110 at 15:50Z). The user notified via the board; a read-only investigation child launched; every coordinator here and the three other-project PMs told: no new worktree, worker or reviewer until the all-clear, and asked whether their running worker writes large files.
