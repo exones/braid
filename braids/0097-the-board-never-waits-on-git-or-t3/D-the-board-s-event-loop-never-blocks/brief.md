@@ -57,3 +57,14 @@ Expected size: about 400 lines in 9 files.
   Proof: the gate's output in report.md's Verified section, with the test counts.
 - [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
+
+## Plan
+
+1. Measure what holds the loop today, on an isolated board over copied data (`run/prepare.mjs`, `run/board.mjs`, `run/probe.mjs`), then a CPU profile.
+2. `src/braids/offthread.ts` with its worker: `execFile` in a worker thread, turned on only by a real `braid board` run; elsewhere the same call runs on the main thread as before. `gitAsync` and `catBatch` (now under the same cap of 4), `runGhAsync`, `runT3` and `runTailscale` go through it.
+3. The two synchronous writes and reads left in the refresh's steps become asynchronous: the snooze teller's record (`writeTold`) and the size valve's hand-off lookup (`newestHandoff`).
+4. Static files are read asynchronously; the board's service log gets the loop delay each minute (`src/board/loop-delay.ts`).
+5. d1zk in `src/board/t3.ts`; zqfe is already capped at 4 on main, so only a test pins it.
+6. Three gates and 15-minute runs, main and branch interleaved, each side twice.
+
+The Go, Hold, queue and close actions keep their synchronous reads and writes (shared with the CLI): listed in report.md for 0097/E.
