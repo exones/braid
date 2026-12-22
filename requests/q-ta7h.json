@@ -1,0 +1,24 @@
+{
+  "code": "q-ta7h",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Fix now: braid accept gives up when T3's thread list takes over 30 s (blocks strand merges in everix)?",
+  "context": "Programme autonomous-dev-machine (braid). In another project, two coordinators (0097/E and 0050/J) can't merge strands that passed review: 'braid accept --merge' refuses because braid's T3 thread-list read times out after 30 s (2 tries). A hand-timed 't3 thread list' for that project took 52 s, while T3's own MCP list answered at once. Idea 2026-12-22-e9sq. A fix: a longer timeout, or list only the braid's own threads. A fast lane is a sprinter story (tier S/M), PR to main for the user to merge. Unblocks strand merges in that project while T3 is slow.",
+  "options": [
+    "A: fast-lane fix now (a sprinter)",
+    "B: wait; coordinators retry"
+  ],
+  "words": "calm otter",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T03:33:54.028Z",
+      "by": "pm"
+    }
+  ]
+}
