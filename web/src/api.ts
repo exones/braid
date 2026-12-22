@@ -81,6 +81,11 @@ export async function answerRequest(project: string, handle: string, text: strin
   return postAction<Answered>("answer", { project, handle, text: answer });
 }
 
+/** Snoozes a question (`handle`) or a programme (`programme`, its slug) until an ISO time, or brings it back (`until: null`) (0183/C). */
+export function snoozeAction(project: string, target: { readonly handle: string } | { readonly programme: string }, until: string | null): Promise<{ readonly ok: true; readonly until: string | null; readonly warning: string | null }> {
+  return postAction("snooze", { project, ...target, ...(until === null ? { lift: true } : { until }) });
+}
+
 /** Closes an open request without an answer (0084/C): `ack` (an FYI, seen) or `dismiss`. */
 export function closeRequest(project: string, handle: string, close: "ack" | "dismiss"): Promise<Answered> {
   return postAction<Answered>("answer", { project, handle, close });

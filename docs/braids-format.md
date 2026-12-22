@@ -262,6 +262,26 @@ A hold (0162/C) is kept on the same branch, `braid-requests`, beside `requests/`
 - Readers and writers see one record per braid, as before: a hold carries this machine's delivery state and, under it (`limit`), the braid's limit record. A change of a hold is made inside the record's write, on the branch as fetched; a change of the local parts only (the board's replies, a limit pause) writes only `.braid/`. Offline, the hold commits on the local `braid-requests` and the next write pushes it (the command prints the warning).
 - Upgrade: a hold in `.braid/pauses.json` from before 0162/C still holds and stays there until it is released or replaced; its words are never copied to the branch. One tagged with a programme holds at most the braid it names, never the programme's other braids (0182). It holds nothing once that plan is `running` with no `hold:` line and the braid got a lifecycle event, or the braid or the programme was released, after the record was written. `braid release` of the braid or of the programme clears it; releasing one that holds nothing sends no text and moves nothing in the line. An older braid CLI doesn't read `holds/`: to it a braid held after the upgrade isn't held, so update every machine before holding.
 
+### Snoozes
+
+A snooze (0183/C) is kept on `braid-requests` too, beside `requests/`, `lifecycle/` and `holds/`, through the same writer, lock (`requests.lock`), fetch and push: one JSON file per question, `snoozes/<code>.json`, and one per programme, `snoozes/pm-<slug>.json`. Its `events` list only grows. A user event (`"by": "user"`) is the snooze from then on, `until` an ISO time, or `"until": null` for a bring-back; the last user event is the snooze now, and whether it is over is told from the clock at each read. A board event (`"by": "board"`) records that `told` (a thread id) was sent the message of the user event whose `at` is `for`, so a restarted board or a second one doesn't send it again. `via` says where it was made (`board` or `cli`). Commit messages read `snooze: <of> until <iso>`, `snooze: bring back <of>` and `snooze: told <of>`.
+
+```json
+{
+  "version": 1,
+  "of": "q-f007",
+  "events": [
+    { "at": "2026-12-21T10:02:00.000Z", "by": "user", "until": "2026-12-28T08:00:00.000Z", "via": "board" },
+    { "at": "2026-12-21T10:02:31.000Z", "by": "board", "told": "c0001111-…", "for": "2026-12-21T10:02:00.000Z" }
+  ]
+}
+```
+
+- `of` is the request's code, or `pm/<slug>` for a programme (its file name has `pm-`). A file whose `of` isn't its name, that can't be parsed, or whose `version` is newer than this braid's reads as no snooze: the question shows (`src/braids/snooze.ts`).
+- Two checkouts that both wrote the file (offline, then pushed) are merged by keeping every event of both, in time order; the newest user event counts.
+- The rules read the record alone: a question's own snooze, or its programme's (its `pm/<slug>`, else the programme whose plan runs its braid); the later end counts, and a bring-back of the question newer than the programme's snooze takes it out of that snooze. The words are fixed by braid, so the record holds no text of yours.
+- Upgrade: an older braid lists only its own folders and commits on top of the branch's tree, so it keeps `snoozes/` when it writes; it doesn't read them, so to it nothing is snoozed (its board shows every question).
+
 ## The project list
 
 `~/.braid/projects.json` lists the projects of this machine that one board will serve (strand C of 0049 reads it). It is per machine and per user: nothing about it goes into any repository. `braid projects add|remove|list` keep it ([the CLI](cli.md)); edit it by hand only to repair it.

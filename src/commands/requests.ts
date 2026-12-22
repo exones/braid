@@ -27,6 +27,7 @@ import { mainBranch } from "./start.js";
 import { loadReviews, recordReview, type ChildRole } from "../braids/reviews.js";
 import { sprinterLinks } from "../braids/sprinters.js";
 import { recapCommand } from "./facts.js";
+import { programmeSnoozedLine } from "./snoozed-line.js";
 
 /** A push that didn't happen: the request is on the local branch, and the next write pushes it. */
 const warned = (warning: string | null): string => (warning === null ? "" : `warning: ${warning}\n`);
@@ -286,11 +287,11 @@ export async function handoverCommand(root: string, args: readonly string[], opt
     warnNoThread(opts, opened.handle, id, `run braid handover ${id} --head ${head}${toFlag} --context-file <file>|- --thread <your thread id> again (it replaces this one).`);
   }
   const recap = await recapCommand(root, [id], { gh: run });
-  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${warned(opened.warning)}\n${recap}`;
+  return `${notes.map((n) => `${n}\n`).join("")}${opened.handle} ${id}: review request ${route.to === "pm" ? "to the PM " : ""}opened for PR #${pr.number} at ${pr.headRefOid}\n${programmeSnoozedLine(root, id, at)}${warned(opened.warning)}\n${recap}`;
 }
 
 /** Whether the project has this `pm/<slug>` branch, local or on `origin`. */
-function programmeBranch(root: string, slug: string): boolean {
+export function programmeBranch(root: string, slug: string): boolean {
   return ["refs/heads", "refs/remotes/origin"].some((ns) => gitSync(root, ["rev-parse", "--verify", "--quiet", `${ns}/pm/${slug}`]).status === 0);
 }
 
@@ -466,7 +467,7 @@ export function askCommand(root: string, args: readonly string[], opts: RequestO
   const whom = by === "pm" ? "from the PM " : route.to === "pm" ? "to the PM " : route.to !== undefined ? `to braid ${route.to} ` : "";
   const facts = [...(about !== undefined ? [`about ${about}`] : slug !== null ? [aboutHint(root, slug, text, opened.handle)] : []), ...(beforeStart ? ["before start: shown while its braid is queued, held or not started"] : [])];
   const extra = [...optionLines({ ...(options === undefined ? {} : { options }) }), ...(context === undefined ? [] : [`context stored (${context.length} characters)`]), ...facts].map((l) => `${l}\n`).join("");
-  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${warned(opened.warning)}`;
+  return `${opened.handle} ${id}: ${kindWord(kind)} request ${whom}opened${replacing}${doneWhen === "answered" ? "" : ` (done when ${doneWhen})`}: ${text}\n${extra}${gist}\n${programmeSnoozedLine(root, id, at)}${warned(opened.warning)}`;
 }
 
 const ASK_USAGE = 'usage: braid ask <id>|pm/<slug> "<what is needed>" [--kind question|decision|plan|action|fyi] [--option <text>]... --context-file <file>|-|--context <text> [--key <stop case>] [--thread <id>] [--to user|pm|<braid number>|self] [--done-when answered|pr:<n>|braid:<number>|time:<iso>] [--by coordinator|pm] [--about <braid>|<strand>|<row>] [--before-start]  (--about only with pm/<slug>: what the question of the programme is about; --before-start: the braid cannot start without the answer; context is required, except for a wait on another braid or a timed wait; --to self --done-when time:<iso>: a timed wait, nobody asked)';
@@ -516,7 +517,7 @@ export function forwardCommand(root: string, args: readonly string[], opts: Requ
   }
   const given = note === undefined || note === "" ? undefined : note;
   const done = forwardRequest(root, id, (opts.now ?? (() => new Date()))().toISOString(), given, open.code);
-  return `${id}: ${kindWord(open.kind)} request forwarded to the user${given === undefined ? "" : `: ${given}`}\n${warned(done.warning)}`;
+  return `${id}: ${kindWord(open.kind)} request forwarded to the user${given === undefined ? "" : `: ${given}`}\n${programmeSnoozedLine(root, id)}${warned(done.warning)}`;
 }
 
 /** `user`, `pm`, `coordinator`, `board` as the words a line says. */
@@ -589,7 +590,7 @@ function matched(requests: readonly Request[], raw: string, command: string): st
 }
 
 /** `codeOf`, refusing a name nothing matched. */
-const namedCode = (root: string, raw: string, command: string): string => codeOf(root, raw, command) ?? fail(`${command}: no request named ${raw}; nothing changed`);
+export const namedCode = (root: string, raw: string, command: string): string => codeOf(root, raw, command) ?? fail(`${command}: no request named ${raw}; nothing changed`);
 
 /** The PRs of the project when GitHub can be read, else none: only an item's Done reading needs them. */
 function prsOf(root: string, run: GhRunner, cacheMs?: number): ReadonlyMap<string, PullRequest> {
@@ -823,7 +824,7 @@ export type BoardReply = { readonly text: string } | { readonly close: "ack" | "
 export const BOARD_ANSWER_MAX = 500;
 
 /** The code a name or code of the page means; a name nothing matches is refused. */
-async function boardCode(root: string, handle: string, command: string): Promise<string> {
+export async function boardCode(root: string, handle: string, command: string): Promise<string> {
   const name = handle.trim();
   const code = strictCode(name);
   if (code !== null) {

@@ -1,6 +1,6 @@
 // The Questions panel (docs/board.md, "The Questions panel"), between the programmes and the lanes (0183/B), its width dragged
 // at its right edge: every active open question of the shown projects, each answered in place; then the folded Not active
-// group, and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
+// group, the folded Snoozed group (0183/C), and Decided. Below `md` it is the Requests tab, full screen, and the board is the other tab (0084/C).
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { FYI, OUTCOME_LABEL, filterQuestions, groupQuestions, isFiltered, kindWord, nextAfter, outcomeText, idleBraids, ownerCode, shownCount, splitActive, splitQuestions, visibleOrder, type QuestionGroup } from "../../src/board/question-list.ts";
@@ -16,6 +16,7 @@ import { Md } from "./Md.tsx";
 import { t3codeUrl } from "../../src/board/marks.ts";
 import { OPEN_IN_T3 } from "../../src/board/question-list.ts";
 import { AskingLink, BlockLine, CodeChip, MergeButton, ProjectContext, ProjectTag, go, goProgramme, useRemembered } from "./App.tsx";
+import { BackMark, SnoozeButton, SnoozedGroup, SnoozedLine, kindOf } from "./Snooze.tsx";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
@@ -161,7 +162,7 @@ function BlocksBadge({ q }: { q: TaggedQuestion }) {
  * panel width, else two (`twoLines`, 0183/B): the question gets the second line, two lines at most. A PM's question says what it is
  * about; a pinned one also says whose it is; a Not active one why it is there.
  */
-function Line({ q, onOpen, pinned, twoLines }: { q: TaggedQuestion; onOpen: () => void; pinned: boolean; twoLines: boolean }) {
+function Line({ q, onOpen, pinned, twoLines, refresh }: { q: TaggedQuestion; onOpen: () => void; pinned: boolean; twoLines: boolean; refresh: () => void }) {
   const tone = q.escalated !== null ? "border-l-red-600" : q.t3 ? "border-l-sky-700" : q.rank === "look" ? "border-l-slate-400" : "border-l-amber-500";
   const kind = q.t3 ? "T3" : kindWord(q.kind === "look" ? "look" : q.act);
   return (
@@ -186,7 +187,9 @@ function Line({ q, onOpen, pinned, twoLines }: { q: TaggedQuestion; onOpen: () =
         {q.held !== null && <span className="flex-none text-[11px]" title={q.held.note}>⏸</span>}
         {twoLines ? <span className="flex-1" /> : <span className="min-w-0 flex-1 truncate text-[13px] font-semibold max-md:line-clamp-2 max-md:whitespace-normal">{q.text}</span>}
         <span className={twoLines ? "" : "max-md:hidden"}><BlocksBadge q={q} /></span>
+        {q.back != null && q.snoozed == null && <BackMark />}
         <span className="flex-none whitespace-nowrap text-[11.5px] text-slate-500">{waitText(q.age)}</span>
+        {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
       </div>
       {twoLines && <div data-two-lines className="ml-4 line-clamp-2 break-words text-[13px] font-semibold">{q.text}</div>}
       {!twoLines && (
@@ -195,7 +198,8 @@ function Line({ q, onOpen, pinned, twoLines }: { q: TaggedQuestion; onOpen: () =
         </div>
       )}
       {aboutLine(q) !== null && <div data-about className="ml-4 text-[11.5px] text-slate-500">{aboutLine(q)}</div>}
-      {q.inactive !== null && <div data-inactive className="ml-4 text-[11.5px] text-violet-800">{q.inactive.note}</div>}
+      {q.inactive !== null && q.snoozed == null && <div data-inactive className="ml-4 text-[11.5px] text-violet-800">{q.inactive.note}</div>}
+      <SnoozedLine q={q} refresh={refresh} />
       {pinned && (
         <div className="ml-4 flex flex-wrap items-center gap-1.5 text-[11.5px] text-slate-500">
           {q.escalated !== null && <span className="font-semibold text-red-700">⚠ escalated</span>}
@@ -225,7 +229,7 @@ function ItemLink({ q }: { q: TaggedQuestion }) {
  * The roomy card: the context (open, can be folded), the question, one button per likely answer that sends at once, and
  * ✎ Custom, which swaps the buttons for a one-line field. A request without options shows the field only.
  */
-function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close }) {
+function Opened({ q, onSend, onClose, onDone, refresh }: { q: TaggedQuestion; onSend: (text: string) => void; onClose: () => void; onDone: Close; refresh: () => void }) {
   const { send: pending, at, disabled: busy, done, sending } = useRequestSend(q.project, q.handle);
   const [context, setContext] = useState(true);
   const [custom, setCustom] = useState(false);
@@ -247,13 +251,16 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
   return (
     <div ref={box} data-question={q.handle} className={`mb-2 rounded-xl border bg-white px-4 py-3.5 shadow-md ${q.escalated !== null ? "border-red-600" : "border-blue-600"}`}>
       <Head q={q}>
+        {q.back != null && q.snoozed == null && <BackMark />}
+        {q.snoozed == null && <span className="max-md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} /></span>}
         <IconButton tip="Close the card" onClick={onClose}>▴</IconButton>
       </Head>
       <div className="mt-1.5"><Who q={q} /></div>
       <Blocks q={q} />
       {q.escalated !== null && <div className="text-[11.5px] text-red-800">{q.escalated}.</div>}
       {aboutLine(q) !== null && <div className="text-[11.5px] text-slate-500">{aboutLine(q)}</div>}
-      {q.inactive !== null && <div className="mt-1 rounded bg-violet-50 px-2 py-0.5 text-xs text-violet-900">Not active: {q.inactive.note}. Out of the count until the braid runs.</div>}
+      {q.inactive !== null && q.snoozed == null && <div className="mt-1 rounded bg-violet-50 px-2 py-0.5 text-xs text-violet-900">Not active: {q.inactive.note}. Out of the count until the braid runs.</div>}
+      <SnoozedLine q={q} refresh={refresh} />
       <HeldNote q={q} />
       {q.context !== null && (
         <div className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
@@ -312,6 +319,8 @@ function Opened({ q, onSend, onClose, onDone }: { q: TaggedQuestion; onSend: (te
           <CloseButton close="dismiss" handle={q.handle} disabled={busy} sending={sending("dismiss")} onClose={() => onDone("dismiss")} />
         </div>
       )}
+      {/* On a phone the snooze action has its words, beside the answers (frame 8). */}
+      {!done && q.snoozed == null && <div className="md:hidden"><SnoozeButton project={q.project} target={{ handle: q.handle }} label={q.text} kind={kindOf(q)} refresh={refresh} phone /></div>}
       <SendLine send={pending} at={at} />
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {!q.t3 && <AskingLink link={q.link} />}
@@ -421,13 +430,13 @@ function NotActive({ list, open, onToggle, item }: { list: readonly TaggedQuesti
   );
 }
 
-function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, shut, toggle, twoLines, decided, filtered, idle, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
+function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, snoozed, snoozedOpen, toggleSnoozed, refresh, shut, toggle, twoLines, decided, filtered, idle, clear }: { a: Answering; grouped: ReturnType<typeof groupQuestions<TaggedQuestion>>; notActive: readonly TaggedQuestion[]; notActiveOpen: boolean; toggleNotActive: () => void; snoozed: readonly TaggedQuestion[]; snoozedOpen: boolean; toggleSnoozed: () => void; refresh: () => void; shut: ReadonlySet<string>; toggle: (key: string) => void; twoLines: boolean; decided: readonly TaggedDecided[]; filtered: boolean; idle: boolean; clear: () => void }) {
   const [decidedOpen, setDecidedOpen] = useState(false);
   const [shown, setShown] = useState(CLOSED_PAGE);
   // Each question acts in its own project (Merge reads it from the context).
   const item = (q: TaggedQuestion, pinned: boolean) => (
     <ProjectContext key={keyOf(q)} value={q.project}>
-      {a.opened === keyOf(q) ? <Opened q={q} onSend={(text) => void a.send(q, text)} onClose={() => a.open(null)} onDone={(how) => void a.close(q, how)} /> : <Line q={q} pinned={pinned} twoLines={twoLines} onOpen={() => a.open(keyOf(q))} />}
+      {a.opened === keyOf(q) ? <Opened q={q} refresh={refresh} onSend={(text) => void a.send(q, text)} onClose={() => a.open(null)} onDone={(how) => void a.close(q, how)} /> : <Line q={q} pinned={pinned} twoLines={twoLines} refresh={refresh} onOpen={() => a.open(keyOf(q))} />}
     </ProjectContext>
   );
   const section = (g: QuestionGroup<TaggedQuestion>, level: 1 | 2) => (
@@ -457,6 +466,7 @@ function List({ a, grouped, notActive, notActiveOpen, toggleNotActive, shut, tog
       )}
       {grouped.groups.map((g) => section(g, 1))}
       <NotActive list={notActive} open={notActiveOpen} onToggle={toggleNotActive} item={item} />
+      <SnoozedGroup list={snoozed} open={snoozedOpen} onToggle={toggleSnoozed} item={(q) => item(q, false)} refresh={refresh} fold={(open, onClick, children) => <Fold open={open} onClick={onClick}>{children}</Fold>} />
       {decided.length > 0 && (
         <>
           <Fold open={decidedOpen} onClick={() => setDecidedOpen(!decidedOpen)}>Decided · {decided.length}{decidedOpen ? " · newest first" : ""}</Fold>
@@ -542,8 +552,9 @@ function Edge({ width, drag, setDrag }: { width: PanelWidth; drag: number | null
   );
 }
 
-/** The Not active group's fold, remembered in this browser (0183/B). */
+/** The Not active group's fold, remembered in this browser (0183/B); the Snoozed group's too (0183/C). */
 const NOT_ACTIVE_KEY = "braid-questions-not-active";
+const SNOOZED_KEY = "braid-questions-snoozed";
 
 /**
  * The panel, left of the lanes (0183/B): open (its width dragged at its edge, scrolling by itself while the lanes scroll) or
@@ -553,9 +564,12 @@ const NOT_ACTIVE_KEY = "braid-questions-not-active";
 export function QuestionsPanel({ questions, decided, open, setOpen, refresh, phone, width, projects }: { questions: readonly TaggedQuestion[]; decided: readonly TaggedDecided[]; open: boolean; setOpen: (open: boolean) => void; refresh: () => void; phone: boolean; width: PanelWidth; projects: readonly string[] }) {
   const control = useQuestionView(questions, projects);
   const f = control.view.filter;
-  const { active, notActive } = splitActive(questions);
+  const { active, notActive, snoozed } = splitActive(questions);
   const shown = filterQuestions(active, f);
   const shownNotActive = filterQuestions(notActive, f);
+  const shownSnoozed = filterQuestions(snoozed, f);
+  const [snoozedKept, keepSnoozed] = useRemembered(SNOOZED_KEY, "0");
+  const snoozedOpen = snoozedKept === "1";
   const grouped = groupQuestions(shown, control.by);
   // The folded groups (0183/B, leftover d1u8): kept here, so the next question after an answer is taken only from what shows.
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -574,11 +588,11 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
       keep("1");
     }
   };
-  const a = useAnswering([...shown, ...shownNotActive], visibleOrder(grouped, shut, shownNotActive, notActiveOpen).map(keyOf), refresh);
+  const a = useAnswering([...shown, ...shownNotActive, ...shownSnoozed], visibleOrder(grouped, shut, shownNotActive, notActiveOpen, shownSnoozed, snoozedOpen).map(keyOf), refresh);
   const open_ = splitQuestions(active).ranked;
   const count = shownCount(questions, f);
   const escalated = open_.filter((q) => q.rank === "escalated").length;
-  const tip = `${count} request${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}${notActive.length > 0 ? ` · ${notActive.length} not active` : ""}`;
+  const tip = `${count} request${count === 1 ? "" : "s"}${escalated > 0 ? ` · ${escalated} escalated to you` : ""}${notActive.length > 0 ? ` · ${notActive.length} not active` : ""}${snoozed.length > 0 ? ` · ${snoozed.length} snoozed` : ""}`;
   const [drag, setDrag] = useState<number | null>(null);
   const panelWidth = drag ?? width.now;
   return (
@@ -613,7 +627,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>«</IconButton></span>
           </div>
           <Controls control={control} questions={active} all={questions} shown={count} />
-          <List a={a} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
+          <List a={a} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} snoozed={shownSnoozed} snoozedOpen={snoozedOpen} toggleSnoozed={() => keepSnoozed(snoozedOpen ? "0" : "1")} refresh={refresh} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
         </aside>
         {open && <Edge width={width} drag={drag} setDrag={setDrag} />}
       </div>

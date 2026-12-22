@@ -22,6 +22,8 @@ import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
+import { BringBack, SnoozeButton } from "./Snooze.tsx";
+import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
@@ -372,6 +374,22 @@ const pmHandling = (pm: PmHandling | null): PmHandling | null => (pm === null ||
 
 /** A braid card's count chip for its and its strands' open requests (0169), from the Questions panel's own list. */
 const BraidChip = ({ braid }: { braid: TaggedCard }) => <RequestChip owner={{ braid: `${braid.project}/${braid.id}` }} />;
+
+/** A card whose questions the user snoozed (0183/C, frame 7): it keeps the lane it has without them, says until when, and takes no slot of its programme while nothing of it runs. */
+function SnoozedBadge({ braid }: { braid: TaggedCard }) {
+  const first = braid.snoozed?.[0];
+  if (first === undefined || braid.lane === "Done") {
+    return null;
+  }
+  const n = braid.snoozed?.length ?? 0;
+  const day = new Date(first.until).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  return (
+    <div data-snoozed-badge title={braid.snoozed?.map((s) => `${s.handle} (${s.item}) until ${untilWords(s.until)}${s.by === "programme" ? ", its programme's snooze" : ""}`).join("\n")} className="mt-1.5 rounded-md bg-violet-50 px-1.5 py-0.5 text-[11.5px] text-violet-800">
+      <span aria-hidden>⏰</span> {n === 1 ? "question" : `${n} questions`} snoozed until {day}
+      {braid.programme !== null && !braid.running && braid.activity === null && <span className="text-slate-500"> · takes no slot of its programme</span>}
+    </div>
+  );
+}
 
 /** The braid card's lines that are no requests, with Details on: the most urgent item's. */
 function BraidNeeds({ braid }: { braid: TaggedCard }) {
@@ -1183,6 +1201,7 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
         </div>
       )}
       <BraidChip braid={braid} />
+      <SnoozedBadge braid={braid} />
       {!details && braid.lane === "Waiting" && !open && <NeedsBand braid={braid} />}
       {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} />}
       {details && !open && pmHandling(braid.pm) !== null && <PmLine pm={pmHandling(braid.pm) as PmHandling} />}
@@ -2324,15 +2343,16 @@ export function goProgramme(key: string): void {
 }
 
 /** Needs you first (newest ask first, across projects), then Working in project order, then slug. */
-function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[]; held: TaggedProgramme[]; finished: TaggedProgramme[] } {
+function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[]; held: TaggedProgramme[]; snoozed: TaggedProgramme[]; finished: TaggedProgramme[] } {
   const live = list.filter((p) => p.section !== null);
   const newest = (p: TaggedProgramme): string => [p.need?.since, ...asked(p).map((f) => f.need.since)].filter((s) => s != null).sort().pop() ?? "";
   const needs = live.filter((p) => p.section === "needs").sort((a, b) => newest(b).localeCompare(newest(a)));
   const inProject = (a: TaggedProgramme, b: TaggedProgramme): number => (order.get(a.project) ?? 0) - (order.get(b.project) ?? 0) || a.slug.localeCompare(b.slug);
   const working = live.filter((p) => p.section === "working").sort(inProject);
   const held = live.filter((p) => p.section === "held").sort(inProject);
+  const snoozed = live.filter((p) => p.section === "snoozed").sort(inProject);
   const finished = live.filter((p) => p.section === "finished").sort((a, b) => (b.closed?.at ?? "").localeCompare(a.closed?.at ?? "") || inProject(a, b));
-  return { needs, working, held, finished };
+  return { needs, working, held, snoozed, finished };
 }
 
 /** The PM thread button: the server opens the thread (`open` with the programme's slug); on a phone or over Tailscale the app link. */
@@ -2558,6 +2578,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
           <AutonomyChip p={p} />
         </div>
       )}
+      {p.error === null && p.snoozed != null && <ProgrammeSnoozed p={p} />}
       {p.error === null && p.hold === null && (showsNext(p) ? <NextLine text={p.status} /> : <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>)}
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
@@ -2574,7 +2595,30 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         {p.error === null && (p.resume !== null || p.held !== null || (p.section !== null && p.section !== "finished" && p.braids.length > 0)) && <span className="flex-1" />}
         {p.error === null && <ProgrammeHoldGo p={p} />}
         {p.error === null && p.resume !== null && <ProgrammeResumeButton slug={p.slug} resume={p.resume} />}
+        {p.error === null && p.snoozed == null && p.section !== null && p.section !== "finished" && <ProgrammeSnooze p={p} />}
       </div>
+    </div>
+  );
+}
+
+/** A programme's ⏰ (0183/C, frame 5): snoozes its questions now and any opened later, until the day chosen. */
+function ProgrammeSnooze({ p, phone = false }: { p: TaggedProgramme; phone?: boolean }) {
+  const refresh = useContext(RefreshContext);
+  return <SnoozeButton project={p.project} target={{ programme: p.slug }} label={`programme ${p.slug}`} kind="programme" refresh={refresh} phone={phone} />;
+}
+
+/** A snoozed programme's line on its card (frame 7): until when, with "Bring back". */
+function ProgrammeSnoozed({ p }: { p: TaggedProgramme }) {
+  const refresh = useContext(RefreshContext);
+  if (p.snoozed == null) {
+    return null;
+  }
+  return (
+    <div data-programme-snoozed className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border-l-[3px] border-violet-500 bg-violet-50 px-2 py-1 text-[12.5px] text-violet-900">
+      <span><span aria-hidden>⏰</span> snoozed until {untilWords(p.snoozed.until)}</span>
+      <span className="flex-1" />
+      <BringBack project={p.project} target={{ programme: p.slug }} refresh={refresh} />
+      <small className="block w-full text-[11px] text-slate-500">its questions are out of the lists, the counts and the pushes</small>
     </div>
   );
 }
@@ -2741,7 +2785,7 @@ function ProgrammeClose({ p }: { p: TaggedProgramme }) {
 function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgramme[]; open: boolean; setOpen: (open: boolean) => void }) {
   const scope = useContext(ScopeContext);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
-  const { needs, working, held, finished } = programmeOrder(list, order);
+  const { needs, working, held, snoozed, finished } = programmeOrder(list, order);
   if (!open) {
     return (
       <aside aria-label="Programmes" className="flex w-14 flex-none flex-col items-center gap-1.5 self-stretch border-r border-slate-200 bg-white py-3 max-md:hidden">
@@ -2752,6 +2796,8 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
         {working.map((p) => <RailIcon key={p.key} p={p} />)}
         {held.length > 0 && <span className="mt-2 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Held</span>}
         {held.map((p) => <RailIcon key={p.key} p={p} />)}
+        {snoozed.length > 0 && <span className="mt-2 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Snoozed</span>}
+        {snoozed.map((p) => <RailIcon key={p.key} p={p} />)}
       </aside>
     );
   }
@@ -2760,7 +2806,7 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
       <div className="mb-1 flex items-center gap-2">
         <span aria-hidden>🧭</span>
         <b className="text-[15px]">Programmes</b>
-        <span className="text-xs text-slate-500">{needs.length + working.length + held.length + finished.length}</span>
+        <span className="text-xs text-slate-500">{needs.length + working.length + held.length + snoozed.length + finished.length}</span>
         <span className="flex-1" />
         <button type="button" aria-label="Collapse the programmes panel" title="Collapse to icons" onClick={() => setOpen(false)} className="flex size-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-xs hover:border-blue-600">«</button>
       </div>
@@ -2768,6 +2814,7 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
       {needs.length === 0 ? <p className="mx-1 text-xs text-slate-500">No programme needs you.</p> : needs.map((p) => <ProgrammeCard key={p.key} p={p} />)}
       <ProgrammeGroup name="working" label="Working" tone="bg-teal-700" list={working} none="No other programme." />
       <ProgrammeGroup name="held" label="Held / paused" tone="bg-sky-600" list={held} none="No programme is held." />
+      {snoozed.length > 0 && <ProgrammeGroup name="snoozed" label="Snoozed" tone="bg-violet-600" list={snoozed} none="No programme is snoozed." />}
       <ProgrammeGroup name="finished" label="Finished" tone="bg-green-600" list={finished} none="No programme is finished." />
     </aside>
   );
@@ -2783,7 +2830,7 @@ function RailIcon({ p }: { p: TaggedProgramme }) {
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
         <button type="button" data-opens-details aria-label={tip} onClick={() => goProgramme(p.key)} className={`relative flex size-9 cursor-pointer items-center justify-center rounded-lg border text-base ${needs ? "border-amber-400 bg-amber-100 text-amber-900" : "border-slate-200 bg-white"} hover:border-blue-600`}>
-          <span aria-hidden>{needs ? (p.need?.kind === "stalled" ? "⏳" : "?") : p.hold !== null ? "⏸" : "🧭"}</span>
+          <span aria-hidden>{needs ? (p.need?.kind === "stalled" ? "⏳" : "?") : p.hold !== null ? "⏸" : p.snoozed != null ? "⏰" : "🧭"}</span>
           {scope.several && <span className={`absolute bottom-0.5 left-0.5 size-2 rounded-full ${c.dot}`} />}
           {needs && <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">1</span>}
         </button>
@@ -2820,7 +2867,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
   const ordered = programmeOrder(list, order);
   const needs = ordered.needs;
   // The phone strip keeps held programmes with the working ones (it shows them held); finished ones stay off the strip.
-  const working = [...ordered.working, ...ordered.held];
+  const working = [...ordered.working, ...ordered.held, ...ordered.snoozed];
   const filtered = list.find((p) => p.key === filter.key);
   if (needs.length + working.length === 0 && filtered === undefined) {
     return null;
@@ -2860,6 +2907,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   <PmThread p={p} big />
                   <OnlyThese p={p} short />
                 </div>
+                <ProgrammeSnooze p={p} phone />
               </div>
             ))}
             {working.map((p) => {
@@ -2871,6 +2919,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                     <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
                     <span className="block truncate text-xs text-slate-500">
                       {scope.several ? `${p.project} · ` : ""}
+                      {p.snoozed != null ? `snoozed until ${untilWords(p.snoozed.until)} · ` : ""}
                       {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} queued` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
                       {p.autonomy != null && p.autonomy.stored !== null && ` · ${p.autonomy.effective.name} ${chipRest(p.autonomy, new Date())}`}
                       {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
@@ -2935,6 +2984,8 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
           ) : (
             <div className="min-h-0 flex-1 overflow-auto px-5 py-3 max-md:px-4">
               <AutonomySection p={p} />
+              {p.snoozed != null && <ProgrammeSnoozed p={p} />}
+              {p.snoozed == null && p.section !== null && p.section !== "finished" && <div className="my-2 md:hidden"><ProgrammeSnooze p={p} phone /></div>}
               <ProgrammeNeed p={p} />
               {p.error !== null && (
                 <div className="my-2 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2 py-1.5 text-[13px] text-red-900">
