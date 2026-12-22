@@ -4,6 +4,7 @@ title: "Release readiness: what users will hit, teams, external tasks, a databas
 status: Planned
 labels: ["kind:goal", "spike"]
 dependencies: []
+related: ['0100', '0101', '0102']
 delivery: epic
 ---
 
@@ -24,6 +25,22 @@ This is research only: each strand ends in a report (`report.md` in its strand f
 
 Each strand: verified evidence with sources (file:line, measurements, docs links), the claims that couldn't be checked marked as such, and follow-up braids proposed with size. A short summary across all four for the user at the end.
 
+## Already decided
+
+- Four spike strands, 0188/A to 0188/D, each tier M, research only, each a PR of `braids/` only into the braid branch. They are independent: the PM allows up to two at once (A with B first, then C with D), which this braid uses only when the machine allows; otherwise one at a time in that order. D reads B's report if it has merged, else marks team needs `assumed:`.
+- No docs strand: the user's brief says docs/ and the roadmap are not edited before the user decides, so nothing changes in `docs`. The follow-ups each strand proposes carry their own docs boxes.
+- The short summary across all four is the braid's `report.md`, written by the coordinator at Finish from the four strand reports.
+- Machine load (PM, 2026-12-22): the disk on C: is nearly full; no container or VM until the PM confirms room, then one at a time; clean-machine walks stay light.
+- Related to 0100 (braid init and braid skills install), 0101 (Versions and updates) and 0102 (Release candidate), all Backlog on `main`: this braid's findings feed them; it plans and edits none of them.
+
+## Completion
+
+- [ ] The four strand reports are merged into the braid branch, each with sourced findings and sized follow-up braids
+  Proof: `braid status 0188` shows 0188/A to 0188/D Done; each strand folder has report.md and sources.md.
+- [ ] The braid's report.md gives the user a short summary across all four: the top hiccups, the team, tracker and database recommendations, and the follow-up braids in a proposed order
+  Proof: report.md in the final PR; each line traces to a strand report.
+
 ## Autonomy
 
+PM-run (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b)
 Run by the PM (thread 9b3a8157-f696-45de-ac39-f35a4a90cf9b); the user started it 2026-12-22 ("another parallel braid"). Researchers and spike workers follow the braid-researcher method. No public action: nothing published, no issues or Jira tickets created, no external accounts. Clean-machine walks use throwaway profiles or containers, never the user's real ~/.braid, board service, T3 or the F: drive. Skills, AGENTS.md, BRAID.md are not changed.
