@@ -38,7 +38,7 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - The check sits where a person's or agent's text enters, not in the record write: records the board writes by itself, and marks on existing records, are never refused.
 - A lone option letter is never refused: its text is already on the record.
 - Existing records still load, close and forward, whatever they hold.
-- 0097/C (braid ask and the request writes start fewer git processes) is changing `src/commands/requests.ts` and `src/braids/requests.ts`. This strand starts after 0097/C is in `main`, and adds no git process to a request write. 0190/D and 0187/C also touch command files.
+- 0097/C (braid ask and the request writes start fewer git processes) is changing `src/commands/requests.ts` and `src/braids/requests.ts`. This strand starts after 0097/C is in `main`, and adds no git process to a request write. 0190/D and 0187/C also touch command files. As 0097 is planned on 2026-12-23, 0097/C reaches `main` only with its final PR, together with 0097/E, which edits the git calls inside the request writes too.
 
 ## Out of scope
 
