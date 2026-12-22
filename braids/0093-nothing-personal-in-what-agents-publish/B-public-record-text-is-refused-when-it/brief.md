@@ -30,6 +30,7 @@ Expected size: about 200 lines in 8 files, half of them tests.
 - The refusal, on stderr or in the page: which field, each word found, what to write instead (for example "the PC", "a phone", "the user", a path relative to the repository), and that nothing was recorded.
 - The board: when the user's typed answer is refused, the text stays in its box with the refusal beside it, so they can change the words and send again.
 - The docs, where the check is described: it knows only this machine's names, so other people's names, client names and other machines' bare names pass; a passed check is no promise that the text is clean.
+- `.agents/skills/braid-reviewer/SKILL.md`, "Private data" (from the review of 0093/A): what blocks is what the PR adds, not the lines it removes, so a cleanup PR passes; commit messages are checked too. A few words, no new line.
 - Shared: `privateIn` and `checkHoldText`, used by every hold path; the request write, used by the board's own records.
 
 ## Already decided
