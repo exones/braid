@@ -51,7 +51,9 @@ Needs the user: none
 - 4ztj, cold share red on the old `metrics-page.ts` (7 pass, 1 fail): the By braid test in test/metrics-page.test.ts; marker rows: `close trace markers …` there (new module).
 - d6ak: `the provider is the instance …` in test/usage-t3.test.ts.
 - Gate: `npm run verify -- -Tests` with test/{board-line,board-nudge,board-service,board-switch-ui,metrics-page,notify-rule,notify,usage-t3,usage,programmes,pm-asks,marks,board-hold-all,board-projects,board-promote,board-async,board-snapshot,programme-switch,holds,plan-queue,queue-take-wake,trace-metrics,board-live}.test.ts: exit 0, 354 tests, 354 pass, 0 fail (about 50 minutes on a loaded machine). After the last change (empty list in Continue) the same command on test/board-switch-ui.test.ts: 11 of 11.
-- The picker suggests every test (the `web/src` files are unclassified); left out are the tests that don't reach the changed code, which CI runs.
+- CI at 66d9103c failed on Ubuntu in test/stats.test.ts (`GET /api/metrics reads the trace database of the braid home`): the test read a real trace database through the demo's sources, which 77go stops. The test now passes `sample: false` with the same fixture home and the same assertions. It was not in the set above.
+- After that fix: `npm run verify -- -Tests` with test/{stats,metrics-speed,metrics-page,board-actions,board-answer,board-address,board-inbox,board-merge,board-projects,board-promote,board-sends,board-several-requests,board-snapshot,board-start,board-steer,board-tailnet,board-service,notify,reviews,t3-signin,t3}.test.ts (every file that uses the demo's sources, and the metrics ones): exit 0, 315 tests, 315 pass, 0 fail.
+- The picker suggests every test (the `web/src` files are unclassified); left out are the other test files, which CI runs.
 
 ## Assumed or not checked
 
