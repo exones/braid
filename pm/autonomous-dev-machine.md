@@ -97,7 +97,7 @@ rows:
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
   - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
-  - P87 | 0193 | An accepted change stays accepted, and squash merges work | planned
+  - P87 | 0193 | An accepted change stays accepted, and squash merges work | queued
   - P88 | 0191 | Braid numbers never clash, and the record branch is braid-records | queued
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | planned
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
@@ -1092,3 +1092,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-23 00:35: the PC at 100% CPU, 3 GB memory free (four verify runs at 12 threads each, antivirus, git, 10 GB WSL); T3 slow, its Claude usage reading stopped at 23:49 (77% left then), so no limit pause works until it reads again. All six running coordinators told: one local test run per braid, about 15 test files, no further workers. 0192 (gates wait for a slot) is the fix. T3 not restarted: it would interrupt the agents, the user's call. 0135/A merged into its braid branch (#655), 0135/B building.
 - 2026-12-23: 0191 (Braid numbers never clash) Planned (#670) and queued behind 0192. Its Go needs: golden-wagon-eaxf answered, 0097/C and 0093 in main.
 - 2026-12-23: PM: funny-blanket-ay2d (0097/D, load proof) B: three gates as approved, measured when the PC is quiet; the PM tells its coordinator when (latest 2026-12-24, back at two braids). 0097/B at 9ee8e4029: both delete bugs fixed, one text change, then re-check.
+- 2026-12-23: 0193 (An accepted change stays accepted) Planned (#671) and queued third. Its Go needs 0187 in main (strand A); strand B also 0190/E in main and thirsty-ladder-0sbb answered.
