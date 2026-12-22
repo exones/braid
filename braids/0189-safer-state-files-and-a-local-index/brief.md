@@ -3,7 +3,7 @@ id: '0189'
 title: "Safer state files, and what a local index would gain"
 status: Backlog
 labels: ["kind:goal"]
-dependencies: []
+dependencies: ['0097']
 delivery: epic
 ---
 
