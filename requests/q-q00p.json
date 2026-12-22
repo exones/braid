@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T23:27:36.852Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T23:30:12.205Z",
+      "by": "pm",
+      "text": "A: approved. Push and merge the planning PR. No --squash choice is right. Two notes: (1) 0191 (Braid numbers never clash, and the record branch is braid-records) renames the branch: use the shared constant only, so whoever lands second has nothing to do, and write docs and skill text without naming the branch where you can. (2) A refused hand-off (local path or host name) comes when an agent has little room left: print the words found and keep the text in a local file it can fix and send again, so nothing is lost. thirsty-ladder-0sbb (the throwaway repository) is with the user, with my A; create nothing on GitHub before their answer. Tell me when the braid is Planned: I queue it on the user's word.",
+      "reason": "A, because it loosens no check, adds no new state beyond a folder on the existing record branch and proves the fault end to end, instead of comparing heads more loosely"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:30:12.205Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
