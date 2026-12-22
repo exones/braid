@@ -24,6 +24,25 @@
       "at": "2026-12-22T00:33:32.836Z",
       "by": "pm",
       "text": "live check passed · merge PR #634 at 2ecbaa98. The board's own code against a fake T3: 8 right calls (5 settle, 3 snooze), every never-touch case left alone, once per state, corrupt memory file read as empty, signed out no calls and one notice. Not live: the real T3 sign-in path; the first run after install also settles older finished braids' threads in every project the board reads."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T00:35:57.697Z",
+      "by": "user",
+      "text": "Merge #634 at 2ecbaa986812c82eaebfd46625b797d790722cc7 (the user's merge request from the board)"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T00:35:57.699Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T00:35:57.699Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
