@@ -1,0 +1,23 @@
+{
+  "code": "q-1fyl",
+  "item": "0188",
+  "kind": "review",
+  "text": "review PR #657 at e3da302",
+  "context": "Project braid (a CLI that runs coding agents on planned work), programme autonomous-dev-machine, braid 0188 (Release readiness: what users will hit, teams, external tasks, a database).\nPR #657 merges the braid's research into main. It changes only Markdown and evidence files under braids/: no product code, no docs. The user asked what is missing before braid is used by others, what teams would need, how GitHub issues and Jira could connect, and what a database would improve.\nIt holds five options reports and one summary, report.md. The summary has the top hiccups for a new user, one side-by-side team comparison (Git only, GitHub issues, local SQLite, hosted, a mix) with pros, cons, build size, fragility, running cost and how requests stay with the person who took the braid, the tracker and database options, and follow-up braids per option. Leanings are labelled as leanings; nothing is decided.\nChecked: every strand PR was reviewed on its own; the summary was reviewed at 92954c47 with nothing blocking, and its one-line correction was re-checked at e3da3021. CI passes on Windows and Ubuntu at that head.\nLimits: Linux and macOS installs were not walked for real, Jira is from documentation only, and the database timings were taken on a busy machine, so comparisons there say \"can't decide\".\nMerging puts the reports on main and finishes the braid. It starts no follow-up: which options to pursue is a separate decision for the user, listed under \"Needs the user\" in the report.",
+  "words": "hungry piano",
+  "by": "coordinator",
+  "thread": "mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:657",
+  "pr": 657,
+  "head": "e3da30210a21adb8d73d00380d288c6bd3ac5111",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T17:48:48.065Z",
+      "by": "coordinator"
+    }
+  ]
+}
