@@ -1,0 +1,27 @@
+{
+  "code": "q-ay2d",
+  "item": "0097/D",
+  "kind": "decision",
+  "text": "0097/D (The board's event loop never blocks): may its load proof use one gate on pinned cores instead of three gates at once?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/D (The board's event loop never blocks).\nWhat it is: a Completion box says that with three gates (full local checks) running, the board's pages answer within 1 s at p99 over 15 minutes. Its proof runs three gates at once, on main and on the branch, twice each. That overloads the PC every other braid works on.\nThe proposal: pin the isolated board and one gate to about 4 of the 24 cores, so they compete as hard as under three gates while the rest of the PC stays free. Before it counts, main must again show answers of about 3 s in that setup; if it doesn't, the setup proves nothing and three gates stay the proof. Then main, branch, main, branch, 15 minutes each, about 80 minutes in four separate slots. The limits (200 ms, 1 s) don't change.\nMeasured so far, one run each, so no verdict: slowest pages 2.7 to 3.2 s on main, 0.76 to 1.10 s on the branch.\nWhat the answer unblocks: the rest of 0097/D, which is paused and comes after 0097/B and 0097/C. Nothing in the early PR waits for it.",
+  "options": [
+    "Yes, one gate on pinned cores",
+    "No, keep three gates, run later",
+    "Drop the load proof"
+  ],
+  "words": "funny blanket",
+  "key": "scope",
+  "by": "coordinator",
+  "thread": "mcp:91daee04-218d-4c7d-a8e2-bcb06824d1b3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:38:16.099Z",
+      "by": "coordinator"
+    }
+  ]
+}
