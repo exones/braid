@@ -24,6 +24,25 @@
       "at": "2026-12-22T00:56:31.731Z",
       "by": "pm",
       "text": "live check passed · merge PR #635 at b9c12791. On a scratch board: a future eta kept a question and a handover with the PM with no push; once the eta passed it escalated and pushed; no eta, a gone PM thread, forwarded and held unchanged. Minor: 'passed 0 min ago' wording; the card doesn't show the eta (idea)."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T01:04:07.600Z",
+      "by": "user",
+      "text": "Merge #635 at b9c127912a55d46f1bda99d924f867d557db50b9, from the board."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T01:04:07.601Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T01:04:07.601Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
