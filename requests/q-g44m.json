@@ -1,0 +1,26 @@
+{
+  "code": "q-g44m",
+  "item": "0088",
+  "kind": "plan",
+  "text": "Approve the re-plan of 0088 (braid tidies up after itself in T3)",
+  "context": "Programme autonomous dev machine. Braid 0088 (braid tidies up after itself in T3) stops braid leaving load behind in T3: checkpoint refs T3 never prunes, orphaned subagent threads, fsmonitor daemons started by braid's git calls.\nThe PM asked for a re-plan on 2026-12-22, after 0184 (The board tidies T3 threads by itself) and 0080 (The board talks to T3 directly) reached main.\nProposed: 0088/C (braid settles the threads it finishes) dropped, replaced by 0184. 0088/B (Fewer t3 CLI calls) dropped: already in main (clean asks T3 once per thread per dry run, one acting board per repository, signed-in reads over 0080's client), the signed-out remainder left to 0097. 0088/D (braid prunes T3 checkpoint refs) reads the live thread list itself over braid's signed-in T3 client; apply refuses signed out. 0088/E becomes \"The board archives subagents whose parent is deleted\": the acting board archives them automatically, next to 0184's tidier (a data case: archiving is reversible). 0088/F (Docs) after A, D, E. Run order A, D, E, F.\nChecked: main's clean.ts, board tidy, board docs; the briefs pass braid check. The answer unblocks 0088/D after 0088/A merges.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "funny turtle",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T11:48:31.608Z",
+      "by": "coordinator"
+    }
+  ]
+}
