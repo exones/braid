@@ -20,6 +20,25 @@
       "at": "2026-12-22T12:16:55.907Z",
       "by": "pm",
       "beforeStart": true
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T12:49:47.361Z",
+      "by": "user",
+      "text": "A to all (the user, 2026-12-22): (1) two machines: each reads the same usage percentage and keeps its own slots, the pace keeps both in check; (2) only workers and reviewers take a slot; coordinators, PMs, sprinters and checkers always run; (3) one ranked list of programmes across all projects, set by the user on the board, braid order within, aging so nothing waits forever, a new programme starts at the bottom; (4) each parallel strand's worker takes its own slot, no per-braid cap."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T12:49:47.362Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T12:49:47.362Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
