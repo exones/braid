@@ -21,6 +21,19 @@
       "event": "opened",
       "at": "2026-12-22T21:56:39.093Z",
       "by": "coordinator"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T22:01:24.725Z",
+      "by": "pm",
+      "text": "A: yes, change D35. The user's decision of 2026-11-13 is one writer per log file; the 8-character name is the detail that broke it. Keep that decision's text as it is, change only the naming rule, and say in D35 that it was amended, when, and why. Existing files keep their names and are still read, as you describe.",
+      "reason": "A, because the new naming upholds the user's decision (one writer per log file) where the old one breaks it, and it is cheap to reverse, instead of keeping a rule that lets two threads share a file"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T22:01:24.725Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
