@@ -36,17 +36,21 @@ Expected size: about 120 lines in 1 source file and its tests.
 
 - Anything else in `braid clean`. Skills, AGENTS.md, CLAUDE.md, BRAID.md.
 
+## Plan
+
+`othersOf` in `src/commands/clean.ts`: another record's hold is lifted only when both it and the record being cleaned are finished (merged item; Done braid for a braid-level record) and T3 answered that their thread is not in `LIVE_STATUSES`. Tests in `test/clean-shared-folder.test.ts` (its own file, so 0187/E's `clean-records.test.ts` doesn't collide), one per case under Change; the lines of `docs/cli.md`.
+
 ## Completion
 
-- [ ] Two finished records on one folder no longer keep it: the folder and both records go
+- [x] Two finished records on one folder no longer keep it: the folder and both records go
   Proof: a test that fails on the braid branch's code.
-- [ ] Every case listed under Change where the folder must stay keeps it
+- [x] Every case listed under Change where the folder must stay keeps it
   Proof: one named test per case in report.md, each with the check that protects it.
-- [ ] report.md has a section "For the user's decision", in plain words: which folders clean would now delete that it kept before, which checks still protect unsaved work, and which test proves each
+- [x] report.md has a section "For the user's decision", in plain words: which folders clean would now delete that it kept before, which checks still protect unsaved work, and which test proves each
   Proof: the section in report.md.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
