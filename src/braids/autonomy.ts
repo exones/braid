@@ -1,7 +1,9 @@
 // Autonomy presets: one Markdown file each, with front matter for what the CLI can enforce and a
 // table of the stop cases for the agents. The CLI checks the table's shape, never its meaning.
-import { PRESET_NAME } from "./brief.js";
+import { braidAt, verifiedCommit } from "./branches.js";
+import { PRESET_NAME, type Brief } from "./brief.js";
 import { FormatError, parseFrontMatter } from "./frontmatter.js";
+import { catBatchSync, gitSync } from "./gitio.js";
 import { DEFAULT_PRESET, SHIPPED_PRESETS } from "./presets.js";
 import { fsTree, type Tree } from "./store.js";
 
@@ -154,6 +156,69 @@ export interface PresetSource {
   readonly text: string;
 }
 
+/**
+ * The preset files and BRAID.md as the commit `ref` has them: one `git ls-tree` names them and one `git cat-file --batch`
+ * reads them, however many preset files there are. Anything else is read from Git by itself, as before.
+ */
+function refTree(root: string, ref: string): Tree {
+  let known: { readonly listed: Map<string, { name: string; isDir: boolean }[]>; readonly blobs: Map<string, string> } | undefined;
+  let texts: Map<string, string | null> | undefined;
+  const prefetched = () => {
+    if (known === undefined) {
+      const listed = new Map<string, { name: string; isDir: boolean }[]>();
+      const blobs = new Map<string, string>();
+      for (const line of gitSync(root, ["ls-tree", "-z", ref, "--", "autonomy/", "BRAID.md"]).stdout.split("\0")) {
+        const entry = /^\d+ (\w+) (\w+)\t(.+)$/s.exec(line);
+        if (entry === null) {
+          continue;
+        }
+        const path = entry[3] ?? "";
+        const cut = path.lastIndexOf("/");
+        const dir = cut < 0 ? "" : path.slice(0, cut);
+        listed.set(dir, [...(listed.get(dir) ?? []), { name: path.slice(cut + 1), isDir: entry[1] !== "blob" }]);
+        if (entry[1] === "blob") {
+          blobs.set(path, entry[2] ?? "");
+        }
+      }
+      known = { listed, blobs };
+    }
+    return known;
+  };
+  // The texts come with the first read, all in one batch.
+  const readTexts = () => {
+    if (texts === undefined) {
+      const paths = [...prefetched().blobs.keys()];
+      const batch = catBatchSync(root, paths.map((p) => prefetched().blobs.get(p) ?? ""));
+      texts = new Map(paths.map((p, i) => [p, batch[i] ?? null]));
+    }
+    return texts;
+  };
+  return {
+    source: null,
+    list: (dir) => (dir === "autonomy" ? (prefetched().listed.get(dir) ?? []) : listAt(root, ref, dir)),
+    read(file) {
+      const text = readTexts().get(file);
+      if (text !== undefined && text !== null) {
+        return text;
+      }
+      if (text === undefined && (file === "BRAID.md" || /^autonomy\/[^/]+$/.test(file))) {
+        return null; // the one listing above has no such file
+      }
+      const shown = gitSync(root, ["show", `${ref}:${file}`]);
+      return shown.status === 0 ? shown.stdout : null;
+    },
+  };
+}
+
+function listAt(root: string, ref: string, dir: string): { name: string; isDir: boolean }[] {
+  return gitSync(root, ["ls-tree", "-z", ref, "--", `${dir}/`])
+    .stdout.split("\0")
+    .flatMap((line) => {
+      const entry = /^\d+ (\w+) \w+\t(.+)$/s.exec(line);
+      return entry === null ? [] : [{ name: (entry[2] ?? "").slice(dir.length + 1), isDir: entry[1] !== "blob" }];
+    });
+}
+
 /** The project's preset files, `autonomy/*.md` at the root, by name. Other files are ignored. */
 export function projectPresetFiles(root: string, tree: Tree = fsTree(root)): Map<string, PresetSource> {
   const found = new Map<string, PresetSource>();
@@ -201,9 +266,40 @@ export interface ResolvedPreset {
 }
 
 /** The preset a braid runs on: its brief's `autonomy`, else BRAID.md's, else the built-in default. `source` is null when no such preset exists. */
-export function resolvePreset(root: string, briefAutonomy: string | null): ResolvedPreset {
-  const fromProject = briefAutonomy === null ? projectDefault(root) : null;
+export function resolvePreset(root: string, briefAutonomy: string | null, tree: Tree = fsTree(root)): ResolvedPreset {
+  const fromProject = briefAutonomy === null ? projectDefault(root, tree) : null;
   const name = briefAutonomy ?? fromProject ?? DEFAULT_PRESET;
   const nameFrom = briefAutonomy !== null ? "brief" : fromProject !== null ? "BRAID.md" : "default";
-  return { name, nameFrom, source: availablePresets(root).get(name) ?? null };
+  return { name, nameFrom, source: availablePresets(root, tree).get(name) ?? null };
+}
+
+export interface JudgedPreset {
+  /** `origin/<base>`, or null when there is no such ref here: then everything is the checkout's. */
+  readonly ref: string | null;
+  /** The braid's brief as `ref` has it; `live` when `ref` doesn't have the braid yet. */
+  readonly brief: Brief;
+  readonly onBase: boolean;
+  readonly resolved: ResolvedPreset;
+  /** Where the preset files and BRAID.md were read from. */
+  readonly tree: Tree;
+}
+
+/**
+ * The preset a PR into `base` is judged by: the preset files, the BRAID.md default and the braid's brief as
+ * `origin/<base>` has them, so the PR can't loosen it. A braid that `base` doesn't have yet (a goal's or a
+ * story's first PR into main brings its brief) is read from its live brief.
+ */
+export function judgedPreset(root: string, base: string, number: string, live: Brief): JudgedPreset {
+  const commit = verifiedCommit(root, `refs/remotes/origin/${base}`);
+  const ref = commit === null ? null : `origin/${base}`;
+  const there = ref === null ? null : braidAt(root, ref, number, commit ?? undefined);
+  const brief = there?.brief ?? live;
+  const tree = ref === null ? fsTree(root) : refTree(root, ref);
+  return { ref, brief, onBase: there !== null, resolved: resolvePreset(root, brief.autonomy, tree), tree };
+}
+
+/** The preset files and BRAID.md as `origin/<base>` has them, as last fetched; the checkout's when there is no such ref (`ref` null). */
+export function baseTree(root: string, base: string): { readonly ref: string | null; readonly tree: Tree } {
+  const ref = verifiedCommit(root, `refs/remotes/origin/${base}`) === null ? null : `origin/${base}`;
+  return { ref, tree: ref === null ? fsTree(root) : refTree(root, ref) };
 }

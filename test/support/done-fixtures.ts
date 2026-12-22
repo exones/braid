@@ -1,10 +1,12 @@
+import "./git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, beforeEach } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { configureRepo, retargetOrigin } from "./git-setup.ts";
 
 // Fixtures shared by done.test.ts and done-merge.test.ts. Each test file runs in its own process,
 // so each gets its own scratch folder (removed after its tests).
@@ -12,6 +14,8 @@ export const scratch = mkdtempSync(join(tmpdir(), "braid-done-test-"));
 after(() => rmSync(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 // braid worktrees live in `<worktrees>/<repo>/<NNNN>[-<L>]`; a thread shown elsewhere is no worker of an item.
 process.env.BRAID_WORKTREES_DIR = join(scratch, "worktrees");
+// A run inside T3 names its thread; requests in tests name theirs, or none.
+delete process.env.T3CODE_THREAD_ID;
 
 export const load = (path: string) => import(pathToFileURL(fileURLToPath(new URL(path, import.meta.url))).href);
 export const { acceptCommand, openBoxes, hasBoxSection } = (await load("../../dist/commands/done.js")) as {
@@ -46,24 +50,19 @@ export interface FakePr {
   mergeable: string;
 }
 
-/**
- * A repository `proj` with a bare remote. Braid 0001 (braid branch braid/0001-alpha) has strand A, worked on
- * braid/0001/A-first with its boxes ticked and a report; story 0002 is worked on braid/0002-story the same way.
- * The coordinator's checkout is on the braid branch. `gh` is a fake whose merge really merges in the remote.
- */
-export function world(preset = "", ci = "[verify]") {
-  const base = mkdtempSync(join(scratch, "w-"));
+const put = (dir: string, path: string, text: string) => {
+  mkdirSync(dirname(join(dir, path)), { recursive: true });
+  writeFileSync(join(dir, path), text);
+};
+const templates = new Map<string, string>();
+
+/** The repository `proj` with its bare remote and the workers' clone `worker`, made in `base`. */
+function buildRepos(base: string, preset: string, ci: string): void {
   const root = join(base, "proj");
   const remote = join(base, "remote.git");
-  const put = (dir: string, path: string, text: string) => {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), text);
-  };
   git(base, "init", "-q", "--bare", "remote.git");
   git(base, "init", "-q", "-b", "main", root);
-  git(root, "config", "user.email", "t@example.com");
-  git(root, "config", "user.name", "t");
-  git(root, "remote", "add", "origin", remote);
+  configureRepo(root, { user: ["t", "t@example.com"], origin: remote });
   put(root, "BRAID.md", ["---", "main: main", `ci: ${ci}`, ...(preset === "" ? [] : [`autonomy: ${preset}`]), "---", ""].join("\n"));
   put(root, "braids/0001-alpha/brief.md", brief("0001", "In Progress"));
   put(root, "braids/0001-alpha/A-first/brief.md", brief("0001/A", "To Do"));
@@ -75,8 +74,7 @@ export function world(preset = "", ci = "[verify]") {
   // The workers' branches, made in a second clone.
   const worker = join(base, "worker");
   git(base, "clone", "-q", remote, "worker");
-  git(worker, "config", "user.email", "w@example.com");
-  git(worker, "config", "user.name", "w");
+  configureRepo(worker, { user: ["w", "w@example.com"] });
   git(worker, "checkout", "-q", "-b", "braid/0001/A-first", "origin/braid/0001-alpha");
   put(worker, "braids/0001-alpha/A-first/brief.md", brief("0001/A", "In Progress", TICKED));
   put(worker, "braids/0001-alpha/A-first/report.md", "# report\n");
@@ -92,12 +90,39 @@ export function world(preset = "", ci = "[verify]") {
   git(worker, "push", "-q", "origin", "braid/0002-story");
   git(root, "fetch", "-q", "origin");
   git(root, "checkout", "-q", "-b", "braid/0001-alpha", "origin/braid/0001-alpha");
+}
+
+/**
+ * A repository `proj` with a bare remote. Braid 0001 (braid branch braid/0001-alpha) has strand A, worked on
+ * braid/0001/A-first with its boxes ticked and a report; story 0002 is worked on braid/0002-story the same way.
+ * The coordinator's checkout is on the braid branch. `gh` is a fake whose merge really merges in the remote.
+ */
+export function world(preset = "", ci = "[verify]") {
+  const base = mkdtempSync(join(scratch, "w-"));
+  const root = join(base, "proj");
+  const remote = join(base, "remote.git");
+  const worker = join(base, "worker");
+  // The repositories are made once per preset and ci, then copied: making them takes about 20 git processes.
+  const key = `${preset}\0${ci}`;
+  let template = templates.get(key);
+  if (template === undefined) {
+    template = join(scratch, `template-${templates.size}`);
+    mkdirSync(template);
+    buildRepos(template, preset, ci);
+    templates.set(key, template);
+  }
+  cpSync(template, base, { recursive: true });
+  retargetOrigin(root, remote);
+  retargetOrigin(worker, remote);
 
   const prs: FakePr[] = [
     { number: 5, branch: "braid/0001/A-first", base: "braid/0001-alpha", state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" },
     { number: 6, branch: "braid/0002-story", base: "main", state: "OPEN", checks: "SUCCESS", mergeable: "MERGEABLE" },
   ];
   const merges: string[][] = [];
+  /** PRs `gh pr list` leaves out (older than its window); `gh pr view` still knows them. */
+  const hidden = new Set<number>();
+  const views: number[] = [];
   const comments: string[] = [];
   const headOf = (branch: string) => git(root, "ls-remote", remote, `refs/heads/${branch}`).split("\t")[0] ?? "";
   const rollup = (p: FakePr) => p.checks === "NONE" ? [] : [{ name: "verify", conclusion: p.checks === "PENDING" ? "" : p.checks, status: p.checks === "PENDING" ? "IN_PROGRESS" : "COMPLETED" }];
@@ -109,14 +134,15 @@ export function world(preset = "", ci = "[verify]") {
       return ok({ check_runs: green.has(sha) ? [{ name: "verify", status: "completed", conclusion: "success" }] : [] });
     }
     if (args[1] === "list") {
-      return ok(prs.map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, statusCheckRollup: rollup(p) })));
+      return ok(prs.filter((p) => !hidden.has(p.number)).map((p) => ({ number: p.number, url: `u/${p.number}`, state: p.state, headRefName: p.branch, statusCheckRollup: rollup(p) })));
     }
     const p = prs.find((x) => x.number === Number(args[2]));
     if (p === undefined) {
       return { status: 1, stdout: "", stderr: "no such PR" };
     }
     if (args[1] === "view") {
-      return ok({ number: p.number, url: `u/${p.number}`, state: p.state, baseRefName: p.base, headRefName: p.branch, headRefOid: headOf(p.branch), mergeable: p.mergeable, statusCheckRollup: rollup(p) });
+      views.push(p.number);
+      return ok({ mergedAt: p.state === "MERGED" ? "2026-12-01T00:00:00Z" : null, number: p.number, url: `u/${p.number}`, state: p.state, baseRefName: p.base, headRefName: p.branch, headRefOid: headOf(p.branch), mergeable: p.mergeable, statusCheckRollup: rollup(p) });
     }
     if (args[1] === "comment") {
       comments.push(`${p.number}: ${args[args.indexOf("--body") + 1]}`);
@@ -156,6 +182,8 @@ export function world(preset = "", ci = "[verify]") {
     worker,
     prs,
     merges,
+    hidden,
+    views,
     comments,
     green,
     opts,

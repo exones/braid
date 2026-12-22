@@ -23,7 +23,7 @@ Plain HTML with inline CSS, no scripts and no external fonts.
 
 | File | Source | Window (CSS px) | Shows |
 | --- | --- | --- | --- |
-| `coordinator-thread.png` | [`coordinator-thread.html`](coordinator-thread.html) | 900 × 700 | A coordinator thread for "add dark mode": the plan with strands A to C (A and B tier M, so an independent reviewer; C tier S) and its ask-first line on C, then the recap of strand A. Sample wording, not a real thread. |
+| `coordinator-thread.png` | [`coordinator-thread.html`](coordinator-thread.html) | 900 × 700 | A coordinator thread for "add dark mode": the plan with strands A to C (A and B tier M, C tier S; each gets an independent reviewer, C at light depth) and its ask-first line on C, then the recap of strand A. Sample wording, not a real thread. |
 | `flow.png` | [`flow.html`](flow.html) | 1100 × 380 | Goal, braid and strands, workers, reviewers, you merge; the ledger underneath. |
 
 Open the HTML file in a browser at the window size above and capture it at 2x, the same way as the real screens.

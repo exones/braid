@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -145,4 +146,29 @@ test("no gate in BRAID.md is a usage error that takes no slot", async (t) => {
   assert.equal(await run.done, 1);
   assert.match(run.out.stderr, /names no gate/);
   assert.equal(existsSync(m.slot(1)), false);
+});
+
+test("gateValue reads the single-line gate as both gates and the section form per gate", async () => {
+  const { gateValue } = (await import(new URL("../dist/commands/gate.js", import.meta.url).href)) as typeof import("../src/commands/gate.ts");
+  assert.equal(gateValue("gate: npm run verify\nmain: main", "worker"), "npm run verify");
+  assert.equal(gateValue("gate: \"npm run verify\"\nmain: main", "braid"), "npm run verify");
+  const section = "gate:\n  worker: npm run verify\n  braid: none\nmain: main\nci:\n  braid: not-this";
+  assert.equal(gateValue(section, "worker"), "npm run verify");
+  assert.equal(gateValue(section, "braid"), "none");
+  assert.equal(gateValue("gate:\n  worker: npm test\nmain: main", "braid"), null);
+  assert.equal(gateValue("main: main", "worker"), null);
+});
+
+test("the section form runs the worker gate, and --braid with braid: none runs nothing and takes no slot", async (t) => {
+  const m = machine(t);
+  const dir = m.project("a", "\n  worker: node ../fake.mjs\n  braid: none");
+  const braid = m.run(dir, "--braid");
+  assert.equal(await braid.done, 0);
+  assert.match(braid.out.stdout, /braid gate in BRAID.md is none/);
+  assert.equal(started(dir), false);
+  assert.equal(existsSync(m.slot(1)), false);
+  const worker = m.run(dir);
+  await until("the worker gate", () => started(dir));
+  writeFileSync(join(dir, "release"), "0");
+  assert.equal(await worker.done, 0);
 });

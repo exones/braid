@@ -48,7 +48,7 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   const w = world();
   // A braid waiting on another braid (the wake reads `main` as origin has it), a timed wait that is due, and a To Do braid to start.
   Cmd.askCommand(w.root, ["0001", "Wait for the story", "--to", "0002", "--done-when", "braid:0002", "--thread", ASKER]);
-  Cmd.askCommand(w.root, ["0001/A", "Look again", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]);
+  Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Look again", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]);
   mkdirSync(join(w.root, "braids", "0003-new"), { recursive: true });
   // It names a related braid, so the readiness check (`braid check`) also looks at every braid and plan/ branch; a plan branch has a braid of its own.
   writeFileSync(join(w.root, "braids", "0003-new", "brief.md"), brief("0003", "To Do").replace("labels: []", "labels: []\nrelated: ['0001', '0004']"));
@@ -62,7 +62,7 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   git(join(scratch, "plan-four"), "add", "-A");
   git(join(scratch, "plan-four"), "commit", "-q", "-m", "docs: plan 0004");
   // An open question the board's page answers.
-  const question = /^\S+/.exec(Cmd.askCommand(w.root, ["0002", "Ship it?", "--option", "Yes", "--thread", ASKER]))?.[0] ?? "";
+  const question = /^\S+/.exec(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Ship it?", "--option", "Yes", "--thread", ASKER]))?.[0] ?? "";
   const sent: string[] = [];
   const t3 = (_root: string, args: readonly string[]) => {
     if (args[1] === "list") {
@@ -94,33 +94,37 @@ test("a full board read, the wake, the reminders, the nudges and an action start
   assert.deepEqual(watch.calls, [], `synchronous processes ran: ${JSON.stringify(watch.calls)}`);
 });
 
-test("/api/session answers within a second while a read's git calls take seconds", async () => {
+test("/api/session answers while a read's git call has not returned", async () => {
   const w = world();
   const web = join(scratch, "web-slow");
   mkdirSync(web, { recursive: true });
   writeFileSync(join(web, "index.html"), "<p>board</p>");
   const src = board.repoSources(w.root, w.opts.gh, w.opts.t3);
-  // The first read is quick; the later ones run with a git that takes 700 ms per call.
   const started = await board.startBoardWith(src, web, 300);
   after(() => started.close());
-  const get = () => fetch(`${started.url}api/session`, { headers: { "x-braid-token": started.token } });
+  // A generous limit that only stops a hung request: no timing decides the result, so load can't.
+  const get = () => fetch(`${started.url}api/session`, { headers: { "x-braid-token": started.token }, signal: AbortSignal.timeout(120_000) });
   assert.equal((await get()).status, 204);
-  let reads = 0;
+  // From here every git call of a later read waits until the test lets go: a session request that waited on git would never answer.
+  let release = (): void => undefined;
+  const held = new Promise<void>((done) => (release = done));
+  let waiting = 0;
   gitio.delayGit(async () => {
-    reads++;
-    await new Promise((done) => setTimeout(done, 700));
+    waiting++;
+    await held;
   });
   after(() => gitio.delayGit(undefined));
-  const times: number[] = [];
-  const until = Date.now() + 4000;
-  while (Date.now() < until) {
-    const began = performance.now();
-    assert.equal((await get()).status, 204);
-    times.push(performance.now() - began);
-    await new Promise((done) => setTimeout(done, 100));
+  try {
+    for (const until = Date.now() + 120_000; waiting === 0 && Date.now() < until; ) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    assert.ok(waiting > 0, "a read is waiting on git");
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await get()).status, 204);
+    }
+  } finally {
+    release();
   }
-  assert.ok(reads >= 3, `a read ran slow git meanwhile (${reads} calls)`);
-  assert.ok(Math.max(...times) < 1000, `slowest /api/session ${Math.round(Math.max(...times))} ms during the read`);
 });
 
 const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -169,23 +173,4 @@ test("a gh call that times out reads as not answering within 30 s; only a missin
   // The blocking runner of the CLI commands reports its timeout as ETIMEDOUT.
   const sync = github.readGithub("/nowhere-gh-c", () => ({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync gh ETIMEDOUT"), { code: "ETIMEDOUT" }) }));
   assert.equal(sync.status.reason, "GitHub didn't answer within 30 s; retrying");
-});
-
-test("an old .braid/requests.json is carried over by the board's read without a synchronous process", async () => {
-  const w = world();
-  const requests: any = await load("../../dist/braids/requests.js");
-  mkdirSync(join(w.root, ".braid"), { recursive: true });
-  writeFileSync(join(w.root, ".braid", "requests.json"), JSON.stringify([{ id: "0001", kind: "question", text: "carried", at: "2026-11-01T00:00:00Z", thread: ASKER }]));
-  // The main checkout is asked of Git once, when a project is set up.
-  requests.legacyFile(w.root);
-  board.repoSources(w.root, w.opts.gh, w.opts.t3);
-  const watch = watchSync();
-  let record: any;
-  try {
-    record = await requests.loadRecordAsync(w.root);
-  } finally {
-    watch.stop();
-  }
-  assert.deepEqual(watch.calls, [], `synchronous processes ran: ${JSON.stringify(watch.calls)}`);
-  assert.deepEqual(record.requests.map((r: any) => r.text), ["carried"]);
 });

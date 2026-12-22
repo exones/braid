@@ -1,0 +1,43 @@
+2026-12-14T15:03:59.286Z fg-explicit start 720s
+2026-12-14T15:04:07.357Z fg-default start 720s
+2026-12-14T15:04:09.061Z bg-r1 start 60s
+2026-12-14T15:04:18.338Z mon-nowait start 60s
+2026-12-14T15:04:25.463Z mon-wait-r1 start 45s
+2026-12-14T15:04:29.424Z sub-fg start 45s
+2026-12-14T15:04:51.643Z sub-bg2 start 45s
+2026-12-14T15:04:52.225Z sub-bg1 start 45s
+2026-12-14T15:04:52.274Z sub-fg-resumed start 30s
+2026-12-14T15:05:09.069Z bg-r1 end
+2026-12-14T15:05:10.465Z mon-wait-r1 end
+2026-12-14T15:05:12.681Z woke-r1 start 0s
+2026-12-14T15:05:12.684Z woke-r1 end
+2026-12-14T15:05:15.328Z woke-mon-wait-r1 start 0s
+2026-12-14T15:05:15.331Z woke-mon-wait-r1 end
+2026-12-14T15:05:18.342Z mon-nowait end
+2026-12-14T15:05:20.195Z bg-r2 start 90s
+2026-12-14T15:05:22.276Z sub-fg-resumed end
+2026-12-14T15:05:22.302Z mon-wait-r2 start 45s
+2026-12-14T15:05:24.628Z woke-mon-nowait start 0s
+2026-12-14T15:05:24.632Z woke-mon-nowait end
+2026-12-14T15:05:36.645Z sub-bg2 end
+2026-12-14T15:05:37.227Z sub-bg1 end
+2026-12-14T15:06:07.303Z mon-wait-r2 end
+2026-12-14T15:06:09.951Z woke-mon-wait-r2 start 0s
+2026-12-14T15:06:09.956Z woke-mon-wait-r2 end
+2026-12-14T15:06:13.727Z mon-wait-r3 start 45s
+2026-12-14T15:06:50.200Z bg-r2 end
+2026-12-14T15:06:58.003Z woke-r2 start 0s
+2026-12-14T15:06:58.006Z woke-r2 end
+2026-12-14T15:06:58.729Z mon-wait-r3 end
+2026-12-14T15:07:00.996Z woke-mon-wait-r3 start 0s
+2026-12-14T15:07:01.000Z woke-mon-wait-r3 end
+2026-12-14T15:07:01.696Z bg-r3 start 180s
+2026-12-14T15:10:01.705Z bg-r3 end
+2026-12-14T15:10:07.867Z woke-r3 start 0s
+2026-12-14T15:10:07.872Z woke-r3 end
+2026-12-14T15:10:12.127Z bg-r4 start 660s
+2026-12-14T15:15:59.309Z fg-explicit end
+2026-12-14T15:16:07.379Z fg-default end
+2026-12-14T15:21:12.156Z bg-r4 end
+2026-12-14T15:21:15.983Z woke-r4 start 0s
+2026-12-14T15:21:15.986Z woke-r4 end

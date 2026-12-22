@@ -1,28 +1,37 @@
 // The one input of the lanes (docs/board.md, "Lanes"): the board, `braid status`, Start, Open thread and the Merge action all read it here, so they
 // give the same lane for the same braid. It is the braids, GitHub, T3, the signals (requests, lifecycle, pauses, the plans of the programmes and
 // the pauses their holds put on the braids) and the start context. Reading it writes nothing; the step after a derivation (`sig.commit(alarms)`) does.
+import { finished } from "../braids/brief.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Braid } from "../braids/store.js";
+import type { Failure } from "./failure.js";
 import type { Github } from "./github.js";
 import type { StartContext } from "./model.js";
 import type { PlanRead } from "./plans.js";
-import { heldPauses } from "./programme.js";
+import { NO_FACTS, withHolds } from "../braids/holds.js";
+import { withStatuses } from "../braids/lifecycle.js";
+import { markDone } from "../braids/sprinters.js";
 import type { ReadSignals } from "./signals.js";
-import type { T3 } from "./t3.js";
+import type { PrChecks, T3 } from "./t3.js";
 
 /** What the lanes are read from: the pieces of `Sources` (the board's) that `braid status` fills from its own runners. */
 export interface InputSources {
   braids(): Braid[] | Promise<Braid[]>;
   github(): Github | Promise<Github>;
-  t3(): Promise<T3>;
+  /** `prs` tells a PR watch whether its PR's checks are pending (0136); it asks GitHub's read, which runs beside T3's. */
+  t3(prs?: PrChecks): Promise<T3>;
   signals(github: Github): ReadSignals | Promise<ReadSignals>;
+  /** Adds the PRs of accepted items that `github` lacks (older than the PR list's window, 0167); absent: none are added. */
+  accepted?(github: Github, lifecycle: ReadSignals["lifecycle"]): Github | Promise<Github>;
+  /** Why idle threads of open items failed, by thread id; absent: none. A failed read gives none. */
+  failures?(t3: T3, braids: readonly Braid[]): Promise<ReadonlyMap<string, Failure>>;
   /** Fetches `braid-requests` from origin; called only on a fresh read (the Refresh button), alongside GitHub and T3. Absent: never. */
   fetchRequests?(): Promise<unknown>;
   /** The plans of the project's programmes (`pm/*` branches); absent: none. A failed read gives none. */
   plans?(): Promise<PlanRead[]>;
   start(): StartContext;
-  /** What stops the folder from working as a braid project; a braid that can't be read then gives none instead of an error. */
+  /** What stops the folder from working as a braid project. */
   readiness?(github: Github | null): readonly { readonly key: string }[] | Promise<readonly { readonly key: string }[]>;
 }
 
@@ -40,24 +49,24 @@ export interface LaneInputs {
  */
 export async function readInputs(src: InputSources, fetch = false, timed: <T>(name: string, read: () => T | Promise<T>) => Promise<T> = (_name, read) => Promise.resolve().then(read)): Promise<LaneInputs> {
   const github = timed("github", () => src.github());
-  const t3 = timed("t3", () => src.t3());
+  const prs: PrChecks = async () => prChecksOf(await github);
+  const t3 = timed("t3", () => src.t3(prs));
   const requests = fetch && src.fetchRequests !== undefined ? timed("requests fetch", () => src.fetchRequests?.()).catch(() => {}) : Promise.resolve();
   github.catch(() => {}); // their failure is reported when they are awaited below
   t3.catch(() => {});
   try {
     const [gh, threads] = [await github, await t3];
-    // Briefs the loader can't read (a malformed brief.md, a bad folder name) are readiness problems, and the board is served without them.
-    const braids = await timed("braids", async () => {
+    // A brief the loader can't read (a malformed brief.md) is no error here: the board's loader keeps it as a Needs You card (0150), and the
+    // readiness problems list it. Any other failure of the read still fails it.
+    const braids = await timed("braids", () => src.braids());
+    const failures = await timed("failures", async () => {
       try {
-        return await src.braids();
-      } catch (error) {
-        if ((await src.readiness?.(gh))?.some((p) => p.key === "check") === true) {
-          return [];
-        }
-        throw error;
+        return (await src.failures?.(threads, braids)) ?? new Map<string, Failure>();
+      } catch {
+        return new Map<string, Failure>(); // the cards then say only that they stalled
       }
     });
-    const plans = await timed("plans", async () => {
+    const tied = await timed("plans", async () => {
       try {
         return (await src.plans?.()) ?? [];
       } catch {
@@ -66,10 +75,16 @@ export async function readInputs(src: InputSources, fetch = false, timed: <T>(na
     });
     await requests;
     const read = await timed("signals", () => src.signals(gh));
-    // A held plan holds its braids too: those without a pause record of their own read as held by the PM.
-    const sig: ReadSignals = plans.length === 0 ? read : { ...read, plans, pauses: heldPauses(plans, read.pauses ?? new Map(), read.now) };
+    const gh2 = src.accepted === undefined ? gh : await timed("accepted PRs", async () => src.accepted?.(gh, read.lifecycle) ?? gh);
+    // A braid is Done as its card reads it (its merged PR, 0075): a merged one is no longer open for its programme's hold, nor for Hold all.
+    const over = new Set(braids.flatMap((b) => (finished(withStatuses(b, read.lifecycle ?? new Map(), gh2.prs).brief.status) ? [b.number] : [])));
+    const plans = markDone(tied, (n) => over.has(n));
+    // Every hold through the one reader (0086/C, 0180): the braids' own, their programmes' and Hold all.
+    const holdFacts = { ...(read.holdFacts ?? NO_FACTS), open: braids.flatMap((b) => (over.has(b.number) ? [] : [b.number])) };
+    const held: ReadSignals = plans.length === 0 && holdFacts.all === null ? read : { ...read, plans, holdFacts, pauses: withHolds(plans, read.pauses ?? new Map(), read.now, holdFacts) };
+    const sig: ReadSignals = failures.size === 0 ? held : { ...held, failures };
     await timed("done dates", () => sig.prepare?.(braids));
-    return { braids, github: gh, t3: threads, sig, start: src.start() };
+    return { braids, github: gh2, t3: threads, sig, start: src.start() };
   } finally {
     await Promise.allSettled([github, t3, requests]);
   }
@@ -82,3 +97,8 @@ export function readStartContext(root: string): StartContext {
   return { main: /^main:\s*([\w./-]+)\s*$/m.exec(text)?.[1] ?? "main", expected: model === null ? null : { provider: model[1] ?? "", model: model[2] ?? "" } };
 }
 
+
+/** The open PRs' checks of a GitHub read: PR number to whether they are pending; null when GitHub couldn't be read. */
+export function prChecksOf(gh: Github): ReadonlyMap<number, boolean> | null {
+  return gh.status.state === "ok" ? new Map([...gh.prs.values(), ...(gh.planning?.values() ?? [])].filter((p) => p.state === "open").map((p) => [p.number, p.checks === "pending"] as const)) : null;
+}

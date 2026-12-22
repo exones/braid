@@ -52,13 +52,13 @@ const warn = () => {};
 
 test("an option letter records that option as the user's answer and wakes the asking thread once; the next refresh sends nothing", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Which rounding rule?", "--option", "Half-up", "--option", "Banker's rounding", "--thread", ASKER], w.opts));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Which rounding rule?", "--option", "Half-up", "--option", "Banker's rounding", "--thread", ASKER], w.opts));
   const s = sender();
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ project: "proj", handle: nameOf(w.root, code), text: "b" });
   assert.deepEqual([out.ok, out.id, out.answer, out.woken, out.wake], [true, "0001", "B. Banker's rounding", true, null]);
   const r = recordOf(w.root, code);
   assert.equal(r.state, "answered");
-  assert.deepEqual([r.events.at(-2).event, r.events.at(-2).by, r.events.at(-2).text], ["answered", "user", "B. Banker's rounding"]);
+  assert.deepEqual([Rec.closing(r).event, Rec.closing(r).by, Rec.closing(r).text], ["answered", "user", "B. Banker's rounding"]);
   assert.ok(Rec.answerWoken(r), "the reminded mark is the memory");
   assert.deepEqual(s.sent, [{ thread: ASKER, text: `Wake: ${nameOf(w.root, code)} answered by the user: B. Banker's rounding. Recap it in one line, then act.` }]);
   await waker(s.t3)({ root: w.root, good: good() }, new Date(NOW.getTime() + 30_000), warn);
@@ -67,7 +67,7 @@ test("an option letter records that option as the user's answer and wakes the as
 
 test("one line of free text is recorded as it is, by the user, as `braid answer` records it; its code names it too", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0002", "Ship it today?", "--option", "Yes", "--thread", ASKER], w.opts));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Ship it today?", "--option", "Yes", "--thread", ASKER], w.opts));
   const s = sender();
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ project: "proj", handle: code, text: "  Tomorrow, after the review  " });
   assert.equal(out.answer, "Tomorrow, after the review");
@@ -79,9 +79,9 @@ test("one line of free text is recorded as it is, by the user, as `braid answer`
 test("a request answered meanwhile, a wait, another project's request and text that isn't one line are refused; nothing changes", async () => {
   const w = world();
   const other = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Go on?", "--thread", ASKER], w.opts));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Go on?", "--thread", ASKER], w.opts));
   const wait = codeOf(Cmd.askCommand(w.root, ["0001/A", "Wait for 0002", "--to", "0002", "--thread", ASKER], w.opts));
-  const theirs = codeOf(Cmd.askCommand(other.root, ["0002", "Theirs?", "--thread", ASKER], other.opts));
+  const theirs = codeOf(Cmd.askCommand(other.root, ["--context", "Why.", "0002", "Theirs?", "--thread", ASKER], other.opts));
   const s = sender();
   const answer = Board.answerAction(reads(), w.root, s.t3, () => NOW);
   Cmd.answerCommand(w.root, w.root, [code, "yes"], w.opts);
@@ -99,12 +99,12 @@ test("a request answered meanwhile, a wait, another project's request and text t
 
 test("the user's answer from the board wakes the asker whoever the request was for; a failed send is sent once at a later refresh", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0002", "Use the new API?", "--thread", ASKER], w.opts));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Use the new API?", "--thread", ASKER], w.opts));
   const s = sender();
   s.failNext(1);
   const out = await Board.answerAction(reads(), w.root, s.t3, () => NOW)({ handle: code, text: "Yes" });
   assert.deepEqual([out.woken, recordOf(w.root, code).state], [false, "answered"]);
-  assert.match(out.wake, /the wake failed \(t3 is not running\)/);
+  assert.match(out.wake, /^send failed; the board tries again at each refresh$/);
   assert.equal(Rec.answerWoken(recordOf(w.root, code)), false);
   const wake = waker(s.t3);
   await wake({ root: w.root, good: good() }, NOW, warn);
@@ -115,13 +115,13 @@ test("the user's answer from the board wakes the asker whoever the request was f
 
 test("a paused asking braid is woken only once it resumes; an archived asker is not woken", async () => {
   const w = world();
-  const held = codeOf(Cmd.askCommand(w.root, ["0001/A", "Which name?", "--thread", ASKER], w.opts));
-  const gone = codeOf(Cmd.askCommand(w.root, ["0002", "Still needed?", "--thread", "archived-thread-0000"], w.opts));
+  const held = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001/A", "Which name?", "--thread", ASKER], w.opts));
+  const gone = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Still needed?", "--thread", "archived-thread-0000"], w.opts));
   setPause(w.root, { braid: "0001", reason: "hold", words: "wait", provider: null, window: null, label: null, usedPercent: null, resetsAt: null, resumeAt: null, task: null, thread: "user-thread-1", by: "pm", at: NOW.toISOString() });
   const s = sender();
   const out = await Board.answerAction(reads(["archived-thread-0000"]), w.root, s.t3, () => NOW)({ handle: held, text: "Lark" });
   assert.equal(out.woken, false);
-  assert.match(out.wake, /braid 0001 is paused/);
+  assert.match(out.wake, /^braid held; the board wakes the thread when it resumes$/);
   const archived = await Board.answerAction(reads(["archived-thread-0000"]), w.root, s.t3, () => NOW)({ handle: gone, text: "No" });
   assert.match(archived.wake, /archived/);
   const wake = waker(s.t3);
@@ -142,7 +142,7 @@ test("an answer reads no thread list: the board's last read gives the asker's st
   };
   const src = Board.repoSources(w.root, w.opts.gh, t3);
   const answer = async (id: string, thread: string) => {
-    const code = codeOf(Cmd.askCommand(w.root, [id, "Go on?", "--thread", thread], w.opts));
+    const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", id, "Go on?", "--thread", thread], w.opts));
     calls.length = 0;
     return src.action("answer")({ handle: code, text: "Yes" });
   };
@@ -172,8 +172,8 @@ function call(port: number, path: string, headers: Record<string, string>, body:
 
 test("the answer action needs the run's token on the local listener and the page's header from the owner on the Tailscale one", async () => {
   const w = world();
-  const first = codeOf(Cmd.askCommand(w.root, ["0001", "First?", "--thread", ASKER], w.opts));
-  const second = codeOf(Cmd.askCommand(w.root, ["0002", "Second?", "--thread", ASKER], w.opts));
+  const first = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "First?", "--thread", ASKER], w.opts));
+  const second = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0002", "Second?", "--thread", ASKER], w.opts));
   const s = sender();
   const src = { ...Board.demoSources(), action: (name: string) => (name === "answer" ? Board.answerAction(reads(), w.root, s.t3, () => NOW) : undefined) };
   let owner = false;

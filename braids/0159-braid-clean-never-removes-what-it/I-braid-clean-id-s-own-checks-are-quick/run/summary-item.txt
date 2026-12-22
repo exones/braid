@@ -1,0 +1,22 @@
+B {"n":5,"median":21.8,"min":16.94,"max":32.77,"gapMedian":4.8,"gapMin":4.43,"gapMax":4.99,"distinctOutputs":1,"loadMax":82}
+A {"n":5,"median":24.94,"min":23.56,"max":37.14,"gapMedian":4.68,"gapMin":4.37,"gapMax":4.93,"distinctOutputs":1,"loadMax":73}
+A2 {"n":5,"median":27.08,"min":20.07,"max":28.09,"gapMedian":4.6,"gapMin":4.33,"gapMax":5,"distinctOutputs":1,"loadMax":72}
+B/A 0.87 B/A2 0.81 A/A spread % 8.6
+B r1 read done 21.21 first check back 30.12 last check back 32.4 wall 32.77
+A r1 read done 12.04 first check back 29.34 last check back 31.24 wall 31.9
+A2 r1 read done 10.14 first check back 18.4 last check back 19.76 wall 20.07
+B r2 read done 13.75 first check back 20.99 last check back 21.47 wall 21.8
+A r2 read done 10.41 first check back 23.19 last check back 23.27 wall 23.56
+A2 r2 read done 10.95 first check back 25 last check back 26.8 wall 27.08
+A2 r3 read done 10.25 first check back 21.15 last check back 21.89 wall 22.2
+B r3 read done 9.31 first check back 16.19 last check back 16.64 wall 16.94
+A r3 read done 10.21 first check back 23.74 last check back 24.3 wall 24.59
+A2 r4 read done 13.68 first check back 24.3 last check back 26.68 wall 27.22
+A r4 read done 13.09 first check back 35.06 last check back 36.79 wall 37.14
+B r4 read done 11.73 first check back 20.95 last check back 21.47 wall 21.77
+A r5 read done 9.87 first check back 23.21 last check back 24.65 wall 24.94
+A2 r5 read done 11.07 first check back 26.29 last check back 27.81 wall 28.09
+B r5 read done 11.54 first check back 23.3 last check back 26.19 wall 26.46
+B median: read 11.73 | checks after read 9.74 | after checks 0.3
+A median: read 10.41 | checks after read 14.78 | after checks 0.29
+A2 median: read 10.95 | checks after read 13 | after checks 0.31

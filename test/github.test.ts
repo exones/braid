@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -131,10 +132,10 @@ test("an ask label with an open PR and no review request is Working", async () =
 test("a stored Done with an open PR waits for the merge, red checks or not", async () => {
   const { data } = await board(files(), () => ok([pr(7, "OPEN", "braid/0001/F-done", green)]));
   const f = data.braids[0].strands.find((s: any) => s.id === "0001/F");
-  assert.equal(f.lane, "In Review");
+  assert.equal(f.lane, "Waiting");
   const red7 = await board(files(), () => ok([pr(7, "OPEN", "braid/0001/F-done", red)]));
   const r = red7.data.braids[0].strands.find((s: any) => s.id === "0001/F");
-  assert.equal(r.lane, "In Review");
+  assert.equal(r.lane, "Waiting");
   assert.equal(r.need.text, "Merge PR #7");
 });
 
@@ -179,12 +180,13 @@ test("merged PRs are cached: later reads list only open PRs until one disappears
   const root = "C:\cache-test";
   assert.equal(readGithub(root, gh, 0).prs.get("0001/B")?.state, "merged");
   assert.equal(readGithub(root, gh, 0).prs.get("0001/B")?.state, "merged");
-  assert.deepEqual(calls, ["all", "open"]);
+  // The first read lists the open PRs (with their checks) and every PR (without them): two calls, and 1 more for the second read.
+  assert.deepEqual(calls, ["open", "all", "open"]);
   // The open PR merges: it is gone from the open list, so everything is read again.
   open = [];
   merged.push(pr(1, "MERGED", "braid/0001/A-open"));
   assert.equal(readGithub(root, gh, 0).prs.get("0001/A")?.state, "merged");
-  assert.deepEqual(calls, ["all", "open", "open", "all"]);
+  assert.deepEqual(calls, ["open", "all", "open", "open", "open", "all"]);
 });
 
 test("pending checks stay Working", async () => {
@@ -244,7 +246,7 @@ test("closed PRs are cached and dropped when they reopen", () => {
   assert.equal(readGithub(root, gh, 0).prs.get("0001/A")?.state, "closed");
   all = [pr(1, "OPEN", "braid/0001/A-open")];
   assert.equal(readGithub(root, gh, 0).prs.get("0001/A")?.state, "open");
-  assert.deepEqual(calls, ["all", "open", "open"]);
+  assert.deepEqual(calls, ["open", "all", "open", "open"]);
 });
 
 test("an open planning PR into a braid branch is kept apart from the braid's PRs", async () => {

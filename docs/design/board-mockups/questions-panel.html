@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>braid board – Questions panel mockups (0166/A)</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mut:#6b7385;--line:#e2e5ec;--acc:#2563eb;--wait:#f59e0b;--bad:#dc2626;--t3:#0369a1;--pm:#0f766e;--pmbg:#e9f6f4}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+.cap{padding:8px 20px;color:var(--mut);font-size:12px;background:#fff;border-bottom:1px solid var(--line)}
+h2{font-size:13px;margin:26px 20px 6px;color:#38405a}h2 code{font-weight:400}
+.note{margin:0 20px 8px;font-size:12px;color:var(--mut);max-width:960px}
+.frame{margin:0 20px 10px;border:1px solid #c9ced9;background:var(--bg);overflow:hidden;position:relative}
+.frame.desk{width:1260px}.frame.phone{width:390px;display:inline-block;vertical-align:top}
+.url{padding:4px 12px;font:11.5px ui-monospace,Consolas,monospace;background:#e9ecf3;color:#444;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.url b{color:#000}
+/* shell */
+.top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}.top b{font-size:15px}.sp{flex:1}
+.tabs{display:flex;background:#fff;border-bottom:1px solid var(--line)}.tabs span{flex:1;text-align:center;padding:10px 0;font-weight:600;color:var(--mut)}.tabs span.on{color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
+.mut{color:var(--mut);font-size:12px}
+.dsk{display:grid;grid-template-columns:290px 1fr 540px}
+.side{background:#fff;border-right:1px solid var(--line);padding:10px 12px}
+.lanes{padding:10px 12px}
+.panel{background:#fff;border-left:1px solid var(--line);padding:10px 12px;min-height:560px}
+.phone .panel{border:0;min-height:0;padding:10px}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:10px 2px 6px}
+/* panel head */
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ph b{font-size:15px}.ph .n{background:var(--wait);color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:0 7px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}.seg span{padding:3px 9px;font-size:12px;border-right:1px solid var(--line);color:#38405a;white-space:nowrap}.seg span:last-child{border:0}.seg span.on{background:var(--acc);color:#fff;font-weight:600}
+.gb{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.phone .seg span{padding:7px 9px;font-size:12.5px}
+/* filters */
+.fl{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px;align-items:center}
+.fc{border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;background:#fff;color:#38405a;white-space:nowrap}.fc.dd:after{content:" ▾";color:var(--mut)}
+.fc.on{background:#e8efff;border-color:#9db7f5;color:#1e40af;font-weight:600}.fc.on:after{content:" ✕";color:#1e40af;margin-left:2px}
+.phone .fc{padding:7px 11px;font-size:12.5px}
+.srch{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:3px 9px;background:#fff;font-size:12.5px;flex:1;min-width:130px;color:var(--mut)}.srch.has{border-color:#9db7f5;color:var(--ink)}.phone .srch{padding:8px 10px}
+.res{font-size:12px;color:var(--mut);margin:2px 2px 6px}.res a{color:var(--acc);margin-left:8px}
+.menu{position:absolute;z-index:3;background:#fff;border:1px solid #c9ced9;border-radius:8px;box-shadow:0 6px 18px #0002;padding:5px;font-size:12.5px;min-width:170px}
+.menu div{padding:4px 8px;border-radius:5px;display:flex;gap:8px;align-items:center}.menu div.on{background:#e8efff;font-weight:600}.menu .c{margin-left:auto;color:var(--mut);font-size:11px}
+.menu .chk:before{content:"☐";color:var(--mut)}.menu .chk.on:before{content:"☑";color:var(--acc)}
+.menu small{display:block;padding:2px 8px;color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
+/* groups */
+.g1{margin:8px 0 2px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:3px 2px;border-bottom:1px solid var(--line)}
+.g2{margin:6px 0 3px 10px;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#38405a;padding:2px 0}
+.g1 .tw,.g2 .tw{color:var(--mut);width:12px;font-size:10px}
+.gc{margin-left:auto;font-weight:400;font-size:11.5px;color:var(--mut);white-space:nowrap}.gc b{color:var(--ink);background:#eef0f5;border-radius:99px;padding:0 6px;margin-right:4px}
+.pin{margin:2px 0 6px;border:1px solid #f3c1c1;background:#fff6f6;border-radius:9px;padding:4px 6px 2px}.pin .g1{border:0;margin:0;color:#991b1b;font-size:12px}
+.pj{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.p1{background:#3b5bdb}.p2{background:#be185d}
+.ind{margin-left:10px}
+/* request row */
+.rq{border:1px solid var(--line);border-left:3px solid var(--wait);border-radius:7px;background:#fff;margin:0 0 4px;padding:5px 8px}
+.rq.esc{border-left-color:var(--bad)}.rq.t3{border-left-color:var(--t3)}.rq.fyi{border-left-color:#94a3b8}
+.rq .l{display:flex;align-items:center;gap:6px;min-height:22px}
+.phone .rq{padding:9px 9px}.phone .rq .l{min-height:26px}
+.code{font:600 11px ui-monospace,Consolas,monospace;background:#eef0f5;border-radius:4px;padding:0 5px;color:#38405a;white-space:nowrap;flex:none}
+.kd{font-size:10.5px;font-weight:700;text-transform:uppercase;border-radius:99px;padding:0 6px;color:#fff;flex:none}.k-decide{background:#d97706}.k-do{background:#7c3aed}.k-merge{background:#16a34a}.k-FYI{background:#64748b}.k-t3{background:var(--t3)}
+.ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13px}
+.bl{font-size:11px;background:#fff0d6;color:#8a4b00;border-radius:4px;padding:0 5px;white-space:nowrap;flex:none}.bl.st{background:#fde2e2;color:#991b1b}
+.ag{font-size:11.5px;color:var(--mut);white-space:nowrap;flex:none}
+.ch{color:var(--mut);font-size:10px;flex:none}
+.phone .ttl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.phone .rq .l{align-items:flex-start}
+.ex{margin:6px 0 2px 0;border-top:1px dashed var(--line);padding-top:6px;font-size:12.5px}
+.ex .wh{color:var(--mut);font-size:11.5px;margin-bottom:4px}.ex p{margin:3px 0}
+.opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.ob{border:1px solid #c9ced9;border-radius:6px;padding:3px 9px;font-size:12px;background:#fff;font-weight:600;color:#38405a}.ob.go{border-color:var(--acc);color:var(--acc)}.ob i{font-style:normal;color:var(--mut);margin-right:5px}
+.phone .ob{padding:9px 12px;font-size:13px;width:100%}
+.where{font-size:11.5px;color:var(--mut)}
+/* cards */
+.pc{border:1px solid var(--line);border-radius:9px;padding:9px 10px;margin-bottom:8px;background:#fff}.pc.need{border-color:#fcd34d;background:#fffdf6;box-shadow:inset 3px 0 0 var(--wait)}
+.pc .nm{font-weight:700}.pc .goal{font-size:12px;color:var(--mut);margin:1px 0 4px}.pc .st{font-size:12.5px;color:#38405a}
+.cnt{display:inline-flex;align-items:center;gap:4px;border:1px solid #fcd34d;background:#fff6e0;color:#7a4a00;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap;margin-top:6px}
+.cnt.sel{background:#e8efff;border-color:#9db7f5;color:#1e40af}
+.phone .cnt{padding:7px 13px;font-size:13px}
+.lane{margin-bottom:10px}.lane .lh{font-size:12px;font-weight:700;margin-bottom:5px}
+.bc{border:1px solid var(--line);border-radius:8px;background:#fff;padding:8px 10px;margin-bottom:6px}.bc.need{border-color:#fcd34d;box-shadow:inset 3px 0 0 var(--wait)}
+.bc .t{display:flex;gap:6px;align-items:center}.bc .t b{font-size:13px}.bar{height:5px;background:#e6e9f0;border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:#16a34a}
+.tag{font-size:10.5px;background:#eef0f5;border-radius:4px;padding:0 5px;color:#475069}
+.arrow{position:absolute;font-size:11px;color:#1e40af;background:#e8efff;border:1px solid #9db7f5;border-radius:6px;padding:2px 7px;z-index:4}
+body.one .cap,body.one h2,body.one .note{display:none}body.one .frame{margin:0;border:0}body.one{background:#fff}
+.legend{margin:0 20px;font-size:12px;max-width:960px;color:#38405a}.legend li{margin:2px 0}
+</style></head><body>
+<div class="cap">Mockups for 0166/A (the Questions panel) and, for one design review, the count chip of 0166/B (programme card) and 0166/C (braid card). Data: <code>braid board --demo</code> (sample project <b>demo</b> and project <b>api</b>), invented requests marked in the legend. Scenes are also selectable: <code>questions-panel.html#d-owner</code>, <code>#p-owner</code>, …</div>
+<div id="root"></div>
+<script>
+// ---- demo data ------------------------------------------------------------------------------------------
+// Owner = project, then the programme (a programme's own request, or a braid in it) or the braid (no programme).
+// Sources: src/board/demo.ts. Added for grouping (see the legend): the starred ones.
+const R = [
+ // project demo, programme working-product
+ {id:'q-d010',p:'demo',pg:'working-product',own:'working-product',oid:'programme',c:'PM',act:'decide',t:'Should the export ship before billing?',age:'12m',m:12,who:'PM of working-product',blk:'stops programme',st:1,ctx:'The export and the billing both touch the invoice PDF. Shipping the export first keeps the limit at 2 and lets billing use its layout.',opts:['Yes: export first, billing after','No: billing first','Both at once, with the limit raised to 3']},
+ {id:'q-d011',p:'demo',pg:'working-product',own:'working-product',c:'PM',act:'decide',t:'Run the inbox sweep now, or after billing?',age:'5m',m:5,who:'PM of working-product',blk:'stops programme',st:1,ctx:null,opts:['Now','After billing']},
+ {id:'q-d004',p:'demo',pg:'working-product',own:'0004 Sample billing',c:'0004/B',act:'decide',t:"Which rounding rule should refunds use, half-up or banker's?",age:'35m',m:35,who:'coordinator of 0004 Sample billing',blk:'blocks 3',ctx:'Refunds are rounded to cents. The invoices round half-up; banker\'s rounding would make a refund differ from its invoice by a cent now and then.',opts:['Half-up, as the invoices do',"Banker's rounding"]},
+ {id:'q-d012',p:'demo',pg:'working-product',own:'0004 Sample billing',c:'0004/B',act:'decide',t:'Does a refund of a partly paid order go to the card or to credit?',age:'20m',m:20,who:'coordinator of 0004 Sample billing',blk:'blocks 1',ctx:null,opts:[]},
+ {id:'q-d013',p:'demo',pg:'working-product',own:'0004 Sample billing',c:'0004/B',act:'do',t:'Install the runner on the build machine',age:'8m',m:8,who:'PM of working-product, for 0004 Sample billing',blk:'blocks 1',ctx:'Something only you can do: the build machine needs the runner installed before the strand can run its tests.',opts:[],doit:1},
+ {id:'q-d014',p:'demo',pg:'working-product',own:'0029 Sample login fix',c:'0029',act:'merge',t:'Merge PR #20: Fix the login redirect',age:'8m',m:8,who:'PM of working-product, for 0029',blk:'blocks 0',ctx:null,opts:[],merge:1},
+ {id:'q-d015',p:'demo',pg:'working-product',own:'0034 Sample search v2',c:'0034',act:'merge',t:'Merge PR #22: Search v2',age:'25m',m:25,who:'PM of working-product, for 0034',blk:'blocks 0',ctx:null,opts:[],merge:1},
+ // project demo, braids without programme
+ {id:'q-d003',p:'demo',pg:null,own:'0003 Sample export',c:'0003/B',act:'decide',t:'Decide: approve the PDF layout',age:'1h',m:60,who:'coordinator of 0003 Sample export',blk:'blocks 2',ctx:'The layout draft is on the PR. It decides the page margins and the header row.',opts:['Approve the layout','Change the margins first']},
+ {id:'q-d016',p:'demo',pg:null,own:'0003 Sample export',c:'0003/C',act:'merge',t:'Merge PR #17: CSV export',age:'3h',m:180,who:'coordinator of 0003 Sample export',blk:'blocks 0',ctx:null,opts:[],merge:1},
+ {id:'q-d005',p:'demo',pg:null,own:'0001 Sample rate limits',c:'0001/B',act:'merge',t:'Merge PR #12: Request counter',age:'2h',m:120,who:'coordinator of 0001 Sample rate limits',blk:'blocks 0',ctx:null,opts:[],merge:1},
+ {id:'q-d006',p:'demo',pg:null,own:'0006 Sample audit log',c:'0006',act:'decide',t:'Decide: which spike option to build',age:'2h',m:120,who:'coordinator of 0006 Sample audit log',blk:'stops braid',st:1,ctx:null,opts:['Option A: append-only file','Option B: a table']},
+ {id:'q-d007',p:'demo',pg:null,own:'0007 Sample import',c:'0007',act:'decide',t:'Approve the plan: 3 strands, A to C',age:'20m',m:20,who:'coordinator of 0007 Sample import',blk:'stops braid',st:1,ctx:'Sample import needs three pieces, in order: A the parser, B the mapper, C the report page. About 900 lines in 14 files. Nothing runs until you answer.',opts:['Approve the plan as it is','Approve, but drop strand C','Don\'t start yet: I want to read the plan']},
+ {id:'q-f005',p:'demo',pg:null,own:'0009 Sample reports',c:'0009/B',act:'do',t:'A worker waits for your approval in T3',age:'26m',m:26,who:'worker of 0009/B',blk:'blocks 1',t3:1,ctx:'Stopped since 16:04 UTC. Approve or answer it in T3; braid never approves.',opts:[]},
+ {id:'q-f006',p:'demo',pg:'inbox-sweep',own:'0006 Sample audit log',c:'0006',act:'do',t:'Which audit events should be kept longer than 90 days?',age:'7m',m:7,who:'PM of inbox-sweep · coordinator',blk:'blocks 1',t3:1,ctx:null,opts:[]},
+ {id:'q-n001',p:'demo',pg:'inbox-sweep',own:'0006 Sample audit log',c:'0006',act:'decide',t:'Should the audit log keep failed sign-ins for a year?',age:'3h',m:190,who:'coordinator of 0006 Sample audit log',blk:'blocks 2',esc:'the PM did not answer for 3 h',ctx:'Escalated: the PM did not answer in 3 hours. Failed sign-ins are about 2% of the sample events.',opts:['Keep them a year','Keep them 90 days']},
+ {id:'q-n002',p:'demo',pg:null,own:'0006 Sample audit log',c:'0006',act:'FYI',t:'The spike\'s notes are in its report; read them when you like.',age:'6h',m:380,who:'coordinator of 0006 Sample audit log',blk:'blocks 0',ctx:null,opts:[]},
+ {id:'q-n003',p:'demo',pg:null,own:'0009 Sample reports',c:'0009',act:'FYI',t:'Report totals now include refunds (the PM decided).',age:'2h',m:110,who:'coordinator of 0009 Sample reports',blk:'blocks 0',ctx:null,opts:[]},
+ // project api
+ {id:'q-7k2m',p:'api',pg:'working-product',own:'0005 Search',c:'0005/A',act:'decide',t:'Keep the search index in memory or in a file?',age:'9m',m:9,who:'coordinator of 0005 Search',blk:'blocks 2',ctx:'The API runs as one process today. A file lets a restart skip the rebuild, and is one more thing to back up.',opts:['In memory, rebuilt at start','In a file beside the database']},
+ {id:'q-9d3h',p:'api',pg:'working-product',own:'0005 Search',c:'0005/D',act:'decide',t:'Should search match accented letters (café finds cafe)?',age:'24m',m:24,who:'PM of working-product, for 0005/D',blk:'blocks 1',ctx:'The index stores words as typed. Folding accents changes the index and the query, and means one rebuild.',opts:['Yes: fold accents','No: exact letters only','Only for French and German']},
+ {id:'q-2fhn',p:'api',pg:'working-product',own:'0005 Search',c:'0005/E',act:'decide',t:'Keep the spike\'s benchmark scripts in the repository?',age:'3h',m:190,who:'coordinator of 0005 Search',blk:'blocks 0',ctx:null,opts:[]},
+ {id:'q-1m9x',p:'api',pg:'working-product',own:'0003 Token rotation',c:'0003',act:'FYI',t:'Token rotation goes next; the OpenAPI docs wait unless you say otherwise.',age:'5h',m:300,who:'PM of working-product',blk:'blocks 0',ctx:null,opts:[]},
+ {id:'q-4e6t',p:'api',pg:null,own:'0001 Rate limits',c:'0001',act:'FYI',t:'The rate-limit headers are live on the test site.',age:'40m',m:40,who:'coordinator of 0001 Rate limits',blk:'blocks 0',ctx:null,opts:[]},
+];
+const ASK = {pm:'the PM',co:'a coordinator'};
+const pinned = q => !!q.esc || !!q.t3;
+const askedBy = q => q.who.startsWith('PM') ? 'pm' : 'co';
+const rank = q => q.esc?0:q.t3?1:q.st?2:+q.blk.replace(/\D/g,'')>1?3:+q.blk.replace(/\D/g,'')===1?4:q.act==='FYI'?6:5;
+const RL = ['Escalated to you','Waits for your approval in T3','Stops a braid or programme','Blocks several items','Blocks one item','Blocks nothing','FYI'];
+const oldest = qs => qs.reduce((a,q)=>q.m>a?q.m:a,0), ageT = m => m>=60?Math.floor(m/60)+'h':m+'m';
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const KIND = q => q.t3 ? 'T3' : q.act;
+// ---- pieces ---------------------------------------------------------------------------------------------
+const pj = p => `<i class="pj ${p==='demo'?'p1':'p2'}"></i>`;
+function row(q, open, ph, pin){
+  const k = KIND(q), cls = q.esc?'esc':q.t3?'t3':q.act==='FYI'?'fyi':'';
+  const bl = q.st ? `<span class="bl st">${esc(q.blk)}</span>` : q.blk==='blocks 0' ? '' : `<span class="bl">${esc(q.blk)}</span>`;
+  let h = `<div class="rq ${cls}"><div class="l"><span class="ch">${open?'▾':'▸'}</span><span class="code">${esc(q.c)}</span><span class="kd k-${k==='T3'?'t3':q.act}">${k==='T3'?'T3':q.act}</span><span class="ttl">${esc(q.t)}</span>${ph?'':bl}<span class="ag">${q.age}</span></div>`;
+  if(pin && !open) h += `<div class="l where" style="min-height:0;padding-left:16px">${pj(q.p)} ${esc(q.p)} · ${q.pg?'programme '+esc(q.pg):'braid '+esc(q.own)}</div>`;
+  if(ph && !open && bl) h += `<div class="l" style="min-height:0;padding-left:16px">${bl}</div>`;
+  if(open){
+    h += `<div class="ex"><div class="wh">${pj(q.p)} ${esc(q.p)} · ${esc(q.who)}${q.esc?` · <b style="color:#991b1b">⚠ escalated: ${esc(q.esc)}</b>`:''}<br>${esc(q.blk)}${q.st?'':''} · asked ${q.age} ago</div>`;
+    if(q.ctx) h += `<p>${esc(q.ctx)}</p>`;
+    if(q.t3) h += `<div class="opts"><span class="ob go">Open the thread in T3 ↗</span></div>`;
+    else if(q.merge) h += `<div class="where">PR #${q.t.match(/#(\d+)/)[1]} ↗</div><div class="opts"><span class="ob go">Merge</span><span class="ob">✎ Answer</span></div>`;
+    else if(q.act==='FYI') h += `<div class="opts"><span class="ob go">Acknowledge</span><span class="ob">✎ Answer</span></div>`;
+    else if(q.doit) h += `<div class="opts"><span class="ob go">Done</span><span class="ob">✎ Answer</span></div>`;
+    else h += `<div class="opts">${q.opts.map((o,i)=>`<span class="ob"><i>${'ABCD'[i]}</i>${esc(o)}</span>`).join('')}<span class="ob">✎ Answer</span></div>`;
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+const rows = (qs,open,ph,pin) => qs.map(q=>row(q,q.id===open,ph,pin)).join('');
+const kinds = qs => { const n={}; qs.forEach(q=>n[q.act]=(n[q.act]||0)+1); return n; };
+function g(level,open_,name,qs,extra=''){
+  const old = oldest(qs);
+  return `<div class="g${level}"><span class="tw">${open_?'▾':'▸'}</span>${extra}<span>${name}</span><span class="gc"><b>${qs.length}</b>oldest ${ageT(old)}</span></div>`;
+}
+function head(by, phone, n){
+  const o = ['owner','kind','urgency','none'];
+  return `<div class="ph"><b>Questions</b><span class="n">${n}</span><span class="mut" style="margin-left:auto">${phone?'':'answered ones are under Decided ↓'}</span></div>
+  <div class="gb"><span>Group by</span><span class="seg">${o.map(x=>`<span class="${x===by?'on':''}">${x}</span>`).join('')}</span></div>`;
+}
+function filters(f, phone, menu){
+  const chip = (lbl,val) => val ? `<span class="fc on">${lbl}: ${val}</span>` : `<span class="fc dd">${lbl}</span>`;
+  const s = `<span class="srch ${f.q?'has':''}">🔍 ${f.q?esc(f.q):'Search requests'}</span>`;
+  return `<div class="fl">${chip('Project',f.p)}${chip('Programme',f.pg)}${chip('Braid',f.b)}${chip('Kind',f.k)}${chip('Asked by',f.w)}</div><div class="fl">${s}</div>`;
+}
+const apply = f => R.filter(q => (!f.p||q.p===f.p) && (!f.pg||q.pg===f.pg) && (!f.b||q.c.startsWith(f.b)) && (!f.k||q.act===f.k) && (!f.w||askedBy(q)===f.w) && (!f.q||(q.t+q.c+q.who).toLowerCase().includes(f.q.toLowerCase())));
+const newest = (a,b) => a.m-b.m;
+function body(by, qs, o){
+  const {open, collapsed=[], phone} = o; let h = '';
+  const pin = qs.filter(pinned).sort((a,b)=>rank(a)-rank(b)||newest(a,b)), rest = qs.filter(q=>!pinned(q));
+  if(pin.length) h += `<div class="pin"><div class="g1">📌 Pinned: escalated and T3 <span class="gc"><b>${pin.length}</b>oldest ${ageT(oldest(pin))}</span></div>${rows(pin,open,phone,true)}</div>`;
+  if(by==='owner'){
+    const pjs = [...new Set(rest.map(q=>q.p))];
+    for(const p of pjs){
+      const pq = rest.filter(q=>q.p===p), shut1 = collapsed.includes(p);
+      h += g(1,!shut1,esc(p),pq,pj(p)); if(shut1) continue;
+      const own = [...new Map(pq.map(q=>[q.pg?`P:${q.pg}`:`B:${q.own}`,q.pg?`programme ${q.pg}`:`braid ${q.own}`]))];
+      // programme, then its own braids' requests: one level (owner), the braid shows in the row's code and the who line
+      for(const [key,lbl] of own){
+        const oq = pq.filter(q=>(q.pg?`P:${q.pg}`:`B:${q.own}`)===key).sort(newest), shut = collapsed.includes(p+key);
+        h += `<div class="ind">${g(2,!shut,(key[0]==='P'?'🧭 ':'')+esc(lbl),oq)}${shut?'':'<div class="ind">'+rows(oq,open,phone)+'</div>'}</div>`;
+      }
+    }
+  } else if(by==='kind'){
+    for(const k of ['decide','do','merge','FYI']){ const kq = rest.filter(q=>q.act===k).sort(newest); if(!kq.length) continue; h += g(1,true,`${k}`,kq,`<span class="kd k-${k}">${k}</span>`).replace('<span>'+k+'</span>',`<span class="mut">${{decide:'a choice only you can make',do:'something only you can do',merge:'a PR waits for your merge',FYI:'for your information, nothing blocked'}[k]}</span>`)+rows(kq,open,phone); }
+  } else if(by==='urgency'){
+    RL.forEach((lbl,i)=>{ const uq = rest.filter(q=>rank(q)===i).sort(newest); if(!uq.length) return; h += g(1,true,lbl,uq)+rows(uq,open,phone); });
+  } else h += `<div class="g1"><span>Newest first</span><span class="gc"><b>${rest.length}</b>oldest ${ageT(oldest(rest))}</span></div>`+rows([...rest].sort(newest),open,phone);
+  return h;
+}
+function panel(o){
+  const f = o.f||{}, qs = apply(f), filtered = Object.values(f).some(Boolean);
+  const res = filtered ? `<div class="res">${qs.length} of ${R.length} requests${o.hiddenNote?'':''}<a>Clear all</a></div>` : '';
+  return `<div class="panel">${head(o.by,o.phone,qs.length)}${filters(f,o.phone)}${res}${o.menu||''}${body(o.by,qs,o)}</div>`;
+}
+// ---- the cards ------------------------------------------------------------------------------------------
+const chip = (qs,sel,phone) => { const k=kinds(qs); return `<span class="cnt ${sel?'sel':''}">❓ ${qs.length} · ${['decide','do','merge','FYI'].filter(a=>k[a]).map(a=>`${k[a]} ${a}`).join(' · ')}</span>`; };
+const wp = R.filter(q=>q.p==='demo'&&q.pg==='working-product'), b04 = R.filter(q=>q.p==='demo'&&q.c.startsWith('0004'));
+const progCard = (sel) => `<div class="pc ${sel?'':'need'}"><div><span class="nm">working-product</span> <span class="tag">running · 3 of 6</span></div><div class="goal">A working product: export, billing, search</div><div class="st"><u class="mut">Next:</u> P3 Search v2, after 0034 merges</div>${chip(wp,sel)}</div>`;
+const progCard2 = `<div class="pc"><div><span class="nm">inbox-sweep</span> <span class="tag">stalled</span></div><div class="goal">Turn the inbox ideas into braids or close them</div>${chip(R.filter(q=>q.pg==='inbox-sweep'),false)}</div><div class="pc"><div><span class="nm">launch-v1</span> <span class="tag">done</span></div><div class="goal">The first public release</div><div class="st mut">No open requests</div></div>`;
+const braidCard = (sel) => `<div class="bc ${sel?'':'need'}"><div class="t"><span class="code">0004</span><b>Sample billing</b><span class="tag">tier:M</span><span class="mut" style="margin-left:auto">2 of 3</span></div><div class="mut" style="font-size:12px;margin-top:2px">Strand 0004/B waits · refunds</div><div class="bar"><i style="width:66%"></i></div>${chip(b04,sel)}</div>`;
+const otherBraids = `<div class="bc"><div class="t"><span class="code">0003</span><b>Sample export</b><span class="tag">tier:M</span></div>${chip(R.filter(q=>q.p==='demo'&&q.c.startsWith('0003')),false)}<div class="bar"><i style="width:40%"></i></div></div><div class="bc"><div class="t"><span class="code">0007</span><b>Sample import</b><span class="tag">tier:L</span></div>${chip(R.filter(q=>q.p==='demo'&&q.c.startsWith('0007')),false)}</div>`;
+const lanes = (sel) => `<div class="lanes"><div class="lane"><div class="lh">Needs you · 7</div>${braidCard(sel)}${otherBraids}</div><div class="lane"><div class="lh">Working · 2</div><div class="bc"><div class="t"><span class="code">0011</span><b>Sample themes</b></div><div class="bar"><i style="width:55%"></i></div></div></div></div>`;
+const sidebar = (sel) => `<div class="side"><div class="ph"><b>Programmes</b></div><div class="sec">Needs you</div>${progCard(sel)}${progCard2}</div>`;
+// ---- scenes ---------------------------------------------------------------------------------------------
+const topbar = c => `<div class="top"><b>braid board</b><span class="mut">demo · api</span><span class="sp"></span><span class="mut">${c||''}</span></div>`;
+const D = (url, inner, h) => `<div class="frame desk"><div class="url">${url}</div>${topbar()}<div class="dsk" style="min-height:${h}px">${inner}</div></div>`;
+const Pf = (url, tab, inner, h) => `<div class="frame phone"><div class="url">${url}</div>${topbar()}<div class="tabs"><span class="${tab==='b'?'on':''}">Board</span><span class="${tab==='r'?'on':''}">Requests ${tab==='r'||1?'<b style="color:#d97706">'+(tab==='x'?'':'')+'</b>':''}</span></div><div style="min-height:${h}px;position:relative">${inner}</div></div>`;
+const side0 = `<div class="side"><div class="ph"><b>Programmes</b></div><div class="sec">Needs you</div>${progCard(false)}${progCard2}</div>`;
+const SC = {};
+const dlay = (p,sel=false,url2) => `${sidebar(sel)}${lanes(sel)}${p}`;
+const U = '<b>http://localhost:7842/</b>';
+const U2 = q => `<b>http://localhost:7842/</b>${q}`;
+SC['d-owner'] = {t:'Desktop · Group by owner (the default)', n:'Escalated and T3 requests pinned on top. Project, then programme or braid, each header with its count and its oldest age. The api project is collapsed, 🧭 working-product open, the braid groups below.', h:()=>D(U, dlay(panel({by:'owner',phone:0,collapsed:['api'],f:{}, open:null})), 1150)};
+SC['d-expanded'] = {t:'Desktop · one request expanded', n:'A click on a line opens its context and the answer buttons; the other lines stay one line. Same rule for an FYI (Acknowledge), a review (PR link and Merge), a T3 request (open in T3).', h:()=>D(U, dlay(panel({by:'owner',phone:0,collapsed:['api'],open:'q-d004',f:{}})), 1150)};
+SC['d-kind'] = {t:'Desktop · Group by kind', n:'decide / do / merge / FYI. Pinned requests are still on top.', h:()=>D(U2('?group=kind'), dlay(panel({by:'kind',phone:0,f:{}})), 1150)};
+SC['d-urgency'] = {t:'Desktop · Group by urgency (today\'s order)', n:'The RANKS order as today; escalated and T3 are its first two groups, so there is no separate pinned box.', h:()=>D(U2('?group=urgency'), dlay(panel({by:'urgency',phone:0,f:{}})).replace('<div class="pin">','<div class="pin" hidden>'), 1150)};
+SC['d-none'] = {t:'Desktop · Group by none (newest first)', n:'A flat list, newest first, pinned ones on top.', h:()=>D(U2('?group=none'), dlay(panel({by:'none',phone:0,f:{}})), 1150)};
+SC['d-filter-menu'] = {t:'Desktop · the filter chips, one menu open', n:'Five chips: Project, Programme, Braid, Kind, Asked by, then the search box. A menu lists the values with their counts and allows several (checkboxes).', h:()=>D(U, dlay(panel({by:'owner',phone:0,collapsed:[],f:{},open:null,menu:`<div class="menu" style="left:128px;top:112px"><small>Programme</small><div class="chk on">working-product<span class="c">9</span></div><div class="chk">inbox-sweep<span class="c">2</span></div><div class="chk">(no programme)<span class="c">9</span></div></div>`})), 1150)};
+SC['d-filter-applied'] = {t:'Desktop · filters applied, with their removable chips', n:'Programme working-product, kind decide, search "refund". Each applied chip is removable with ✕; "Clear all" resets. The address carries all of it. The Decided list below the panel is left alone.', h:()=>D(U2('?programme=working-product&kind=decide&q=refund'), dlay(panel({by:'owner',phone:0,f:{pg:'working-product',k:'decide',q:'refund'},open:null}),false), 760)};
+SC['d-cards'] = {t:'Desktop · the count chip on a programme card and a braid card, and the panel a click opens', n:'Click ❓ on working-product: the panel opens filtered to that programme (programme chip removable, the address linkable). The programme card keeps the goal and status; the requests no longer list on the card. A braid card is the same: ❓ 3 · 2 decide · 1 do, a click filters by braid 0004.', h:()=>D(U2('?programme=working-product'), `${sidebar(true)}${lanes(false)}${panel({by:'owner',phone:0,f:{pg:'working-product'},open:null})}`, 1000)};
+SC['d-cards-braid'] = {t:'Desktop · a braid card\'s chip opens the panel filtered to that braid', n:'The chip is highlighted while its filter is on.', h:()=>D(U2('?braid=0004'), `${sidebar(false)}${lanes(true)}${panel({by:'owner',phone:0,f:{b:'0004'},open:'q-d013'})}`, 1000)};
+// phone
+SC['p-owner'] = {t:'Phone · Requests tab, grouped by owner', n:'Each request is up to two lines: code, kind, title and age; the "blocks" badge sits on a line of its own. 44 px touch targets.', h:()=>Pf(U,'r',panel({by:'owner',phone:1,collapsed:['api'],f:{}}),1120)};
+SC['p-expanded'] = {t:'Phone · a request expanded', n:'The answer buttons are full width.', h:()=>Pf(U,'r',panel({by:'owner',phone:1,collapsed:['api','demo0:inbox'],f:{},open:'q-d004'}),1120)};
+SC['p-kind'] = {t:'Phone · Group by kind', n:'', h:()=>Pf(U2('?group=kind'),'r',panel({by:'kind',phone:1,f:{}}),1120)};
+SC['p-urgency'] = {t:'Phone · Group by urgency', n:'', h:()=>Pf(U2('?group=urgency'),'r',panel({by:'urgency',phone:1,f:{}}).replace('<div class="pin">','<div class="pin" hidden>'),1120)};
+SC['p-none'] = {t:'Phone · Group by none', n:'', h:()=>Pf(U2('?group=none'),'r',panel({by:'none',phone:1,f:{}}),1120)};
+SC['p-filters'] = {t:'Phone · filters applied', n:'The chips wrap; the search box is full width. Each applied chip has its ✕.', h:()=>Pf(U2('?programme=working-product&kind=decide&q=refund'),'r',panel({by:'owner',phone:1,f:{pg:'working-product',k:'decide',q:'refund'}}),700)};
+SC['p-filter-menu'] = {t:'Phone · the filter menu', n:'On the phone a chip opens a bottom sheet instead of a dropdown.', h:()=>Pf(U,'r',panel({by:'owner',phone:1,f:{},collapsed:['api']})+`<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #c9ced9;box-shadow:0 -6px 18px #0003;border-radius:14px 14px 0 0;padding:12px 14px 16px;font-size:14px"><b>Programme</b><div style="margin-top:8px;display:grid;gap:4px"><div style="padding:10px;border:1px solid #9db7f5;background:#e8efff;border-radius:8px">☑ working-product <span class="mut" style="float:right">9</span></div><div style="padding:10px;border:1px solid var(--line);border-radius:8px">☐ inbox-sweep <span class="mut" style="float:right">2</span></div><div style="padding:10px;border:1px solid var(--line);border-radius:8px">☐ (no programme) <span class="mut" style="float:right">9</span></div></div><div class="opts"><span class="ob go" style="text-align:center">Show 9 requests</span></div></div>`,700)};
+SC['p-cards'] = {t:'Phone · the chip on the programme card and the braid card (Board tab)', n:'The cards shrink to a header and one chip: three requests no longer fill a screen.', h:()=>Pf(U,'b',`<div style="padding:10px">${progCard(false)}${progCard2}<div class="sec">Needs you</div>${braidCard(false)}${otherBraids}</div>`,640)};
+SC['p-card-click'] = {t:'Phone · a chip tapped: the Requests tab opens, filtered', n:'The tab switches to Requests with the programme chip removable; the address is linkable.', h:()=>Pf(U2('?programme=working-product'),'r',panel({by:'owner',phone:1,f:{pg:'working-product'}}),760)};
+const order = ['d-owner','d-expanded','d-kind','d-urgency','d-none','d-filter-menu','d-filter-applied','d-cards','d-cards-braid','p-owner','p-expanded','p-kind','p-urgency','p-none','p-filters','p-filter-menu','p-cards','p-card-click'];
+const want = location.hash.slice(1), root = document.getElementById('root');
+const show = want && SC[want] ? [want] : order; if(want) document.body.classList.add('one');
+root.innerHTML = show.map(k=>`<h2>${SC[k].t} <code>#${k}</code></h2>${SC[k].n?`<p class="note">${SC[k].n}</p>`:''}<div id="s-${k}">${SC[k].h()}</div>`).join('') +
+ (want?'':`<h2>Legend</h2><ul class="legend"><li>Data is <code>braid board --demo</code> (<code>src/board/demo.ts</code>): requests of the sample and api projects. Added for the grouping and marked here only by their codes: <code>q-d010…q-d016</code> are new, <code>q-n001</code> (escalated, programme inbox-sweep), <code>q-n002, q-n003</code> (FYI). The build adds these to <code>demo.ts</code>.</li><li>Group order: pinned, then project (alphabetical), then programme before braids; groups sort their requests newest first.</li><li>Collapsed state is remembered like the panels' open state; the Group by choice is remembered in the browser and the address wins when it names one.</li></ul>`);
+if(want) document.title='H'+Math.ceil(document.querySelector('.frame').getBoundingClientRect().height);
+</script></body></html>

@@ -1,5 +1,6 @@
 // 0071/G: a read never closes a request. `braid requests` shows a request whose condition holds as still open and writes
 // nothing; only the running board's tick records its ending, with its one wake, also after a list, and never for a held braid.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
@@ -47,7 +48,7 @@ test("braid requests shows a request whose condition holds as open and writes no
 
 test("a held braid's request whose condition holds stays open after a list, and after the board skips it", async () => {
   const w = world();
-  const code = codeOf(Cmd.askCommand(w.root, ["0001", "Check the nightly run", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
+  const code = codeOf(Cmd.askCommand(w.root, ["--context", "Why.", "0001", "Check the nightly run", "--done-when", "time:2026-11-23T11:00:00Z", "--thread", ASKER]));
   const before = tip(w.root);
   assert.match(before, /^[0-9a-f]{40}$/);
   list(w.root);

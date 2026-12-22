@@ -1,0 +1,1 @@
+One external call was sent and refused before the manifest recorded failed calls: gemini-decisions, gemini-decision-2, pass smoke, seed 200, order 0 (the first context of that seeded order), HTTP 400 "Unknown parameter 'prompt' at 'questions.decision'" (0168/A's guessed request shape). No answer, no fee recorded. The harness now records failed calls in the manifest.

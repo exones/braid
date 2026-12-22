@@ -1,15 +1,15 @@
 // The board's reminders (0071/B, docs/board.md "Reminders"): at each refresh of a running board, after the wake, every open
 // wait (a request to another braid's coordinator) and every open request to the PM is looked at:
-//   - its addressee gets "Gentle hourly reminder: I'm still waiting for you" with the request, at most hourly and not before
-//     the addressee's estimate (`braid eta`), recorded as a `reminded` event by the board;
+//   - its addressee gets "Gentle reminder: I'm still waiting for you" with the request, after 1 h, 3 h more, then every 6 h
+//     (src/board/waits.ts), not before the addressee's estimate (`braid eta`), recorded as a `reminded` event by the board;
 //   - a wait past its estimate is escalated once per estimate: under a PM, the PM gets one message, recorded as a `reminded`
 //     event with the cause as its reason.
 // A held or paused braid, asking or waited on, is skipped. Nothing goes to the user. As the wake: send first, record after
 // (the event is the memory); a failed send records nothing and is tried at the next refresh.
-import { addEventAsync, handleOf, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
+import { addEventAsync, handleOf, isQueued, loadRecordAsync, type Request, type RequestEvent } from "../braids/requests.js";
 import { clock } from "./pause.js";
 import type { T3Runner } from "./t3.js";
-import { addresseeOf, braidOfId, escalated, missedEta, pmThreadOf, remindable, reminderDue, type Addressee } from "./waits.js";
+import { addresseeOf, braidOfId, escalated, missedEta, pmThreadOf, queueReminderDue, remindable, reminderDue, type Addressee } from "./waits.js";
 import { safeText, type Waker } from "./wake.js";
 
 /** "braid 0002 is merged into main", "PR #5 is merged", "answered". */
@@ -27,19 +27,30 @@ export function reminderMessage(r: Request, a: Exclude<Addressee, { to: "gone" }
   const to = a.to === "pm" && a.braid !== undefined ? ` to braid ${a.braid}, which has no coordinator yet` : "";
   const missed = missedEta(r, now);
   const ask = missed === null ? `Say when you expect it: braid eta ${handleOf(r)} 2h 'why' (a duration, or a time such as 16:30).` : `Your estimate ${clock(missed, now)} has passed; set a new one: braid eta ${handleOf(r)} 2h 'why'.`;
-  return `Gentle hourly reminder: I'm still waiting for you. ${handleOf(r)} from the ${asker} coordinator (item ${r.id})${to}: ${sentence(safeText(r.text))} Done when ${doneWords(r.doneWhen, now)}. ${ask}`;
+  return `Gentle reminder: I'm still waiting for you. ${handleOf(r)} from the ${asker} coordinator (item ${r.id})${to}: ${sentence(safeText(r.text))} Done when ${doneWords(r.doneWhen, now)}. ${ask}`;
 }
 
 /** The one message the PM gets when a wait of its braid passes its estimate. */
 export function escalationMessage(r: Request, missed: string, now: Date): string {
   const asker = braidOfId(r.id) ?? r.id;
-  return `From the board: ${asker} waits on braid ${r.to ?? ""} (${handleOf(r)}: ${safeText(r.text)}) past its estimate ${clock(missed, now)}. The ${r.to ?? ""} coordinator is reminded hourly. See braid requests ${handleOf(r)}.`;
+  return `From the board: ${asker} waits on braid ${r.to ?? ""} (${handleOf(r)}: ${safeText(r.text)}) past its estimate ${clock(missed, now)}. The ${r.to ?? ""} coordinator keeps getting reminders. See braid requests ${handleOf(r)}.`;
+}
+
+/** The one reminder the PM gets when a braid queued for its go is still queued at its until time (0145). */
+export function queueReminderMessage(r: Request, now: Date): string {
+  const braid = braidOfId(r.id) ?? r.id;
+  const until = isQueued(r) && r.queue.until !== null ? clock(r.queue.until, now) : "";
+  return `Gentle reminder: braid ${braid} is still queued for your go, past its until time ${until} (${handleOf(r)}: ${sentence(safeText(r.text))}) Give the go (braid launch, or braid queue ${braid} --lift --by pm), or tell its coordinator to queue it again with a new --until.`;
 }
 
 /** What one refresh sends for a request: the thread, the message and the event that records it; none when nothing is due. */
 export function remindersOf(r: Request, a: Addressee | null, pm: string | null, now: Date): { thread: string; message: string; event: RequestEvent }[] {
   if (a === null) {
     return [];
+  }
+  // A queued record: one reminder to its PM once the until time passed, never another.
+  if (isQueued(r)) {
+    return a.to === "pm" && queueReminderDue(r, now) ? [{ thread: a.thread, message: queueReminderMessage(r, now), event: { event: "reminded", at: now.toISOString(), by: "board", text: "sent to the PM", reason: "until passed" } }] : [];
   }
   const out: { thread: string; message: string; event: RequestEvent }[] = [];
   const at = now.toISOString();
@@ -67,6 +78,10 @@ export function reminder(t3: T3Runner): Waker {
       const pm = pmThreadOf(braidOfId(r.id) ?? "", plans);
       const live = pm !== null && good.t3.states?.has(pm) === true && good.t3.states.get(pm) !== "archived" ? pm : null;
       const addressee = addresseeOf(r, good.t3, plans);
+      // The limit clash (0080/E): an addressee whose last run failed on a usage limit counts as paused; only the resume reaches it.
+      if (addressee !== null && addressee.to !== "gone" && good.sig.failures?.get(addressee.thread)?.kind === "limit") {
+        continue;
+      }
       for (const s of remindersOf(r, addressee, live, at)) {
         const key = `${r.code} ${s.event.text ?? ""} ${s.event.reason ?? ""}`;
         if (!sent.has(key)) {
@@ -76,6 +91,9 @@ export function reminder(t3: T3Runner): Waker {
             continue;
           }
           const out = await t3(root, ["thread", "send", s.thread, s.message]);
+          if (out.queued === true) {
+            continue;
+          }
           if (out.error !== undefined || out.status !== 0) {
             const why = (out.stderr.trim().split("\n")[0] ?? "") || out.error?.message || "t3 failed";
             warn(`the reminder of ${r.code} (${r.id}) failed (${why}); retrying at each refresh`, `remind ${r.code}`);

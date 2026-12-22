@@ -1,0 +1,111 @@
+requests on origin/braid-requests (b4a223b1): 426, 2026-11-23 to 2026-12-16
+
+by kind
+  198	decision
+  94	review
+  72	action
+  40	plan
+  20	question
+  2	look
+
+by route and kind
+  101	coordinator->pm decision
+  96	pm->user decision
+  94	coordinator->pm review
+  39	coordinator->pm plan
+  37	coordinator->pm action
+  23	pm->user action
+  12	coordinator->pm question
+  12	coordinator->user action
+  5	coordinator->self question
+  2	coordinator->0074 question
+  1	coordinator->user decision
+  1	coordinator->pm look
+  1	pm->user look
+  1	pm->user plan
+  1	coordinator->user question
+
+by outcome
+  137	answered by user
+  105	answered by user after a forward
+  84	withdrawn
+  80	answered by pm
+  17	met
+  2	open
+  1	answered by pm after a forward
+
+coordinator->pm: outcome
+  105	answered by user after a forward
+  78	answered by pm
+  66	withdrawn
+  23	answered by user
+  10	met
+  1	answered by pm after a forward
+  1	open
+
+coordinator->pm: outcome by kind
+  48	decision: answered by user after a forward
+  45	review: answered by user after a forward
+  33	decision: answered by pm
+  29	action: withdrawn
+  27	plan: answered by pm
+  24	review: withdrawn
+  11	review: answered by pm
+  11	decision: withdrawn
+  10	review: met
+  9	plan: answered by user after a forward
+  8	decision: answered by user
+  6	question: answered by user
+  5	question: answered by pm
+  4	review: answered by user
+  4	action: answered by user
+  2	plan: withdrawn
+  2	action: answered by pm
+  1	decision: answered by pm after a forward
+  1	question: answered by user after a forward
+  1	look: answered by user after a forward
+  1	action: answered by user after a forward
+  1	action: open
+  1	plan: answered by user
+
+with options: 225; with a stop-case key field: 66; answered by the PM with a reason: 81; forwarded with a recommendation text: 116
+
+key field
+  17	scope
+  12	cleanup
+  10	data
+  10	quality
+  9	security
+  4	architecture
+  2	ui
+  2	outward
+
+PM answers with a reason, by kind
+  36	decision
+  27	plan
+  11	review
+  5	question
+  2	action
+
+mentions overlap, clash, conflict or sequencing: 22; as the title: 2
+title asks "worktrees ... can't remove" (housekeeping): 12
+title starts with "review PR" (merge handover): 94; "Approve the plan": 37; mockups: 40; "merge" in the title: 63
+
+lifecycle files: 232
+Decided: lines in braids/**/log-*.md at HEAD: 328
+log files with a Decided: line: 170
+  Decided: lines naming "security": 5
+  Decided: lines naming "dependency": 5
+  Decided: lines naming "architecture": 19
+  Decided: lines naming "data": 16
+  Decided: lines naming "process": 40
+  Decided: lines naming "outward": 1
+  Decided: lines naming "scope": 43
+  Decided: lines naming "quality": 8
+Decided: lines with "instead of": 107
+briefs with a non-empty related: 73
+briefs naming an ask:<key> label: 105
+^Decided: merged: 4
+^Decided:.*(next|start|launch): 54
+^Decided: .*D[0-9]+: 28
+lifecycle events by kind: {"started":215,"accepted":234}

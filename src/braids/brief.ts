@@ -1,7 +1,37 @@
 import { FormatError, parseFrontMatter, type FrontValue } from "./frontmatter.js";
 
-export const STATUSES = ["Outline", "To Do", "In Progress", "Done"] as const;
+/** The stored statuses, in the board's words (0162/A). Queued, Held and Needs You are not stored. */
+export const STATUSES = ["Backlog", "Planned", "Working", "Done", "Dropped"] as const;
 export type Status = (typeof STATUSES)[number];
+
+/** The words briefs used before 0162, still read: each maps to the word that replaced it. Writers never write them. */
+export const OLD_STATUSES: Readonly<Record<string, Status>> = { Outline: "Backlog", "To Do": "Planned", "In Progress": "Working" };
+
+/**
+ * Done or Dropped: nothing more happens to the item, and it isn't open (0162/A). The one rule for every reader that asks
+ * whether an item is over: clean, the fast-lane slots, wakes on a braid, holds, plan notes, `braid list --open`. A
+ * dependency is the exception: only Done releases it (`dependencyBlock`).
+ */
+export const finished = (status: Status): boolean => status === "Done" || status === "Dropped";
+
+/**
+ * Why an item's dependencies hold it, or null when every one is Done (0162/A, the coordinator's decision): a dropped
+ * dependency never releases its dependants silently, it holds them until it is dropped too or the dependency goes.
+ * `statusOf` gives each dependency's status as every reader sees it; an unknown one holds.
+ */
+export function dependencyBlock(deps: readonly string[], statusOf: (id: string) => Status | undefined): string | null {
+  const dropped = deps.filter((d) => statusOf(d) === "Dropped");
+  if (dropped.length > 0) {
+    return `depends on dropped ${dropped.join(", ")}: drop it too or change its dependencies`;
+  }
+  const open = deps.filter((d) => statusOf(d) !== "Done");
+  return open.length > 0 ? `blocked by ${open.join(", ")}` : null;
+}
+
+/** The status a stored word means, a new word or an old one; null for any other word. Case matters, as in the brief. */
+export function statusWord(word: string): Status | null {
+  return (STATUSES as readonly string[]).includes(word) ? (word as Status) : Object.hasOwn(OLD_STATUSES, word) ? (OLD_STATUSES[word] ?? null) : null;
+}
 
 export const DELIVERY_MODES = ["epic", "main"] as const;
 export type Delivery = (typeof DELIVERY_MODES)[number];
@@ -30,38 +60,59 @@ export interface Brief {
 
 /** `0002` for a braid, `0002/A` for a strand. */
 export const BRAID_ID = /^\d{4}$/;
-export const STRAND_ID = /^\d{4}\/[A-Z]$/;
+export const STRAND_ID = /^\d{4}\/[A-Z]{1,2}$/;
 
 const KEYS = new Set(["id", "title", "status", "labels", "dependencies", "related", "order", "delivery", "autonomy"]);
 
 /** A preset name: lowercase letters and digits joined by single hyphens, like a folder slug. */
 export const PRESET_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export function parseSections(body: string): Section[] {
-  const sections: Section[] = [];
-  let title: string | null = null;
-  let text: string[] = [];
-  let fence = false;
-  const flush = () => {
-    if (title !== null) {
-      sections.push({ title, text: text.join("\n").trim() });
+export interface SectionLine {
+  readonly text: string;
+  /** The `## ` heading the line is under; null before the first one. */
+  readonly section: string | null;
+  /** True for a heading line itself. */
+  readonly heading: boolean;
+  /** Inside a code fence (indented or not), its opening line included. */
+  readonly fenced: boolean;
+}
+
+/** Every line of a Markdown text with the section it is in; headings inside code fences don't count. */
+export function sectionLines(body: string): SectionLine[] {
+  let section: string | null = null;
+  // The marker of the open fence; it closes at a line of the same character, at least as long, with nothing after it.
+  let open: string | null = null;
+  return body.split(/\r?\n/).map((text) => {
+    // A backtick fence's info string holds no backtick: such a line is inline code, not a fence.
+    const [, marker, rest = ""] = /^[ \t]*(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(text) ?? [];
+    let fence = open !== null;
+    if (marker !== undefined) {
+      if (open === null) {
+        open = marker;
+        fence = true;
+      } else if (marker.startsWith(open) && rest.trim() === "") {
+        open = null;
+        fence = false;
+      }
     }
-  };
-  for (const line of body.split("\n")) {
-    if (/^(```|~~~)/.test(line)) {
-      fence = !fence;
-    }
-    const heading = fence ? null : /^## +(.+?)\s*$/.exec(line);
+    const heading = fence ? null : /^## +(.+?)\s*$/.exec(text);
     if (heading) {
-      flush();
-      title = heading[1] ?? "";
-      text = [];
+      section = heading[1] ?? "";
+    }
+    return { text, section, heading: heading !== null, fenced: fence };
+  });
+}
+
+export function parseSections(body: string): Section[] {
+  const sections: { title: string; lines: string[] }[] = [];
+  for (const line of sectionLines(body)) {
+    if (line.heading) {
+      sections.push({ title: line.section ?? "", lines: [] });
     } else {
-      text.push(line);
+      sections.at(-1)?.lines.push(line.text);
     }
   }
-  flush();
-  return sections;
+  return sections.map(({ title, lines }) => ({ title, text: lines.join("\n").trim() }));
 }
 
 /**
@@ -109,9 +160,10 @@ export function parseBrief(text: string, file: string, expectedId: string): Brie
     throw new FormatError(file, `${where("id")}id ${id} does not match its folder (expected ${expectedId})`);
   }
   const title = text1("title", true) ?? "";
-  const status = text1("status", true) ?? "";
-  if (!(STATUSES as readonly string[]).includes(status)) {
-    throw new FormatError(file, `${where("status")}status must be one of ${STATUSES.join(", ")}; got: ${status}`);
+  const stored = text1("status", true) ?? "";
+  const status = statusWord(stored);
+  if (status === null) {
+    throw new FormatError(file, `${where("status")}status must be one of ${STATUSES.join(", ")} (older briefs: ${Object.keys(OLD_STATUSES).join(", ")}); got: ${stored}`);
   }
   const labels = list("labels");
   const dependencies = list("dependencies");
@@ -170,7 +222,7 @@ export function parseBrief(text: string, file: string, expectedId: string): Brie
   return {
     id,
     title,
-    status: status as Status,
+    status,
     labels,
     dependencies,
     related,

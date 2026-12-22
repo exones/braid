@@ -1,0 +1,9 @@
+[view 0150] base exit 0 out=350e9f8a err=d41d8cd9
+[view 0150] . exit 0 out=350e9f8a err=d41d8cd9
+[list] base exit 0 out=c7bd6965 err=d41d8cd9
+[list] . exit 0 out=c7bd6965 err=d41d8cd9
+[requests] base exit 0 out=9a4d5f5a err=d41d8cd9
+[requests] . exit 0 out=9a4d5f5a err=d41d8cd9
+[status 0150] base exit 0 out=67ab5a31 err=d41d8cd9
+[status 0150] . exit 0 out=67ab5a31 err=d41d8cd9
+/usr/bin/bash: line 1: gh: command not found

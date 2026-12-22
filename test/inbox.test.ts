@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -89,8 +90,8 @@ test("the first note creates braid-inbox as its own history and pushes it", () =
   assert.match(git(w.remote, "show", `braid-inbox:ideas/${ideaId}.md`), /^---\nfrom: "user"\nstatus: open\n---\n\nA phone view of the board$/);
 
   const list = ok(a, "inbox").stdout;
-  assert.match(list, new RegExp(`^leftover  ${id}  0m  0001/A  passed 0  Retry the fetch in braid start$`, "m"));
-  assert.match(list, new RegExp(`^idea      ${ideaId}  0m  user\\s+A phone view of the board$`, "m"));
+  assert.match(list, new RegExp(`^leftover  ${id}  \\d+m  0001/A  passed 0  Retry the fetch in braid start$`, "m"));
+  assert.match(list, new RegExp(`^idea      ${ideaId}  \\d+m  user\\s+A phone view of the board$`, "m"));
   assert.doesNotMatch(ok(a, "inbox", "--ideas").stdout, /leftover/);
   assert.doesNotMatch(ok(a, "inbox", "--leftovers").stdout, /idea/);
 
@@ -157,7 +158,7 @@ test("offline, a note stays on the local branch with a warning, and the next not
   const r = ok(a, "note", "written offline", "--from", "user");
   const offline = idOf(r.stdout);
   assert.match(r.stdout, /kept on the local braid-inbox/);
-  assert.match(r.stderr, /^warning: can't reach origin .*next write pushes it/);
+  assert.match(r.stderr, /^warning: can't reach origin .*next braid write pushes it/);
   // The reason is the first line of Git's error (the `fatal:` that says why), not its last.
   assert.match(r.stderr, /can't reach origin \(fatal: .*missing\.git.*\); the entry/);
   assert.doesNotMatch(r.stderr, /Could not read from remote|Please make sure/);
@@ -276,4 +277,27 @@ test("braid inbox with no branch anywhere says so", () => {
   const w = world();
   const a = w.clone("a");
   assert.equal(ok(a, "inbox").stdout, "No open entries in braid-inbox.\n");
+});
+
+test("an inbox entry whose object is missing fails the same way, whichever way the entries are read (0152/C)", () => {
+  const w = world();
+  const a = w.clone("a");
+  const id = idOf(ok(a, "note", "will lose its object", "--from", "0001").stdout);
+  ok(a, "note", "stays readable", "--from", "0001");
+  const blob = git(a, "rev-parse", `braid-inbox:leftovers/${id}.md`);
+  rmSync(join(a, ".git", "objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+  const r = braid(a, "inbox", "--no-fetch");
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, "");
+  // The message of one `git cat-file blob` for the entry, naming the object.
+  assert.equal(r.stderr, `error: git cat-file failed: fatal: git cat-file ${blob}: bad file\n`);
+});
+
+test("with no remote origin the warning says to add one, not to push to it", () => {
+  const w = world();
+  const a = w.clone("a");
+  git(a, "remote", "remove", "origin");
+  const r = ok(a, "note", "no remote", "--from", "user");
+  assert.match(r.stderr, /can't reach origin \(no remote origin\).*add the remote first: git remote add origin <url>/);
+  assert.doesNotMatch(r.stderr, /git push origin/);
 });

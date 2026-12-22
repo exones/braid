@@ -5,7 +5,7 @@ import { now } from "../braids/logs.js";
 import { age } from "../braids/requests.js";
 import { readInbox, writeInbox, INBOX_BRANCH, REMOTE, type FetchResult } from "../inbox/branch.js";
 import { entryPath, ENTRY_ID, formatEntry, KINDS, newEntryId, type Entry, type EntryKind } from "../inbox/entries.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 import { find, parse } from "./edit.js";
 import { input } from "./logs.js";
 import { SWEEP_VERBS, sweepCommand } from "./sweep.js";
@@ -19,7 +19,7 @@ export interface Said {
 }
 
 /** `0012/A`, `review 0012/A`, `PR #12` or `user`. */
-const SOURCE = /^(?:(?:review )?\d{4}(?:\/[A-Z])?|PR #\d+|user)$/;
+const SOURCE = /^(?:(?:review )?\d{4}(?:\/[A-Z]{1,2})?|PR #\d+|user)$/;
 
 export function noteCommand(root: string, cwd: string, args: readonly string[]): Said {
   const { positionals, values } = parse("braid note", args, {
@@ -122,7 +122,7 @@ export function inboxCommand(root: string, args: readonly string[]): Said {
 
 /** The item folder an entry's `from` names, when it exists in the working tree or on a braid branch. */
 function itemFolder(root: string, from: string | null): string | null {
-  const id = /^(?:review )?(\d{4}(?:\/[A-Z])?)$/.exec(from ?? "")?.[1];
+  const id = /^(?:review )?(\d{4}(?:\/[A-Z]{1,2})?)$/.exec(from ?? "")?.[1];
   if (id === undefined) {
     return null;
   }

@@ -8,7 +8,10 @@ export const SEND_TIMEOUT_MS = 10_000;
 /** Sends a push; rejects with a reason that names neither the topic nor the token. */
 export type Sender = (config: NotifyConfig, push: Omit<Push, "key" | "item" | "kind">, token: string | null) => Promise<void>;
 
-/** The JSON body ntfy publishes from (https://docs.ntfy.sh/publish/#publish-as-json). */
+/**
+ * The JSON body ntfy publishes from (https://docs.ntfy.sh/publish/#publish-as-json). No `click`: a tap opens the push in
+ * ntfy. A push with a thread has one view action, Thread; no push has the board's address.
+ */
 export function ntfyBody(config: NotifyConfig, push: Omit<Push, "key" | "item" | "kind">): Record<string, unknown> {
   return {
     topic: config.topic,
@@ -16,7 +19,7 @@ export function ntfyBody(config: NotifyConfig, push: Omit<Push, "key" | "item" |
     message: push.body,
     tags: [...push.tags],
     priority: push.priority === "high" ? 4 : push.priority === "low" ? 2 : 3,
-    ...(push.click === null ? {} : { click: push.click }),
+    ...(push.thread === null ? {} : { actions: [{ action: "view", label: "Thread", url: push.thread }] }),
     ...(push.sequence === null ? {} : { sequence_id: push.sequence }),
   };
 }

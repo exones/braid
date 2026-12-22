@@ -1,11 +1,15 @@
 // 0071/C: a coordinator or PM that is idle with nothing asked gets one nudge from the board when its stall has held ten minutes,
 // and the card shows the stall only if it still holds ten minutes after; a stall that ends and comes back is nudged again; a held
 // or paused braid or programme is never nudged; two boards on one record send each wake, reminder and nudge once.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { load, world } from "./support/done-fixtures.ts";
+import { tagGo, tagHold } from "./support/tagged-holds.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const Rec: any = await load("../../dist/braids/requests.js");
@@ -16,7 +20,10 @@ const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
 const programme: any = await load("../../dist/board/programme.js");
 const demo: any = await load("../../dist/board/demo.js");
+const { snapshotOf }: any = await load("../../dist/board/t3.js");
 const { planOf }: any = await load("../../dist/board/plans.js");
+const { withHolds }: any = await load("../../dist/braids/holds.js");
+const { loadPauses }: any = await load("../../dist/braids/pauses.js");
 
 const CO7 = "c0007777-aaaa-4bbb-8ccc-333333333333";
 const PM = "pm000000-aaaa-4bbb-8ccc-333333333333";
@@ -162,7 +169,7 @@ test("a held or paused braid is never nudged, and a held programme's braid is he
   const s = sender();
   const pause = new Map([["0007", { braid: "0007", reason: "hold", by: "user", at: at(0).toISOString(), provider: null, resumeAt: null }]]);
   const heldPlans = plans("held");
-  for (const extra of [{ pauses: pause }, { plans: heldPlans, pauses: programme.heldPauses(heldPlans, new Map(), at(0)) }]) {
+  for (const extra of [{ pauses: pause }, { plans: heldPlans, pauses: withHolds(heldPlans, new Map(), at(0)) }]) {
     for (const m of [0, 10, 30]) {
       const r = refresh(w.root, at(m), braided, T3({ pm: "idle" }), extra);
       await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(m), warn);
@@ -172,9 +179,27 @@ test("a held or paused braid is never nudged, and a held programme's braid is he
   assert.equal(s.sent.length, 0);
 });
 
+test("the board nudges no Done braid: Done from the record, and from a merged PR", async () => {
+  const later = new Date(T0.getTime() - 60_000).toISOString();
+  const done = new Map([["0007", { id: "0007", events: [{ kind: "done", at: later, pr: 7, merge: null, thread: null }] }]]);
+  const gh = { status: { state: "ok" }, prs: new Map([["0007", { number: 7, url: "u/7", state: "merged", checks: "none", mergedAt: later }]]) };
+  for (const [from, b, github, extra] of [["the record", braided, GH, { lifecycle: done }], ["the record, no strands", lone, GH, { lifecycle: done }], ["a merged PR", lone, gh, {}]] as const) {
+    const w = world();
+    const s = sender();
+    for (const m of [0, 10, 30]) {
+      const sig = { ...signals.readSignals(w.root, github, at(m)), ...extra };
+      const card = model.toCard(b, github, T3(), sig);
+      sig.commit(card.alarms);
+      await nudger(s.t3)({ root: w.root, good: { sig } }, at(m), warn);
+      assert.equal(card.lane, "Done", from);
+    }
+    assert.equal(s.sent.length, 0, from);
+  }
+});
+
 // ---- The PM
 
-const card = (id: string, extra: object = {}): any => ({ id, title: `B ${id}`, lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, strands: [], ...extra });
+const card = (id: string, extra: object = {}): any => ({ id, title: `B ${id}`, lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [], ...extra });
 function pmRefresh(root: string, now: Date, pm: string | null, state = "running") {
   const read = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, `state: ${state}`, "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"));
   const sig = signals.readSignals(root, GH, now);
@@ -199,14 +224,20 @@ test("a programme stall nudges the PM once, then shows the stall after the nudge
   assert.deepEqual(s.sent, [{ thread: PM, text: "Nudge from the board: the PM of p looks idle: no braid running, no open request, no hold. Go on with the next step, or open a request or wait and end your turn." }]);
   assert.equal((await run(15)).section, "working");
   const late = await run(20);
-  assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is running"]);
+  assert.deepEqual([late.section, late.need.kind, late.need.text], ["needs", "stalled", "Stalled after a nudge: the PM stopped and none of its braids is working now"]);
   assert.equal(s.sent.length, 1, "once; and the PM is the one stalled, nobody else to tell");
   assert.equal((await run(21, "running")).section, "working");
-  assert.deepEqual(Object.keys(brokeOf(w.root)), [], "the stall ended");
+  assert.deepEqual(Object.keys(brokeOf(w.root)).filter((k) => !/ (nudged|state|quiet)$/.test(k)), [], "the stall ended; the nudge is remembered");
   // A thread that is gone can't be nudged.
-  await run(30, null);
-  const gone = await run(40, null);
-  assert.equal(gone.need.text, "Stalled: the PM stopped and none of its braids is running");
+  const other = world();
+  const lost = async (m: number) => {
+    const r = pmRefresh(other.root, at(m), null);
+    await step({ root: other.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  await lost(30);
+  const gone = await lost(40);
+  assert.equal(gone.need.text, "Stalled: the PM stopped and none of its braids is working now");
   assert.equal(s.sent.length, 1);
 });
 
@@ -303,4 +334,217 @@ test("0074/F: a strandless braid with a running coordinator never reads stalled;
     assert.equal(`${key} stalled` in clocks, held, `${b === lone ? "strandless" : "with strands"}, coordinator ${co}`);
     assert.equal(card.running, false, "the coordinator is not an agent of the card");
   }
+});
+
+test("the limit clash (0080/E): a coordinator whose last run failed on a usage limit counts as paused and isn't nudged", async () => {
+  const w = world();
+  const s = sender();
+  const step = nudger(s.t3);
+  const failures = new Map([[CO7, { kind: "limit", short: "Usage limit", full: "You've hit your usage limit" }]]);
+  refresh(w.root, at(0), lone, T3());
+  const r = refresh(w.root, at(10), lone, T3());
+  await step({ root: w.root, good: { sig: { ...r.sig, failures } } }, at(10), warn);
+  assert.equal(s.sent.length, 0, "only the resume reaches it");
+  await step({ root: w.root, good: { sig: r.sig } }, at(10), warn);
+  assert.equal(s.sent.length, 1, "without the limit failure it is nudged as before");
+});
+
+test("0086/C: a programme's hold, recorded or still only in its plan, stops the wake and the reminder of its braid like any hold", async () => {
+  const held = (state: string, hold = ""): any[] => [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, `state: ${state}`, ...(hold === "" ? [] : [`hold: ${hold}`]), "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"))];
+  const recorded = (root: string): Map<string, unknown> => new Map(loadPauses(root).pauses.map((p: any) => [p.braid, p]));
+  const remindT3 = { status: { state: "ok" }, threads: new Map(), coordinators: new Map(), idleCoordinators: new Map([["0002", { id: CO7 }]]), states: new Map([[CO7, "idle"]]) };
+  for (const how of ["plan", "record"]) {
+    const w = world();
+    const code = open(w.root, "0001/B", "first?");
+    open(w.root, "0001/C", "waits?", { to: "0002", doneWhen: "braid:0002" });
+    const plansOf = how === "plan" ? held("held", "2026-11-23T09:00:00Z wait for the account") : held("running");
+    if (how === "record") {
+      tagHold(w.root, "p", ["0001"], { words: "wait for the account", who: "user", waitsFor: "the account", thread: PM, at: at(0) });
+    }
+    const pauses = withHolds(plansOf, recorded(w.root), at(6));
+    assert.equal(pauses.get("0001")?.reason, "hold", how);
+    const s = sender();
+    await waker(s.t3)({ root: w.root, good: wakeGood({ plans: plansOf, pauses }) }, at(6), warn);
+    assert.equal(stateOf(w.root, code), "open", `${how}: not woken while held`);
+    await reminder(s.t3)({ root: w.root, good: { sig: { pauses, plans: plansOf }, t3: remindT3 } }, at(60), warn);
+    assert.equal(s.sent.length, 0, `${how}: neither a wake nor a reminder`);
+    // Without the hold both go.
+    const free = how === "record" ? new Map() : recorded(w.root);
+    if (how === "record") {
+      assert.equal(tagGo(w.root, "p").length, 1);
+    }
+    await waker(s.t3)({ root: w.root, good: wakeGood({ plans: held("running"), pauses: free }) }, at(6), warn);
+    assert.equal(stateOf(w.root, code), "met", `${how}: woken after the go`);
+  }
+});
+
+test("0086/C: a braid held by a programme's record is never nudged", async () => {
+  const w = world();
+  const s = sender();
+  tagHold(w.root, "p", ["0007"], { words: "freeze", who: "pm", waitsFor: null, thread: PM, at: at(0) });
+  for (const m of [0, 10, 30]) {
+    const sig0 = signals.readSignals(w.root, GH, at(m));
+    const r = refresh(w.root, at(m), braided, T3({ pm: "idle" }), { plans: plans(), pauses: withHolds(plans(), sig0.pauses ?? new Map(), at(m)) });
+    await nudger(s.t3)({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    assert.notEqual(r.card.need?.kind, "stalled");
+  }
+  assert.equal(s.sent.length, 0);
+});
+test("0086/C: a held programme with no open braid leaves its pm/<slug> request open, unwoken", async () => {
+  const w = world();
+  const code = open(w.root, "pm/p", "Which scope?", { kind: "decision" });
+  const s = sender();
+  const noBraid = [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: held", "hold: 2026-11-23T09:00:00Z not before the account", "rows:", "  - P1 | - | Later | planned", "---", ""].join("\n"))];
+  await waker(s.t3)({ root: w.root, good: wakeGood({ plans: noBraid }) }, at(6), warn);
+  assert.equal(s.sent.length, 0);
+  assert.equal(stateOf(w.root, code), "open");
+});
+
+// 0108: through the notice gate (src/board/notices.ts): sent at the flush, written to the clock file at the next refresh; a failed
+// send reaches the sender (warned, nothing written) and is sent again, once.
+test("through the gate: the nudge is sent at the flush and recorded at the next refresh, once; a failed send is retried", async () => {
+  const { noticeGate }: any = await load("../../dist/board/notices.js");
+  const w = world();
+  const sent: string[] = [];
+  let fail = 1;
+  const gate = noticeGate(
+    (_root: string, args: readonly string[], input?: string) => {
+      if (fail > 0) {
+        fail--;
+        return Promise.resolve({ status: 1, stdout: "", stderr: "t3 is not running" });
+      }
+      sent.push(`${args[2]}: ${input}`);
+      return Promise.resolve({ status: 0, stdout: "", stderr: "" });
+    },
+    { flushAfterMs: 0 },
+  );
+  const step = nudger(gate.run);
+  const t3 = T3();
+  const run = async (m: number) => {
+    const r = refresh(w.root, at(m), lone, t3);
+    await step({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    await gate.flush(at(m));
+  };
+  await run(0);
+  await run(10);
+  assert.equal(sent.length, 0, "the first combined send failed");
+  await run(11);
+  assert.equal(brokeOf(w.root)["0007 stalled nudged"], undefined, "told of the failure: nothing written");
+  await run(12);
+  assert.deepEqual(sent, [`${CO7}: ${NUDGE}`]);
+  await run(13);
+  assert.equal(brokeOf(w.root)["0007 stalled nudged"], at(13).toISOString(), "written after the message went");
+  await run(14);
+  assert.equal(sent.length, 1);
+});
+
+// ---- 0172: waits, clones and the back-off
+
+/** One refresh of a one-braid programme at `now`: the card of 0001, the PM's state, open waits and the plan's line. */
+function pmLook(root: string, now: Date, opts: { pm?: string; card?: object; waits?: unknown[] } = {}) {
+  const read = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, "state: running", "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"));
+  const sig = { ...signals.readSignals(root, GH, now), ...(opts.waits === undefined ? {} : { waits: opts.waits }) };
+  const t3 = { status: { state: "ok" }, threads: new Map(), states: new Map([[PM, opts.pm ?? "idle"]]), links: new Map() };
+  const alarms: unknown[] = [];
+  const [p] = programme.toProgrammes("agento", [read], [card("0001", opts.card)], t3, sig, GH, alarms);
+  sig.commit(alarms);
+  return { sig, p };
+}
+
+function pmRunner(w: { root: string }) {
+  const s = sender();
+  const step = nudger(s.t3);
+  const run = async (m: number, opts: Parameters<typeof pmLook>[2] = {}) => {
+    const r = pmLook(w.root, at(m), opts);
+    await step({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+    return r.p;
+  };
+  return { s, run };
+}
+
+const wait = (until: string | null, to = "self"): unknown => ({ id: "0001", at: at(0).toISOString(), to, state: "open", thread: null, ...(until === null ? {} : { doneWhen: `time:${until}` }) });
+
+test("an open wait of one of its braids keeps a programme from being nudged, until a queued record's until passes", async () => {
+  const w = world();
+  const { s, run } = pmRunner(w);
+  const timed = [wait(at(120).toISOString())];
+  for (const m of [0, 10, 30]) {
+    assert.equal((await run(m, { waits: timed })).section, "working");
+  }
+  const queued = [{ ...(wait(null) as object), queue: { for: "pm", until: at(60).toISOString() } }];
+  await run(40, { waits: queued });
+  await run(55, { waits: queued });
+  assert.equal(s.sent.length, 0);
+  await run(61, { waits: queued });
+  await run(71, { waits: queued });
+  assert.equal(s.sent.length, 1, "past its until the wait is no reason any more");
+});
+
+test("after a nudge a PM turn alone doesn't re-arm it; a braid that starts and stops does", async () => {
+  const w = world();
+  const { s, run } = pmRunner(w);
+  await run(0);
+  await run(10);
+  assert.equal(s.sent.length, 1);
+  await run(12, { pm: "running" });
+  await run(13);
+  await run(30);
+  assert.equal((await run(45)).need, null, "no stall again either: nothing changed");
+  assert.equal(s.sent.length, 1);
+  await run(46, { card: { running: true } });
+  await run(50);
+  await run(59);
+  assert.equal(s.sent.length, 1, "ten minutes anew");
+  await run(60);
+  assert.equal(s.sent.length, 2);
+});
+
+test("a PM turn after a nudge brings no new stall and no new push, before or after the stall showed", async () => {
+  for (const turns of [[12, 25], [22, 35]]) {
+    const { run } = pmRunner(world());
+    await run(0);
+    await run(10);
+    const shown: string[] = [];
+    for (let m = 11; m <= 60; m++) {
+      const p = await run(m, turns.includes(m) ? { pm: "running" } : {});
+      if (p.need?.kind === "stalled") {
+        shown.push(p.need.since as string);
+      }
+    }
+    assert.deepEqual([...new Set(shown)], turns[0] === 12 ? [] : [at(0).toISOString()], `turns at ${turns.join(", ")}`);
+  }
+});
+
+test("a PM whose nudged turn failed is nudged again", async () => {
+  const { s, run } = pmRunner(world());
+  await run(0);
+  await run(10);
+  await run(12, { pm: "running" });
+  await run(13, { pm: "failed" });
+  await run(23, { pm: "failed" });
+  assert.equal(s.sent.length, 2);
+});
+
+test("a running worker and coordinator of a checkout whose folder is named unlike the repository are seen", async (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), "braid-clone-"));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const dir = join(tmp, "everix4");
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "https://github.com/acme/everix.git"]);
+  const named = [
+    { threadId: "co", title: "🧠 everix 0071 coordinator: One", status: "running" },
+    { threadId: "wo", title: "🔨 everix 0072 worker: Two", status: "running" },
+  ];
+  const t3 = await snapshotOf({
+    root: dir,
+    named,
+    agents: join(dir, "agents"),
+    reviews: [],
+    now: T0,
+    show: () => Promise.resolve({ status: "running", worktreePath: "/elsewhere/everix/0072", branch: null, link: null, pending: 0, provider: null }),
+    ask: () => [],
+    seen: () => {},
+  });
+  assert.equal(t3.coordinators.has("0071"), true);
+  assert.equal(t3.threads.get("0072")?.[0]?.id, "wo");
 });

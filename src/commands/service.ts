@@ -1,4 +1,4 @@
-// `braid board service install | remove | restart | status` (0067/B, D95): the board as a Task Scheduler task of the
+// `braid board service install | remove | stop | start | restart | status` (0067/B, D95; stop and start 0078/R): the board as a Task Scheduler task of the
 // logged-in user on Windows. The task runs `conhost.exe --headless cmd.exe /d /c braid board --service ...`: no window,
 // `braid` found on PATH at each start (so a reinstall's new code is what starts), and stopping the task ends the board,
 // whose `--service` mode stops when its headless console goes away. Nothing is kept beyond the task itself, the address
@@ -9,13 +9,13 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ACTING_STALE_MS, actingLines } from "../board/acting.js";
-import { liveAddresses, PROBE_MS, type Live } from "../board/address.js";
+import { liveAddresses, ownerOnlyAcl, PROBE_MS, type Live, type OwnerOnly } from "../board/address.js";
 import { mainCheckout } from "../board/t3.js";
 import { findRoot } from "../braids/store.js";
 import { braidHome } from "../notify/config.js";
 import { system32 } from "../system32.js";
 import { readVersion } from "../version.js";
-import { UsageError } from "./braids.js";
+import { UsageError } from "./usage-error.js";
 
 export const TASK_NAME = "braid board";
 export const DEFAULT_PORT = 8765;
@@ -287,8 +287,29 @@ async function stopTask(ctx: Ctx, port: number): Promise<boolean> {
 
 const SLOW = `no answer within ${PROBE_MS / 1000} s`;
 
+/**
+ * Disables the task, then ends its run: ending alone isn't enough to keep a board stopped, since the task's repetition
+ * would start it again within 5 minutes, in the middle of an update. Only the braid board task is touched.
+ */
+async function disableTask(ctx: Ctx, port: number): Promise<Out> {
+  const r = ctx.run(["/change", "/tn", TASK_NAME, "/disable"]);
+  if (r.status !== 0) {
+    return { code: 1, stdout: "", stderr: `braid board service: schtasks couldn't disable the task: ${(r.stderr || r.stdout).trim()}\n` };
+  }
+  if (!(await stopTask(ctx, port))) {
+    return { code: 1, stdout: "", stderr: `braid board service: the task is disabled and its run ended, but port ${port} is still held (a board started by hand?); stop that board yourself\n` };
+  }
+  return { code: 0, stdout: `braid board service: stopped the board on port ${port}; braid board service start starts it again\n`, stderr: "" };
+}
+
+/** Enables the task (a stop disabled it): the failure to print, or null. */
+function enableTask(ctx: Ctx): Out | null {
+  const r = ctx.run(["/change", "/tn", TASK_NAME, "/enable"]);
+  return r.status === 0 ? null : { code: 1, stdout: "", stderr: `braid board service: schtasks couldn't enable the task: ${(r.stderr || r.stdout).trim()}\n` };
+}
+
 /** Runs the task and waits for its board to answer or its port to be busy: the line to print, and whether it is up. */
-async function startTask(ctx: Ctx, port: number, done: string): Promise<Out> {
+async function startTask(ctx: Ctx, port: number, done: string, address = ""): Promise<Out> {
   const r = ctx.run(["/run", "/tn", TASK_NAME]);
   if (r.status !== 0) {
     return { code: 1, stdout: "", stderr: `braid board service: schtasks couldn't run the task: ${(r.stderr || r.stdout).trim()}\n` };
@@ -299,7 +320,8 @@ async function startTask(ctx: Ctx, port: number, done: string): Promise<Out> {
     return { code: 1, stdout: "", stderr: `braid board service: the task started, but no board answers on port ${port} yet; see ${logFile(port, ctx.home)} and braid board service status\n` };
   }
   const v = found.state === "busy" ? ` (busy: ${SLOW})` : found.version === null ? "" : ` (braid ${found.version})`;
-  return { code: 0, stdout: `braid board service: ${done} on port ${port}${v}; braid board --url prints its address\n`, stderr: "" };
+  const url = address === "" ? "; braid board --url prints its address" : `${address}; braid board --url prints it with its token`;
+  return { code: 0, stdout: `braid board service: ${done} on port ${port}${v}${url}\n`, stderr: "" };
 }
 
 function portFlag(args: readonly string[]): { port: number; rest: string[] } {
@@ -314,16 +336,16 @@ function portFlag(args: readonly string[]): { port: number; rest: string[] } {
   return { port: Number(v), rest: [...args.slice(0, at), ...args.slice(at + 2)] };
 }
 
-const USAGE = "braid board service install [--port <n>] [--host <address>] | remove | restart [--if-installed] | status";
+const USAGE = "braid board service install [--port <n>] [--host <address>] | remove | stop [--if-installed] | start [--if-installed] | restart [--if-installed] | status";
 
 /** `braid board service <sub> ...`. */
 export async function serviceCommand(args: readonly string[], deps: ServiceDeps = {}): Promise<Out> {
   const [sub, ...rest] = args;
   const platform = deps.platform ?? process.platform;
-  if (sub === "restart" && rest.includes("--if-installed") && platform !== "win32") {
+  if (["stop", "start", "restart"].includes(sub ?? "") && rest.includes("--if-installed") && platform !== "win32") {
     return { code: 0, stdout: "", stderr: "" };
   }
-  if (sub === undefined || !["install", "remove", "restart", "status"].includes(sub)) {
+  if (sub === undefined || !["install", "remove", "stop", "start", "restart", "status"].includes(sub)) {
     throw new UsageError(`usage: ${USAGE}`);
   }
   if (platform !== "win32") {
@@ -397,7 +419,27 @@ export async function serviceCommand(args: readonly string[], deps: ServiceDeps 
     return { code: 0, stdout: `braid board service: stopped the board on port ${task.port} and removed the ${TASK_NAME} task\n`, stderr: "" };
   }
 
+  if (sub === "stop") {
+    return disableTask(ctx, task.port);
+  }
+
+  if (sub === "start") {
+    const failed = enableTask(ctx);
+    if (failed !== null) {
+      return failed;
+    }
+    // A running task holds its own port; anything else there would answer in its place.
+    if (!taskRunning(taskState(ctx.run)) && !(await ctx.portFree(task.port))) {
+      return { code: 1, stdout: "", stderr: `braid board service: port ${task.port} is held by another process (a board started by hand?); stop it, then braid board service start\n` };
+    }
+    return startTask(ctx, task.port, "started the board", ` at http://127.0.0.1:${task.port}/`);
+  }
+
   if (sub === "restart") {
+    const failed = enableTask(ctx);
+    if (failed !== null) {
+      return failed;
+    }
     const free = await stopTask(ctx, task.port);
     if (!free) {
       return { code: 1, stdout: "", stderr: `braid board service: port ${task.port} is still held after the task stopped (a board started by hand?); stop it, then braid board service restart\n` };
@@ -422,10 +464,19 @@ export async function serviceCommand(args: readonly string[], deps: ServiceDeps 
   return { code: address === undefined ? 1 : 0, stdout: `${lines.join("\n")}\n`, stderr: "" };
 }
 
-/** The board's output also goes to its log (`--service`): replaced at each start, owner-only, with `#token=` redacted. */
-export function serviceLog(port: number, version: string, home: string = braidHome(), now: Date = new Date()): () => void {
+/**
+ * The board's output also goes to its log (`--service`): replaced at each start, owner-only (mode 0600; on Windows its own
+ * ACL, as the address file's), with `#token=` redacted. A log that can't be protected is still written, and says so.
+ */
+export function serviceLog(port: number, version: string, home: string = braidHome(), now: Date = new Date(), ownerOnly: OwnerOnly | null = process.platform === "win32" ? ownerOnlyAcl : null): () => void {
   mkdirSync(home, { recursive: true });
   const fd = openSync(logFile(port, home), "w", 0o600);
+  let open = "";
+  try {
+    ownerOnly?.(logFile(port, home));
+  } catch (error) {
+    open = `braid board: this log isn't owner-only: ${error instanceof Error ? error.message : String(error)}\n`;
+  }
   const put = (text: string): void => {
     try {
       writeSync(fd, text.replace(/#token=[0-9A-Za-z]+/g, "#token=(hidden)"));
@@ -434,6 +485,9 @@ export function serviceLog(port: number, version: string, home: string = braidHo
     }
   };
   put(`braid board ${version} started ${now.toISOString()} (pid ${process.pid})\n`);
+  if (open !== "") {
+    put(open);
+  }
   const tee = (stream: NodeJS.WriteStream): (() => void) => {
     const original = stream.write;
     const write = original.bind(stream);
@@ -457,8 +511,11 @@ export function serviceLog(port: number, version: string, home: string = braidHo
   };
 }
 
-/** Calls `stop` once when `input` ends or breaks: under the task, its headless console going away when the task is stopped. */
-export function stopWithConsole(stop: () => void, input: NodeJS.ReadableStream = process.stdin): void {
+/**
+ * Calls `stop` once when `input` ends or breaks: under the task, its headless console going away when the task is stopped.
+ * Returns the undo: the listeners off and `input` paused, so it no longer keeps the process alive.
+ */
+export function stopWithConsole(stop: () => void, input: NodeJS.ReadableStream = process.stdin): () => void {
   let done = false;
   const once = (): void => {
     if (!done) {
@@ -470,4 +527,10 @@ export function stopWithConsole(stop: () => void, input: NodeJS.ReadableStream =
   input.on("close", once);
   input.on("error", once);
   input.resume();
+  return () => {
+    input.off("end", once);
+    input.off("close", once);
+    input.off("error", once);
+    input.pause();
+  };
 }

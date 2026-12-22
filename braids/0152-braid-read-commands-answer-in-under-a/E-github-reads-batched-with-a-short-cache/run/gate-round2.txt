@@ -1,0 +1,199 @@
+
+> @exones/braid@0.2.0 verify
+> pwsh -NoProfile -File ./scripts/Verify.ps1 -Tests test/github.test.ts,test/github-cache.test.ts,test/process-budget.test.ts,test/board-cheaper-reads.test.ts,test/done.test.ts,test/coordinate.test.ts,test/requests.test.ts
+
+Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
+node v26.13.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node.exe)
+npm 11.20.0 (C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0\node_modules\npm\bin\npm-cli.js)
+verify: quick
+docs-gate: tracked Markdown links and tracked text
+Using Node.js on PATH: C:\Users\exon\AppData\Local\Volta\tools\image\node\26.13.0
+docs-gate: passed suppressed=0 exclusions=0 frozen=1 text=2250
+
+> @exones/braid@0.2.0 typecheck
+> tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit
+
+
+> @exones/braid@0.2.0 build
+> tsc -p tsconfig.build.json && vite build --config web/vite.config.ts
+
+vite v8.3.8 building client environment for production...
+transforming...
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/reviews.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/pauses.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/reviews.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/pauses.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/requests.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:worker_threads" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/state.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/words.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/repo.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:child_process" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/gitio.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/processtrace.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:child_process" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/github.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/gitbranch.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:child_process" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/ghcache.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/ghcache.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/numbers.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/numbers.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/board/t3.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/inbox/entries.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktrees.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktrees.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktrees.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/store.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/store.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktree-folders.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktree.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs/promises" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/braids/worktree.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:os" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:crypto" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/notify/config.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:fs" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/projects/list.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+[plugin rolldown:vite-resolve] Module "node:path" has been externalized for browser compatibility, imported by "C:/worktrees/agento/t3-1529f5f0-50a0573a5c5f5935/src/projects/list.ts". See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.
+✓ 344 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                   0.60 kB │ gzip:   0.33 kB
+dist/web/assets/index-BuPBlHdI.css   45.72 kB │ gzip:   9.76 kB
+dist/web/assets/index-DK_HhPt7.js   654.56 kB │ gzip: 192.37 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 263ms
+test: 7 named file(s)
+✔ the Done dates of several items, one with a renamed folder, come from one batched git read and equal doneDate (6052.8835ms)
+✔ the braids from branches are read through one git cat-file --batch process and come out as the briefs say (5577.1108ms)
+✔ the synchronous reader behind list --open, view --links and check runs no merge-base and one cat-file --batch per kind of branch (7012.4533ms)
+✔ every running thread is shown on every read, also with an unchanged updatedAt (20.4836ms)
+✔ a static file is served while a slow read of the board's git sources runs (3698.2308ms)
+✔ a hung git cat-file --batch ends the read with an error after the timeout and the process is killed (3030.3786ms)
+✔ opening a branch-sourced item's detail runs no synchronous git: its report and logs come from the batch (4654.7113ms)
+✔ catBatchSync: a missing object is null, the others still read (1546.7676ms)
+✔ catBatchSync: a git that fails (not a repository) gives nulls for every spec (448.2292ms)
+✔ catBatchSync: a hung process is killed at the timeout and gives nulls (3020.202ms)
+✔ status shows stored status, lane, branches, PR, ci checks and thread per strand (2508.2544ms)
+✔ status reports failing checks and says when GitHub or T3 cannot be read (5610.0616ms)
+✔ next picks the first To Do strand in run order whose dependencies are Done (4487.3386ms)
+✔ next skips a strand with an open PR, a pushed branch or an Outline, and says why none is ready (4263.7612ms)
+✔ next names a running agent, and says when everything is done (5139.3148ms)
+✔ status and next take one braid number (2372.8434ms)
+✔ a remote-only branch shows +pushed, and a check missing from the rollup is pending (5185.7127ms)
+✔ next treats another braid as a dependency until its lane is Done, and notes unreadable sources (5378.2261ms)
+✔ next treats a stored-Done strand with an open PR as not ready and not all done (4250.9693ms)
+✔ status prints an ask label after the lane without changing the lane (2329.9199ms)
+✔ status prints the request's text and age under its item, as the board shows them (5260.525ms)
+✔ stalled and checks failed show only after the condition has held for ten minutes (5856.1524ms)
+✔ an item with an open request is still ready for next (start closing it is tested in requests.test.ts) (3605.587ms)
+✔ braid status, the board and the Merge action read the same inputs, so they give the same lane and the same merge (8708.1126ms)
+✔ a story's open PR is accepted with an event on the record branch; its head and brief are unchanged (30993.2444ms)
+✔ a story with --merge merges exactly the reviewed head; it reads Done from the merge, with no commit after the review (15715.6252ms)
+✔ a story accepted before but not merged: a second call with --merge merges that head without a second event (8418.4977ms)
+✔ an accept that merges is a change; a plain repeat accept changes nothing and says so (0132/K) (18148.3655ms)
+✔ a story with --merge and failing checks is refused before anything is recorded (2388.4126ms)
+✔ a braid's final PR needs every strand Done (its PR merged, or an older stored Done) (11067.6116ms)
+✔ the dsyv case: an early PR from the braid branch merged while a strand is open doesn't make the braid Done, and gives no accept hint (2440.6155ms)
+✔ refusals for no PR, a closed PR, a merged story without Done, and bad arguments (5006.9057ms)
+✔ open boxes: unticked ones under Acceptance and Definition of done, except a CI box (0.3814ms)
+✔ a story accepted without --review says the coordinator reviewed it, and the comment is posted on its PR; --log is refused for a story (19384.8776ms)
+✔ a refused accept posts no comment; a failing comment is only a warning (14592.1755ms)
+✔ a brief with no Completion, Acceptance or Definition of done section is refused, not stamped (6220.4191ms)
+✔ old briefs with Acceptance and Definition of done, and new ones with Completion, pass the box check (0.5475ms)
+✔ Proof: lines and a proof design under a box are not counted as boxes (0.2099ms)
+✔ a head with no checks that only adds braids/ changes on a green commit is accepted, with and without --merge (10174.2655ms)
+✔ a code change on top of the green commit, or a failed check on the head, still refuses accept (8442.0629ms)
+✔ a read within 30 s comes from the cache, an older one and --fresh read GitHub (8254.3816ms)
+✔ the check rollup comes from the open PRs only, and a PR opened between the two reads falls back to one full read (213.8312ms)
+✔ without an age the cache is neither read nor written; a failure is never stored (223.9313ms)
+✔ a corrupt or foreign cache file costs one fresh read and is replaced (233.0334ms)
+✔ --fresh turns the age to 0 (0.1965ms)
+✔ a cache that says the checks are green never lets braid accept merge: accept reads GitHub itself (7470.6716ms)
+✔ --fresh is taken by list, view, requests and status only (13615.24ms)
+✔ an entry that isn't JSON inside a valid file is read again, not served (892.9611ms)
+✔ an `all` entry that knows an open PR the cached `open` doesn't makes one fresh `open` read (0.7 s), stored for the next command (531.3085ms)
+✔ the commands that write or decide never read or write the cache (12591.3573ms)
+✔ open, merged and failing PRs put strands in the right lanes (5901.7054ms)
+✔ an ask:<key> label keeps its key but not the lane (7444.5521ms)
+✔ an ask label with an open PR and no review request is Working (5911.1841ms)
+✔ a stored Done with an open PR waits for the merge, red checks or not (12683.4787ms)
+✔ a stored Done is Done with a merged PR or none (10960.224ms)
+✔ a merged PR beats an ask label (3155.7302ms)
+✔ without gh the board keeps stored states and says why (5792.0995ms)
+✔ merged PRs are cached: later reads list only open PRs until one disappears (0.6584ms)
+✔ pending checks stay Working (2550.4767ms)
+✔ the board and an item in one page view share one gh read (3712.2724ms)
+✔ gh that is not logged in says so (4752.8079ms)
+✔ a PR from a braid's own branch puts a braid without strands in its lane (3786.7896ms)
+✔ a closed, unmerged PR never makes its strand Done (7928.8481ms)
+✔ closed PRs are cached and dropped when they reopen (0.4691ms)
+✔ an open planning PR into a braid branch is kept apart from the braid's PRs (7767.6045ms)
+✔ a check is green only with success, neutral or skipped; every other finished result is failing (0.5326ms)
+✔ braid --version stays within its process budget (259.4405ms)
+✔ braid help stays within its process budget (111.8874ms)
+✔ braid limits stays within its process budget (271.9701ms)
+✔ braid decisions 0150 stays within its process budget (818.7283ms)
+✔ braid check stays within its process budget (201.2998ms)
+✔ braid view 0150 stays within its process budget (3391.2096ms)
+✔ braid autonomy 0150 stays within its process budget (4363.0307ms)
+✔ braid requests stays within its process budget (6352.1027ms)
+✔ braid facts 456 stays within its process budget (520.7475ms)
+✔ braid status 0150 stays within its process budget (4980.215ms)
+✔ braid inbox --no-fetch stays within its process budget (900.5392ms)
+✔ braid list stays within its process budget (3476.8662ms)
+✔ the counting sees the processes (a count of zero everywhere would pass every budget) (1928.8069ms)
+✔ without BRAID_TRACE_PROCESSES the trace writes nothing (46.9075ms)
+WARNING: funny-pillow-s6hh (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw funny-pillow-s6hh --why "no thread", then braid ask 0001/A … --thread <your thread id>.
+WARNING: snowy-castle-8fw5 (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw snowy-castle-8fw5 --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: crunchy-kettle-mv08 (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head cfa64bd5c1899ec47267d979246b66f93ecf370c --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: brown-anchor-4bcx (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 19e264c10a7182cc43c237a9a3473be44456132b --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: ancient-penguin-efah (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head e0dfa6ade46426e5d0b91128beb4c2a0fb200bd7 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: silver-button-enfd (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head fa55b03c1ca379a14a08119a47d2bcfbbf1508d1 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: fresh-planet-hhhd (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw fresh-planet-hhhd --why "no thread", then braid ask 0001 … --thread <your thread id>.
+WARNING: hungry-button-vglf (0001) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw hungry-button-vglf --why "no thread", then braid ask 0001 … --thread <your thread id>.
+✔ ask opens a request that every worktree shares; a new ask leaves it open; answer closes it (44328.959ms)
+✔ ask refuses a bad kind, an empty text, an unknown item and a bad thread (4193.4431ms)
+✔ answer --log is the answer's text on the record: no braid log, no commit; an unreadable file leaves the request open (12678.6893ms)
+✔ handover opens a review request and prints the recap draft (10173.5344ms)
+✔ ask and handover without --thread take the host's T3CODE_THREAD_ID; --thread wins (17306.3415ms)
+✔ with no thread at all, ask and handover open the request and warn, naming it and the fix; a timed wait doesn't (32107.8212ms)
+✔ handover refuses a PR that is not open, not at the head or not green, and changes nothing (9051.8515ms)
+✔ a review request is void after a merge, a close or a moved head (34483.1876ms)
+✔ a review request stays when GitHub can't be read; a question never self-closes on a PR (8418.2526ms)
+✔ braid start closes the request of the item it starts, and only that one (14748.9597ms)
+✔ braid accept closes the request when the item is accepted; a refused accept leaves it (7920.5502ms)
+✔ age is minutes, hours or days (0.6889ms)
+✔ holding writes nothing: a void request stays open on the record (2944.9096ms)
+✔ overlapping writers in separate processes lose no update (32372.4895ms)
+✔ a waiter outlasts a queue of holders longer than its wait while the lock keeps changing hands (90.5898ms)
+✔ every hold of a lock writes its own token, so two holds never look like one (9.2439ms)
+✔ a live lock that never changes hands is still given up on after the wait (313.0523ms)
+✔ the board's asynchronous wait outlasts a moving lock queue too (3111.0726ms)
+✔ a stale lock is taken over and the lock is released (4123.6234ms)
+✔ filterLive is pure, and takes the state in either letter case (0.313ms)
+✔ a stale lock goes to one waiter only: the second looks again and leaves the first one's new lock alone (2201.1629ms)
+WARNING: curly-spoon-o8y1 (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 34ffd35171129a1634d1ba407520d878bd1b34a1 --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: silly-puppy-w4zr (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 43ecae17256c635545a4c04827d1fa748614246d --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: soft-kitten-yrxs (0001/A) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, run braid handover 0001/A --head 43ecae17256c635545a4c04827d1fa748614246d --context-file <file>|- --thread <your thread id> again (it replaces this one).
+WARNING: ancient-ribbon-2ade (0002) names no asking thread, so no one is woken when it is answered. A request can't gain a thread later: if an agent waits for it, braid withdraw ancient-ribbon-2ade --why "no thread", then braid ask 0002 … --thread <your thread id>.
+✔ overlapping writers in separate processes lose no update when they start on a stale lock (25955.6884ms)
+✔ the state folder ignores itself, so it never shows as untracked (4142.1283ms)
+✔ handover passes a head with no checks that only adds braids/ changes on a green commit, and names that commit (6358.4745ms)
+✔ handover: a cancelled, action-required or stale ci check is not green; success, neutral and skipped are (5580.1573ms)
+✔ ask and answer find a braid that lives only on its branch, from the main checkout (6434.7581ms)
+ℹ tests 106
+ℹ suites 0
+ℹ pass 106
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 291319.6284

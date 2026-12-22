@@ -1,0 +1,23 @@
+✔ the builder holds only what existed before the decision, at every level (1378.6449ms)
+✔ the leakage check fails when a reader returns a record dated after the decision (71.3631ms)
+✔ a mandatory part that did not exist yet is named missing, never dropped (80.1937ms)
+✔ a request's own events never reach level A (0.808ms)
+✔ cleanup (30.4981ms)
+✔ accuracy, missed mandatory escalations, unnecessary escalations, coverage (2.277ms)
+✔ a context with a missing mandatory part is never decided automatically, whatever the confidence (0.1449ms)
+✔ calibration error on a known case (0.2029ms)
+✔ stability across levels counts same answers (10.5974ms)
+✔ the fake provider is deterministic and its probabilities sum to one (1.8599ms)
+✔ the naive Bayes model trains only on records decided before the case (1.8439ms)
+✔ pickProbs finds a probabilities map in a response whose shape is not fixed (0.4011ms)
+✔ a scrubbed text holds none of the planted fake secrets (2.8956ms)
+✔ the check fails when a planted token survives (an identity scrubber) (0.3241ms)
+✔ ordinary text, commit ids after a sha word and short ids stay (0.1443ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2255.3129

@@ -1,0 +1,8 @@
+role               eff
+coordinator  158650824
+pm           135263902
+worker       116345735
+reviewer      55973627
+checker       12636877
+sprinter       4032782
+researcher      400285

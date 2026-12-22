@@ -2,7 +2,7 @@
 // (and every brief re-parsed) before anything is written, so a refusal changes nothing.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { parseBrief, STATUSES, type Status } from "../braids/brief.js";
+import { parseBrief, type Status } from "../braids/brief.js";
 import { checkBraids } from "../braids/check.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { BRAID_FOLDER } from "../braids/store.js";
@@ -40,6 +40,9 @@ interface Task {
   readonly summary: string;
 }
 
+/** A Backlog.md task status and the stored status its brief gets. */
+const BACKLOG_STATUSES: Readonly<Record<string, Status>> = { "To Do": "Planned", "In Progress": "Working", Done: "Done" };
+
 const ID = /^[A-Za-z]+-(\d+)(?:\.(\d+))?$/;
 const lf = (s: string) => s.replaceAll("\r\n", "\n");
 
@@ -51,9 +54,11 @@ function parseTask(root: string, file: string): Task {
   if (!id) {
     throw new FormatError(file, `id must look like TASK-12 or TASK-12.1; got: ${key}`);
   }
-  const status = text(f, "status") ?? "";
-  if (!(STATUSES as readonly string[]).includes(status) || status === "Outline") {
-    throw new FormatError(file, `status must be To Do, In Progress or Done; got: ${status}`);
+  const word = text(f, "status") ?? "";
+  // Backlog.md's three words; the brief gets braid's word for each (0162/A).
+  const status = BACKLOG_STATUSES[word];
+  if (status === undefined || !Object.hasOwn(BACKLOG_STATUSES, word)) {
+    throw new FormatError(file, `status must be To Do, In Progress or Done; got: ${word}`);
   }
   const created = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(text(f, "created_date") ?? "");
   if (!created) {
@@ -70,7 +75,7 @@ function parseTask(root: string, file: string): Task {
     number: Number(id[1]),
     sub: id[2] === undefined ? null : Number(id[2]),
     title: text(f, "title") ?? "",
-    status: status as Status,
+    status,
     labels: list(f, "labels", file),
     dependencies: list(f, "dependencies", file),
     docs: list(f, "documentation", file),
