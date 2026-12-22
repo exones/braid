@@ -159,6 +159,14 @@ test("braid recap: drafts the recap from report.md, the PR head and checks, and 
   assert.match(out, /^\*\*Screenshots:\*\* none$/m);
 });
 
+test("braid recap: a report without a What changed or Done section gives its opening text as Done, not the placeholder", async () => {
+  const report = "# 0001: Alpha\n\nFixed the thing and added a test.\n\n- one\n\n## Verified\n\n- gate\n\nNeeds the user: `none`\n";
+  const w = world("about 10 lines", (put) => put("a.txt", "a\n"), report);
+  const out = await recapCommand(w.root, ["1"], { gh: w.gh });
+  assert.match(out, /\*\*Done:\*\* Fixed the thing and added a test\.\n\n- one\n/);
+  assert.doesNotMatch(out, /Done:\*\* <edit/);
+});
+
 test("braid recap: a ui item gets a Screenshots placeholder and a size fact keeps the full case name", async () => {
   const w = world("about 10 lines", (put) => put("src/big.ts", "x\n".repeat(60)), "## What changed\n\n- a\n", "[ui]");
   const out = await recapCommand(w.root, ["0001"], { gh: w.gh });

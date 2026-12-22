@@ -168,6 +168,28 @@ function section(report: string, name: RegExp): string | null {
   return found === undefined ? null : found.split(/\r?\n/).slice(1).join("\n").trim();
 }
 
+/**
+ * The report's opening text, for a report with no "What changed" or "Done" section: what follows its title line, up to the first heading
+ * or `Label:` line, or null when nothing does.
+ */
+function opening(report: string): string | null {
+  const lines = report.split(/\r?\n/);
+  const first = lines.findIndex((l) => l.trim() !== "");
+  const from = first >= 0 && /^# /.test(lines[first] ?? "") ? first + 1 : first;
+  if (from < 0) {
+    return null;
+  }
+  const taken: string[] = [];
+  for (const l of lines.slice(from)) {
+    if (/^#{1,6} /.test(l) || /^\**[A-Z][A-Za-z' ]{0,30}:\**(\s|$)/.test(l)) {
+      break;
+    }
+    taken.push(l);
+  }
+  const text = taken.join("\n").trim();
+  return text === "" ? null : text;
+}
+
 /** The text after `Label:` on a report line (bold or plain), or null. */
 function field(report: string, label: string): string | null {
   return new RegExp(`^\\**${label}:\\**\\s*(.+)$`, "mi").exec(report)?.[1]?.trim() ?? null;
@@ -210,7 +232,7 @@ export async function recapCommand(root: string, args: readonly string[], opts: 
   const out = [
     `**${key}: ${title}** — ${pr.state === "MERGED" ? "merged" : "ready for your merge"}. PR: ${pr.url} at ${pr.headRefOid}`,
     "",
-    `**Done:** ${section(report, /what changed|done/i) ?? "<edit: 1-5 bullets from report.md>"}`,
+    `**Done:** ${section(report, /what changed|done/i) ?? opening(report) ?? "<edit: 1-5 bullets from report.md>"}`,
     ...decisions,
     "**Deviations:** <edit: only if the work departed from the brief>",
     `**Needs the user:** ${needsLine === "" ? "none" : needsLine}${report === "" ? " (no report.md at the head)" : ""}`,

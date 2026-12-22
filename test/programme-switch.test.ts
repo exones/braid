@@ -18,6 +18,7 @@ const Store: any = await load("../../dist/braids/pauses.js");
 const Pauses: any = await load("../../dist/commands/pauses.js");
 const Q: any = await load("../../dist/commands/queue.js");
 const Start: any = await load("../../dist/commands/start.js");
+const Launch: any = await load("../../dist/commands/launch.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
 const Plan: any = await load("../../dist/braids/plan.js");
 const Plans: any = await load("../../dist/board/plans.js");
@@ -545,6 +546,15 @@ test("braid start refuses a held braid with --force too, and names the way past 
   assert.equal(d.refs(), refs);
   Holds.holdAll(d.root, ["0002"], H("restart"));
   await assert.rejects(Start.startCommand(d.root, ["0002", "--force"], startSrc(d), {}), /0002 is held by Hold all \(restart\); nothing was started, with --force or without: braid release 0002 --only, or braid release --all$/);
+});
+
+test("a worker launch of a held, started braid in the line names the hold, not only the line (0187/C, ro45)", async () => {
+  const d = demo(BRAIDS, planText(BRAIDS, ["0010", "0012"]));
+  const launch = () => Launch.launchCommand(d.root, ["0010", "--role", "worker", "--thread", PM], { gh: d.gh });
+  await assert.rejects(launch(), /0010 has started and stands in the line of pm\/demo/, "without a hold the line's refusal applies");
+  holdDemo(d);
+  assert.ok(d.queue().includes("0010"), "still in the line under the hold");
+  await assert.rejects(launch(), /0010 is held with its programme pm\/demo \(usage pause\); nothing was started/);
 });
 
 test("diverged copies, one with a hold: line and the other only state: held, after a Go of a braid older than 0180: held", () => {
