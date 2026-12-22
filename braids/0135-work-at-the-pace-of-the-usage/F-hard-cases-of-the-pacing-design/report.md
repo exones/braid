@@ -2,7 +2,7 @@
 
 **Research: which hard cases make the planned pacing misbehave, and what must the plan change so it doesn't?** — answered (within the time box; the limits of the evidence are under "Unknowns")
 
-**Answer:** The design's shape holds (pace per window, slots by feedback, a gate at `braid launch`, a ranked queue with aging), but as written it would very likely (80–95%) not meet the goal "nothing hits the threshold" on this machine's history, for five reasons that each need a change before 0135/A: (1) the reading it steers by is unknown 64% of the time, because T3 refreshes its caches less often than the 10-minute staleness rule allows; (2) the dead band is centred on the threshold itself, so a week run "on pace" reaches the threshold before the reset in about 3 runs out of 4 (simulated); (3) two machines each keeping their own floor of one slot already spend more than the pace allows on this account; (4) a reviewers' provider far over pace (cursor's month, spent in its first week) holds back finishing while the workers' provider has room; (5) a reservation or a wake that goes nowhere (a failed `delegate_task`, a handed-off thread) blocks the head of the queue in 20-minute rounds. Cases (3) and (4), and the priority of parallel strands, touch the user's settled model and are questions for the user. The other cases hold with a parameter or a local change in one strand.
+**Answer:** The design's shape holds (pace per window, slots by feedback, a gate at `braid launch`, a ranked queue with aging), but as written it would likely (55–80%) not meet the goal "nothing hits the threshold" on this machine's history, for five reasons that each need a change before 0135/A: (1) the reading it steers by is unknown 64% of the time, because T3 refreshes its caches less often than the 10-minute staleness rule allows; (2) the dead band is centred on the threshold itself, so a week run "on pace" reaches the threshold before the reset in about 3 runs out of 4 (simulated); (3) two machines each keeping their own floor of one slot already spend more than the pace allows on this account; (4) a reviewers' provider far over pace (cursor's month, spent in its first week) holds back finishing while the workers' provider has room; (5) a reservation or a wake that goes nowhere (a failed `delegate_task`, a handed-off thread) blocks the head of the queue in 20-minute rounds. Cases (3) and (4), and the priority of parallel strands, touch the user's settled model and are questions for the user. The other cases hold with a parameter or a local change in one strand.
 
 Confidence in the basis: **medium**. The readings, the role shares and the rates are measured on 16.6 days of one machine's trace. The closed-loop results come from a simulation that uses those measured rates but makes simple assumptions: demand never runs out, agents run independently, and no fix rounds are modelled. Two machines were simulated, not observed.
 
@@ -45,7 +45,7 @@ Each case: what goes wrong, how likely, how it would show, the change to the pla
 - **What goes wrong.** T3 refreshes a provider's cache at irregular times, and `limits.ts` reads a cache older than `stale` (10 min) as `unknown` (S3). Decision 1 says an unknown reading leaves the slots where they are. Meanwhile launches go on being granted against slots that may be hours old. Readings also jump:
   - Claude's whole-percent reading moves by up to 5 points between snapshots.
   - codex's 5-hour window moves by up to 29 points.
-  - Twice a reading fell without a reset. On 2026-12-22 01:52Z, Claude's weekly went from 71% to 2% with the same `resetsAt`, and in the same minute cursor's `autoPercentUsed` went from 95.3 to 79.4.
+  - Twice a reading fell without a reset, 24 minutes apart. At 2026-12-22 01:28Z (a T3 check at 01:27:58), Claude's weekly went from 71% to 0% with the same `resetsAt`, and read 2% at 01:53. At 01:52Z, cursor's `autoPercentUsed` went from 95.3 to 79.4.
 - **How likely.** Measured: unknown **64%** of the period for every provider (`run/readiness.json` `shareStale`, `run/replay-summary.json` `unknownShare` 0.641 Claude, 0.653 codex, 0.659 cursor). In the 10-minute buckets where agents worked, 58% had a stale reading (1,107 of 1,900; `run/activity.json`). At 13:33Z today the caches were 27 min (Claude), 13 (codex) and 20 (cursor) old. Part of the old snapshots are the collector, not T3: the collector runs on the board every 5 minutes and stores T3's own `checkedAt` (S4). So the gaps while the board ran are T3's. The busy-bucket figure counts only times when agents ran, so the machine was on. Two downward jumps without a reset in 16.6 days.
 - **How it shows.** Not at all today. Under the design: slots that never move while the bar says "unknown", and launches granted or queued on an old number.
 - **Change.** 0135/A:
@@ -56,7 +56,7 @@ Each case: what goes wrong, how likely, how it would show, the change to the pla
 
 ### 2. A window resetting mid-run
 
-- **What goes wrong.** Once `resetsAt` has passed, `limits.ts` reads the usage as 0 (S3) until T3 refreshes. In decision 1's formula, elapsed is then past 1 and clamps to 1, so the gap reads **+100**: wildly under, +2 slots. The as-written replay makes exactly that move at 2026-12-10 06:00Z: slots 1→2 at the moment of the reset (`run/slots-Claude_Everix-asWritten.csv`). Early resets happen too. codex's weekly window reset on 2026-12-12 and 2026-12-17, days before its `resetsAt`, and its reset date moved; the formula reads those right, because the new `resetsAt` gives a new window.
+- **What goes wrong.** Once `resetsAt` has passed, `limits.ts` reads the usage as 0 (S3) until T3 refreshes. In decision 1's formula, elapsed is then past 1 and clamps to 1, so the gap reads **+100**: wildly under, +2 slots. The as-written replay makes exactly that move once, at 2026-12-10 06:00Z: slots 1→2 at the moment of the reset (`run/slots-Claude_Everix-asWritten.csv`). At the 2026-12-17 reset the cache was already older than 10 minutes (the reading before it is 523 minutes earlier), so the reading was unknown and nothing moved. Early resets happen too. codex's weekly window reset on 2026-12-12 and 2026-12-17, days before its `resetsAt`, and its reset date moved; the formula reads those right, because the new `resetsAt` gives a new window.
 - **How likely.** Measured: T3's first reading after a reset came 5 to 523 min later (Claude 166 and 523 min; codex's 5-hour window 79 resets, median 70 min, the gap between the last snapshot before the reset and the first after it; `run/readiness.json` `resets`). With the 10-minute stale rule the exposure is at most 10 minutes per reset; with case 1's `pace-stale` of 60 it would be up to an hour, so up to four +2 moves. The one-spare rule caps them at in use + 1.
 - **How it shows.** A short rise of the slots at each reset, and a burst of launches if work is queued.
 - **Change.** 0135/A: a window whose `resetsAt` has passed reads as a new window, with elapsed 0 and used 0, so the gap is 0 until T3 refreshes. Checked in `run/check.json`: with the fix there is no wildly-under move. Add a test where the reading falls to 0 at a reset and the slots don't jump (A's listed failure mode, now with its cause).
@@ -65,9 +65,9 @@ Each case: what goes wrong, how likely, how it would show, the change to the pla
 ### 3. Several providers: the reviewers' provider over pace
 
 - **What goes wrong.** Workers run on Claude and reviewers on cursor (this repository's `models`, S11). Cursor's monthly pool was 40% used 8% into its month on 2026-12-05, and a day of 103 reviews on 2026-12-06 took it from 40% to 75% (`run/bands.json`, S12). From then on, cursor's gap stayed between −87 and −27 for the rest of the period: considerably over, so 1 slot. Reviews run one at a time while Claude's workers, under pace or on pace, keep producing PRs. Finishing (decision 10's first stage) is held back by another provider's pace, and the reviews queue grows behind the PRs.
-- **How likely.** Measured: in the replay, cursor sits at 1 slot the whole period and **423 of 433** reviewer launches would have queued (98%; `run/replay-summary.json`). In practice the reviews moved to Claude from 2026-12-08: Claude reviewer threads start that day (21) and run at 16 to 78 a day after it (S12 `threads`). The user did by hand what the scheduler can't. Inferred: one reviewer slot (0.2 h each) can drain the 26 reviews a day, so the cost is waiting, not a stop. A monthly window that far behind recovers only at the rate time passes, 3.2 points a day: a 35-point deficit takes about 11 days at no use.
+- **How likely.** Measured: in the replay, cursor sits at 1 slot the whole period and **423 of 433** reviewer launches would have queued (98%; `run/replay-summary.json`). For comparison, the same replay queues **990 of 1,052** Claude worker and reviewer launches (94%): the Claude account was over pace for most of its known readings too, so at that pace almost every launch on either provider would have waited. In practice the reviews moved to Claude from 2026-12-08: Claude reviewer threads start that day (21) and run at 16 to 78 a day after it (S12 `threads`). The user did by hand what the scheduler can't. Inferred: one reviewer slot (0.2 h each) can drain the 26 reviews a day, so the cost is waiting, not a stop. A monthly window that far behind recovers only at the rate time passes, 3.2 points a day: a 35-point deficit takes about 11 days at no use.
 - **How it shows.** On the board: "queued · pace" on every review while the workers' provider shows room. In `braid pace`: cursor considerably over, Claude under.
-- **Change.** The floor of 1 doesn't save a pool spent before pacing began; pacing from the first day of the month would have stopped the 2026-12-06 burst (inferred: +1 a period, capped at in use + 1). For the design, a question for the user (Q2): when a role's provider is considerably over and another provider is under pace, either let starting work on the other provider wait (finishing first, across providers), or let a role use a second model line, which is out of scope today ("Choosing a cheaper model when over pace"). 0135/B shows each queued item's provider and band.
+- **Change.** The floor of 1 doesn't save a pool spent before pacing began; pacing from the first day of the month would have stopped the 2026-12-06 burst (inferred: +1 a period, capped at in use + 1). For the design, a question for the user (Q2): when a role's provider is considerably over and another provider is under pace, either let starting work on the other provider wait (finishing first, across providers; it would stop new starts for as long as the month stays over), let a role use a second model line, which is out of scope today ("Choosing a cheaper model when over pace"), or ask the user on the board to move the role. 0135/B shows each queued item's provider and band.
 - **Severity: costs usage or time**: finishing slows, PRs pile up.
 
 ### 4. Long-running agents after the slots shrink
@@ -241,7 +241,7 @@ What stays silent and costs: cases 6, 7, 9 and 12. Needs You should come from: a
 #### 18. Slots that stay high after their agents end
 
 - **What goes wrong.** The one-spare rule caps rises at in use + 1, but nothing brings the slots down when agents end while on or under pace. Slots earned in the evening stay overnight, and the first launches in the morning get all of them at once: the burst the rule was meant to prevent.
-- **How likely.** In the replay after the 2026-12-22 drop, the slots went 1→3→5→7→9→11 in under 12 hours (`run/slots-Claude_Everix-asWritten.csv`). In the simulation, demand never ends, so the effect doesn't show (`decay` ≈ `oneMachine`). Inferred from the rule's text and the measured nights (slotted concurrency 0 in 35% of buckets).
+- **How likely.** In the replay, from the 2026-12-22 drop of the Claude reading (71% to 0% at 01:28Z, the first move's own minute) the slots went 1→3→5→7→9→11 in under 12 hours (`run/slots-Claude_Everix-asWritten.csv`). In the simulation, demand never ends, so the effect doesn't show (`decay` ≈ `oneMachine`). Inferred from the rule's text and the measured nights (slotted concurrency 0 in 35% of buckets).
 - **Change.** 0135/A: on or under pace, slots above in use + 1 come down to in use + 1 at each step (`decay` in `run/controller.mjs`). "Never more than one above use" then holds both ways, as the Completion box already says.
 - **Severity: costs usage or time.**
 
@@ -270,8 +270,8 @@ What stays silent and costs: cases 6, 7, 9 and 12. Needs You should come from: a
 | # | Case | Likelihood | Verdict | Severity | Strand |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Readings lag or jump | measured: unknown 64% | design change | breaks the goal | A |
-| 2 | Reset mid-run | measured: +2 at each reset | parameter/local fix | costs usage | A |
-| 3 | Reviewers' provider over pace | measured: 98% of reviews queued | needs the user (Q2) | costs time | C, B |
+| 2 | Reset mid-run | replay: +2 once, at the 12-10 reset (stale at the 12-17 one) | parameter/local fix | costs usage | A |
+| 3 | Reviewers' provider over pace | replay: 98% of cursor reviews queued (Claude: 94% of its launches) | needs the user (Q2) | costs time | C, B |
 | 4 | Long runs after a cut | measured runs; inferred ~4 points | holds | costs usage (small) | none |
 | 5 | Two machines | simulated: threshold 40/40 | needs the user (Q1) | breaks the goal | A |
 | 6 | Lost reservation | inferred | local fix | costs time | A |
@@ -313,7 +313,7 @@ What stays silent and costs: cases 6, 7, 9 and 12. Needs You should come from: a
 - In `braid launch`: limits (exit 3), then holds and 0171's line refusal, then the pace (exit 4) (case 8).
 - Queue entries follow a fresh-session hand-off. A wake T3 refuses drops the entry and tells the coordinator or PM. Two expired reservations put the item behind the next one, keeping its wait (case 7).
 - Time under a provider-limit pause doesn't count toward `max-wait` (case 14).
-- Log `served-by-age` (case 10); `Needs you` when an item waits twice `max-wait`.
+- Log `served-by-age` (case 10); `Needs you` when an item waits twice `max-wait`, and when finishing items have waited on one provider longer than `max-wait` (case 3, Q2).
 - Depending on Q3: the order finishing, then programme rank, then continuing before starting. Depending on Q5: the rank stored in each plan file.
 
 **0135/D (Room and the skills)**
@@ -340,7 +340,7 @@ Each is about the settled model of 2026-12-22 or a ranking the user set.
   - (b) A role may name a second model line, used when its first provider is considerably over; out of scope today ("cheaper model", noted for later).
   - (c) Accept: the user moves the role by hand, as on 2026-12-08.
 
-  Recommended: **(a)** now, (b) as a later braid.
+  The cost of (a): new starts on Claude would wait as long as cursor's month stays over. In case 3's example that is about 11 days (a 35-point deficit recovering at 3.2 points a day), so for most of the month no new braid would start anywhere. That is a larger loss than the one (a) prevents: reviews on one slot still drain the 26 a day (case 3), they only wait. Recommended: **(c)** now, with a `Needs you` on the board when finishing items have waited on one provider longer than `max-wait`, so the user moves the role by hand as on 2026-12-08, sooner and with the reason in front of them; **(b)** as a later braid. (Changed from (a) after weighing this cost.)
 - **Q3. Parallel strands against the programmes' rank (case 9).** As decided, any braid's next strands go before every other braid's first worker, the top programme's included. Options:
   - (a) Keep it.
   - (b) Finishing first everywhere, then the programme's rank, then continuing before starting inside a programme.
@@ -360,7 +360,7 @@ Each is about the settled model of 2026-12-22 or a ranking the user set.
 
 ## Against
 
-- **"The design holds as written; the history is not the future."** Its best case: the history ran without any pacing, so its bursts (17 agents at once, 103 reviews in a day) are what the pace removes, and the simulation's never-ending demand overstates the overshoot. True for cases 3 and 4. It does not touch cases 1, 2, 5 and 19, which come from how the controller reads, not from the demand. Unlikely (20–45%) that A to E as written meet "nothing hits the threshold" on this account.
+- **"The design holds as written; the history is not the future."** Its best case: the history ran without any pacing, so its bursts (17 agents at once, 103 reviews in a day) are what the pace removes, and the simulation's never-ending demand overstates the overshoot. True for cases 3 and 4. It does not touch cases 1, 2, 5 and 19, which come from how the controller reads, not from the demand. So: likely (55–80%) that A to E as written miss "nothing hits the threshold" on this account.
 - **"The stale readings are the collector's, not T3's."** The collector runs every 5 minutes on the board and stores T3's `checkedAt` (S4). The ages measured directly in the caches today (13 to 27 min) agree with the snapshots, and the busy buckets count only times when agents ran, so the board was on. If T3 refreshed more often while the board was off, the share would be lower at night but not in the busy buckets.
 - **The simulation's assumptions.** If agents' intensity is correlated (all heavy at once), the overshoot is larger; if the unslotted load follows the slotted work closely, the floor problem of two machines is smaller (`twoMachines` uses the half-and-half model). What would change the answer on case 5: a measured unslotted rate near 0 when no slotted agent runs. Overnight buckets with no slotted agent still show unslotted threads (p50 2), so that is unlikely.
 - **One account, one machine, 16.6 days.** Other projects (codex workers, a 5-hour window) would weigh case 15 more and case 3 less.
@@ -371,7 +371,7 @@ Each is about the settled model of 2026-12-22 or a ranking the user set.
 - Whether a second machine runs braid work on these accounts today, and its share: the second machine's trace.
 - Cursor and codex token shares in the period: the collectors stopped on 2026-12-11 and 2026-12-03 (a leftover for 0132's owners: For later items).
 - What T3's refresh interval depends on (provider, activity, the UI being open): not read in T3's code; a T3-side setting would shrink case 1 more than any braid change.
-- Why the Claude and cursor readings both fell at 2026-12-22 01:52Z: not in braid's data.
+- Why the Claude (01:28Z) and cursor (01:52Z) readings both fell on 2026-12-22: not in braid's data.
 
 ## Searched
 
@@ -411,7 +411,7 @@ Needs the user: `architecture`: the settled model of 2026-12-22 and the priority
 - Open-loop replay, one and two machines, delayed and dropped readings: `run/replay-summary.json`, `run/slots-*.csv`.
 - Band changes and the window setting the gap: `run/bands.json`.
 - Closed-loop simulation: `run/sim.json` (`node run/sim.mjs`, 40 seeds per variant); log `Measured:` 2026-12-22.
-- The drop of 2026-12-22 01:52Z and the early codex resets: log `Found:` 2026-12-22, from the `limits` table.
+- The drops of 2026-12-22 (Claude 01:28Z, cursor 01:52Z) and the early codex resets: log `Found:` 2026-12-22 and its `Fixed:` correction, from the `limits` table.
 - `braid check --changed braid/0135-work-at-the-pace-of-the-usage` passes (run before the PR).
 
 ## Assumed or not checked
