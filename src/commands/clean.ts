@@ -34,7 +34,7 @@ import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cle
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
-import { commonDir, orphanCandidates, orphanKept, originTrees, removeOrphan, type Home } from "../braids/leftovers.js";
+import { commonDir, orphanCandidates, orphanKept, orphanTooNew, originTrees, removeOrphan, type Home } from "../braids/leftovers.js";
 import type { BraidCard, StrandCard } from "../board/model.js";
 
 /** Says which worktree is being checked now (set per run): the checks are the slow part, and a run that says nothing looks hung. */
@@ -791,9 +791,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
     let w = first === undefined
       ? (only === null ? await read(root, number, "clean", src, undefined, []) : await readItem(root, number, "clean", src, undefined, progress))
       : only === null ? worldOf(first, number, live) : first;
-    if (first === undefined && only === null && w.t3.status.state !== "ok") {
-      // The whole-project run (the board's hourly sweep among them) reads T3 once more before it keeps what T3 must rule out (0088/G): a slow T3
-      // kept checkouts that a second read clears. A run of one item doesn't: it must end in seconds (0097/B).
+    if (first === undefined && only === null && w.t3.status.state !== "ok" && /didn't answer/.test(w.t3.status.reason)) {
+      // The whole-project run (the board's hourly sweep among them) reads T3 once more when it didn't answer, before it keeps what T3 must rule
+      // out (0088/G): a slow T3 kept checkouts that a second read clears. A T3 that isn't installed or running gets no second read (it would
+      // only cost the read's git calls again), and a run of one item doesn't either: it must end in seconds (0097/B).
       const why = w.t3.status.reason;
       progress(`T3 could not be read (${why}); reading it once more`);
       t3Memo = t3Memo === null ? null : new Map();
@@ -889,6 +890,9 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
         } else if (mergedPr === null && !onOrigin(root, ref.commit)) {
           // A dropped item's or a closed PR's branch goes only when origin keeps its commits (0088/G).
           skip = "its tip is on no branch of origin: push it first, or delete it by hand";
+        } else if (mergedPr === null && w.t3.status.state !== "ok") {
+          // A dropped item's or a closed PR's worktree may still be a thread's: unlike a merged one's, it is kept until T3 is read (0088/G).
+          skip = "T3 could not be read, so a thread in it can't be ruled out";
         } else if (end.kind === "closed" && !finished(item.card.status) && tree !== undefined && (skip = listedFor(w.t3, tree.path)) !== null) {
           // set above: the item goes on, so a thread T3 lists in the folder, idle or not, is still its own
         } else if (tree !== undefined && !named && !norm(tree.path).startsWith(`${worktreesRoot}/`) && !isT3Checkout(tree.path, homes)) {
@@ -1122,6 +1126,7 @@ async function orphans(root: string, yes: boolean, c: RestContext, out: Out): Pr
     progress(`checking ${o.path}`);
     let why = orphanKept(common, o, () => (trees ??= originTrees(root)));
     const asks = why !== null;
+    why ??= orphanTooNew(o);
     if (why === null) {
       live ??= await c.live();
       why = c.held(o.path, null) ?? listedFor(c.first?.t3 ?? { status: { state: "unavailable", reason: "" }, threads: new Map() }, o.path);

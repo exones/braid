@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, gone, load, ok, repo, src } from "./support/start-fixtures.ts";
@@ -14,6 +15,8 @@ const pr = (n: number, branch: string, state: string) => ({ number: n, url: `htt
 const who = ["-c", "user.email=t@example.com", "-c", "user.name=t"];
 
 type Row = Record<string, unknown>;
+/** A T3 call killed at its time limit, as the runner reports it. */
+const timeout = () => ({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawnSync t3 ETIMEDOUT"), { code: "ETIMEDOUT" }) });
 /** A fake T3 whose `thread list` gives `rows`; `show` of an unknown thread says it doesn't know it. */
 const t3 = (rows: Row[]) => (_root: string, args: readonly string[]) =>
   Promise.resolve(args[1] === "list" ? ok(rows) : { status: 1, stdout: "", stderr: `thread ${args[2] ?? ""} not found` });
@@ -113,6 +116,12 @@ test("orphan folders: empty or matching a commit on origin go; extra files, no .
   writeFileSync(join(o("orph-extra"), "notes.txt"), "work only here");
   orphan(root, o("t3-live"));
   mkdirSync(join(o("orph-empty"), "code", "deep"), { recursive: true });
+  // Empty for an hour: old enough to go. One made just now stays (T3 or git may be filling it).
+  const hourAgo = new Date(Date.now() - 3_600_000);
+  for (const d of [join(o("orph-empty"), "code", "deep"), join(o("orph-empty"), "code"), o("orph-empty")]) {
+    utimesSync(d, hourAgo, hourAgo);
+  }
+  mkdirSync(o("orph-new"));
   mkdirSync(o("orph-plain"));
   writeFileSync(join(o("orph-plain"), "file.txt"), "who knows");
   // Another repository's worktree in the same folder: not this project's.
@@ -131,14 +140,15 @@ test("orphan folders: empty or matching a commit on origin go; extra files, no .
   assert.match(dry, /keep orphan folder .*orph-extra \(\d[\d.]* [KMG]?B\): not a worktree git lists, and its files match no commit on origin/);
   assert.match(dry, /keep orphan folder .*orph-plain \(\d[\d.]* [KMG]?B\): not a worktree git lists, and it has no \.git link/);
   assert.match(dry, /keep orphan folder .*t3-live: live thread gc-1 uses the folder/);
+  assert.match(dry, /keep orphan folder .*orph-new: busy, retry later: empty, but changed in the last 10 minutes/);
   assert.doesNotMatch(dry, /foreign/);
-  assert.match(dry, /orphan folders: 2 would be removed, 3 kept/);
+  assert.match(dry, /orphan folders: 2 would be removed, 4 kept/);
   assert.ok(existsSync(o("orph-ok")) && existsSync(o("orph-empty")), "a dry run removes nothing");
   const out = await cleanCommand(root, ["--yes"], { ...src(), live }, env);
   assert.match(out, /removed orphan folder .*orph-ok /);
-  assert.match(out, /orphan folders: 2 removed, 3 kept/);
+  assert.match(out, /orphan folders: 2 removed, 4 kept/);
   assert.ok(!existsSync(o("orph-ok")) && !existsSync(o("orph-empty")));
-  for (const f of ["orph-extra", "orph-plain", "t3-live", "foreign"]) {
+  for (const f of ["orph-extra", "orph-plain", "t3-live", "orph-new", "foreign"]) {
     assert.ok(existsSync(o(f)), `${f} stays`);
   }
   assert.equal(readFileSync(join(o("orph-extra"), "notes.txt"), "utf8"), "work only here");
@@ -152,7 +162,7 @@ test("keep: an orphan folder when T3 can't be read, even after the second read",
   let lists = 0;
   const down = (_root: string, args: readonly string[]) => {
     lists += args[1] === "list" ? 1 : 0;
-    return Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
+    return Promise.resolve(timeout());
   };
   const out = await cleanCommand(root, ["--yes"], { ...src(), t3: down }, env);
   assert.match(out, /keep orphan folder .*orph-ok: T3 could not be read/);
@@ -169,7 +179,7 @@ test("a T3 that fails the first read and answers the second: the whole-project r
   let lists = 0;
   const flaky = (_root: string, args: readonly string[]) => {
     if (args[1] === "list" && ++lists === 1) {
-      return Promise.resolve({ status: 1, stdout: "", stderr: "timed out" });
+      return Promise.resolve(timeout());
     }
     return Promise.resolve(args[1] === "list" ? ok([]) : { status: 1, stdout: "", stderr: "not found" });
   };
@@ -196,4 +206,54 @@ test("a recorded thread T3 didn't answer for is asked once more before its recor
   const out = await cleanCommand(root, ["--yes"], { ...src(), gh: () => ok(merged), t3: slow }, env);
   assert.match(out, /dropped the record of 0001\/A: review thread rev-1: T3 doesn't know the thread/);
   assert.equal(shows.filter((s) => s === "rev-1").length, 3);
+});
+
+test("a T3 that isn't installed is read once: a second read would only cost the read's git calls again", async () => {
+  const { root, env } = repo();
+  let lists = 0;
+  const absent = (_root: string, args: readonly string[]) => {
+    lists += args[1] === "list" ? 1 : 0;
+    return Promise.resolve({ status: null, stdout: "", stderr: "", error: Object.assign(new Error("spawn t3 ENOENT"), { code: "ENOENT" }) });
+  };
+  const out = await cleanCommand(root, [], { ...src(), t3: absent }, env);
+  assert.match(out, /note: T3 could not be read \(t3 is not installed or not on PATH\)/);
+  assert.equal(lists, 1);
+});
+
+test("keep: an orphan whose submodule holds a file found nowhere else, though its own files match a commit on origin", async () => {
+  const { root, env, wt } = repo();
+  const base = dirname(root);
+  const file = ["-c", "protocol.file.allow=always"];
+  const work = join(base, "lib-work");
+  git(base, "init", "-q", "--bare", "-b", "main", "lib.git");
+  git(base, "init", "-q", "-b", "main", work);
+  writeFileSync(join(work, "lib.txt"), "lib");
+  git(work, "add", "-A");
+  git(work, ...who, "commit", "-q", "-m", "lib");
+  const lib = pathToFileURL(join(base, "lib.git")).href;
+  git(work, "push", "-q", lib, "main");
+  git(root, ...file, "submodule", "add", "-q", lib, "lib");
+  git(root, ...who, "commit", "-q", "-m", "add lib");
+  git(root, "push", "-q", "origin", "main");
+  const path = join(wt, "proj", "orph-sub");
+  mkdirSync(dirname(path), { recursive: true });
+  git(root, "worktree", "add", "-q", "--detach", path, "origin/main");
+  git(path, ...file, "submodule", "update", "-q", "--init");
+  writeFileSync(join(path, "lib", "UNSAVED.txt"), "work only here");
+  rmSync(join(root, ".git", "worktrees", "orph-sub"), { recursive: true, force: true });
+  // The submodule keeps a git folder of its own (as a clone or an absorbed one does): \`git add\` records it as one pointer, at the commit's.
+  rmSync(join(path, "lib", ".git"), { force: true });
+  git(base, "clone", "-q", lib, "lib-clone");
+  cpSync(join(base, "lib-clone", ".git"), join(path, "lib", ".git"), { recursive: true });
+  const out = await cleanCommand(root, ["--yes"], { ...src() }, env);
+  assert.match(out, /keep orphan folder .*orph-sub \(.*\): not a worktree git lists, and it holds a submodule or nested repository \(lib\)/);
+  assert.equal(readFileSync(join(path, "lib", "UNSAVED.txt"), "utf8"), "work only here");
+});
+
+test("keep: a Dropped strand's checkout while T3 can't be read", async () => {
+  const { root, env, tree, gh } = await abandoned();
+  const down = () => Promise.resolve({ status: 1, stdout: "", stderr: "T3 is not running" });
+  const out = await cleanCommand(root, ["--yes"], { ...src(), gh, t3: down }, env);
+  assert.match(out, /skip 0001\/B: .*\(dropped\): T3 could not be read, so a thread in it can't be ruled out/);
+  assert.ok(existsSync(tree("B")) && !gone(root, "braid/0001/B-second-one"));
 });

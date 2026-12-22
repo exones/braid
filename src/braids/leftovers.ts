@@ -175,6 +175,15 @@ export function folderTree(common: string, folder: string): { readonly tree: str
         return { why: `git can't hash its files (${(r.error?.message ?? r.stderr ?? "").trim().split(/\r?\n/)[0] || `exit ${r.status}`})` };
       }
     }
+    // `add` records a submodule (or any nested repository) as one pointer and never reads its files: work in it would not show in the tree.
+    const staged = gitSync(folder, ["ls-files", "-s"], { env, maxBuffer: GIT_MAX_BUFFER });
+    if (staged.status !== 0) {
+      return { why: `git can't read its files (${(staged.stderr ?? "").trim().split(/\r?\n/)[0] || `exit ${staged.status}`})` };
+    }
+    const nested = /^160000 \S+ \d+\t(.+)$/m.exec(staged.stdout)?.[1];
+    if (nested !== undefined) {
+      return { why: `it holds a submodule or nested repository (${nested}), whose files braid can't check without its git folder` };
+    }
     const w = gitSync(folder, ["write-tree"], { env });
     const tree = w.status === 0 ? w.stdout.trim() : "";
     return tree === "" ? { why: `git can't hash its files (${(w.stderr ?? "").trim().split(/\r?\n/)[0] || `exit ${w.status}`})` } : { tree };
@@ -183,7 +192,39 @@ export function folderTree(common: string, folder: string): { readonly tree: str
   }
 }
 
-/** Why an orphan stays, or null when it holds no work: empty, or linked here with every file on a commit of `origin`. */
+/** An empty orphan goes only once its folders are this old: T3 or git may have just made it and be about to fill it. */
+export const EMPTY_MIN_AGE_MS = 10 * 60_000;
+
+/** The newest change time (mtime: a new folder has a new one) of `dir` and the folders under it; now when one can't be read. */
+function newestChange(dir: string): number {
+  let newest = 0;
+  const stack = [dir];
+  while (stack.length > 0) {
+    const d = stack.pop() as string;
+    try {
+      const st = statSync(d);
+      newest = Math.max(newest, st.mtimeMs);
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        if (e.isDirectory()) {
+          stack.push(join(d, e.name));
+        }
+      }
+    } catch {
+      return Date.now();
+    }
+  }
+  return newest;
+}
+
+/** Why an orphan stays because it may come back by itself (an empty one changed lately): not a question for the user. Null otherwise. */
+export function orphanTooNew(o: Orphan, now: number = Date.now()): string | null {
+  return o.kind === "empty" && now - newestChange(o.path) < EMPTY_MIN_AGE_MS ? `${BUSY}: empty, but changed in the last ${EMPTY_MIN_AGE_MS / 60_000} minutes (T3 or git may be making it)` : null;
+}
+
+/**
+ * Why an orphan stays, or null when it holds no work: empty, or linked here with every file on a commit of `origin` (ignored files are not work,
+ * as for a worktree) and no submodule or nested repository in it.
+ */
 export function orphanKept(common: string, o: Orphan, trees: () => ReadonlySet<string>): string | null {
   switch (o.kind) {
     case "empty":
