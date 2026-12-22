@@ -1,0 +1,26 @@
+{
+  "code": "q-11bs",
+  "item": "0187/G",
+  "kind": "decision",
+  "text": "May 0187/G add a small cache file, .braid/head-lookups.json?",
+  "context": "Project braid, programme Autonomous dev machine, braid 0187 (Sweep #2: the small unowned fixes), strand G (PR lookups stay cheap past 500 PRs), PR #662.\nG makes braid list, view and status ask GitHub less. In a repository with more than 500 PRs, a started item with no PR in the list is looked up by its branch; when that finds nothing, the miss is remembered for 10 minutes in a new local file, .braid/head-lookups.json, so the next command doesn't ask again.\nWhy asked: the steady preset asks before new storage. The file is a local cache like .braid/accepted-prs.json: it can be deleted at any time, a missing or broken one is harmless, and only list, view and status read it. Commands that act (accept, launch, edit) always ask GitHub.\nChecked: the first review found the cache harmless and one gap in braid status, now fixed; a re-check and CI are running.\nWithout the file, repositories under 500 PRs lose nothing; bigger ones pay one GitHub call per started item on each list, view or status.\nThe answer unblocks merging G into the braid branch, then the docs strand F and the final PR.",
+  "options": [
+    "Yes, keep the cache file",
+    "No, drop it and look up each run"
+  ],
+  "words": "quick donkey",
+  "key": "architecture",
+  "by": "coordinator",
+  "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T21:19:29.907Z",
+      "by": "coordinator"
+    }
+  ]
+}
