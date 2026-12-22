@@ -1,0 +1,27 @@
+{
+  "code": "q-mpor",
+  "item": "0190",
+  "kind": "plan",
+  "text": "Approve the plan of 0190 (Sweep #3): nine fix strands and a docs strand, with 0190/H touching the T3 sign-in lookup",
+  "context": "Project braid (the CLI and board that run AI coding agents), programme Autonomous dev machine, row P86.\n\nWhat it is: 0190 (Sweep #3: the bugs among the ideas, and the last leftovers) checked all 216 open inbox entries against the code. 126 are for the user and were sent to the PM as a sorted list with a top ten. 49 are small proven bugs or gaps, and this plan fixes them in nine fix strands and one docs strand.\n\nWhat was checked: eight researchers judged the entries with evidence, and the coordinator read the code behind nine claims. One bug was reproduced with a fake T3 (a late Hold leaves released agents stopped); most others were read from the code. Four running braids named the files they hold, and strands that touch those files wait for them.\n\nWhat needs a decision: the plan as a whole, the security strand 0190/H (one switch that keeps test runs away from the real T3 and its stored sign-in), and an early pull request into main after the first four strands.\n\nWhat the answer unblocks: the planning pull request, closing 47 finished or repeated inbox entries, and the start of strands A to D side by side.",
+  "options": [
+    "Approve, with an early PR",
+    "Approve, one PR at the end",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "mighty tomato",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T20:29:27.158Z",
+      "by": "coordinator"
+    }
+  ]
+}
