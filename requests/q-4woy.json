@@ -20,6 +20,18 @@
       "event": "opened",
       "at": "2026-12-22T17:54:26.172Z",
       "by": "pm"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T23:52:31.854Z",
+      "by": "user",
+      "text": "A. A: place them as proposed"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T23:52:31.855Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
     }
   ]
 }
