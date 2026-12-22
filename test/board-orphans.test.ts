@@ -4,10 +4,11 @@
 import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { load } from "./support/done-fixtures.ts";
 
@@ -118,13 +119,19 @@ function client(f: Fake, root: string): any {
 const good: any = { board: { braids: [], programmes: [] } };
 const archived = (f: Fake): string[] => f.calls.filter((c) => c.name === "t3_thread_organize").map((c) => `${c.args.action} ${c.args.threadId}`);
 
-function setup(file: string, f: Fake | null = { calls: [] }) {
+function setup(file: string, f: Fake | null = { calls: [] }, over: Record<string, unknown> = {}) {
   const root = repo();
   const logs: string[] = [];
   const warned: string[] = [];
-  const step = T.tidier({ mcp: () => (f === null ? null : client(f, root)), log: (l: string) => void logs.push(l), repos: () => new Set(["demo"]), store: () => file });
-  const read = (minutes: number): Promise<void> => step({ root, good }, at(minutes), (line: string) => void warned.push(line));
-  return { root, logs, warned, read };
+  const work: Promise<void>[] = [];
+  const step = T.tidier({ mcp: () => (f === null ? null : client(f, root)), log: (l: string) => void logs.push(l), repos: () => new Set(["demo"]), store: () => file, background: (w: Promise<void>) => void work.push(w), ...over });
+  /** The step alone, as the board runs it: the archive is left running behind it. */
+  const start = (minutes: number): Promise<void> => step({ root, good }, at(minutes), (line: string) => void warned.push(line));
+  const read = async (minutes: number): Promise<void> => {
+    await start(minutes);
+    await Promise.all(work);
+  };
+  return { root, logs, warned, work, start, read };
 }
 
 const many = (count: number): Thread[] => Array.from({ length: count }, (_, i) => orphan(`o${String(i).padStart(2, "0")}`));
@@ -176,6 +183,69 @@ test("when T3 stops answering, the batch ends at the first failed call", async (
   await s.read(0);
   assert.deepEqual(archived(f), ids(0, 1));
   assert.deepEqual(s.logs, []);
+});
+
+// The worker: the board's thread never reads the database.
+
+/** A worker script in place of the real one; `workerData.store` is the store path, here a file to count its starts in. */
+function workerScript(body: string): URL {
+  const file = join(mkdtempSync(join(scratch, "w-")), "worker.mjs");
+  writeFileSync(file, `import { appendFileSync } from "node:fs";\nimport { parentPort, workerData } from "node:worker_threads";\n${body}\n`);
+  return pathToFileURL(file);
+}
+
+const HANGS = 'appendFileSync(workerData.store, "x"); setInterval(() => {}, 1000);';
+
+test("a worker that fails: nothing to do, and no call", async () => {
+  for (const [body, why] of [['throw new Error("boom");', /failed \(boom\)/], ["process.exit(0);", /stopped without an answer/]] as const) {
+    const f: Fake = { calls: [] };
+    const s = setup(store(many(1)), f, { worker: workerScript(body) });
+    await s.read(0);
+    assert.deepEqual(archived(f), []);
+    assert.match(s.warned[0] ?? "", /^nothing to do for subagents of deleted threads, because /);
+    assert.match(s.warned[0] ?? "", why);
+  }
+});
+
+test("a worker that hangs: the step doesn't wait, and it is given up after the limit", async () => {
+  const f: Fake = { calls: [] };
+  const starts = join(mkdtempSync(join(scratch, "c-")), "starts");
+  const s = setup(starts, f, { worker: workerScript(HANGS), limitMs: 1500 });
+  await s.start(0);
+  assert.deepEqual(s.warned, []); // the step is over while the read still runs
+  await s.start(6);
+  await s.start(12);
+  assert.equal(s.work.length, 1); // no second read while one runs
+  await Promise.all(s.work);
+  assert.deepEqual(archived(f), []);
+  assert.match(s.warned[0] ?? "", /took longer than 1.5 s/);
+  assert.equal(readFileSync(starts, "utf8"), "x");
+  await s.read(18); // the worker is gone: the next full read reads again
+  assert.equal(readFileSync(starts, "utf8"), "xx");
+});
+
+test("the board's thread never opens the database: it doesn't even load node:sqlite", () => {
+  const root = repo();
+  const file = store(many(1));
+  const script = `
+    const [tidy, root, file] = process.argv.slice(2);
+    const { tidier } = await import(tidy);
+    const calls = [];
+    const client = { callTool: async (name, args) => (calls.push([name, args.threadId]), name === "t3_project_list" ? { projects: [{ id: "p1", workspaceRoot: root }] } : { threads: [] }) };
+    const work = [];
+    const step = tidier({ mcp: () => client, log: () => {}, repos: () => new Set(), store: () => file, background: (w) => work.push(w) });
+    await step({ root, good: { board: { braids: [], programmes: [] } } }, new Date(), () => {});
+    await Promise.all(work);
+    const loaded = () => process.moduleLoadList.includes("NativeModule sqlite");
+    const before = loaded();
+    await import("node:sqlite");
+    console.log(JSON.stringify({ archived: calls.filter((c) => c[0] === "t3_thread_organize").map((c) => c[1]), before, control: loaded() }));
+  `;
+  const tidy = new URL("../dist/board/tidy.js", import.meta.url).href;
+  const run = join(mkdtempSync(join(scratch, "c-")), "board.mjs"); // a file: a worker inherits `-e`'s flags and fails
+  writeFileSync(run, script);
+  const out = execFileSync(process.execPath, [run, tidy, root, file], { encoding: "utf8" });
+  assert.deepEqual(JSON.parse(out), { archived: ["o00"], before: false, control: true });
 });
 
 // The reader.

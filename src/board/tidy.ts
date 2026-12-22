@@ -11,7 +11,8 @@
 // state, so a thread the user un-settled or un-snoozed by hand is left until its braid's state changes.
 //
 // At the same full read it archives, a batch at a time, the settled subagents of this project whose parent thread is deleted
-// (0088/E, src/board/orphans.ts): T3 hides them from its lists and never archives them. Once per thread (the same memory).
+// (0088/E, src/board/orphans.ts): T3 hides them from its lists and never archives them. Once per thread (the same memory). Which
+// they are is read in a worker thread and the step doesn't wait for it (src/board/orphans-read.ts).
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { loadReviews, type ReviewRecord } from "../braids/reviews.js";
@@ -19,9 +20,8 @@ import { ensureStateDir, mainCheckout, renameRetry } from "../braids/state.js";
 import { parseThreadTitle, titleRepoName } from "../braids/title.js";
 import { repoNameOf } from "../braids/worktrees.js";
 import { McpError, type McpClient } from "../t3mcp/client.js";
-import { t3StorePath } from "../t3/store.js";
 import type { BoardData, BraidCard } from "./model.js";
-import { orphanSubagents } from "./orphans.js";
+import { readOrphans } from "./orphans-read.js";
 import { FULL_EVERY_MS, LIVE_STATUSES, listUnsettled, projectIdAt } from "./t3-mcp.js";
 import type { Json } from "./t3.js";
 import type { Waker } from "./wake.js";
@@ -179,6 +179,8 @@ export type TidyMemory = Readonly<Record<string, TidyMemoryEntry>>;
 /** An entry is forgotten after this long: a thread that old is long settled or gone. */
 const MEMORY_DAYS = 90;
 const ARCHIVE_KEY = "archive:";
+/** The archive entries, which the settle step keeps as the file has them: they are written while it waits for T3. */
+const archivesOf = (memory: TidyMemory): TidyMemory => Object.fromEntries(Object.entries(memory).filter(([, e]) => e.action === "archive"));
 const ACTIONS: readonly string[] = ["settle", "snooze"];
 const STATES: readonly string[] = ["Done", "Dropped", "Planned", "Queued", "Held"];
 
@@ -250,6 +252,11 @@ export interface TidyOptions {
   readonly repos?: (root: string) => ReadonlySet<string>;
   /** T3's database; `t3StorePath()` unless given (tests). */
   readonly store?: () => string;
+  /** The read's worker script and time limit (tests). */
+  readonly worker?: URL;
+  readonly limitMs?: number;
+  /** Told of each read and archive left running behind the step, so a test can wait for it. */
+  readonly background?: (work: Promise<void>) => void;
 }
 
 /** The most subagents of deleted threads one full read archives, per project: each is one call to T3. */
@@ -266,9 +273,56 @@ export function tidier(opts: TidyOptions): Waker {
   /** T3's project id per served root, once found. */
   const projects = new Map<string, string>();
   let shared: { at: number; list: Promise<Json[]> } | null = null;
-  const storeOf = opts.store ?? (() => t3StorePath());
   /** Threads T3 refused to archive: asked again only after the others, so they can't fill every batch. */
   const refused = new Set<string>();
+  /** The projects whose read or archive calls are under way: none starts a second one. */
+  const archiving = new Set<string>();
+  /** Settles when the last worker has gone: one reads at a time, over every project. */
+  let reader: Promise<void> = Promise.resolve();
+
+  const archive = async (root: string, projectId: string, at: Date, warn: (line: string, once?: string) => void): Promise<void> => {
+    const read = reader.then(() => readOrphans(projectId, { store: opts.store?.() ?? null, worker: opts.worker, limitMs: opts.limitMs }));
+    reader = read.then((r) => r.ended);
+    const orphans = await (await read).result;
+    if ("unavailable" in orphans) {
+      warn(`nothing to do for subagents of deleted threads, because ${orphans.unavailable}`, "tidy store");
+      return;
+    }
+    const client = opts.mcp();
+    if (client === null) {
+      return;
+    }
+    const known = readTidy(root);
+    const due = orphans.value.filter((thread) => known[`${ARCHIVE_KEY}${thread}`] === undefined);
+    const batch = [...due.filter((t) => !refused.has(t)), ...due.filter((t) => refused.has(t))].slice(0, ARCHIVE_BATCH);
+    const done: Record<string, TidyMemoryEntry> = {};
+    for (const thread of batch) {
+      try {
+        await client.callTool("t3_thread_organize", { threadId: thread, action: "archive" });
+      } catch (error) {
+        const why = error instanceof Error ? error.message : String(error);
+        warn(`T3 refused to archive a subagent of a deleted thread (${thread}: ${why}); trying again at the next full read`, "tidy archive");
+        if (error instanceof McpError && error.kind !== "error") {
+          break; // signed out or T3 doesn't answer: the rest would fail the same way
+        }
+        refused.add(thread);
+        continue;
+      }
+      refused.delete(thread);
+      done[`${ARCHIVE_KEY}${thread}`] = { action: "archive", at: at.toISOString() };
+    }
+    const archived = Object.keys(done).length;
+    if (archived === 0) {
+      return;
+    }
+    try {
+      writeTidy(root, { ...readTidy(root), ...done });
+    } catch (error) {
+      warn(`the tidy memory (.braid/t3-tidy.json) can't be written (${error instanceof Error ? error.message : String(error)})`, "tidy memory");
+    }
+    log(`${basename(mainCheckout(root))}: tidied: archived ${archived}`);
+  };
+
   return async ({ root, good }, at, warn) => {
     const client = opts.mcp();
     if (client === null) {
@@ -328,33 +382,9 @@ export function tidier(opts: TidyOptions): Waker {
       memory[step.thread] = { action: step.action, state: step.state, at: at.toISOString() };
       count[step.action]++;
     }
-    let archived = 0;
-    const orphans = orphanSubagents(storeOf(), projectId);
-    if ("unavailable" in orphans) {
-      warn(`nothing to do for subagents of deleted threads, because ${orphans.unavailable}`, "tidy store");
-    } else {
-      const due = orphans.value.filter((thread) => memory[`${ARCHIVE_KEY}${thread}`] === undefined);
-      const batch = [...due.filter((t) => !refused.has(t)), ...due.filter((t) => refused.has(t))].slice(0, ARCHIVE_BATCH);
-      for (const thread of batch) {
-        try {
-          await client.callTool("t3_thread_organize", { threadId: thread, action: "archive" });
-        } catch (error) {
-          const why = error instanceof Error ? error.message : String(error);
-          warn(`T3 refused to archive a subagent of a deleted thread (${thread}: ${why}); trying again at the next full read`, "tidy archive");
-          if (error instanceof McpError && error.kind !== "error") {
-            break; // signed out or T3 doesn't answer: the rest would fail the same way
-          }
-          refused.add(thread);
-          continue;
-        }
-        refused.delete(thread);
-        memory[`${ARCHIVE_KEY}${thread}`] = { action: "archive", at: at.toISOString() };
-        archived++;
-      }
-    }
     if (JSON.stringify(memory) !== JSON.stringify(before)) {
       try {
-        writeTidy(root, memory);
+        writeTidy(root, { ...memory, ...archivesOf(readTidy(root)) });
       } catch (error) {
         warn(`the tidy memory (.braid/t3-tidy.json) can't be written (${error instanceof Error ? error.message : String(error)})`, "tidy memory");
       }
@@ -362,8 +392,12 @@ export function tidier(opts: TidyOptions): Waker {
     if (count.settle + count.snooze > 0) {
       log(`${basename(mainCheckout(root))}: tidied: settled ${count.settle}, snoozed ${count.snooze}`);
     }
-    if (archived > 0) {
-      log(`${basename(mainCheckout(root))}: tidied: archived ${archived}`);
+    if (!archiving.has(root)) {
+      archiving.add(root);
+      const work = archive(root, projectId, at, warn)
+        .catch((error: unknown) => warn(`archiving the subagents of deleted threads failed (${error instanceof Error ? error.message : String(error)})`, "tidy archive"))
+        .finally(() => archiving.delete(root));
+      opts.background?.(work.then(() => {}));
     }
   };
 }
