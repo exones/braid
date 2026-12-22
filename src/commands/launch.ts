@@ -25,7 +25,7 @@ import { startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
 
-const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
+const USAGE = "usage: braid launch <id> --role worker|review|research|sprinter [--thread <coordinator thread id>] [--pr <n>|<PR url>] [--focus <text>] [--question <text>] [--decision <text>] [--time-box <text>] | braid launch <id> --role sprinter --thread <PM thread id> [--child <thread id>] | braid launch <id> --role <role> --child <thread id>";
 
 /** The role's key in BRAID.md `models`, its `delegate_task` role, isolation, title role and skill. */
 const ROLES = {
@@ -38,7 +38,8 @@ const ROLES = {
 
 /** The most fast-lane fixes in flight under one PM thread. */
 export const FAST_LANE_CAP = 3;
-const FAST_REFERENCE = ".agents/skills/braid/references/fast-lane.md";
+/** The sprinter reads the braid skill's fast-lane reference by skill, not by a repository path that other projects lack. */
+const FAST_REFERENCE = "the braid skill's fast-lane reference (references/fast-lane.md in the braid skill folder)";
 
 export interface LaunchOptions {
   /** The provider caches folder, as `braid limits` reads it. */
@@ -64,6 +65,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
     pr: { type: "string" },
     focus: { type: "string" },
     question: { type: "string" },
+    decision: { type: "string" },
+    "time-box": { type: "string" },
     child: { type: "string" },
   });
   const role = str(values, "role");
@@ -162,7 +165,7 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   } else {
     task = [
       `You are a braid researcher for ${id}. Use the ${r.skill} skill (sibling folder of the braid skill).`,
-      `Question: ${need("--question <text>", str(values, "question"))}. Decision it feeds: the plan of ${id}. Time box: 20 minutes. Source ids start at S1.`,
+      `Question: ${need("--question <text>", str(values, "question"))}. Decision it feeds: ${str(values, "decision") ?? `the plan of ${id}`}. Time box: ${str(values, "time-box") ?? "20 minutes"}. Source ids start at S1.`,
     ].join("\n");
   }
 
