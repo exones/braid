@@ -1,0 +1,25 @@
+{
+  "code": "q-el1t",
+  "item": "0188",
+  "kind": "decision",
+  "text": "Go to launch the final PR's reviewer (one worktree, about 100 MB) despite the disk freeze?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0188 (Release readiness: what users will hit, teams, external tasks, a database). All five research strands are merged. The final PR #657 into main changes only braids/: it adds the braid's report.md, which summarises the strands and gives the side-by-side team comparison and the options per topic. It needs an independent review before the handover. The PM froze new worktrees, workers and reviewers because the disk is low. A reviewer task runs in its own worktree, about 100 MB, and reads only Markdown. The answer unblocks the review, then braid accept and the handover of #657 to the PM.",
+  "options": [
+    "Launch the reviewer now",
+    "Wait until the disk is cleared"
+  ],
+  "words": "sticky lion",
+  "by": "coordinator",
+  "thread": "mcp:d9340a58-6c3b-4064-b72e-c4a2b0a900d8",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T17:32:01.710Z",
+      "by": "coordinator"
+    }
+  ]
+}
