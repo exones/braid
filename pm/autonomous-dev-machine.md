@@ -1030,3 +1030,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: tidy-river-5td9 (0088/G #652 at e2be7fca, the board's hourly signed-in clean deletes work-free checkouts, branches and proven-empty orphans) forwarded to the user with the PM's A; data case under steady.
 - 2026-12-22: the user answered tidy-river-5td9: merge #652 (0088/G) at e2be7fca; the coordinator has the answer and goes on to 0088/H.
 - 2026-12-22: 0088/G merged into its braid branch (#652, e2be7fca); 0088/H (doctor and the board show leftovers and low disk, artifact totals and prune) running.
+- 2026-12-22: 0187/B merged into its braid branch (#654, 5a55a1a6); 0187/C (CLI wording and small records) running. New leftovers zxzn, 3iaq, oqqt.
