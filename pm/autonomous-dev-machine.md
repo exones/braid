@@ -103,6 +103,7 @@ rows:
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
 queue:
   - 0192 2026-12-22T23:24:21.580Z
+  - 0191 2026-12-22T23:36:32.493Z
 ---
 # PM plan: Autonomous dev machine
 
