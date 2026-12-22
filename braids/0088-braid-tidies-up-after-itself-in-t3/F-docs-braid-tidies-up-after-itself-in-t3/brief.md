@@ -3,13 +3,13 @@ id: '0088/F'
 title: "Docs: braid tidies up after itself in T3"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0088/A', '0088/D', '0088/E']
+dependencies: ['0088/A', '0088/D', '0088/E', '0088/G', '0088/H']
 order: 60
 ---
 
 ## Goal
 
-The docs are true as a whole after this braid: what braid does to keep T3 light (fsmonitor off in braid's git calls, pruning checkpoint refs, archiving orphaned subagents), and how a user runs it.
+The docs are true as a whole after this braid: what braid does to keep T3 light (fsmonitor off in braid's git calls, pruning checkpoint refs, archiving orphaned subagents, removing leftover checkouts, `braid doctor` and the low-disk warning), and how a user runs it.
 
 Expected size: about 120 lines in 5 files.
 
@@ -20,7 +20,7 @@ Expected size: about 120 lines in 5 files.
 
 ## Change
 
-- Bring those docs up to date as a whole: `braid t3 prune-refs` in `docs/cli.md` and the help, the `clean` step, the board's archiving of orphaned subagents (`docs/board.md`), the decisions and their reasons (`docs/decisions.md`: the ref rule; archive, not delete; why 0088/B and 0088/C were dropped), the roadmap's status.
+- Bring those docs up to date as a whole: `braid t3 prune-refs` in `docs/cli.md` and the help, the `clean` step, the board's archiving of orphaned subagents and its leftover-checkout sweep and low-disk warning (`docs/board.md`), `braid doctor` and the wider `braid clean` (`docs/cli.md`, the roadmap's P18), the decisions and their reasons (`docs/decisions.md`: the ref rule; archive, not delete; why 0088/B and 0088/C were dropped), the roadmap's status.
 
 ## Already decided
 

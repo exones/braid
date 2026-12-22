@@ -11,11 +11,11 @@ autonomy: free
 
 ## Goal
 
-Programme pm/autonomous-dev-machine, row P35, for the user's machine: braid stops leaving load behind in T3. T3 rechecks every unsettled, unarchived top-level thread with a branch each minute (35 such threads were braid's); it keeps every settled thread's checkpoint refs for ever (5,643 refs in agento slowed every `git for-each-ref`); deleting a parent leaves its subagents behind (806 settled subagents still active on 2026-11-28, 570 of them with a deleted parent); and braid's own git calls start fsmonitor daemons in everix4's 82 worktrees. Evidence and recipes: `braids/0083-how-braid-can-read-t3-lightly/report.md` ("Recommendation for braid" 5, 8–10; part 5; "What else loads the machine"), helper scripts in `~/.braid/artifacts/agento/0083/` (`seg.mjs`, `unmatched.mjs`, `prune-refs.ps1`). Performance is the priority.
+Programme pm/autonomous-dev-machine, row P35, for the user's machine: braid stops leaving load behind in T3. T3 rechecks every unsettled, unarchived top-level thread with a branch each minute (35 such threads were braid's); it keeps every settled thread's checkpoint refs for ever (5,643 refs in agento slowed every `git for-each-ref`); deleting a parent leaves its subagents behind (806 settled subagents still active on 2026-11-28, 570 of them with a deleted parent); and braid's own git calls start fsmonitor daemons in everix4's 82 worktrees. Evidence and recipes: `braids/0083-how-braid-can-read-t3-lightly/report.md` ("Recommendation for braid" 5, 8–10; part 5; "What else loads the machine"), helper scripts in `~/.braid/artifacts/agento/0083/` (`seg.mjs`, `unmatched.mjs`, `prune-refs.ps1`). Performance is the priority. On 2026-12-22 drive C: filled to 0.4 GB free with leftover worker checkouts (149 folders for everix4, 50 for agento); the PM added 0088/G and 0088/H for that, from the user.
 
 Re-planned 2026-12-22 (the PM, as the user's proxy): 0184 (The board tidies T3 threads by itself) now settles finished braids' threads, and 0080 (The board talks to T3 directly) gives braid its own T3 client, so the settling strand and the CLI-call strand are dropped and the rest uses that client.
 
-What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe refs, and applied removes them; the board archives settled subagents whose parent is deleted; a gate or `braid` command in an everix4 worktree starts no fsmonitor daemon.
+What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe refs, and applied removes them; the board archives settled subagents whose parent is deleted; a gate or `braid` command in an everix4 worktree starts no fsmonitor daemon; the board removes leftover checkouts by itself, and `braid doctor` and the board show what is left, its size, and a low-disk warning.
 
 ## Strands
 
@@ -26,12 +26,15 @@ What a user can try at the end: `braid t3 prune-refs` in dry run lists only safe
 | 0088/C | Dropped 2026-12-22: replaced by 0184 | | |
 | 0088/D | `braid t3 prune-refs`: 0083's rule, dry run by default, the live list over braid's T3 client, also a `braid clean` step | L | |
 | 0088/E | The board archives settled subagents whose parent is deleted | M | |
-| 0088/F | Docs: braid tidies up after itself in T3 | S | A, D, E |
+| 0088/G | braid finds and removes leftover checkouts: the whole-project `braid clean` also covers Dropped items, closed PRs, orphan folders and checkouts kept for a slow T3, and the acting board runs it by itself | L | |
+| 0088/H | braid doctor and the board show leftover checkouts and low disk | M | G |
+| 0088/F | Docs: braid tidies up after itself in T3 | S | A, D, E, G, H |
 
-Run order: A, D, E, F; one worker at a time. 0097 (The board never waits on git or t3) works in the board's process-spawning code at the same time: merge `main` into this braid branch before each strand starts, and tell the PM when a strand touches the same files.
+Run order: A, G, H, D, E, F (G and H first, as the disk is full); one worker at a time. 0097 (The board never waits on git or t3) works in the board's process-spawning code at the same time: merge `main` into this braid branch before each strand starts, and tell the PM when a strand touches the same files.
 
 ## Already decided
 
+- The PM, 2026-12-22, from the user ("Why can't braid clean do / see if some should have been removed but were not?"): add a project-wide leftover-checkout sweep and a `braid doctor` and board view with sizes and a low-disk warning, as strands of 0088; a data case under steady, so it goes to the user before it merges.
 - The PM, 2026-12-22, as the user's proxy: drop 0088/C (replaced by 0184, merged as 4c2536a); narrow 0088/E to settled subagents whose parent is deleted; drop what of 0088/B is already in `main`; no older braid versions run anywhere, so no compatibility with older braid code, but existing data (records, `.braid/` state) still loads.
 - The user, 2026-11-28, on 0083's follow-ups (c, d, e and the CLI cache): "So otherwise I agree with your propositions"; performance is the priority.
 - The PM, 2026-11-28: 0080's auto-settle-off strand (0080/G) was dropped by the user (q-htgo, "M. B"), so coordinators auto-settle as T3 does today, and settling here is about the threads T3 leaves unsettled. The live list on 2026-11-28 (`t3_thread_list {allProjects: true, settled: false}`, 60 threads) shows which: completed coordinator threads of finished braids (everix 0008, 0010, 0014–0018, 0020; dctl-studio 0013–0016; braid 0077, 0080, 0086), finished top-level worker threads (everix 0012/A, 0014/B, 0014/C, 0014/E, 0015/D, 0017/A; dctl-studio 0013/G, 0014/B, 0015/B, 0016/B; braid 0078/L) and a completed review subagent (everix 0035/D).
@@ -49,6 +52,7 @@ Run order: A, D, E, F; one worker at a time. 0097 (The board never waits on git 
 
 - Deleting T3 threads (no T3 interface does it), and settling or archiving the user's own threads.
 - Settling and snoozing braid's threads (0184).
+- Other `braid doctor` checks from P18 (path rules, a `cleanup:` field).
 - An automatic `git gc` (D may offer it as an opt-in flag); T3's per-turn checkpoints, logs, PR sweep and the upstream asks (the user's).
 
 ## Completion
@@ -59,6 +63,10 @@ Run order: A, D, E, F; one worker at a time. 0097 (The board never waits on git 
   Proof: 0088/D's tests and its read-only count check on the real repository, in its report.
 - [ ] The board archives settled subagents whose parent is deleted, and nothing else (0088/E)
   Proof: 0088/E's tests, its scratch-thread check and its read-only count, in its report.
+- [ ] The whole-project `braid clean` finds and removes the safe leftover checkouts (Dropped items, closed PRs, orphan folders, checkouts kept for a slow T3), the acting board runs it by itself, and nothing with work in it is removed (0088/G)
+  Proof: 0088/G's tests and its read-only dry run on agento and everix4, in its report.
+- [ ] `braid doctor` and the board show leftover checkouts with sizes and warn on low disk (0088/H)
+  Proof: 0088/H's tests and a real `braid doctor` run, in its report.
 - [ ] Docs are true as a whole (0088/F)
   Proof: 0088/F's report lists every doc checked.
 
