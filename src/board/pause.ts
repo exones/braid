@@ -70,9 +70,12 @@ export interface HeldMark {
 
 export const heldMark = (p: Pause, forwarded: boolean): HeldMark => ({ as: reasonOf(p) === "hold" ? "held" : "paused", quiet: forwarded });
 
+/** Who holds a braid, since when and why: `Held by you since 09:12 for “…”`. */
+export const heldLead = (p: Pause, now: Date): string => `Held by ${holderOf(p)} since ${clock(p.at, now)}${(p.words ?? "").trim() === "" ? "" : ` for “${p.words}”`}`;
+
 /** The Questions panel's line under a request on a held or paused braid. */
 export function heldNote(p: Pause, mark: HeldMark, now: Date): string {
-  const lead = mark.as === "held" ? `Held by ${holderOf(p)} since ${clock(p.at, now)}${(p.words ?? "").trim() === "" ? "" : ` for “${p.words}”`}` : `Paused for a limit since ${clock(p.at, now)}`;
+  const lead = mark.as === "held" ? heldLead(p, now) : `Paused for a limit since ${clock(p.at, now)}`;
   return `${lead} · ${mark.quiet ? "no push while it lasts · " : ""}the braid acts on your answer after ${mark.as === "held" ? "Go" : "it resumes"}`;
 }
 

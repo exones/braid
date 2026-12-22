@@ -27,7 +27,8 @@ import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
-import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
+import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
+import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
 import { chipRest } from "../../src/board/autonomy-words.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
@@ -1523,8 +1524,8 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
 /** The lanes open until the user chooses otherwise: every lane but Done (a long list of finished work). */
 const OPEN_LANES: readonly Lane[] = ["Waiting", "In Progress", "Queued", "Held", "To Do"];
 
-/** Which lanes are open (from `md` up), remembered per lane in this browser. */
-function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
+/** Which lanes are open (from `md` up), remembered per lane in this browser. Read once by the page: the lanes and the side panels' widths both need it. */
+export function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
   const [stored, store] = useRemembered("braid-lanes", "{}");
   const chosen = useMemo((): Partial<Record<Lane, boolean>> => {
     try {
@@ -1591,10 +1592,11 @@ export function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; det
  * The lanes. From `md` up they stand side by side, each collapsing to a strip from its header; on a phone a tab bar with
  * counts shows one lane at a time (Needs You first), and swiping left or right moves to the next or previous lane.
  */
-function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean }) {
+function Board({ data, details, lanes }: { data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean; lanes: ReturnType<typeof useOpenLanes> }) {
   const [active, setActive] = useState<Lane>(data.lanes[0] ?? "Waiting");
-  const [isOpen, setOpen] = useOpenLanes();
-  const columns = data.lanes.map((lane) => (isOpen(lane) ? "minmax(0,1fr)" : "3rem")).join(" ");
+  const [isOpen, setOpen] = lanes;
+  // Each open lane keeps its minimum (0183/B): narrower than that, the lanes scroll sideways.
+  const columns = data.lanes.map((lane) => (isOpen(lane) ? `minmax(${LANE_MIN}px,1fr)` : `${LANE_STRIP}px`)).join(" ");
   // A braid still being planned whose row holds a place shows once, as the row's card in Queued (0171).
   const rows = (data.queueRows ?? []).map(rowItem);
   const planning = new Set(rows.flatMap((r) => (r.row.braid === null ? [] : [`${r.project}/${r.row.braid}`])));
@@ -1628,7 +1630,8 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
       </div>
       <div
         style={{ "--lanes": columns } as CSSProperties}
-        className="grid grid-cols-[var(--lanes)] items-start gap-3 p-4 max-md:grid-cols-1 max-md:px-3.5"
+        // gap-2.5 and px-3 are LANE_GAP and LANES_PAD (src/board/widths.ts): the lanes' minimum the side panels leave room for.
+        className="grid grid-cols-[var(--lanes)] items-start gap-2.5 px-3 py-4 md:overflow-x-auto max-md:grid-cols-1 max-md:gap-3 max-md:p-4 max-md:px-3.5"
         onTouchStart={(e) => {
           const t = e.touches[0];
           // A touch that starts at a screen edge is the browser's back or forward gesture, not a swipe.
@@ -2246,8 +2249,8 @@ const QUESTIONS_KEY = "braid-questions-open";
 /** The side panel opened last: the one that stays open where only one fits. */
 const LAST_KEY = "braid-side-panel";
 
-/** Below this width the two side panels don't both fit: opening one collapses the other (D118). */
-const NARROW = "(max-width: 1599px)";
+/** The width the Questions panel was dragged to (0183/B), in this browser. */
+const WIDTH_KEY = "braid-questions-width";
 
 /** A value remembered in this browser (local storage), kept for the page when storage is off. */
 export function useRemembered(key: string, fallback: string): [string, (value: string) => void] {
@@ -2268,25 +2271,25 @@ export function useRemembered(key: string, fallback: string): [string, (value: s
   }];
 }
 
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
+/** The window's width, kept current. */
+function useWindowWidth(): number {
+  const [width, setWidth] = useState(() => document.documentElement.clientWidth || innerWidth);
   useEffect(() => {
-    const query = matchMedia(NARROW);
-    const onChange = () => setNarrow(query.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
+    const onResize = () => setWidth(document.documentElement.clientWidth || innerWidth);
+    addEventListener("resize", onResize);
+    return () => removeEventListener("resize", onResize);
   }, []);
-  return narrow;
+  return width;
 }
 
 type SidePanel = "programmes" | "questions";
 
 /**
- * Whether the programmes panel and the Questions panel are open (not a rail): open until collapsed, then remembered. On a
- * narrow desktop only one is open, the one opened last; `programmes` false: there is no programmes panel to share with.
+ * Whether the programmes panel and the Questions panel are open (not a rail): open until collapsed, then remembered. Where both
+ * and the lanes' minimum don't fit the window (`narrow`, 0183/B), only one is open, the one opened last; `programmes` false:
+ * there is no programmes panel to share with.
  */
-function useSidePanels(programmes: boolean): { readonly open: Readonly<Record<SidePanel, boolean>>; readonly set: (panel: SidePanel, on: boolean) => void } {
-  const narrow = useNarrow();
+function useSidePanels(programmes: boolean, narrow: boolean): { readonly open: Readonly<Record<SidePanel, boolean>>; readonly set: (panel: SidePanel, on: boolean) => void } {
   const [prog, setProg] = useRemembered(PANEL_KEY, "1");
   const [questions, setQuestions] = useRemembered(QUESTIONS_KEY, "1");
   const [last, setLast] = useRemembered(LAST_KEY, "questions");
@@ -3123,13 +3126,22 @@ export function App() {
   const queueRows = all.state === "ready" ? all.data.queueRows.filter((r) => selected.includes(r.project) && (only === null || r.project === only.project && r.programme === only.slug)) : [];
   const board = all.state === "ready" ? { queueRows, lanes: all.data.lanes, braids: all.data.braids.filter((b) => selected.includes(b.project) && (only === null || (b.project === only.project && only.braids.includes(b.id)))) } : null;
   const panel = programmes.some((p) => p.section !== null) || only !== null;
-  const sides = useSidePanels(panel);
+  // The widths (0183/B): the lanes' minimum from the lanes open, both side panels open only where they and that minimum fit.
+  const lanesOpen = useOpenLanes();
+  const windowWidth = useWindowWidth();
+  const laneList = all.state === "ready" ? all.data.lanes : [];
+  const minLanes = lanesMin(laneList.filter((l) => lanesOpen[0](l)).length, laneList.filter((l) => !lanesOpen[0](l)).length);
+  const sides = useSidePanels(panel, !bothFit(windowWidth, minLanes));
+  const [storedWidth, storeWidth] = useRemembered(WIDTH_KEY, "");
+  const left = !panel ? 0 : sides.open.programmes ? PROGRAMMES_WIDTH : RAIL_WIDTH;
+  const width = { now: questionsWidth(storedWidth, windowWidth, left, minLanes), max: questionsMax(windowWidth, left, minLanes), set: (w: number) => storeWidth(String(w)) };
   // Every project's open requests, whatever the filter shows: what a send is checked against.
   const openList = all.state === "ready" ? all.data.questions : null;
   useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
-  const waiting = splitQuestions(questions).ranked;
+  // Not active questions are out of every count (0183/B).
+  const waiting = splitQuestions(questions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
-  const panelView = useQuestionView(questions);
+  const panelView = useQuestionView(questions, selected);
   const [view, setView] = usePhoneView(all.state === "ready", waiting.length);
   const showRequests = useRef(() => {});
   showRequests.current = () => {
@@ -3255,12 +3267,13 @@ export function App() {
               board === null ? null : (
                 <div className="flex items-stretch max-md:flex-col">
                   {panel && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
+                  {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
+                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />
                   <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
-                    <DragScope><Board data={board} details={details} /></DragScope>
+                    <DragScope><Board data={board} details={details} lanes={lanesOpen} /></DragScope>
                   </div>
-                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} />
                 </div>
               )
             }

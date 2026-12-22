@@ -371,6 +371,8 @@ export function demoSignals(now: Date = new Date()): ReadSignals {
   // Requests for the Questions panel's grouping and filters (0166/A): a request of 0006 (programme inbox-sweep) that its PM hasn't answered for three hours (it escalates to you), and an FYI.
   requests.push(request("0006", "question", "Should the audit log keep failed sign-ins for a year?", 190, { to: "pm", pm: "demo-pm-2", context: "Failed sign-ins are about 2% of the sample events. A year of them doubles the log.", options: ["Keep them a year", "Keep them 90 days"] }));
   requests.push(request("0009", "look", "Report totals now include refunds (the PM decided).", 110));
+  // A programme whose braids are all done, nothing in its line: its PM's own question stops it (0183/B, "stops programme" only when true).
+  programmes.push(request("pm/docs-site", "decision", "Publish the docs site now, or wait for the search page?", 45, { by: "pm", thread: "demo-pm-5", options: ["Publish now", "Wait for the search page"], context: "Every row of docs-site is done. The search page of 0005 would make the site easier to use, and isn't planned yet." }));
   const began: Readonly<Record<string, number>> = { "0002/B": 14, "0004/A": 25, "demo/inbox-sweep pm": 14 };
   return {
     now,
@@ -538,7 +540,7 @@ function demoPlanFiles(now: Date): PlanRead[] {
 export function apiPlans(): PlanRead[] {
   return [
     planOf("broken-plan", "origin/pm/broken-plan", plan(["programme: broken-plan", "title: Broken plan", "goal: A plan the PM wrote wrong", "state: paused"])),
-    planOf("working-product", "pm/working-product", plan(["programme: working-product", "title: Working API", "goal: The public API, limited and documented", "thread: api-pm-1", "limit: 2", "state: running", "next: P3 OpenAPI docs, after 0002 merges", "rows:", "  - P0 | 0004 | Health check endpoint | done", "  - P1 | 0001 | Rate limits per key | running", "  - P2 | 0002 | Token rotation | running", "  - P3 | 0003 | OpenAPI docs | planned"])),
+    planOf("working-product", "pm/working-product", plan(["programme: working-product", "title: Working API", "goal: The public API, limited and documented", "thread: api-pm-1", "limit: 2", "state: running", "next: P3 OpenAPI docs, after 0002 merges", "rows:", "  - P0 | 0004 | Health check endpoint | done", "  - P1 | 0001 | Rate limits per key | running", "  - P2 | 0002 | Token rotation | running", "  - P3 | 0003 | OpenAPI docs | planned", "  - P4 | 0006 | Usage export | queued", "  - P5 | - | Billing hooks | planned", "queue:", "  - 0006"])),
   ];
 }
 
@@ -567,6 +569,8 @@ const API_PANEL_FILES: Readonly<Record<string, string>> = {
   "braids/0005-search/C-page/brief.md": brief("0005/C", "Search page", "To Do", "order: 3\ndependencies:\n  - 0005/A\n"),
   "braids/0005-search/D-accents/brief.md": brief("0005/D", "Accented letters", "In Progress", "order: 4\n"),
   "braids/0005-search/E-spike/brief.md": brief("0005/E", "Spike: search engines", "Done", "order: 5\n"),
+  // In working-product's line (0183/B): its coordinator's question folds under Not active until it starts.
+  "braids/0006-usage-export/brief.md": brief("0006", "Usage export", "To Do", "labels:\n  - tier:S\n"),
   // A brief braid can't read (0150): a status it doesn't accept. It is a card in Needs You, and the project's note lists the error.
   "braids/0003-openapi-docs/A-spec/brief.md": brief("0003/A", "Spec page", "In Review", "order: 1\n"),
 };
@@ -587,10 +591,23 @@ export function apiPanelSignals(now: Date = new Date()): ReadSignals {
     ask("q-1m9x", "gold seal", "0003", "look", "Token rotation goes next; the OpenAPI docs wait unless you say otherwise.", 300),
     ask("q-4e6t", "dusty owl", "0001", "look", "The rate-limit headers are live on the test site.", 40),
   ];
+  // The PM's questions say what they are about (0183/B): a strand, a braid, a plan row with no braid yet, or only the programme;
+  // one about a braid never started folds under Not active, one it can't start without (--before-start) stays with "can't start".
+  const pm = (code: string, words: string, text: string, minutes: number, extra: Partial<NewRequest> = {}): Request => newRecord({ id: "pm/working-product", by: "pm", kind: "decision", text, at: at(minutes), thread: "api-pm-1", code, words, ...extra });
+  const programmes = [
+    pm("q-6a1b", "plain heron", "Should the limit headers give the window in seconds?", 6, { about: "0001/B", options: ["Seconds", "An HTTP date"] }),
+    pm("q-6a2c", "warm pebble", "Rotate tokens on each deploy, or once a day?", 14, { about: "0002", kind: "question" }),
+    pm("q-6a3d", "green kite", "Should billing hooks come before the usage export?", 22, { about: "P5" }),
+    pm("q-6a4e", "still brook", "Publish the API changelog weekly, or with each release?", 30),
+    pm("q-6a5f", "late finch", "OpenAPI 3.1 or 3.0 for the docs?", 70, { about: "P3" }),
+    pm("q-6a6g", "round acorn", "Which host for the docs: the repository's pages or the website?", 55, { about: "0003", beforeStart: true, kind: "question" }),
+  ];
+  open.push(ask("q-6a7h", "soft drum", "0006", "question", "Export usage per key, or per account?", 80));
   const answered = (r: Request, minutes: number, by: "user" | "pm", text: string, reason?: string): Request => ({ ...r, state: "answered", events: [...r.events, { event: "answered", at: at(minutes), by, text, ...(reason === undefined ? {} : { reason }) }] });
   return {
     ...base,
     requests: new Map([...base.requests, ...open.map((r) => [r.id, r] as const)]),
+    programmes,
     closed: [
       answered(ask("q-2c4v", "swift moth", "0002", "question", "How long does an old token keep working?", 1100), 1050, "user", "24 hours, and log each use"),
       answered(ask("q-5r8k", "mellow ibis", "0001/B", "question", "Should a limited request count against the key?", 200), 190, "pm", "No: only accepted requests count.", "the goal says limits protect the backend, which a refused request never reaches"),
