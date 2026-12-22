@@ -57,23 +57,35 @@ Expected size: about 900 lines in 16 files, tests included.
 - The braid-pm skill (0183/C).
 - Automated tests of the page's send path.
 
+## Plan
+
+1. Record: `about` and `beforeStart` in `Request`, `RecordFile`, `toFile`, `parseRecord` (lenient: a malformed `about` is dropped, the request kept) and `mergeRecord` (a field one side lacks is taken from the other). Tests: round trip, older field list, malformed, two clones replayed.
+2. CLI: `braid ask pm/<slug> --about <number>|<number>/<letter>|<row>` checked against the programme's plan (a row of it, a braid or strand the project has) and refused with nothing opened; `--about` on an item id refused; `--before-start`; the one-line hint when the text names exactly one braid or row. `braid requests` and `braid requests <name>` show both. Help text and `docs/cli.md`.
+3. Board model (`src/board/questions.ts`): each question gets `asker` (a field), `about` (the braid or strand it is about; a row resolves to its braid at each read), `inactive` (held, queued or not started, with its line, from `sig.pauses` and the cards; never when the board can't tell) and `badge` (`stops braid`, `can't start`, `stops programme` by decision 10); `rankOf` reads the same facts, an escalated FYI ranks escalated. Owner, filter and owner code follow `about`.
+4. Panel list (`src/board/question-list.ts`): `askerOf` reads the field; `shownCount`, grouping and the programme chip leave Not active out; a braid's chip keeps it; `notActive` lists them in order; the order for "next after an answer" is only what is visible.
+5. Pushes (`src/notify/message.ts`): a need whose request is Not active doesn't push (the notifier forgets its key, so a return pushes once).
+6. Page: the panel between programmes and lanes, edge as a `separator` (pointer, keys of the mockups, double-click and Enter to 480), width in local storage clamped to the window, lanes `minmax(160px,1fr)` with sideways scroll, the both-panels rule from measured widths instead of 1600 px, two-line rows below 520 px, the folded Not active group (remembered; unfolded when a braid chip opens it), the new badges, the PM's "about" line. Phone unchanged. A `?qbraid=` of a project the board doesn't show is dropped like `?qproject=`.
+7. Demo data: a held, a queued and a not started braid with questions; PM requests about a braid, a strand, a row and none; one of each badge; none of the three slips of leftover 2026-12-21-0ina.
+8. Docs: `docs/board.md`, `docs/cli.md`, the `braid ask` help, `docs/decisions.md` (D0183.n).
+9. Proof: tests per Completion box; on the built demo board, widths measured at 1280, 1400, 1600 and 1920 px here and on `main`, with screenshots; the gate.
+
 ## Completion
 
-- [ ] The panel is left of the lanes, its edge can be dragged and moved from the keyboard, and the width is kept over a reload; the lanes never get narrower than the approved minimum
+- [x] The panel is left of the lanes, its edge can be dragged and moved from the keyboard, and the width is kept over a reload; the lanes never get narrower than the approved minimum
   Proof: on the demo board at 1280, 1400, 1600 and 1920 px, a table in report.md of measured panel and lane widths with the panel at its smallest, first and largest width, beside the same table for `main` (known bad: lanes of about 100 px at 1400 px); a screenshot of each.
-- [ ] Not active holds exactly the questions of parent decision 8, out of every count, and a question returns when its braid runs
+- [x] Not active holds exactly the questions of parent decision 8, out of every count, and a question returns when its braid runs
   Proof: a table-driven test with one row per case of decision 8, each failing when its rule is removed; one test that the header, rail and phone tab show the same count.
-- [ ] `braid ask pm/<slug> --about` stores what it names, and the filter, the owner code, the folding and the badge follow it; without it the request is the programme's own
+- [x] `braid ask pm/<slug> --about` stores what it names, and the filter, the owner code, the folding and the badge follow it; without it the request is the programme's own
   Proof: CLI and record tests; a test that rewrites the file with the previous version's field list and still shows the question.
-- [ ] "stops braid", "can't start" and "stops programme" show only when decision 10 holds
+- [x] "stops braid", "can't start" and "stops programme" show only when decision 10 holds
   Proof: tests on a programme with a running braid, with a startable queued braid and with neither, and on a braid whose last live strand's question blocks it (the gap of `2026-11-27-gxg6`); the first case fails on today's code.
-- [ ] The five leftovers' faults are gone
+- [x] The five leftovers' faults are gone
   Proof: a test per leftover that fails before the change; for `t9k6` the width table; for `d1u8` and `zlyc` also a check in a browser on the demo board.
-- [ ] A question that isn't active sends no push, and one push when it returns
+- [x] A question that isn't active sends no push, and one push when it returns
   Proof: notifier tests over three refreshes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

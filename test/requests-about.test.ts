@@ -89,7 +89,7 @@ const ask = (root: string, args: string[]): string => Cmd.askCommand(root, ["--c
 
 test("braid ask pm/<slug> --about stores the braid, strand or row it names; braid requests shows it", () => {
   const w = project();
-  for (const [given, stored] of [["0001", "0001"], ["1/a", "0001/A"], ["p2", "P2"]]) {
+  for (const [given, stored] of [["0001", "0001"], ["1/a", "0001/A"], ["p2", "P2"]] as const) {
     const out = ask(w.root, ["pm/demo", `About ${given}`, "--about", given]);
     assert.match(out, new RegExp(`\\nabout ${stored.replace("/", "\\/")}\\n`), given);
     assert.equal(record(w.root, out).about, stored);

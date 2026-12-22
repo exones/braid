@@ -164,6 +164,10 @@ test("stops programme shows only while no braid of it runs and none in its line 
   const lined = plan("idle", ["state: running", "rows:", "  - P1 | 0016 | Sixteen | queued", "queue:", "  - 0016"]);
   assert.equal(only(req("pm/idle", "decision", { by: "pm" }), { programmes: [RUN, lined, HELD] }).badge, null, "a queued braid can start");
   assert.equal(only(req("pm/idle", "look", { by: "pm" })).badge, null, "an FYI stops nothing");
+  // A queued braid with a question of its own sits in Needs You, and can still start.
+  const asking = req("0016", "question");
+  const both = board([req("pm/idle", "decision", { by: "pm" }), asking], [RUN, lined, HELD]).questions.find((q: any) => q.id === "pm/idle");
+  assert.equal(both.badge, null, "its question doesn't hide it from the line");
 });
 
 test("stops braid when the braid is active, nothing of it runs and every item it still has waits; can't start for a plan of a braid never started", () => {

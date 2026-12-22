@@ -613,7 +613,7 @@ export function QuestionsPanel({ questions, decided, open, setOpen, refresh, pho
             <span className="max-md:hidden"><IconButton tip="Collapse the Questions panel" onClick={() => setOpen(false)}>«</IconButton></span>
           </div>
           <Controls control={control} questions={active} all={questions} shown={count} />
-          <List a={a} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} shut={shut} toggle={toggle} twoLines={!phone && panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
+          <List a={a} grouped={grouped} notActive={shownNotActive} notActiveOpen={notActiveOpen} toggleNotActive={toggleNotActive} shut={shut} toggle={toggle} twoLines={panelWidth < TWO_LINES_BELOW} decided={decided} filtered={isFiltered(f)} idle={idleBraids(questions, f).length > 0} clear={control.clear} />
         </aside>
         {open && <Edge width={width} drag={drag} setDrag={setDrag} />}
       </div>
