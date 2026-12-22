@@ -1,0 +1,23 @@
+{
+  "code": "q-5ux8",
+  "item": "0186",
+  "kind": "review",
+  "text": "review PR #638 at d7af1d5",
+  "context": "Project braid (the CLI that runs braids). Fast-lane fix 0186: braid accept, next, start and launch refused in a project with many T3 threads, because T3's full thread list took about 52 s and each call was limited to 30 s. The PR gives those four commands 120 s per T3 call and about 130 s per try (two tries); the board's refresh and every other command keep 30 s / 60 s; when T3 never answers they still refuse, and a running worker still blocks accept. Checked: review not blocking at the head (one fix round added launch), CI green on ubuntu and windows, local quick gate 1607 of 1607. Not checked live: the 52 s list was not reproduced here. The merge into main is the user's.",
+  "words": "rainy helmet",
+  "by": "coordinator",
+  "thread": "thread:delegated-task:command%3Amcp%3Afbf6d99d-dc1e-4c20-a679-f37cf91c76cc%3Adelegate-task%3A4ae10e98-3d44-4bea-8163-4f75e9961de9",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:638",
+  "pr": 638,
+  "head": "d7af1d57e2f704a66b3ce35039c7ae38a60be5f2",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T10:24:22.369Z",
+      "by": "coordinator"
+    }
+  ]
+}
