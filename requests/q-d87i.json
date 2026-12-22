@@ -1,0 +1,26 @@
+{
+  "code": "q-d87i",
+  "item": "0194",
+  "kind": "plan",
+  "text": "0194 (Answers can be changed, and the board restarts sessions itself): approve the plan?",
+  "context": "Project braid, programme pm/autonomous-dev-machine, row P89, for the release candidate. The user chose this from ten proposed ideas.\n\n**What it does.** A wrong tap on the board can be corrected in two taps (or with `braid answer --change`), and the agent that got the old answer is told it changed. Text typed into a question that closed a moment earlier is kept and can still be sent. The board starts every fresh session itself, so neither the user nor the PM has to.\n\n**What a changed answer means once the old one was acted on.** braid undoes nothing. Before confirming, the user sees what braid knows: whether the agent was told, whether it has worked since, whether the PR merged. The agent is told to stop, to undo only what is its own and unmerged, and to report the rest and wait. `braid accept --merge` refuses while a changed answer hasn't reached its thread.\n\n**How.** A new answer is one more answer on the same request; no new state. A fresh session is an ordinary request that the board acts on; withdrawing it cancels the start, and work done after it cancels it too.\n\n**Five strands:** A mockups (the user reviews them), B record, CLI and wake, C the board page, D fresh sessions, E docs. The code starts after 0190/B and 0097/C are in main.\n\n**Checked:** the code paths were read on main, and 0190/B's open PR #668. Not tried: anything against a live T3.\n\n**For the user:** the mockups, and the skill changes in B and D (the skills end shorter), at the final PR.\n\nThe answer unblocks the planning PR; the braid then stays Planned until its Go.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "silly chair",
+  "by": "coordinator",
+  "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:29:02.549Z",
+      "by": "coordinator"
+    }
+  ]
+}
