@@ -22,6 +22,19 @@
       "at": "2026-12-22T20:24:34.179Z",
       "by": "pm",
       "about": "P86"
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T22:51:10.919Z",
+      "by": "user",
+      "text": "A, without number 7. The user in chat: \"Silver river A but don't take #7\". So: build 1 to 6 and 8 to 10, and queue 0093; not 5mdn and ncxm (accept with a named open box or an unrelated failed check)."
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T22:51:10.919Z",
+      "by": "board",
+      "text": "answer sent to the asking thread",
+      "reason": "recorded in that thread"
     }
   ]
 }
