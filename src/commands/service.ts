@@ -411,10 +411,13 @@ export async function serviceCommand(args: readonly string[], deps: ServiceDeps 
   }
 
   if (sub === "remove") {
-    await stopTask(ctx, task.port);
+    const free = await stopTask(ctx, task.port);
     const r = ctx.run(["/delete", "/tn", TASK_NAME, "/f"]);
     if (r.status !== 0) {
       return { code: 1, stdout: "", stderr: `braid board service: schtasks couldn't remove the task: ${(r.stderr || r.stdout).trim()}\n` };
+    }
+    if (!free) {
+      return { code: 1, stdout: "", stderr: `braid board service: removed the ${TASK_NAME} task, but port ${task.port} is still held (a board started by hand?); stop that board yourself\n` };
     }
     return { code: 0, stdout: `braid board service: stopped the board on port ${task.port} and removed the ${TASK_NAME} task\n`, stderr: "" };
   }

@@ -161,6 +161,14 @@ test("no task: status and restart say how to install one; restart --if-installed
   assert.deepEqual(fake.calls[2]?.args, ["/delete", "/tn", "braid board", "/f"]);
 });
 
+test("remove with the port still held removes the task and says a board is still running there", async () => {
+  const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
+  const out = await svc.serviceCommand(["remove"], deps(fake, { free: false }));
+  assert.equal(out.code, 1);
+  assert.equal(out.stderr, "braid board service: removed the braid board task, but port 8765 is still held (a board started by hand?); stop that board yourself\n");
+  assert.deepEqual(fake.verbs(), ["/query", "/end", "/delete"]);
+});
+
 test("restart ends the task, waits for the port, runs it and names the version now running; a held port stops it", async () => {
   const fake = fakeSchtasks({ installed: svc.taskXml(spec) });
   const out = await svc.serviceCommand(["restart", "--if-installed"], deps(fake));
