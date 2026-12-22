@@ -1,0 +1,146 @@
+
+== setup: bare origin, a seed repo with BRAID.md and braid 0001, clones alice and bob
+Created 0001 braids/0001-seed-braid
+Open braids: 0 (braid list --open)
+braid 0.2.0
+
+== case 1: alice and bob each run braid new from the same main, nothing pushed yet
+Created 0002 braids/0002-login-page
+Open braids: 1 (braid list --open)
+Created 0002 braids/0002-billing-export
+Open braids: 1 (braid list --open)
+
+== case 1b: each commits on a braid branch; alice pushes first, then bob
+push exit: 0
+  braid/0002-billing-export
+  braid/0002-login-page
+* main
+
+== case 2: carol's turn played by bob: a new braid after alice's branch is on origin (braid new fetches)
+Created 0003 braids/0003-audit-log
+Open braids: 2 (braid list --open)
+?? braids/0003-audit-log/
+
+== case 3: both add a strand to braid 0001 from the same main
+Created 0001/A braids/0001-seed-braid/A-alice-strand
+Created 0001/A braids/0001-seed-braid/A-bob-strand
+
+== case 4: both braid branches merged into one main (as two PRs would land); then braid check and braid list
+merge exit: 0
+0001-seed-braid
+0002-billing-export
+0002-login-page
+braids/0002-login-page: braid number 0002 is also used by 0002-billing-export
+1 error
+check exit: 2
+error: braids/0002-login-page: braid number 0002 is also used by 0002-billing-export
+
+== case 5: alice and bob each open a request on 0001 at the same moment (braid-requests)
+yellow-helmet-uwzl 0001: question request opened: Alice: which login provider?
+context stored (16 characters)
+blocks 0001 · decide
+warning: the push failed: remote: error: cannot lock ref 'refs/heads/braid-requests': reference already exists; the request is committed to the local braid-requests branch only, and the next braid write pushes it (or push it by hand: git push origin braid-requests)
+brown-castle-sjit 0001: question request opened: Bob: which export format?
+context stored (14 characters)
+blocks 0001 · decide
+bob docs(requests): 0001 question q-sjit
+
+== case 5b: what bob's clone lists as open requests (both people's)
+brown-castle-sjit  0001  question  0m  blocks 0001 · decide  Bob: which export format?
+    context stored: braid requests <name> prints it
+
+== case 5d: a second pair of simultaneous asks, now that braid-requests exists on origin
+lucky-mitten-6hj0 0001: question request opened: Alice: second question
+context stored (11 characters)
+blocks 0001 · decide
+round-pickle-exy1 0001: question request opened: Bob: second question
+context stored (9 characters)
+blocks 0001 · decide
+alice docs(requests): 0001 question q-6hj0
+alice docs(requests): 0001 question q-uwzl
+bob docs(requests): 0001 question q-exy1
+bob docs(requests): 0001 question q-sjit
+
+== case 5c: once alice's request reached origin (her next write pushed it), bob lists it and answers it from his clone
+brown-castle-sjit  0001  question  0m  blocks 0001 · decide  Bob: which export format?
+    context stored: braid requests <name> prints it
+yellow-helmet-uwzl  0001  question  0m  blocks 0001 · decide  Alice: which login provider?
+    context stored: braid requests <name> prints it
+round-pickle-exy1  0001  question  0m  blocks 0001 · decide  Bob: second question
+    context stored: braid requests <name> prints it
+lucky-mitten-6hj0  0001  question  0m  blocks 0001 · decide  Alice: second question
+    context stored: braid requests <name> prints it
+yellow-helmet-uwzl 0001: answered by the user: Bob decided: GitHub sign-in
+answer exit: 0
+yellow-helmet-uwzl  0001  question  answered
+Alice: which login provider?
+context:
+  Alice's question
+asked by the coordinator; for the user; done when answered; thread alice-thread
+2026-12-22 14:28Z  opened     the coordinator
+2026-12-22 14:29Z  answered   the user: Bob decided: GitHub sign-in
+2026-12-22 14:29Z  reminded   the board: answer to send to the asking thread
+bob docs(requests): 0001 q-uwzl answered
+
+== case 6: both capture an idea at the same moment (braid-inbox)
+Noted idea 2026-12-22-jgkk (pushed to origin/braid-inbox, 64cb105)
+Noted idea 2026-12-22-aexw (kept on the local braid-inbox, 1ad7374)
+warning: the push failed: remote: error: cannot lock ref 'refs/heads/braid-inbox': reference already exists; the entry is committed to the local braid-inbox branch only, and the next braid write pushes it (or push it by hand: git push origin braid-inbox)
+idea  2026-12-22-jgkk  0m  user    Alice idea: dark mode
+
+== case 6b: a second pair of simultaneous ideas, now that braid-inbox exists on origin
+Noted idea 2026-12-22-6mox (pushed to origin/braid-inbox, c4c250b)
+Noted idea 2026-12-22-fny7 (pushed to origin/braid-inbox, 22f0b44)
+bob docs(inbox): 2026-12-22-fny7 note
+bob docs(inbox): 2026-12-22-aexw note
+alice docs(inbox): 2026-12-22-6mox note
+alice docs(inbox): 2026-12-22-jgkk note
+
+== case 7: bob turns on Hold all; what alice's clone reads
+Hold all: held 0001, 0002 (“Bob: team meeting”)
+a braid added later is held too; the running board tells their threads and counts the Held: replies; braid release --all releases them
+hold exit: 0
+branch braid/0001-seed-braid
+commit 9014e5e525a49237c6f53166c149ad23b5cdf981
+base main
+kept open for the user: brown-castle-sjit (question, with the user: the coordinator asked it), round-pickle-exy1 (question, with the user: the coordinator asked it), lucky-mitten-6hj0 (question, with the user: the coordinator asked it)
+alice start before a fetch, exit: 0
+0001  Working  Seed braid
+
+Inbox: 0 leftovers, 4 ideas
+error: 0001 is held by Hold all (Bob: team meeting); nothing was started, with --force or without: braid release 0001 --only, or braid release --all
+alice start after a fetch, exit: 1
+released: 0001, 0002
+sent the go text to 0 threads
+
+== case 8: both start a programme with the same slug (pm/release)
+alice push exit: 0
+To <scratch>/origin.git
+ ! [rejected]        pm/release -> pm/release (fetch first)
+error: failed to push some refs to '<scratch>/origin.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+bob push exit: 1
+
+== local state: what each clone keeps in .braid/ (never shared)
+.
+..
+.gitignore
+ancestry-cache.json
+blob-cache.json
+fetch-cache.json
+tree-cache.json
+.
+..
+.gitignore
+ancestry-cache.json
+blob-cache.json
+fetch-cache.json
+tree-cache.json
+
+== sizes
+12M	<scratch>
+scratch folder removed
