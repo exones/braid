@@ -2,6 +2,7 @@
 // tells its coordinator once, never for the coordinator's, the PM's or a Go's own move; a Go of a held braid keeps its place in the
 // line or puts a started one at the front (one commit), with Go texts that say so; a braid in no programme gets today's Go; a row
 // with no braid yet is a card of its own; the board's order writes a braid waiting outside the line into the line.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";

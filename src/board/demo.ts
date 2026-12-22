@@ -249,7 +249,7 @@ export function demoLimits(t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date
     const threshold = DEFAULT_LIMITS[kind];
     const thresholdLeft = DEFAULT_LIMITS[`${kind}Left`];
     const leftPercent = leftOf(used);
-    return { id, kind, label, usedPercent: used, threshold, leftPercent, thresholdLeft, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, over: leftPercent <= thresholdLeft };
+    return { id, kind, label, usedPercent: used, threshold, leftPercent, thresholdLeft, resetsAt: new Date(now.getTime() + resetMinutes * MIN).toISOString(), reset: false, windowMins: null, over: leftPercent <= thresholdLeft };
   };
   const checkedAt = new Date(now.getTime() - 20_000).toISOString();
   const claude = [window("five_hour", "session", "Session", 98, 52), window("seven_day", "weekly", "Weekly", 72, 2 * 24 * 60 + 20 * 60), window("seven_day_fable", "weekly", "Weekly · Fable", 8, 2 * 24 * 60 + 20 * 60)];

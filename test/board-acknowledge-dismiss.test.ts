@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // 0084/C: Acknowledge (an FYI, seen: nobody woken) and Dismiss (any request, no answer: the asker told once), from
 // `braid answer` and the board's page, both under Decided; and several open questions on one item: the card's count, a push
 // each, a programme's several, a handover beside a question.

@@ -1,0 +1,258 @@
+// The machine-wide thresholds (0135, the user's point 1, 2026-12-22): one `session` and one `weekly` threshold per machine, in
+// `~/.braid/limits.json`, read by every project's `braid limits`, board pause and pace. `BRAID.md`'s `limits:` `session` and
+// `weekly` only seed it once: with no file, every reader computes the seed (the lowest among the projects of
+// `~/.braid/projects.json`, or the current project when the list is empty; 10% left where none sets one) and the acting board's
+// pace tick or `braid limits set` writes it, under the lock, re-reading first. A file braid can't read is reported, never
+// rewritten; the thresholds then fall back to the defaults. The other `limits:` keys stay per project.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { braidHome } from "../notify/config.js";
+import { readProjects } from "../projects/list.js";
+import { DEFAULT_LIMITS, LimitsError, readLimits, type Limits } from "./limits.js";
+import { leftOf, thresholdText } from "./percent.js";
+import { locked, renameRetry } from "./state.js";
+
+export const MACHINE_LIMITS_VERSION = 1;
+
+export type ThresholdKey = "session" | "weekly";
+
+/** Where a machine value came from: the file, a seed not yet written (from a project or the default), or the default after an unreadable file. */
+export type ThresholdSource = { readonly kind: "file"; readonly from: string | null } | { readonly kind: "seed"; readonly from: string | null } | { readonly kind: "default"; readonly from: null };
+
+export interface MachineLimits {
+  /** The percent left at which agents hold. */
+  readonly sessionLeft: number;
+  readonly weeklyLeft: number;
+  readonly source: { readonly session: ThresholdSource; readonly weekly: ThresholdSource };
+  /** Why the file couldn't be read (then the values are the defaults); null when it read or is absent. */
+  readonly error: string | null;
+}
+
+interface Stored {
+  readonly version: number;
+  readonly sessionLeft: number;
+  readonly weeklyLeft: number;
+  /** The project each value was seeded from, or `set` / null. */
+  readonly from: { readonly session: string | null; readonly weekly: string | null };
+  readonly at: string;
+}
+
+export class MachineLimitsError extends Error {}
+
+export const machineLimitsFile = (home: string = braidHome()): string => join(home, "limits.json");
+
+const isLeft = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 99;
+
+/** The stored file; null when absent. Throws `MachineLimitsError` for a file braid can't read (corrupt, a newer version, a bad value). */
+export function readStored(home: string = braidHome()): Stored | null {
+  const file = machineLimitsFile(home);
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw new MachineLimitsError(`${file} can't be read (${error instanceof Error ? error.message : String(error)})`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+  } catch {
+    throw new MachineLimitsError(`${file} is not valid JSON; fix or remove it by hand`);
+  }
+  const o = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  if (o === null) {
+    throw new MachineLimitsError(`${file} is not a JSON object; fix or remove it by hand`);
+  }
+  if (o.version !== MACHINE_LIMITS_VERSION) {
+    throw new MachineLimitsError(`${file} has version ${JSON.stringify(o.version) ?? "none"}; this braid reads version ${MACHINE_LIMITS_VERSION} (update braid, or fix the file by hand)`);
+  }
+  if (!isLeft(o.sessionLeft) || !isLeft(o.weeklyLeft)) {
+    throw new MachineLimitsError(`${file}: sessionLeft and weeklyLeft must be percents left from 0 to 99; fix or remove it by hand`);
+  }
+  const from = typeof o.from === "object" && o.from !== null ? (o.from as Record<string, unknown>) : {};
+  const name = (v: unknown): string | null => (typeof v === "string" ? v : null);
+  return { version: MACHINE_LIMITS_VERSION, sessionLeft: o.sessionLeft, weeklyLeft: o.weeklyLeft, from: { session: name(from.session), weekly: name(from.weekly) }, at: typeof o.at === "string" ? o.at : "" };
+}
+
+/** One project's own thresholds as its `BRAID.md` gives them (either form), or null where it sets none or can't be read. */
+export interface ProjectThresholds {
+  readonly name: string;
+  readonly root: string;
+  readonly sessionLeft: number | null;
+  readonly weeklyLeft: number | null;
+}
+
+/** Whether `BRAID.md` names the key at all (a default isn't a setting). */
+function setsKey(root: string, key: ThresholdKey): boolean {
+  try {
+    const text = readFileSync(join(root, "BRAID.md"), "utf8");
+    const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "";
+    const lines = front.split(/\r?\n/);
+    const start = lines.findIndex((l) => /^limits:/.test(l));
+    if (start === -1) {
+      return false;
+    }
+    for (const line of lines.slice(start + 1)) {
+      if (/^\S/.test(line)) {
+        return false;
+      }
+      if (new RegExp(`^[ \\t]+${key}:`).test(line)) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function thresholdsOf(name: string, root: string): ProjectThresholds {
+  let limits: Limits | null = null;
+  try {
+    limits = readLimits(root);
+  } catch (error) {
+    if (!(error instanceof LimitsError)) {
+      throw error;
+    }
+  }
+  return {
+    name,
+    root,
+    sessionLeft: limits !== null && setsKey(root, "session") ? limits.sessionLeft : null,
+    weeklyLeft: limits !== null && setsKey(root, "weekly") ? limits.weeklyLeft : null,
+  };
+}
+
+/** The projects the seed and the notes read: `~/.braid/projects.json`'s, or the current project when the list is empty or unreadable. */
+export function machineProjects(home: string = braidHome(), current: string | null = null): ProjectThresholds[] {
+  let list: { name: string; path: string }[] = [];
+  try {
+    list = readProjects(home);
+  } catch {
+    list = [];
+  }
+  if (list.length === 0 && current !== null) {
+    list = [{ name: "this project", path: current }];
+  }
+  return list.map((p) => thresholdsOf(p.name, p.path));
+}
+
+/** The seed: the lowest value of each key among the projects that set it (fewest percent left: the latest hold), with the project it came from; the default only when none sets it. */
+export function seedOf(projects: readonly ProjectThresholds[]): { sessionLeft: number; weeklyLeft: number; from: { session: string | null; weekly: string | null } } {
+  const lowest = (key: "sessionLeft" | "weeklyLeft"): { value: number; from: string | null } => {
+    let best: { value: number; from: string | null } = { value: DEFAULT_LIMITS[key], from: null };
+    let any = false;
+    for (const p of projects) {
+      const v = p[key];
+      if (v !== null && (!any || v < best.value)) {
+        best = { value: v, from: p.name };
+        any = true;
+      }
+    }
+    return best;
+  };
+  const s = lowest("sessionLeft");
+  const w = lowest("weeklyLeft");
+  return { sessionLeft: s.value, weeklyLeft: w.value, from: { session: s.from, weekly: w.from } };
+}
+
+/** The machine's thresholds now: the file's, else the seed computed in memory; the defaults after an unreadable file. Never writes. */
+export function readMachineLimits(home: string = braidHome(), current: string | null = null): MachineLimits {
+  try {
+    const stored = readStored(home);
+    if (stored !== null) {
+      return { sessionLeft: stored.sessionLeft, weeklyLeft: stored.weeklyLeft, source: { session: { kind: "file", from: stored.from.session }, weekly: { kind: "file", from: stored.from.weekly } }, error: null };
+    }
+  } catch (error) {
+    if (!(error instanceof MachineLimitsError)) {
+      throw error;
+    }
+    const d: ThresholdSource = { kind: "default", from: null };
+    return { sessionLeft: DEFAULT_LIMITS.sessionLeft, weeklyLeft: DEFAULT_LIMITS.weeklyLeft, source: { session: d, weekly: d }, error: error.message };
+  }
+  const seed = seedOf(machineProjects(home, current));
+  return { sessionLeft: seed.sessionLeft, weeklyLeft: seed.weeklyLeft, source: { session: { kind: "seed", from: seed.from.session }, weekly: { kind: "seed", from: seed.from.weekly } }, error: null };
+}
+
+/** A project's `limits` with the machine's thresholds laid over its own: what every threshold reader uses. */
+export function withMachine(limits: Limits, machine: Pick<MachineLimits, "sessionLeft" | "weeklyLeft">): Limits {
+  return { ...limits, sessionLeft: machine.sessionLeft, weeklyLeft: machine.weeklyLeft, session: leftOf(machine.sessionLeft), weekly: leftOf(machine.weeklyLeft), oldForm: [] };
+}
+
+/** `readLimits(root)` with the machine thresholds (src/braids/limits.ts stays the plain `BRAID.md` parse). Throws `LimitsError` as it does. */
+export function limitsHere(root: string, home: string = braidHome()): Limits {
+  return withMachine(readLimits(root), readMachineLimits(home, root));
+}
+
+function write(home: string, stored: Stored): void {
+  const file = machineLimitsFile(home);
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(stored, null, 2)}\n`);
+  renameRetry(tmp, file);
+}
+
+function underLock<T>(home: string, fn: () => T): T {
+  return locked(machineLimitsFile(home), fn, "the machine limits", (dir) => mkdirSync(dir, { recursive: true }));
+}
+
+/**
+ * Writes the seed when there is no file yet, under the lock, re-reading first: of two callers at once, one writes and both
+ * return the same values. An unreadable file is left alone. Returns the values in force.
+ */
+export function ensureMachineLimits(home: string = braidHome(), current: string | null = null, now: Date = new Date()): MachineLimits {
+  return underLock(home, () => {
+    const read = readMachineLimits(home, current);
+    if (read.error !== null || read.source.session.kind === "file") {
+      return read;
+    }
+    write(home, { version: MACHINE_LIMITS_VERSION, sessionLeft: read.sessionLeft, weeklyLeft: read.weeklyLeft, from: { session: read.source.session.from, weekly: read.source.weekly.from }, at: now.toISOString() });
+    return { ...read, source: { session: { kind: "file", from: read.source.session.from }, weekly: { kind: "file", from: read.source.weekly.from } } };
+  });
+}
+
+/** `braid limits set`: writes one key (the other kept, or seeded). Refuses an unreadable file. */
+export function setMachineLimit(key: ThresholdKey, left: number, home: string = braidHome(), current: string | null = null, now: Date = new Date()): MachineLimits {
+  return underLock(home, () => {
+    const read = readMachineLimits(home, current);
+    if (read.error !== null) {
+      throw new MachineLimitsError(`${read.error}; nothing was written`);
+    }
+    const next = { sessionLeft: key === "session" ? left : read.sessionLeft, weeklyLeft: key === "weekly" ? left : read.weeklyLeft };
+    const from = { session: key === "session" ? "set" : read.source.session.from, weekly: key === "weekly" ? "set" : read.source.weekly.from };
+    write(home, { version: MACHINE_LIMITS_VERSION, ...next, from, at: now.toISOString() });
+    return { ...next, source: { session: { kind: "file", from: from.session }, weekly: { kind: "file", from: from.weekly } }, error: null };
+  });
+}
+
+/** Parses `3% left` (or `3 left`) for `braid limits set`. */
+export function parseLeft(text: string): number | null {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*%?\s*left\s*$/.exec(text);
+  const v = m === null ? Number.NaN : Number(m[1]);
+  return Number.isFinite(v) && v >= 0 && v <= 99 ? v : null;
+}
+
+/** Where a value came from, for people. */
+export function sourceText(s: ThresholdSource): string {
+  if (s.kind === "default") {
+    return "the default (limits.json unreadable)";
+  }
+  const what = s.from === null ? "the default" : s.from === "set" ? "braid limits set" : `seeded from ${s.from}`;
+  return s.kind === "file" ? `${what}, in limits.json` : `${what}; not yet written, the acting board writes it`;
+}
+
+/** One note per project whose own key differs from the machine value: it is ignored. */
+export function differNotes(machine: MachineLimits, projects: readonly ProjectThresholds[]): string[] {
+  const out: string[] = [];
+  for (const p of projects) {
+    for (const key of ["session", "weekly"] as const) {
+      const own = p[`${key}Left`];
+      const mine = machine[`${key}Left`];
+      if (own !== null && own !== mine) {
+        out.push(`note: ${p.name}'s BRAID.md limits.${key} (${thresholdText(own)}% left) is ignored: the machine's ${key} threshold is ${thresholdText(mine)}% left (braid limits set ${key} "<n>% left" changes it)`);
+      }
+    }
+  }
+  return out;
+}

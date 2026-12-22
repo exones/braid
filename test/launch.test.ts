@@ -1,8 +1,10 @@
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { git, load, ok, repo, src } from "./support/start-fixtures.ts";
 
@@ -18,6 +20,14 @@ const { loadReviews, childRole, reviewsFile } = (await load("../../dist/braids/r
 };
 
 const caches = fileURLToPath(new URL("./fixtures/limits", import.meta.url));
+// A braid home of the tests' own (never the real ~/.braid): the pace is off there, so these launches print what they did before 0135.
+const homes = mkdtempSync(join(tmpdir(), "braid-launch-homes-"));
+after(() => rmSync(homes, { recursive: true, force: true }));
+function home(mode: "off" | "shadow" = "off"): string {
+  const h = mkdtempSync(join(homes, "h-"));
+  writeFileSync(join(h, "pace.json"), JSON.stringify({ version: 1, mode, settings: {}, providers: {} }));
+  return h;
+}
 const NOW = new Date("2026-11-21T18:05:00.000Z");
 const MODELS = [
   "---",
@@ -44,7 +54,7 @@ function project(tier = "M", extra = "") {
   git(r.root, "push", "-q", "origin", "braid/0001-alpha");
   git(r.root, "checkout", "-q", "main");
   writeFileSync(join(r.root, "BRAID.md"), MODELS);
-  const opts = { caches, now: () => NOW, src: src(), env: r.env };
+  const opts = { caches, now: () => NOW, src: src(), env: r.env, home: home() };
   return { ...r, opts };
 }
 
@@ -426,4 +436,31 @@ test("braid launch --help prints its help line, and an unreadable brief names it
   assert.equal(bad.status, 2, bad.stderr);
   assert.match(bad.stderr, /^error: braids\/0001-alpha\/brief\.md: /m);
   assert.doesNotMatch(bad.stderr, /unexpected failure/);
+});
+
+test("in shadow (0135) a worker or reviewer launch adds one line on standard error and prints the same JSON; with a board acting it reserves a slot, and --child ties it", async () => {
+  const off = project();
+  const before = await run(off.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], off.opts);
+  const shadowed = project();
+  const h = home("shadow");
+  const opts = { ...shadowed.opts, home: h, alive: () => true };
+  const out = await run(shadowed.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.equal(out.code, 0);
+  assert.equal(out.stderr, `${before.stderr}pace: grants: no board acts for claude_ok, so nothing paces it (the launch goes ahead)\n`);
+  // The same input, but for the branch's commit, which each repository has its own of.
+  const strip = (j: Record<string, unknown> | null) => ({ ...j, task: String(j?.["task"]).replace(/ at [0-9a-f]{8}\./, ".") });
+  assert.deepEqual(strip(out.json), strip(before.json));
+  // A board acts for claude_ok and counted 0 of 1 slot in use: the launch reserves the slot; --child ties it to its thread.
+  mkdirSync(join(h, "acting"), { recursive: true });
+  writeFileSync(join(h, "acting", "provider-claude_ok.json"), JSON.stringify({ key: "provider-claude_ok", label: "claude_ok", board: "b", pid: 1, port: 1, started: NOW.toISOString(), heartbeat: NOW.toISOString() }));
+  writeFileSync(join(h, "pace.json"), JSON.stringify({ version: 1, mode: "shadow", settings: {}, providers: { claude_ok: { slots: 1, inUse: 0, inUseAt: NOW.toISOString(), reservations: [] } } }));
+  const again = await launchCommand(shadowed.root, ["0001/B", "--role", "worker", "--thread", "mcp:launch:coord1234"], opts);
+  assert.match(again.stderr, /pace: would grant: 1 of 1 slots in use on claude_ok\n$/);
+  const t3 = () => Promise.resolve(ok({ thread: { branch: "t3/pace", worktreePath: "C:/t3/wt-pace", pendingRequestCount: 0 } }));
+  await launchCommand(shadowed.root, ["0001/B", "--role", "worker", "--child", "mcp:child:worker0042"], { ...opts, t3 });
+  const pace = JSON.parse(readFileSync(join(h, "pace.json"), "utf8"));
+  assert.deepEqual(pace.providers.claude_ok.reservations.map((r: { item: string; child: string | null }) => [r.item, r.child]), [["0001/B", "mcp:child:worker0042"]]);
+  // A researcher takes no slot: no line.
+  const research = await launchCommand(shadowed.root, ["0001/B", "--role", "research", "--question", "q"], opts);
+  assert.doesNotMatch(research.stderr, /pace:/);
 });

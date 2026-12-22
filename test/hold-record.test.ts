@@ -1,3 +1,4 @@
+import "./support/git-pin.ts";
 // 0162/C: holds live on braid-requests. A hold made by `braid hold`, `braid pause --hold`, the board's Hold or Hold all is one record
 // there, read from another checkout of the repository after a fetch, and `braid release`, `braid resume` and the board's Go close it.
 // A braid with no programme, a queued braid and a programme each go back where they were on release; a hold in `.braid/pauses.json`
