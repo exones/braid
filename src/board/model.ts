@@ -734,11 +734,11 @@ function asksOf(key: string, sig: Signals, t3: T3): Asking {
     }
   }
   user.sort((a, b) => (b.since ?? "").localeCompare(a.since ?? ""));
-  const pm = asked ? null : away !== undefined ? { ...forwardedLine(away, sig.now), ...markOf(away, sig) } : toPm !== undefined ? withOthers(pmLine(toPm, sig.now), withPm - 1) : fyiLineOf(user);
+  const pm = asked ? null : away !== undefined ? withOthers({ ...forwardedLine(away, sig.now), ...markOf(away, sig) }, withPm) : toPm !== undefined ? withOthers(pmLine(toPm, sig.now), withPm - 1) : fyiLineOf(user);
   return { user, pm, coordinator: coordinators, own: mine.some((r) => askerOf(r) === "pm" && r.kind !== "look") };
 }
 
-/** A PM line that says how many more requests are with the PM. */
+/** A PM line that says how many requests are with the PM beside the one it shows. */
 const withOthers = (line: PmLine, more: number): PmLine => (more > 0 ? { ...line, more } : line);
 
 /** Whether the line is of a request the PM is handling (not one forwarded to the user, and no FYI). */
@@ -746,13 +746,14 @@ const atPm = (line: PmLine | null): line is PmLine => line !== null && line.forw
 
 /**
  * A braid card's PM line (its own, else a strand's) counting what the PM has over the braid and its strands: each shows one
- * request and says how many more, so the card adds them up.
+ * request and says how many more, so the card adds them up. A forwarded line's own request is the user's, so its count is
+ * only of those still with the PM.
  */
 function braidPmLine(own: PmLine | null, strands: readonly { readonly pm: PmLine | null }[]): PmLine | null {
   const lines = [own, ...strands.map((s) => s.pm)];
   const shown = own ?? lines.find((l) => l !== null) ?? null;
-  const count = lines.filter(atPm).reduce((n, l) => n + 1 + (l.more ?? 0), 0);
-  return atPm(shown) ? withOthers(shown, count - 1) : shown;
+  const count = lines.reduce((n, l) => n + (atPm(l) ? 1 : 0) + (l?.more ?? 0), 0);
+  return shown === null || shown.fyi === true ? shown : withOthers(shown, atPm(shown) ? count - 1 : count);
 }
 
 /**

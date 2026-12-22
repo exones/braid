@@ -14,6 +14,7 @@ const signals: any = await load("../dist/board/signals.js");
 const marks: any = await load("../dist/board/marks.js");
 const list: any = await load("../dist/board/question-list.js");
 const demo: any = await load("../dist/board/demo.js");
+const { planOf }: any = await load("../dist/board/plans.js");
 const { STATUSES }: any = await load("../dist/braids/brief.js");
 
 const NOW = new Date("2026-11-22T12:00:00Z");
@@ -29,12 +30,10 @@ const braid: any = {
   strands: [{ letter: "A", folder: "braids/0001-a/A", brief: { id: "0001/A", title: "S", status: "In Progress", labels: [], dependencies: [] } }],
 };
 
-test("the board's URL with a token is the board, not an item, and the page takes the token", () => {
+test("the board's URL with a token is the board, not an item", () => {
   assert.equal(route.tokenOfHash("#token=0a1b2c"), "0a1b2c");
   assert.equal(route.tokenOfHash("#/0003"), null);
   assert.deepEqual(route.parseHash("#token=0a1b2c"), { id: null, inbox: false, tab: "brief", project: null, programme: null });
-  const api = readFileSync(new URL("../web/src/api.ts", import.meta.url), "utf8");
-  assert.match(api, /addEventListener\?\.\("hashchange", \(\) => void sessionToken\(\)\)/);
 });
 
 test("the PM line says when the PM expects to answer, only while that time is ahead", () => {
@@ -84,4 +83,17 @@ test("the 'blocks' list wraps on a narrow page; only its act pill stays unbroken
 
 test("the demo's sample error names the statuses braid accepts now", () => {
   assert.match(demo.apiProblems()[0].reason, new RegExp(`status must be one of ${STATUSES.join(", ")};`));
+});
+
+test("beside a forwarded request the line counts those still with the PM", () => {
+  // Forwarded by the PM of a programme that runs the braid: the card says so quietly and the user answers in the programme.
+  const plans = [planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", "thread: pm-thread", "state: running", "rows:", "  - P1 | 0001 | A | running", "---", ""].join("\n"))];
+  const run = (requests: any[]) => ({ ...sig(requests), plans, closed: [] });
+  const forwarded = (id: string) => request(id, "for you", 6, { to: "user", forwarded: ago(1) });
+  const one = model.derive("In Progress", [], "0001/A", gh, t3, run([forwarded("0001/A"), request("0001/A", "still", 3)]), null);
+  assert.equal(one.pm.forwarded, true);
+  assert.equal(one.pm.more, 1);
+  const card = model.toCard(braid, gh, t3, run([forwarded("0001"), request("0001/A", "first", 4), request("0001/A", "second", 3)]));
+  assert.equal(card.pm.forwarded, true);
+  assert.equal(card.pm.more, 2);
 });

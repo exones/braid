@@ -551,8 +551,6 @@ const ScopeContext = createContext<Scope>({ projects: new Map(), several: false,
 
 const colourOf = (index: number) => TAG_COLOURS[index % TAG_COLOURS.length] ?? TAG_COLOURS[0];
 
-/** How old a snapshot is, as "12 s", "14 min" or "3 h". */
-
 /** A project's name with its colour; a ⚠ when its latest read failed (the card shows the older board). */
 export function ProjectTag({ name }: { name: string }) {
   const entry = useContext(ScopeContext).projects.get(name);
@@ -1781,7 +1779,7 @@ function Detail({ item, tab }: { item: ItemDetail; tab: string }) {
         <div role="note" className="my-3.5 max-w-[75ch] rounded-lg border-l-[3px] border-teal-700 bg-teal-50 px-3.5 py-2.5 text-teal-900">
           <b className="mb-0.5 block text-xs uppercase tracking-wide">{item.pm.forwarded === true ? "Asked of you through the PM" : "For the PM"} · {item.pm.age} ago</b>
           {item.pm.text}
-          {item.pm.more !== undefined && <b className="ml-1 whitespace-nowrap font-semibold">+{item.pm.more} more</b>}
+          {item.pm.more !== undefined && <b className="ml-1 whitespace-nowrap font-semibold">+{item.pm.more} more{item.pm.forwarded === true ? " with the PM" : ""}</b>}
           {item.pm.eta !== undefined && <div className="mt-1 text-[13px] font-semibold">{expectsBy(item.pm.eta).replace(/^t/, "T")}.</div>}
           <ContextBox text={item.pm.context} note={item.pm.note} />
           <div className="mt-1.5 text-[11px] text-slate-500">{item.pm.forwarded === true ? "The PM forwarded it: it comes to you from the PM's thread. Your own answer still wins." : "It comes to you if the PM doesn't answer in time or forwards it. Your own answer still wins."}</div>
