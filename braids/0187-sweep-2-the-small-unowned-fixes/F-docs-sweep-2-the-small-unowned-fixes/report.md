@@ -14,6 +14,7 @@ From the docs pass:
 
 - **CLI help** (`src/cli.ts`, text only): `launch` names `--decision` and `--time-box` (0187/C), `drop` the refusal while GitHub or T3 can't be read and `eta` local time (0187/B, C), `--help` after a command (0187/B).
 - **Decisions:** D0172.1 amended for what re-arms a PM's nudge (0187/D), former row under former wording. D0187.1 added for the user's answer on `.braid/head-lookups.json` (0187/G, quick-donkey-11bs); G's report says there was no decision of the user's.
+- **After the review of 98c8f144:** D0167.1 and `docs/board.md` (a started item accepted without a PR link is looked up by head branch too), D0112.1 (the plan-only check), D0180.9 ("May run despite the hold") and D0183.9 (the card lane) amended, former rows under former wording; D0187.1 names the `braid clean <id>` dry run; the installer sentence in getting started is split.
 - **Getting started:** the installer also stops a hand-started board of the installed CLI and waits for other `braid` commands (0187/E).
 - **Roadmap:** one line for the sweep.
 
@@ -28,11 +29,9 @@ Docs only, apart from four help strings. On the coordinator's instruction (this 
 
 ## Open
 
-- D0183.9 still says a snoozed question's card "keeps its lane with a badge", the same wording q6sn fixes in `board.md`. It predates 0187, so it was left.
-- D0180.9 lists the card marks without "May run despite the hold" (0187/D, for a braid not in Working): incomplete, not untrue, left.
 - Not touched, as 0187/H's (PR #669): D0159.1 and the shared-folder lines of `docs/braids-format.md` and `docs/cli.md`.
 
-For later items: the two decision wordings above, with cnhf (shortening `decisions.md`).
+For later items: cnhf (shortening `decisions.md`).
 
 Needs the user: none
 
@@ -45,8 +44,9 @@ Needs the user: none
 
 - The docs gate passes: `scripts/Test-DocsGate.ps1 -RepositoryRoot <this worktree> -ToolRoot <the main checkout, for node_modules>`, exit 0 (`docs-gate: passed`).
 - `braid check` exit 0 and `git diff --check` clean.
+- CI at this PR's head (`verify` on Windows and Ubuntu): pending when this was written.
 
 ## Assumed or not checked
 
 - not run locally: typecheck, build and tests (the `src/cli.ts` help strings included); CI covers them.
-- not checked: the worker gate `npm run verify` as a whole, so its Completion box is left unticked; CI's `verify` on both systems stands for it.
+- not run locally: the worker gate `npm run verify` as a whole; on the PM's instruction its Completion box is proved by CI's `verify` on both systems at this PR's head, which must be green before acceptance.

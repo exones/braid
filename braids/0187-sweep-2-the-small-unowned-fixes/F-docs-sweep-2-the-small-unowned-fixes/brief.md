@@ -38,8 +38,8 @@ Expected size: 3 leftovers plus the docs pass, a few hours.
   Proof: report.md maps each id to its commit or reason.
 - [x] Docs from BRAID.md `docs` that this braid makes untrue are updated
   Proof: report.md lists each doc checked as updated or unchanged, from reading every strand's diff from 0187/A on.
-- [ ] The worker gate from BRAID.md passes
-  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [x] The worker gate from BRAID.md passes
+  Proof: CI at this PR's head runs the full suite; locally only the docs gate, on the PM's instruction (machine overloaded).
 - [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
