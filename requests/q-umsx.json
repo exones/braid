@@ -1,0 +1,25 @@
+{
+  "code": "q-umsx",
+  "item": "0135/A",
+  "kind": "decision",
+  "text": "Go to launch the reviewer of PR #655 (0135/A Pace and slots, in shadow), held by the disk stop",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage), strand 0135/A (Pace and slots, in shadow): the pace engine in shadow, the slot controller, braid pace, the decision log and the machine-wide provider thresholds. The worker opened PR #655 into the braid branch (head 251b5a1a; worker gate 225 of 225; CI running). The next step is an independent review (tier L), which starts a reviewer subagent with its own checkout. The PM stopped new worktrees, workers and reviewers while free disk space was falling; the worker's checkout and outputs were measured small, so this strand is not the cause. Unblocks: the review of PR #655, then its handover and merge into the braid branch.",
+  "options": [
+    "Go: launch the reviewer",
+    "Wait: disk still short"
+  ],
+  "words": "golden anchor",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T17:23:37.593Z",
+      "by": "coordinator"
+    }
+  ]
+}
