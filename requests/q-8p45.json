@@ -1,0 +1,27 @@
+{
+  "code": "q-8p45",
+  "item": "0135/A",
+  "kind": "decision",
+  "text": "0135/A (Pace and slots, in shadow), PR #655, still has one blocking finding after two fix rounds, a stale docs paragraph: allow a third, docs-only round?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage), strand 0135/A (Pace and slots, in shadow): the engine that computes each provider's pace and logs what it would do, without holding anything back. PR #655 goes into the braid branch, not main.\nWhy this is asked: after two fix rounds a still blocking review is a quality stop, which the coordinator may not decide alone.\nWhat is left: one paragraph in docs/development.md describes the old rule for test files (only tests that make temp folders or run git import the shared setup). The second fix round made it every test file, with a temporary home folder. The paragraph must say so. One optional suggestion: a test that checks the real home folder now looks at the temporary one.\nWhat was checked: both earlier blocking findings are fixed, and CI passes on Ubuntu and Windows at head 760db4f7. The findings in all three reviews after the first were about tests and docs, not the pacing code.\nA docs-only round means a new head, so CI and a short re-check run once more. Unblocks: the merge of 0135/A into the braid branch, then building 0135/B (The pace on the board) once its mockups are approved.",
+  "options": [
+    "One docs-only round",
+    "Merge, fix docs later",
+    "Stop here"
+  ],
+  "words": "crunchy table",
+  "key": "quality",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T20:16:35.642Z",
+      "by": "coordinator"
+    }
+  ]
+}
