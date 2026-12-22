@@ -1,0 +1,27 @@
+{
+  "code": "q-5s8y",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Ideas for the release candidate: build the top ten from Sweep #3's triage?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0190 (Sweep #3: the bugs among the ideas, and the last leftovers). You asked for the leftovers to be swept and the best ideas proposed, with the release candidate in mind.\nThe triage judged all 216 open inbox entries against the current code. Plain bugs are fixed in the sweep. The ideas below need your word, because they change decided behaviour, a skill or a check. The big release pieces (install, braid init, updates, documentation) are already planned as 0100, 0101 and 0102.\n1. bii6: refuse private details (local paths, user names, machine names) in questions, answers and notes, which go to a public branch.\n2. z4it: let braid accept squash-merge, for projects that allow only that.\n3. jwpf: two people or agents planning at once can no longer get the same braid number.\n4. ljzt and cae2: a hand-off or a pause no longer undoes an accepted change that waits for its merge.\n5. ocb7: agents never kill processes outside their own work (one line in the skills).\n6. sa3c and or4x: change an answer after a misclick; an answer that came too late still reaches the agent.\n7. 5mdn and ncxm: accept a change with a named open box or an unrelated failed check, with the reason on record. This loosens a check.\n8. e80b: agents' test runs wait for a free slot on the machine. You said not yet on 2026-11-25.\n9. ke3w and 2hlm: the board does the mechanical fresh-session restart itself.\n10. sezv: rename the shared record branch to braid-records before strangers use it.\nMost are a day or less each; 3 and 10 are two to three days.\nThe PM recommends A. What the answer unblocks: the PM plans the chosen ideas as braids.",
+  "options": [
+    "Build all ten, and queue 0093 (Nothing personal in what agents publish) with the first",
+    "All ten plus the other good-to-have ideas",
+    "Only some: say which numbers",
+    "None for now"
+  ],
+  "words": "silly river",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T20:24:34.179Z",
+      "by": "pm",
+      "about": "P86"
+    }
+  ]
+}
