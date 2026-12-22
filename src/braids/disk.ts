@@ -2,7 +2,7 @@
 // number of a folder on it; it is named by its root on Windows (`C:\`) and by the first such folder elsewhere (braid doesn't know the mount
 // point). One `statfs` per folder, asynchronous and under a time limit, so a hung drive never holds up its caller.
 import { existsSync, readFileSync } from "node:fs";
-import { stat, statfs } from "node:fs/promises";
+import { access, stat, statfs } from "node:fs/promises";
 import { dirname, join, parse } from "node:path";
 import { humanBytes } from "./artifacts.js";
 
@@ -71,24 +71,32 @@ export type DriveRead = Drive | { readonly name: string; readonly folders: reado
 /** Reads one folder: its device and the free and total bytes of its drive. */
 export type FreeReader = (folder: string) => Promise<{ readonly dev: number; readonly free: number; readonly size: number }>;
 
-export const statfsReader: FreeReader = async (folder) => {
-  const [s, f] = await Promise.all([stat(folder), statfs(folder)]);
-  return { dev: s.dev, free: f.bavail * f.bsize, size: f.blocks * f.bsize };
+/** The readings still under way: a folder on a drive that hangs is asked once, not again at each reading, so hung calls never pile up. */
+const asking = new Map<string, ReturnType<FreeReader>>();
+
+export const statfsReader: FreeReader = (folder) => {
+  const read = async () => {
+    const at = await existing(folder);
+    const [s, f] = await Promise.all([stat(at), statfs(at)]);
+    return { dev: s.dev, free: f.bavail * f.bsize, size: f.blocks * f.bsize };
+  };
+  const p = asking.get(folder) ?? read().finally(() => asking.delete(folder));
+  asking.set(folder, p);
+  return p;
 };
 
-/** The nearest folder of `path` that exists (a worktree folder may not be made yet); null when none does. */
-function existing(path: string): string | null {
+/** The nearest folder of `path` that exists (a worktree folder may not be made yet), else its root. Asynchronous: the board must not block on a drive. */
+async function existing(path: string): Promise<string> {
   let p = path;
-  for (;;) {
-    if (existsSync(p)) {
+  while (dirname(p) !== p) {
+    try {
+      await access(p);
       return p;
+    } catch {
+      p = dirname(p);
     }
-    const up = dirname(p);
-    if (up === p) {
-      return null;
-    }
-    p = up;
   }
+  return p;
 }
 
 const within = <T>(p: Promise<T>, ms: number): Promise<T> =>
@@ -109,8 +117,7 @@ const within = <T>(p: Promise<T>, ms: number): Promise<T> =>
 
 /** The drives holding `folders`, each read once, in the order first met; a folder that doesn't answer within `limitMs` is named as failed. */
 export async function readDrives(folders: readonly string[], read: FreeReader = statfsReader, limitMs = 10_000): Promise<DriveRead[]> {
-  const seen = new Set<string>();
-  const asked = folders.map((f) => existing(f)).filter((f): f is string => f !== null && !seen.has(f) && (seen.add(f), true));
+  const asked = [...new Set(folders)];
   const results = await Promise.all(asked.map(async (f) => {
     try {
       return { f, r: await within(read(f), limitMs) };

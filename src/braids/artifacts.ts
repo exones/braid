@@ -1,16 +1,17 @@
 // Run artifacts and NuGet caches (0088/H). Agents keep screenshots, logs and scratch under `~/.braid/artifacts/<repo>/<braid number>…`, and .NET
 // gates keep package caches under `~/.braid/nuget`; nothing removed them (46 GB and 7.5 GB on 2026-12-22). Their sizes are read here for
 // `braid doctor` and the board, and the whole-project `braid clean` prunes a finished braid's artifacts: an entry whose name starts with the
-// number of a braid that reads Done or Dropped, whose folder's last commit is older than `ARTIFACT_KEEP_DAYS` (that commit is at or after the
-// status change, so the age is never overstated), keeping every file a text file under `braids/` cites. NuGet caches are only measured.
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, type Dirent } from "node:fs";
+// number of a braid that reads Done or Dropped and has been finished for `ARTIFACT_KEEP_DAYS` (`finishedSince`), keeping every file a text file
+// under `braids/` cites and every entry that holds a git worktree. NuGet caches are only measured. Keep over remove, as everywhere in clean.
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync, type Dirent } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { finished } from "./brief.js";
 import { gitSync } from "./gitio.js";
+import { loadLifecycle } from "./lifecycle.js";
 import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, type SizeAsk, type Sized } from "./sizes.js";
 import type { Braid } from "./store.js";
 
-/** A finished braid's artifacts stay this many days after the last commit to its folder. */
+/** A finished braid's artifacts stay this many days after it finished. */
 export const ARTIFACT_KEEP_DAYS = 14;
 
 export const artifactsDir = (home: string): string => join(home, "artifacts");
@@ -84,13 +85,16 @@ export function storageOf(home: string, repo: string, sizes: ReadonlyMap<string,
   return { project: total(own, sizes), largest, machine: total(machineUnits(home), sizes), nuget: total(nugetUnits(home), sizes) };
 }
 
+/** A file under `braids/` larger than this is no text that cites. */
+const TEXT_MAX = 4 * 1024 * 1024;
+
 /** The braid number an entry's name starts with (`0083`, `0083-notes.txt`, `0010-A`); null for any other name. */
 export const numberOf = (name: string): string | null => /^(\d{4})(?!\d)/.exec(name)?.[1] ?? null;
 
 /** The paths under `artifacts/<repo>/` that text files under `braids/` name, with forward slashes; a cited folder keeps all it holds. */
 export function citedPaths(root: string, repo: string): string[] {
   const esc = repo.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|]+)`, process.platform === "win32" ? "gi" : "g");
+  const pattern = new RegExp(`artifacts/${esc}/([^\\s)\\]\`'"<>*|{$]+)`, process.platform === "win32" ? "gi" : "g");
   const out = new Set<string>();
   const stack = [join(root, "braids")];
   while (stack.length > 0) {
@@ -104,7 +108,7 @@ export function citedPaths(root: string, repo: string): string[] {
       }
       let text: string;
       try {
-        if (statSync(p).size > 4 * 1024 * 1024) {
+        if (statSync(p).size > TEXT_MAX) {
           continue;
         }
         text = readFileSync(p, "utf8").replace(/\\/g, "/");
@@ -122,10 +126,13 @@ export function citedPaths(root: string, repo: string): string[] {
   return [...out];
 }
 
-/** Whether `rel` (an entry's path under `artifacts/<repo>/`, forward slashes) is cited or lies in a cited folder. */
+/**
+ * Whether `rel` (a path under `artifacts/<repo>/`, forward slashes) is cited: it starts with a cited path. So a cited folder keeps all it holds,
+ * and a citation cut short, at a space (`0005/my shot.png`) or a wildcard (`0005/run-*.log`), keeps every file it may mean.
+ */
 export function isCited(rel: string, cited: readonly string[]): boolean {
   const r = process.platform === "win32" ? rel.toLowerCase() : rel;
-  return cited.some((c) => r === c || r.startsWith(`${c}/`));
+  return cited.some((c) => r.startsWith(c));
 }
 
 /** The files under `path` (itself, for a file), with forward-slash paths relative to `base`. */
@@ -133,7 +140,8 @@ function filesUnder(base: string, path: string): string[] {
   const rel = (p: string) => relative(base, p).split(sep).join("/");
   let st;
   try {
-    st = statSync(path);
+    // A link counts as one file: what it points at is not this entry's.
+    st = lstatSync(path);
   } catch {
     return [];
   }
@@ -155,14 +163,36 @@ function filesUnder(base: string, path: string): string[] {
   return out;
 }
 
-/** The commit time (ms) of the last commit to the braid's folder; null when git can't say (then the entry stays). */
-export type FolderAge = (root: string, folder: string) => number | null;
+/** When the braid finished at the latest (ms); null when that can't be told (then its artifacts stay). */
+export type FinishedSince = (root: string, braid: Braid) => number | null;
 
-export const lastCommitTo: FolderAge = (root, folder) => {
-  const r = gitSync(root, ["log", "-1", "--format=%ct", "--", folder]);
-  const s = Number(r.stdout.trim());
-  return r.status === 0 && r.stdout.trim() !== "" && Number.isFinite(s) ? s * 1000 : null;
+/**
+ * The newest of: the last change of the braid's folder on `origin/<main>`, a merge counting as its own date, and the last event of the braid or a
+ * strand on the record (a Drop or an acceptance commits nothing to the folder). Null when the folder here differs from `origin/<main>`: a checkout
+ * that is behind may lack the report that cites the files.
+ */
+export const finishedSince = (main: string): FinishedSince => (root, braid) => {
+  const ref = `refs/remotes/origin/${main}`;
+  if (gitSync(root, ["diff", "--quiet", ref, "--", braid.folder]).status !== 0) {
+    return null;
+  }
+  const r = gitSync(root, ["log", "-1", "--first-parent", "--format=%ct", ref, "--", braid.folder]);
+  const changed = r.status === 0 && r.stdout.trim() !== "" ? Number(r.stdout.trim()) * 1000 : Number.NaN;
+  const events = [...loadLifecycle(root)].filter(([id]) => id.slice(0, 4) === braid.number).flatMap(([, l]) => l.events.map((e) => Date.parse(e.at)));
+  const newest = Math.max(changed, ...events);
+  return Number.isNaN(newest) ? null : newest;
 };
+
+/** The texts of the braid's own folder, as one: a file they name without its path is cited too (`see gate-3.log`). */
+function ownTexts(root: string, folder: string): string {
+  return filesUnder(root, join(root, ...folder.split("/"))).map((f) => {
+    try {
+      return statSync(join(root, f)).size > TEXT_MAX ? "" : readFileSync(join(root, f), "utf8");
+    } catch {
+      return "";
+    }
+  }).join("\n");
+}
 
 export interface PruneResult {
   readonly lines: string[];
@@ -180,7 +210,7 @@ export interface PruneOptions {
   readonly now: number;
   readonly sizes: ReadonlyMap<string, Sized>;
   readonly keepDays?: number;
-  readonly age?: FolderAge;
+  readonly since: FinishedSince;
 }
 
 /**
@@ -198,10 +228,10 @@ export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
     return { lines, removed, kept, bytes };
   }
   const days = o.keepDays ?? ARTIFACT_KEEP_DAYS;
-  const age = o.age ?? lastCommitTo;
   const byNumber = new Map(o.braids.map((b) => [b.number, b]));
   let cited: string[] | undefined;
   const ages = new Map<string, number | null>();
+  const texts = new Map<string, string>();
   for (const unit of projectUnits(o.home, o.repo)) {
     const name = unit.split(/[\\/]/).at(-1) ?? unit;
     const n = numberOf(name);
@@ -210,7 +240,7 @@ export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
       continue;
     }
     if (!ages.has(braid.number)) {
-      ages.set(braid.number, age(root, braid.folder));
+      ages.set(braid.number, o.since(root, braid));
     }
     const last = ages.get(braid.number) ?? null;
     if (last === null || o.now - last < days * 86_400_000) {
@@ -218,9 +248,18 @@ export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
     }
     cited ??= citedPaths(root, o.repo);
     const files = filesUnder(base, unit);
-    const keep = files.filter((f) => isCited(f, cited as string[]));
+    if (files.some((f) => f.endsWith("/.git") && lstatSync(join(base, f)).isFile())) {
+      lines.push(`keep artifacts ${unit} (${braid.number} ${braid.brief.status}): it holds a git worktree or submodule`);
+      kept += 1;
+      continue;
+    }
+    if (!texts.has(braid.number)) {
+      texts.set(braid.number, ownTexts(root, braid.folder));
+    }
+    const own = texts.get(braid.number) ?? "";
+    const keep = files.filter((f) => isCited(f, cited as string[]) || own.includes(f.slice(f.lastIndexOf("/") + 1)));
     const size = o.sizes.get(unit)?.bytes;
-    const what = `artifacts ${unit} (${braid.number} ${braid.brief.status}, last changed ${Math.floor((o.now - last) / 86_400_000)} days ago${keep.length === 0 && size !== undefined ? `, ${humanBytes(size)}` : ""})`;
+    const what = `artifacts ${unit} (${braid.number} ${braid.brief.status}, finished ${Math.floor((o.now - last) / 86_400_000)} days ago${keep.length === 0 && size !== undefined ? `, ${humanBytes(size)}` : ""})`;
     if (keep.length === files.length && files.length > 0) {
       lines.push(`keep ${what}: every file in it is cited under braids/`);
       kept += 1;

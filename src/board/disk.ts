@@ -25,7 +25,7 @@ export type DiskRead = (root: string) => Promise<DiskReading>;
 /** The real reading: the record and the drives of the main checkout, the braid worktree folder and the folders the record names. */
 export const diskRead = (free: FreeReader = statfsReader): DiskRead => async (root) => {
   const leftovers = await readLeftoversAsync(leftoversFile(root));
-  const drives = await readDrives([mainCheckout(root), agentsDir(root), ...(leftovers?.homes ?? [])], free, DISK_LIMIT_MS);
+  const drives = await readDrives([mainCheckout(root), agentsDir(root), ...(leftovers?.homes ?? [])], free);
   return { leftovers, drives, threshold: readThreshold(root).threshold };
 };
 

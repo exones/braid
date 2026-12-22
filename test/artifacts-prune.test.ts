@@ -2,7 +2,7 @@
 // reads Done or Dropped and whose folder's last commit is past the days goes; every file a text under `braids/` cites stays, with its folders;
 // a dry run removes nothing. A scratch home and scratch repositories; nothing here is the real ~/.braid.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fixtures.ts";
@@ -11,6 +11,8 @@ import { cleanCommand, git, load, repo, scratch, src } from "./support/start-fix
 const A: any = await load("../../dist/braids/artifacts.js");
 const S: any = await load("../../dist/braids/sizes.js");
 const R: any = await load("../../dist/braids/leftover-record.js");
+
+const { dropCommand }: any = await load("../../dist/commands/moves.js");
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-12-22T12:00:00Z");
@@ -36,7 +38,7 @@ function project(cites = ""): string {
 
 const braid = (number: string, status: string) => ({ number, folder: `braids/${number}-x`, brief: { status } });
 const run = (root: string, h: string, opts: object = {}) =>
-  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [braid("0005", "Done"), braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, sizes: new Map(), age: () => NOW - 30 * DAY, ...opts });
+  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, sizes: new Map(), since: () => NOW - 30 * DAY, ...opts });
 const at = (h: string, rel: string) => join(h, "artifacts", "proj", ...rel.split("/"));
 
 test("a finished braid's entries past the days go, a running braid's and an unknown number's stay", () => {
@@ -53,13 +55,13 @@ test("a finished braid's entries past the days go, a running braid's and an unkn
 
 test("a braid finished lately keeps its artifacts", () => {
   const h = home("proj", ["0005/a.png"]);
-  run(project(), h, { age: () => NOW - 3 * DAY });
+  run(project(), h, { since: () => NOW - 3 * DAY });
   assert.equal(existsSync(at(h, "0005/a.png")), true);
 });
 
 test("when git can't tell the folder's age, the artifacts stay", () => {
   const h = home("proj", ["0005/a.png"]);
-  run(project(), h, { age: () => null });
+  run(project(), h, { since: () => null });
   assert.equal(existsSync(at(h, "0005/a.png")), true);
 });
 
@@ -79,7 +81,42 @@ test("a dry run names what would go and removes nothing", () => {
   const h = home("proj", ["0005/a.png"]);
   const r = run(project(), h, { yes: false });
   assert.equal(existsSync(at(h, "0005/a.png")), true);
-  assert.match(r.lines[0] ?? "", /^would remove artifacts .*0005 \(0005 Done, last changed 30 days ago\)/);
+  assert.match(r.lines[0] ?? "", /^would remove artifacts .*0005 \(0005 Done, finished 30 days ago\)/);
+});
+
+test("a citation cut at a space or a wildcard, and a bare file name in the braid's own texts, keep the files they may mean", () => {
+  const h = home("proj", ["0005/my shot.png", "0005/run-1.log", "0005/x/gate-3.log", "0005/other.txt"]);
+  run(project("artifacts/proj/0005/my shot.png and artifacts/proj/0005/run-*.log; the gate is in gate-3.log"), h);
+  assert.deepEqual(["my shot.png", "run-1.log", "x/gate-3.log", "other.txt"].map((f) => existsSync(at(h, `0005/${f}`))), [true, true, true, false]);
+});
+
+test("an entry with a git worktree in it is kept; a linked folder is removed as a link, what it points at stays", () => {
+  const h = home("proj", ["0005/tree/.git", "0005/tree/work.txt", "0007/a.txt"]);
+  const outside = mkdtempSync(join(scratch, "outside-"));
+  writeFileSync(join(outside, "precious.txt"), "x");
+  symlinkSync(outside, at(h, "0007-link"), "junction");
+  symlinkSync(outside, at(h, "0007/inner"), "junction");
+  const r = run(project(), h);
+  assert.equal(existsSync(at(h, "0005/tree/work.txt")), true);
+  assert.match(r.lines.join("\n"), /keep artifacts .*0005 .*it holds a git worktree/);
+  assert.equal(existsSync(at(h, "0007")), false);
+  assert.equal(existsSync(at(h, "0007-link")), false);
+  assert.equal(existsSync(join(outside, "precious.txt")), true);
+});
+
+test("finished since: the record's newest event counts over an old folder commit, and a checkout that differs from origin/main tells nothing", async () => {
+  const r = repo(false);
+  const b = { number: "0002", folder: "braids/0002-story" };
+  const since = () => A.finishedSince("main")(r.root, b);
+  const committed = since();
+  assert.ok(committed !== null);
+  const before = Date.now();
+  await new Promise((done) => setTimeout(done, 1100));
+  await dropCommand(r.root, ["0002", "--why", "not needed", "--force"], src());
+  assert.ok(since() > committed && since() >= before, "a Drop commits nothing to the folder, but counts from its event");
+  writeFileSync(join(r.root, "braids", "0002-story", "report.md"), "newer here");
+  git(r.root, "add", "-A");
+  assert.equal(since(), null);
 });
 
 test("the size cache measures the stalest first within its budget, and keeps the rest's older size", () => {
@@ -115,6 +152,7 @@ test("the whole-project clean with ~/.braid prunes old artifacts of a Done braid
   const old = new Date(Date.now() - 30 * DAY).toISOString();
   const { spawnSync } = await import("node:child_process");
   spawnSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "done"], { cwd: r.root, env: { ...process.env, GIT_COMMITTER_DATE: old, GIT_AUTHOR_DATE: old } });
+  git(r.root, "push", "-q", "origin", "main");
   const repoName = "proj";
   const h = home(repoName, ["0002/shot.png"]);
   let got: any = null;
