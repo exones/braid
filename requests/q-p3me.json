@@ -1,0 +1,23 @@
+{
+  "code": "q-p3me",
+  "item": "0183",
+  "kind": "review",
+  "text": "review PR #639 at 990d2aa",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0183 (A calmer Questions panel): the final PR #639 into main, ready for the PM's live check and the user's merge.\n\nWhat it delivers:\n- The Questions panel on the left. It opens at 480 px, can be dragged from 360 to 720 px, and keeps its width after a reload. Lanes stay at least 160 px wide.\n- A folded Not active group for questions of held, queued and not started braids.\n- Badges only when true.\n- `braid ask pm/<slug> --about` and `--before-start`.\n- Snooze for a question or a programme from the desktop, the phone and `braid snooze`.\n- Docs for the whole braid. The braid-pm skill's \"Your own question\" paragraph names the new flags.\n\nData:\n- Two optional fields on a request's opened event.\n- A new snoozes/ folder on braid-requests.\n- Older braids keep both. Nothing is migrated.\n- Approved as muddy-forest-tcz2 (PM) and noisy-camel-xlte (the user).\n\nChecked:\n- Independent reviews of the three strands and of the whole braid at head 990d2aa4: nothing blocking.\n- Both CI checks are green at this head.\n\nNeeds the user:\n- process: the braid-pm skill paragraph. The user merges this PR.\n\nLive check:\n- Release a held braid with an open question and see it return with one push.\n- Snooze a question and a programme on a real board.\n- Drag the panel width and reload.\n\nOpen:\n- Leftovers 2026-12-21-0ina, 2026-12-22-jrbs and 2026-12-22-kopr.",
+  "words": "purple castle",
+  "by": "coordinator",
+  "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "pr:639",
+  "pr": 639,
+  "head": "990d2aa49cd5857c8e42d7c4dbb4305c060895b6",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T10:59:17.317Z",
+      "by": "coordinator"
+    }
+  ]
+}
