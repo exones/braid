@@ -1,0 +1,21 @@
+{
+  "code": "q-5nkk",
+  "item": "0135",
+  "kind": "action",
+  "text": "Fresh session from the hand-off, after 0135/F (Hard cases of the pacing design)",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage). The spike 0135/F merged and the re-plan is with the PM (muddy-cloud-11oy). The coordinator's context passed the border, so it wrote a hand-off (2026-12-22T1600Z-after-F.md at a884c576 on the braid branch); a fresh session continues from it at the answer.",
+  "words": "fancy pillow",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T14:17:36.162Z",
+      "by": "coordinator"
+    }
+  ]
+}
