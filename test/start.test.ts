@@ -171,6 +171,14 @@ test("a second start of a planned story says already started", async () => {
   assert.match(await startCommand(b.root, ["0002"], src(), b.env), /^branch braid\/0002-story \(already started\)/);
 });
 
+test("brb5: braid start run inside the worktree that is already on the item branch says already started", async () => {
+  const { root, env, wt } = repo();
+  await startCommand(root, ["0001/B"], src(), env);
+  const folder = join(wt, "proj", "0001-B");
+  const out = await startCommand(folder, ["0001/B"], src(), env);
+  assert.equal(out, `branch braid/0001/B-second-one (already started)\ncommit ${git(folder, "rev-parse", "HEAD")}\nfolder ${folder}\n`);
+});
+
 test("a start whose branch is in another folder or off its base fails and says what it found", async () => {
   const a = repo();
   git(a.root, "branch", "braid/0001/B-second-one");

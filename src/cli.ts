@@ -411,6 +411,10 @@ export async function run(args: readonly string[], cwd: string = process.cwd()):
   if (first === undefined || first === "help" || first === "--help") {
     return { code: 0, stdout: helpText(readVersion()), stderr: "" };
   }
+  const help = helpFor([first, ...rest], readVersion());
+  if (help !== null) {
+    return { code: 0, stdout: help, stderr: "" };
+  }
   if (BRAID_COMMANDS.has(first)) {
     return await braidsCommand(first, rest, cwd);
   }
@@ -420,11 +424,31 @@ export async function run(args: readonly string[], cwd: string = process.cwd()):
 /** `braid <command> --help`: that command's lines of the help. */
 const commandHelp = (command: string, version: string): string => `${helpText(version).split("\n").filter((line) => line.startsWith(`  ${command} `)).join("\n")}\n`;
 
+/** `braid <command> [<subcommand>] --help`: that command's help lines, or null when the arguments hold no `--help` or the command has no lines in the help. */
+export function helpFor(argv: readonly string[], version: string): string | null {
+  const [command, sub] = argv;
+  if (command === undefined || command.startsWith("-") || !argv.includes("--help")) {
+    return null;
+  }
+  for (const name of sub !== undefined && !sub.startsWith("-") ? [`${command} ${sub}`, command] : [command]) {
+    const text = commandHelp(name, version);
+    if (text !== "\n") {
+      return text;
+    }
+  }
+  return null;
+}
+
 /** `braid board --help`: the board's lines of the help. */
 export const boardHelp = (version: string): string => `${helpText(version).split("\n").filter((line) => /^ {2}board( |$)/.test(line)).join("\n")}\n`;
 
 async function dispatchMain(given: readonly string[]): Promise<void> {
   const argv = await takeFresh(given);
+  const help = argv[0] === "board" ? null : helpFor(argv, readVersion());
+  if (help !== null) {
+    process.stdout.write(help);
+    return;
+  }
   if (argv[0] === "board") {
     if (argv.includes("--help")) {
       process.stdout.write(boardHelp(readVersion()));
