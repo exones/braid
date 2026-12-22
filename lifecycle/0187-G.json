@@ -6,6 +6,13 @@
       "at": "2026-12-22T20:03:46.591Z",
       "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb",
       "branch": "braid/0187/G-pr-lookups-stay-cheap-past-500-prs"
+    },
+    {
+      "kind": "accepted",
+      "at": "2026-12-22T23:07:29.373Z",
+      "head": "c565c7fba8c3fbd8723365c2be629cd262d626e1",
+      "review": "https://github.com/exones/braid/pull/662#issuecomment-7968448770",
+      "thread": "mcp:29f4fa80-467c-456f-b22f-ab36aa5a93cb"
     }
   ]
 }
