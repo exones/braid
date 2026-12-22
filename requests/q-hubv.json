@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-22T00:42:41.390Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T00:56:31.731Z",
+      "by": "pm",
+      "text": "live check passed · merge PR #635 at b9c12791. On a scratch board: a future eta kept a question and a handover with the PM with no push; once the eta passed it escalated and pushed; no eta, a gone PM thread, forwarded and held unchanged. Minor: 'passed 0 min ago' wording; the card doesn't show the eta (idea)."
     }
   ]
 }
