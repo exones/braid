@@ -43,21 +43,28 @@ Method: braid-researcher for sources; braid-experimenter for the measurements (t
 
 - Building a store, a migration, or a sync service.
 
+## Plan
+
+1. Map each kind of state to its writers and readers by `rg` over the "Start here" files and every `.braid/` file name; list the real `.braid/`, the record branches and `~/.braid` (read only).
+2. Measure, by braid-experimenter: read commands cold and warm with an A/A on a throwaway `--shared` clone with isolated homes (`run/commands.sh`); GitHub round trips (`run/network.sh`); today's JSON cache against SQLite on a copy (`run/cache.mjs`); field durations from `~/.braid/trace.sqlite` opened read-only. Readiness and the 20% threshold go in the log's `Plan:` first.
+3. Read about 15 sources (Node's `node:sqlite`, SQLite's WAL, network and corruption pages, Beads, Fossil, git-bug, Turso, Neon) and record them in `sources.md`.
+4. Write `report.md`: the state map, pains removed and not, the options with follow-ups, and the team table next to B's F1/F2 and E's designs (marked unmerged).
+
 ## Completion
 
-- [ ] The state map: each kind of state today (`.braid/` files, `~/.braid`, the record branches, worktrees, T3 reads, GitHub reads), who writes and reads it, how it is shared between machines, and its measured cost where it matters (for example the board's reads per refresh, a `braid list` or `braid status` run, file counts and sizes)
+- [x] The state map: each kind of state today (`.braid/` files, `~/.braid`, the record branches, worktrees, T3 reads, GitHub reads), who writes and reads it, how it is shared between machines, and its measured cost where it matters (for example the board's reads per refresh, a `braid list` or `braid status` run, file counts and sizes)
   Proof: a readiness table first (machine load, braid version, repository size, expected next to live), then at least 5 runs per measured command with the spread, in run/; a cost with too much spread to call is reported as such. File:line for who writes what.
-- [ ] The pains a database would remove (speed, locks, merges between machines, queries, the board's reads) and those it wouldn't, each tied to a state-map row and its evidence
+- [x] The pains a database would remove (speed, locks, merges between machines, queries, the board's reads) and those it wouldn't, each tied to a state-map row and its evidence
   Proof: each pain cites a measurement, a file:line, or an observed failure (for example stray temp files, lock waits in trace data), else it is under `## Assumed or not checked`.
-- [ ] The options (files and git as today, a local SQLite index or cache, SQLite as the source of truth, a shared hosted store, and mixes), each with: pros; cons; how complex it is to build (rough size S/M/L and what it touches); how fragile it is (failure modes, offline use, conflicts, what breaks when one machine or person is behind); what it costs the user to run (install, hosting, accounts, money, upkeep); and what changes for one person and for a team. No option is recommended as settled; a leaning, if any, is labelled as one
+- [x] The options (files and git as today, a local SQLite index or cache, SQLite as the source of truth, a shared hosted store, and mixes), each with: pros; cons; how complex it is to build (rough size S/M/L and what it touches); how fragile it is (failure modes, offline use, conflicts, what breaks when one machine or person is behind); what it costs the user to run (install, hosting, accounts, money, upkeep); and what changes for one person and for a team. No option is recommended as settled; a leaning, if any, is labelled as one
   Proof: question: which store, if any, pays for itself. Candidates: the options. Deciding evidence per option: the measured costs above against its expected gain, marked `inferred:` unless a run/ benchmark shows it; each pro, con and fragility cites a state-map row, a 0188/B or 0188/E row, file:line or a source id.
-- [ ] The team setup (each person runs their own T3 and board on their own machine, all on one GitHub repository): per team concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing), which database designs address it, next to 0188/B's git-only steps F1 and F2, with the same pros, cons, size, fragility and running cost; and how each design keeps the user's constraint that requests are per person ("if I took the implementation, it's me who answers and not the team": a braid's questions go to the person who owns it)
+- [x] The team setup (each person runs their own T3 and board on their own machine, all on one GitHub repository): per team concern (numbering, requests and questions, holds, ownership, boards and T3 per person, notifications, pacing), which database designs address it, next to 0188/B's git-only steps F1 and F2, with the same pros, cons, size, fragility and running cost; and how each design keeps the user's constraint that requests are per person ("if I took the implementation, it's me who answers and not the team": a braid's questions go to the person who owns it)
   Proof: a table, one row per concern, one column per design, each cell citing B's or E's row, file:line or a source id; the per-person-requests constraint is a row of its own.
-- [ ] Docs from BRAID.md `docs`: none edited (research only)
+- [x] Docs from BRAID.md `docs`: none edited (research only)
   Proof: the PR's diff touches only this strand's folder.
-- [ ] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] `sources.md` in this folder (per source: id, link, version, access date, how it was read, what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
+- [x] The PR changes only `braids/`, so the gate is `braid check --changed braid/0188-release-readiness-what-users-will-hit` (no npm gate)
   Proof: its output in report.md's Verified section.
-- [ ] report.md written with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
