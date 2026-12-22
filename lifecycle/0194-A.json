@@ -1,0 +1,11 @@
+{
+  "id": "0194/A",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T23:48:28.540Z",
+      "thread": "mcp:eca7dbe6-a249-4179-85ae-786364137789",
+      "branch": "braid/0194/A-mockups-change-an-answer-a-late-answer-a"
+    }
+  ]
+}
