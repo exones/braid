@@ -30,7 +30,7 @@ All 12 leftovers triage.md assigns to 0187/C are fixed.
 
 ## Docs
 
-Updated: docs/cli.md (launch options, release, unqueue, eta), docs/braids-format.md (log names, recap, lone letter, evidence-from comment). Unchanged: README.md, docs/board.md, docs/getting-started.md, docs/autonomy.md, docs/decisions.md (no new user decision; q31l is the PM's, row P74).
+Updated: docs/cli.md (launch options, release, unqueue, eta), docs/braids-format.md (log names, recap, lone letter, evidence-from comment), docs/decisions.md (D35, log names; former row in docs/decisions-history.md; the PM accepted this change to D35, request round-violin-9gdt). Unchanged: README.md, docs/board.md, docs/getting-started.md, docs/autonomy.md (q31l is the PM's choice, row P74: no new decision row). Checked for the old log-name rule in docs, README, the CLI help and code comments: none left.
 
 For later items: the quick gate's suggestion for a change to a shared module is most of the suite and does not finish within an hour on a loaded machine.
 
