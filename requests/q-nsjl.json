@@ -1,0 +1,25 @@
+{
+  "code": "q-nsjl",
+  "item": "0097/B",
+  "kind": "decision",
+  "text": "0097/B (braid clean ends in seconds), PR #656: may braid clean finish deleting a half-deleted worktree, ignored files included?",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0097 (The board never waits on git or t3), strand 0097/B (braid clean ends in seconds), PR #656.\nWhat it is: braid clean removes the checkout (worktree) of a finished item. When that delete is interrupted, a folder without its .git file is left behind, about 700 MB in one real case, and until now nothing could finish it. The PR lets a second braid clean finish it.\nWhat it deletes: only a folder git still has a record of, for a finished item, when everything left in it is committed or ignored by git. Ignored files go too: node_modules, build output, and also a local .env file if someone put one there. A normal clean of a whole worktree already deletes those today.\nWhat it must not do: touch a worktree locked with git worktree lock, or delete untracked files. The review found both possible in the current version; both are being fixed, and the PR doesn't merge before a clean re-check.\nWhy you are asked: deleting files is always your decision under the autonomy setting (steady).\nWhat the answer unblocks: the merge of #656 into the braid branch, then the early PR into main with the faster braid commands.\nThe PM recommends A: it matches what clean already does.",
+  "options": [
+    "Yes, delete ignored files too, as a normal clean does",
+    "Yes, but stop and list the ignored files that aren't build output, such as .env",
+    "No, only report such folders"
+  ],
+  "words": "lazy forest",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T20:23:32.688Z",
+      "by": "pm"
+    }
+  ]
+}
