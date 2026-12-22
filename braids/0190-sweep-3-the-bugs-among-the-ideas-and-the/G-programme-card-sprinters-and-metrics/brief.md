@@ -31,6 +31,7 @@ Expected size: 11 entries, about 11.5 h of work by triage.md's estimates.
 - 2026-12-06-8e2n(2), Threads with the same title can't be told apart (1h): `src/trace/stats.ts`, `src/board/metrics-page.ts`, `src/commands/stats-metrics.ts`
 - 2026-12-06-8e2n(3), Baseline save from today: wrong message, "1 days" (0.5h): `src/commands/stats-compare.ts`
 - 2026-12-04-arz2(2), 'Long thread' mark reads like a broken limit (0.5h): `src/board/valve.ts`, `docs/board.md`
+- `web/src/Hold.tsx`, `web/src/HoldAll.tsx`, `web/src/MetricsKit.tsx`: times through the shared 24-hour helper that 0190/C adds (src/board/time.ts), with the date when it isn't today (from 0190/C's review); then docs/board.md "Times" covers them too.
 - One commit per entry or per group of related ones, its message naming the ids.
 - Shared: the card's activity in src/board/model.ts, read by the lanes, the stall and the nudge.
 
