@@ -3,6 +3,7 @@ import type { ItemDetail } from "../../src/board/model.ts";
 import { failedRead, readReply, readUrl, type Loaded, type Shown } from "../../src/board/reply.ts";
 import { keepLive, type LiveEnv } from "../../src/board/live.ts";
 import type { AllBoard } from "../../src/board/combined.ts";
+import { tokenOfHash } from "../../src/board/route.ts";
 import type { ControlView, Drill, MetricsPageView, TraceView } from "../../src/board/metrics.ts";
 
 export type { InboxData, InboxEntry } from "../../src/board/inbox.ts";
@@ -22,16 +23,18 @@ const get = <T>(url: string): Promise<T> => readUrl<T>(url, (u) => fetch(u));
 
 const TOKEN_KEY = "braid-token";
 
-/** The session token: taken once from the `#token=` fragment of the opened URL, then kept in session storage. */
+/** The session token: taken from the `#token=` fragment of the opened URL (also one opened in the board's own tab), then kept in session storage. */
 function sessionToken(): string | null {
-  const fromUrl = /^#token=([0-9a-f]+)$/.exec(location.hash)?.[1];
-  if (fromUrl !== undefined) {
+  const fromUrl = tokenOfHash(location.hash);
+  if (fromUrl !== null) {
     sessionStorage.setItem(TOKEN_KEY, fromUrl);
     history.replaceState(null, "", location.pathname + location.search);
   }
   return sessionStorage.getItem(TOKEN_KEY);
 }
 sessionToken();
+// Added when this module loads, so before the page's route listener, which then reads the cleared hash.
+globalThis.addEventListener?.("hashchange", () => void sessionToken());
 
 /** Runs the board action `name` on the server with the session token; the reply is the action's result. The body carries the `project` the action is for (docs/board.md, "Several projects"). */
 export async function postAction<T = unknown>(name: string, body: object = {}): Promise<T> {
