@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-22T17:48:48.065Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T17:51:52.135Z",
+      "by": "pm",
+      "text": "PM recommends A: merge PR #657 at e3da3021. Reports only (braids/), so there was nothing to check live; review found nothing blocking, CI green. The four decisions in it are separate requests"
     }
   ]
 }
