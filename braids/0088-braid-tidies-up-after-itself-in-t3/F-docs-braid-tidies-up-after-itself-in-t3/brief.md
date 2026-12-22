@@ -3,13 +3,13 @@ id: '0088/F'
 title: "Docs: braid tidies up after itself in T3"
 status: To Do
 labels: ["kind:task", "tier:S"]
-dependencies: ['0088/A', '0088/B', '0088/C', '0088/D', '0088/E']
+dependencies: ['0088/A', '0088/D', '0088/E']
 order: 60
 ---
 
 ## Goal
 
-The docs are true as a whole after this braid: what braid does to keep T3 light (settling, pruning refs, tidying leftovers, fsmonitor, fewer CLI calls), and how a user runs it.
+The docs are true as a whole after this braid: what braid does to keep T3 light (fsmonitor off in braid's git calls, pruning checkpoint refs, archiving orphaned subagents), and how a user runs it.
 
 Expected size: about 120 lines in 5 files.
 
@@ -20,7 +20,7 @@ Expected size: about 120 lines in 5 files.
 
 ## Change
 
-- Bring those docs up to date as a whole: `braid t3 prune-refs` and `braid t3 tidy` in `docs/cli.md` and the help, the `clean` step, what a board read asks T3 (`docs/board.md`), the decisions and their reasons (`docs/decisions.md`: commands compute and agents write to T3 until 0080; the ref rule; archive, not delete), the roadmap's status.
+- Bring those docs up to date as a whole: `braid t3 prune-refs` in `docs/cli.md` and the help, the `clean` step, the board's archiving of orphaned subagents (`docs/board.md`), the decisions and their reasons (`docs/decisions.md`: the ref rule; archive, not delete; why 0088/B and 0088/C were dropped), the roadmap's status.
 
 ## Already decided
 
@@ -28,11 +28,15 @@ Expected size: about 120 lines in 5 files.
 
 ## Out of scope
 
-- Skills (0088/C changes them; this strand doesn't).
+- Skills: this braid no longer changes them.
 
 ## Completion
 
 - [ ] Every doc in `BRAID.md` `docs` is checked; report.md lists each as updated or unchanged
+  Proof: report.md's list names every doc in `docs`.
 - [ ] Docs from BRAID.md `docs` that this braid makes untrue are updated
-- [ ] The gate command from BRAID.md passes
-- [ ] report.md written: what changed, why, validation, anything open
+  Proof: the PR's diff, and report.md's reason per doc.
+- [ ] The worker gate from BRAID.md passes
+  Proof: the gate's output in report.md's Verified section, with the test counts.
+- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+  Proof: report.md in the PR.

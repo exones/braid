@@ -1,7 +1,7 @@
 ---
 id: '0088/B'
 title: "Fewer t3 CLI calls on the board and in clean"
-status: To Do
+status: Dropped
 labels: ["kind:story", "tier:M"]
 dependencies: []
 order: 20

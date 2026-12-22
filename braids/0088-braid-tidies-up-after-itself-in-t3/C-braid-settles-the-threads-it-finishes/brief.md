@@ -1,7 +1,7 @@
 ---
 id: '0088/C'
 title: "braid settles the threads it finishes"
-status: To Do
+status: Dropped
 labels: ["kind:story", "tier:L"]
 dependencies: []
 order: 30
