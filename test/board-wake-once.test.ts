@@ -1,5 +1,6 @@
 // 0190/B: an answer reaches an agent once, also when the board stops right after the send; one that comes late says when it was given;
 // and the notice gate gives up a thread T3 says doesn't exist, and only that. A fake T3 and an explicit clock throughout.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";

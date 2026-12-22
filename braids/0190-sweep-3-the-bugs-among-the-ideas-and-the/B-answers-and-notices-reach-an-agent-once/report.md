@@ -34,6 +34,7 @@ Needs the user: none
 - Docs checked: docs/board.md updated. Unchanged: README.md, docs/cli.md, docs/braids-format.md (its marks are the same), docs/decisions.md (nothing here was a user decision), docs/getting-started.md, docs/autonomy.md, docs/development.md, docs/roadmap.md, docs/npm-distribution.md, the CLI help.
 - The worker gate: `npm run verify -- -Tests <25 files>` exit 0: docs checks, typecheck and build passed; tests 364, pass 364, fail 0, skipped 0 (44 minutes on a machine at full load).
 - The set: `npm run verify -- -List` suggested 88 files, since src/braids/requests.ts and src/commands/board.ts reach nearly all. Kept: the tests of the wake, the notice gate, the notifier and their senders, the answer paths, holds and sprinters. Dropped: those reached only through src/commands/board.ts (tree, tailnet, start, promote, merge, github, metrics) or through requests.ts, which gained one read-only function. CI runs them all.
+- Added after the first CI run: test/git-pin.test.ts, which reads every test file and refused the new one for not importing the git pin first. `node --test test/git-pin.test.ts test/board-wake-once.test.ts` passes with the import and git-pin fails without it.
 
 ## Assumed or not checked
 
