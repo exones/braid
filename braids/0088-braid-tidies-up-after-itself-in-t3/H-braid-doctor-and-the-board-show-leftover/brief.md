@@ -46,28 +46,23 @@ Nothing told anyone that checkouts were piling up until drive C: had 0.4 GB free
   - `~/.braid/artifacts` per project with its largest items, and its machine total;
   - `~/.braid/nuget`'s total, shown and never pruned.
 - **The board** (new `src/board/disk.ts`, fed into `warnings` in `repoSources`): the board's read takes the last result at once and never waits. A refresh runs in the background at most once every 5 minutes: it reads `.braid/leftovers.json` and statfs, without walking a folder, and gives up after 20 s. It adds two amber notes: the leftover line (count, size, artifacts and NuGet totals, pointing at `braid doctor`) when there are leftovers, and the low-disk warning naming the drive, its free space and `braid clean --yes`.
-- **Artifact prune** (new `src/braids/artifacts.ts`, a step of the whole-project clean): entries of `~/.braid/artifacts/<repo>/` whose name starts with a braid number. Such an entry goes when:
-  - the braid reads Done or Dropped;
-  - the last commit to its folder is more than 14 days old (`git log -1 -- braids/<folder>`; that commit is at or after the status change, so the age is never overstated);
-  - none of its files is cited by a text file in the braid's folder (briefs, reports, logs, sources of the braid and its strands, as `artifacts/<repo>/<path>`; a cited folder keeps all of its contents).
-
-  Cited files stay and the rest of the entry goes. Lines read `would remove artifacts …` and `kept … (cited)`, with a count line `artifacts: <n> removed (<size>), <m> kept`. It is a dry run without `--yes`.
+- **Artifact prune** (new `src/braids/artifacts.ts`, a step of the whole-project clean): an entry of `~/.braid/artifacts/<repo>/` whose name starts with the number of a braid that has been Done or Dropped for more than 14 days goes, except its cited files. The age counts from the newest of the folder's last change on `origin/<main>` and the record's last event. A braid whose folder here differs from `origin/<main>` is skipped, and an entry that holds a git worktree is kept. It is a dry run without `--yes`.
 - Tests: `test/doctor.test.ts` (scratch repos, a faked free-space reading above and below the threshold, `--json`), `test/board-disk.test.ts` (the warnings with a fake reading; a reading that never ends: the board still answers at once), `test/artifacts-prune.test.ts` (a cited file kept, an open or recent braid kept, each guard removed fails its test), and the leftover record in a clean test.
 - Docs: `docs/cli.md` (doctor, clean's artifact step), `docs/board.md` (a "Disk and leftovers" section), `docs/roadmap.md` (P18: doctor's disk check built), `docs/braids-format.md` (the `disk-low:` key, `.braid/leftovers.json`), `src/cli.ts` help.
 
 ## Completion
 
-- [ ] `braid doctor` lists leftover checkouts with sizes and the free space, and warns below the threshold
+- [x] `braid doctor` lists leftover checkouts with sizes and the free space, and warns below the threshold
   Proof: tests on scratch repositories and a faked free-space reading above and below the threshold.
-- [ ] The board shows the leftover line and the low-disk warning, without slowing its read
+- [x] The board shows the leftover line and the low-disk warning, without slowing its read
   Proof: board tests with a fake disk reading; a slow size read times out and the board still answers.
-- [ ] The artifact prune removes only a Done or Dropped braid's artifacts older than the set days, and keeps every cited file
+- [x] The artifact prune removes only a Done or Dropped braid's artifacts older than the set days, and keeps every cited file
   Proof: tests on a scratch artifacts folder: a cited file kept, a recent or still-open braid's kept, each guard's test fails when the guard is removed; a read-only dry run on this machine's real artifacts with the size it would free, in report.md.
-- [ ] A real run of `braid doctor` on this machine, in report.md
+- [x] A real run of `braid doctor` on this machine, in report.md
   Proof: its output under report.md's Verified.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`, `docs/roadmap.md`), or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`, `docs/roadmap.md`), or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

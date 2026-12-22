@@ -1010,12 +1010,12 @@ function finish(root: string, yes: boolean, out: Out, braids: readonly Braid[], 
       const s = f.bytes === undefined ? sizes.get(f.path) : undefined;
       return s === undefined ? f : { ...f, bytes: s.bytes };
     });
-    const pruned = pruneArtifacts(root, { home: src.home, repo, braids, yes, now: at.getTime(), sizes, since: finishedSince(mainBranch(root)) });
+    const pruned = pruneArtifacts(root, { home: src.home, repo, braids, yes, now: at.getTime(), since: finishedSince(mainBranch(root)) });
     out.lines.push(...pruned.lines);
     artifacts = { removed: pruned.removed, kept: pruned.kept, bytes: pruned.bytes };
     storage = storageOf(src.home, repo, sizes);
     if (pruned.removed + pruned.kept > 0) {
-      lines = `artifacts: ${pruned.removed} ${yes ? "removed" : "would be removed"}${pruned.bytes > 0 ? ` (${humanBytes(pruned.bytes)}, not counting entries that keep cited files)` : ""}, ${pruned.kept} kept\n`;
+      lines = `artifacts: ${pruned.removed} ${yes ? "removed" : "would be removed"}${pruned.bytes > 0 ? ` (${humanBytes(pruned.bytes)})` : ""}, ${pruned.kept} kept\n`;
     }
   }
   const report: CleanReport = { at: at.toISOString(), folders, homes, ...(storage === undefined ? {} : { storage }), ...(artifacts === undefined ? {} : { artifacts }) };
@@ -1164,7 +1164,7 @@ async function rest(root: string, yes: boolean, c: RestContext, out: Out): Promi
       mark(out, t.path, "removed");
     } else {
       out.lines.push(`keep ${what}: ${why}`);
-      mark(out, t.path, "kept", why, null, active);
+      mark(out, t.path, "kept", why, null, active || /^programme (running|held)/.test(why));
       need(out, t.path, asks ? why : null, null);
     }
   }

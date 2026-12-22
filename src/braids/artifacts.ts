@@ -8,7 +8,7 @@ import { join, relative, sep } from "node:path";
 import { finished } from "./brief.js";
 import { gitSync } from "./gitio.js";
 import { loadLifecycle } from "./lifecycle.js";
-import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, type SizeAsk, type Sized } from "./sizes.js";
+import { CHECKOUT_AGE_MS, STORE_AGE_MS, total, walkSize, type SizeAsk, type Sized } from "./sizes.js";
 import type { Braid } from "./store.js";
 
 /** A finished braid's artifacts stay this many days after it finished. */
@@ -183,6 +183,16 @@ export const finishedSince = (main: string): FinishedSince => (root, braid) => {
   return Number.isNaN(newest) ? null : newest;
 };
 
+/** Whether `text` names the file `name` as a whole word: `run.log`, not the end of `gate-run.log`. */
+function named(text: string, name: string): boolean {
+  for (let i = text.indexOf(name); i !== -1; i = text.indexOf(name, i + 1)) {
+    if (!/[\w.-]/.test(text[i - 1] ?? " ") && !/^(?:[\w-]|\.\w)/.test(text.slice(i + name.length, i + name.length + 2))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The texts of the braid's own folder, as one: a file they name without its path is cited too (`see gate-3.log`). */
 function ownTexts(root: string, folder: string): string {
   return filesUnder(root, join(root, ...folder.split("/"))).map((f) => {
@@ -198,7 +208,7 @@ export interface PruneResult {
   readonly lines: string[];
   readonly removed: number;
   readonly kept: number;
-  /** The bytes freed (or that would be), as far as measured. */
+  /** The bytes freed (or that would be): the files that go, measured one by one. */
   readonly bytes: number;
 }
 
@@ -208,7 +218,6 @@ export interface PruneOptions {
   readonly braids: readonly Braid[];
   readonly yes: boolean;
   readonly now: number;
-  readonly sizes: ReadonlyMap<string, Sized>;
   readonly keepDays?: number;
   readonly since: FinishedSince;
 }
@@ -257,9 +266,10 @@ export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
       texts.set(braid.number, ownTexts(root, braid.folder));
     }
     const own = texts.get(braid.number) ?? "";
-    const keep = files.filter((f) => isCited(f, cited as string[]) || own.includes(f.slice(f.lastIndexOf("/") + 1)));
-    const size = o.sizes.get(unit)?.bytes;
-    const what = `artifacts ${unit} (${braid.number} ${braid.brief.status}, finished ${Math.floor((o.now - last) / 86_400_000)} days ago${keep.length === 0 && size !== undefined ? `, ${humanBytes(size)}` : ""})`;
+    const keep = files.filter((f) => isCited(f, cited as string[]) || named(own, f.slice(f.lastIndexOf("/") + 1)));
+    const dropped = new Set(keep);
+    const size = files.reduce((n, f) => n + (dropped.has(f) ? 0 : walkSize(join(base, f))), 0);
+    const what = `artifacts ${unit} (${braid.number} ${braid.brief.status}, finished ${Math.floor((o.now - last) / 86_400_000)} days ago, ${humanBytes(size)} to free)`;
     if (keep.length === files.length && files.length > 0) {
       lines.push(`keep ${what}: every file in it is cited under braids/`);
       kept += 1;
@@ -268,14 +278,14 @@ export function pruneArtifacts(root: string, o: PruneOptions): PruneResult {
     if (!o.yes) {
       lines.push(`would remove ${what}${keep.length === 0 ? "" : `; keeps ${keep.length} cited file${keep.length === 1 ? "" : "s"}`}`);
       removed += 1;
-      bytes += keep.length === 0 ? (size ?? 0) : 0;
+      bytes += size;
       continue;
     }
     const why = keep.length === 0 ? removeAll(unit) : removeExcept(base, unit, files, keep);
     if (why === null) {
       lines.push(`removed ${what}${keep.length === 0 ? "" : `; kept ${keep.length} cited file${keep.length === 1 ? "" : "s"}`}`);
       removed += 1;
-      bytes += keep.length === 0 ? (size ?? 0) : 0;
+      bytes += size;
     } else {
       lines.push(`keep ${what}: ${why}`);
       kept += 1;

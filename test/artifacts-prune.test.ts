@@ -38,7 +38,7 @@ function project(cites = ""): string {
 
 const braid = (number: string, status: string) => ({ number, folder: `braids/${number}-x`, brief: { status } });
 const run = (root: string, h: string, opts: object = {}) =>
-  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, sizes: new Map(), since: () => NOW - 30 * DAY, ...opts });
+  A.pruneArtifacts(root, { home: h, repo: "proj", braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, braid("0006", "Working"), braid("0007", "Dropped")], yes: true, now: NOW, since: () => NOW - 30 * DAY, ...opts });
 const at = (h: string, rel: string) => join(h, "artifacts", "proj", ...rel.split("/"));
 
 test("a finished braid's entries past the days go, a running braid's and an unknown number's stay", () => {
@@ -81,22 +81,23 @@ test("a dry run names what would go and removes nothing", () => {
   const h = home("proj", ["0005/a.png"]);
   const r = run(project(), h, { yes: false });
   assert.equal(existsSync(at(h, "0005/a.png")), true);
-  assert.match(r.lines[0] ?? "", /^would remove artifacts .*0005 \(0005 Done, finished 30 days ago\)/);
+  assert.match(r.lines[0] ?? "", /^would remove artifacts .*0005 \(0005 Done, finished 30 days ago, 100 B to free\)/);
 });
 
 test("a citation cut at a space or a wildcard, and a bare file name in the braid's own texts, keep the files they may mean", () => {
-  const h = home("proj", ["0005/my shot.png", "0005/run-1.log", "0005/x/gate-3.log", "0005/other.txt"]);
+  const h = home("proj", ["0005/my shot.png", "0005/run-1.log", "0005/x/gate-3.log", "0005/3.log", "0005/other.txt"]);
   run(project("artifacts/proj/0005/my shot.png and artifacts/proj/0005/run-*.log; the gate is in gate-3.log"), h);
-  assert.deepEqual(["my shot.png", "run-1.log", "x/gate-3.log", "other.txt"].map((f) => existsSync(at(h, `0005/${f}`))), [true, true, true, false]);
+  assert.deepEqual(["my shot.png", "run-1.log", "x/gate-3.log", "3.log", "other.txt"].map((f) => existsSync(at(h, `0005/${f}`))), [true, true, true, false, false]);
 });
 
 test("an entry with a git worktree in it is kept; a linked folder is removed as a link, what it points at stays", () => {
   const h = home("proj", ["0005/tree/.git", "0005/tree/work.txt", "0007/a.txt"]);
   const outside = mkdtempSync(join(scratch, "outside-"));
   writeFileSync(join(outside, "precious.txt"), "x");
+  writeFileSync(join(outside, "cited.txt"), "x");
   symlinkSync(outside, at(h, "0007-link"), "junction");
   symlinkSync(outside, at(h, "0007/inner"), "junction");
-  const r = run(project(), h);
+  const r = run(project("cited.txt"), h, { braids: [{ ...braid("0005", "Done"), folder: "braids/0005-old" }, { ...braid("0007", "Done"), folder: "braids/0005-old" }] });
   assert.equal(existsSync(at(h, "0005/tree/work.txt")), true);
   assert.match(r.lines.join("\n"), /keep artifacts .*0005 .*it holds a git worktree/);
   assert.equal(existsSync(at(h, "0007")), false);
