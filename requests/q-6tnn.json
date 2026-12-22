@@ -1,0 +1,24 @@
+{
+  "code": "q-6tnn",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "decision",
+  "text": "Merge #640: AGENTS.md no longer asks to support older braid versions; 0101 outlined as Versions and updates",
+  "context": "Project braid, programme autonomous-dev-machine. The user asked (2026-12-22) to drop the AGENTS.md rule that older braid versions must keep working, and to outline versioning and update logic for the road to a release candidate. PR #640 changes the AGENTS.md impact area 'upgrade' (and its copy in docs/agents-md.md) to: existing data still loads; no older braid version needs support until versioned releases and an update path exist (0101). It also rewrites braid 0101's outline as 'Versions and updates'. AGENTS.md changes are the user's merge. Unblocks: coordinators stop designing for older braid code.",
+  "options": [
+    "Merge it (the PM merges once CI is green)",
+    "Change the wording first"
+  ],
+  "words": "smooth otter",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T11:41:43.480Z",
+      "by": "pm"
+    }
+  ]
+}
