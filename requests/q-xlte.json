@@ -22,6 +22,12 @@
       "event": "opened",
       "at": "2026-12-22T02:51:30.103Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T02:52:32.145Z",
+      "by": "pm",
+      "text": "PM recommends A: additive snoozes/ folder on braid-requests, no existing record changes, unreadable or newer files show the question; steady asks the user for data and new storage"
     }
   ]
 }
