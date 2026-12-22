@@ -17,12 +17,13 @@ import type { PlanRead } from "./plans.js";
 import { kindWord } from "./question-list.js";
 import { openItemRequests } from "./record.js";
 import type { T3 } from "./t3.js";
+import { programmeSnooze, snoozedNow } from "./snoozed.js";
 
 /**
  * Where a programme shows (0086/G): `needs` (it asks you, or it stalled), `working`, `held` (every open braid held or paused, or the
- * programme held), `finished` (the user closed it, or an older plan says done), null (stopped: off the panel).
+ * programme held), `snoozed` (the user snoozed it, 0183/C), `finished` (the user closed it, or an older plan says done), null (stopped: off the panel).
  */
-export type Section = "needs" | "working" | "held" | "finished";
+export type Section = "needs" | "working" | "held" | "snoozed" | "finished";
 
 /** Whether a programme's PM and braids are still live: on the panel and not finished (stalls, nudges, pushes and the size valve read this). */
 export const livePm = (p: { readonly section: Section | null }): boolean => p.section !== null && p.section !== "finished";
@@ -105,6 +106,8 @@ export interface Programme {
   readonly valve?: string | null;
   /** Its PM's sprinter items with no plan row (0134): waiting for the user's merge, running, then done today; the panel's Sprinters section. */
   readonly sprinters: readonly SprinterItem[];
+  /** The user snoozed the programme (0183/C): until when and since when (ISO); absent or null when it isn't. */
+  readonly snoozed?: { readonly until: string; readonly at: string } | null;
 }
 
 /** One sprinter item of a programme, as its Sprinters section shows it (0134). */
@@ -157,7 +160,7 @@ const AFTER_NUDGE_PM = "Stalled after a nudge: the PM stopped and none of its br
 export const STALLED_TEXT = "Stalled: the PM stopped and none of its braids is working now";
 
 /** Whether something of a braid works right now (an agent, its coordinator, checks pending): what keeps its programme from stalling. */
-const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
+export const busy = (card: BraidCard, t3: T3): boolean => card.lane !== "Done" && (card.running || card.activity !== null || t3.coordinators?.has(card.id) === true);
 
 /** Whether the PM is handling a request of this braid now (not one it forwarded to you). */
 const handled = (card: BraidCard): boolean => card.pm !== null && card.pm.forwarded !== true && card.pm.fyi !== true;
@@ -171,6 +174,10 @@ function runs(card: BraidCard, t3: T3): boolean {
   // Held and paused braids don't work (0086/D), a broken pause's braid in Needs You neither: only a pause that didn't
   // reach everyone counts, while something of the braid is in fact busy. A braid in the line waits for its turn: no slot.
   if (card.lane === "Held" || card.lane === "Queued") {
+    return false;
+  }
+  // A braid waiting on a snoozed question takes no slot while nothing of it runs (0183, decision 19): other work can start.
+  if ((card.snoozed?.length ?? 0) > 0 && !busy(card, t3)) {
     return false;
   }
   // Held by a switch (0180): only while something of it still runs; its question in Needs You takes no slot.
@@ -259,7 +266,9 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const raise: Raise = raiseTo(sig, alarms);
   const clock = `${repo}/${read.slug} pm`;
   const plan = read.plan;
-  const asks = requests.map((r) => needOfAsk(r, sig.now, t3));
+  // A snoozed request (0183/C) asks nobody until its time: out of the asks and the need, still something asked, so the PM isn't stalled.
+  const snoozed = requests.filter((r) => snoozedNow(r, sig) !== null);
+  const asks = requests.filter((r) => !snoozed.includes(r)).map((r) => needOfAsk(r, sig.now, t3));
   // An FYI blocks nothing: it stays listed among the asks, but never makes the programme need you (D0149.1).
   const asked = asks.find((n) => n.kind !== "look") ?? null;
   const request = requests[0];
@@ -314,6 +323,9 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
   const forwards: Forward[] = over
     ? []
     : forwardedOf(sig, t3, read).flatMap((r) => {
+        if (snoozedNow(r, sig) !== null) {
+          return [];
+        }
         return braids.includes(r.id.slice(0, 4)) ? [{ id: r.id, title: titleOf(cards, r.id), need: needOfForward(r, sig.now, t3, sig.unblocks?.(r) ?? [], sig), ...(r.head === undefined ? {} : { head: r.head }), ...(r.note === undefined ? {} : { note: r.note }) }] : [];
       });
   // What the user is asked by its braids (`theirs`) is no stall of the PM's either: the PM may be idle for the user's answer (kmi7).
@@ -324,8 +336,11 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     return w.id === `pm/${read.slug}` || (braids.includes(braid) && cards.get(braid)?.lane !== "Done");
   });
   const onWait = waits.some((w) => w.queue?.until == null || Date.parse(w.queue.until) > sig.now.getTime());
+  // The programme snoozed, or a question of it or its braids snoozed (0183/C): the PM waits for the user on purpose, so it isn't stalled or nudged.
+  const pmSnooze = over ? null : programmeSnooze(read.slug, sig);
+  const asleep = pmSnooze !== null || snoozed.some((r) => r.kind !== "look") || openItemRequests(sig).some((r) => braids.includes(r.id.slice(0, 4)) && r.kind !== "look" && snoozedNow(r, sig) !== null);
   // An unread T3 or GitHub neither starts nor stops the clock, and tells nothing of what changed.
-  const holds = !(t3ok && ghOk) ? null : over || held || onWait || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
+  const holds = !(t3ok && ghOk) ? null : over || held || onWait || asleep || asked !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? false : !(pmRunning || mine.some((c) => busy(c, t3)) || checking);
   // The PM thread, known and idle, is nudged once before the stall shows; without one the stall shows after ten minutes as before.
   const nudge: NudgeTarget | undefined = thread !== null && pmState !== null && pmState !== "unknown" && pmState !== "archived" ? { kind: "pm", who: read.slug, thread, pm: null } : undefined;
   // What a nudge is re-armed by: a braid started, stopped or finished, a request or wait opened or ended, a hold, the plan's line.
@@ -337,7 +352,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     since === null ? null : { kind: "stalled", text: sig.nudged?.(clock) === true ? AFTER_NUDGE_PM : STALLED_TEXT, verb: "for", age: age(since, sig.now), since, key: null, pr: null, who: null, more: 0, by: "pm", link };
   const saw = (id: string, run: string): void => void alarms.push({ id, reason: "turn", holds: true, run });
   const turn = thread === null ? null : longTurnOf(thread, `PM of ${read.slug}`, t3, sig, saw);
-  const long = over || held ? null : turn;
+  const long = over || held || pmSnooze !== null ? null : turn;
   const longNeed: Need | null = long === null ? null : { kind: "long turn", text: long.text, verb: "for", age: age(long.since, sig.now), since: long.since, key: null, pr: null, who: null, more: 0, by: "pm", link: long.link ?? link };
   const t3Need = pmNeedsYou(theirs);
   const need = over ? null : (asked ?? t3Need ?? longNeed ?? stall);
@@ -361,7 +376,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     title: plan.title,
     goal: plan.goal,
     state: plan.state,
-    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : held ? "held" : "working",
+    section: finished ? "finished" : over ? null : need !== null || forwards.some((f) => f.need.kind !== "look") || theirs.length > 0 ? "needs" : pmSnooze !== null ? "snoozed" : held ? "held" : "working",
     thread,
     link,
     pmState,
@@ -394,6 +409,7 @@ function programmeOf(repo: string, read: PlanRead, cards: ReadonlyMap<string, Br
     error: null,
     autonomy: over ? null : autonomyView(read, sig.now),
     sprinters: sprintersOf(read, cards, forwards, t3, sig.now),
+    snoozed: pmSnooze,
   };
 }
 

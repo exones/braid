@@ -10,6 +10,7 @@ import { compareIds } from "./letters.js";
 import { currentFiles, currentFilesAsync, readBlobs, lockedBranch, lockedBranchAsync, tips, tipsAsync, writeBranchUnlocked, writeBranchUnlockedAsync, type BranchSpec, type BranchView, type WriteResult } from "./gitbranch.js";
 import { mergeHoldFile } from "./holdrecord.js";
 import { mergeLifecycle } from "./lifecycle.js";
+import { mergeSnoozeFile, SNOOZES_FOLDER } from "./snooze.js";
 import { handleOf, pickWords, WORDS } from "./words.js";
 
 export { ensureStateDir, LockError, locked, mainCheckout, takeOverStale } from "./state.js";
@@ -56,6 +57,9 @@ export interface RequestEvent {
   readonly text?: string;
   /** The PM's reason, when the PM answered for the user (filled by 0070/B); an estimate's why; an escalation's cause. */
   readonly reason?: string;
+  /** On the `opened` event only (0183/B): what a programme's request is about and whether the braid can't start without it. They ride on the event because an older braid keeps every event whole when it rewrites the file, while it drops top-level fields it doesn't know. */
+  readonly about?: string;
+  readonly beforeStart?: true;
 }
 
 /** The record's branch. */
@@ -109,7 +113,14 @@ export interface Request {
   readonly events: readonly RequestEvent[];
   /** A queued record (`braid queue`, 0145): the braid waits on purpose for `for` (the PM's go), until `until` (ISO) or open-ended. Stored with `to: self`, so an older braid reads it as a timed wait: no user need, no reminder. */
   readonly queue?: Queue;
+  /** What a programme's request is about (`ask pm/<slug> --about`, 0183/B): a braid (`0004`), a strand (`0004/B`) or a plan row (`P82`); absent: the programme's own. Read from the `opened` event, which an older braid's rewrite keeps whole. */
+  readonly about?: string;
+  /** The braid can't start without the answer (`ask --before-start`, 0183/B): it stays in the panel while the braid is queued, held or not started. */
+  readonly beforeStart?: true;
 }
+
+/** What `about` may name: a braid number, a strand of one, or a plan row (`P` and digits). */
+export const ABOUT = /^(?:\d{4}(?:\/[A-Z]{1,2})?|P\d+)$/;
 
 /** What a queued braid waits for: the PM's go (0135 adds more), and until when. */
 export interface Queue {
@@ -240,6 +251,9 @@ export function parseRecord(file: string, text: string): Request | RecordProblem
     state: final === undefined ? "open" : (FINAL[final.event] ?? "open"),
     events: list,
     ...queueOf(v["queue"], to),
+    // From the opened event, read leniently (0183/B): a malformed `about` is left out and the request reads as the programme's own.
+    ...(typeof opened.about === "string" && ABOUT.test(opened.about) ? { about: opened.about } : {}),
+    ...(opened.beforeStart === true ? { beforeStart: true as const } : {}),
   };
 }
 
@@ -276,14 +290,14 @@ export function mergeRecord(path: string, ours: string, theirs: string): string 
   return serialise({ ...b, events });
 }
 
-/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts) and the holds (src/braids/holdrecord.ts), with one lock, fetch and replay. */
+/** The record branch: requests and, beside them, the items' lifecycle (src/braids/lifecycle.ts), the holds (src/braids/holdrecord.ts) and the snoozes (src/braids/snooze.ts), with one lock, fetch and replay. */
 export const REQUESTS: BranchSpec = {
   branch: REQUESTS_BRANCH,
-  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER],
+  folders: [FOLDER, LIFECYCLE_FOLDER, HOLDS_FOLDER, SNOOZES_FOLDER],
   lock: "requests",
   what: "the requests record",
   noun: "request",
-  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : mergeRecord(path, ours, theirs)),
+  merge: (path, ours, theirs) => (path.startsWith(`${LIFECYCLE_FOLDER}/`) ? mergeLifecycle(path, ours, theirs) : path.startsWith(`${HOLDS_FOLDER}/`) ? mergeHoldFile(path, ours, theirs) : path.startsWith(`${SNOOZES_FOLDER}/`) ? mergeSnoozeFile(path, ours, theirs) : mergeRecord(path, ours, theirs)),
 };
 
 /** A request's file on the record branch (the branch also holds `lifecycle/`). */
@@ -406,7 +420,7 @@ async function writeRecordAsync(root: string, change: (view: BranchView) => { fi
 /** An open request with its `opened` event, as `openRequest` writes it; `code` given or empty, `words` when given. Also for demos and tests. */
 export function newRecord(request: NewRequest & { readonly code?: string; readonly words?: string }): Request {
   const { doneWhen, code, words, ...fields } = request;
-  return { ...fields, code: code ?? "", ...(words === undefined ? {} : { words }), doneWhen: doneWhen ?? (request.pr === undefined ? "answered" : `pr:${request.pr}`), eta: null, state: "open", events: [{ event: "opened", at: request.at, by: askerOf(request) }] };
+  return { ...fields, code: code ?? "", ...(words === undefined ? {} : { words }), doneWhen: doneWhen ?? (request.pr === undefined ? "answered" : `pr:${request.pr}`), eta: null, state: "open", events: [{ event: "opened", at: request.at, by: askerOf(request), ...(request.about === undefined ? {} : { about: request.about }), ...(request.beforeStart === true ? { beforeStart: true as const } : {}) }] };
 }
 
 const withEvent = (r: Request, e: RequestEvent): Request => ({ ...r, events: [...r.events, e] });

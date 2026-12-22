@@ -22,12 +22,15 @@ import { QuestionsPanel, closedOf } from "./Questions.tsx";
 import { SEARCH_EVENT, useQuestionView } from "./QuestionControls.tsx";
 import { QuestionsContext, RequestChip, SHOW_REQUESTS_EVENT } from "./RequestChip.tsx";
 import { CardActions, RefreshContext, SendNotices, Undelivered } from "./Close.tsx";
+import { BringBack, SnoozeButton } from "./Snooze.tsx";
+import { untilWords } from "../../src/braids/snooze.ts";
 import { useSettle } from "./sends.ts";
 import { sendKey } from "../../src/board/sends.ts";
 import { DragScope, Face, HeldDrag, isRowItem, MoveButton, MoveButtons, NotStartedLane, PlaceBadge, QueuedLane, rowItem, Toasts, type RowItem } from "./Lanes.tsx";
 import { PlanIcon, UnqueueIcon } from "./Icons.tsx";
 import { Hinted } from "./Hint.tsx";
-import { kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
+import { isActive, kindWord, laneCards, needsYouCount, OPEN_IN_T3, OUTCOME_LABEL, outcomeText, shownCount, splitQuestions } from "../../src/board/question-list.ts";
+import { bothFit, LANE_MIN, LANE_STRIP, lanesMin, PROGRAMMES_WIDTH, questionsMax, questionsWidth, RAIL_WIDTH } from "../../src/board/widths.ts";
 import { AutonomyChip, AutonomySection } from "./Autonomy.tsx";
 import { chipRest } from "../../src/board/autonomy-words.ts";
 import { postAction, useAll, useItem, useTick, type MergeInfo, type StartInfo, type Tick, type InboxEntry, type BraidCard, type ItemDetail, type Lane, type Loaded, type Need, type PullRequest, type ThreadRole, type StrandCard, type ProjectInfo, type TaggedCard, type TaggedProgramme, type TaggedQueueRow } from "./api.ts";
@@ -371,6 +374,22 @@ const pmHandling = (pm: PmHandling | null): PmHandling | null => (pm === null ||
 
 /** A braid card's count chip for its and its strands' open requests (0169), from the Questions panel's own list. */
 const BraidChip = ({ braid }: { braid: TaggedCard }) => <RequestChip owner={{ braid: `${braid.project}/${braid.id}` }} />;
+
+/** A card whose questions the user snoozed (0183/C, frame 7): it keeps the lane it has without them, says until when, and takes no slot of its programme while nothing of it runs. */
+function SnoozedBadge({ braid }: { braid: TaggedCard }) {
+  const first = braid.snoozed?.[0];
+  if (first === undefined || braid.lane === "Done") {
+    return null;
+  }
+  const n = braid.snoozed?.length ?? 0;
+  const day = new Date(first.until).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  return (
+    <div data-snoozed-badge title={braid.snoozed?.map((s) => `${s.handle} (${s.item}) until ${untilWords(s.until)}${s.by === "programme" ? ", its programme's snooze" : ""}`).join("\n")} className="mt-1.5 rounded-md bg-violet-50 px-1.5 py-0.5 text-[11.5px] text-violet-800">
+      <span aria-hidden>⏰</span> {n === 1 ? "question" : `${n} questions`} snoozed until {day}
+      {braid.programme !== null && !braid.running && braid.activity === null && <span className="text-slate-500"> · takes no slot of its programme</span>}
+    </div>
+  );
+}
 
 /** The braid card's lines that are no requests, with Details on: the most urgent item's. */
 function BraidNeeds({ braid }: { braid: TaggedCard }) {
@@ -1182,6 +1201,7 @@ export function Card({ braid, details, extra = null }: { braid: TaggedCard; deta
         </div>
       )}
       <BraidChip braid={braid} />
+      <SnoozedBadge braid={braid} />
       {!details && braid.lane === "Waiting" && !open && <NeedsBand braid={braid} />}
       {details && !open && (braid.lane === "Waiting" || braid.lane === "Held") && <BraidNeeds braid={braid} />}
       {details && !open && pmHandling(braid.pm) !== null && <PmLine pm={pmHandling(braid.pm) as PmHandling} />}
@@ -1523,8 +1543,8 @@ function DoneLane({ cards, open, setOpen }: { cards: readonly TaggedCard[]; open
 /** The lanes open until the user chooses otherwise: every lane but Done (a long list of finished work). */
 const OPEN_LANES: readonly Lane[] = ["Waiting", "In Progress", "Queued", "Held", "To Do"];
 
-/** Which lanes are open (from `md` up), remembered per lane in this browser. */
-function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
+/** Which lanes are open (from `md` up), remembered per lane in this browser. Read once by the page: the lanes and the side panels' widths both need it. */
+export function useOpenLanes(): readonly [(lane: Lane) => boolean, (lane: Lane, open: boolean) => void] {
   const [stored, store] = useRemembered("braid-lanes", "{}");
   const chosen = useMemo((): Partial<Record<Lane, boolean>> => {
     try {
@@ -1591,10 +1611,11 @@ export function HeldLane({ cards, details }: { cards: readonly TaggedCard[]; det
  * The lanes. From `md` up they stand side by side, each collapsing to a strip from its header; on a phone a tab bar with
  * counts shows one lane at a time (Needs You first), and swiping left or right moves to the next or previous lane.
  */
-function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean }) {
+function Board({ data, details, lanes }: { data: { readonly lanes: readonly Lane[]; readonly braids: readonly TaggedCard[]; readonly queueRows?: readonly TaggedQueueRow[] }; details: boolean; lanes: ReturnType<typeof useOpenLanes> }) {
   const [active, setActive] = useState<Lane>(data.lanes[0] ?? "Waiting");
-  const [isOpen, setOpen] = useOpenLanes();
-  const columns = data.lanes.map((lane) => (isOpen(lane) ? "minmax(0,1fr)" : "3rem")).join(" ");
+  const [isOpen, setOpen] = lanes;
+  // Each open lane keeps its minimum (0183/B): narrower than that, the lanes scroll sideways.
+  const columns = data.lanes.map((lane) => (isOpen(lane) ? `minmax(${LANE_MIN}px,1fr)` : `${LANE_STRIP}px`)).join(" ");
   // A braid still being planned whose row holds a place shows once, as the row's card in Queued (0171).
   const rows = (data.queueRows ?? []).map(rowItem);
   const planning = new Set(rows.flatMap((r) => (r.row.braid === null ? [] : [`${r.project}/${r.row.braid}`])));
@@ -1628,7 +1649,8 @@ function Board({ data, details }: { data: { readonly lanes: readonly Lane[]; rea
       </div>
       <div
         style={{ "--lanes": columns } as CSSProperties}
-        className="grid grid-cols-[var(--lanes)] items-start gap-3 p-4 max-md:grid-cols-1 max-md:px-3.5"
+        // gap-2.5 and px-3 are LANE_GAP and LANES_PAD (src/board/widths.ts): the lanes' minimum the side panels leave room for.
+        className="grid grid-cols-[var(--lanes)] items-start gap-2.5 px-3 py-4 md:overflow-x-auto max-md:grid-cols-1 max-md:gap-3 max-md:p-4 max-md:px-3.5"
         onTouchStart={(e) => {
           const t = e.touches[0];
           // A touch that starts at a screen edge is the browser's back or forward gesture, not a swipe.
@@ -2246,8 +2268,8 @@ const QUESTIONS_KEY = "braid-questions-open";
 /** The side panel opened last: the one that stays open where only one fits. */
 const LAST_KEY = "braid-side-panel";
 
-/** Below this width the two side panels don't both fit: opening one collapses the other (D118). */
-const NARROW = "(max-width: 1599px)";
+/** The width the Questions panel was dragged to (0183/B), in this browser. */
+const WIDTH_KEY = "braid-questions-width";
 
 /** A value remembered in this browser (local storage), kept for the page when storage is off. */
 export function useRemembered(key: string, fallback: string): [string, (value: string) => void] {
@@ -2268,25 +2290,25 @@ export function useRemembered(key: string, fallback: string): [string, (value: s
   }];
 }
 
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
+/** The window's width, kept current. */
+function useWindowWidth(): number {
+  const [width, setWidth] = useState(() => document.documentElement.clientWidth || innerWidth);
   useEffect(() => {
-    const query = matchMedia(NARROW);
-    const onChange = () => setNarrow(query.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
+    const onResize = () => setWidth(document.documentElement.clientWidth || innerWidth);
+    addEventListener("resize", onResize);
+    return () => removeEventListener("resize", onResize);
   }, []);
-  return narrow;
+  return width;
 }
 
 type SidePanel = "programmes" | "questions";
 
 /**
- * Whether the programmes panel and the Questions panel are open (not a rail): open until collapsed, then remembered. On a
- * narrow desktop only one is open, the one opened last; `programmes` false: there is no programmes panel to share with.
+ * Whether the programmes panel and the Questions panel are open (not a rail): open until collapsed, then remembered. Where both
+ * and the lanes' minimum don't fit the window (`narrow`, 0183/B), only one is open, the one opened last; `programmes` false:
+ * there is no programmes panel to share with.
  */
-function useSidePanels(programmes: boolean): { readonly open: Readonly<Record<SidePanel, boolean>>; readonly set: (panel: SidePanel, on: boolean) => void } {
-  const narrow = useNarrow();
+function useSidePanels(programmes: boolean, narrow: boolean): { readonly open: Readonly<Record<SidePanel, boolean>>; readonly set: (panel: SidePanel, on: boolean) => void } {
   const [prog, setProg] = useRemembered(PANEL_KEY, "1");
   const [questions, setQuestions] = useRemembered(QUESTIONS_KEY, "1");
   const [last, setLast] = useRemembered(LAST_KEY, "questions");
@@ -2321,15 +2343,16 @@ export function goProgramme(key: string): void {
 }
 
 /** Needs you first (newest ask first, across projects), then Working in project order, then slug. */
-function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[]; held: TaggedProgramme[]; finished: TaggedProgramme[] } {
+function programmeOrder(list: readonly TaggedProgramme[], order: ReadonlyMap<string, number>): { needs: TaggedProgramme[]; working: TaggedProgramme[]; held: TaggedProgramme[]; snoozed: TaggedProgramme[]; finished: TaggedProgramme[] } {
   const live = list.filter((p) => p.section !== null);
   const newest = (p: TaggedProgramme): string => [p.need?.since, ...asked(p).map((f) => f.need.since)].filter((s) => s != null).sort().pop() ?? "";
   const needs = live.filter((p) => p.section === "needs").sort((a, b) => newest(b).localeCompare(newest(a)));
   const inProject = (a: TaggedProgramme, b: TaggedProgramme): number => (order.get(a.project) ?? 0) - (order.get(b.project) ?? 0) || a.slug.localeCompare(b.slug);
   const working = live.filter((p) => p.section === "working").sort(inProject);
   const held = live.filter((p) => p.section === "held").sort(inProject);
+  const snoozed = live.filter((p) => p.section === "snoozed").sort(inProject);
   const finished = live.filter((p) => p.section === "finished").sort((a, b) => (b.closed?.at ?? "").localeCompare(a.closed?.at ?? "") || inProject(a, b));
-  return { needs, working, held, finished };
+  return { needs, working, held, snoozed, finished };
 }
 
 /** The PM thread button: the server opens the thread (`open` with the programme's slug); on a phone or over Tailscale the app link. */
@@ -2555,6 +2578,7 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
           <AutonomyChip p={p} />
         </div>
       )}
+      {p.error === null && p.snoozed != null && <ProgrammeSnoozed p={p} />}
       {p.error === null && p.hold === null && (showsNext(p) ? <NextLine text={p.status} /> : <div className="mt-1 text-[13px] leading-snug text-slate-700">{p.need?.kind === "stalled" ? "No braid running" : p.status}</div>)}
       {p.error === null && p.section === "finished" && <div className="mt-1 text-[13px] text-slate-700">{p.closed === null ? "✓ Finished: the plan says done" : `✓ Closed by ${p.closed.by === "user" ? "you" : p.closed.by} · ${new Date(p.closed.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}</div>}
       {p.error === null && p.closable && p.section !== "needs" && <ProgrammeClose p={p} />}
@@ -2571,7 +2595,30 @@ function ProgrammeCard({ p }: { p: TaggedProgramme }) {
         {p.error === null && (p.resume !== null || p.held !== null || (p.section !== null && p.section !== "finished" && p.braids.length > 0)) && <span className="flex-1" />}
         {p.error === null && <ProgrammeHoldGo p={p} />}
         {p.error === null && p.resume !== null && <ProgrammeResumeButton slug={p.slug} resume={p.resume} />}
+        {p.error === null && p.snoozed == null && p.section !== null && p.section !== "finished" && <ProgrammeSnooze p={p} />}
       </div>
+    </div>
+  );
+}
+
+/** A programme's ⏰ (0183/C, frame 5): snoozes its questions now and any opened later, until the day chosen. */
+function ProgrammeSnooze({ p, phone = false }: { p: TaggedProgramme; phone?: boolean }) {
+  const refresh = useContext(RefreshContext);
+  return <SnoozeButton project={p.project} target={{ programme: p.slug }} label={`programme ${p.slug}`} kind="programme" refresh={refresh} phone={phone} />;
+}
+
+/** A snoozed programme's line on its card (frame 7): until when, with "Bring back". */
+function ProgrammeSnoozed({ p }: { p: TaggedProgramme }) {
+  const refresh = useContext(RefreshContext);
+  if (p.snoozed == null) {
+    return null;
+  }
+  return (
+    <div data-programme-snoozed className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-md border-l-[3px] border-violet-500 bg-violet-50 px-2 py-1 text-[12.5px] text-violet-900">
+      <span><span aria-hidden>⏰</span> snoozed until {untilWords(p.snoozed.until)}</span>
+      <span className="flex-1" />
+      <BringBack project={p.project} target={{ programme: p.slug }} refresh={refresh} />
+      <small className="block w-full text-[11px] text-slate-500">its questions are out of the lists, the counts and the pushes</small>
     </div>
   );
 }
@@ -2738,7 +2785,7 @@ function ProgrammeClose({ p }: { p: TaggedProgramme }) {
 function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgramme[]; open: boolean; setOpen: (open: boolean) => void }) {
   const scope = useContext(ScopeContext);
   const order = new Map([...scope.projects].map(([name, { index }]) => [name, index]));
-  const { needs, working, held, finished } = programmeOrder(list, order);
+  const { needs, working, held, snoozed, finished } = programmeOrder(list, order);
   if (!open) {
     return (
       <aside aria-label="Programmes" className="flex w-14 flex-none flex-col items-center gap-1.5 self-stretch border-r border-slate-200 bg-white py-3 max-md:hidden">
@@ -2749,6 +2796,8 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
         {working.map((p) => <RailIcon key={p.key} p={p} />)}
         {held.length > 0 && <span className="mt-2 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Held</span>}
         {held.map((p) => <RailIcon key={p.key} p={p} />)}
+        {snoozed.length > 0 && <span className="mt-2 text-[10px] font-semibold tracking-wide text-slate-500 uppercase">Snoozed</span>}
+        {snoozed.map((p) => <RailIcon key={p.key} p={p} />)}
       </aside>
     );
   }
@@ -2757,7 +2806,7 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
       <div className="mb-1 flex items-center gap-2">
         <span aria-hidden>🧭</span>
         <b className="text-[15px]">Programmes</b>
-        <span className="text-xs text-slate-500">{needs.length + working.length + held.length + finished.length}</span>
+        <span className="text-xs text-slate-500">{needs.length + working.length + held.length + snoozed.length + finished.length}</span>
         <span className="flex-1" />
         <button type="button" aria-label="Collapse the programmes panel" title="Collapse to icons" onClick={() => setOpen(false)} className="flex size-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 text-xs hover:border-blue-600">«</button>
       </div>
@@ -2765,6 +2814,7 @@ function ProgrammesPanel({ list, open, setOpen }: { list: readonly TaggedProgram
       {needs.length === 0 ? <p className="mx-1 text-xs text-slate-500">No programme needs you.</p> : needs.map((p) => <ProgrammeCard key={p.key} p={p} />)}
       <ProgrammeGroup name="working" label="Working" tone="bg-teal-700" list={working} none="No other programme." />
       <ProgrammeGroup name="held" label="Held / paused" tone="bg-sky-600" list={held} none="No programme is held." />
+      {snoozed.length > 0 && <ProgrammeGroup name="snoozed" label="Snoozed" tone="bg-violet-600" list={snoozed} none="No programme is snoozed." />}
       <ProgrammeGroup name="finished" label="Finished" tone="bg-green-600" list={finished} none="No programme is finished." />
     </aside>
   );
@@ -2780,7 +2830,7 @@ function RailIcon({ p }: { p: TaggedProgramme }) {
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
         <button type="button" data-opens-details aria-label={tip} onClick={() => goProgramme(p.key)} className={`relative flex size-9 cursor-pointer items-center justify-center rounded-lg border text-base ${needs ? "border-amber-400 bg-amber-100 text-amber-900" : "border-slate-200 bg-white"} hover:border-blue-600`}>
-          <span aria-hidden>{needs ? (p.need?.kind === "stalled" ? "⏳" : "?") : p.hold !== null ? "⏸" : "🧭"}</span>
+          <span aria-hidden>{needs ? (p.need?.kind === "stalled" ? "⏳" : "?") : p.hold !== null ? "⏸" : p.snoozed != null ? "⏰" : "🧭"}</span>
           {scope.several && <span className={`absolute bottom-0.5 left-0.5 size-2 rounded-full ${c.dot}`} />}
           {needs && <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">1</span>}
         </button>
@@ -2817,7 +2867,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
   const ordered = programmeOrder(list, order);
   const needs = ordered.needs;
   // The phone strip keeps held programmes with the working ones (it shows them held); finished ones stay off the strip.
-  const working = [...ordered.working, ...ordered.held];
+  const working = [...ordered.working, ...ordered.held, ...ordered.snoozed];
   const filtered = list.find((p) => p.key === filter.key);
   if (needs.length + working.length === 0 && filtered === undefined) {
     return null;
@@ -2857,6 +2907,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                   <PmThread p={p} big />
                   <OnlyThese p={p} short />
                 </div>
+                <ProgrammeSnooze p={p} phone />
               </div>
             ))}
             {working.map((p) => {
@@ -2868,6 +2919,7 @@ function PhoneProgrammes({ list, needsYou }: { list: readonly TaggedProgramme[];
                     <b className="block truncate">{p.hold !== null ? "⏸ " : "🧭 "}{p.slug}</b>
                     <span className="block truncate text-xs text-slate-500">
                       {scope.several ? `${p.project} · ` : ""}
+                      {p.snoozed != null ? `snoozed until ${untilWords(p.snoozed.until)} · ` : ""}
                       {p.hold !== null ? "on hold" : `${p.done}/${p.total} done${p.running > 0 ? ` · ${p.running} running` : ""}${p.queued > 0 ? ` · ${p.queued} queued` : ""}${p.onHold > 0 ? ` · ${p.onHold} held` : ""}`}
                       {p.autonomy != null && p.autonomy.stored !== null && ` · ${p.autonomy.effective.name} ${chipRest(p.autonomy, new Date())}`}
                       {p.sprinters.length > 0 && <span className={toMerge(p.sprinters) === null ? "" : "font-semibold text-amber-800"}> · 🏃 {p.sprinters.length}{toMerge(p.sprinters) === null ? "" : `, ${p.sprinters.filter((s) => s.state === "merge").length} to merge`}</span>}
@@ -2932,6 +2984,8 @@ function ProgrammeDetails({ name, list }: { name: string; list: readonly TaggedP
           ) : (
             <div className="min-h-0 flex-1 overflow-auto px-5 py-3 max-md:px-4">
               <AutonomySection p={p} />
+              {p.snoozed != null && <ProgrammeSnoozed p={p} />}
+              {p.snoozed == null && p.section !== null && p.section !== "finished" && <div className="my-2 md:hidden"><ProgrammeSnooze p={p} phone /></div>}
               <ProgrammeNeed p={p} />
               {p.error !== null && (
                 <div className="my-2 rounded-md border-l-[3px] border-red-600 bg-red-50 px-2 py-1.5 text-[13px] text-red-900">
@@ -3123,13 +3177,22 @@ export function App() {
   const queueRows = all.state === "ready" ? all.data.queueRows.filter((r) => selected.includes(r.project) && (only === null || r.project === only.project && r.programme === only.slug)) : [];
   const board = all.state === "ready" ? { queueRows, lanes: all.data.lanes, braids: all.data.braids.filter((b) => selected.includes(b.project) && (only === null || (b.project === only.project && only.braids.includes(b.id)))) } : null;
   const panel = programmes.some((p) => p.section !== null) || only !== null;
-  const sides = useSidePanels(panel);
+  // The widths (0183/B): the lanes' minimum from the lanes open, both side panels open only where they and that minimum fit.
+  const lanesOpen = useOpenLanes();
+  const windowWidth = useWindowWidth();
+  const laneList = all.state === "ready" ? all.data.lanes : [];
+  const minLanes = lanesMin(laneList.filter((l) => lanesOpen[0](l)).length, laneList.filter((l) => !lanesOpen[0](l)).length);
+  const sides = useSidePanels(panel, !bothFit(windowWidth, minLanes));
+  const [storedWidth, storeWidth] = useRemembered(WIDTH_KEY, "");
+  const left = !panel ? 0 : sides.open.programmes ? PROGRAMMES_WIDTH : RAIL_WIDTH;
+  const width = { now: questionsWidth(storedWidth, windowWidth, left, minLanes), max: questionsMax(windowWidth, left, minLanes), set: (w: number) => storeWidth(String(w)) };
   // Every project's open requests, whatever the filter shows: what a send is checked against.
   const openList = all.state === "ready" ? all.data.questions : null;
   useSettle(useMemo(() => (openList === null ? null : new Set(openList.map((q) => sendKey(q.project, q.handle)))), [openList]));
-  const waiting = splitQuestions(questions).ranked;
+  // Not active questions are out of every count (0183/B).
+  const waiting = splitQuestions(questions.filter(isActive)).ranked;
   // The panel's filter, read here too: the Requests tab counts what the panel's header counts.
-  const panelView = useQuestionView(questions);
+  const panelView = useQuestionView(questions, selected);
   const [view, setView] = usePhoneView(all.state === "ready", waiting.length);
   const showRequests = useRef(() => {});
   showRequests.current = () => {
@@ -3255,12 +3318,13 @@ export function App() {
               board === null ? null : (
                 <div className="flex items-stretch max-md:flex-col">
                   {panel && <ProgrammesPanel list={programmes} open={sides.open.programmes} setOpen={(on) => sides.set("programmes", on)} />}
+                  {/* Between the programmes and the lanes (0183/B), with its edge to drag; on a phone the Requests tab. */}
+                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} width={width} projects={selected} />
                   <div className={`min-w-0 flex-1 ${view === "board" ? "" : "max-md:hidden"}`}>
                     {panel && <PhoneProgrammes list={programmes} needsYou={needsYouCount(board.braids)} />}
                     {only !== null && <FilterBar p={only} count={board.braids.length} />}
-                    <DragScope><Board data={board} details={details} /></DragScope>
+                    <DragScope><Board data={board} details={details} lanes={lanesOpen} /></DragScope>
                   </div>
-                  <QuestionsPanel questions={questions} decided={decided} open={sides.open.questions} setOpen={(on) => sides.set("questions", on)} refresh={refresh} phone={view === "requests"} />
                 </div>
               )
             }

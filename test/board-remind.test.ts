@@ -327,3 +327,19 @@ test("through the gate: the reminder is sent at the flush, recorded at the next 
   await run(64);
   assert.deepEqual([sent.length, reminded(w.root, code).length], [1, 1]);
 });
+
+test("0183/C: a request the user snoozed reminds nobody until its time; a programme's snooze leaves the agents' waits reminded", async () => {
+  const w = world();
+  const wait = waitOn2(w.root);
+  const toPm = Rec.openRequest(w.root, { id: "0002", kind: "question", text: "Approve the layout?", at: T0.toISOString(), thread: ASKER, to: "pm", pm: PM }).code;
+  const until = at(300).toISOString();
+  const g = good({ coordinators: { "0002": CO2 }, pm: true });
+  const snoozed = (snoozes: [string, string][]) => ({ ...g, sig: { ...g.sig, snoozes: new Map(snoozes.map(([of, u]) => [of, { at: T0.toISOString(), by: "user", until: u }])) } });
+  const s = sender();
+  // The PM-run plan of good() runs 0001: its programme `p` snoozed.
+  await reminder(s.t3)({ root: w.root, good: snoozed([[toPm, until], ["pm/p", until]]) }, at(200), warn);
+  assert.deepEqual(s.sent.map((x) => x.thread), [CO2], "the snoozed request to the PM is skipped; 0001's wait on 0002 is still reminded under its programme's snooze");
+  assert.equal(reminded(w.root, wait).length, 1);
+  await reminder(s.t3)({ root: w.root, good: snoozed([[toPm, until]]) }, at(301), warn);
+  assert.deepEqual(s.sent.map((x) => x.thread), [CO2, PM], "its time passed: reminded");
+});

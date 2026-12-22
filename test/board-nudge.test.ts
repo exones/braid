@@ -200,9 +200,9 @@ test("the board nudges no Done braid: Done from the record, and from a merged PR
 // ---- The PM
 
 const card = (id: string, extra: object = {}): any => ({ id, title: `B ${id}`, lane: "In Progress", running: false, activity: null, pause: null, pm: null, need: null, pmAsk: null, asks: [], strands: [], ...extra });
-function pmRefresh(root: string, now: Date, pm: string | null, state = "running") {
+function pmRefresh(root: string, now: Date, pm: string | null, state = "running", extra: object = {}) {
   const read = planOf("p", "pm/p", ["---", "programme: p", "title: P", "goal: G", `thread: ${PM}`, `state: ${state}`, "rows:", "  - P1 | 0001 | One | running", "---", ""].join("\n"));
-  const sig = signals.readSignals(root, GH, now);
+  const sig = { ...signals.readSignals(root, GH, now), ...extra };
   const t3 = { status: { state: "ok" }, threads: new Map(), states: new Map(pm === null ? [] : [[PM, pm]]), links: new Map() };
   const alarms: unknown[] = [];
   const [p] = programme.toProgrammes("agento", [read], [card("0001")], t3, sig, GH, alarms);
@@ -547,4 +547,25 @@ test("a running worker and coordinator of a checkout whose folder is named unlik
   });
   assert.equal(t3.coordinators.has("0071"), true);
   assert.equal(t3.threads.get("0072")?.[0]?.id, "wo");
+});
+
+test("0183/C: a PM idle because the programme or all its questions are snoozed is not nudged and doesn't read stalled", async () => {
+  const { newRecord }: any = await load("../../dist/braids/requests.js");
+  const own = newRecord({ id: "pm/p", kind: "question", text: "Which first?", at: at(-30).toISOString(), thread: PM, code: "q-snz1", by: "pm" });
+  const until = at(24 * 60).toISOString();
+  const cases: [string, object][] = [
+    ["the programme snoozed", { snoozes: new Map([["pm/p", { at: at(-5).toISOString(), by: "user", until }]]) }],
+    ["its only question snoozed", { programmes: [own], snoozes: new Map([[own.code, { at: at(-5).toISOString(), by: "user", until }]]) }],
+  ];
+  for (const [name, extra] of cases) {
+    const w = world();
+    const s = sender();
+    const step = nudger(s.t3);
+    for (const m of [0, 10, 20, 40]) {
+      const r = pmRefresh(w.root, at(m), "idle", "running", extra);
+      await step({ root: w.root, good: { sig: r.sig } }, at(m), warn);
+      assert.notEqual(r.p.need?.kind, "stalled", `${name}: no stall at ${m} min`);
+    }
+    assert.deepEqual(s.sent, [], `${name}: no nudge`);
+  }
 });
