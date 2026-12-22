@@ -1,0 +1,19 @@
+{
+  "code": "q-kplc",
+  "item": "0190",
+  "kind": "question",
+  "text": "the machine is at full load, so T3's thread list doesn't answer and braid accept refuses; then accept and merge 0190/C (Board page: small faults in requests, times and the sign-in link)",
+  "words": "fancy rabbit",
+  "by": "coordinator",
+  "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+  "to": "self",
+  "doneWhen": "time:2026-12-22T23:57:26.145Z",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T23:32:33.172Z",
+      "by": "coordinator"
+    }
+  ]
+}
