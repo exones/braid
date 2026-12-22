@@ -266,6 +266,8 @@ export interface WindowReading {
   readonly resetsAt: string | null;
   /** True when `resetsAt` is past, so the cached usage was replaced by 0. */
   readonly reset: boolean;
+  /** The window's length in minutes as T3 gives it (`windowDurationMins`); null when it gives none. The pace reads it (0135). */
+  readonly windowMins: number | null;
   /** The percent left is at or below the threshold. */
   readonly over: boolean;
 }
@@ -397,7 +399,7 @@ function readUsage(caches: string, instanceId: string, lines: readonly ModelLine
       const threshold = limits[kind];
       const leftPercent = leftOf(usedPercent);
       const thresholdLeft = limits[`${kind}Left`];
-      return { id: w.id, kind, label: w.label, usedPercent, threshold, leftPercent, thresholdLeft, resetsAt: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString(), reset, over: leftPercent <= thresholdLeft };
+      return { id: w.id, kind, label: w.label, usedPercent, threshold, leftPercent, thresholdLeft, resetsAt: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString(), reset, windowMins: w.windowDurationMins, over: leftPercent <= thresholdLeft };
     });
   const over = windows.filter((w) => w.over);
   if (over.length === 0) {

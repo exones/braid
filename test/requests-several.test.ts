@@ -1,5 +1,6 @@
 // 0084/A: any number of requests stay open per item and asker. Each is answered by its name, an id alone is refused
 // while several are open, `braid status` shows them all and `braid forward` takes the one it is told.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

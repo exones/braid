@@ -5,6 +5,7 @@ import { markNoChange } from "../trace/nochange.js";
 import { join } from "node:path";
 import { loadKnownBraids, loadLiveBraids } from "../braids/branches.js";
 import { LimitsError, readLimits, readModelLines, readProvider, t3Home, type ProviderReading } from "../braids/limits.js";
+import { limitsHere } from "../braids/machine-limits.js";
 import { threadShort } from "../braids/logs.js";
 import { factsIn, goAll, goBraid, holdAll, holdBraid, holdsAt, holdsOf, stillHeld, type HoldInput } from "../braids/holds.js";
 import { askWhich, holdProgramme, letOnly, releaseProgramme, switchesOver } from "../board/switch.js";
@@ -33,6 +34,8 @@ export interface PauseOptions {
   /** T3's caches folder; defaults to `$T3CODE_HOME/caches`, else `~/.t3/caches`. */
   readonly caches?: string;
   readonly now?: Date;
+  /** Where the machine thresholds are read (`~/.braid` unless given). */
+  readonly home?: string;
 }
 
 const PAUSE_USAGE = "usage: braid pause <number> --provider <instanceId> --thread <id> [--window <id>] [--until <iso time>] [--task <scheduled task id>] [--by coordinator|pm|board]  (without --until, with --window too, refused unless braid limits says pause)\n   or: braid pause <number> --hold \"<words>\" --thread <id> [--waits-for \"<what>\"] [--by user|pm|coordinator]  (a deliberate hold: no provider, no resume time)\n   or: braid pause --programme <slug> --hold \"<words>\" [--waits-for \"<what>\"] [--thread <id>] [--by pm|user]  (the programme's one hold: the hold: line of its plan on pm/<slug>, over every open braid of it, later ones too)";
@@ -57,7 +60,7 @@ function reading(root: string, provider: string, options: PauseOptions, now: Dat
     if (lines.length === 0) {
       throw new UsageError(`BRAID.md models names no provider ${provider}`);
     }
-    return readProvider(options.caches ?? join(t3Home(), "caches"), provider, lines, readLimits(root), now);
+    return readProvider(options.caches ?? join(t3Home(), "caches"), provider, lines, limitsHere(root, options.home), now);
   } catch (error) {
     if (error instanceof LimitsError) {
       throw new UsageError(error.message);

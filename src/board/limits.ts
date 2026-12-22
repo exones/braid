@@ -3,7 +3,8 @@
 // which reads BRAID.md and the cache files; the page uses the types. This view acts on nothing; the board pauses and resumes agents
 // on these readings in src/board/steerer.ts.
 import { join } from "node:path";
-import { DEFAULT_LIMITS, LimitsError, NOT_MEASURED, readLimits, readModelLines, readProvider, t3Home, type Limits, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
+import { limitsHere } from "../braids/machine-limits.js";
+import { DEFAULT_LIMITS, LimitsError, NOT_MEASURED, readModelLines, readProvider, t3Home, type Limits, type ModelLine, type ProviderReading, type WindowReading } from "../braids/limits.js";
 import { reasonOf, type Pause, type Replies } from "../braids/pauses.js";
 import { isNear } from "./limits-view.js";
 import type { T3 } from "./t3.js";
@@ -151,15 +152,15 @@ export function buildView(readings: readonly ProviderReading[], limits: Limits, 
 
 /**
  * Reads the view of one project: the providers of BRAID.md `models`, then any provider a running thread uses, each from T3's cache
- * file (`caches`, `$T3CODE_HOME/caches` unless given). Nothing is called and nothing is written. An unreadable BRAID.md gives the
+ * file (`caches`, `$T3CODE_HOME/caches` unless given), with the machine thresholds (`home`, `~/.braid` unless given). Nothing is called and nothing is written. An unreadable BRAID.md gives the
  * running providers only, with the reason in `note`.
  */
-export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches")): LimitsView {
+export function readLimitsView(root: string, t3: T3, pauses: ReadonlyMap<string, Pause>, now: Date = new Date(), caches: string = join(t3Home(), "caches"), home?: string): LimitsView {
   let limits: Limits | null = null;
   let lines: ModelLine[] = [];
   let note: string | null = null;
   try {
-    limits = readLimits(root);
+    limits = limitsHere(root, home);
     lines = readModelLines(root);
   } catch (error) {
     if (!(error instanceof LimitsError)) {

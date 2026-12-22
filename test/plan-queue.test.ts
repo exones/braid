@@ -1,6 +1,7 @@
 // 0162/B: the queue is one ordered list, `queue:` in a programme's plan file on `pm/<slug>`. Each change (`braid queue`,
 // `unqueue`, `--order`, `--take`, a start) is one pushed commit that changes only the queue lines, made on origin/pm/<slug> while the
 // PM's worktree has the branch checked out; a concurrent push is redone on top, never lost; refusals change nothing.
+import "./support/git-pin.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
