@@ -29,7 +29,7 @@ const warned = (warning: string | null): string => (warning === null ? "" : `war
 export { worktreesDir };
 
 /** Refuses a start of a held braid, whatever holds it (0180), `--force` too: that is for an item that isn't ready, the way past a hold is its release. A hold file that can't be read is unknown, so it refuses too. */
-function refuseHeld(root: string, number: string): void {
+export function refuseHeld(root: string, number: string): void {
   readablePauses(root);
   const h = holdsAt(root, readPlansSync(root), [number]).get(number);
   if (h === undefined) {

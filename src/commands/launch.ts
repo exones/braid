@@ -21,7 +21,7 @@ import { find, parse, str } from "./edit.js";
 import { limitsCommand, PAUSE_EXIT } from "./limits.js";
 import { itemId, recordChild } from "./requests.js";
 import type { T3Runner } from "../board/t3.js";
-import { startBranch, target } from "./start.js";
+import { refuseHeld, startBranch, target } from "./start.js";
 import { programmeOf, recordThread } from "../trace/record.js";
 import { traceRole, type ThreadRow } from "../trace/threads.js";
 
@@ -100,6 +100,8 @@ export async function launchCommand(root: string, args: readonly string[], opts:
   }
   // A started braid standing in its programme's line starts no new worker until the PM's continue takes it out (0171, decision 4).
   if (role === "worker") {
+    // A held braid is refused as held, naming the hold, before the line's own refusal, which would not say why (0187/C, ro45).
+    refuseHeld(root, number);
     const refusal = lineRefusal(root, number, opts.gh ?? runGh);
     if (refusal !== null) {
       throw new UsageError(refusal);
