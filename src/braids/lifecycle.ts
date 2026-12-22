@@ -310,6 +310,11 @@ export function statusOf(storedWord: Status, life: Lifecycle | undefined, pr: Pu
   const accepted = pr?.state === "open" ? events.findLast((e) => e.kind === "accepted" && pr.head !== undefined && pr.head.startsWith(e.head.toLowerCase())) : undefined;
   if (stored === "Done") {
     if (pr?.state === "open") {
+      // A started move on the record means the item was relaunched after its Done: only an `accepted` event at this
+      // head counts as accepted, never the stored word (0187/A, mipi). Without a started event it is an older stamp.
+      if (events.some((e) => e.kind === "started")) {
+        return { status: "Working", accepted: accepted !== undefined && accepted.kind === "accepted" ? accepted.head : null };
+      }
       return { status: "Working", accepted: pr.head ?? "" };
     }
     return pr?.state === "closed" || (pr === null && review) ? { status: "Planned", accepted: null } : { status: "Done", accepted: null };
