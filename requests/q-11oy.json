@@ -1,0 +1,27 @@
+{
+  "code": "q-11oy",
+  "item": "0135",
+  "kind": "plan",
+  "text": "0135 (Work at the pace of the usage): approve the re-plan from the spike 0135/F and answer its Q1 to Q5 on the settled model",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0135 (Work at the pace of the usage): a scheduler that keeps agent launches on pace with each provider's usage window. The spike 0135/F (Hard cases of the pacing design, PR #645, merged into the braid branch) attacked the design before any code. Measured on this account's history (17 days): readings are older than 10 minutes 64% of the time; on-pace work with the dead band at the threshold reaches the threshold in 29 of 40 simulated weeks (4 of 40 with an aim 5 points below); two machines, each keeping a floor of one slot, reach it in every simulated week, about 35 hours early; Cursor's month (reviewers) was spent in its first week; workers and reviewers are 50% of the Claude tokens, coordinators 23%, PMs 19%.\nRe-plan (braid branch at 4c786ad3): S1 to S11 added to the braid's decisions (an aim below the threshold, one move per new reading, slot decay, a passed reset as a new window, a short window only slows, reservation and lost-thread handling, the order of the launch's checks, two words for the two waits, room counting a starting braid, what the board shows); strands A to E carry them; no new strand; A grows by about 150 lines.\nQuestions for the user (they touch the settled model of 2026-12-22), with the recommendations the briefs are written for:\nQ1 two machines: a machine setting floor 0|1, so a second machine starts nothing when far over pace.\nQ2 reviewers' provider far over pace: accept it; a Needs You when finishing work waits on one provider longer than the maximum wait, and the user moves the role by hand (holding starts on other providers would stop Claude starts for about 11 days).\nQ3 parallel strands against programme rank: finishing first everywhere, then programme rank, then continuing before starting inside a programme.\nQ4 thresholds across projects: one machine-wide pace threshold, defaulting to the lowest.\nQ5 where the programme ranking lives: a rank number in each programme's plan file, shared through Git, a new programme at the bottom.\nUnblocks: 0135/A (Pace and slots, in shadow).",
+  "options": [
+    "Approve with Q1-Q5 as recommended",
+    "Answer the questions one by one",
+    "Change something"
+  ],
+  "words": "muddy cloud",
+  "key": "architecture",
+  "by": "coordinator",
+  "thread": "mcp:175f7fe7-b3a9-492a-8a52-6414722a998d",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T14:16:05.808Z",
+      "by": "coordinator"
+    }
+  ]
+}
