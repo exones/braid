@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-22T16:32:17.519Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T16:33:28.725Z",
+      "by": "pm",
+      "text": "PM recommends A: deletes only work-free checkouts proven on origin, keeps anything with submodules or when T3 is unreadable; the hourly signed-in sweep is the point of the strand"
     }
   ]
 }
