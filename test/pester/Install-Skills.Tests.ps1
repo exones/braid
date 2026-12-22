@@ -318,7 +318,19 @@ exit 0
       $env:STUB_BUILT_PRINTS = ''
       $script:StubSchtasks = Join-Path $TestDrive 'schtasks-stub.ps1'
       Set-Content -LiteralPath $script:StubSchtasks -Value 'Add-Content -LiteralPath $env:STUB_LOG -Value ("schtasks " + ($args -join " ")); exit 0'
-      $script:Stubs = @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid, '-SchtasksCommand', $script:StubSchtasks)
+      # The process seams keep every test away from this machine's processes. The list comes from STUB_PROCESSES (JSON);
+      # a stopped id is logged and gone from the next listing.
+      $script:StubList = Join-Path $TestDrive 'ps-stub.ps1'
+      $script:StubStop = Join-Path $TestDrive 'kill-stub.ps1'
+      @'
+if (-not $env:STUB_PROCESSES -or -not (Test-Path -LiteralPath $env:STUB_PROCESSES)) { return }
+$gone = @(if (Test-Path -LiteralPath $env:STUB_LOG) { Get-Content -LiteralPath $env:STUB_LOG | Where-Object { $_ -match '^stop (\d+)$' } | ForEach-Object { [int]($_ -replace '\D') } })
+Get-Content -LiteralPath $env:STUB_PROCESSES -Raw | ConvertFrom-Json | Where-Object { $gone -notcontains $_.Id }
+'@ | Set-Content -LiteralPath $script:StubList
+      Set-Content -LiteralPath $script:StubStop -Value 'Add-Content -LiteralPath $env:STUB_LOG -Value "stop $($args[0])"'
+      $env:STUB_PROCESSES = ''
+      $script:Seams = @('-ProcessListCommand', $script:StubList, '-ProcessStopCommand', $script:StubStop, '-RetrySeconds', '0', '-WaitSeconds', '0')
+      $script:Stubs = @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid, '-SchtasksCommand', $script:StubSchtasks) + $script:Seams
       $script:Stopped = 'braid board service: stopped the board on port 8765; braid board service start starts it again'
       $script:Unknown = 'error: usage: braid board service install [--port <n>] | remove | restart | status'
       $script:ByHand = 'schtasks /change /tn "braid board" /enable, then schtasks /run /tn "braid board"'
@@ -329,11 +341,11 @@ exit 0
       Invoke-RepoGit @('commit', '-q', '-m', 'package')
     }
     AfterEach {
-      foreach ($name in @('STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
+      foreach ($name in @('STUB_PROCESSES', 'STUB_LOG', 'STUB_BRAID_PRINTS', 'STUB_FAIL', 'STUB_WAIT_CODE', 'STUB_SHIM', 'STUB_STOP_CODE', 'STUB_BUILT_CODE', 'STUB_STOP_PRINTS', 'STUB_BUILT_PRINTS', 'STUB_START_PRINTS', 'STUB_START_CODE')) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     }
 
     It 'builds, packs and globally installs the ref, checks the version and stamps it' {
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Be 0 -Because $result.Text
       $log = @(Get-Content -LiteralPath $script:StubLog)
       $log.Count | Should -Be 8
@@ -350,13 +362,13 @@ exit 0
 
     It 'starts the board task after the install and prints its line; a failed start fails and says how to recover' {
       $env:STUB_START_PRINTS = 'braid board service: started the board on port 8765 (braid 0.9.0) at http://127.0.0.1:8765/'
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Be 0 -Because $result.Text
       $result.Text | Should -Match 'started the board on port 8765 \(braid 0\.9\.0\) at http://127\.0\.0\.1:8765/'
       Get-Installed $script:TargetA 'braid-demo/SKILL.md' | Should -Not -BeNullOrEmpty
       $env:STUB_START_PRINTS = 'braid board service: port 8765 is held'
       $env:STUB_START_CODE = '1'
-      $failed = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $failed = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $failed.Code | Should -Not -Be 0
       $failed.Text | Should -Match 'the board task did not start: braid board service: port 8765 is held'
       $failed.Text | Should -Match "the new braid CLI is installed; see braid board service status.*$([regex]::Escape($script:ByHand))"
@@ -431,7 +443,7 @@ exit 0
 
     It 'stops the board with the built braid before the global install when the installed one cannot' {
       $env:STUB_STOP_CODE = '1'
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Be 0 -Because $result.Text
       $log = @(Get-Content -LiteralPath $script:StubLog)
       $log[4] | Should -Be 'built board service stop --if-installed'
@@ -439,7 +451,7 @@ exit 0
 
       Remove-Item -LiteralPath $script:StubLog
       $env:STUB_BUILT_CODE = '1'
-      $failed = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $failed = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $failed.Code | Should -Not -Be 0
       $failed.Text | Should -Match 'board service stop failed, nothing was installed'
       @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -match 'install -g|service start' }).Count | Should -Be 0
@@ -447,7 +459,7 @@ exit 0
 
     It 'fails and installs no skills when braid --version does not match' {
       $env:STUB_BRAID_PRINTS = 'braid 0.1.0'
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Not -Be 0
       $result.Text | Should -Match 'expected .braid 0\.9\.0.'
       Test-Path -LiteralPath $script:TargetA | Should -BeFalse
@@ -455,7 +467,7 @@ exit 0
 
     It 'fails and installs no skills when braid loses its exit codes and is no Volta shim' {
       $env:STUB_WAIT_CODE = '126'
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Not -Be 0
       $result.Text | Should -Match 'braid wait 9999 exited 126'
       Test-Path -LiteralPath $script:TargetA | Should -BeFalse
@@ -471,16 +483,69 @@ exit 0
       Set-Content -LiteralPath "$shim.cmd" -Value "@echo off`nvolta run %~n0 %*"
       Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
       $env:STUB_SHIM = $shim
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1'))
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
       $result.Code | Should -Be 0 -Because $result.Text
       $result.Text | Should -Match 'replaced the Volta launcher'
       (Get-Content -LiteralPath $shim -Raw) | Should -Match 'exec node ".+cli\.js" "\$@"'
       (Get-Content -LiteralPath "$shim.cmd" -Raw) | Should -Match '(?m)^node ".+cli\.js" %\*'
     }
 
+    It 'stops the installed package''s left board and its children, waits for other braid commands, and leaves other processes alone' {
+      $bin = Join-Path $TestDrive 'prefix'
+      New-Item -ItemType Directory -Force -Path $bin | Out-Null
+      Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
+      $cli = [System.IO.Path]::GetFullPath((Join-Path $bin 'node_modules/@exones/braid/dist/cli.js'))
+      $processes = @(
+        @{ Id = 901; ParentId = 1; CommandLine = "cmd /C node $cli board --port 8765" }
+        @{ Id = 902; ParentId = 901; CommandLine = "node `"$cli`" board --port 8765" }
+        @{ Id = 903; ParentId = 902; CommandLine = 'node collect-helper.js' }
+        @{ Id = 904; ParentId = 1; CommandLine = "node `"$cli`" clean --yes" }
+        @{ Id = 905; ParentId = 1; CommandLine = 'node /src/braid/dist/cli.js board' }
+        @{ Id = 906; ParentId = 1; CommandLine = "node $cli board service status" }
+      )
+      $env:STUB_PROCESSES = Join-Path $TestDrive 'processes.json'
+      $processes | ConvertTo-Json | Set-Content -LiteralPath $env:STUB_PROCESSES
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
+      $result.Code | Should -Be 0 -Because $result.Text
+      $result.Text | Should -Match 'stopped the board processes left running: 901, 902, 903'
+      $result.Text | Should -Match 'braid commands still run after 0s, installing anyway: process 904: .*clean --yes.*process 906:'
+      $result.Text | Should -Not -Match 'process 905'
+      $log = @(Get-Content -LiteralPath $script:StubLog)
+      @($log | Where-Object { $_ -match '^stop ' }) | Should -Be @('stop 901', 'stop 902', 'stop 903')
+      [array]::IndexOf($log, 'stop 903') | Should -BeLessThan ([array]::IndexOf($log, @($log | Where-Object { $_ -match '^npm install -g' })[0]))
+    }
+
+    It 'tries npm install -g again after a failure and then succeeds' {
+      @'
+Add-Content -LiteralPath $env:STUB_LOG -Value ("npm " + ($args -join ' '))
+if ($args[0] -eq 'run') { New-Item -ItemType Directory -Force -Path dist | Out-Null }
+if ($args[0] -eq 'pack') { Set-Content -LiteralPath (Join-Path $args[2] 'exones-braid-0.9.0.tgz') -Value 'tgz' }
+if ($args[0] -eq 'install' -and @(Get-Content -LiteralPath $env:STUB_LOG | Where-Object { $_ -match '^npm install' }).Count -lt 3) { Write-Output 'EBUSY'; exit 126 }
+exit 0
+'@ | Set-Content -LiteralPath $script:StubNpm
+      $result = Invoke-Install -Cli -Extra $script:Stubs
+      $result.Code | Should -Be 0 -Because $result.Text
+      @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -match '^npm install' }).Count | Should -Be 3
+      $result.Text | Should -Match 'npm install -g exited 126; trying again'
+    }
+
+    It 'names the processes in the way when npm install -g keeps failing' {
+      $bin = Join-Path $TestDrive 'held'
+      New-Item -ItemType Directory -Force -Path $bin | Out-Null
+      Copy-Item -LiteralPath $script:StubBraid -Destination (Join-Path $bin 'braid-stub.ps1')
+      $cli = [System.IO.Path]::GetFullPath((Join-Path $bin 'node_modules/@exones/braid/dist/cli.js'))
+      $env:STUB_PROCESSES = Join-Path $TestDrive 'held.json'
+      ConvertTo-Json -InputObject @(@{ Id = 907; ParentId = 1; CommandLine = "node $cli wait 0001" }) | Set-Content -LiteralPath $env:STUB_PROCESSES
+      $env:STUB_FAIL = 'install -g'
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', (Join-Path $bin 'braid-stub.ps1')) + $script:Seams)
+      $result.Code | Should -Not -Be 0
+      $result.Text | Should -Match 'npm install -g exited 3: npm said why; processes in the way: process 907: .*wait 0001'
+      @(Get-Content -LiteralPath $script:StubLog | Where-Object { $_ -match '^npm install -g ' }).Count | Should -Be 3
+    }
+
     It 'fails when an npm step fails' {
       $env:STUB_FAIL = 'run build'
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Not -Be 0
       $result.Text | Should -Match 'npm run build exited 3'
       Test-Path -LiteralPath $script:TargetA | Should -BeFalse
@@ -489,7 +554,7 @@ exit 0
     It 'fails when the ref has no package.json' {
       Invoke-RepoGit @('rm', '-q', 'package.json')
       Invoke-RepoGit @('commit', '-q', '-m', 'drop package')
-      $result = Invoke-Install -Cli -Extra @('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid)
+      $result = Invoke-Install -Cli -Extra (@('-NpmCommand', $script:StubNpm, '-BraidCommand', $script:StubBraid) + $script:Seams)
       $result.Code | Should -Not -Be 0
       $result.Text | Should -Match 'no package.json'
     }
