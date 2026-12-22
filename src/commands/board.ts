@@ -57,6 +57,7 @@ import { withAutonomy } from "../board/autonomy.js";
 import { autonomyWaker } from "../board/autonomywake.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { factsIn, holdsOf } from "../braids/holds.js";
+import { gitDirsByFiles } from "../braids/repo.js";
 import { IDEA_BRANCH, ideaPlanning, mainCheckout, readT3, runT3, showThread, type PrChecks, type T3, type T3Runner } from "../board/t3.js";
 import { readTailnet, runTailscale, TailscaleNotReady, tailnetAddress, tailnetHostPlausible, tailnetHosts, whoisGate, type Gate, type Tailnet, type TailscaleRunner } from "../board/tailnet.js";
 import { normaliseId, UsageError } from "./usage-error.js";
@@ -123,6 +124,8 @@ export interface Sources {
   tree(item: Item): Tree;
   /** A folder whose changes refresh the page; null for none. */
   readonly watch: string | null;
+  /** The repository's Git directory (the common one): a change of a `pm/*` ref there, as a queue write commits, refreshes the page; absent: not watched. */
+  readonly refs?: string | null;
   /** The signed-in T3 read (0080/F): told of a change under `watch`, and told how to refresh the project on T3's events. */
   readonly live?: { stale(): void; subscribe(refresh: () => void): () => void };
   /** What BRAID.md says about the main branch and the coordinator's model. */
@@ -655,6 +658,7 @@ export function repoSources(root: string, gh: GhRunnerAsync = runGhAsync, t3: T3
     // An item page is asked for only after a good read, so the working tree's files are there already.
     tree: (item) => (item.source === null && seen !== undefined ? seen : treeOf(root, item)),
     watch: join(root, "braids"),
+    refs: gitDirsByFiles(root)?.common ?? null,
     start: () => readStartContext(root),
     inbox: (fetch) => inboxOfAsync(root, fetch),
     project: () => mainCheckout(root),
@@ -1038,20 +1042,21 @@ export function startBoardWith(
       c.write("data: refresh\n\n");
     }
   };
-  type Entry = { readonly feed: Feed; watcher?: FSWatcher; debounce?: NodeJS.Timeout; unsubscribe?: () => void };
+  type Entry = { readonly feed: Feed; watcher?: FSWatcher; refsWatcher?: FSWatcher; debounce?: NodeJS.Timeout; unsubscribe?: () => void };
   let feeds = new Map<string, Entry>();
   const watchFolder = (entry: Entry): void => {
+    const changed = (): void => {
+      entry.feed.src.live?.stale();
+      clearTimeout(entry.debounce);
+      entry.debounce = setTimeout(() => void entry.feed.refresh(), 200);
+      entry.debounce.unref();
+    };
+    watchRefs(entry, changed);
     const folder = entry.feed.src.watch;
     if (folder === null || !existsSync(folder)) {
       return;
     }
     try {
-      const changed = (): void => {
-        entry.feed.src.live?.stale();
-        clearTimeout(entry.debounce);
-        entry.debounce = setTimeout(() => void entry.feed.refresh(), 200);
-        entry.debounce.unref();
-      };
       const watcher = watch(folder, { recursive: true }, (event, name) => {
         // Reading the braids can report a change of a folder itself (Windows); that is no edit: an edit also reports its file.
         if (event === "change" && name !== null) {
@@ -1067,6 +1072,25 @@ export function startBoardWith(
       // The timed refresh still runs.
     }
   };
+  /** A queue write (the board's, or `braid queue` on this machine) only moves a `pm/*` ref, which the braids folder doesn't see. */
+  const watchRefs = (entry: Entry, changed: () => void): void => {
+    const refs = entry.feed.src.refs === undefined || entry.feed.src.refs === null ? null : join(entry.feed.src.refs, "refs");
+    if (refs === null || !existsSync(refs)) {
+      return;
+    }
+    try {
+      const watcher = watch(refs, { recursive: true }, (_event, name) => {
+        if (name === null || /^(heads|remotes[\\/]origin)[\\/]pm[\\/]/.test(name)) {
+          changed();
+        }
+      });
+      watcher.on("error", () => {});
+      watcher.unref();
+      entry.refsWatcher = watcher;
+    } catch {
+      // The timed refresh still runs.
+    }
+  };
   /** Projects dropped from the roster: close() still waits for a read of theirs that runs. */
   const dropped: Entry[] = [];
   const drop = (entry: Entry): void => {
@@ -1074,6 +1098,7 @@ export function startBoardWith(
     entry.feed.close();
     clearTimeout(entry.debounce);
     entry.watcher?.close();
+    entry.refsWatcher?.close();
     entry.unsubscribe?.();
   };
   /** Takes the roster as it is now: new projects start reading, removed ones stop (a read still running stores and sends nothing). */

@@ -23,6 +23,7 @@ const W: any = await load("../../dist/commands/waitfor.js");
 const model: any = await load("../../dist/board/model.js");
 const signals: any = await load("../../dist/board/signals.js");
 const HeldMoves: any = await load("../../dist/board/held-moves.js");
+const Board: any = await load("../../dist/commands/board.js");
 const Life: any = await load("../../dist/braids/lifecycle.js");
 
 const NOW = new Date("2026-12-16T12:00:00Z");
@@ -446,4 +447,26 @@ test("a To backlog run by `braid backlog` names nobody in its texts; the board's
   await HeldMoves.backlogFromHeld(p.w.root, "0004", null, null, { t3: p.run, snapshot: snapshot(), data: await boardData(), gh: p.w.opts.gh });
   assert.match(textTo(p, "co-0004"), /^Backlog: braid 0004's hold is released and the braid went to the backlog\. Don't resume/);
   assert.match(textTo(p, PM), /^Backlog: braid 0004 went from the hold to the backlog/);
+});
+
+test("a queue write on this machine reaches a running board at once: it watches the pm refs, not only the braids folder", async () => {
+  const p = programme();
+  const gh = async () => ({ status: 0, stdout: "[]", stderr: "" });
+  const t3 = async () => ({ status: 1, stdout: "", stderr: "no t3" });
+  // Refreshed by the timer only after ten minutes: what shows before is the watcher's doing.
+  const { url, close } = await Board.startBoard(p.w.root, join(p.w.root, "no-web"), gh, t3, 600_000);
+  try {
+    const slot = async (): Promise<any> => ((await (await fetch(`${url}api/board`)).json()) as any).braids.find((b: any) => b.id === "0004")?.queue;
+    assert.ok(!(await slot()));
+    Q.queueCommand(p.w.root, ["4"], p.opts);
+    const until = Date.now() + 20_000;
+    let now = await slot();
+    while (!now && Date.now() < until) {
+      await new Promise((done) => setTimeout(done, 100));
+      now = await slot();
+    }
+    assert.equal(now?.place, 1);
+  } finally {
+    await close();
+  }
 });
