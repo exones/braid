@@ -102,7 +102,6 @@ rows:
   - P89 | 0194 | Answers can be changed, and the board restarts sessions itself | planned
   - P90 | 0192 | Agents share the machine: gates wait for a slot, no stray kills | queued
 queue:
-  - 0194 2026-12-22T23:42:39.163Z
   - 0192 2026-12-22T23:24:21.580Z
   - 0191 2026-12-22T23:36:32.493Z
   - 0193 2026-12-22T23:40:47.229Z
