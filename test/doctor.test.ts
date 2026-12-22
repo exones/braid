@@ -47,7 +47,7 @@ test("clean --yes records the folder it kept; doctor lists it with why, size and
   assert.match(kept.why, /no \.git link/);
   const out = await D.doctorCommand(w.root, [], { home: w.h, env: w.env, free: fakeFree(200 * GB), now: () => NOW });
   assert.match(out, /leftovers: 1 folder kept, 12 B \(as braid clean --yes left them/);
-  assert.ok(out.includes(`${kept.path}  orphan  12 B  not a worktree git lists`), out);
+  assert.ok(out.includes(`${kept.path}  orphan  12 B  a half-deleted worktree or a stray folder`), out);
   assert.match(out, /disk .*: 200 GB free of 500 GB\n/);
   assert.doesNotMatch(out, /warning:/);
   assert.match(out, /artifacts: this project 4\.0 KB \(largest: 0001 4\.0 KB\); all of ~\/\.braid\/artifacts 4\.0 KB/);

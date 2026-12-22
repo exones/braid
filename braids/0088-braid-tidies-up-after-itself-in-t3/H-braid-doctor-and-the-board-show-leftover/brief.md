@@ -23,6 +23,7 @@ Nothing told anyone that checkouts were piling up until drive C: had 0.4 GB free
 - The low-disk threshold: a default (state it, e.g. 10 GB or 5 %, whichever is larger), overridable by an optional `BRAID.md` key (named in the docs; the default applies when it is absent).
 - `braid doctor` and the board also show the total size of `~/.braid/artifacts` (per project, and the largest items) and of `~/.braid/nuget`.
 - The whole-project `braid clean` also prunes the artifacts of a braid that has read Done or Dropped for more than a set number of days (state the default), keeping every file its brief, report or log cites; dry run unless `--yes`, and the acting board's sweep from 0088/G runs it too. NuGet caches are only shown, never pruned.
+- Added 2026-12-22 (the PM, from a real case): a listed worktree whose folder exists without a `.git` (a `braid clean --yes` stopped midway) is recognised as half-deleted. braid never removes the folder. The run's line, the cleanup request and `braid doctor` show its size and a plain reason. With `--yes` its stale worktree record is pruned, and the item's branch then goes under the usual merged and pushed rules. The record stays, with the reason said, when it is locked or its HEAD is a commit on no branch and no remote; every record `git worktree prune` would drop is checked by that rule. A dry run changes nothing and says what it would do.
 - Sizes are measured off the board's own read path, with a time limit, so a slow disk never stalls the board.
 - Shared: the board's read path in `src/board/` (every board read).
 
@@ -63,6 +64,8 @@ Nothing told anyone that checkouts were piling up until drive C: had 0.4 GB free
   Proof: board tests with a fake disk reading; a slow size read times out and the board still answers.
 - [ ] The artifact prune removes only a Done or Dropped braid's artifacts older than the set days, and keeps every cited file
   Proof: tests on a scratch artifacts folder: a cited file kept, a recent or still-open braid's kept, each guard's test fails when the guard is removed; a read-only dry run on this machine's real artifacts with the size it would free, in report.md.
+- [ ] A half-deleted worktree (its folder there, its `.git` gone) is named with its size and a plain reason, its stale record is pruned and its folder kept
+  Proof: a test on a scratch repository: folder kept, size and reason in the cleanup request, record pruned, merged branch gone, second run stable; and one for a detached HEAD on no remote: record kept.
 - [ ] A real run of `braid doctor` on this machine, in report.md
   Proof: its output under report.md's Verified.
 - [ ] Docs from BRAID.md `docs` that this change makes untrue are updated (`docs/cli.md`, `docs/board.md`, `docs/roadmap.md`), or report.md says none are affected

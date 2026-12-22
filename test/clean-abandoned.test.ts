@@ -138,7 +138,7 @@ test("orphan folders: empty or matching a commit on origin go; extra files, no .
   assert.match(dry, /would remove orphan folder .*orph-ok \(not a worktree git lists; its files match a commit on origin\)/);
   assert.match(dry, /would remove orphan folder .*orph-empty \(empty\)/);
   assert.match(dry, /keep orphan folder .*orph-extra \(\d[\d.]* [KMG]?B\): not a worktree git lists, and its files match no commit on origin/);
-  assert.match(dry, /keep orphan folder .*orph-plain \(\d[\d.]* [KMG]?B\): not a worktree git lists, and it has no \.git link/);
+  assert.match(dry, /keep orphan folder .*orph-plain \(\d[\d.]* [KMG]?B\): a half-deleted worktree or a stray folder: it has no \.git link/);
   assert.match(dry, /keep orphan folder .*t3-live: live thread gc-1 uses the folder/);
   assert.match(dry, /keep orphan folder .*orph-new: busy, retry later: empty, but changed in the last 10 minutes/);
   assert.doesNotMatch(dry, /foreign/);

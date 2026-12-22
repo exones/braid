@@ -3,6 +3,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
+import { pruneRecords } from "./stale-records.js";
 import { normPath as norm } from "./worktrees.js";
 
 interface Out {
@@ -329,7 +330,7 @@ export function removeWorktree(root: string, path: string, safe: readonly string
     pause(retryPause);
     r = attempt();
   }
-  git(root, ["worktree", "prune"]);
+  pruneRecords(root, [path]);
   if (r.status !== 0) {
     relock();
     return { removed: false, why: holdsFolder.test(`${r.stderr} ${r.error ?? ""}`) ? `${BUSY} (${first(r)})` : `worktree not removed (${first(r)})` };

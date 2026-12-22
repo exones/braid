@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { GIT_MAX_BUFFER, gitSync } from "./gitio.js";
 import { BUSY } from "./remove-worktree.js";
+import { HALF_DELETED } from "./stale-records.js";
 import { normPath as norm } from "./worktrees.js";
 
 /** A folder braid looks in: every subfolder of it (`all`, the braid worktree folder) or only its `t3-*` ones (a folder T3 makes checkouts in). */
@@ -232,7 +233,7 @@ export function orphanKept(common: string, o: Orphan, trees: () => ReadonlySet<s
     case "repository":
       return "not a worktree git lists, and it holds a repository of its own (a .git folder)";
     case "unlinked":
-      return "not a worktree git lists, and it has no .git link, so braid can't tell what it holds";
+      return HALF_DELETED;
     case "linked": {
       const t = folderTree(common, o.path);
       if ("why" in t) {

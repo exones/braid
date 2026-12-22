@@ -31,6 +31,7 @@ import { NO_BRANCH_NO_REMOTE, failureReason, lockedWhy, removeWorktree as remove
 import { CheckPool, ITEM_POOL_SIZE, POOL_SIZE } from "../braids/worktree-checks.js";
 import { startThreadBeat } from "../braids/heartbeat.js";
 import { syncCleanupRequest, human, folderSize, userCanAct } from "../braids/cleanup-request.js";
+import { HALF_DELETED, halfDeleted, pruneRecords, recordNeeded } from "../braids/stale-records.js";
 import { parsePlan, planPath } from "../braids/plan.js";
 import { readPlans, type PlanRead } from "../board/plans.js";
 import { signedInLive, signedInThreads, type Live, type LiveCheckouts } from "../t3/live.js";
@@ -124,6 +125,9 @@ const worktreeKept: typeof keptChecked = (root, path, safe) => {
     }
     return null;
   }
+  if (halfDeleted(path)) {
+    return HALF_DELETED;
+  }
   progress(`checking ${path}`);
   const known = answers?.get(path);
   // `safe` lifts one reason only (a commit on no branch and no remote); every other answer is the same whatever `safe` holds.
@@ -132,6 +136,9 @@ const worktreeKept: typeof keptChecked = (root, path, safe) => {
 };
 
 const removeWorktree: typeof removeChecked = (root, path, safe, unlock) => {
+  if (halfDeleted(path)) {
+    return { removed: false, why: HALF_DELETED };
+  }
   progress(`removing ${path}`);
   return removeChecked(root, path, safe, unlock);
 };
@@ -139,6 +146,7 @@ const removeWorktree: typeof removeChecked = (root, path, safe, unlock) => {
 interface Worktree {
   readonly path: string;
   readonly branch: string | null;
+  readonly head: string;
   /** The reason of its lock, `""` for one without; null when not locked. */
   readonly lock: string | null;
 }
@@ -157,7 +165,7 @@ function parseWorktrees(text: string): Worktree[] {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     if (path !== undefined) {
       const lock = /^locked(?: (.*))?$/m.exec(block);
-      out.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null, lock: lock === null ? null : (lock[1] ?? "") });
+      out.push({ path, branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null, head: /^HEAD (.+)$/m.exec(block)?.[1] ?? "", lock: lock === null ? null : (lock[1] ?? "") });
     }
   }
   return out;
@@ -197,6 +205,40 @@ function norm(p: string): string {
   return v;
 }
 
+/**
+ * The half-deleted worktrees (0088/H): git lists them, their folder is there, its `.git` is gone (a removal stopped midway). The folder always stays.
+ * The record goes when nothing needs it, so the branch falls under the usual rules and the folder is an orphan from then on, in this run too; a
+ * run of one braid, which looks at no orphans, names the folder here. Returns the worktrees git still lists (in a dry run: would).
+ */
+function staleHalves(root: string, yes: boolean, planOnly: boolean, number: string | null, listed: readonly Worktree[], inHome: (path: string) => boolean, out: Out): Worktree[] {
+  return listed.filter((t, i) => {
+    const id = /^braid\/(\d{4})(?:\/([A-Z]{1,2}))?-/.exec(t.branch ?? "");
+    // git itself locks a worktree it is making ("initializing"), and T3 one of its own: not half-deleted.
+    if (i === 0 || !halfDeleted(t.path) || /^(initializing|t3-create-)/.test(t.lock ?? "") || (number !== null && id?.[1] !== number)) {
+      return true;
+    }
+    const why = t.lock !== null ? `it is locked${t.lock === "" ? "" : ` (${t.lock})`}`
+      : !inHome(t.path) ? "the folder is outside the ones clean looks in, so only the record shows it"
+      : recordNeeded(root, t.path, t.branch, t.head);
+    if (why === null) {
+      if (yes) {
+        pruneRecords(root, [t.path]);
+      }
+      out.lines.push(`${yes ? "pruned" : "would prune"} the stale worktree record of ${t.path}`);
+    }
+    if (why !== null || number !== null) {
+      const item = id === null ? null : id[2] === undefined ? (id[1] ?? null) : `${id[1]}/${id[2]}`;
+      const size = planOnly ? 0 : folderSize(t.path);
+      out.lines.push(`keep ${t.path} (${human(size)}): ${HALF_DELETED}${why === null ? "" : `; its worktree record stays: ${why}`}`);
+      if (why !== null) {
+        mark(out, t.path, "kept", HALF_DELETED, item);
+        need(out, t.path, HALF_DELETED, item, size);
+      }
+    }
+    return why !== null;
+  });
+}
+
 /** The lines of a run, and what each worktree it named became: one line per worktree, never two. */
 interface Out {
   readonly lines: string[];
@@ -225,7 +267,8 @@ function mark(out: Out, path: string, what: "removed" | "kept", why = "kept", it
 /** The worktree the line just pushed names stays because of `why`, which only the user can settle (0085/C). */
 function need(out: Out, path: string, why: string | null, item: string | null, size?: number): void {
   if (why !== null && userCanAct(why)) {
-    out.needs.set(norm(path), { path, why, line: out.lines.length - 1, item, ...(size === undefined ? {} : { size }) });
+    const bytes = size ?? out.needs.get(norm(path))?.size;
+    out.needs.set(norm(path), { path, why, line: out.lines.length - 1, item, ...(bytes === undefined ? {} : { size: bytes }) });
   }
 }
 
@@ -434,7 +477,7 @@ function plans(root: string, yes: boolean, src: Sources, github: Github | undefi
           continue;
         }
       } else if (tree !== undefined) {
-        git(root, ["worktree", "prune"]);
+        pruneRecords(root, [tree.path]);
       }
       if (tree !== undefined) {
         mark(out, tree.path, "removed");
@@ -539,7 +582,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
     } else if (where?.status === "running") {
       skip = "still running";
     } else if (folder !== null && tree === undefined && existsSync(folder)) {
-      skip = "the folder is not a worktree of this repository";
+      skip = halfDeleted(folder) ? HALF_DELETED : "the folder is not a worktree of this repository";
       fromGit = true;
     } else if (held(folder, null, r.thread) !== null) {
       skip = held(folder, null, r.thread);
@@ -575,7 +618,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, end: string
         continue;
       }
     } else if (tree !== undefined) {
-      git(root, ["worktree", "prune"]);
+      pruneRecords(root, [tree.path]);
     }
     if (branch !== null && branchHeld === null && git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).status === 0) {
       // `git branch -d` checks this checkout's HEAD, but the reviewer sits at the PR head or a commit HEAD lacks. Nothing is lost when the tip is the merged PR's head or on origin.
@@ -778,7 +821,8 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
   const worktreesRoot = norm(agentsDir(root, env));
   const main = mainBranch(root);
   progress("listing the worktrees");
-  const listed = worktrees(root);
+  let listed = worktrees(root);
+  let halves = false;
   const here = norm(root);
   const out: Out = { lines: [], said: new Map(), needs: new Map(), kept: new Map(), orphans: { removed: 0, kept: 0 }, unlockable: () => false };
   const lines = out.lines;
@@ -840,6 +884,10 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
     if (w.github.status.state !== "ok") {
       throw new UsageError(`GitHub could not be read (${w.github.status.reason}); merged PRs can't be told, nothing was cleaned`);
     }
+    if (!halves) {
+      halves = true;
+      listed = staleHalves(root, yes, planOnly, only?.number ?? null, listed, (p) => norm(dirname(p)) === worktreesRoot || isT3Checkout(p, homes), out);
+    }
     const braidBranch = w.refs.find((r) => r.number === number && r.letter === null);
     const items = [
       { id: number, letter: null as string | null, card: w.card },
@@ -876,7 +924,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
         } else if (existsSync(rev.path) && !free(rev.path)) {
           lines.push(`skip ${what}: still in use, retry later`);
         } else if (!existsSync(rev.path)) {
-          git(root, ["worktree", "prune"]);
+          pruneRecords(root, [rev.path]);
           lines.push(`removed ${what}`);
         } else {
           const r = removeWorktree(root, rev.path, safeHeads, out.unlockable(rev.path));
@@ -951,7 +999,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & Cl
             continue;
           }
         } else if (listedTree !== undefined) {
-          git(root, ["worktree", "prune"]);
+          pruneRecords(root, [listedTree.path]);
         }
         if (tree !== undefined) {
           mark(out, tree.path, "removed");
@@ -1217,8 +1265,11 @@ async function orphans(root: string, yes: boolean, c: RestContext, out: Out): Pr
       const size = asks ? folderSize(o.path) : undefined;
       out.lines.push(`keep ${what}${size === undefined ? "" : ` (${human(size)})`}: ${why}`);
       out.orphans.kept += 1;
-      out.kept.set(norm(o.path), { path: o.path, item: null, why, orphan: true, ...(size === undefined ? {} : { bytes: size }) });
-      need(out, o.path, asks ? why : null, null, size);
+      // A half-deleted `<number>-<letter>` checkout is still that item's, also once git has forgotten it.
+      const named = o.kind === "unlinked" ? /^(\d{4})(?:-([A-Z]{1,2}))?$/.exec(basename(o.path)) : null;
+      const item = named === null ? null : named.slice(1).filter((x) => x !== undefined).join("/");
+      out.kept.set(norm(o.path), { path: o.path, item, why, orphan: true, ...(size === undefined ? {} : { bytes: size }) });
+      need(out, o.path, asks ? why : null, item, size);
     }
   }
 }
