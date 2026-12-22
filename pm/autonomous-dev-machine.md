@@ -7,7 +7,7 @@ limit: 6
 state: running
 hold:
 
-next: "#658 (2% hold, 5.6 models) merges on green CI; 0097 early PR to live-check; 0135/A and 0088/H in work"
+next: "Sweep #3 triage, then the ideas for the release candidate to the user; 0097 early PR to live-check; everix #2289 on green"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -1053,3 +1053,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: rainy-ribbon-rwdy, the user: pwsh 7.7 should be there. Checked: only the Store app for the user's account; the machine-wide 7.6.11 was removed 2026-12-10 12:36; the CI rerun failed the same way. Asked again as an action (7.7.1 zip machine-wide, PATH, runner restart); #114 waits.
 - 2026-12-22: the user: C, leave dctl-studio #114 and its CI until that project is worked on again; noted in dctl-studio's own inbox with the fix.
 - 2026-12-22: the user: use the large usage left today and tomorrow (weekly window resets 2026-12-24 07:00) to sweep the leftovers, and sort the best ideas and propose them, release candidate in mind. Row P86 (Sweep #3) added, its coordinator launched on that word. Limit 2 to 6 until the reset, then back to 2 unless the user says otherwise. Disk pause lifted: one new worktree at a time per everix braid, braid free, stop under 30 GB (57 GB now; cause so far: about 37 GB of new everix4 checkouts).
+- 2026-12-22: #658 (Models to 5.6, hold at 2% left) merged on the user's A, CI green on both; main checkout pulled, so the board holds at 2% here. Sweep #3 (P86) coordinator launched: mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3; triage and the sorted ideas first, then the fixes; the PM approves its plan, no queueing (the user's message is the go). Disk check finished: about 37 GB were 19 new everix4 checkouts, the pagefile (62 GB) probably took much of the rest; 57 GB free, not falling. Unused Docker images and volumes (about 35 GB) are the user's to decide.
