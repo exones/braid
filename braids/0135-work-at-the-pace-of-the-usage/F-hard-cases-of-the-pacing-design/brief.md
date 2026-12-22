@@ -55,6 +55,14 @@ The cases, at least (add any you find; the list is the user's and the PM's, not 
 
 Also check, from the settled model: where the one ranked list of programmes across all projects lives when two machines each keep their own slots (per machine, or shared, and how the board sets it); whether a sprinter's worker takes a slot (a worker) while the sprinter doesn't; whether dropping researchers from the slots (the settled model) leaves a gap.
 
+## Plan
+
+1. Frame: per case the candidate answers (holds as written; holds with a parameter change; needs a design change in a named strand; needs the user) and what decides it.
+2. Read-only queries over `~/.braid/trace.sqlite` (node:sqlite, `readOnly`), scripts in `run/`, outputs as small summaries: the readiness table (snapshots, period, gaps per window); reading gaps and jumps; resets; each role's share of the tokens; launch and run lengths per role; concurrency of slotted agents over time.
+3. A replay script (`run/replay.mjs`) of decisions 1 to 5 as written over the recorded snapshots, per provider: one machine, two machines on the same readings, readings delayed and dropped as measured. Checked first on a hand-made series with a known answer (a reset mid-way, a stale gap).
+4. The remaining cases traced through the code at the branch's base commit (`launch.ts`, `acting.ts`, `steer.ts`, `stop.ts`, `planqueue.ts`, `programme.ts`, `wake.ts`).
+5. report.md (a section per case, the summary table, changes by strand, questions for the user), `sources.md`.
+
 ## Already decided
 
 - The user's settled model (2026-12-22, funny-potato-ec12, A to all): two machines each read the same usage percentage and keep their own slots; only workers and reviewers take a slot; one ranked list of programmes across all projects, set by the user on the board, braid order inside each programme, aging, a new programme at the bottom; each parallel strand's worker takes its own slot, no cap per braid. The spike tests these, and reports a case that breaks one as a question for the user, never as a change it assumes.
@@ -70,18 +78,18 @@ Also check, from the settled model: where the one ranked list of programmes acro
 
 ## Completion
 
-- [ ] Every listed case, and any found beyond them, has its section with what goes wrong, how likely, how it shows, the change to the plan and a severity
+- [x] Every listed case, and any found beyond them, has its section with what goes wrong, how likely, how it shows, the change to the plan and a severity
   Proof: report.md; for each case the likelihood is either measured (the query or replay output under `run/`, cited) or marked `inferred:` with its reasoning.
   The question: which cases break the planned design. Candidate answers per case: the design holds as written; it holds with a parameter change; it needs a design change in a named strand; it needs the user. The deciding finding per case: the replayed slot trace or the measured frequency, or for cases the history can't show, the event sequence traced through the code at the cited commit.
-- [ ] The replay of the planned controller over the recorded history, for one machine and for two, and with delayed or dropped readings, says how often the slots would have moved, how far, and whether the windows would have stayed under their thresholds
+- [x] The replay of the planned controller over the recorded history, for one machine and for two, and with delayed or dropped readings, says how often the slots would have moved, how far, and whether the windows would have stayed under their thresholds
   Proof: the script and its outputs under `run/`, with a readiness table first (expected next to measured: snapshot count, period covered and gaps per window, providers present, the thresholds used); a run on a hand-made reading series with a known answer (a reset in the middle, a stale gap) that gives that answer, so the replay itself is checked.
-- [ ] Each role's share of the tokens over the recorded period, from the trace database, split slotted (workers, reviewers) and not slotted (coordinators, PMs, sprinters, checkers, researchers, other)
+- [x] Each role's share of the tokens over the recorded period, from the trace database, split slotted (workers, reviewers) and not slotted (coordinators, PMs, sprinters, checkers, researchers, other)
   Proof: the query and its output under `run/`; the shares add up to the total calls' tokens within rounding.
-- [ ] The proposed changes are grouped by strand (0135/A to 0135/E, or a new strand) and the questions only the user can answer are listed, each with options and a recommendation
+- [x] The proposed changes are grouped by strand (0135/A to 0135/E, or a new strand) and the questions only the user can answer are listed, each with options and a recommendation
   Proof: report.md's last sections.
-- [ ] `sources.md` in the item folder (per source: id, link, version, access date, how it was read (whole, part, search result only), what it says, adopted or not and why), and `report.md` cites source ids for its claims
+- [x] `sources.md` in the item folder (per source: id, link, version, access date, how it was read (whole, part, search result only), what it says, adopted or not and why), and `report.md` cites source ids for its claims
   Proof: `sources.md` in the PR, each source id cited in report.md.
-- [ ] report.md written: what was found, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what was found, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.
 
 The worker gate (`npm run verify`) does not apply: the PR changes only `braids/`; `braid check` and the link check do (`braid check --changed <braid branch>`).

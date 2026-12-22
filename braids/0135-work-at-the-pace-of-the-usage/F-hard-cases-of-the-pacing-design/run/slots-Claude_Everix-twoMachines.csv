@@ -1,0 +1,15 @@
+time,machine,gap,band,slots_before,slots_after,in_use
+2026-12-05T23:00Z,0,,unknown,,3,3
+2026-12-05T23:00Z,1,,unknown,,1,0
+2026-12-05T23:52Z,0,-5.2,over,3,2,3
+2026-12-06T00:07Z,0,-5.1,over,2,1,1
+2026-12-10T06:00Z,0,100.0,wildly-under,1,2,1
+2026-12-11T09:37Z,0,-5.8,over,2,1,1
+2026-12-22T01:28Z,0,68.7,wildly-under,1,2,1
+2026-12-22T01:28Z,1,68.7,wildly-under,1,2,1
+2026-12-22T01:43Z,0,67.8,wildly-under,2,4,6
+2026-12-22T01:43Z,1,67.8,wildly-under,2,4,6
+2026-12-22T01:58Z,0,66.8,wildly-under,4,6,7
+2026-12-22T01:58Z,1,66.8,wildly-under,4,5,4
+2026-12-22T11:56Z,1,65.0,wildly-under,5,7,7
+2026-12-22T13:07Z,1,64.6,wildly-under,7,9,11
