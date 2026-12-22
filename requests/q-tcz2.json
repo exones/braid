@@ -1,0 +1,27 @@
+{
+  "code": "q-tcz2",
+  "item": "0183/B",
+  "kind": "question",
+  "text": "0183/B The panel on the left: merge its stored-data change (two optional fields on requests) into the braid branch",
+  "context": "Project braid, programme autonomous-dev-machine, braid 0183 (A calmer Questions panel), strand 0183/B (The panel on the left, with only the questions that are active). PR #636 goes into the braid branch, not main; the merge into main comes later with the final PR.\n\nWhy ask: the plan labelled this strand ask:data, and under the steady preset a data case is always asked. The strand changes the stored request record on the braid-requests branch.\n\nThe data change:\n- `braid ask pm/<slug>` gets `--about <braid|strand|row>` and `--before-start`. Both are stored as two optional fields, `about` and `beforeStart`, on the request's `opened` event, not at the record's top level.\n- Why there: an older braid that rewrites a record keeps events whole but drops unknown top-level fields. The first version stored them at the top level, and the review found that a `--before-start` question could then hide after an old rewrite. Moving them fixed it.\n- Older braids read the new records as before and ignore the two fields; a question without `about` shows as the programme's own.\n- Nothing is migrated. Only 2 requests were open at planning, and nothing is read from the question text.\n\nWhat was checked:\n- An independent deep review, then a re-check at head ed4f4d31: nothing blocking. The re-check verified against the base code's own parser, writer and merge that an older braid accepts the event, writes it back whole and shows the question.\n- A board-level test rewrites a record the way an older braid does: a `--before-start` question on a queued braid still shows.\n- The worker's 74 test files pass, 992 of 992. CI's full suite is still running on ubuntu and windows. I merge only once both are green.\n\nApproving lets me merge 0183/B into the braid branch, and then 0183/C (Snooze a question or a programme; docs) starts.",
+  "options": [
+    "Merge it",
+    "Change the storage",
+    "Stop here"
+  ],
+  "words": "muddy forest",
+  "key": "data",
+  "by": "coordinator",
+  "thread": "mcp:62be30af-0735-4327-89e4-09a15b5fdbc3",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T00:41:30.123Z",
+      "by": "coordinator"
+    }
+  ]
+}
