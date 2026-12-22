@@ -26,6 +26,24 @@
       "at": "2026-12-22T19:55:39.310Z",
       "by": "pm",
       "text": "Recommend A, with two small wording fixes (say that points are counted against the 93% aim; name turning pacing off as a way out when far over pace). The slow start after a weekly reset can be judged later from the shadow log, since shadow holds nothing back."
+    },
+    {
+      "event": "answered",
+      "at": "2026-12-22T22:41:11.879Z",
+      "by": "user",
+      "text": "A. Approve as drawn"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T22:41:11.879Z",
+      "by": "board",
+      "text": "answer to send to the asking thread"
+    },
+    {
+      "event": "reminded",
+      "at": "2026-12-22T22:41:11.879Z",
+      "by": "board",
+      "text": "answer to send to the PM or coordinator thread"
     }
   ]
 }
