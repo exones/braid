@@ -276,5 +276,9 @@ test("the marks: stopping for the hold, you can answer now, running despite the 
   const despite = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "In Progress", despite: { programme: "revamp", since: SINCE } }) }));
   assert.match(despite, /Running despite the hold/);
   assert.match(despite, /you chose “Only 0236” at \d\d:\d\d · the next hold of revamp stops it too/);
+  // Not started yet: nothing runs, so it may run.
+  const free = wrap(h(app.SwitchMarks, { braid: card("0236", { lane: "Queued", despite: { programme: "revamp", since: SINCE } }) }));
+  assert.match(free, /May run despite the hold/);
+  assert.doesNotMatch(free, /Running/);
   assert.equal(wrap(h(app.SwitchMarks, { braid: card("0001", { lane: "In Progress" }) })), "");
 });

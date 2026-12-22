@@ -342,7 +342,7 @@ export function SwitchMarks({ braid }: { braid: TaggedCard }) {
       )}
       {d !== undefined && braid.lane !== "Done" && (
         <div role="note" className={`${BOX} border-green-600 bg-green-50 text-green-900`}>
-          <b className="inline-flex items-center gap-1"><PlayIcon /> Running despite the hold</b>
+          <b className="inline-flex items-center gap-1"><PlayIcon /> {braid.lane === "In Progress" ? "Running" : "May run"} despite the hold</b>
           <small className="block text-[11.5px]">you chose “Only {braid.id}” at {hhmm(d.since)} · the next {d.programme === null ? "Hold all" : `hold of ${d.programme}`} stops it too</small>
         </div>
       )}
