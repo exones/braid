@@ -18,6 +18,12 @@
       "event": "opened",
       "at": "2026-12-22T10:24:22.369Z",
       "by": "coordinator"
+    },
+    {
+      "event": "forwarded",
+      "at": "2026-12-22T10:37:27.753Z",
+      "by": "pm",
+      "text": "PM live check passed at d7af1d57: accept --merge with a 52 s and 90 s T3 list merges; a never-answering T3 still refuses after 2x120 s; a running worker still blocks; braid status keeps 30 s. CI green. A: merge #638."
     }
   ]
 }
