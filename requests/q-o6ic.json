@@ -1,0 +1,26 @@
+{
+  "code": "q-o6ic",
+  "item": "0088",
+  "kind": "plan",
+  "text": "0088 (braid tidies up after itself in T3): approve the plan change adding 0088/G and 0088/H",
+  "context": "Project braid, programme pm/autonomous-dev-machine, braid 0088 (braid tidies up after itself in T3). The PM passed on a scope addition from the user after the disk holding the worktrees filled up with leftover worker checkouts: \"Why can't braid clean do / see if some should have been removed but were not?\"\n\nPlan change, committed on the braid branch:\n- 0088/G (braid finds and removes leftover checkouts; story, tier L, ask:data). The whole-project `braid clean` now also finds the checkouts of Dropped items, of PRs closed without a merge, orphan folders git no longer lists, and checkouts kept earlier because T3 didn't answer. It removes only those it can show hold no work: a clean checkout, branch tip on origin, not locked, not in use. Anything it can't settle goes into the cleanup request with its size. The acting board runs the sweep by itself, signed in, at most hourly. Proof: one test per kind and per keep guard, plus a read-only dry run on two real projects.\n- 0088/H (braid doctor and the board show leftover checkouts and low disk; story, tier M, ask:data, after G). A new read-only `braid doctor` and a board line show leftover checkouts with their sizes, plus a low-disk warning (default threshold, optional BRAID.md override). Proof: tests with a faked disk reading, and a real doctor run.\n- G is separate from 0088/E, which handles T3 threads, not checkouts. The run order is now A, G, H, D, E, F, with G and H first because the disk is full. F also depends on G and H.\n- Both are data cases under steady: the user sees each before it merges.",
+  "options": [
+    "Approve",
+    "Change something",
+    "Show me the briefs"
+  ],
+  "words": "sticky candle",
+  "by": "coordinator",
+  "thread": "mcp:launch:57e70b712b9ff52ac0482fc5b35d6dab4de62c4818d1f27b6036b9adb8914aeb",
+  "to": "pm",
+  "pm": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T13:17:54.816Z",
+      "by": "coordinator"
+    }
+  ]
+}
