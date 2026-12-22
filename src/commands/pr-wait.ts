@@ -5,7 +5,7 @@
 // minutes), 3 still running at the timeout, 4 the PR's head moved away from the one waited on.
 import { runGh, type GhRunner } from "../board/github.js";
 import { normaliseId, UsageError } from "./usage-error.js";
-import { itemBranch, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
+import { braidIdHint, itemBranch, ownRepo, parsePrRef, repoArgs, wrongItem } from "./pr-ref.js";
 import { ciChecks } from "./coordinate.js";
 import { parse, str } from "./args.js";
 
@@ -126,7 +126,7 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
   const { positionals, values } = parse("braid pr wait", args, { head: { type: "string" }, timeout: { type: "string" }, item: { type: "string" } });
   const ref = positionals.length === 1 ? parsePrRef(positionals[0] ?? "") : null;
   if (ref === null) {
-    throw new UsageError(usage);
+    throw new UsageError(braidIdHint(positionals[0] ?? "") ?? usage);
   }
   const number = String(ref.number);
   const itemId = str(values, "item");
@@ -157,7 +157,7 @@ export async function prWaitCommand(root: string, args: readonly string[], opts:
     }
     const view = viewOf(r.stdout);
     if (view !== null && expect !== null) {
-      const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch);
+      const why = wrongItem(ref, { number: ref.number, url: view.url ?? "", headRefName: view.headRefName ?? "" }, expect.id, expect.branch, ref.repo === null ? null : ownRepo(root));
       if (why !== null) {
         return { code: 2, stdout: `no answer: ${why}\n` };
       }

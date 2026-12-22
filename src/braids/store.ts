@@ -268,7 +268,7 @@ export function loadTree(tree: Tree, skipped?: FormatError[], keep = false, stri
     // on such an item fails through `assertReadable`. `braid check` reads the files itself and stays strict.
     const own: FormatError[] = [];
     const loaded = loadTree(tree, own, true);
-    warnUnreadable(own);
+    warnUnreadable(own, tree.source);
     return loaded;
   }
   const braids: Braid[] = [];
@@ -308,12 +308,12 @@ export function resetUnreadableWarnings(): void {
 }
 
 /** One warning line on stderr (once per process and list) for the items a command went on without. */
-export function warnUnreadable(errors: readonly FormatError[]): void {
+export function warnUnreadable(errors: readonly FormatError[], from: Source | null = null): void {
   if (errors.length === 0) {
     return;
   }
   const files = [...new Set(errors.map((e) => e.file.replace(/\/brief\.md$/, "")))];
-  const line = `warning: ${files.length} item${files.length === 1 ? "" : "s"} can't be read and ${files.length === 1 ? "is" : "are"} left out of this command (${files.join(", ")}; first: ${errors[0]?.message ?? ""}); run braid check`;
+  const line = `warning: ${files.length} item${files.length === 1 ? "" : "s"} can't be read and ${files.length === 1 ? "is" : "are"} left out of this command (read from ${from === null ? "the working tree" : from.branch}: ${files.join(", ")}; first: ${errors[0]?.message ?? ""}); run braid check`;
   if (!warned.has(line)) {
     warned.add(line);
     process.stderr.write(`${line}\n`);

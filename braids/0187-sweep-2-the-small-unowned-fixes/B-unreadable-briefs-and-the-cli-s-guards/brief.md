@@ -33,15 +33,19 @@ Expected size: 12 leftovers, about 7.9 h by triage.md's estimates.
 
 - Leftovers not assigned to this strand. Skills, AGENTS.md, CLAUDE.md, BRAID.md. f9y0, pruw, sqmn and sbie (0097's).
 
+## Plan
+
+Group by file: (1) facts/pr-ref: 22hu, 9qef (thousands comma), ixzl (leading-zero id refused with the --item hint, gone head branch named), bzvy (URL of this repository checked against the item). (2) unreadable stand-ins: im93 (list --open says unreadable), pvku (notReady refuses an unreadable strand), 1pd1 (warning names the tree read), ol1a (two tests). (3) 75r8 (cache never creates .braid), 5cyq (drop refuses when GitHub or T3 can't be read; drop reads T3 with the slow limit), brb5 (start accepts the worktree it runs in), tegb (--help for every command). Each with a test red on the old code; docs/cli.md updated.
+
 ## Completion
 
-- [ ] Each leftover assigned to 0187/B is fixed, or the report says why not and where it goes
+- [x] Each leftover assigned to 0187/B is fixed, or the report says why not and where it goes
   Proof: report.md maps every assigned id to its commit, or to its reason and new verdict; the count (12) matches triage.md.
-- [ ] Each behaviour fix has a test that fails before and passes after, where a test can show it
+- [x] Each behaviour fix has a test that fails before and passes after, where a test can show it
   Proof: the test names in report.md's Verified section, with the red run on the old code for the behaviour fixes.
-- [ ] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
+- [x] Docs from BRAID.md `docs` that this change makes untrue are updated, or report.md says none are affected
   Proof: report.md lists each doc checked as updated or unchanged.
-- [ ] The worker gate from BRAID.md passes
+- [x] The worker gate from BRAID.md passes
   Proof: the gate's output in report.md's Verified section, with the test counts.
-- [ ] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
+- [x] report.md written: what changed, why, validation, anything open, with the Impact, Verified and Assumed or not checked sections
   Proof: report.md in the PR.

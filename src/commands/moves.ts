@@ -114,6 +114,13 @@ async function underWay(root: string, id: string, src: Sources): Promise<string[
   const w = await read(root, number, "drop", src);
   const strand = id.includes("/");
   const cards = strand ? w.card.strands.filter((s) => s.id === id) : [w.card, ...w.card.strands];
+  // A source that can't be read hides what is under way: that is not "nothing under way".
+  if (w.github.status.state !== "ok") {
+    throw new UsageError(`${id} can't be checked for work under way: GitHub could not be read (${w.github.status.reason}); try again, or drop it anyway with --force; nothing was recorded`);
+  }
+  if (w.t3.status.state !== "ok") {
+    throw new UsageError(`${id} can't be checked for work under way: T3 could not be read (${w.t3.status.reason}); try again, or drop it anyway with --force; nothing was recorded`);
+  }
   const out: string[] = [];
   if (!strand && w.t3.coordinators?.has(number) === true) {
     out.push(`the coordinator of ${number} is running`);

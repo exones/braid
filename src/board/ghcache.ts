@@ -145,7 +145,7 @@ export function cachedGh(run: GhRunner, root: string, args: readonly string[], m
       }
     }
     kept[key] = { at: now, stdout: r.stdout };
-    store(file, kept);
+    store(file, kept, false);
   }
   return r;
 }
