@@ -1,0 +1,11 @@
+{
+  "id": "0190/B",
+  "events": [
+    {
+      "kind": "started",
+      "at": "2026-12-22T20:54:58.112Z",
+      "thread": "mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3",
+      "branch": "braid/0190/B-answers-and-notices-reach-an-agent-once"
+    }
+  ]
+}
