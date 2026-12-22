@@ -96,7 +96,7 @@ rows:
   - P83 | 0184 | The board tidies T3 threads by itself | done
   - P84 | 0188 | Release readiness: what users will hit, teams, external tasks, a database | done
   - P85 | 0189 | Safer state files, and what a local index would gain | backlog
-  - P86 | - | Sweep #3: the bugs among the ideas, and the last leftovers | backlog
+  - P86 | 0190 | Sweep #3: the bugs among the ideas, and the last leftovers | running
 queue:
 ---
 # PM plan: Autonomous dev machine
@@ -1055,3 +1055,4 @@ Read `pm/autonomous-dev-machine/handoffs/2026-12-04T2117Z-sprinter-rename.md` (o
 - 2026-12-22: the user: use the large usage left today and tomorrow (weekly window resets 2026-12-24 07:00) to sweep the leftovers, and sort the best ideas and propose them, release candidate in mind. Row P86 (Sweep #3) added, its coordinator launched on that word. Limit 2 to 6 until the reset, then back to 2 unless the user says otherwise. Disk pause lifted: one new worktree at a time per everix braid, braid free, stop under 30 GB (57 GB now; cause so far: about 37 GB of new everix4 checkouts).
 - 2026-12-22: #658 (Models to 5.6, hold at 2% left) merged on the user's A, CI green on both; main checkout pulled, so the board holds at 2% here. Sweep #3 (P86) coordinator launched: mcp:9d6985f0-4a9c-4409-bd24-d626d1faf9a3; triage and the sorted ideas first, then the fixes; the PM approves its plan, no queueing (the user's message is the go). Disk check finished: about 37 GB were 19 new everix4 checkouts, the pagefile (62 GB) probably took much of the rest; 57 GB free, not falling. Unused Docker images and volumes (about 35 GB) are the user's to decide.
 - 2026-12-22: everix #2289 (hold at 2% left) is merged by the SFIL PM, who reports the user's word for it; this PM no longer watches it. Disk all-clear repeated to that PM.
+- 2026-12-22: P86 is braid 0190 (Sweep #3). 0187 runs C (PR #659), D and E together; 0088 runs H (PR #660) and E, then the half-deleted worktree fix (leftover 357t), then D. File lists passed to 0190. clean.ts order into main: 0097's early PR first, then 0088 or 0187, whichever is ready. 0088/H goes to the user as a data case; the PM recommends a list before the first sweep deletes anything.
