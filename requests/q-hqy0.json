@@ -1,0 +1,25 @@
+{
+  "code": "q-hqy0",
+  "item": "pm/autonomous-dev-machine",
+  "kind": "action",
+  "text": "dctl-studio's CI still can't find PowerShell 7: put a copy where the CI account can use it?",
+  "context": "Project dctl-studio, asked by the PM of braid's programme Autonomous dev machine. PR #114 (hold at 2% left, models to 5.6) waits for a green check.\nThe user expected PowerShell 7.7 to be there. It is, but only as a Store app for the user's own account. The machine-wide 7.6.11 was uninstalled on 2026-12-10 and nothing replaced it for other accounts. CI runs under a separate account; a rerun on 2026-12-22 failed again on \"pwsh: command not found\".\nA: needs administrator rights, so only the user can do it: unpack the 7.7.1 zip into the machine-wide PowerShell folder, add it to the machine PATH, restart the runner service. The commands are in the PM's chat. Recommended: every PR in that project fails until then.\nB: merges a settings-only change with a red check.\nC: nothing runs in dctl-studio now, so waiting does no harm.",
+  "options": [
+    "A: done, rerun CI and merge #114",
+    "B: merge #114 without CI (settings file only)",
+    "C: leave #114 for now"
+  ],
+  "words": "cheerful blanket",
+  "by": "pm",
+  "thread": "9b3a8157-f696-45de-ac39-f35a4a90cf9b",
+  "to": "user",
+  "doneWhen": "answered",
+  "eta": null,
+  "events": [
+    {
+      "event": "opened",
+      "at": "2026-12-22T19:22:17.068Z",
+      "by": "pm"
+    }
+  ]
+}
