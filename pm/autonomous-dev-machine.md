@@ -7,7 +7,7 @@ limit: 2
 state: running
 hold:
 
-next: "0187 and 0097 start after their planning PRs; 0088/A in review; 0135 model with the user (funny-potato-ec12)"
+next: "0135 re-plans with a hard-cases spike first; 0187/A, 0097/A, 0088/A working; 0188 planning"
 digest: "12:30 · 2 done (0169, 0168) · 0 running · 0 queued · P72 planning · 2 PM decisions"
 rows:
   - P0 | 0068 | Coordinators stop waiting in the foreground | done
@@ -461,6 +461,7 @@ After P0 · 0068 or P1 · 0064 merges: install, restart the board, and wait for 
 - 2026-12-22: the user: merge #640 (smooth-otter-6tnn A) -> the PM merged it at 6eb7fdd8 with CI green (01d6d795): AGENTS.md upgrade line, 0101 Versions and updates outline. muddy-basket-vy12 (0097 plan, A-F; measured: t3 thread list 50 s here, 131 s in the other project, MCP 1 s) approved by the PM, go after its planning PR. The user: settle 0135's model with them first -> funny-potato-ec12 (4 questions).
 - 2026-12-22: the user answered funny-potato-ec12 A to all (0135 model; noted on P55). PC overload from two-three concurrent vitest gates in the other project; idea h85f (per-machine gate cap).
 - 2026-12-22: the user started a parallel research braid: 0188 (Release readiness: in the wild, teams, external tasks, a database), row P84, coordinator launched.
+- 2026-12-22: the user's go for 0135: hold lifted, wooden-cactus-m0oz answered, fresh coordinator session with the settled model; re-plan starts with a spike on hard cases of the approach (the user: 'first a spike to preventively find problems').
 - 2026-12-16 — P70 is 0169: one tier S story (chip replaces the card's request lines, Next clamped, check --plan warns over 120, leftover cruc folded in; bq82 left). Plan lucky-candle-1rck forwarded to the user with the PM's A: it builds on the user's mockups and moves the Merge button off the card. Stays Planned until the user queues it.
 - 2026-12-16 10:30Z — The user asked whether the count chip was already delivered: on programme cards yes (0166); 0169 adds it to braid cards; offered to drop it. PM hand-off written (2026-12-16T1030Z-after-0162; thread at 15,855 items); fresh session.
 - 2026-12-15 — 0166/A merged into its braid branch (#581, c23978af); 0166/B running. 0162's coordinator told the shared files (question-list.ts, questions.ts owner, filter.ts). Leftovers 0v6n, 8f0z. Inbox at 257: a sweep is due once 0162 and 0166 are done (the PM proposes it then).
