@@ -2,6 +2,7 @@
 // written here; the wake step writes them), the paused braids (src/braids/pauses.ts, read only) and the broke alarms' clock: when each condition was first seen, kept in `.braid/broke.json`
 // of the main checkout, so `braid status`, the board and a restart agree.
 import { primeHolds } from "../braids/holdrecord.js";
+import { loadSnoozes, primeSnoozes } from "../braids/snoozes.js";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Github } from "./github.js";
@@ -207,6 +208,8 @@ export async function readSignalsAsync(root: string, github: Github, now: Date =
     loaded = { record: await loadRecordAsync(root), lifecycle: await loadLifecycleAsync(root) };
     // The holds on the same record (0162/C): read here without blocking, so the view below starts no process.
     await primeHolds(root);
+    // The snoozes too (0183/C): read once per refresh; whether each is over is told from the clock of the read.
+    await primeSnoozes(root);
   } catch {
     // not a repository: no requests, and no place to keep the alarms' clock
   }
@@ -258,6 +261,7 @@ function assemble(root: string, github: Github, now: Date, loaded: Loaded | null
     closed,
     pauses: new Map(pauses.map((p) => [p.braid, p])),
     pausesNote,
+    ...(loaded === null ? {} : { snoozes: loadSnoozes(root).last }),
     ...(holdFacts === undefined ? {} : { holdFacts }),
     lifecycle,
     alarm: clock.alarm,

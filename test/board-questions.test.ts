@@ -161,6 +161,7 @@ const q = (handle: string, project: string, extra: Record<string, unknown> = {})
   project,
   act: "decide",
   who: "coordinator of 0004 Billing",
+  asker: "coordinator",
   text: `question ${handle}`,
   escalated: null,
   t3: false,
@@ -174,7 +175,7 @@ const q = (handle: string, project: string, extra: Record<string, unknown> = {})
 const LIST: any[] = [
   q("a-plain", "demo", { owner: { programme: "wp", braid: "0004", title: "Billing" }, since: ago(35), age: "35m" }),
   q("b-newer", "demo", { owner: { programme: "wp", braid: "0003", title: "Export" }, act: "merge", since: ago(5), age: "5m", rank: "none", blocks: [] }),
-  q("c-pm", "demo", { owner: { programme: "wp", braid: null, title: "Working" }, who: "PM of wp", rank: "stops", blocks: [], since: ago(12), age: "12m" }),
+  q("c-pm", "demo", { owner: { programme: "wp", braid: null, title: "Working" }, who: "PM of wp", asker: "pm", rank: "stops", blocks: [], since: ago(12), age: "12m" }),
   q("d-braid", "demo", { owner: { programme: null, braid: "0007", title: "Import" }, act: "do", since: ago(20), age: "20m" }),
   q("e-escalated", "demo", { escalated: "the PM did not answer", rank: "escalated", since: ago(190), age: "3h" }),
   q("f-t3", "api", { t3: true, rank: "t3", act: "do", owner: { programme: "wp", braid: "0005", title: "Search" }, since: ago(26), age: "26m" }),
@@ -248,8 +249,8 @@ test("questionsOf gives each request its owner: the programme, the braid's numbe
   assert.deepEqual(owner("pm/shop"), { programme: "shop", braid: null, title: "Shop" });
   assert.equal(list.programmeKey({ project: "agento", owner: owner("0003") }), "agento/shop");
   assert.equal(list.braidKey({ project: "agento", owner: owner("pm/shop") }), null);
-  assert.equal(list.askerOf("PM of wp, for 0004 Billing"), "pm");
-  assert.equal(list.askerOf("coordinator of 0004 Billing"), "coordinator");
+  // Who asked is a field set where the request is read (leftover 0v6n), never read from the `who` text.
+  assert.deepEqual(b.questions.map((x: any) => [x.id, x.asker]).sort(), [["0001/D", "coordinator"], ["0003", "coordinator"], ["0005/B", "coordinator"], ["pm/shop", "pm"]]);
 });
 
 test("the count chip reads kinds in KIND_ORDER, leaves out kinds with none, and its parts add up (0166/B)", () => {

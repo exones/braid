@@ -229,10 +229,10 @@ function longPush(repo: string, id: string, title: string, t: LongTurn): Push {
 export type PushLane = "Waiting" | "In Review";
 const laneOf = (need: Need): PushLane => (need.kind === "review" ? "In Review" : "Waiting");
 
-/** The push `forUser` calls for, or none. */
-function pushOf(repo: string, id: string, title: string, lane: PushLane, need: Need | null | undefined, fallback: string | null): Push[] {
+/** The push `forUser` calls for, or none. `quiet`: the codes of the requests in Not active (0183/B) or snoozed (0183/C), which push nothing while they are. */
+function pushOf(repo: string, id: string, title: string, lane: PushLane, need: Need | null | undefined, fallback: string | null, quiet: ReadonlySet<string>): Push[] {
   const rule = forUser(need, fallback);
-  if (need == null || rule === null) {
+  if (need == null || rule === null || (need.code !== undefined && quiet.has(need.code))) {
     return [];
   }
   if (rule.kind === "pm-ask") {
@@ -249,13 +249,16 @@ export function pushesOf(board: BoardData): Push[] {
   const out: Push[] = [];
   const merges = new Map<string, { link: string | null; items: Forward[] }>();
   const running = new Set((board.programmes ?? []).filter(livePm).map((p) => p.slug));
+  // A question in Not active (0183/B) pushes nothing: its key leaves the sent ones, so its return pushes once. A snoozed one (0183/C)
+  // is in no card's or programme's needs at all, so it pushes nothing either, and its return pushes once the same way.
+  const quiet = new Set((board.questions ?? []).flatMap((q) => (q.inactive == null ? [] : [q.code])));
   // A programme's own pushes: the PM's request on it, else its stall; what the PM forwarded from its braids. Done and stopped ones push nothing.
   for (const p of board.programmes ?? []) {
     if (!livePm(p)) {
       continue;
     }
     for (const need of [...p.asks, ...(p.need?.kind === "stalled" ? [p.need] : [])]) {
-      out.push(...pushOf(board.repo, `pm/${p.slug}`, p.title, "Waiting", need, p.link));
+      out.push(...pushOf(board.repo, `pm/${p.slug}`, p.title, "Waiting", need, p.link, quiet));
     }
     if (p.long != null) {
       out.push(longPush(board.repo, `pm/${p.slug}`, p.title, p.long));
@@ -269,7 +272,7 @@ export function pushesOf(board: BoardData): Push[] {
         const at = p.thread ?? p.slug;
         merges.set(at, { link: p.link, items: [...(merges.get(at)?.items ?? []), f] });
       } else {
-        out.push(...pushOf(board.repo, f.id, f.title, laneOf(f.need), f.need, null));
+        out.push(...pushOf(board.repo, f.id, f.title, laneOf(f.need), f.need, null, quiet));
       }
     }
   }
@@ -301,7 +304,7 @@ export function pushesOf(board: BoardData): Push[] {
     }
     // Of the needs only requests push: a stall or a limit is no request, and a limit is pushed by the board's limit pushes.
     for (const need of card.asks) {
-      out.push(...pushOf(board.repo, card.id, card.title, laneOf(need), need, coordinator));
+      out.push(...pushOf(board.repo, card.id, card.title, laneOf(need), need, coordinator, quiet));
     }
     for (const s of card.strands) {
       // A Done strand's open request stays on the board only: it pushes no more than it did.
@@ -309,7 +312,7 @@ export function pushesOf(board: BoardData): Push[] {
         continue;
       }
       for (const need of s.asks) {
-        out.push(...pushOf(board.repo, s.id, s.title, laneOf(need), need, coordinator));
+        out.push(...pushOf(board.repo, s.id, s.title, laneOf(need), need, coordinator, quiet));
       }
     }
   }
