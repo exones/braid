@@ -349,22 +349,20 @@ function holder(listed: readonly Worktree[], here: string, t3: T3 | undefined): 
 }
 
 /** Why a recorded folder is another thread's, whatever the record `r` says; null when it is no other thread's. */
-type Others = (folder: string, r: ReviewRecord) => Promise<string | null>;
+type Others = (folder: string, r: ReviewRecord) => string | null;
 
 /**
  * The keep rule for a recorded child's folder beside `holder` (0159/A): another record's folder (its own or the one it keeps), or a folder T3's list
  * gives any other thread, running or not. It needs no answer about the record's own child, so an old record whose child T3 has forgotten is held too.
- * A record that is itself `done` (its item's PR merged, its thread not running) holds nothing: two such records on one folder would hold each other for ever.
  */
-function othersOf(root: string, t3: T3 | undefined, done: (o: ReviewRecord) => Promise<boolean>): Others {
+function othersOf(root: string, t3: T3 | undefined): Others {
   const records = loadReviews(root);
   const checkouts = t3?.checkouts ?? [];
-  return async (folder, r) => {
+  return (folder, r) => {
     const f = norm(folder);
-    for (const other of records) {
-      if (other.thread !== r.thread && [other.folder, other.kept?.folder].some((x) => x != null && norm(x) === f) && !(await done(other))) {
-        return `it is the checkout of ${childRole(other)} thread ${other.thread} of ${other.id}`;
-      }
+    const other = records.find((o) => o.thread !== r.thread && [o.folder, o.kept?.folder].some((x) => x != null && norm(x) === f));
+    if (other !== undefined) {
+      return `it is the checkout of ${childRole(other)} thread ${other.thread} of ${other.id}`;
     }
     const listedBy = checkouts.find((c) => c.id !== r.thread && norm(c.folder) === f);
     return listedBy === undefined ? null : `T3 lists it as the checkout of thread ${listedBy.id}`;
@@ -524,7 +522,7 @@ async function reviewThreads(root: string, yes: boolean, id: string, pr: number,
       fromGit = true;
     } else if (held(folder, null, r.thread) !== null) {
       skip = held(folder, null, r.thread);
-    } else if (folder !== null && (skip = await others(folder, r)) !== null) {
+    } else if (folder !== null && (skip = others(folder, r)) !== null) {
       // set above: another thread's checkout, whatever this record says (0159/A)
     } else if (tree !== undefined && !yes && existsSync(tree.path) && (skip = worktreeKept(root, tree.path, safeHeads)) !== null) {
       fromGit = true;
@@ -734,17 +732,6 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
   let homes = first === undefined ? new Set<string>([worktreesRoot]) : t3Homes(root, first.t3, worktreesRoot);
   /** One read of the records and T3's checkouts serves every merged item. */
   let others: Others | undefined;
-  /** Whether record `o` belongs to a finished item and its thread isn't running (T3 answered): it no longer holds a folder. */
-  const doneRecord = async (o: ReviewRecord): Promise<boolean> => {
-    const braid = first?.cardsByNumber.get(o.id.slice(0, 4));
-    const card = o.id.includes("/") ? braid?.strands.find((s) => s.id === o.id) : braid;
-    // A braid branch's early PR can merge while the braid goes on: a braid-level record needs the braid finished too.
-    if (card?.pr?.state !== "merged" || (!o.id.includes("/") && !finished(card.status))) {
-      return false;
-    }
-    const where = await shown(t3Run, root, o.thread);
-    return !unanswered.has(o.thread) && where?.status !== "running";
-  };
   /** Braids with strands: their braid branch is where a strand's work merges. */
   const withStrands = new Set<string>();
   const local = (ref: BranchRef) => (ref.local ? ref.branch : ref.branch.replace(/^origin\//, ""));
@@ -784,7 +771,7 @@ async function cleanRun(root: string, args: readonly string[], src: Sources & { 
         // 0174/A: a merge that makes the item Done is recorded as Done on braid-requests, if the record lacks it.
         lines.push(...recordMergedDone(root, w.braid, item.id, item.card.pr, w.github.prs, only !== null, now()));
       }
-      await reviewThreads(root, yes, item.id, item.card.pr.number, item.card.pr.head, item.card.pr.mergedAt, now(), w.t3.status.state === "ok", t3Run, listed, held, (others ??= othersOf(root, w.t3, doneRecord)), out);
+      await reviewThreads(root, yes, item.id, item.card.pr.number, item.card.pr.head, item.card.pr.mergedAt, now(), w.t3.status.state === "ok", t3Run, listed, held, (others ??= othersOf(root, w.t3)), out);
       // A leftover reviewer checkout from before 0039 (`braid start <id> --review`, detached at the PR head) goes with the merged item.
       const revPath = norm(join(worktreesRoot, reviewFolder(number, item.letter)));
       const rev = listed.find((t) => norm(t.path) === revPath && !out.said.has(revPath));
