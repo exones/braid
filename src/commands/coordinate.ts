@@ -22,7 +22,8 @@ import { problemLine, readiness } from "../braids/readiness.js";
 import { readSignals } from "../board/signals.js";
 import { clock, laneNote, statusLine } from "../board/pause.js";
 import { cachedT3 } from "../board/t3cache.js";
-import { readT3, runT3, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
+import { readT3, runT3, runT3Slow, working, type T3, type T3Runner, type T3Tally } from "../board/t3.js";
+import { SLOW_CALL_TIMEOUT_MS } from "../board/timeout.js";
 import type { ListThreads } from "../t3/live.js";
 import { FormatError } from "../braids/frontmatter.js";
 import { UsageError } from "./usage-error.js";
@@ -50,6 +51,15 @@ export interface Sources {
 /** Each T3 call is bounded (30 s), but a read makes several; the command waits for them no longer than this, then reads T3 as unavailable. */
 export const T3_LIMIT_MS = 60_000;
 
+/** The same for the commands that decide on a running agent (`accept`, `next`, `start`): their calls may take 120 s (`SLOW_CALL_TIMEOUT_MS`), a project with many threads lists slowly. */
+export const T3_SLOW_LIMIT_MS = 130_000;
+
+/** What the T3 read of `command` uses: the board's and the other commands' limits, or the longer ones of the commands that rule out a running agent. A test's runner and limit win. */
+export function t3Reach(command: string, src: Sources): { readonly run: T3Runner; readonly limit: number; readonly callMs?: number } {
+  const slow = command === "accept" || command === "next" || command === "start";
+  return { run: src.t3 ?? (slow ? runT3Slow : runT3), limit: src.t3Limit ?? (slow ? T3_SLOW_LIMIT_MS : T3_LIMIT_MS), ...(slow && src.t3 === undefined ? { callMs: SLOW_CALL_TIMEOUT_MS } : {}) };
+}
+
 /** `read`, or T3 as unavailable when it doesn't finish in `ms`. */
 function withinLimit(read: Promise<T3>, ms: number): Promise<T3> {
   let timer: NodeJS.Timeout | undefined;
@@ -65,11 +75,11 @@ function withinLimit(read: Promise<T3>, ms: number): Promise<T3> {
  * The read for one item's running agents (`Sources.agentsOf`), tried twice, each try within the limit. A `thread show` that didn't answer leaves
  * the question open, so it counts as unread too; the reason names the time both tries took and the part the last one didn't finish.
  */
-async function readAgents(root: string, key: string, src: Sources, prs: Parameters<typeof readT3>[1]): Promise<T3> {
+async function readAgents(root: string, key: string, reach: ReturnType<typeof t3Reach>, prs: Parameters<typeof readT3>[1]): Promise<T3> {
   const since = Date.now();
   for (let attempt = 1; ; attempt += 1) {
     const tally: T3Tally = { listed: false, shows: null, answered: 0 };
-    const t3 = await withinLimit(readT3(root, { ...prs, run: src.t3 ?? runT3, only: key, tally }), src.t3Limit ?? T3_LIMIT_MS);
+    const t3 = await withinLimit(readT3(root, { ...prs, run: reach.run, only: key, tally, ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }) }), reach.limit);
     const missing = (tally.shows ?? 0) - tally.answered;
     if (t3.status.state === "ok" && missing === 0) {
       return t3;
@@ -171,6 +181,7 @@ export interface World {
 }
 
 export async function read(root: string, number: string, command: string, src: Sources, reuse?: World, skipped?: FormatError[]): Promise<World> {
+  const reach = t3Reach(command, src);
   // The same inputs as the board reads (src/board/inputs.ts). A command over several braids (`braid clean`) reads GitHub and T3 once and passes that read on.
   const { braids, github, t3, sig, start } = await readInputs(
     {
@@ -178,8 +189,8 @@ export async function read(root: string, number: string, command: string, src: S
       github: () => reuse?.github ?? readGithub(root, src.gh ?? runGh, 0, src.githubCacheMs),
       t3: (prs) =>
         src.agentsOf !== undefined && reuse === undefined
-          ? readAgents(root, src.agentsOf, src, prs === undefined ? {} : { prs })
-          : (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? (src.t3 ?? runT3) : cachedT3(src.t3 ?? runT3, src.t3CacheMs), ...(prs === undefined ? {} : { prs }) }), src.t3Limit ?? T3_LIMIT_MS) : Promise.resolve(reuse.t3)),
+          ? readAgents(root, src.agentsOf, reach, prs === undefined ? {} : { prs })
+          : (reuse === undefined ? withinLimit(readT3(root, { run: src.t3CacheMs === undefined ? reach.run : cachedT3(reach.run, src.t3CacheMs), ...(reach.callMs === undefined ? {} : { callMs: reach.callMs }), ...(prs === undefined ? {} : { prs }) }), reach.limit) : Promise.resolve(reuse.t3)),
       signals: async (g) => {
         const sig = await readSignals(root, g);
         if (src.noDoneDates !== true) {

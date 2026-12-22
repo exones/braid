@@ -95,3 +95,24 @@ test("a read that times out once and then answers is accepted", async () => {
   assert.match(await accept(w, { t3, t3Limit: 200 }), /^0002 accepted at /);
   assert.equal(lists, 2);
 });
+
+const { t3Reach, T3_LIMIT_MS, T3_SLOW_LIMIT_MS } = (await load("../../dist/commands/coordinate.js")) as {
+  t3Reach: (command: string, src: object) => { run: unknown; limit: number; callMs?: number };
+  T3_LIMIT_MS: number;
+  T3_SLOW_LIMIT_MS: number;
+};
+
+test("accept, next and start give a slow thread list up to 2 minutes a call; the other reads keep the board's limits", () => {
+  for (const command of ["accept", "next", "start"]) {
+    const reach = t3Reach(command, {});
+    assert.equal(reach.callMs, 120_000, command);
+    assert.ok(reach.limit > 120_000 && reach.limit === T3_SLOW_LIMIT_MS, command);
+  }
+  for (const command of ["status", "list", "clean"]) {
+    const reach = t3Reach(command, {});
+    assert.equal(reach.callMs, undefined, command);
+    assert.equal(reach.limit, T3_LIMIT_MS, command);
+  }
+  const fake = async () => ok([]);
+  assert.deepEqual({ ...t3Reach("accept", { t3: fake, t3Limit: 5 }) }, { run: fake, limit: 5 });
+});

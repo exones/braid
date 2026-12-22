@@ -27,11 +27,11 @@ Measure first which call is slow (the CLI list or the signed-in MCP list, and wi
 
 ## Completion
 
-- [ ] The "is an agent of this item running" read no longer depends on listing the whole project, or tolerates a list that takes up to 2 minutes.
+- [x] The "is an agent of this item running" read no longer depends on listing the whole project, or tolerates a list that takes up to 2 minutes.
   Proof: a unit test with a fake T3 whose full list is slow (beyond today's limit) and whose per-item answer is quick, or that takes 90 s, where accept goes on; and one where T3 never answers, where accept still refuses.
-- [ ] A running worker still blocks accept.
+- [x] A running worker still blocks accept.
   Proof: the existing tests pass unchanged, or a named test.
-- [ ] Docs where the limit or the read is described are updated; `npm run verify` passes; `report.md` with `## Verified` and `## Assumed or not checked`, including the measured timings.
+- [x] Docs where the limit or the read is described are updated; `npm run verify` passes; `report.md` with `## Verified` and `## Assumed or not checked`, including the measured timings.
   Proof: the gate output in `report.md`'s `## Verified`.
 
 ## Autonomy
