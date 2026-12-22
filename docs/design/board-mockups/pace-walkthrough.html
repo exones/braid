@@ -30,13 +30,13 @@ step(2, "Over pace: one slot fewer, a new launch waits", "Sunday 15:00", { used:
   lanes: lane("Working", four, 4) + lane("Queued", queue(waits("0013/A", "Sample webhooks", "1st", "continuing its braid", "20 min")), 1) + lane("Held", held, 1),
   does: "Takes one slot away (at most one step every 15 minutes, and only on a fresh reading). Running agents finish, and fix rounds sent to them go on. A <b>new</b> worker or reviewer waits for a free slot.",
   see: "An amber bar with the marker <b>past</b> its end. A violet, dashed card “waiting for a slot”, with its place and how long it has waited.",
-  can: "Nothing is needed. To change what goes first, move its programme up the priority list. To keep a braid from starting at all, hold it." });
+  can: "Nothing is needed. To change what goes first, move its programme up the priority list. To keep a braid from starting at all, hold it. Or switch with <code>braid pace shadow</code> (nothing waits, it only shows) or <code>braid pace off</code>." });
 step(3, "Far over pace: down to one at a time", "Sunday 19:00", { used: 65, elapsed: 50, chipSlots: "1 of 1 slot · 3 waiting",
   slotRow: slots(1, 1, { text: "1 of 1 in use · 3 waiting · oldest 4 h" }),
   lanes: lane("Working", run("0012/A", "Sample CSV import", "worker · fixing the review"), 1) + lane("Queued", queue(waits("0002/B", "Sample search", "1st", "finishing: review of its PR", "1 h") + waits("0013/A", "Sample webhooks", "2nd", "continuing its braid", "4 h") + waits("0015/A", "Sample billing", "3rd", "starting", "3 h")), 3) + lane("Held", held, 1),
   does: "Goes straight to <b>one</b> slot (more than 15 points over): one worker or reviewer at a time on this provider. Work closest to done goes first. A second machine set to <code>floor 0</code> runs none.",
   see: "A red bar. One card working, the others in line. After 12 hours of waiting a card jumps to the front; after 24 hours it shows in Needs You.",
-  can: "Wait, or move a role to another provider in <code>BRAID.md</code> <code>models</code>." });
+  can: "Wait, or move a role to another provider in <code>BRAID.md</code> <code>models</code>. Or switch with <code>braid pace shadow</code> (nothing waits, it only shows) or <code>braid pace off</code>." });
 step(4, "At your threshold (2% left): paused, as today", "Tuesday 20:00", { used: 98, elapsed: 79, tone: "pause", note: "paused · resumes Thu 07:05", chipSlots: "0 running",
   slotRow: slots(1, 0, { text: "Paused: the slots don't move, and time under a pause doesn't count as waiting." }),
   lanes: lane("Needs you", card("need", "0002", "Sample search", ["⚖ Weekly limit: Claude_Everix 2% left until Thu 07:00. Wait for the reset, or move its roles to another provider.", "<button class='btn'>▶ Resume now</button>"]), 1) + lane("Working", "<p class='mut'>Nothing runs on this provider.</p>", 0) + lane("Queued", queue(waits("0013/A", "Sample webhooks", "1st", "continuing its braid", "4 h") + waits("0015/A", "Sample billing", "2nd", "starting", "3 h")), 2) + lane("Held", card("held", "0012", "Sample CSV import", ["<span class='pill pause'>paused for the limit</span>", "1 of 1 agents answered"]) + held, 2),

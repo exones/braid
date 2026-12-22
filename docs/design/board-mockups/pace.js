@@ -4,8 +4,9 @@ const BAND = { under: "under pace", on: "on pace", over: "over pace", far: "far 
 const toneOf = (gap) => (gap > 5 ? "under" : gap >= -5 ? "on" : gap >= -15 ? "over" : "far");
 // used, elapsed: percent of the window, as T3 shows them. The gap is in points: time passed minus usage spent of the aim.
 function paceOf(used, elapsed) {
-  const budget = (100 * used) / AIM, gap = elapsed - budget;
-  return { left: Math.round(100 - used), budgetLeft: Math.max(0, 100 - budget), timeLeft: 100 - elapsed, gap: Math.round(gap), tone: toneOf(gap) };
+  // The printed gap is the difference of the two printed numbers, so the line adds up after rounding.
+  const budget = (100 * used) / AIM, spent = Math.round(budget), gone = Math.round(elapsed), gap = gone - spent;
+  return { left: Math.round(100 - used), budgetLeft: Math.max(0, 100 - budget), timeLeft: 100 - elapsed, spent, gone, gap, tone: toneOf(gap) };
 }
 function bar(used, elapsed, o = {}) {
   const p = paceOf(used, elapsed), tone = o.tone ?? p.tone;
@@ -28,7 +29,8 @@ function slots(total, used, o = {}) {
 }
 function windowRow(label, used, elapsed, resets, o = {}) {
   const p = paceOf(used, elapsed);
-  return `<div class="win"><span><b>${label}</b>${o.sets ? '<br><span class="pill">sets the pace</span>' : ""}</span>${bar(used, elapsed, { cls: "big " + (o.cls ?? ""), tone: o.tone })}<span>${p.left}% left · ${Math.round(p.timeLeft)}% of the time left · <b>${gapText(p.gap)}</b><br><span class="mut">${resets}</span></span></div>`;
+  if (label === "Session") o = { span: "session", ...o };
+  return `<div class="win"><span><b>${label}</b>${o.sets ? '<br><span class="pill">sets the pace</span>' : ""}</span>${bar(used, elapsed, { cls: "big " + (o.cls ?? ""), tone: o.tone })}<span>${p.left}% left · used ${p.spent}% of the ${o.span ?? "week"}'s budget (up to ${AIM}%), ${p.gone}% of the ${o.span ?? "week"} gone · <b>${gapText(p.gap)}</b><br><span class="mut">${resets}</span></span></div>`;
 }
 const card = (cls, id, title, lines) => `<div class="card ${cls}"><span class="id">${id}</span> <b>${title}</b>${lines.map((l) => `<div class="ln">${l}</div>`).join("")}</div>`;
 const lane = (name, body, count) => `<div class="lane"><h3><span>${name}</span><span>${count ?? ""}</span></h3>${body}</div>`;
