@@ -199,7 +199,9 @@ export async function read(root: string, number: string, command: string, src: S
         const { doneAt: _doneAt, prepare: _prepare, ...without } = sig;
         return without;
       },
-      accepted: (g, life) => withAcceptedPrs(root, g, life ?? new Map(), src.gh ?? runGh),
+      // `status` only reads, so like `list` and `view` it may keep a missed head-branch lookup (0187/G). The commands that
+      // act share this read, some with a cache age of their own, and never do.
+      accepted: (g, life) => withAcceptedPrs(root, command === "status" && src.githubCacheMs !== undefined ? { ...g, cacheMs: src.githubCacheMs } : g, life ?? new Map(), src.gh ?? runGh),
       plans: () => readPlans(root),
       start: () => readStartContext(root),
     },
